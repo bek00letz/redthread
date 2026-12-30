@@ -259,7 +259,8 @@ final class BodyReader {
             if isIndented, format.isListItem != true {
                 paragraph.block.kind = .quote
                 report.add(.indentedQuotes, at: place)
-            } else if let alignment = format.alignment, ["center", "right", "end"].contains(alignment) {
+            } else if let alignment = format.alignment, ["center", "right", "end"].contains(alignment),
+                      !Ornament.isOne(paragraph.block.plain) {
                 report.add(.alignment, at: place)
             }
         default: break
