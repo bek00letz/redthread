@@ -4,7 +4,7 @@ import ProjectModel
 // Text on its way in. Languages are absolute here ("this is Romanian"), because what they have to differ from
 // is only known once the sections are.
 
-struct DraftText: Hashable {
+struct DraftText: Hashable, Sendable {
     var text: String
     var styles: Set<InlineStyle> = []
     var language: LanguageTag?
@@ -15,7 +15,7 @@ struct DraftText: Hashable {
     }
 }
 
-struct DraftPicture: Hashable {
+struct DraftPicture: Hashable, Sendable {
     var asset: AssetName
     /// The number the file gives it, so a caption can find its picture.
     var number: Int?
@@ -24,7 +24,7 @@ struct DraftPicture: Hashable {
     var caption: [DraftBlock] = []
 }
 
-indirect enum DraftInline: Hashable {
+indirect enum DraftInline: Hashable, Sendable {
     case text(DraftText)
     case note([DraftBlock])
     case picture(DraftPicture)
@@ -32,7 +32,7 @@ indirect enum DraftInline: Hashable {
     var isText: Bool { if case .text = self { true } else { false } }
 }
 
-struct DraftBlock: Hashable {
+struct DraftBlock: Hashable, Sendable {
     var kind: BlockKind = .paragraph
     var level: Int?
     /// The language of the paragraph itself, which matters when it has no words.
@@ -90,7 +90,7 @@ struct DraftBlock: Hashable {
 }
 
 /// A paragraph with everything about it that may say how the book is divided.
-struct DraftParagraph: Hashable {
+struct DraftParagraph: Hashable, Sendable {
     var block = DraftBlock()
     var role = StyleRole.plain
     var styleName = ""

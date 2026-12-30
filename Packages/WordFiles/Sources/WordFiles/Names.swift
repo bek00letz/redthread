@@ -39,7 +39,7 @@ enum StyleName {
 /// Word lets a place carry an invisible name. These say where sections and scenes begin, which the page alone
 /// cannot: whether the text before the first break is a scene, or that a chapter without a title starts here.
 /// They hold structure only, never words.
-enum Mark: Hashable {
+enum Mark: Hashable, Sendable {
     case section(zone: OutlineZone, depth: Int, isTitled: Bool, role: String)
     case scene
     case caption(picture: Int)

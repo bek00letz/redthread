@@ -126,7 +126,7 @@ struct ParagraphFormat {
 }
 
 /// What a paragraph style is for.
-enum StyleRole: Hashable {
+enum StyleRole: Hashable, Sendable {
     case plain
     case heading(Int)
     case title
