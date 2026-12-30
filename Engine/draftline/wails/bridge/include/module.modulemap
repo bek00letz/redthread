@@ -1,0 +1,4 @@
+module EngineLibrary {
+    header "engine.h"
+    export *
+}
