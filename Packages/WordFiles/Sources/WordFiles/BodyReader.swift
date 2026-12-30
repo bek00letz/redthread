@@ -796,29 +796,34 @@ final class BodyReader {
         flow.paragraphs.append(paragraph)
     }
 
-    /// Call once, after the whole text. Reports what nothing in the text led to.
-    func finish() {
+    /// Call once, after the whole text, with everything else that holds words. Reports what nothing in the text led to.
+    func finish(margins: [XMLNode]) {
         finish(body)
-        for (text, place) in movedAway where !text.isEmpty && !movedHere.contains(text) {
-            report.add(.deletedText, at: place, text: text)
-        }
-        for (list, used) in [(notes, usedNotes), (endnotes, usedEndnotes)] {
-            for id in list.keys.sorted(by: numerically) where !used.contains(id) {
-                let text = words(in: list[id]!)
-                if !text.isEmpty { report.add(.unusedNotes, text: text) }
-            }
-        }
         for id in comments.keys.sorted(by: numerically) {
             report.add(.comments, at: commentPlaces[id], text: words(in: comments[id]!))
         }
+        var seen: Set<String> = []
+        for margin in margins {
+            let text = words(in: margin)
+            // Page numbers alone are not worth a mention, and the same words are often there several times.
+            if text.contains(where: \.isLetter), seen.insert(text).inserted { report.add(.headersAndFooters, text: text) }
+        }
+        // A note can hold another, which then counts as found.
+        for id in notes.keys.sorted(by: numerically) where usedNotes.insert(id).inserted { reportUnused(notes[id]!) }
+        for id in endnotes.keys.sorted(by: numerically) where usedEndnotes.insert(id).inserted { reportUnused(endnotes[id]!) }
+        // Last of all, because words can be moved out of or into any of these.
+        for (text, place) in movedAway where !text.isEmpty && !movedHere.contains(text) {
+            report.add(.deletedText, at: place, text: text)
+        }
+    }
+
+    private func reportUnused(_ note: XMLNode) {
+        let text = words(in: note)
+        if !text.isEmpty { report.add(.unusedNotes, text: text) }
     }
 
     private func numerically(_ left: String, _ right: String) -> Bool {
         (Int(left) ?? .max, left) < (Int(right) ?? .max, right)
-    }
-
-    func addHeadersAndFooters(_ texts: [String]) {
-        for text in texts { report.add(.headersAndFooters, text: text) }
     }
 
     func addMacros() { report.add(.macros) }

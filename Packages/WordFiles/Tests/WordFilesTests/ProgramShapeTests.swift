@@ -126,6 +126,8 @@ struct ProgramShapeTests {
         #expect(result.project.sceneTexts == [["The ferry leaked. Ильза считала чаек. שלום"], ["Night."], ["catalogue"]])
         let inlines = result.project.inOrder.flatMap(\.blocks).flatMap(\.inlines)
         #expect(inlines.contains { if case .text("leaked", let marks) = $0 { marks.styles == [.emphasis] } else { false } })
-        #expect(inlines.contains { if case .text("catalogue", let marks) = $0 { marks.link == "https://example.com/doors" } else { false } })
+        // macOS leaves the address of a link out of the Word files it writes, so there is none to bring in.
+        let body = try #require(try ZipReader(data, limits: .standard).read("word/document.xml", limit: 1 << 20))
+        #expect(!String(decoding: body, as: UTF8.self).contains("example.com"))
     }
 }

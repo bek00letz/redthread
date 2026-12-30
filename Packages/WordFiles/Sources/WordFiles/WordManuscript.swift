@@ -70,17 +70,13 @@ public struct WordManuscript: Sendable {
             try reader.readBlock(node, into: reader.body, links: links)
         }
         guard let root, root.name == "w:document" else { throw WordFileError.damaged }
-        reader.finish()
 
-        var margins: [String] = []
+        var margins: [XMLNode] = []
         for link in links.values.sorted(by: { $0.target < $1.target })
         where (link.type == "header" || link.type == "footer") && !link.isExternal {
-            guard let node = try archive.xml(WordArchive.resolve(link.target, from: main)) else { continue }
-            let text = reader.words(in: node)
-            // Page numbers alone are not worth a mention, and the same words are often there several times.
-            if text.contains(where: \.isLetter), !margins.contains(text) { margins.append(text) }
+            if let node = try archive.xml(WordArchive.resolve(link.target, from: main)) { margins.append(node) }
         }
-        reader.addHeadersAndFooters(margins)
+        reader.finish(margins: margins)
         if archive.holdsMacros { reader.addMacros() }
 
         return WordManuscript(reader: reader, styles: styles, about: about)

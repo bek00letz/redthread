@@ -225,6 +225,16 @@ struct ImportTests {
         #expect(result.report.texts(.readingAids) == ["ひかり"])
     }
 
+    @Test("words moved out of a comment, a header or a note and never put back are reported")
+    func movedOutOfTheMargins() throws {
+        func moved(_ words: String) -> String { "<w:p><w:moveFrom w:id=\"1\">" + r(words) + "</w:moveFrom>" + r("Rest.") + "</w:p>" }
+        var file = HandMadeFile("<w:p>" + r("Text.") + "<w:r><w:commentReference w:id=\"0\"/></w:r></w:p>")
+        file.comments = "<w:comment w:id=\"0\">" + moved("From a comment.") + "</w:comment>"
+        file.notes = "<w:footnote w:id=\"2\">" + moved("From a note.") + "</w:footnote>"
+        file.headers = [moved("From a header.")]
+        #expect(Set(try file.imported().report.texts(.deletedText)) == ["From a comment.", "From a note.", "From a header."])
+    }
+
     @Test("every sentence of the report is ready to be shown")
     func sentences() {
         for subject in WordReport.Subject.allCases {
@@ -336,7 +346,7 @@ struct AccountingTests {
                 let everything = result.project.allWords + " " + result.report.allWords
                 let missing = maker.expected.filter { !everything.contains($0) }
                 if !missing.isEmpty || !problems.isEmpty {
-                    Issue.record("Missing \(missing), problems \(problems) (seed \(seed))\n\(file.xml)\n\(file.notes ?? "")")
+                    Issue.record("Missing \(missing), problems \(problems) (seed \(seed))\n\(file.xml)\n\(file.notes ?? "")\n\(file.comments ?? "")")
                     return
                 }
             }

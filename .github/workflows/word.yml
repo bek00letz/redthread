@@ -72,12 +72,23 @@ jobs:
           if [ -f "$WORD_MEASURES" ]; then cat "$WORD_MEASURES" >> "$GITHUB_STEP_SUMMARY"; fi
           exit $status
       - name: Keep the exported samples for the other programs
+        id: samples
+        continue-on-error: true
         if: ${{ !cancelled() && matrix.samples }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: samples
           path: ${{ runner.temp }}/samples
           retention-days: 5
+      # The runner's network can fail for a moment. The next job says so if both attempts did.
+      - name: Try once more to keep them
+        if: ${{ !cancelled() && steps.samples.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: samples
+          path: ${{ runner.temp }}/samples
+          retention-days: 5
+          overwrite: true
 
   outside:
     name: Other programs read the exported files
