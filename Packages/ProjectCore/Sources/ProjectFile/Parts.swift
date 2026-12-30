@@ -42,6 +42,10 @@ package enum PartPath {
         else { return nil }
         return id
     }
+
+    package static func assetName(from path: String) -> AssetName? {
+        path.hasPrefix(assets) ? AssetName(String(path.dropFirst(assets.count))) : nil
+    }
 }
 
 package func sha256(_ data: Data) -> String {

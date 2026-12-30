@@ -4,18 +4,21 @@ import ProjectModel
 
 /// Remembers, on this Mac only, what changed since the last save, so a crash costs seconds of writing.
 ///
-/// The app gives each project its own folder outside the project. Every record holds the full text of
+/// The app gives each project its own folder outside the project. The first record holds the whole project,
+/// so the journal can bring it back whatever happened to the file. Every later one holds the full text of
 /// the parts that changed, is written to the end of one file, and carries its own fingerprint. A record
 /// cut short by a crash is recognised and ignored; the ones before it still count.
+///
+/// To use it: open it, `recover`, let the author choose, `reset`, and from then on `record`.
 public struct RecoveryJournal: Sendable {
     public enum Recovery: Sendable {
         /// Everything in the journal is already in the file.
         case nothing
         /// The file is the one the journal was kept for. This is it with the unsaved changes.
         case unsavedChanges(ProjectPackage)
-        /// The file changed since, so the two must not be mixed. This is the journal's side,
-        /// to be shown next to the file. The file is untouched.
-        case separateCopy(Project)
+        /// The file changed since, so the two must not be mixed. This is the journal's side with its
+        /// pictures, as a project that has no file yet. The file is untouched.
+        case separateCopy(ProjectPackage)
     }
 
     private struct Record {
@@ -52,12 +55,18 @@ public struct RecoveryJournal: Sendable {
         }
     }
 
+    public enum JournalError: Error, Hashable, Sendable {
+        /// The journal holds writing from before a crash. Recover it, then `reset`.
+        case holdsEarlierWork
+    }
+
     public let folder: URL
     /// Above this many bytes the records are folded into one.
     package var foldingSize = 4 << 20
     private var last: Project?
     private var base: String?
-    /// Everything recorded since `base`, folded.
+    private var holdsEarlierWork = false
+    /// Every part of the project as last recorded. Nil means it was deleted since the first record.
     private var merged: [String: JSON?] = [:]
     /// Length of the file up to its last complete record.
     private var length = 0
@@ -79,44 +88,35 @@ public struct RecoveryJournal: Sendable {
             base = record.base
             merged.merge(record.parts) { _, new in new }
         }
+        holdsEarlierWork = !merged.isEmpty
     }
 
-    /// Starts afresh from a package that was just opened or saved, and matches its file.
+    /// Starts afresh with a package that was just opened, recovered or saved. What the journal held before
+    /// is replaced in one step, so a crash here leaves either the old record or the new one.
     public mutating func reset(to package: ProjectPackage) throws {
-        try clear()
-        base = package.savedState
-        // A project that was never saved has to be recorded in full.
-        last = package.savedState == nil ? nil : package.project
-    }
-
-    private mutating func clear() throws {
-        let empty = folder.appending(path: "journal.new")
-        try? FileManager.default.removeItem(at: empty)
-        try Disk.write(Data(), to: empty)
-        try Disk.move(empty, to: file)
-        try Disk.flush(folder)
-        try? FileManager.default.removeItem(at: pictures)
-        length = 0
-        merged = [:]
+        try writePictures(package)
+        let parts = ProjectParts.encode(package.project).mapValues { Optional($0) }
+        try replaceAll(with: parts, base: package.savedState)
+        last = package.project
+        holdsEarlierWork = false
+        let needed = Set(package.unsavedPictures.keys.map(\.description))
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: pictures.path)) ?? [] where !needed.contains(name) {
+            try? FileManager.default.removeItem(at: pictures.appending(path: name))
+        }
     }
 
     /// Records what changed since the last record. Cheap when little did.
     public mutating func record(_ package: ProjectPackage) throws {
-        if base != package.savedState {
-            // Nobody said what the file held, so everything is recorded, not only the latest change.
-            try clear()
-            base = package.savedState
-            last = nil
-        }
+        // Writing on would push out what the author has not been offered yet.
+        if holdsEarlierWork { throw JournalError.holdsEarlierWork }
+        guard let last, base == package.savedState else { return try reset(to: package) }
         let project = package.project
         var changed: [String: JSON?] = [:]
-        for (id, section) in project.sections where last?.sections[id] != section {
+        for (id, section) in project.sections where last.sections[id] != section {
             changed.updateValue(section.json, forKey: PartPath.section(id))
         }
-        if let last {
-            for id in last.sections.keys where project.sections[id] == nil {
-                changed.updateValue(nil, forKey: PartPath.section(id))
-            }
+        for id in last.sections.keys where project.sections[id] == nil {
+            changed.updateValue(nil, forKey: PartPath.section(id))
         }
         let others: [(String, (Project) -> JSON)] = [
             (PartPath.project, ProjectParts.projectPart), (PartPath.story, ProjectParts.storyPart),
@@ -124,10 +124,37 @@ public struct RecoveryJournal: Sendable {
         ]
         for (path, part) in others {
             let new = part(project)
-            if last.map(part) != new { changed.updateValue(new, forKey: path) }
+            if part(last) != new { changed.updateValue(new, forKey: path) }
         }
         if changed.isEmpty { return }
 
+        try writePictures(package)
+        let record = Self.encode(Record(base: base, parts: changed))
+        let whole = merged.merging(changed) { _, new in new }
+        if length + record.count > foldingSize {
+            try replaceAll(with: whole.filter { $0.value != nil }, base: base)
+            // One long project must not be folded again on every keystroke.
+            foldingSize = max(foldingSize, length * 2)
+        } else {
+            try append(record)
+            merged = whole
+        }
+        self.last = project
+    }
+
+    private mutating func replaceAll(with parts: [String: JSON?], base: String?) throws {
+        let record = Self.encode(Record(base: base, parts: parts))
+        let new = folder.appending(path: "journal.new")
+        try? FileManager.default.removeItem(at: new)
+        try Disk.write(record, to: new)
+        try Disk.move(new, to: file)
+        try Disk.flush(folder)
+        length = record.count
+        merged = parts
+        self.base = base
+    }
+
+    private func writePictures(_ package: ProjectPackage) throws {
         for (name, data) in package.unsavedPictures {
             let url = pictures.appending(path: name.description)
             if FileManager.default.fileExists(atPath: url.path) { continue }
@@ -137,23 +164,6 @@ public struct RecoveryJournal: Sendable {
             try Disk.write(data, to: partial)
             try Disk.move(partial, to: url)
         }
-
-        merged.merge(changed) { _, new in new }
-        let record = Self.encode(Record(base: base, parts: changed))
-        if length + record.count > foldingSize {
-            let whole = Self.encode(Record(base: base, parts: merged))
-            let folded = folder.appending(path: "journal.new")
-            try? FileManager.default.removeItem(at: folded)
-            try Disk.write(whole, to: folded)
-            try Disk.move(folded, to: file)
-            try Disk.flush(folder)
-            length = whole.count
-            // One long project must not be folded again on every keystroke.
-            foldingSize = max(foldingSize, whole.count * 2)
-        } else {
-            try append(record)
-        }
-        last = project
     }
 
     private mutating func append(_ record: Data) throws {
@@ -169,24 +179,27 @@ public struct RecoveryJournal: Sendable {
 
     /// What to do with the journal now that a file was opened. Changes nothing on disk.
     public func recover(for package: ProjectPackage) -> Recovery {
-        guard !merged.isEmpty else { return .nothing }
-        var parts = ProjectParts.encode(package.project)
-        for (path, json) in merged { parts[path] = json }
-        let (project, _) = ProjectParts.decode(parts.mapValues { .success($0) }, fallbackID: package.project.id)
-        if project == package.project { return .nothing }
-        guard base == package.savedState, package.access == .editable else { return .separateCopy(project) }
-        var recovered = package
-        recovered.project = project
-        recovered.restoreUnsavedPictures(storedPictures())
-        return .unsavedChanges(recovered)
+        guard let journal = recoverWithoutFile(), journal.project != package.project else { return .nothing }
+        if base == package.savedState, package.access == .editable {
+            var recovered = package
+            recovered.project = journal.project
+            recovered.restoreUnsavedPictures(journal.unsavedPictures)
+            return .unsavedChanges(recovered)
+        }
+        var copy = journal
+        for name in copy.missingPictures() {
+            if let data = try? package.picture(name) { copy.restoreUnsavedPictures([name: data]) }
+        }
+        return .separateCopy(copy)
     }
 
-    /// A project that was never saved, if the journal holds one.
-    public func recoverUnsaved() -> ProjectPackage? {
-        guard base == nil, let json = merged[PartPath.project], json != nil else { return nil }
+    /// What the journal holds, for a project that was never saved or whose file is gone.
+    /// Pictures that were only in the file are then missing, and `missingPictures` names them.
+    public func recoverWithoutFile() -> ProjectPackage? {
+        guard let json = merged[PartPath.project], json != nil else { return nil }
         let parts = merged.compactMapValues { $0 }.mapValues { Result<JSON, any Error>.success($0) }
         let (project, notices) = ProjectParts.decode(parts, fallbackID: ProjectID(UUID()))
-        guard !notices.contains(where: { $0.path == PartPath.project }) else { return nil }
+        guard !notices.contains(where: { $0.path == PartPath.project && $0.kind == .damaged }) else { return nil }
         var package = ProjectPackage(project: project)
         package.restoreUnsavedPictures(storedPictures())
         return package

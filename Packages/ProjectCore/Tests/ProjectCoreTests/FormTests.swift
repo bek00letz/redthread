@@ -66,6 +66,9 @@ struct FormTests {
         #expect(annas.count == 2)
         #expect(annas[0].world != annas[1].world)
         #expect(throws: EditError.differentWorlds) { try project.joinItems(annas[0].id, annas[1].id) }
+        let stories = project.outline.all
+        var ids = IdentityMaker.repeatable()
+        #expect(throws: EditError.differentWorlds) { try project.joinSectionToPrevious(stories[1], ids: &ids) }
         #expect(project.items.count == 2)
     }
 

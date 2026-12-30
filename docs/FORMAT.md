@@ -1,6 +1,6 @@
 # The project file
 
-Status: format 1.0. The code is in `Packages/ProjectCore`. Each rule below has a test.
+Status: format 1.0. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
 
 A project is a folder that the Finder shows as one document. Inside are plain text files (JSON) and the pictures exactly as they were added. The author's words can be read with any text editor, without this app.
 
@@ -73,6 +73,7 @@ A selection inside one scene is text. Scene breaks *inside* the selection are co
 - **A newer major version** opens for reading only. A newer minor version can be edited and keeps its number.
 - **No readable manifest or `project.json`:** reading only, because the version or the order is not known. The sections can still be read.
 - **Any other unreadable file** is reported and its bytes are kept. The rest can be edited.
+- **A damaged picture** is reported and never stops the rest from being saved. Adding the same picture again mends it, and the damaged file is set aside. Opening checks only the size of pictures; a slower check reads them in full.
 - **Missing files** are reported each time, until they return or the author removes the entry.
 - **Text the outline does not mention** appears under Not placed. It is never hidden.
 - **Repeated identities**, from files mixed by a sync service, are repaired the same way every time and reported.
@@ -84,11 +85,17 @@ A selection inside one scene is text. Scene breaks *inside* the selection are co
 3. Open that package as if for the first time and compare it with the project.
 4. Check the old file once more, then exchange the two in one step.
 
+In the same moment as the exchange, the file that was replaced is checked again. If another Mac or app saved it a moment earlier, it goes back and nothing is lost.
+
 If anything fails before step 4, the old file has not been touched. On drives that cannot exchange two folders, the old one waits beside the new under a hidden name, and opening puts it back if the save never finished.
 
 Before a change that touches much of the project, a named version is saved first. If that fails, the change does not happen.
 
-**The journal** is a separate folder on this Mac, outside the project. It records the full text of what changed since the last save. After a crash, complete records are offered back. If the file changed on another Mac meanwhile, the two are shown side by side and never mixed.
+**The journal** is a separate folder on this Mac, outside the project. Its first record holds the whole project; every later one holds the full text of what changed. A record cut short by a crash is ignored, and the ones before it count. It can bring the project back even if the file is gone.
+
+After a crash, the writing in the journal is offered back. Nothing new can be recorded over it until that is settled. If the file changed on another Mac meanwhile, the journal's side becomes a separate project with its pictures. The two are never mixed.
+
+**App:** open the journal, recover, let the author choose, reset, then record as they write.
 
 ## Rules for changing this format
 
@@ -100,7 +107,7 @@ Before a change that touches much of the project, a named version is saved first
 
 `ProjectText` turns a section into AppKit attributed text and back. The model is the truth; the text on screen is a view of it.
 
-- Every paragraph ends in one line break, the last one too. That character holds the paragraph's identity even when the paragraph is empty. The editor must not let the caret go past the last one.
+- Every paragraph ends in one line break, the last one too. That character holds the paragraph's identity even when the paragraph is empty. **App:** the caret must not go past the last one.
 - Three attributes carry the data: `project.paragraph`, `project.marks` and `project.element`. Fonts and colours are for show and are never read back.
 - Edits go through the model, as a range and a replacement. Reading the whole view back is the fallback. It cannot always tell where a deleted scene break was, so when in doubt it keeps the break.
-- Undo belongs to the model. The text view's own undo must be off.
+- **App:** undo belongs to the model. The text view's own undo must be off.

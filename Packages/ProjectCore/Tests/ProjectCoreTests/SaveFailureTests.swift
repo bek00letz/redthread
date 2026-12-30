@@ -125,20 +125,23 @@ struct SaveFailureTests {
         try setup.check(isNew: false, "locked folder")
     }
 
-    @Test("A file changed by someone else during the save is not overwritten")
-    func changedDuringSave() throws {
-        let setup = try Setup()
-        var mine = try ProjectPackage.open(setup.file)
-        mine.project = setup.new
-        #expect(throws: PackageError.changedOnDisk) {
-            try mine.save { step in
-                guard step == .staged else { return }
-                var theirs = try ProjectPackage.open(setup.file)
-                theirs.project.title = "Theirs"
-                try theirs.save()
+    @Test("A file changed by someone else during the save is not overwritten, not even at the last moment", arguments: [true, false])
+    func changedDuringSave(swap: Bool) throws {
+        for moment in [SaveStep.staged, .sealed, .validated] {
+            let setup = try Setup()
+            var mine = try ProjectPackage.open(setup.file)
+            mine.project = setup.new
+            #expect(throws: PackageError.changedOnDisk, "at \(moment)") {
+                try mine.save(options: Self.options(swap: swap)) { step in
+                    guard step == moment else { return }
+                    var theirs = try ProjectPackage.open(setup.file)
+                    theirs.project.title = "Theirs"
+                    try theirs.save()
+                }
             }
+            #expect(try ProjectPackage.open(setup.file).project.title == "Theirs", "at \(moment)")
+            #expect(try setup.leftovers() == [], "at \(moment)")
         }
-        #expect(try ProjectPackage.open(setup.file).project.title == "Theirs")
     }
 }
 

@@ -47,6 +47,10 @@ struct RandomSession {
             let section = try project.addSection(role: ProjectForm.named(form).bodyRoles[0], ids: &ids)
             for _ in 0..<3 { try project.type(words() + "\n", replacing: 0..<0, in: section, ids: &ids) }
         }
+        // A session is too short to gather people and places of its own to join and nest.
+        for finding in [.person, .person, .place, .place] as [Finding] {
+            project.addItem(ExactString(words()), foundAs: finding, in: project.worlds[0].id, ids: &ids)
+        }
     }
 
     // MARK: Choices
@@ -177,6 +181,9 @@ extension RandomSession {
         counts[kind, default: 0] += 1
         log.append("\(kind) \(detail.debugDescription)")
     }
+
+    /// The step chosen could not be done here, so it must not count as tested.
+    mutating func skipped(_ kind: String) { counts[kind, default: 0] -= 1 }
 
     /// Replaces text and compares with three independent ways of doing the same.
     mutating func change(
@@ -371,7 +378,8 @@ extension RandomSession {
             do {
                 try project.joinSectionToPrevious(section.id, ids: &ids)
             } catch EditError.nothingBefore, EditError.differentWorlds {
-                return
+                if project.sections[section.id] != section { throw failure("a refused join changed something") }
+                return skipped("join section")
             }
             if totalText() != text { throw failure("joining sections changed the text") }
         case 3:
@@ -380,7 +388,7 @@ extension RandomSession {
             do {
                 try project.moveSection(section.id, to: pick(OutlineZone.allCases), inside: chance(40) ? target : nil, at: number(0..<3))
             } catch EditError.wouldContainItself {
-                return
+                return skipped("move section")
             }
             if totalText() != text { throw failure("moving a section changed the text") }
         case 4 where project.sections.count < 8:
@@ -406,8 +414,10 @@ extension RandomSession {
                             in: pick(project.worlds).id, ids: &ids)
         case 2 where items.count > 1:
             note("join items")
-            let first = pick(items), second = pick(items)
-            guard first.id != second.id, first.world == second.world else { return }
+            let first = pick(items)
+            let others = items.filter { $0.id != first.id && $0.world == first.world }
+            guard !others.isEmpty else { return skipped("join items") }
+            let second = pick(others)
             let hadKind = [first, second].contains { item in
                 item.allIDs.contains { id in project.kindAssignments.contains { $0.subject == .item(id) } }
             }
@@ -421,7 +431,11 @@ extension RandomSession {
             }
         case 3 where items.count > 1:
             note("nest item")
-            do { try project.setContainer(pick(items).id, within: pick(items).id) } catch is EditError { return }
+            do {
+                try project.setContainer(pick(items).id, within: pick(items).id)
+            } catch is EditError {
+                return skipped("nest item")
+            }
         case 4:
             note("add kind")
             project.addKind(
@@ -442,7 +456,7 @@ extension RandomSession {
             do {
                 try project.removeKind(removed.id, replacement: replacement.id)
             } catch EditError.replacementNeeded {
-                return
+                return skipped("remove kind")
             }
             if project.kindAssignments.map(\.subject) != assigned || project.items != items {
                 throw failure("removing a kind removed a card")
@@ -468,7 +482,7 @@ extension RandomSession {
             note("decide")
             let section = anySection()
             let block = pick(section.blocks)
-            guard block.length > 0 else { return }
+            guard block.length > 0 else { return skipped("decide") }
             let low = block.aligned(number(0..<block.length))
             let high = block.aligned(number(low..<(block.length + 1)))
             guard let passage = project.passage(in: block.id, low..<max(low, high)) else { throw failure("no passage") }

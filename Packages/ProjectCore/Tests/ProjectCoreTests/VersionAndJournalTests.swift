@@ -65,6 +65,8 @@ struct VersionAndJournalTests {
 
     @Test("Versions share what did not change, and stay after many more")
     mutating func sharing() throws {
+        // So that no two parts happen to be the same.
+        package.project.addItem("The surveyor", foundAs: .person, in: package.project.worlds[0].id, ids: &ids)
         for number in 0..<20 {
             try package.project.type("\(number) ", replacing: 0..<0, in: first, ids: &ids)
             package.keepVersion(named: ExactString("Version \(number)"), at: date.addingTimeInterval(Double(number)), ids: &ids)
@@ -101,6 +103,57 @@ struct VersionAndJournalTests {
     // MARK: Journal
 
     private var journalFolder: URL { folder.file("Journal") }
+
+    private mutating func insertPicture(_ number: Int) throws -> AssetName {
+        let name = try package.addPicture(smallPicture(number), fileExtension: "png")
+        let picture = Picture(id: ids.make(), asset: name)
+        try package.project.paste(
+            Fragment(origin: package.project.id, lines: [.init(inlines: [.picture(picture)])]),
+            replacing: 0..<0, in: first, ids: &ids
+        )
+        return name
+    }
+
+    @Test("Work from before a crash cannot be pushed out by new writing, and taking it back keeps it safe")
+    mutating func secondCrash() throws {
+        var journal = try RecoveryJournal(folder: journalFolder)
+        try journal.reset(to: package)
+        let gone = package.project.outline.all[1]
+        try package.project.deleteSection(gone)
+        let picture = try insertPicture(6)
+        try journal.record(package)
+
+        // Crash. The app opens the file and writes on without asking the author.
+        let opened = try ProjectPackage.open(file)
+        var second = try RecoveryJournal(folder: journalFolder)
+        #expect(throws: RecoveryJournal.JournalError.holdsEarlierWork) { try second.record(opened) }
+
+        // This time it asks, the author takes the work back, and it crashes again at once.
+        guard case .unsavedChanges(let recovered) = second.recover(for: opened) else {
+            Issue.record("Nothing was recovered")
+            return
+        }
+        try second.reset(to: recovered)
+        guard case .unsavedChanges(let again) = try RecoveryJournal(folder: journalFolder).recover(for: opened) else {
+            Issue.record("The recovered work was gone after a second crash")
+            return
+        }
+        #expect(again.project == package.project)
+        #expect(again.project.sections[gone] == nil)
+        #expect(again.project.outline[.unplaced].isEmpty)
+        #expect(try again.picture(picture) == smallPicture(6))
+    }
+
+    @Test("A project that was never saved, or whose file is gone, comes back from the journal alone")
+    func withoutFile() throws {
+        for project in [try Samples.memoir(), try Samples.verse()] {
+            let folder = self.folder.file("Journal of \(project.id)")
+            var journal = try RecoveryJournal(folder: folder)
+            try journal.record(ProjectPackage(project: project))
+            #expect(try RecoveryJournal(folder: folder).recoverWithoutFile()?.project == project)
+        }
+        #expect(try RecoveryJournal(folder: folder.file("Empty")).recoverWithoutFile() == nil)
+    }
 
     @Test("Unsaved writing comes back after a crash, pictures included")
     mutating func recovery() throws {
@@ -150,20 +203,32 @@ struct VersionAndJournalTests {
 
     @Test("If the file changed on another Mac meanwhile, the two are not mixed")
     mutating func conflict() throws {
+        let saved = try insertPicture(3)
+        try package.save()
         var journal = try RecoveryJournal(folder: journalFolder)
         try journal.reset(to: package)
         var theirs = try ProjectPackage.open(file)
         try theirs.project.type("Theirs. ", replacing: 0..<0, in: first, ids: &ids)
+        try theirs.project.type("Theirs. ", replacing: 0..<0, in: package.project.outline.all[1], ids: &ids)
         try theirs.save()
         try package.project.type("Mine. ", replacing: 0..<0, in: first, ids: &ids)
+        let unsaved = try insertPicture(4)
         try journal.record(package)
         let opened = try ProjectPackage.open(file)
-        guard case .separateCopy(let copy) = try RecoveryJournal(folder: journalFolder).recover(for: opened) else {
+        guard case .separateCopy(var copy) = try RecoveryJournal(folder: journalFolder).recover(for: opened) else {
             Issue.record("The conflict was not noticed")
             return
         }
-        #expect(copy.sections[first]?.plainText.hasPrefix("Mine. ") == true)
+        // Exactly this side, with nothing of theirs, even in chapters only they changed.
+        #expect(copy.project == package.project)
         #expect(try ProjectPackage.open(file).project == theirs.project)
+        #expect(copy.missingPictures() == [])
+        #expect(throws: PackageError.somethingElseIsThere) { try copy.save(to: file) }
+        let beside = folder.file("Mine")
+        try copy.save(to: beside)
+        #expect(try ProjectPackage.open(beside).project == package.project)
+        #expect(try ProjectPackage.open(beside).picture(saved) == smallPicture(3))
+        #expect(try ProjectPackage.open(beside).picture(unsaved) == smallPicture(4))
     }
 
     @Test("A journal cut off anywhere still gives back every complete record")
@@ -194,7 +259,7 @@ struct VersionAndJournalTests {
             var next = opened
             next.project = expected
             next.project.title = "After"
-            try cut.record(next)
+            try cut.reset(to: next)
             guard case .unsavedChanges(let later) = try RecoveryJournal(folder: other).recover(for: opened) else {
                 Issue.record("Nothing after the cut at \(length)")
                 continue

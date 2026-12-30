@@ -267,6 +267,62 @@ struct PackageTests {
         #expect(read.checkPictures() == [])
     }
 
+    @Test("A damaged picture is reported, never blocks saving, and is set aside when the good one is added again")
+    mutating func damagedPicture() throws {
+        let data = smallPicture(5)
+        let name = try package.addPicture(data, fileExtension: "png")
+        try package.save()
+        let path = "assets/\(name)"
+        let broken = Data(data.dropLast(4))
+        try broken.write(to: self.path(path))
+
+        var opened = try ProjectPackage.open(file)
+        for round in 0..<3 {
+            #expect(opened.access == .editable)
+            #expect(opened.notices.filter { $0.path == path }.map(\.kind) == [.damaged])
+            opened.project.title = ExactString("Round \(round)")
+            try opened.save()
+            #expect(try Data(contentsOf: self.path(path)) == broken)
+            opened = try ProjectPackage.open(file)
+        }
+        _ = try opened.addPicture(data, fileExtension: "png")
+        try opened.save()
+        opened = try ProjectPackage.open(file)
+        #expect(try opened.picture(name) == data)
+        #expect(opened.notices.map(\.kind) == [.setAside])
+        #expect(try Data(contentsOf: self.path(try #require(opened.notices.first).path)) == broken)
+
+        // Damage that leaves the size alone is found by the slower check, and mended the same way.
+        var flipped = data
+        flipped[flipped.count / 2] ^= 0x01
+        try flipped.write(to: self.path(path))
+        opened = try ProjectPackage.open(file)
+        #expect(opened.checkPictures().map(\.path) == [path])
+        _ = try opened.addPicture(data, fileExtension: "png")
+        try opened.save()
+        #expect(try ProjectPackage.open(file).checkPictures() == [])
+    }
+
+    @Test("An unknown file that something else changes while the project is open is carried as it is now")
+    func unknownFileChanges() throws {
+        try Data("one".utf8).write(to: path("board.json"))
+        var opened = try ProjectPackage.open(file)
+        try Data("two, longer".utf8).write(to: path("board.json"))
+        opened.project.title = "Changed"
+        try opened.save()
+        #expect(try Data(contentsOf: path("board.json")) == Data("two, longer".utf8))
+        #expect(try ProjectPackage.open(file).notices == [])
+    }
+
+    @Test("Another project waiting under the hidden name is never thrown away")
+    func strangerWaiting() throws {
+        var other = ProjectPackage(project: try Samples.verse())
+        let hidden = folder.url.appending(path: ".\(file.lastPathComponent).previous-other")
+        try other.save(to: hidden)
+        #expect(try ProjectPackage.open(file).project == package.project)
+        #expect(try ProjectPackage.open(hidden).project == other.project)
+    }
+
     @Test("A deleted section's file goes, and only that")
     mutating func deletedSection() throws {
         let extra = try package.project.addSection(role: .essay, title: "Knobs", ids: &ids)

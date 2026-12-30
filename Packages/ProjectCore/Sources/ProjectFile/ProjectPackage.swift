@@ -99,13 +99,14 @@ extension ProjectPackage {
 
         var parts: [String: Result<JSON, any Error>] = [:]
         var entries: [String: Manifest.Entry] = [:]
+        var damagedPictures: Set<String> = []
         for path in listing.files where path != PartPath.manifest {
             let known = manifest?.files[path]
-            // Pictures can be large, and their names already are their fingerprints. Their size is checked
-            // here, their bytes by `checkPictures`.
-            if path.hasPrefix(PartPath.assets), let known {
+            // Pictures can be large, and their names already are their fingerprints. Only their size is
+            // checked here, their bytes by `checkPictures`.
+            let picture = PartPath.assetName(from: path)
+            if let picture, let known, known.fingerprint == picture.fingerprint, listing.size(path) == known.bytes {
                 entries[path] = known
-                if listing.size(path) != known.bytes { notices.append(Notice(.changedOutside, path)) }
                 continue
             }
             let isPart = path == PartPath.project || path == PartPath.story || path == PartPath.decisions
@@ -114,7 +115,12 @@ extension ProjectPackage {
             if case .success(let data) = result {
                 let entry = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
                 entries[path] = entry
-                if let known, known != entry { notices.append(Notice(.changedOutside, path)) }
+                if let picture, picture.fingerprint != entry.fingerprint {
+                    damagedPictures.insert(path)
+                    notices.append(Notice(.damaged, path))
+                } else if let known, known != entry {
+                    notices.append(Notice(.changedOutside, path))
+                }
             }
             if isPart { parts[path] = result.flatMap { data in Result { try JSON(data: data) } } }
         }
@@ -145,7 +151,7 @@ extension ProjectPackage {
         package.format = manifest?.format ?? .current
         package.location = url
         package.owned = Set(parts.keys).subtracting(damaged)
-        package.damaged = damaged
+        package.damaged = damaged.union(damagedPictures)
         package.entries = entries
         package.manifestExtras = manifest?.extras ?? JSONObject()
         package.savedState = savedState
@@ -306,10 +312,14 @@ extension ProjectPackage {
             for (from, to) in carried {
                 try files.copyItem(at: source.root.appending(path: from), to: staging.appending(path: to))
                 if source.links.contains(from) { continue }
-                written[to] = try entries[from] ?? {
+                if PartPath.assetName(from: from) != nil, let known = entries[from] {
+                    written[to] = known
+                } else {
+                    // Something else may have changed this file since it was opened. It is not ours to judge,
+                    // so it is carried forward as it is now.
                     let data = try source.data(from)
-                    return Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
-                }()
+                    written[to] = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
+                }
                 try step(.wrote(to))
             }
         }
@@ -338,7 +348,11 @@ extension ProjectPackage {
         try step(.validated)
 
         // 4. Exchange old and new.
-        try Self.exchange(staging, with: target, targetExists: targetExists, options: options, step: step)
+        let before = self
+        try Self.exchange(staging, with: target, targetExists: targetExists, options: options, step: step) { old in
+            // The very last moment: if someone else saved since the check above, their file goes back.
+            if isSamePlace { _ = try before.checkUnchanged(old) }
+        }
         location = target
         savedState = sha256(manifestData)
         format = newFormat
@@ -388,7 +402,7 @@ extension ProjectPackage {
 
     private static func exchange(
         _ staging: URL, with target: URL, targetExists: Bool, options: SaveOptions,
-        step: (SaveStep) throws -> Void
+        step: (SaveStep) throws -> Void, checkOld: (URL) throws -> Void
     ) throws {
         let folder = target.deletingLastPathComponent()
         guard targetExists else {
@@ -397,6 +411,12 @@ extension ProjectPackage {
             return
         }
         if options.usesSwap, try Disk.swap(staging, target) {
+            do {
+                try checkOld(staging)
+            } catch {
+                _ = try Disk.swap(staging, target)
+                throw error
+            }
             // The old file is now in the temporary folder and goes away with it.
             try Disk.flush(folder, completely: true)
             return
@@ -408,6 +428,7 @@ extension ProjectPackage {
         do {
             try Disk.flush(folder, completely: true)
             try step(.movedAside)
+            try checkOld(previous)
             try Disk.move(staging, to: target)
         } catch {
             try Disk.move(previous, to: target)
@@ -434,9 +455,13 @@ extension ProjectPackage {
             if let newest { try Disk.move(newest, to: target) }
             return
         }
-        // The new file is in place and complete, so what waited beside it is no longer needed.
-        guard (try? read(target).access) == .editable else { return }
-        for name in names { try? files.removeItem(at: folder.appending(path: name)) }
+        // The new file is in place and complete, so the older state of the same project is no longer needed.
+        // Any other project that waits here is somebody's work and stays.
+        guard let current = try? read(target), current.access == .editable else { return }
+        for name in names {
+            let waiting = folder.appending(path: name)
+            if (try? read(waiting).project.id) == current.project.id { try? files.removeItem(at: waiting) }
+        }
     }
 
     private static func modified(_ url: URL) -> Date {
@@ -451,8 +476,21 @@ extension ProjectPackage {
     /// Adds a picture's file, exactly as it is. The same picture added twice is stored once.
     public mutating func addPicture(_ data: Data, fileExtension: String) throws -> AssetName {
         guard let name = AssetName(data: data, fileExtension: fileExtension) else { throw PackageError.noSuchPicture }
-        if entries[PartPath.asset(name)] == nil { newAssets[name] = data }
+        keep(data, as: name)
         return name
+    }
+
+    private mutating func keep(_ data: Data, as name: AssetName) {
+        if newAssets[name] != nil { return }
+        let path = PartPath.asset(name)
+        if let current = try? picture(name) {
+            let mark = sha256(current)
+            if mark == name.fingerprint { return }
+            // The file under this name is damaged. The good one takes its place and it is set aside.
+            entries[path] = Manifest.Entry(bytes: current.count, fingerprint: mark)
+            damaged.insert(path)
+        }
+        newAssets[name] = data
     }
 
     public func picture(_ name: AssetName) throws -> Data {
@@ -470,8 +508,7 @@ extension ProjectPackage {
     public func checkPictures() -> [Notice] {
         guard let location else { return [] }
         return entries.keys.sorted().compactMap { path in
-            guard path.hasPrefix(PartPath.assets), let name = AssetName(String(path.dropFirst(PartPath.assets.count)))
-            else { return nil }
+            guard let name = PartPath.assetName(from: path) else { return nil }
             guard let data = try? Data(contentsOf: location.appending(path: path)) else {
                 return Notice(.missing, path)
             }
@@ -482,7 +519,7 @@ extension ProjectPackage {
     package var unsavedPictures: [AssetName: Data] { newAssets }
 
     package mutating func restoreUnsavedPictures(_ pictures: [AssetName: Data]) {
-        for (name, data) in pictures where entries[PartPath.asset(name)] == nil { newAssets[name] = data }
+        for (name, data) in pictures { keep(data, as: name) }
     }
 }
 
