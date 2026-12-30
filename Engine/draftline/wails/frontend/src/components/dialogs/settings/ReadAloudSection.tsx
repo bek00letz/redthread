@@ -1,0 +1,219 @@
+import { useEffect, useState } from 'react'
+import type { ReadAloudSectionProps } from './types'
+import { READ_ALOUD_VOICES } from '../../../services/readaloud/voices'
+import { useReadAloudStore } from '../../../store/readAloudStore'
+import { useAppStore } from '../../../store/appStore'
+
+const SPEED_STEPS = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2.0]
+
+function formatMB(bytes: number): string {
+  return `${Math.round(bytes / (1024 * 1024))} MB`
+}
+
+function GlowToggle() {
+  const glow = useAppStore(s => s.settings.read_aloud_glow)
+  const saveSettings = useAppStore(s => s.saveSettings)
+  return (
+    <label className="settings-toggle" title="Toggle the player's glow accents">
+      <input type="checkbox" checked={glow} onChange={e => void saveSettings({ read_aloud_glow: e.target.checked })} />
+      <span className="settings-toggle-track"><span className="settings-toggle-thumb" /></span>
+      <span className="settings-toggle-label">Glow accents {glow ? 'on' : 'off'}</span>
+    </label>
+  )
+}
+
+export default function ReadAloudSection({
+  voice, setVoice,
+  speed, setSpeed,
+  threads, setThreads,
+}: ReadAloudSectionProps) {
+  const modelState = useReadAloudStore(s => s.modelState)
+  const bytesTotal = useReadAloudStore(s => s.bytesTotal)
+  const download = useReadAloudStore(s => s.download)
+  const modelError = useReadAloudStore(s => s.modelError)
+  const diagnostics = useReadAloudStore(s => s.diagnostics)
+  const nativeSupported = useReadAloudStore(s => s.nativeSupported)
+  const nativeBytesTotal = useReadAloudStore(s => s.nativeBytesTotal)
+  const verified = useReadAloudStore(s => s.verified)
+  const verifying = useReadAloudStore(s => s.verifying)
+  const installInfo = useReadAloudStore(s => s.installInfo)
+  const corruptFiles = useReadAloudStore(s => s.corruptFiles)
+  const verifyModel = useReadAloudStore(s => s.verifyModel)
+  const downloadModel = useReadAloudStore(s => s.downloadModel)
+  const cancelDownload = useReadAloudStore(s => s.cancelDownload)
+  const removeModel = useReadAloudStore(s => s.removeModel)
+  const [showDiagnostics, setShowDiagnostics] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    // Full-hash audit whenever the section opens; drives the three states
+    // (Not installed / Installed verified / Corrupt).
+    void verifyModel()
+  }, [verifyModel])
+
+  const pct = download && download.overall_total > 0
+    ? Math.min(100, Math.round((download.overall_received / download.overall_total) * 100))
+    : 0
+  const sizeLabel = (nativeBytesTotal || bytesTotal) > 0 ? formatMB(nativeBytesTotal || bytesTotal) : '~168 MB'
+
+  return (
+    <>
+      <div className="settings-section-label" style={{ marginTop: 0 }}>Voice Model</div>
+
+      <div className="settings-cc-card">
+        <div className="settings-cc-header">
+          <span className="settings-cc-title">Kokoro voices</span>
+          {(modelState === 'unknown' || verifying) && <span className="settings-cc-badge checking">{verifying ? 'Verifying…' : 'Checking…'}</span>}
+          {modelState === 'ready' && !verifying && (
+            <span className="settings-cc-badge ok">
+              ✓ Installed{installInfo ? ` v${installInfo.version}` : ''} — {installInfo ? formatMB(installInfo.bytes) : sizeLabel}{verified ? ', verified' : ''}
+            </span>
+          )}
+          {modelState === 'corrupt' && !verifying && <span className="settings-cc-badge error">Corrupt — {corruptFiles.length} file{corruptFiles.length === 1 ? '' : 's'}</span>}
+          {modelState === 'missing' && !verifying && <span className="settings-cc-badge error">Not installed</span>}
+          {modelState === 'error' && !verifying && <span className="settings-cc-badge error">Error</span>}
+          {modelState === 'downloading' && <span className="settings-cc-badge checking">Downloading… {pct}%</span>}
+          <button
+            className="settings-cc-recheck"
+            onClick={() => void verifyModel()}
+            title="Verify all files (sha256)"
+            disabled={modelState === 'downloading' || verifying}
+          >
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <path d="M10.5 2A5 5 0 1 0 11 6.5"/><polyline points="10.5 1 10.5 3.5 8 3.5"/>
+            </svg>
+          </button>
+        </div>
+        <p className="settings-cc-desc">
+          Reads your manuscript aloud with the Kokoro-82M voice model (Apache 2.0), entirely on
+          this machine. The only network use is this one-time {sizeLabel} download from pinned,
+          checksum-verified sources; at playback nothing leaves your computer.
+        </p>
+
+        {(modelState === 'missing' || modelState === 'error') && (
+          <div className="settings-cc-setup">
+            <button className="dialog-btn primary" style={{ marginTop: 4 }} onClick={downloadModel}>
+              Download voice model ({sizeLabel})
+            </button>
+            <p className="settings-hint" style={{ marginTop: 8, marginBottom: 0 }}>
+              The download can be cancelled and resumes where it left off.
+            </p>
+          </div>
+        )}
+
+        {modelState === 'corrupt' && (
+          <div className="settings-cc-setup">
+            <p className="settings-hint read-aloud-error" style={{ marginTop: 4, marginBottom: 8 }}>
+              Verification failed: {corruptFiles.slice(0, 3).join(', ')}{corruptFiles.length > 3 ? ` +${corruptFiles.length - 3} more` : ''}.
+              Playback is disabled until the install verifies.
+            </p>
+            <button className="dialog-btn primary" onClick={downloadModel}>
+              Repair — re-download failed files
+            </button>
+          </div>
+        )}
+
+        {modelState === 'downloading' && (
+          <div className="settings-cc-setup">
+            <div className="read-aloud-progress" style={{ marginTop: 4 }}>
+              <div className="read-aloud-progress-fill" style={{ width: `${pct}%` }} />
+            </div>
+            <p className="settings-hint" style={{ marginTop: 6, marginBottom: 8 }}>
+              {download
+                ? `${formatMB(download.overall_received)} of ${formatMB(download.overall_total)} — ${download.file}`
+                : 'Starting download…'}
+            </p>
+            <button className="dialog-btn" onClick={cancelDownload}>Cancel download</button>
+          </div>
+        )}
+
+        {modelState === 'ready' && (
+          <button className="dialog-btn" style={{ marginTop: 4 }} onClick={() => void removeModel()}>
+            Remove downloaded model
+          </button>
+        )}
+
+        {modelError && <p className="settings-hint read-aloud-error" style={{ marginTop: 8 }}>{modelError}</p>}
+      </div>
+
+      <div className="settings-section-label">Voice</div>
+      <div className="dialog-field">
+        <label className="dialog-label">Voice</label>
+        <select className="dialog-select" value={voice} onChange={e => setVoice(e.target.value)}>
+          {READ_ALOUD_VOICES.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
+        </select>
+      </div>
+      <div className="dialog-field">
+        <label className="dialog-label">Speed</label>
+        <select className="dialog-select" value={String(Math.round(speed * 10) / 10)} onChange={e => setSpeed(Number(e.target.value))}>
+          {SPEED_STEPS.map(s => <option key={s} value={String(s)}>{s.toFixed(1)}× {s === 1.1 ? '(default)' : s === 1.0 ? '(natural)' : ''}</option>)}
+        </select>
+      </div>
+
+      <div className="settings-section-label">Player</div>
+      <div className="dialog-field">
+        <GlowToggle />
+        <div className="settings-hint">
+          Glow accents are the soft dot on the player's progress line and the halo on the play
+          button while reading.
+        </div>
+      </div>
+
+      <div className="settings-section-label">Performance</div>
+      {!nativeSupported && (
+        <div className="settings-hint read-aloud-error">
+          Native Read Aloud is not available for this operating-system architecture.
+        </div>
+      )}
+      {nativeSupported && (
+        <div className="settings-hint">
+          Draftline uses the native sherpa-onnx runtime exclusively. Playback never falls back
+          to browser WASM, WebGPU, or a remote service.
+        </div>
+      )}
+      <div className="dialog-field">
+        <label className="dialog-label">Threads</label>
+        <div className="settings-theme-row">
+          <button className={`settings-theme-btn${threads === 'auto' ? ' active' : ''}`} onClick={() => setThreads('auto')}>
+            Auto — recommended
+          </button>
+          <button className={`settings-theme-btn${threads === 'single' ? ' active' : ''}`} onClick={() => setThreads('single')}>
+            Single
+          </button>
+        </div>
+        <div className="settings-hint">
+          Auto uses a bounded native session with ordered sentence lookahead. Single limits the
+          same session to one inference thread as a low-resource compatibility mode. Changes apply next playback.
+        </div>
+      </div>
+
+      <div className="settings-section-label">Diagnostics</div>
+      <div className="dialog-field">
+        <div className="settings-path-row">
+          <button className="dialog-btn" onClick={() => setShowDiagnostics(v => !v)}>
+            {showDiagnostics ? 'Hide diagnostics' : 'Show diagnostics'}
+          </button>
+          <button
+            className="dialog-btn"
+            disabled={diagnostics.length === 0}
+            onClick={() => {
+              void navigator.clipboard.writeText(diagnostics.join('\n')).then(() => {
+                setCopied(true)
+                setTimeout(() => setCopied(false), 1500)
+              })
+            }}
+          >
+            {copied ? 'Copied ✓' : 'Copy'}
+          </button>
+        </div>
+        {showDiagnostics && (
+          <div className="settings-cc-log read-aloud-diag-log" style={{ marginTop: 8 }}>
+            {diagnostics.length === 0
+              ? <div>No diagnostics yet — they are recorded when the voice model loads for playback.</div>
+              : diagnostics.map((line, i) => <div key={i}>{line}</div>)}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}

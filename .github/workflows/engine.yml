@@ -1,0 +1,128 @@
+name: Engine
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/engine.yml
+      - Config/**
+      - Engine/**
+      - Packages/EngineClient/**
+      - THIRD-PARTY-NOTICES.md
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bridge:
+    name: Bridge (Go, Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: Engine/go-version
+          cache-dependency-path: Engine/draftline/wails/go.sum
+      - name: The engine is upstream's, unmodified
+        run: Engine/verify-upstream.sh
+      - name: Formatting
+        working-directory: Engine/draftline/wails
+        run: |
+          gofmt -d bridge | tee formatting.diff
+          test ! -s formatting.diff
+          rm formatting.diff
+      - name: Vet
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        run: |
+          go vet ./bridge/...
+          go vet -tags faultinjection ./bridge/...
+      - name: Everything linked is credited, and nothing opens a connection
+        if: success() || failure()
+        run: |
+          Engine/check-linked-modules.sh linux
+          Engine/check-linked-modules.sh darwin
+      - name: Bridge tests
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        run: go test -race -timeout 20m -skip '^TestAccuracy$' -v ./bridge/...
+      - name: Random text, for half a minute
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        run: go test ./bridge/core -run '^$' -fuzz '^FuzzAnyTextMapsBack$' -fuzztime 30s
+      - name: Accuracy on the marked passages
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        env:
+          ACCURACY_REPORT: ${{ runner.temp }}/accuracy.md
+        run: |
+          status=0
+          go test ./bridge/core -run '^TestAccuracy$' -v || status=$?
+          if [ -f "$ACCURACY_REPORT" ]; then
+            { echo "### People and places found"; echo; cat "$ACCURACY_REPORT"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $status
+      - name: Upstream's own tests, for the parts used here
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        run: >
+          go test ./internal/continuity/... ./internal/dialogue/... ./internal/entityresolution/...
+          ./internal/indexing/... ./internal/lingua/... ./internal/plaintext/... ./internal/plotwalk/...
+
+  service:
+    name: Service and client (Swift, macOS)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: Engine/go-version
+          cache-dependency-path: Engine/draftline/wails/go.sum
+      - name: Versions
+        run: |
+          xcodebuild -version
+          swift --version
+          go version
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+      - name: Client tests
+        run: swift test --package-path Packages/EngineClient
+      - name: Build the library, the service and the test host
+        if: success() || failure()
+        run: Engine/Service/assemble.sh
+      - name: Service tests
+        env:
+          ENGINE_REPORT: ${{ runner.temp }}/engine.md
+        run: |
+          status=0
+          swift test --package-path Engine/Service || status=$?
+          if [ -f "$ENGINE_REPORT" ]; then cat "$ENGINE_REPORT" >> "$GITHUB_STEP_SUMMARY"; cat "$ENGINE_REPORT"; fi
+          exit $status
+      - name: Crash reports
+        if: failure()
+        run: |
+          for report in ~/Library/Logs/DiagnosticReports/*; do
+            [ -f "$report" ] && { echo "== $(basename "$report")"; head -c 6000 "$report"; echo; }
+          done || true

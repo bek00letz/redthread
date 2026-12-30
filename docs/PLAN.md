@@ -39,3 +39,14 @@ Each stage ends with checks passing on GitHub and a review. Nothing moves on whi
 - Books are ordinary files, and the app also has a library that shows them. The library is a view of the files, never a second copy. A moved or missing file is found again or explained, not dropped.
 - The document format fits every form in the brief from the start. Long prose is built first; other forms get their own stage once it is comfortable to use.
 - No product name in code, identifiers or file types beyond one configuration file, so choosing a name later is one change.
+
+## What stage 0 showed about the engine
+
+Measured on GitHub's machines. Four short hand-marked passages, marked by one reader, so treat the accuracy figures as rough.
+
+- **Safe to run beside the app.** Repeated forced crashes leave the app running, and the service has no network or file access.
+- **Not reliable about who is who.** Reading a whole novel made identity worse, and wrong answers were marked as accepted. It rarely finds places, and is English only.
+- **So the engine is a source of clues, not the authority.** The app owns identities. A language model does the reading, the engine's findings support or question it, and uncertain cases go to the author.
+- Reading again takes 6 to 7 seconds even for one changed paragraph, so it runs in the background after a pause.
+- **Next proof, before People and places is designed:** Apple's on-device model on the same marked passages. It has to run on a real Mac.
+- Later: check that a crash report cannot contain the author's text.
