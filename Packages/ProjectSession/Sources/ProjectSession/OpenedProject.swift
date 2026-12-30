@@ -170,6 +170,16 @@ enum JournalClaims {
         try? Data(url.standardizedFileURL.path.utf8).write(to: noteFile(folder), options: .atomic)
     }
 
+    /// Whether a project's file, or one that has no file yet, is open in the app right now.
+    static func isOpen(_ url: URL, _ id: ProjectID?, in folders: WorkFolders) -> Bool {
+        let home = key(folders.journals) + "/"
+        let names = inUse.withLock { $0.filter { $0.hasPrefix(home) }.map { String($0.dropFirst(home.count)) } }
+        if let id { return names.contains("\(id)") }
+        let address = url.resolvingSymlinksInPath().path
+        return names.compactMap { notedAddress(in: folders.journals.appending(path: $0)) }
+            .contains { URL(filePath: $0).resolvingSymlinksInPath().path == address }
+    }
+
     private static func claim(_ names: [String], in folders: WorkFolders) throws -> RecoveryJournal {
         let choices = names.map { folders.journals.appending(path: $0, directoryHint: .isDirectory) }
         let free = inUse.withLock { used -> URL? in

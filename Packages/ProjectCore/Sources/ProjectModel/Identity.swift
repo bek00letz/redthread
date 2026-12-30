@@ -25,6 +25,7 @@ public enum PictureSubject {}
 public enum WorldSubject {}
 public enum ItemSubject {}
 public enum KindSubject {}
+public enum LabelSubject {}
 public enum DecisionSubject {}
 public enum VersionSubject {}
 
@@ -37,6 +38,7 @@ public typealias PictureID = Identity<PictureSubject>
 public typealias WorldID = Identity<WorldSubject>
 public typealias ItemID = Identity<ItemSubject>
 public typealias KindID = Identity<KindSubject>
+public typealias LabelID = Identity<LabelSubject>
 public typealias DecisionID = Identity<DecisionSubject>
 public typealias VersionID = Identity<VersionSubject>
 

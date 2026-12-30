@@ -12,6 +12,12 @@ public struct Project: Hashable, Sendable, Identifiable {
     public package(set) var sections: [SectionID: ProjectSection]
     public package(set) var kinds: [CardKind]
     public package(set) var findingRules: [FindingRule]
+    /// What the author can mark scenes and sections with, in their order. May be empty.
+    public package(set) var labels: [SceneLabel]
+    /// How long the whole text should be. Nil, the usual, means no target.
+    public var wordTarget: Int? { didSet { wordTarget = wordTarget.flatMap(wordTargetOrNone) } }
+    /// How many words the author wants to write in a day. Nil, the usual, means no target.
+    public var dayTarget: Int? { didSet { dayTarget = dayTarget.flatMap(wordTargetOrNone) } }
     public package(set) var worlds: [World]
     public package(set) var items: [StoryItem]
     public package(set) var decisions: [Decision]
@@ -32,6 +38,7 @@ public struct Project: Hashable, Sendable, Identifiable {
         outline = Outline()
         sections = [:]
         (kinds, findingRules) = StartingKinds.make(for: id)
+        labels = StartingLabels.make(for: id)
         worlds = [World(id: WorldID(id.uuid.derived(0x10)))]
         items = []
         decisions = []
@@ -49,6 +56,7 @@ public struct Project: Hashable, Sendable, Identifiable {
         // A section whose file could not be read still owns its place.
         found += outline.all.filter { sections[$0] == nil }.map(\.uuid)
         found += kinds.flatMap { [$0.id.uuid] + $0.replaces.map(\.uuid) }
+        found += labels.map(\.id.uuid)
         found += worlds.map(\.id.uuid) + items.flatMap(\.allIDs).map(\.uuid) + decisions.map(\.id.uuid)
         return found
     }
@@ -181,7 +189,9 @@ extension Project {
 
     public func copy(_ range: Range<Int>, in id: SectionID) throws -> Fragment {
         guard let section = sections[id] else { throw EditError.noSuchSection }
-        return section.copy(range, origin: self.id, language: language)
+        var fragment = section.copy(range, origin: self.id, language: language)
+        fragment.describeLabels(from: self)
+        return fragment
     }
 
     public mutating func cut(_ range: Range<Int>, in id: SectionID, ids: inout IdentityMaker) throws -> Fragment {
@@ -193,6 +203,7 @@ extension Project {
             taken = result.fragment
             return result.map
         }
+        taken.describeLabels(from: self)
         return taken
     }
 
@@ -201,6 +212,8 @@ extension Project {
     public mutating func paste(
         _ fragment: Fragment, replacing range: Range<Int>, in id: SectionID, ids: inout IdentityMaker
     ) throws {
+        guard sections[id] != nil else { throw EditError.noSuchSection }
+        let fragment = fragment.origin == self.id ? fragment : takeLabels(of: fragment, ids: &ids)
         let context = EditContext(
             elsewhere: fragment.bringsIdentities ? Set(collectIdentities(excluding: id)) : [],
             trusted: fragment.origin == self.id,
@@ -227,11 +240,47 @@ extension Project {
         }
     }
 
-    /// Replaces many separate passages as one change, such as a rename. Ranges must not overlap.
+    /// Replaces many separate passages as one change, such as find and replace. Ranges must not overlap.
     public mutating func replaceAll(_ replacements: [TextReplacement], ids: inout IdentityMaker) throws {
         var copy = self
         for replacement in replacements.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
             try copy.type(replacement.text, replacing: replacement.range, in: replacement.section, ids: &ids)
+        }
+        self = copy
+    }
+
+    /// Gives a person, place or thing another name as one change: in the text, and in what the author decided
+    /// about those words. A decision about a renamed passage goes on being about it, with the new words.
+    /// - Parameters:
+    ///   - names: every spelling that changes, such as a full name and a nickname, and what it becomes.
+    ///   - replacements: the places in the text, as the author agreed to them.
+    public mutating func rename(
+        _ names: [ExactString: ExactString], in world: WorldID, replacing replacements: [TextReplacement],
+        ids: inout IdentityMaker
+    ) throws {
+        var copy = self
+        for index in copy.decisions.indices where copy.decisions[index].world == world {
+            copy.decisions[index].names = copy.decisions[index].names.map { names[$0] ?? $0 }
+        }
+        for replacement in replacements.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
+            guard let section = copy.sections[replacement.section] else { throw EditError.noSuchSection }
+            let low = section.location(at: replacement.range.lowerBound)
+            let high = section.location(at: replacement.range.upperBound)
+            let growth = replacement.text.utf16.count - (high.offset - low.offset)
+            let before = copy
+            try copy.type(replacement.text, replacing: replacement.range, in: replacement.section, ids: &ids)
+            guard low.block == high.block, low.offset < high.offset else { continue }
+            for index in copy.decisions.indices {
+                for (number, passage) in before.decisions[index].passages.enumerated()
+                where passage.block == low.block && passage.range.lowerBound <= low.offset
+                    && passage.range.upperBound >= high.offset && before.stillReads(passage) {
+                    let range = passage.range.lowerBound..<(passage.range.upperBound + growth)
+                    guard let renamed = copy.passage(in: passage.block, range) else { continue }
+                    copy.decisions[index].passages[number].block = passage.block
+                    copy.decisions[index].passages[number].range = renamed.range
+                    copy.decisions[index].passages[number].quote = renamed.quote
+                }
+            }
         }
         self = copy
     }
@@ -254,6 +303,12 @@ extension Project {
             }
         }
         return nil
+    }
+
+    /// Where a section is now, if it is still here or was joined into another.
+    public func home(of id: SectionID) -> SectionID? {
+        if sections[id] != nil { return id }
+        return sections.values.first { $0.header.absorbedSections.contains { $0.id == id } }?.id
     }
 
     private func sectionHolding(_ id: SceneID) -> SectionID? {
@@ -491,7 +546,8 @@ extension Project {
             target.setContent(opening: target.opening, scenes: target.scenes + bridge + scenes)
         }
         let record = SectionRecord(
-            id: joined.id, title: joined.header.title, note: joined.header.note, extras: joined.header.extras
+            id: joined.id, title: joined.header.title, note: joined.header.note, labels: joined.header.labels,
+            wordTarget: joined.header.wordTarget, extras: joined.header.extras
         )
         target.header.absorbedScenes += joined.header.absorbedScenes
         target.header.absorbedSections += [record] + joined.header.absorbedSections

@@ -39,6 +39,9 @@ public struct ProjectPackage: Sendable {
     }
 
     public var project: Project
+    /// How much was written when. Beside the project, not in it: no undo or version takes it back, and a change
+    /// to it alone is no reason to save. It goes along whenever the project is saved.
+    public var writing = WritingHistory()
     public private(set) var access: Access
     /// What the author should know about how the file was found.
     public private(set) var notices: [Notice]
@@ -61,6 +64,11 @@ public struct ProjectPackage: Sendable {
         access = .editable
         notices = []
         format = .current
+    }
+
+    /// Everything saving and the journal write for the author, as files.
+    package var parts: [String: JSON] {
+        ProjectParts.encode(project).merging(ProjectParts.encode(writing)) { part, _ in part }
     }
 }
 
@@ -110,7 +118,7 @@ extension ProjectPackage {
                 continue
             }
             let isPart = path == PartPath.project || path == PartPath.story || path == PartPath.decisions
-                || PartPath.section(from: path) != nil
+                || PartPath.section(from: path) != nil || PartPath.historyYear(from: path) != nil
             let result = Result { try listing.data(path) }
             if case .success(let data) = result {
                 let entry = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
@@ -128,8 +136,10 @@ extension ProjectPackage {
         let decoded = ProjectParts.decode(
             parts, fallbackID: manifest?.project ?? ProjectID(UUID())
         )
-        let damaged = Set(decoded.notices.filter { $0.kind == .damaged }.map(\.path))
-        notices += decoded.notices
+        let history = ProjectParts.decodeWriting(parts)
+        let found = decoded.notices + history.notices
+        let damaged = Set(found.filter { $0.kind == .damaged }.map(\.path))
+        notices += found
         if decoded.notices.contains(where: {
             $0.path == PartPath.project && ($0.kind == .damaged || $0.kind == .missing)
         }), access == .editable {
@@ -146,6 +156,7 @@ extension ProjectPackage {
         }
 
         var package = ProjectPackage(project: decoded.project)
+        package.writing = history.writing
         package.access = access
         package.notices = notices
         package.format = manifest?.format ?? .current
@@ -283,7 +294,7 @@ extension ProjectPackage {
         try step(.checked)
 
         // 1. Decide what the new package holds.
-        let parts = ProjectParts.encode(project).mapValues(\.data)
+        let parts = self.parts.mapValues(\.data)
         var contents = parts
         contents.merge(newVersionFiles) { part, _ in part }
         for (name, data) in newAssets { contents[PartPath.asset(name)] = data }
@@ -413,6 +424,7 @@ extension ProjectPackage {
         if copy.savedState != sha256(manifest) { problems.append("the manifest reads differently") }
         if copy.access != .editable { problems.append("the copy cannot be edited") }
         if copy.project != project { problems.append("the project reads differently") }
+        if copy.writing != writing { problems.append("the writing history reads differently") }
         for (path, entry) in written where copy.entries[path] != entry { problems.append("\(path) reads differently") }
         for name in newAssets.keys {
             let data = try Data(contentsOf: staging.appending(path: PartPath.asset(name)))
@@ -641,7 +653,7 @@ public struct ProjectVersion: Hashable, Sendable, Identifiable {
         extras = JSONObject()
     }
 
-    fileprivate static func storedCopy(_ fingerprint: String) -> String {
+    static func storedCopy(_ fingerprint: String) -> String {
         "\(PartPath.versionParts)\(fingerprint).json"
     }
 }
@@ -702,7 +714,7 @@ extension ProjectPackage {
         return version
     }
 
-    private func stored(_ path: String) throws -> Data {
+    func stored(_ path: String) throws -> Data {
         if let data = newVersionFiles[path] { return data }
         guard let location, entries[path] != nil else { throw PackageError.noSuchVersion }
         return try Data(contentsOf: location.appending(path: path))

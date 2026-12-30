@@ -24,6 +24,15 @@ Decided by the author from pictures of the first window.
 - **The book-style serif lettering stays.**
 - **Paragraphs have a small gap between them while writing,** not a first-line indent. The printed page is a separate choice, made with the Pages view.
 
+## Styles, moving and deleting
+
+Decided by the author from pictures of the working app.
+
+- **A quote has quotation marks,** besides being set in and slightly smaller. The app puts them there, in the style of the text's language. The author doesn't type them, and typing them anyway never doubles them. They are part of how a quote looks everywhere: on the page, printed and exported.
+- **A letter** has a line down its side.
+- **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. The keyboard shortcuts for moving still work in the sidebar, and VoiceOver offers the same moves, because not everyone can drag.
+- **Deleting doesn't ask first.** Undo brings everything back.
+
 ## Labels and word count
 
 Decided by the author from drawings.
@@ -43,6 +52,18 @@ Decided by the author from drawings: a list, read from top to bottom.
 - **A book only in iCloud** says so and downloads when opened.
 - **A missing file keeps its row,** with "Find it…". It never disappears by itself.
 - Taking a book off the list never touches its file.
+
+## Looking back at older versions
+
+Decided by the author from drawings: one page with the changes marked in it, and the versions in a list beside it.
+
+- **The list** starts with "Now", then the versions, newest first, each with its name, date and word count.
+- **On the page,** words that were cut since are crossed out and words that were added are highlighted, each where it happened. Colour is never the only sign, and VoiceOver says "cut" and "added".
+- **A chapter that was mostly rewritten** shows the old text clean, without marks, and says so. The marks can be turned on or off for any chapter.
+- **"Bring back this chapter"** is on the page. Bringing back the whole book is a separate command.
+- What is there now is saved as a version first, and bringing something back is one undo.
+- Looking changes nothing. Leaving returns the author to the line they were on.
+- In a narrow window the list becomes a menu above the page.
 
 ## Board cards
 

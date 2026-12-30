@@ -18,7 +18,8 @@ let package = Package(
         .executableTarget(name: "SaveCrashHelper", dependencies: ["ProjectModel", "ProjectFile"]),
         .testTarget(
             name: "ProjectCoreTests",
-            dependencies: ["ProjectModel", "ProjectFile", "ProjectText", "SaveCrashHelper"]
+            dependencies: ["ProjectModel", "ProjectFile", "ProjectText", "SaveCrashHelper"],
+            exclude: ["Fixtures"]
         ),
     ],
     swiftLanguageModes: [.v6]

@@ -10,10 +10,12 @@ public enum EditError: Error, Equatable, Sendable {
     case noSuchSection
     case noSuchItem
     case noSuchKind
+    case noSuchLabel
     case nothingBefore
     case differentWorlds
     case wouldContainItself
     case replacementNeeded
+    case identityInUse
 }
 
 /// What an edit inside one section has to know about the project around it.

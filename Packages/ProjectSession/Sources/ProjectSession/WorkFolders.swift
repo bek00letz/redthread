@@ -19,6 +19,9 @@ public struct WorkFolders: Sendable, Hashable {
     /// Where the author was in each project.
     var places: URL { root.appending(path: "Places", directoryHint: .isDirectory) }
 
+    /// Which projects this Mac knows, one small file for each. Losing it loses only the list.
+    var library: URL { root.appending(path: "Library", directoryHint: .isDirectory) }
+
     /// Finished files on their way to a drive that cannot exchange two folders in one step.
     var arriving: URL { root.appending(path: "Arriving", directoryHint: .isDirectory) }
 

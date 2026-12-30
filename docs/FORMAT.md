@@ -1,6 +1,6 @@
 # The project file
 
-Status: format 1.0. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
+Status: format 1.1. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
 
 A project is a folder that the Finder shows as one document. Inside are plain text files (JSON) and the pictures exactly as they were added. The author's words can be read with any text editor, without this app.
 
@@ -9,10 +9,11 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 | File | Holds |
 |---|---|
 | `manifest.json` | The format version, the project's identity, and the size and fingerprint of every other file. Written last. |
-| `project.json` | Title, author, language, form, outline, story worlds, kinds and their colours |
+| `project.json` | Title, author, language, form, word targets, outline, story worlds, kinds, labels and their colours |
 | `sections/<identity>.json` | One chapter, story, essay, poem or act: its words and everything in them |
 | `story.json` | People, places, questions and other items: their identity and what the author said about them |
-| `decisions.json` | The author's decisions, including the kind they gave a card |
+| `decisions.json` | The author's decisions, including the kind they gave a card and what they told the memory |
+| `history/<year>.json` | How many words were written on which day, in which section |
 | `assets/<fingerprint>.<type>` | Pictures, never recompressed. The same picture is stored once. |
 | `versions/` | Named versions of the whole project. Chapters that did not change between versions share one copy. |
 | `damaged/` | Files that could not be read, set aside when the project needed their name |
@@ -33,7 +34,7 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 
 ## Identities
 
-Every section, scene, block, footnote, picture, item, kind, world, decision and version has a permanent identity. No two things in a project ever share one.
+Every section, scene, block, footnote, picture, item, kind, label, world, decision and version has a permanent identity. No two things in a project ever share one.
 
 **One rule decides what happens in an edit: the identity stays with the first piece that still has content.**
 
@@ -41,20 +42,23 @@ Every section, scene, block, footnote, picture, item, kind, world, decision and 
 |---|---|
 | **Split a paragraph** | The first piece with text keeps the identity. Return at the start of a paragraph makes a new empty one above, and the text stays itself. |
 | **Join paragraphs** | The first with text keeps it. |
-| **Split a scene or section** | The same rule. Title and note stay with that part; the new part has none. |
-| **Join scenes** | The first scene remains. The other's identity, title and note are kept inside it, so links still lead somewhere and no note is lost. |
+| **Split a scene or section** | The same rule. Title, note, label and target stay with that part; the new part has none. |
+| **Join scenes** | The first scene remains. The other's identity, title, note and label are kept inside it, so links still lead somewhere and no note is lost. |
 | **Delete text across a scene break** | The same as joining. If all of the first scene's text was deleted, the later scene is the one that remains. Deleting text never deletes a scene's note. |
 | **Join sections** | The same as joining scenes. Scenes move over as they are. Sections in different worlds are not joined. |
-| **Cut and paste** | Moves. Whole paragraphs and whole scenes come back with their identities, titles, notes and decisions. |
-| **Paste again, copy, duplicate** | New identities, all the way down into footnotes and captions. Whole scenes bring title and note. |
-| **Paste from another project** | Always new identities. |
+| **Cut and paste** | Moves. Whole paragraphs and whole scenes come back with their identities, titles, notes, labels and decisions. |
+| **Paste again, copy, duplicate** | New identities, all the way down into footnotes and captions. Whole scenes bring title, note and label. |
+| **Paste from another project** | Always new identities. A label becomes the one with the same name, or is added to the list. |
+| **Rename a person or place** | Words, the answers about them and the quotes of passages that held them change together. |
 | **Delete a scene or section by name** | It goes, with its note. Undo and versions bring it back. Sections inside a deleted part move up. |
 | **Undo and redo** | The project goes back to exactly what it was, identities included. |
 | **Say two items are the same** | The first remains and keeps all the other held. Links to either lead to it. |
 
 A selection inside one scene is text. Scene breaks *inside* the selection are copied; the one before it is not. Moving entire scenes is its own command.
 
-**Decisions about a passage** name a block, a range and the words as they were. The place follows its words through edits. If the words go, the decision stays, and the app can tell that the words changed.
+An item can also be added under an identity the caller already uses for it, such as someone the memory found. That is refused if anything in the project has it.
+
+**Decisions about a passage** name a block, a range and the words as they were. The place follows its words through edits. If the words go, the decision stays, and the app can tell that the words changed. A passage can also be in a footnote or caption. It moves with its paragraph, but does not yet follow edits inside it.
 
 ## Kinds and colours
 
@@ -66,6 +70,61 @@ A selection inside one scene is text. Scene breaks *inside* the selection are co
 - **Removing a kind needs a replacement.** Every card and rule that used it moves over. The replacement remembers the removed identity, so anything that still names it leads to the right place.
 - When two items become one, the remaining item's own kind wins. If it had none, it takes the other's.
 - An unknown icon, colour, kind or subject is kept and written back. If a kind is missing from a damaged file, a blank one takes its place and the author is told.
+
+## Labels
+
+- A project holds its own list of labels, in the author's order. It starts with "Needs work" and "Done". They can be renamed, recoloured, moved and removed, and the list may be empty.
+- A label has a permanent identity, a name and a colour, chosen as for a kind.
+- **A scene or section has one label or none,** because there is one mark in front of its name. The file holds a list (`labels`), so several stay possible. This version shows the first it knows and keeps the rest until the author chooses again.
+- **Removing a label** takes it off everything, in the same undo.
+- A label the project does not know, from a half-synced file, is kept and not shown.
+- A file without a list of labels is from before 1.1 and gets the starting ones. They have the same identities every time, so opening the file changes nothing.
+
+## Word targets
+
+`wordTarget` is on the project and on a section, `dayTarget` on the project. A missing target is no target, and so is nought. How far along the author is comes from the text and the writing history, and is never stored.
+
+**Words** are counted in the text, footnotes and captions, not in titles or notes. The system decides where a word begins, so languages without spaces work too. A hyphen inside a word does not make two.
+
+## Writing history
+
+For the author only: a day, a section, and the words added and removed. No times, and nothing about the Mac.
+
+**What counts is typing, dictating and deleting in the text.** These don't count:
+
+- Pasting, cutting, dragging, importing and duplicating. Words keep the day they were written, and the app can't know that day for words from elsewhere.
+- Moving, splitting, joining or deleting whole scenes and sections.
+- Going back to a version, find and replace, renaming, and wording the app or an assistant suggested.
+
+**How it is counted:**
+
+- One undo step is counted as a whole, from before it to after it, so a slip corrected at once never shows. A word counts where it begins: finishing or mending one is not a new word. Added less removed is always exactly the change in the number of words.
+- **Undo takes the step off the day it was counted on. Redo puts it back.** Nothing else in the history changes with undo.
+- **A day is the date on the author's calendar while writing.** It is stored as a plain date and never worked out again, so changing time zone moves nothing.
+- **Two Macs** each add to what the file says. Totals are never compared, so words that arrive from the other Mac are not counted twice. If both wrote at once, the two files are kept apart, each with its own history.
+- A joined section's history leads to the one that remains. A deleted section's history stays.
+
+**It is beside the project, not in it.** Versions do not hold it, and a change to it alone is no reason to save or to write to the journal. It goes along with the next change.
+
+One file a year, so a day's writing touches one small file: at most about 50 KB for writing in two sections every day of the year.
+
+**App:** after a change that is writing, call `ProjectHistory.countLatest(in:now:on:)` with `ProjectPackage.writing`, also when the change joined the last undo step. Use the `undo` and `redo` that take the history.
+
+## What the author told the memory
+
+Every answer is a decision in `decisions.json`, so it follows its passage, is undone, and is kept in versions like any other. `names` holds the words and `world` the story world they are meant in.
+
+| Kind | Holds |
+|---|---|
+| `same-thing`, `different-things` | Two names |
+| `only-one`, `not-a-name` | One name |
+| `is-a` | One name, and `answer`: `person` or `place` |
+| `mention` | One passage, and the item it means as subject. The item may not be in the project yet. |
+| `inside`, `not-inside` | The inner place, then the outer |
+
+- A later answer to the same question replaces the earlier one. The order of the list is the order they were given.
+- **Names are words in the text,** not links to a card. Renaming only the card changes no answer. Renaming in the text goes through `Project.rename`, which changes both.
+- `Packages/StoryMemory` turns these into its own type and back, in one file. `ProjectCore` knows nothing about the memory.
 
 ## Opening
 
@@ -97,6 +156,12 @@ If anything fails before step 4, the old file has not been touched. On drives th
 
 Before a change that touches much of the project, a named version is saved first. If that fails, the change does not happen.
 
+**A version is saved when it can be read back from the project's own file.** Nothing less counts:
+
+- **No name yet:** the file is the one among the app's own (`Drafts`). Giving the project a name takes its versions along.
+- **The drive is away, full or locked, or the file changed elsewhere:** there is no version, so the large change is refused, with the reason. Ordinary writing goes on in the journal.
+- The journal holds no versions, so it never stands in for one.
+
 **The journal** is a separate folder on this Mac, outside the project. Its first record holds the whole project; every later one holds the full text of what changed. A record cut short by a crash is ignored, and the ones before it count. It can bring the project back even if the file is gone.
 
 After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. A file that matches an earlier state in the journal was saved from here, so it is not a conflict. If the file changed on another Mac meanwhile, the journal's side becomes a separate project with its pictures. The two are never mixed.
@@ -107,7 +172,22 @@ After a crash, the writing in the journal is put back. The window says so and of
 
 - **Minor version:** may add fields, files, kinds of block, marks and elements. Must not change the meaning or type of an existing field, or put sections anywhere but the four outline lists. Per-file entries in the manifest are rebuilt on every save, so nothing may be added there.
 - **Major version:** anything else.
+- **What an older program does with a new field** when it edits: a field on a scene, section, item or decision stays with that record, and is copied when the scene or section is duplicated. A field on a paragraph is copied to both halves when the paragraph is split, so nothing that must be unique belongs there. Passages follow the words only in `decisions`.
+- Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
+
+## Checked on paper for later
+
+Nothing here is built. Each fits as a minor version, without changing what exists.
+
+| Later | How it would fit | Take care |
+|---|---|---|
+| **Pinboard** with pictures, PDFs, notes, links and free positions | A new `board.json`: pins with an identity, a position, what they show, and the item or scene they belong to. Files go in `assets/` under their fingerprint. | An older program carries the file but leaves it out of the versions it makes. A version without a board must leave the current one alone. |
+| **Margin comments** on a passage | Decisions of a new kind, with the comment in `answer` and new fields for who made it, its sources and whether it was looked at. | A list of their own would not follow the words in an older program. |
+| **A question put off or refused** | Decisions of two new kinds, with what was asked, its passages, and the day it may come back. | |
+| **Suggested wording** beside a passage | A decision of a new kind, with its passage and a new field for the wording. | It is not text of the book: not counted, exported or read by the memory. |
+| **People and places shared in a series** | Each book keeps its own item, with a new field naming the shared identity, and the project names its series. Each book opens alone. Copying a person to another project gives a new item with the same shared identity. | The shared identity is a link, not the item's own. Facts kept once for all books need a file of their own beside them. |
+| **Scripts with page conventions** | The kinds of paragraph exist. Page layout belongs to the form and is worked out. Scene numbers go on the scene, dual dialogue on the paragraph. | Locked pages need marks that follow the words, so they are passages in decisions. |
 
 ## The view in the editor
 

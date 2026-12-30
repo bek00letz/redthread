@@ -12,7 +12,7 @@ public struct FormatVersion: Hashable, Sendable, Comparable {
         self.minor = minor
     }
 
-    public static let current = FormatVersion(major: 1, minor: 0)
+    public static let current = FormatVersion(major: 1, minor: 1)
 
     public static func < (left: FormatVersion, right: FormatVersion) -> Bool {
         (left.major, left.minor) < (right.major, right.minor)
@@ -26,6 +26,7 @@ package enum PartPath {
     package static let story = "story.json"
     package static let decisions = "decisions.json"
     package static let sections = "sections/"
+    package static let history = "history/"
     package static let assets = "assets/"
     package static let versions = "versions/"
     package static let versionParts = "versions/parts/"
@@ -41,6 +42,18 @@ package enum PartPath {
               section(id) == path
         else { return nil }
         return id
+    }
+
+    package static func history(_ year: Int) -> String {
+        let digits = String(year)
+        return "\(history)\(String(repeating: "0", count: max(0, 4 - digits.count)))\(digits).json"
+    }
+
+    package static func historyYear(from path: String) -> Int? {
+        guard path.hasPrefix(history), path.hasSuffix(".json"),
+              let year = Int(path.dropFirst(history.count).dropLast(5)), year > 0, history(year) == path
+        else { return nil }
+        return year
     }
 
     package static func assetName(from path: String) -> AssetName? {
@@ -82,10 +95,14 @@ package enum ProjectParts {
         fields.set("author", text: project.author)
         fields.set("language", name: project.language)
         fields.set("form", name: project.form)
+        fields.set("wordTarget", project.wordTarget.map(JSON.integer))
+        fields.set("dayTarget", project.dayTarget.map(JSON.integer))
         fields.set("outline", project.outline.json)
         fields.set("worlds", project.worlds)
         fields.set("kinds", project.kinds)
         fields.set("findingRules", project.findingRules)
+        // Written even when empty: no list means a file from before labels, which gets the starting ones.
+        fields.set("labels", .array(project.labels.map(\.json)))
         return fields.finish(project.extras)
     }
 
@@ -128,6 +145,8 @@ package enum ProjectParts {
             project.author = try fields.text("author") ?? ""
             project.language = try fields.name("language") ?? "en"
             project.form = try fields.name("form") ?? .novel
+            project.wordTarget = try fields.integer("wordTarget")
+            project.dayTarget = try fields.integer("dayTarget")
             if let outline = fields.value("outline") {
                 project.outline = try Outline(json: outline, place: "project.outline")
             }
@@ -139,6 +158,7 @@ package enum ProjectParts {
                 project.kinds = kinds
                 project.findingRules = rules
             }
+            if fields.rest["labels"] != nil { project.labels = try fields.list("labels") }
             project.extras = fields.rest
             return project
         } ?? Project(id: fallbackID)
@@ -169,6 +189,27 @@ package enum ProjectParts {
 
         notices += repair(&project, present: Set(parts.keys))
         return (project, notices)
+    }
+
+    /// The writing history, one file a year. A project nobody has written in has none, so a year that is
+    /// not there is nothing to report.
+    package static func encode(_ writing: WritingHistory) -> [String: JSON] {
+        Dictionary(uniqueKeysWithValues: writing.years.map { (PartPath.history($0.key), $0.value.json) })
+    }
+
+    package static func decodeWriting(
+        _ parts: [String: Result<JSON, any Error>]
+    ) -> (writing: WritingHistory, notices: [Notice]) {
+        var writing = WritingHistory(), notices: [Notice] = []
+        for path in parts.keys.sorted() {
+            guard let year = PartPath.historyYear(from: path), let part = parts[path] else { continue }
+            do {
+                writing.years[year] = try WritingHistory.Year(json: part.get(), year: year, place: path)
+            } catch {
+                notices.append(Notice(.damaged, path, detail: String(describing: error)))
+            }
+        }
+        return (writing, notices)
     }
 
     /// Puts right what separate files can disagree about, for example after a sync service delivered
@@ -255,6 +296,9 @@ package enum ProjectParts {
         for index in project.kinds.indices {
             project.kinds[index].id = unique(project.kinds[index].id, PartPath.project)
             project.kinds[index].replaces.removeAll { !claims.claimIfFree($0.uuid) }
+        }
+        for index in project.labels.indices {
+            project.labels[index].id = unique(project.labels[index].id, PartPath.project)
         }
         func repairItem(_ item: inout StoryItem) {
             item.id = unique(item.id, PartPath.story)

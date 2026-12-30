@@ -54,12 +54,18 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public init() {}
 
     static func read(_ url: URL) -> WindowMemory? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(WindowMemory.self, from: data)
+        RememberedFile.read(from: url)
     }
 
-    func write(to url: URL) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(self).write(to: url, options: .atomic)
+    func write(to url: URL) throws { try RememberedFile.write(self, to: url) }
+}
+
+extension WindowMemory: Remembered {
+    static var usual: WindowMemory { WindowMemory() }
+
+    // A new field in one of these needs nothing more here than its value in the initialiser.
+    static var usualParts: [String: any Encodable] {
+        let nowhere = WritingPlace.Spot(block: BlockID(UUID()), offset: 0)
+        return ["place": WritingPlace(section: SectionID(UUID()), caret: nowhere), "place.top": nowhere]
     }
 }
