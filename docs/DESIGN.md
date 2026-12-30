@@ -39,3 +39,11 @@ Decided by the author from mockups.
 - **Doubt is a question on the card,** with Yes, No and Later. It never interrupts writing.
 - **A contradiction shows both sentences.** The author says one is wrong, or both are right.
 - A place card adds look, sound, smell and what has not been described, and shows what it is inside of and what it holds.
+
+## Three boards, not one
+
+Decided by the author. One Board entry in the sidebar, with a switch at the top. Each board answers one question, so each picture stays simple.
+
+- **People: who are they to each other?** Being designed as a family tree, with a different line for ties that aren't family.
+- **Plot: what is going on, and when?** Like a subway map. Chapters run left to right, the main plot is the red thread, and subplots are lines that join it, leave it and cross. An end that ties into nothing is something to finish. A line that goes quiet for a long time is marked.
+- **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
