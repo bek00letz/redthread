@@ -1,6 +1,6 @@
 # Reading test: Apple's on-device model
 
-Run on 30 December 2026 on a Mac with an M1 Pro and 16 GB, macOS 27.2.1, using `Tools/ReadingTest`. Same hand-marked passages as the engine. "Right one" means the name was found and filed under the right person or place.
+Run on 30 December 2026 on a Mac with an M1 Pro and 16 GB, macOS 27.2.1, using `Tools/ReadingTest`. Same marked passages as the engine. "Right one" means the name was found and filed under the right person or place.
 
 | Passage | People marked | Model, right one | Engine, right one | Places marked | Model, right one | Engine, found |
 |---|--:|--:|--:|--:|--:|--:|
@@ -27,7 +27,7 @@ Run on 30 December 2026 on a Mac with an M1 Pro and 16 GB, macOS 27.2.1, using `
 
 ## Limits
 
-- One run, four short passages, one person's marking, and the two scoring programs differ slightly in how they match identities.
+- One run, four short passages, marked by a single AI agent and not checked by a person, and the two scoring programs differ slightly in how they match identities.
 - About 6 seconds of model time per 260 words while the Mac was busy. A whole novel would take most of an hour, so it reads in the background and only rereads changed scenes.
 - The system refuses requests when memory is critically low, while still reporting the model as available. After one such episode it kept refusing until the Mac was restarted. Reading must be able to wait.
 - Officially supported here: English and French. Not Romanian, Russian or Ukrainian.
