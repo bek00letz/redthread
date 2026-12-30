@@ -1,5 +1,5 @@
 // Build settings of the app and its interface tests. The name and identifiers come from Product.xcconfig.
-#include "Product.xcconfig"
+#include "../../Config/Product.xcconfig"
 
 PRODUCT_NAME = $(PRODUCT_DISPLAY_NAME)
 MARKETING_VERSION = 0.1

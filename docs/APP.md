@@ -13,7 +13,7 @@
 - **The editor's boundary is `SectionEditor`:** `show`, `place`, `reveal`, a few commands, and `onMove`. Everything behind it can be replaced.
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
 - **Nothing on the main thread waits for the disk** while someone writes.
-- The name, the file type and identifiers come from `Config/Product.xcconfig`, through `Config/App.xcconfig` and Info.plist. Swift reads them in `Product`.
+- The name, the file type and identifiers come from `Config/Product.xcconfig`, through `App/Support/App.xcconfig` and Info.plist. Swift reads them in `Product`.
 
 ## Where things are kept
 

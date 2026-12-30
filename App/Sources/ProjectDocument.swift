@@ -26,11 +26,12 @@ final class ProjectDocument: NSDocument {
         hasUndoManager = false
     }
 
+    // AppKit asks these from whichever thread it is on, also while saving.
     override nonisolated class var autosavesInPlace: Bool { true }
     // The project keeps its own versions. The system's would copy the whole folder again at every save.
-    override class var preservesVersions: Bool { false }
-    override class func canConcurrentlyReadDocuments(ofType typeName: String) -> Bool { true }
-    override func canAsynchronouslyWrite(
+    override nonisolated class var preservesVersions: Bool { false }
+    override nonisolated class func canConcurrentlyReadDocuments(ofType typeName: String) -> Bool { true }
+    override nonisolated func canAsynchronouslyWrite(
         to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType
     ) -> Bool { true }
 

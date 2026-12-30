@@ -31,25 +31,25 @@ env:
 
 jobs:
   packages:
-    name: ${{ matrix.package }}
+    name: Packages
     # The standard runner, free for public repositories. Never an -xlarge one: those cost money.
+    # Runners are scarce, so what takes only a minute shares one.
     runs-on: xcode-27
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        package: [ProjectSession, ProjectEditor]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Test
-        run: swift test --package-path Packages/${{ matrix.package }}
+      - name: Test the session
+        run: swift test --package-path Packages/ProjectSession
+      - name: Test the page
+        if: always()
+        run: swift test --package-path Packages/ProjectEditor
 
-  speed:
-    name: Speed
+  optimised:
+    name: Speed and the finished app
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,20 +67,13 @@ jobs:
             cat "$SPEED_REPORT"
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit $status
-
-  app:
-    name: Build the app
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Build what people get
+        if: always()
         run: |
           xcodebuild build -project App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
       - name: Check what was built
+        if: always()
         run: |
           app=$(ls -d "$RUNNER_TEMP"/build/Build/Products/Release/*.app)
           codesign --verify --strict --deep "$app"

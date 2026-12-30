@@ -9,18 +9,32 @@ binary="$1/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable
 rounds="${2:-8}"
 allowed_seconds=3
 work=$(mktemp -d)
+failures=0
+
+# What the app said, and where it stopped if it crashed by itself.
+explain() {
+  echo "What the app said:"; tail -20 "$work/errors"
+  sleep 3
+  report=$(find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$work/start" 2>/dev/null | head -1)
+  [[ -z "$report" ]] || tail -n +2 "$report" | jq -r '
+    .exception, .asi, (.threads[] | select(.triggered) | .frames[:24][] | "\(.symbol // "?") \(.sourceFile // ""):\(.sourceLine // "")")'
+}
 
 for round in $(seq "$rounds"); do
   named=(); kind="without a name"
   if ((round % 2 == 0)); then named=(-RehearsalNamed yes); kind="with a file"; fi
   common=(-RehearsalFolder "kill-$round")
 
+  touch "$work/start"
   "$binary" "${common[@]}" -RehearsalStart fresh -RehearsalTask type ${named[@]+"${named[@]}"} >"$work/typed" 2>"$work/errors" &
   process=$!
   # Between 4 and 24 seconds, so that some land in the middle of a save.
   sleep "$((4 + RANDOM % 20)).$((RANDOM % 10))"
   killed_at=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
-  kill -9 "$process"
+  if ! kill -9 "$process" 2>/dev/null; then
+    echo "Round $round, $kind: the app stopped by itself"
+    explain; failures=$((failures + 1)); continue
+  fi
   wait "$process" 2>/dev/null || true
 
   "$binary" "${common[@]}" -RehearsalTask report >"$work/found" 2>>"$work/errors" &
@@ -47,7 +61,8 @@ for round in $(seq "$rounds"); do
       printf "Round %d, %s: %d words typed, %d came back, %.1f seconds lost\n", round, kind, typed, back, lost
       exit (bad || lost > allowed)
     }' "$work/typed" "$work/found"; then
-    echo "What the app said:"; tail -20 "$work/errors"; head -c 2000 "$work/found"
-    exit 1
+    explain; head -c 2000 "$work/found"
+    failures=$((failures + 1))
   fi
 done
+exit $((failures > 0))
