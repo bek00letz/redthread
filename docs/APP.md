@@ -3,7 +3,7 @@
 | Part | Owns | Knows nothing about |
 |---|---|---|
 | `Packages/ProjectCore` | The project, its file, text to and from AppKit | Windows, sessions |
-| `Packages/ProjectSession` | One open project: every edit, undo, journal, saving in the background, recovery, names in the sidebar | Views |
+| `Packages/ProjectSession` | One open project: every edit, undo, journal, saving in the background, recovery, versions, names in the sidebar. Also the library: which projects this Mac knows | Views |
 | `Packages/ProjectEditor` | The page for one section | Files, the sidebar |
 | `App` | Windows, sidebar, menus, messages, which projects are open | How text is changed or saved |
 
@@ -20,9 +20,21 @@
 - **Scenes show only for the section being worked on.** What the author opens or closes by hand wins and is remembered (`Folding`). While the pointer or the keyboard is in the list nothing in it closes, so no row moves away from under the pointer.
 - **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered.
 
+## The library
+
+- **A view of the files, never a second copy.** `ProjectLibrary` reads each file and keeps what it saw. Losing it loses only the list.
+- **Looking changes nothing.** No journal is claimed, no file repaired, nothing downloaded.
+- **An entry is a file, not a project.** Two files can be the same project; both show, with where they are.
+- **It is told about every open and every save** (`note`), because a save puts a new folder at the address. That is also how it knows whether the file was last worked on here.
+
+## Versions
+
+- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
+- **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need.
+
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the rows opened or closed by hand (`Places`), and which files were open (`Open.json`).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
 
 ## When something goes wrong
 
