@@ -104,6 +104,13 @@ extension SidebarController {
         _ view: NSOutlineView, draggingSession: NSDraggingSession, willBeginAt point: NSPoint, forItems items: [Any]
     ) {
         dragging = (items.first as? Row).flatMap { moves($0.item.id) }
+        if let window = view.window {
+            // The row hangs beside the pointer, not over the place where it will land.
+            let pointer = view.convert(window.convertPoint(fromScreen: point), from: nil)
+            draggingSession.enumerateDraggingItems(options: [], for: view, classes: [NSPasteboardItem.self]) { item, _, _ in
+                item.draggingFrame.origin = NSPoint(x: pointer.x + 16, y: pointer.y + 12)
+            }
+        }
         #if DEBUG
         Rehearsal.note("drag began, with \(dragging?.slots.count ?? 0) places to go")
         #endif
@@ -112,11 +119,15 @@ extension SidebarController {
     func outlineView(
         _ view: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int
     ) -> NSDragOperation {
-        guard let slot = slot(info, item, index), let moves = dragging else { return [] }
+        guard let slot = slot(info, item, index), let moves = dragging else {
+            landing.shape = nil
+            return []
+        }
         // The line, or the ring around a row, is drawn exactly where the row will land.
         let line = moves.line(of: slot), row = find(rows, line.row)
-        let isOpen = row.map { view.isItemExpanded($0) } ?? false
-        view.setDropItem(row, dropChildIndex: isOpen ? line.index ?? NSOutlineViewDropOnItemIndex : NSOutlineViewDropOnItemIndex)
+        let index = row.map { view.isItemExpanded($0) } == true ? line.index : nil
+        view.setDropItem(row, dropChildIndex: index ?? NSOutlineViewDropOnItemIndex)
+        landing.shape = row.flatMap { shape(at: $0, index) }
         return .move
     }
 
@@ -138,9 +149,29 @@ extension SidebarController {
         Rehearsal.note("drag ended, operation \(operation.rawValue)")
         #endif
         dragging = nil
+        landing.shape = nil
         // Chapters that opened under the pointer close again, and the row the author is at is marked.
         tidy()
         if let marked { mark(marked.section, scene: marked.scene) }
+    }
+
+    /// A line above a child of a row, or a ring around the row itself.
+    private func shape(at parent: Row, _ index: Int?) -> LandingMark.Shape? {
+        let own = outline.row(forItem: parent)
+        guard own >= 0 else { return nil }
+        func seen(_ rect: NSRect) -> NSRect { landing.convert(rect, from: outline) }
+        guard let index else { return .ring(seen(outline.rect(ofRow: own).insetBy(dx: 10, dy: 0))) }
+        let y: CGFloat
+        if index < parent.children.count {
+            y = outline.rect(ofRow: outline.row(forItem: parent.children[index])).minY
+        } else {
+            // Below the last child and whatever is open inside it.
+            var last = parent
+            while outline.isItemExpanded(last), let child = last.children.last { last = child }
+            y = outline.rect(ofRow: outline.row(forItem: last)).maxY
+        }
+        let start = outline.start(ofLevel: outline.level(forRow: own) + 1)
+        return .line(seen(NSRect(x: start, y: y, width: max(0, outline.bounds.width - 12 - start), height: 0)))
     }
 
     /// What a proposed drop means, or nil where the row can't go.
@@ -151,5 +182,41 @@ extension SidebarController {
         // Below everything is the end of the last group.
         guard let last = rows.prefix(index ?? rows.count).last else { return nil }
         return dragging.slot(on: last.item.id, at: nil)
+    }
+}
+
+/// Shows where a dragged row will land: a line between two rows, or a ring around the one that takes it.
+final class LandingMark: NSView {
+    enum Shape: Equatable {
+        /// Along the top edge of this rectangle.
+        case line(NSRect)
+        case ring(NSRect)
+    }
+
+    var shape: Shape? { didSet { if shape != oldValue { needsDisplay = true } } }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let shape else { return }
+        // A row scrolled out of sight is behind the toolbar, and its mark belongs there too.
+        let top = safeAreaInsets.top
+        NSRect(x: 0, y: top, width: bounds.width, height: max(0, bounds.height - top)).clip()
+        PageColor.line.setStroke()
+        let path: NSBezierPath
+        switch shape {
+        case .line(let rect):
+            // Begins with a small open circle, as lists on the Mac do, so the level can be seen as well.
+            path = NSBezierPath(ovalIn: NSRect(x: rect.minX, y: rect.minY - 3, width: 6, height: 6))
+            path.move(to: NSPoint(x: rect.minX + 6, y: rect.minY))
+            path.line(to: NSPoint(x: rect.maxX, y: rect.minY))
+        case .ring(let rect):
+            // In the shape of the selection.
+            path = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 1), xRadius: 7, yRadius: 7)
+        }
+        path.lineWidth = 2
+        path.stroke()
     }
 }

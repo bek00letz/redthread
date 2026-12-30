@@ -312,11 +312,17 @@ final class WindowTests: XCTestCase {
             .click(forDuration: 0.6, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: holding)
     }
 
-    /// Only for the picture, taken while the row is held. The drag itself is checked above.
-    func testPictureOfADrag() {
-        launch("dragging", ["RehearsalSample": "novel", "RehearsalLook": "light"])
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { MainActor.assumeIsolated { self.keepScreen("dragging-a-chapter") } }
-        drag("A letter under the chair", below: "Three bells for the door", holding: 5)
+    /// Only for the pictures, taken while the row is held. The drag itself is checked above.
+    func testPicturesOfDragging() {
+        for (look, title, other, name) in [
+            ("light", "A letter under the chair", "Three bells for the door", "dragging-a-chapter"),
+            ("dark", "The lamp house, before", "A letter under the chair", "dragging-a-scene"),
+        ] {
+            launch("dragging", ["RehearsalSample": "novel", "RehearsalLook": look])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { MainActor.assumeIsolated { self.keepScreen(name) } }
+            drag(title, below: other, holding: 5)
+            app.terminate()
+        }
     }
 
     func testPicturesOfTextStyles() {

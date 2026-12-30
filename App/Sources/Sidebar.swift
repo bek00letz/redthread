@@ -56,6 +56,8 @@ final class SidebarController: NSViewController {
     /// What each row was last told to be. A row that says otherwise was opened or closed by the author.
     private var told: [ContentsItem.ID: Bool] = [:]
     let outline = SidebarOutline()
+    /// Where the dragged row will land.
+    let landing = LandingMark()
     private let scroll = NSScrollView()
     private var isQuiet = false
 
@@ -90,6 +92,10 @@ final class SidebarController: NSViewController {
         outline.setAccessibilityLabel("Contents")
         prepareForEditing()
 
+        // The system's line is in the accent colour, which can't be seen on this tint.
+        outline.draggingDestinationFeedbackStyle = .none
+        outline.onDragOut = { [weak self] in self?.landing.shape = nil }
+
         scroll.documentView = outline
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -101,6 +107,9 @@ final class SidebarController: NSViewController {
         scroll.frame = back.bounds
         scroll.autoresizingMask = [.width, .height]
         back.addSubview(scroll)
+        landing.frame = back.bounds
+        landing.autoresizingMask = [.width, .height]
+        back.addSubview(landing)
         view = back
     }
 
@@ -330,18 +339,28 @@ final class SidebarOutline: NSOutlineView {
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
 
+    /// What is dragged left the list, or was let go.
+    var onDragOut: () -> Void = {}
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        super.draggingExited(sender)
+        onDragOut()
+    }
+
     /// Always leaves room for the arrows. AppKit decides that only when the whole list is loaded, so the first scene
     /// of a book would get no indent, and its chapter an arrow on top of the title.
     override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
         var frame = super.frameOfCell(atColumn: column, row: row)
         let level = level(forRow: row)
         guard level > 0 else { return frame }
-        // Where AppKit has it too once a list was loaded with arrows, at every sidebar size.
-        let start = 25 + CGFloat(level - 1) * indentationPerLevel
+        let start = start(ofLevel: level)
         frame.size.width += frame.minX - start
         frame.origin.x = start
         return frame
     }
+
+    /// Where titles begin. AppKit has them here too once a list was loaded with arrows, at every sidebar size.
+    func start(ofLevel level: Int) -> CGFloat { 25 + CGFloat(max(0, level - 1)) * indentationPerLevel }
 
     override func resignFirstResponder() -> Bool {
         let isResigning = super.resignFirstResponder()
@@ -507,14 +526,6 @@ private final class SidebarRowView: NSTableRowView {
     override func didAddSubview(_ view: NSView) {
         super.didAddSubview(view)
         update()
-    }
-
-    /// Around a chapter that takes what is dropped on it, in the shape of the selection.
-    override func drawDraggingDestinationFeedback(in rect: NSRect) {
-        let ring = NSBezierPath(roundedRect: selection.frame.insetBy(dx: 1, dy: 1), xRadius: 7, yRadius: 7)
-        ring.lineWidth = 2
-        PageColor.line.setStroke()
-        ring.stroke()
     }
 
     private func update() {
