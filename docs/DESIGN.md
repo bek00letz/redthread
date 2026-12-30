@@ -24,6 +24,26 @@ Decided by the author from pictures of the first window.
 - **The book-style serif lettering stays.**
 - **Paragraphs have a small gap between them while writing,** not a first-line indent. The printed page is a separate choice, made with the Pages view.
 
+## Labels and word count
+
+Decided by the author from drawings.
+
+- **A label is a small upright coloured mark in front of the scene's name** in the sidebar. The name keeps its full width, and names line up whether or not a scene has a label.
+- Colour is never the only sign: pointing at the mark shows the label's name, VoiceOver reads it, and the list can be filtered by it.
+- Names and colours are the author's, chosen the same way as for board kinds.
+- **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. No progress bar and no celebration.
+
+## The library
+
+Decided by the author from drawings: a list, read from top to bottom.
+
+- **Each row** has a small cover, the title, where the author was ("You were in “The crossing”"), the word count and when it was last worked on. Latest first.
+- The cover is a pastel until the author adds artwork.
+- **The app still opens at the last line.** The library is for choosing another book.
+- **A book only in iCloud** says so and downloads when opened.
+- **A missing file keeps its row,** with "Find it…". It never disappears by itself.
+- Taking a book off the list never touches its file.
+
 ## Board cards
 
 Decided by the author: cards are coloured by kind, and both kinds and colours can be assigned.
