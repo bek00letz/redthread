@@ -1,0 +1,9 @@
+.DS_Store
+.continuum/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.draftline
+*.pages
+.env*
