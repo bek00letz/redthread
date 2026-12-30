@@ -38,7 +38,7 @@ public struct Consequences: Hashable, Sendable {
         case mayBeHistory
         /// Somebody says it, or it is in a dream, a tale or a plan.
         case said
-        /// A month, a weekday or a decade that the words don't place, so nobody can tell whether it still holds.
+        /// A date without a year, or a decade, that the words don't place, so nobody can tell whether it still holds.
         case noYear
         /// A number or a word that could be a date, but the words around it were not understood.
         case mayBeADate
@@ -98,16 +98,16 @@ extension Timeline {
         var moved: WorldID?, shift: Shift?
         if case .anchor(let world, _) = change { moved = world }
         if case .date(let id, _) = change, let world = self[.words(id)]?.world, anchors[world] == .words(id) { moved = world }
-        if let moved, !input.isFactual, let from = date(ofAnchor: moved), let to = new.date(ofAnchor: moved) {
-            shift = Shift(from: from, to: to)
-        }
+        if let moved, let from = date(ofAnchor: moved), let to = new.date(ofAnchor: moved) { shift = Shift(from: from, to: to) }
+        /// Words without a place on the timeline are named only if the move could make them wrong.
+        func mayBreak(_ words: TimeExpression) -> Bool { shift.map { words.date?.mayBreak(with: $0) ?? false } ?? false }
 
         let hasChanged = new.input.changes != input.changes
         // In reading order, with the births after them. Words that were not understood have no moment.
         let births = moments.filter { $0.expression == nil }.map { ($0.id, TimeExpression?.none) }
         for (id, words) in input.words.map({ (MomentID.words($0.id), $0) }) + births {
             guard let old = self[id], let now = new[id] else {
-                if let words, words.isUnread, words.world == moved, hasChanged, words.otherUse == nil, isNear(words) {
+                if let words, words.isUnread, words.world == moved, hasChanged, words.otherUse == nil, isNear(words), mayBreak(words) {
                     let item = Consequences.Item(id: id, passage: words.passage, before: .unknown, after: .unknown, reasons: [.mayBeADate])
                     if input.isFactual { result.stays.append(item) } else { result.undecided.append(item) }
                 }
@@ -130,8 +130,7 @@ extension Timeline {
                 }
             } else if isInMovedWorld, own.date?.exists == false {
                 result.needsAuthor.append(item([.noSuchDay]))
-            } else if isInMovedWorld, let date = own.date, date.years == nil, (date.month ?? date.weekday?.rawValue ?? date.decade) != nil,
-                      old.placement == .unknown {
+            } else if isInMovedWorld, own.date?.years == nil, old.placement == .unknown, mayBreak(own) {
                 let reason = own.judgement.certainty < .likely ? Consequences.Reason.mayBeADate : own.telling.isTold ? .noYear : .said
                 if input.isFactual { result.stays.append(item([reason])) } else { result.undecided.append(item([reason])) }
             } else {
@@ -139,7 +138,7 @@ extension Timeline {
                 if !reasons.isEmpty { result.needsAuthor.append(item(reasons)) } else if hasMoved { result.movesAlong.append(item([.distance])) }
             }
         }
-        if let shift, let moved {
+        if let shift, let moved, !input.isFactual {
             result.answers = input.answers.map { answer in
                 guard case .born(let item, let date, false, moved) = answer else { return answer }
                 return .born(item, shift.moving(date), isReal: false, in: moved)
