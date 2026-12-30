@@ -1,0 +1,36 @@
+# Plan
+
+Status: proposed, waiting on the author's decisions at the end.
+
+## Architecture
+
+- **The Mac app owns the book:** editing, saving, versions, rename, dates, models and keys.
+- **Draftline's engine is an assistant.** It gets text and returns findings, spelling issues and exports. It gets no file paths, keys or network, and runs in its own process so a crash there cannot take the editor down.
+- **The book is our own document format**, with permanent identities for scenes, people and places. `.draftline` is import and export only.
+- **Models sit behind one protocol**, with fakes in tests, because Apple's model is not expected to run on GitHub's machines.
+
+## Stages
+
+Each stage ends with checks passing on GitHub and a review. Nothing moves on while a data-safety test fails.
+
+| Stage | What it delivers | Done when |
+|---|---|---|
+| 0. Proof | No interface. A book survives editing, saving and reopening. The engine runs safely beside the app. | Thousands of random edits come back identical. A forced engine crash leaves the app running. Time and memory are measured on a public-domain novel. |
+| 1. A place to write | Write, sidebar, sections and scenes, "Where was I?", versions, Word in and out, find and replace | Crash and sync tests pass. Word import lists everything it could not bring over. break-it finds nothing that loses text. |
+| 2. The memory | People and places, corrections, rename everywhere, Loose ends, Scenes, Apple's model | On marked test chapters, no wrong change is ever listed as sure. |
+| 3. The book | Pictures, sketches, Pages, EPUB and print | Pages and the printed file match. |
+| 4. The bigger picture | Timeline and dates, changed facts, Board, online and local models | Nothing is sent online without consent for that book. |
+
+## Who does what
+
+- **Coordinator:** plan, briefs, decisions, merging, and checking results against this file.
+- **Builders:** one per separate set of files, never two in the same files.
+- **flow-critic:** before each stage is built, and again once it can be used.
+- **break-it:** at the end of each stage.
+- **framework-review:** after stages 1 and 2, before the next builds on them.
+
+## Decided
+
+- A place to write comes first, the story memory second. The memory can read what was written before it existed.
+- Book tools are three toolbar menus, not an always-open palette. Cheap to change.
+- Spelling in languages Draftline does not cover uses the Mac's own checker.
