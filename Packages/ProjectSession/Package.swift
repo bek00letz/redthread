@@ -13,7 +13,7 @@ let package = Package(
         // An open project: every edit, undo, saving and recovery. No interface code.
         .target(name: "ProjectSession", dependencies: [.product(name: "ProjectCore", package: "ProjectCore")]),
         // Projects made of invented text, for tests, measurements and screenshots. Never in the shipped app.
-        .target(name: "InventedText", dependencies: [.product(name: "ProjectCore", package: "ProjectCore")]),
+        .target(name: "InventedText", dependencies: ["ProjectSession", .product(name: "ProjectCore", package: "ProjectCore")]),
         .testTarget(name: "ProjectSessionTests", dependencies: ["ProjectSession", "InventedText"]),
     ],
     swiftLanguageModes: [.v6]

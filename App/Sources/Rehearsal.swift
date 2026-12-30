@@ -47,6 +47,7 @@ enum Rehearsal {
 
     /// - Returns: true if this launch does not open the usual projects.
     static func start() -> Bool {
+        if startLibrary() { return true }
         if let sample = value("RehearsalSample") {
             do { try open(sample) } catch { fatalError("The sample can't be made: \(error)") }
             return true

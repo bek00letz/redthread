@@ -649,7 +649,7 @@ final class SidebarRowView: NSTableRowView {
     }
 }
 
-private final class SelectionView: NSView {
+final class SelectionView: NSView {
     static let accent = NSColor(srgbRed: 0xCD / 255, green: 0xC2 / 255, blue: 0xF2 / 255, alpha: 1)
     static let onAccent = NSColor(srgbRed: 0x33 / 255, green: 0x26 / 255, blue: 0x5F / 255, alpha: 1)
 
@@ -678,7 +678,7 @@ private final class SelectionView: NSView {
 }
 
 /// Quieter than a chapter, and still easy to read on the sidebar's tint. The system's secondary colour is not.
-private let quiet = NSColor(name: "SidebarQuiet") { appearance in
+let quiet = NSColor(name: "SidebarQuiet") { appearance in
     if appearance.isHighContrast { return .labelColor }
     return appearance.isDark
         ? NSColor(srgbRed: 0xB4 / 255, green: 0xB0 / 255, blue: 0xC0 / 255, alpha: 1)

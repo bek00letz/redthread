@@ -260,6 +260,66 @@ struct LibraryTests {
         await #expect(throws: LibraryFailure.missing(.gone)) { try await library.add(urls["Gone"]!) }
     }
 
+    @Test("Find it leads a missing project to its file, and never to another project")
+    func findIt() async throws {
+        let one = try project("One"), url = try desk.save(one, as: "First"), copy = desk.file("Kept")
+        try await library.add(url)
+        let id = try item("One").id
+        try FileManager.default.copyItem(at: url, to: copy)
+        try FileManager.default.removeItem(at: url)
+        let other = try desk.save(try project("Two"), as: "Other")
+        await #expect(throws: LibraryFailure.isAnother("Two")) { try await library.find(id, at: other) }
+        await #expect(throws: LibraryFailure.missing(.gone)) { try await library.find(id, at: url) }
+        #expect(library.projects.map(\.title) == ["One"] && library.projects[0].isMissing)
+        #expect(try await library.find(id, at: copy) == id)
+        #expect(library.projects.count == 1 && library.projects[0].state == .here)
+        #expect(library.projects[0].url?.lastPathComponent == "Kept.project")
+
+        // The file that was missing is one the list has already. Then one row is enough.
+        let second = desk.file("Second")
+        try FileManager.default.copyItem(at: copy, to: second)
+        let twin = try await library.add(second)
+        try FileManager.default.removeItem(at: copy)
+        await library.refresh()
+        #expect(try await library.find(id, at: second) == twin)
+        #expect(library.projects.map(\.id) == [twin])
+    }
+
+    @Test("What was taken off the list can be put back, also when its file is missing")
+    func putBack() async throws {
+        let one = try project("One"), url = try desk.save(one, as: "First")
+        await library.note(url, project: one.id, opened: .now)
+        try FileManager.default.removeItem(at: url)
+        await library.refresh()
+        let before = library.projects
+        let removed = try await library.remove(before[0].id)
+        #expect(library.projects.isEmpty)
+        await library.putBack(removed)
+        #expect(library.projects == before)
+        let next = Self.library(desk)
+        await next.load()
+        #expect(next.projects.map(\.title) == ["One"])
+
+        // Added again meanwhile: there is one row, not two.
+        let again = try await library.remove(before[0].id)
+        _ = try desk.save(one, as: "First")
+        try await library.add(url)
+        await library.putBack(again)
+        #expect(library.projects.count == 1)
+    }
+
+    @Test("Everything of a project is read when it has to come from iCloud, and stopping is no error")
+    func download() async throws {
+        let url = try desk.save(try project("One"), as: "First")
+        #expect(try await library.download(url))
+        await #expect(throws: LibraryFailure.self) { _ = try await library.download(desk.file("Nowhere")) }
+        let stopped = Task { () -> Bool? in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try? await library.download(url)
+        }
+        #expect(await stopped.value == false)
+    }
+
     @Test("Projects without a name are there with their newest writing, and go to the Trash with it")
     func unnamed() async throws {
         let session = try desk.new()

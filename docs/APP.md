@@ -43,11 +43,16 @@
 - **Looking changes nothing.** No journal is claimed, no file repaired, nothing downloaded.
 - **An entry is a file, not a project.** Two files can be the same project; both show, with where they are.
 - **It is told about every open and every save** (`note`), because a save puts a new folder at the address. That is also how it knows whether the file was last worked on here.
+- **Its words are in `LibraryProject.words` and `LibraryFailure.words`,** next to the states they describe, so a new state cannot be shown without any. `InventedText.everyLibraryState` has one of each, for tests and pictures.
+- **`LibraryListController` shows them, `LibraryCommands` acts on them.** The menu of a row and VoiceOver offer the same list, `offers`. Only "Move to the Trash" touches a file, and only that asks first. Taking off the list can be undone.
+- **A file only in iCloud is fetched before it is opened** (`download`), because AppKit reads a document on the main thread.
+- **"Find it" goes through `find`,** which refuses any project but the missing one.
+- The window goes away once a project is open. It comes with ⇧⌘L, from the Dock, and by itself when the app has nothing else to show.
 
 ## Versions
 
 - **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
-- **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need.
+- **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need. Copies are written in the order they were handed over (`ProjectDocument.leaving`), and each save hears only about its own.
 
 ## Where things are kept
 
@@ -60,7 +65,7 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | Crash or power cut | The same line, with everything up to about a second before. A bar offers the last save. |
 | File changed on another Mac while there is unsaved writing here | Two projects: the file, and the writing from here |
 | File moved or renamed | Nothing. It is followed. |
-| File gone | What this Mac still has, as a project without a name |
+| File gone | What this Mac still has, as a project without a name. If that is nothing, its row in the library, with "Find it…" |
 | Newer format, or a damaged file | Opened for reading, with the reason |
 | Saving fails | A bar that stays until it works, with one thing to do |
 

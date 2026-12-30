@@ -124,6 +124,23 @@ enum LibraryLook {
         }
     }
 
+    /// Makes the system bring every file of a project to this Mac. Reading the first byte of a file fetches all of it.
+    /// - Returns: what went wrong, if anything did.
+    static func fetchAll(_ url: URL) -> String? {
+        do {
+            for path in try FileManager.default.subpathsOfDirectory(atPath: url.path) {
+                let file = url.appending(path: path)
+                guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+                let handle = try FileHandle(forReadingFrom: file)
+                defer { try? handle.close() }
+                _ = try handle.read(upToCount: 1)
+            }
+            return nil
+        } catch {
+            return String(describing: error)
+        }
+    }
+
     /// Where the author was, as this Mac remembers it for a project.
     static func place(in project: String, _ folders: WorkFolders) -> String? {
         ProjectID(project).flatMap { WindowMemory.read(folders.place($0))?.place?.section }

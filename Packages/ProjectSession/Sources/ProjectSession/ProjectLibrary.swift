@@ -55,7 +55,8 @@ public final class ProjectLibrary {
         for id in unwritten { await keep(id) }
     }
 
-    private func load() async {
+    /// Reads the list as the last launch left it. Quick, because no project's file is looked at.
+    public func load() async {
         if loading == nil {
             loading = Task {
                 for (id, entry) in await shelf.load() where entries[id] == nil { entries[id] = entry }
@@ -117,21 +118,51 @@ public final class ProjectLibrary {
     /// Also what "Find it" needs: the project in a new place takes over the entry of the file that is missing.
     @discardableResult
     public func add(_ url: URL) async throws(LibraryFailure) -> LibraryProject.ID {
-        // Something that is not a project never gets into the list.
-        let (project, state) = await Background.run { () -> (ProjectID?, LibraryProject.State) in
+        let project = try await identify(url).project
+        guard let id = await note(url, project, nil, isOpen: false) else { throw .missing(.notAllowed) }
+        await look(at: id)
+        return .file(id)
+    }
+
+    /// "Find it": the author shows where a missing project is. Any other project is refused, so that a slip never puts
+    /// something else in its place.
+    /// - Returns: the entry of the file. That is another one if the file was in the list already, or if the missing one
+    ///   is only away: then there are two files.
+    @discardableResult
+    public func find(_ id: LibraryProject.ID, at url: URL) async throws(LibraryFailure) -> LibraryProject.ID {
+        await load()
+        let (file, entry) = try entry(id), chosen = try await identify(url)
+        if !entry.project.isEmpty, let project = chosen.project, "\(project)" != entry.project { throw .isAnother(chosen.title) }
+        let found = try await add(url)
+        if found != id {
+            await look(at: file)
+            switch states[file] {
+            case .missing(.gone), .missing(.inTrash), .missing(.replaced): await forget(file)
+            default: break
+            }
+        }
+        return found
+    }
+
+    /// Which project a file is. Something that is not a project never gets into the list.
+    private func identify(_ url: URL) async throws(LibraryFailure) -> (project: ProjectID?, title: String) {
+        let (project, title, state) = await Background.run { () -> (ProjectID?, String, LibraryProject.State) in
             let isAllowed = url.startAccessingSecurityScopedResource()
             defer { if isAllowed { url.stopAccessingSecurityScopedResource() } }
-            do { return (try ProjectGlance.look(at: url)?.identity, .here) } catch { return (nil, LibraryLook.state(of: error, at: url)) }
+            do {
+                let glance = try ProjectGlance.look(at: url)
+                let title = glance?.project.title.string ?? ""
+                return (glance?.identity, title.isEmpty ? url.deletingPathExtension().lastPathComponent : title, .here)
+            } catch {
+                return (nil, "", LibraryLook.state(of: error, at: url))
+            }
         }
         switch state {
         case .missing(let missing): throw .missing(missing)
         case .damaged: throw .notAProject
         case .notReadable: throw .notReadable
-        default: break
+        default: return (project, title)
         }
-        guard let id = await note(url, project, nil, isOpen: false) else { throw .missing(.notAllowed) }
-        await look(at: id)
-        return .file(id)
     }
 
     /// One after the other for each project, so two notes about one file never make two entries.
@@ -190,6 +221,28 @@ public final class ProjectLibrary {
         return url
     }
 
+    /// Fetches everything of a project that is only in iCloud, so that opening it never waits for the network.
+    /// Cancelling the task stops it.
+    /// - Returns: false if it was cancelled.
+    public func download(_ url: URL) async throws(LibraryFailure) -> Bool {
+        // Only `cancel` is called from elsewhere, which is what it is for.
+        nonisolated(unsafe) let coordinator = NSFileCoordinator()
+        let problem = await withTaskCancellationHandler {
+            await Background.run { () -> String? in
+                var refused: NSError?, problem: String?
+                coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &refused) { place in
+                    problem = LibraryLook.fetchAll(place)
+                }
+                return refused.map { String(describing: $0) } ?? problem
+            }
+        } onCancel: {
+            coordinator.cancel()
+        }
+        if Task.isCancelled { return false }
+        if let problem { throw .cannotDownload(problem) }
+        return true
+    }
+
     private func entry(_ id: LibraryProject.ID) throws(LibraryFailure) -> (id: UUID, entry: LibraryEntry) {
         guard case .file(let file) = id else { throw .hasNoName }
         guard let entry = entries[file] else { throw .notInTheList }
@@ -198,11 +251,31 @@ public final class ProjectLibrary {
 
     // MARK: Taking away
 
+    /// What was taken off the list, to put it back.
+    public struct Removed: Sendable {
+        fileprivate let id: UUID
+        fileprivate let entry: LibraryEntry
+        fileprivate let state: LibraryProject.State?
+    }
+
     /// Takes a project off the list. Its file stays where it is, and so does writing that waits in its journal.
-    public func remove(_ id: LibraryProject.ID) async throws(LibraryFailure) {
+    @discardableResult
+    public func remove(_ id: LibraryProject.ID) async throws(LibraryFailure) -> Removed {
         await load()
-        let file = try entry(id).id
+        let (file, entry) = try entry(id), removed = Removed(id: file, entry: entry, state: states[file])
         await forget(file)
+        return removed
+    }
+
+    /// Undoes `remove`, also for a file that is missing and could not be added again.
+    public func putBack(_ removed: Removed) async {
+        guard entries[removed.id] == nil else { return }
+        // Opened or added again meanwhile, it has an entry already.
+        if entries.values.contains(where: { $0.path == removed.entry.path }) { return }
+        entries[removed.id] = removed.entry
+        states[removed.id] = removed.state
+        publish()
+        await keep(removed.id)
     }
 
     private func forget(_ id: UUID) async {

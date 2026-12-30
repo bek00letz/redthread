@@ -43,6 +43,7 @@ enum MainMenu {
             item("New project", #selector(AppDelegate.newProject(_:)), "n"),
             item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
             openRecent,
+            item("Library", #selector(AppDelegate.showLibrary(_:)), "l", [.command, .shift]),
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
             item("Save…", #selector(NSDocument.save(_:)), "s"),

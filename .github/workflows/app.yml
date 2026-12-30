@@ -117,6 +117,7 @@ jobs:
           xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
             -only-testing:AppUITests/WindowTests/testPicturesWithMoreContrast \
+            -only-testing:AppUITests/LibraryTests/testPicturesWithMoreContrast \
             -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
       - name: Kill it while typing
         id: kill

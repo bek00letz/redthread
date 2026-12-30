@@ -3,40 +3,7 @@ import XCTest
 
 /// The real, sandboxed app, used the way a person does. Every word is invented.
 @MainActor
-final class WindowTests: XCTestCase {
-    private var app: XCUIApplication!
-
-    override func setUp() async throws {
-        continueAfterFailure = false
-    }
-
-    override func tearDown() async throws { app?.terminate() }
-
-    private func launch(_ folder: String, fresh: Bool = true, _ more: [String: String] = [:]) {
-        app = XCUIApplication()
-        // The bars most people see. The machine these checks run on has no trackpad, and shows them all the time.
-        var values = ["RehearsalFolder": folder, "RehearsalSize": "1080x760", "AppleShowScrollBars": "WhenScrolling"]
-        if fresh { values["RehearsalStart"] = "fresh" }
-        values.merge(more) { $1 }
-        app.launchArguments = values.sorted { $0.key < $1.key }.flatMap { ["-\($0.key)", $0.value] }
-        app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
-    }
-
-    private var page: XCUIElement { app.windows.firstMatch.textViews.firstMatch }
-    private var text: String { page.value as? String ?? "" }
-
-    private func keep(_ name: String) {
-        // Nothing under the pointer shows its tip or its highlight.
-        pointElsewhere()
-        // Animations have ended and the caret is where it stays.
-        Thread.sleep(forTimeInterval: 0.8)
-        let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
-    }
-
+final class WindowTests: AppTestCase {
     // MARK: Journeys
 
     func testFirstLaunchIsReadyToTypeAndEverythingIsBackAfterQuitting() {
@@ -193,14 +160,6 @@ final class WindowTests: XCTestCase {
     // MARK: Sections and styles
 
     private func row(_ title: String) -> XCUIElement { sidebar.staticTexts[title].firstMatch }
-
-    /// The whole screen, because an open menu is a window of its own.
-    private func keepScreen(_ name: String) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
-    }
 
     private func choose(_ menu: String, _ item: String) {
         app.menuBars.menuBarItems[menu].click()
@@ -469,17 +428,6 @@ final class WindowTests: XCTestCase {
     }
 
     private var sidebar: XCUIElement { app.outlines.firstMatch }
-
-    /// Moves the pointer off the sidebar and off everything that would react to it.
-    private func pointElsewhere() {
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.02)).hover()
-    }
-
-    private func wait(_ what: String, _ isTrue: () -> Bool, line: UInt = #line) {
-        let end = Date().addingTimeInterval(8)
-        while !isTrue(), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
-        XCTAssertTrue(isTrue(), what, line: line)
-    }
 
     /// The page needs its room first. The sidebar goes and comes back by itself, unless the author decides.
     func testSidebarMakesRoomForThePage() {
