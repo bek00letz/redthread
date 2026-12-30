@@ -126,12 +126,6 @@ extension ProjectSession {
 // MARK: - Naming and deleting
 
 extension ProjectSession {
-    /// What Undo calls a row: its title, or what stands in for one. Short enough for a menu.
-    public static func shortName(of item: ContentsItem) -> String {
-        let title = item.title.count > 32 ? item.title.prefix(30).trimmingCharacters(in: .whitespaces) + "…" : item.title
-        return item.title == item.name ? title : "“\(title)”"
-    }
-
     public func canChange(_ id: ContentsItem.ID) -> Bool {
         guard isEditable, let section = id.section.flatMap({ project.sections[$0] }) else { return false }
         if case .scene(let scene, _) = id { return section.scenes.contains { $0.id == scene } }
@@ -141,7 +135,7 @@ extension ProjectSession {
     /// Gives a section or scene another title. An empty one brings back what stands in for it.
     public func rename(_ item: ContentsItem, to title: String, at place: Place? = nil) throws {
         let title = ExactString(SectionNames.line(title))
-        try change("Rename \(Self.shortName(of: item))", at: place) { project, _ in
+        try change("Rename \(item.shortName)", at: place) { project, _ in
             switch item.id {
             case .zone: break
             case .section(let id):
@@ -161,7 +155,7 @@ extension ProjectSession {
     /// - Returns: where the words at `place` are now, or what is nearest to them.
     @discardableResult
     public func delete(_ item: ContentsItem, at place: Place? = nil) throws -> Place? {
-        try change("Delete \(Self.shortName(of: item))", at: place) { project, ids in
+        try change("Delete \(item.shortName)", at: place) { project, ids in
             let before = project
             switch item.id {
             case .zone: return place
@@ -201,6 +195,14 @@ extension Project {
         func isHere(_ id: SectionID) -> Bool { sections[id] != nil }
         return zone[index...].first(where: isHere) ?? zone[..<index].last(where: isHere)
             ?? outline.sections(in: .body).first(where: isHere) ?? outline.all.first(where: isHere)
+    }
+}
+
+extension ContentsItem {
+    /// What Undo and the menus call a row: its title, or what stands in for one. Short enough for a menu.
+    public var shortName: String {
+        let short = title.count > 32 ? title.prefix(30).trimmingCharacters(in: .whitespaces) + "…" : title
+        return title == name ? short : "“\(short)”"
     }
 }
 

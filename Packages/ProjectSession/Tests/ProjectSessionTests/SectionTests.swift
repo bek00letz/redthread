@@ -111,7 +111,7 @@ struct SectionTests {
             let caret = ProjectSession.Place(section: crossing, range: 40..<40)
             try session.delete(item, at: caret)
             #expect(session.project.problems() == [])
-            #expect(session.undoName == "Delete \(ProjectSession.shortName(of: item))")
+            #expect(session.undoName == "Delete \(item.shortName)")
             let after = try #require(session.history.past.last?.after)
             #expect((session.project.sections[after.section]?.length ?? 0) > after.range.upperBound)
             #expect(session.undo())
@@ -130,7 +130,7 @@ struct SectionTests {
     func names() throws {
         var project = try InventedText.novel()
         try project.updateSection(try named("The crossing", project)) { $0.title = InventedText.longTitle }
-        let names = rows(Contents(project).zones).map(ProjectSession.shortName(of:))
+        let names = rows(Contents(project).zones).map(\.shortName)
         #expect(names.contains("Chapter 3"))
         #expect(names.contains("“A letter under the chair”"))
         #expect(names.allSatisfy { $0.count <= 34 })

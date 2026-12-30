@@ -209,7 +209,8 @@ final class WindowTests: XCTestCase {
 
     func testSectionMenuPutsThingsWhereTheyBelong() {
         launch("sections", ["RehearsalSample": "novel", "RehearsalLook": "light"])
-        let plus = app.windows.firstMatch.toolbars.menuButtons.firstMatch
+        let plus = app.windows.firstMatch.toolbars.descendants(matching: .any)
+            .matching(NSPredicate(format: "label IN %@ OR title == 'Add'", ["Add", "Add a section"])).firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 5), app.windows.firstMatch.toolbars.firstMatch.debugDescription)
         plus.click()
         Thread.sleep(forTimeInterval: 0.6)
@@ -291,14 +292,24 @@ final class WindowTests: XCTestCase {
         app.typeKey("z", modifierFlags: .command)
         wait("Undone") { isAbove("The crossing", "A letter under the chair") }
 
-        // Dragged below the last chapter of the other part. The picture is taken while it is held there.
-        let target = row("Three bells for the door").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.95))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { MainActor.assumeIsolated { self.keepScreen("dragging-a-chapter") } }
-        row("A letter under the chair").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
-            .press(forDuration: 0.6, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 3)
+        // Dragged below the last chapter of the other part.
+        drag("A letter under the chair", below: "Three bells for the door", holding: 0.5)
         wait("It is in the other part") { isAbove("Three bells for the door", "A letter under the chair") }
         app.typeKey("z", modifierFlags: .command)
         wait("One undo") { isAbove("A letter under the chair", "Three bells for the door") }
+    }
+
+    private func drag(_ title: String, below other: String, holding: TimeInterval) {
+        let target = row(other).coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.95))
+        row(title).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            .press(forDuration: 0.6, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: holding)
+    }
+
+    /// Only for the picture, taken while the row is held. The drag itself is checked above.
+    func testPictureOfADrag() {
+        launch("dragging", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { MainActor.assumeIsolated { self.keepScreen("dragging-a-chapter") } }
+        drag("A letter under the chair", below: "Three bells for the door", holding: 5)
     }
 
     func testPicturesOfTextStyles() {

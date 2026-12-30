@@ -48,7 +48,7 @@ extension SidebarController {
 
     private func endNaming(_ movement: NSTextMovement) {
         guard let naming else { return }
-        let title = naming.cell.endNaming()
+        let title = naming.cell.endNaming(isGivenUp: movement == .cancel)
         self.naming = nil
         if let waiting = waitingContents {
             waitingContents = nil

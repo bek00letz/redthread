@@ -146,7 +146,7 @@ extension ProjectSplitController {
         /// In the menu bar the item names what it is about. A menu opened on a row is already about that row.
         func about(_ verb: String, _ rest: String, _ isPossible: (ContentsItem.ID) -> Bool) -> Bool {
             let row = target(item)
-            let name = menuItem?.representedObject == nil ? row.map(ProjectSession.shortName(of:)) ?? "" : ""
+            let name = menuItem?.representedObject == nil ? row.map(\.shortName) ?? "" : ""
             menuItem?.title = [verb, name, rest].filter { !$0.isEmpty }.joined(separator: " ")
             return row.map { isPossible($0.id) } ?? false
         }

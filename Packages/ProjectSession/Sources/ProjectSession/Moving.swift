@@ -193,8 +193,8 @@ public struct Moves {
     public func landing(at slot: Slot) -> String {
         let line = line(of: slot), group = contents.item(line.row)
         let above = (group?.children ?? []).prefix(line.index ?? 0).last { $0.id != id }
-        if let above { return "Moved below \(ProjectSession.shortName(of: above))" }
-        let name = group.map(ProjectSession.shortName(of:)) ?? SectionNames.name(of: .unplaced)
+        if let above { return "Moved below \(above.shortName)" }
+        let name = group.map(\.shortName) ?? SectionNames.name(of: .unplaced)
         return line.index == nil ? "Moved into \(name)" : "Moved to the top of \(name)"
     }
 }
@@ -219,7 +219,7 @@ extension ProjectSession {
     public func move(_ moves: Moves, to slot: Slot, at place: Place? = nil) throws -> Place? {
         guard moves.project == project, moves.slots.contains(slot) else { throw EditError.wouldContainItself }
         if slot == moves.current { return place }
-        let name = moves.contents.item(moves.id).map(Self.shortName(of:)) ?? ""
+        let name = moves.contents.item(moves.id).map(\.shortName) ?? ""
         return try change("Move \(name)", at: place) { project, ids in
             let before = project
             switch (moves.id, slot) {

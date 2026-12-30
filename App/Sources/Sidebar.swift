@@ -420,12 +420,13 @@ final class SidebarCell: NSTableCellView {
     }
 
     /// Makes it a line of the list again.
+    /// - Parameter isGivenUp: the author pressed Escape, so the field is still being typed in.
     /// - Returns: what was typed.
-    func endNaming() -> String {
+    func endNaming(isGivenUp: Bool) -> String {
         let title = label.stringValue.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         isNaming = false
         label.delegate = nil
-        label.abortEditing()
+        if isGivenUp { label.abortEditing() }
         label.isEditable = false
         label.isSelectable = false
         label.drawsBackground = false
