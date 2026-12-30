@@ -40,6 +40,7 @@ jobs:
         include:
           - name: Build and test
             arguments: --skip RoundTripTests --skip LongBookTests
+            samples: true
           # Optimised, because that is what the measured times are about.
           - name: Random projects and the long book
             arguments: -c release -Xswiftc -enable-testing --filter RoundTripTests --filter LongBookTests
@@ -64,8 +65,59 @@ jobs:
           WORD_FIRST_SEED: ${{ inputs.first_seed }}
           WORD_SEED: ${{ inputs.seed }}
           WORD_MEASURES: ${{ runner.temp }}/measures.md
+          WORD_SAMPLES: ${{ matrix.samples && format('{0}/samples', runner.temp) || '' }}
         run: |
           status=0
           swift test ${{ matrix.arguments }} || status=$?
           if [ -f "$WORD_MEASURES" ]; then cat "$WORD_MEASURES" >> "$GITHUB_STEP_SUMMARY"; fi
           exit $status
+      - name: Keep the exported samples for the other programs
+        if: ${{ !cancelled() && matrix.samples }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: samples
+          path: ${{ runner.temp }}/samples
+          retention-days: 5
+
+  outside:
+    name: Other programs read the exported files
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: Packages/WordFiles/Checks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: samples
+          path: ${{ runner.temp }}/samples
+      - name: Microsoft's validator
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: 1
+        run: dotnet run --project Schema -- "$RUNNER_TEMP/samples"
+      - name: Install LibreOffice
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libreoffice-writer
+          soffice --version
+      - name: LibreOffice reads every paragraph
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/read" "$RUNNER_TEMP/rewritten"
+          soffice --headless --convert-to 'txt:Text (encoded):UTF8' --outdir "$RUNNER_TEMP/read" "$RUNNER_TEMP"/samples/*.docx > /dev/null
+          python3 compare.py "$RUNNER_TEMP/samples" "$RUNNER_TEMP/read"
+          soffice --headless --convert-to docx --outdir "$RUNNER_TEMP/rewritten" "$RUNNER_TEMP/samples/small-book.docx" > /dev/null
+      - name: Keep what LibreOffice wrote itself
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rewritten
+          path: ${{ runner.temp }}/rewritten
+          retention-days: 5

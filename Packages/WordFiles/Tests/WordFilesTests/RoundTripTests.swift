@@ -1,0 +1,322 @@
+import Foundation
+import ProjectModel
+import Testing
+@testable import WordFiles
+
+/// Random projects, exported and imported again.
+///
+/// WORD_SEED=n replays one project. WORD_FIRST_SEED=n runs different ones.
+@Suite("Round trip")
+struct RoundTripTests {
+    static let batches = 8
+    static let projectsPerBatch = 250
+    static let onlySeed = ProcessInfo.processInfo.environment["WORD_SEED"].flatMap { UInt64($0) }
+    static let firstSeed = ProcessInfo.processInfo.environment["WORD_FIRST_SEED"].flatMap { UInt64($0) } ?? 0
+
+    @Test("keeps text exactly, and structure apart from the documented differences", arguments: 0..<batches)
+    func survives(_ batch: Int) throws {
+        var seeds = (0..<UInt64(Self.projectsPerBatch)).map { Self.firstSeed + UInt64(batch * Self.projectsPerBatch) + $0 }
+        if let only = Self.onlySeed { seeds = batch == 0 ? [only] : [] }
+        var failures = 0
+        var seen: [String: Int] = [:]
+        for seed in seeds {
+            do {
+                try Self.check(seed, &seen)
+            } catch {
+                Issue.record("\(error)\n(seed \(seed))")
+                print("FAILING SEED \(seed): \(error)")
+                failures += 1
+                if failures == 3 { return }
+            }
+        }
+        if Self.onlySeed == nil {
+            // Proof that the projects really held all of this.
+            for thing in ["parts", "untitled", "opening", "scenes", "blank", "footnote", "picture", "caption", "link",
+                          "odd link", "language", "right to left", "line break", "tab", "marks", "heading", "kinds",
+                          "back", "front", "notes in captions", "looks like a break"] {
+                #expect(seen[thing, default: 0] > 10, "“\(thing)” hardly came up")
+            }
+        }
+    }
+
+    struct Difference: Error, CustomStringConvertible { let description: String }
+
+    static func check(_ seed: UInt64, _ seen: inout [String: Int]) throws {
+        var maker = RandomProject(seed: seed)
+        let project = try maker.make()
+        seen.merge(maker.seen, uniquingKeysWith: +)
+        guard project.problems().isEmpty else { throw Difference(description: "The random project itself is wrong: \(project.problems())") }
+
+        var options = WordExport.Options(page: .a4)
+        options.includesSceneTitles = maker.dice.chance(50)
+        options.includesPrivateNotes = maker.dice.chance(30)
+        let pictures = maker.pictures
+        let file = try WordExport.make(from: project, options: options) { pictures[$0]! }
+        let again = try WordExport.make(from: project, options: options) { pictures[$0]! }
+        guard file.data == again.data else { throw Difference(description: "Two exports differ") }
+
+        let manuscript = try WordManuscript.read(file.data)
+        var ids = IdentityMaker.repeatable(seed ^ 0xFFFF)
+        let result = try manuscript.makeProject(manuscript.structure(), form: project.form, ids: &ids)
+        guard result.project.problems().isEmpty else { throw Difference(description: "\(result.project.problems())") }
+
+        let before = Kept(project, options), after = Kept(result.project, nil)
+        if before != after { throw Difference(description: before.firstDifference(from: after)) }
+        guard result.project.title == project.title, result.project.author == project.author,
+              result.project.language == project.language else { throw Difference(description: "Title, author or language differ") }
+        for (name, data) in result.pictures where pictures[name] != data { throw Difference(description: "A picture changed") }
+        // What is left out must be said.
+        let losses = result.report.lines(.leftOut).map(\.subject)
+        guard losses.isEmpty else { throw Difference(description: "The import reports losses: \(losses)") }
+        // A second trip finds nothing left to change.
+        let second = try WordExport.make(from: result.project, options: options) { result.pictures[$0]! }
+        let final = try WordManuscript.read(second.data)
+        let last = try final.makeProject(final.structure(), form: project.form, ids: &ids)
+        if Kept(last.project, nil) != after { throw Difference(description: "The second trip differs from the first") }
+    }
+
+    @Test("private things stay private unless asked for")
+    func privacy() throws {
+        var ids = IdentityMaker.repeatable(1)
+        var project = Project(id: ids.make(), title: "Low Water", author: "A. Writer")
+        let chapter = try project.addSection(role: .chapter, title: "One", ids: &ids)
+        try project.updateSection(chapter) { $0.note = "SECRETSECTION" }
+        let first = TextBlock(id: ids.make(), text: "The lamp was lit.")
+        let scene = ProjectScene(id: ids.make(), title: "SECRETTITLE", note: "SECRETSCENE", blocks: [first])
+        try project.setSection(ProjectSection(header: project.sections[chapter]!.header, scenes: [scene]))
+        project.addItem("SECRETPERSON", foundAs: .person, ids: &ids)
+        let passage = try #require(project.passage(in: first.id, 4..<8))
+        project.addDecision(.onPurpose, passages: [passage], answer: "SECRETANSWER", ids: &ids)
+        let loose = try project.addSection(role: .loose, title: "SECRETCUT", in: .unplaced, ids: &ids)
+        #expect(project.sections[loose] != nil)
+
+        func text(_ options: WordExport.Options) throws -> (String, WordReport) {
+            let file = try WordExport.make(from: project, options: options) { _ in Data() }
+            let zip = try ZipReader(file.data, limits: .standard)
+            let parts = try zip.entries.keys.sorted().map { String(decoding: try zip.read($0, limit: 1 << 24)!, as: UTF8.self) }
+            return (parts.joined(), file.report)
+        }
+        let (plain, report) = try text(WordExport.Options(page: .a4))
+        #expect(!plain.contains("SECRET"))
+        #expect(report.count(.privateNotes) == 2)
+        #expect(report.count(.privateDecisions) == 1)
+        #expect(report.count(.sceneTitles) == 1)
+        #expect(report.count(.unplacedSections) == 1)
+        #expect(report.count(.storyRecord) == 1)
+
+        var all = WordExport.Options(page: .a4)
+        all.includesPrivateNotes = true
+        all.includesDecisions = true
+        all.includesSceneTitles = true
+        let (open, _) = try text(all)
+        for word in ["SECRETSECTION", "SECRETSCENE", "SECRETTITLE", "SECRETANSWER"] { #expect(open.contains(word)) }
+        // Never, not even then: nobody asked for these.
+        for word in ["SECRETPERSON", "SECRETCUT"] { #expect(!open.contains(word)) }
+    }
+
+    @Test("a file says nothing about this Mac, its owner, the time or the app")
+    func noTraces() throws {
+        var maker = RandomProject(seed: 5)
+        let project = try maker.make()
+        let pictures = maker.pictures
+        let file = try WordExport.make(from: project, options: .init(page: .a4)) { pictures[$0]! }
+        let zip = try ZipReader(file.data, limits: .standard)
+        let about = String(decoding: try #require(try zip.read("docProps/core.xml", limit: 1 << 20)), as: UTF8.self)
+        for word in ["created", "modified", "lastModifiedBy", "revision"] { #expect(!about.contains(word)) }
+        #expect(zip.entries["docprops/app.xml"] == nil)
+        for key in zip.entries.keys where key.hasSuffix(".xml") || key.hasSuffix(".rels") {
+            let text = String(decoding: try zip.read(key, limit: 1 << 26)!, as: UTF8.self)
+            #expect(!text.contains(NSUserName()) && !text.contains(NSHomeDirectory()) && !text.contains("w:rsid"))
+        }
+    }
+
+    @Test("photos lose where they were taken and keep how they were held")
+    func pictureDetails() throws {
+        let place: [CFString: Any] = [
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 12.5, kCGImagePropertyGPSLatitudeRef: "N"] as [CFString: Any],
+            kCGImagePropertyOrientation: 6,
+        ]
+        let photo = TestPicture.make(3, type: .jpeg, details: place)
+        func facts(_ data: Data) throws -> [CFString: Any] {
+            let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+            return try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        }
+        #expect(try facts(photo)[kCGImagePropertyGPSDictionary] != nil)
+        let ready = try #require(PictureFile.prepared(photo))
+        #expect(ready.lostDetails)
+        #expect(try facts(ready.data)[kCGImagePropertyGPSDictionary] == nil)
+        #expect(try facts(ready.data)[kCGImagePropertyOrientation] as? Int == 6)
+        // Once clean, it goes through untouched.
+        #expect(try #require(PictureFile.prepared(ready.data)).data == ready.data)
+        // A type Word cannot show becomes one it can.
+        let modern = try #require(PictureFile.prepared(TestPicture.make(4, type: .heic)))
+        #expect(modern.type == "png" && modern.wasConverted)
+    }
+
+    @Test("what a Word file cannot hold is said, one by one")
+    func exportLosses() throws {
+        var ids = IdentityMaker.repeatable(2)
+        var project = Project(id: ids.make(), title: "Edges")
+        let chapter = try project.addSection(role: .chapter, title: "One", ids: &ids)
+        let missing = AssetName(String(repeating: "a", count: 64) + ".png")!
+        let inner = Footnote(id: ids.make(), content: [TextBlock(id: ids.make(), text: "The inner note.")])
+        let outer = Footnote(id: ids.make(), content: [
+            TextBlock(header: BlockHeader(id: ids.make()), inlines: [.text("The outer note.", .none), .footnote(inner)]),
+        ])
+        let caption = TextBlock(id: ids.make(), kind: .verse, text: "Under the picture.")
+        var newer = JSONObject()
+        newer["element"] = "hologram"
+        let block = TextBlock(header: BlockHeader(id: ids.make()), inlines: [
+            .text("Bell\u{07} rings.", .none), .text("both", Marks(styles: [.superscript, .subscript])),
+            .text("odd", Marks(styles: ["wavy"])), .footnote(outer),
+            .picture(Picture(id: ids.make(), asset: missing, caption: [caption])), .unknown(newer),
+        ])
+        let strange = TextBlock(id: ids.make(), kind: "Strange, kind", text: "Still here.")
+        let planned = ProjectScene(id: ids.make(), blocks: [])
+        try project.setSection(ProjectSection(
+            header: project.sections[chapter]!.header, scenes: [ProjectScene(id: ids.make(), blocks: [block, strange]), planned]
+        ))
+        _ = try project.addSection(role: .chapter, ids: &ids)
+        struct Missing: Error {}
+        let file = try WordExport.make(from: project, options: .init(page: .a4)) { _ in throw Missing() }
+        for subject: WordReport.Subject in [
+            .controlCharacters, .clashingStyles, .unknownStyles, .nestedNotes, .missingPictures, .unknownElements, .textKinds,
+            .emptySections, .unwrittenScenes,
+        ] { #expect(file.report.count(subject) > 0, "\(subject) was not reported") }
+        // All words are there all the same.
+        let manuscript = try WordManuscript.read(file.data)
+        let back = try manuscript.makeProject(manuscript.structure(), ids: &ids).project.allWords
+        for words in ["Bell rings.", "The inner note.", "The outer note.", "Under the picture.", "Still here."] {
+            #expect(back.contains(words), "“\(words)” is gone")
+        }
+    }
+}
+
+/// A project reduced to what a Word file promises to keep. This is the list of documented differences, as code:
+/// whatever is not compared here is not kept, and docs/WORD.md says so in words.
+struct Kept: Equatable {
+    struct Section: Equatable {
+        var zone: String
+        var depth: Int
+        var role: String
+        var title: String
+        var note: String
+        var opening: [Block]
+        var scenes: [Scene]
+    }
+    struct Scene: Equatable {
+        var title: String
+        var note: String
+        var blocks: [Block]
+    }
+    struct Block: Equatable {
+        var kind: String
+        var level: Int?
+        /// Only where there are no words that could show it.
+        var emptyLanguage: String?
+        var pieces: [Piece]
+    }
+    enum Piece: Equatable {
+        case text([UInt8], styles: [String], language: String, link: String?)
+        case note([Block])
+        case picture(String, placement: String, words: String, caption: [Block])
+    }
+
+    var sections: [Section] = []
+
+    /// With options, what an export with them should keep. Without, everything there is.
+    init(_ project: Project, _ options: WordExport.Options?) {
+        func add(_ node: OutlineNode, _ zone: OutlineZone, _ depth: Int) {
+            var isThere = false
+            if let section = project.sections[node.section] {
+                let language = section.header.language ?? project.language
+                func blocks(_ list: [TextBlock]) -> [Block] { list.map { Kept.block($0, language) } }
+                let withNotes = options?.includesPrivateNotes ?? true
+                let withTitles = options?.includesSceneTitles ?? true
+                // Scenes without text are plans, and a lone empty paragraph is only a place to begin.
+                let scenes = section.scenes.filter { !$0.isUnwritten || (withNotes && !$0.note.isEmpty) }.map { scene in
+                    Scene(
+                        title: withTitles ? scene.title.string : "", note: withNotes ? scene.note.string : "",
+                        blocks: scene.isUnwritten ? [] : blocks(scene.blocks)
+                    )
+                }
+                let opening = section.opening.count == 1 && section.opening[0].length == 0 ? [] : blocks(section.opening)
+                let note = withNotes ? section.header.note.string : ""
+                isThere = !section.title.isEmpty || !note.isEmpty || !opening.isEmpty || !scenes.isEmpty
+                if isThere {
+                    sections.append(Section(
+                        zone: zone.rawValue, depth: depth, role: section.header.role.name.string, title: section.title.string,
+                        note: note, opening: opening, scenes: scenes
+                    ))
+                }
+            }
+            for child in node.children { add(child, zone, isThere ? depth + 1 : depth) }
+        }
+        for zone in [OutlineZone.front, .body, .back] { for node in project.outline[zone] { add(node, zone, 0) } }
+    }
+
+    /// Word names languages with a country, so "en" and "en-US" come back as the shorter one.
+    static func language(_ tag: LanguageTag) -> String {
+        LanguageName.inProject(LanguageName.inWord(tag))?.name.string ?? ""
+    }
+
+    static func block(_ block: TextBlock, _ outer: LanguageTag, isCaption: Bool = false) -> Block {
+        let own = block.header.language ?? outer
+        var pieces: [Piece] = []
+        for inline in block.inlines {
+            switch inline {
+            case .text(let text, let marks):
+                let styles = marks.styles.map(\.name.string).sorted()
+                let language = language(marks.language ?? own)
+                if case .text(let before, styles, language, let link)? = pieces.last, link == marks.link?.string {
+                    pieces[pieces.count - 1] = .text(before + Array(text.string.utf8), styles: styles, language: language, link: link)
+                } else {
+                    pieces.append(.text(Array(text.string.utf8), styles: styles, language: language, link: marks.link?.string))
+                }
+            case .footnote(let note): pieces.append(.note(note.content.map { Kept.block($0, own) }))
+            case .picture(let picture):
+                pieces.append(.picture(
+                    picture.asset.description, placement: picture.placement.name.string,
+                    words: picture.alternativeText.string, caption: picture.caption.map { Kept.block($0, own, isCaption: true) }
+                ))
+            case .unknown: break
+            }
+        }
+        let hasWords = block.inlines.contains { if case .text = $0 { true } else { false } }
+        return Block(
+            kind: isCaption ? "paragraph" : block.kind.name.string,
+            level: block.kind == .heading && !isCaption ? max(1, block.header.level ?? 1) : nil,
+            emptyLanguage: hasWords || !block.inlines.isEmpty ? nil : language(own), pieces: pieces
+        )
+    }
+
+    func firstDifference(from other: Kept) -> String {
+        for index in 0..<max(sections.count, other.sections.count) {
+            let left = index < sections.count ? sections[index] : nil, right = index < other.sections.count ? other.sections[index] : nil
+            if left == right { continue }
+            guard let left, let right else { return "Section \(index): \(left.map { "\($0)" } ?? "none")\nbecame \(right.map { "\($0)" } ?? "none")" }
+            if left.scenes.count == right.scenes.count {
+                let blocks = zip(left.opening + left.scenes.flatMap(\.blocks), right.opening + right.scenes.flatMap(\.blocks))
+                if let (a, b) = blocks.first(where: { $0 != $1 }) { return "Section \(index), a paragraph:\n\(a.readable)\nbecame\n\(b.readable)" }
+            }
+            func shape(_ section: Section) -> String {
+                "\(section.zone) \(section.depth) \(section.role) “\(section.title)” note “\(section.note)” opening \(section.opening.count) scenes \(section.scenes.map { "“\($0.title)” “\($0.note)” \($0.blocks.count)" })"
+            }
+            return "Section \(index): \(shape(left))\nbecame \(shape(right))"
+        }
+        return "no difference"
+    }
+}
+
+extension Kept.Block {
+    var readable: String {
+        "\(kind) \(level.map(String.init) ?? "") \(emptyLanguage ?? "") " + pieces.map { piece in
+            switch piece {
+            case .text(let bytes, let styles, let language, let link):
+                "[\(String(decoding: bytes, as: UTF8.self).debugDescription) \(styles) \(language) \(link ?? "")]"
+            case .note(let blocks): "note(\(blocks.map(\.readable)))"
+            case .picture(let name, let placement, let words, let caption): "picture(\(name.prefix(6)) \(placement) \(words) \(caption.map(\.readable)))"
+            }
+        }.joined(separator: " ")
+    }
+}

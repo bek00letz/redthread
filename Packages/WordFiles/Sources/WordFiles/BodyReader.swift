@@ -679,17 +679,18 @@ final class BodyReader {
 
     private func fieldKind(_ instruction: String) -> Field.Kind {
         let words = BodyReader.fieldWords(instruction)
-        switch words.first?.uppercased() {
+        switch words.first?.text.uppercased() {
         case "TOC": return .contents
         case "HYPERLINK":
             var target: String?, anchor: String?
             var index = 1
             while index < words.count {
-                switch words[index] {
-                case "\\l": anchor = index + 1 < words.count ? words[index + 1] : nil; index += 2
+                let word = words[index]
+                switch word.isQuoted ? "" : word.text {
+                case "\\l": anchor = index + 1 < words.count ? words[index + 1].text : nil; index += 2
                 case "\\o", "\\t": index += 2
                 case "\\n", "\\m", "\\h": index += 1
-                default: target = target ?? words[index]; index += 1
+                default: target = target ?? word.text; index += 1
                 }
             }
             if let target { return .link(target + (anchor.map { "#" + $0 } ?? "")) }
@@ -699,8 +700,8 @@ final class BodyReader {
     }
 
     /// Words of a field instruction. Those in quotation marks may hold anything, with \ before \ and ".
-    static func fieldWords(_ instruction: String) -> [String] {
-        var words: [String] = []
+    static func fieldWords(_ instruction: String) -> [(text: String, isQuoted: Bool)] {
+        var words: [(text: String, isQuoted: Bool)] = []
         var word: String?
         var isQuoted = false, isEscaped = false
         for character in instruction.unicodeScalars {
@@ -711,17 +712,17 @@ final class BodyReader {
             } else if character == "\\", isQuoted {
                 isEscaped = true
             } else if character == "\"" {
-                if isQuoted { words.append(word ?? ""); word = nil } else if word == nil { word = "" }
+                if isQuoted { words.append((word ?? "", true)); word = nil } else if word == nil { word = "" }
                 isQuoted.toggle()
             } else if !isQuoted, character == " " || character == "\t" || character == "\n" {
-                if let done = word { words.append(done) }
+                if let done = word { words.append((done, false)) }
                 word = nil
             } else {
                 word = (word ?? "")
                 word?.unicodeScalars.append(character)
             }
         }
-        if let word { words.append(word) }
+        if let word { words.append((word, isQuoted)) }
         return words
     }
 

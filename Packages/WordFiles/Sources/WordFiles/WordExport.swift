@@ -115,11 +115,13 @@ private struct WordWriter {
     }
 
     private mutating func write(_ node: OutlineNode, _ zone: OutlineZone, depth: Int) {
-        if let section = project.sections[node.section] { write(section, zone, depth: depth) }
-        for child in node.children { write(child, zone, depth: depth + 1) }
+        let isThere = project.sections[node.section].map { write($0, zone, depth: depth) } ?? false
+        // What was inside a section that is left out moves up into its place, as when it is deleted.
+        for child in node.children { write(child, zone, depth: isThere ? depth + 1 : depth) }
     }
 
-    private mutating func write(_ section: ProjectSection, _ zone: OutlineZone, depth: Int) {
+    /// False if there was nothing in it to write.
+    private mutating func write(_ section: ProjectSection, _ zone: OutlineZone, depth: Int) -> Bool {
         let header = section.header
         let language = header.language ?? project.language
         let written = section.scenes.filter { !$0.isUnwritten || (options.includesPrivateNotes && !$0.note.isEmpty) }
@@ -132,7 +134,7 @@ private struct WordWriter {
         }
         guard !header.title.isEmpty || !opening.isEmpty || !written.isEmpty || hasNote else {
             report.add(.emptySections)
-            return
+            return false
         }
         report.add(.sections)
         sectionCount += 1
@@ -196,6 +198,7 @@ private struct WordWriter {
                 startsPage = false
             }
         }
+        return true
     }
 
     private mutating func writeDecisions() {
