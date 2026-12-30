@@ -242,6 +242,19 @@ struct SafetyTests {
         #expect(mine.project.id != again.project.id)
     }
 
+    @Test("The same project in another working folder keeps its own journal")
+    func otherFolder() async throws {
+        let other = try Desk(), project = try InventedText.novel()
+        let first = try desk.open(try desk.save(project, as: "Novel"))
+        let second = try other.open(try other.save(project, as: "Novel"))
+        try second.type(" Second.")
+        await second.flush()
+        #expect(desk.journals == other.journals)
+        await other.crash(second)
+        #expect(try other.open(other.file("Novel")).project == second.project)
+        await first.close()
+    }
+
     @Test("Two copies of one project open at once do not share a journal")
     func copies() async throws {
         let project = try InventedText.novel()

@@ -116,19 +116,26 @@ public struct OpenedProject: Sendable {
 /// Which journal folders are in use. A copy made in the Finder has the same identity as its original, and
 /// both can be open at once, so two open projects must never write into one journal.
 enum JournalClaims {
+    /// By their whole address, because a name alone could stand in another working folder too.
     private static let inUse = Mutex<Set<String>>([])
+
+    private static func key(_ folder: URL) -> String { folder.standardizedFileURL.path }
+    private static func isFree(_ name: String, in folders: WorkFolders) -> Bool {
+        let key = key(folders.journals.appending(path: name, directoryHint: .isDirectory))
+        return inUse.withLock { !$0.contains(key) }
+    }
 
     /// Removes empty journals, which a new project leaves behind if the app is gone before anything is written.
     static func tidy(_ folders: WorkFolders) {
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folders.journals.path)) ?? [] {
             let folder = folders.journals.appending(path: name, directoryHint: .isDirectory)
             let isEmpty = !FileManager.default.fileExists(atPath: folder.appending(path: "journal").path)
-            if isEmpty, !inUse.withLock({ $0.contains(name) }) { try? FileManager.default.removeItem(at: folder) }
+            if isEmpty, isFree(name, in: folders) { try? FileManager.default.removeItem(at: folder) }
         }
     }
 
     static func release(_ folder: URL) {
-        _ = inUse.withLock { $0.remove(folder.lastPathComponent) }
+        _ = inUse.withLock { $0.remove(key(folder)) }
     }
 
     static func journal(named id: ProjectID, in folders: WorkFolders) throws -> RecoveryJournal {
@@ -142,7 +149,7 @@ enum JournalClaims {
             .filter { $0 == first || $0.hasPrefix("\(first)-") }.sorted()
         // Two copies can be exactly alike, and then only the address tells whose writing is whose.
         let address = package.location?.standardizedFileURL.path
-        let free = inUse.withLock { used in names.filter { !used.contains($0) } }
+        let free = names.filter { isFree($0, in: folders) }
         let likely = free.filter { notedAddress(in: folders.journals.appending(path: $0)) == address }
         let own = (likely + free).first { name in
             guard let journal = try? RecoveryJournal(folder: folders.journals.appending(path: name)) else { return false }
@@ -164,13 +171,13 @@ enum JournalClaims {
     }
 
     private static func claim(_ names: [String], in folders: WorkFolders) throws -> RecoveryJournal {
-        let free = inUse.withLock { used -> String? in
-            let free = names.first { !used.contains($0) }
-            if let free { used.insert(free) }
+        let choices = names.map { folders.journals.appending(path: $0, directoryHint: .isDirectory) }
+        let free = inUse.withLock { used -> URL? in
+            let free = choices.first { !used.contains(key($0)) }
+            if let free { used.insert(key(free)) }
             return free
         }
-        guard let free else { throw CocoaError(.fileLocking) }
-        let folder = folders.journals.appending(path: free, directoryHint: .isDirectory)
+        guard let folder = free else { throw CocoaError(.fileLocking) }
         do {
             return try RecoveryJournal(folder: folder)
         } catch {
