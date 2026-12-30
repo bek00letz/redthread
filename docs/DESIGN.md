@@ -30,7 +30,7 @@ Decided by the author from pictures of the working app.
 
 - **A quote has quotation marks,** besides being set in and slightly smaller. The app puts them there, in the style of the text's language. The author doesn't type them, and typing them anyway never doubles them. They are part of how a quote looks everywhere: on the page, printed and exported.
 - **A letter** has a line down its side.
-- **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. In the sidebar, ⇧⌘↑ and ⇧⌘↓ move the chosen row up and down. On the page they keep their usual Mac meaning, selecting to the top or bottom. VoiceOver offers the same moves, because not everyone can drag.
+- **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. ⌃⌘↑ and ⌃⌘↓ move the row that is marked in the sidebar up and down, from the sidebar and while writing. They were chosen because they mean nothing else in text. VoiceOver offers the same moves, because not everyone can drag.
 - **Deleting doesn't ask first.** Undo brings everything back.
 
 ## Labels and word count
