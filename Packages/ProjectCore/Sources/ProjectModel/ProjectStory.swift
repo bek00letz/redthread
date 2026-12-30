@@ -28,10 +28,23 @@ extension Project {
     public mutating func addItem(
         _ name: ExactString, foundAs finding: Finding? = nil, in world: WorldID? = nil, ids: inout IdentityMaker
     ) -> ItemID {
+        let id: ItemID = ids.make()
+        append(id, name, finding, world)
+        return id
+    }
+
+    /// Adds an item under an identity the caller already uses for it, such as someone the memory found.
+    /// Refused if anything in the project has that identity, even an item that was joined to another.
+    public mutating func addItem(
+        _ name: ExactString, id: ItemID, foundAs finding: Finding? = nil, in world: WorldID? = nil
+    ) throws {
+        guard !collectIdentities().contains(id.uuid) else { throw EditError.identityInUse }
+        append(id, name, finding, world)
+    }
+
+    private mutating func append(_ id: ItemID, _ name: ExactString, _ finding: Finding?, _ world: WorldID?) {
         let known = world.flatMap { world in worlds.first { $0.id == world }?.id }
-        let item = StoryItem(id: ids.make(), world: known ?? worlds[0].id, name: name, foundAs: finding)
-        items.append(item)
-        return item.id
+        items.append(StoryItem(id: id, world: known ?? worlds[0].id, name: name, foundAs: finding))
     }
 
     /// The item a link leads to, even if it was since said to be the same as another.
@@ -92,17 +105,25 @@ extension Project {
     @discardableResult
     public mutating func addDecision(
         _ kind: Decision.Kind, about subjects: [Subject] = [], passages: [Passage] = [],
-        answer: ExactString = "", ids: inout IdentityMaker
+        answer: ExactString = "", names: [ExactString] = [], in world: WorldID? = nil, ids: inout IdentityMaker
     ) -> DecisionID {
-        let decision = Decision(id: ids.make(), kind: kind, subjects: subjects, passages: passages, answer: answer)
+        let decision = Decision(
+            id: ids.make(), kind: kind, subjects: subjects, passages: passages, answer: answer,
+            names: names, world: world
+        )
         decisions.append(decision)
         return decision.id
     }
 
-    /// A passage for the words now at a range inside one paragraph.
+    /// Takes a decision back, because the author did or because a later one replaces it.
+    public mutating func removeDecision(_ id: DecisionID) {
+        decisions.removeAll { $0.id == id }
+    }
+
+    /// A passage for the words now at a range inside one paragraph, also one in a footnote or caption.
     public func passage(in block: BlockID, _ range: Range<Int>) -> Passage? {
         for section in sections.values {
-            guard let found = section.block(block) else { continue }
+            guard let found = section.blocks.lazy.compactMap({ $0.paragraph(block) }).first else { continue }
             let low = found.aligned(min(range.lowerBound, found.length))
             let high = max(low, found.aligned(min(range.upperBound, found.length)))
             return Passage(block: block, range: low..<high, quote: found.words(low..<high))
@@ -243,6 +264,8 @@ public struct ProjectHistory: Sendable {
         public let before: Place?
         /// Where the change left them. It moves along while more is added to the same step.
         public package(set) var after: Place?
+        /// The words this step counted for in the writing history. Nil if it was not writing.
+        public package(set) var written: WrittenWords?
         package let project: Project
     }
 
@@ -268,17 +291,48 @@ public struct ProjectHistory: Sendable {
         future.removeAll()
     }
 
+    /// Counts the latest step as writing. Call it after `record`, and again after every `extendLatest`:
+    /// the whole step is counted afresh, so a slip corrected at once never shows.
+    public mutating func countLatest(in writing: inout WritingHistory, now project: Project, on day: CalendarDay) {
+        guard let step = past.last else { return }
+        if let earlier = step.written { writing.takeBack(earlier) }
+        let written = WrittenWords(from: step.project, to: project, on: step.written?.day ?? day)
+        writing.count(written)
+        past[past.count - 1].written = written
+    }
+
     public mutating func undo(_ project: inout Project) -> Bool {
+        var unused = WritingHistory()
+        return undo(&project, writing: &unused)
+    }
+
+    public mutating func redo(_ project: inout Project) -> Bool {
+        var unused = WritingHistory()
+        return redo(&project, writing: &unused)
+    }
+
+    /// Goes back one step. If it was writing, it is taken off the day it was counted on. Everything else in the
+    /// writing history stays, whatever the project was like before.
+    public mutating func undo(_ project: inout Project, writing: inout WritingHistory) -> Bool {
         guard let step = past.popLast() else { return false }
-        future.append(Step(name: step.name, before: step.before, after: step.after, project: project))
+        if let written = step.written { writing.takeBack(written) }
+        future.append(step.holding(project))
         project = step.project
         return true
     }
 
-    public mutating func redo(_ project: inout Project) -> Bool {
+    /// Goes forward again. Writing counts again, on its own day.
+    public mutating func redo(_ project: inout Project, writing: inout WritingHistory) -> Bool {
         guard let step = future.popLast() else { return false }
-        past.append(Step(name: step.name, before: step.before, after: step.after, project: project))
+        if let written = step.written { writing.count(written) }
+        past.append(step.holding(project))
         project = step.project
         return true
+    }
+}
+
+extension ProjectHistory.Step {
+    fileprivate func holding(_ project: Project) -> ProjectHistory.Step {
+        ProjectHistory.Step(name: name, before: before, after: after, written: written, project: project)
     }
 }

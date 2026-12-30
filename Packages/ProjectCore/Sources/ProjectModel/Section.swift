@@ -32,12 +32,18 @@ public struct SceneRecord: Hashable, Sendable {
     public var title: ExactString
     /// The author's own note: what they picture, or what is planned.
     public var note: ExactString
+    /// At most one for now. Changed with `Project.setLabel`.
+    public package(set) var labels: [LabelID]
     public var extras: JSONObject
 
-    public init(id: SceneID, title: ExactString = "", note: ExactString = "", extras: JSONObject = JSONObject()) {
+    public init(
+        id: SceneID, title: ExactString = "", note: ExactString = "", labels: [LabelID] = [],
+        extras: JSONObject = JSONObject()
+    ) {
         self.id = id
         self.title = title
         self.note = note
+        self.labels = labels
         self.extras = extras
     }
 }
@@ -88,15 +94,25 @@ public struct SectionRecord: Hashable, Sendable {
     public package(set) var id: SectionID
     public var title: ExactString
     public var note: ExactString
+    public package(set) var labels: [LabelID]
+    public package(set) var wordTarget: Int?
     public var extras: JSONObject
 
-    public init(id: SectionID, title: ExactString = "", note: ExactString = "", extras: JSONObject = JSONObject()) {
+    public init(
+        id: SectionID, title: ExactString = "", note: ExactString = "", labels: [LabelID] = [],
+        wordTarget: Int? = nil, extras: JSONObject = JSONObject()
+    ) {
         self.id = id
         self.title = title
         self.note = note
+        self.labels = labels
+        self.wordTarget = wordTarget.flatMap(wordTargetOrNone)
         self.extras = extras
     }
 }
+
+/// A target of no words is no target.
+package func wordTargetOrNone(_ target: Int) -> Int? { target > 0 ? target : nil }
 
 /// Everything about a section except its text.
 public struct SectionHeader: Hashable, Sendable {
@@ -104,6 +120,10 @@ public struct SectionHeader: Hashable, Sendable {
     public var role: SectionRole
     public var title: ExactString
     public var note: ExactString
+    /// At most one for now. Changed with `Project.setLabel`.
+    public package(set) var labels: [LabelID]
+    /// How long the author wants it to be. Nil, the usual, means no target.
+    public var wordTarget: Int? { didSet { wordTarget = wordTarget.flatMap(wordTargetOrNone) } }
     /// Set only where the section differs from the project.
     public var language: LanguageTag?
     /// Set only where the section belongs to another story world than its parent.
@@ -116,6 +136,7 @@ public struct SectionHeader: Hashable, Sendable {
 
     public init(
         id: SectionID, role: SectionRole, title: ExactString = "", note: ExactString = "",
+        labels: [LabelID] = [], wordTarget: Int? = nil,
         language: LanguageTag? = nil, world: WorldID? = nil,
         absorbedScenes: [SceneRecord] = [], absorbedSections: [SectionRecord] = [],
         extras: JSONObject = JSONObject()
@@ -124,6 +145,8 @@ public struct SectionHeader: Hashable, Sendable {
         self.role = role
         self.title = title
         self.note = note
+        self.labels = labels
+        self.wordTarget = wordTarget.flatMap(wordTargetOrNone)
         self.language = language
         self.world = world
         self.absorbedScenes = absorbedScenes
@@ -168,6 +191,13 @@ public struct ProjectSection: Hashable, Sendable, Identifiable {
         return true
     }
 
+    package mutating func changeLabels(_ change: (inout [LabelID]) -> Void) {
+        change(&header.labels)
+        for index in header.absorbedScenes.indices { change(&header.absorbedScenes[index].labels) }
+        for index in header.absorbedSections.indices { change(&header.absorbedSections[index].labels) }
+        for index in scenes.indices { scenes[index].header.changeLabels(change) }
+    }
+
     package func collectIdentities(into found: inout [UUID]) {
         found.append(id.uuid)
         found += header.absorbedScenes.map(\.id.uuid) + header.absorbedSections.map(\.id.uuid)
@@ -193,6 +223,7 @@ extension SceneRecord: Storable {
         id = try fields.requiredIdentity("id")
         title = try fields.text("title") ?? ""
         note = try fields.text("note") ?? ""
+        labels = try fields.identities("labels")
         extras = fields.rest
     }
 
@@ -201,6 +232,7 @@ extension SceneRecord: Storable {
         fields.set("id", id)
         fields.set("title", text: title)
         fields.set("note", text: note)
+        fields.set("labels", labels)
         return fields.finish(extras)
     }
 }
@@ -211,6 +243,8 @@ extension SectionRecord: Storable {
         id = try fields.requiredIdentity("id")
         title = try fields.text("title") ?? ""
         note = try fields.text("note") ?? ""
+        labels = try fields.identities("labels")
+        wordTarget = try fields.integer("wordTarget").flatMap(wordTargetOrNone)
         extras = fields.rest
     }
 
@@ -219,6 +253,8 @@ extension SectionRecord: Storable {
         fields.set("id", id)
         fields.set("title", text: title)
         fields.set("note", text: note)
+        fields.set("labels", labels)
+        fields.set("wordTarget", wordTarget.map(JSON.integer))
         return fields.finish(extras)
     }
 }
@@ -229,9 +265,10 @@ extension ProjectScene: Storable {
         let id: SceneID = try fields.requiredIdentity("id")
         let title = try fields.text("title") ?? ""
         let note = try fields.text("note") ?? ""
+        let labels: [LabelID] = try fields.identities("labels")
         let absorbed: [SceneRecord] = try fields.list("joined")
         let blocks: [TextBlock] = try fields.list("blocks")
-        let record = SceneRecord(id: id, title: title, note: note, extras: fields.rest)
+        let record = SceneRecord(id: id, title: title, note: note, labels: labels, extras: fields.rest)
         self.init(header: SceneHeader(record: record, absorbed: absorbed), blocks: blocks)
     }
 
@@ -240,6 +277,7 @@ extension ProjectScene: Storable {
         fields.set("id", id)
         fields.set("title", text: title)
         fields.set("note", text: note)
+        fields.set("labels", header.record.labels)
         fields.set("joined", header.absorbed)
         fields.set("blocks", blocks)
         return fields.finish(header.record.extras)
@@ -253,6 +291,8 @@ extension ProjectSection: Storable {
         let role: SectionRole = try fields.name("role") ?? .chapter
         let title = try fields.text("title") ?? ""
         let note = try fields.text("note") ?? ""
+        let labels: [LabelID] = try fields.identities("labels")
+        let wordTarget = try fields.integer("wordTarget")
         let language: LanguageTag? = try fields.name("language")
         let world: WorldID? = try fields.identity("world")
         let absorbedScenes: [SceneRecord] = try fields.list("joinedScenes")
@@ -261,7 +301,8 @@ extension ProjectSection: Storable {
         let scenes: [ProjectScene] = try fields.list("scenes")
         self.init(
             header: SectionHeader(
-                id: id, role: role, title: title, note: note, language: language, world: world,
+                id: id, role: role, title: title, note: note, labels: labels, wordTarget: wordTarget,
+                language: language, world: world,
                 absorbedScenes: absorbedScenes, absorbedSections: absorbedSections, extras: fields.rest
             ),
             opening: opening, scenes: scenes
@@ -274,6 +315,8 @@ extension ProjectSection: Storable {
         fields.set("role", name: header.role)
         fields.set("title", text: title)
         fields.set("note", text: header.note)
+        fields.set("labels", header.labels)
+        fields.set("wordTarget", header.wordTarget.map(JSON.integer))
         fields.set("language", name: header.language)
         fields.set("world", header.world)
         fields.set("joinedScenes", header.absorbedScenes)

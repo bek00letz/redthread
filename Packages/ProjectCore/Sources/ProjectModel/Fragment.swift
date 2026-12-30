@@ -35,10 +35,15 @@ public struct Fragment: Hashable, Sendable {
     /// The language of the section it came from. Nil for plain text, which takes on what it lands in.
     public var language: LanguageTag?
     public private(set) var lines: [Line]
+    /// The labels its scenes have. In their own project the list there counts.
+    package var labels: [SceneLabel]
 
-    public init(origin: ProjectID? = nil, language: LanguageTag? = nil, lines: [Line]) {
+    public init(
+        origin: ProjectID? = nil, language: LanguageTag? = nil, lines: [Line], labels: [SceneLabel] = []
+    ) {
         self.origin = origin
         self.language = language
+        self.labels = labels
         // The first line joins the text it lands in, so it cannot start a scene.
         // Cutting, copying or moving entire scenes has its own operations.
         var lines = lines.isEmpty ? [Line()] : lines
@@ -65,6 +70,14 @@ public struct Fragment: Hashable, Sendable {
     /// Plain text brings no identity, so nothing has to be checked for repeats.
     package var bringsIdentities: Bool {
         lines.contains { $0.header != nil || $0.start != nil || $0.inlines.contains(where: \.isElement) }
+    }
+
+    package mutating func changeLabels(_ change: (inout [LabelID]) -> Void) {
+        for index in lines.indices {
+            guard case .whole(var header)? = lines[index].start else { continue }
+            header.changeLabels(change)
+            lines[index].start = .whole(header)
+        }
     }
 
     package var wholeScenes: Set<SceneID> {
@@ -98,7 +111,7 @@ extension Fragment: Storable {
         let origin: ProjectID? = try fields.identity("origin")
         let language: LanguageTag? = try fields.name("language")
         let lines: [Line] = try fields.list("lines")
-        self.init(origin: origin, language: language, lines: lines)
+        self.init(origin: origin, language: language, lines: lines, labels: try fields.list("labels"))
     }
 
     public var json: JSON {
@@ -106,6 +119,7 @@ extension Fragment: Storable {
         fields.set("origin", origin)
         fields.set("language", name: language)
         fields.set("lines", lines)
+        fields.set("labels", labels)
         return fields.finish(JSONObject())
     }
 }

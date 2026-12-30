@@ -1,0 +1,89 @@
+import Foundation
+import ProjectModel
+
+// What the author told the memory is kept among the project's decisions, so it travels with the file, follows
+// edits and renames, and can be undone. This is the only place that turns the one into the other.
+
+extension Project {
+    /// What the author told the memory, oldest first, as `MemoryReader` wants it. Decisions about other things,
+    /// and answers a newer version wrote, are left out here and stay in the project.
+    public var authorAnswers: [AuthorAnswer] { decisions.compactMap(AuthorAnswer.init) }
+
+    /// Keeps an answer. An earlier one to the same question is replaced.
+    @discardableResult
+    public mutating func keep(_ answer: AuthorAnswer, ids: inout IdentityMaker) -> DecisionID {
+        for decision in decisions where AuthorAnswer(decision)?.question == answer.question { removeDecision(decision.id) }
+        func add(_ kind: Decision.Kind, _ names: [String], _ world: WorldID, _ words: ExactString = "") -> DecisionID {
+            addDecision(kind, answer: words, names: names.map { ExactString($0) }, in: world, ids: &ids)
+        }
+        switch answer {
+        case .same(let one, let two, let world): return add(.sameThing, [one, two], world)
+        case .different(let one, let two, let world): return add(.differentThings, [one, two], world)
+        case .onlyOne(let name, let world): return add(.onlyOne, [name], world)
+        case .notAName(let name, let world): return add(.notAName, [name], world)
+        case .kind(let name, let kind, let world): return add(.isA, [name], world, kind.finding.name)
+        case .mention(let passage, let id): return addDecision(.mention, about: [.item(id)], passages: [passage], ids: &ids)
+        case .inside(let inner, let outer, let world): return add(.inside, [inner, outer], world)
+        case .notInside(let inner, let outer, let world): return add(.notInside, [inner, outer], world)
+        }
+    }
+}
+
+extension EntityKind {
+    fileprivate var finding: Finding {
+        switch self {
+        case .person: .person
+        case .place: .place
+        }
+    }
+}
+
+extension AuthorAnswer {
+    /// What was asked, whatever the answer was.
+    fileprivate enum Question: Hashable {
+        /// The order of the two names makes no difference.
+        case same(Set<ExactString>, WorldID)
+        case onlyOne(ExactString, WorldID)
+        case isName(ExactString, WorldID)
+        case kind(ExactString, WorldID)
+        case mention(BlockID, Range<Int>)
+        case inside(ExactString, ExactString, WorldID)
+    }
+
+    fileprivate var question: Question {
+        func exact(_ text: String) -> ExactString { ExactString(text) }
+        return switch self {
+        case .same(let one, let two, let world), .different(let one, let two, let world):
+            .same([exact(one), exact(two)], world)
+        case .onlyOne(let name, let world): .onlyOne(exact(name), world)
+        case .notAName(let name, let world): .isName(exact(name), world)
+        case .kind(let name, _, let world): .kind(exact(name), world)
+        case .mention(let passage, _): .mention(passage.block, passage.range)
+        case .inside(let inner, let outer, let world), .notInside(let inner, let outer, let world):
+            .inside(exact(inner), exact(outer), world)
+        }
+    }
+
+    /// Nil if the decision is about something else, or says something this version does not know.
+    init?(_ decision: Decision) {
+        if decision.kind == .mention {
+            guard decision.passages.count == 1, decision.subjects.count == 1, decision.subjects[0].form == .item else { return nil }
+            self = .mention(decision.passages[0], is: ItemID(decision.subjects[0].uuid))
+            return
+        }
+        guard let world = decision.world else { return nil }
+        let names = decision.names.map(\.string)
+        switch (decision.kind, names.count) {
+        case (.sameThing, 2): self = .same(names[0], names[1], in: world)
+        case (.differentThings, 2): self = .different(names[0], names[1], in: world)
+        case (.onlyOne, 1): self = .onlyOne(names[0], in: world)
+        case (.notAName, 1): self = .notAName(names[0], in: world)
+        case (.isA, 1):
+            guard let kind = EntityKind.allCases.first(where: { $0.finding.name == decision.answer }) else { return nil }
+            self = .kind(names[0], kind, in: world)
+        case (.inside, 2): self = .inside(names[0], names[1], in: world)
+        case (.notInside, 2): self = .notInside(names[0], names[1], in: world)
+        default: return nil
+        }
+    }
+}

@@ -120,6 +120,24 @@ enum Samples {
         return sample.project
     }
 
+    /// The novel with everything the format gained after 1.0.
+    static func marked() throws -> Project {
+        var ids = IdentityMaker.repeatable(120)
+        var project = try novel()
+        let world = project.worlds[0].id
+        let chapters = project.sections.values.filter { $0.header.role == .chapter }.sorted { $0.title.string < $1.title.string }
+        let tide = project.addLabel(name: "Check the tide", color: .custom(.init("#A0C4E8")!), at: 1, ids: &ids)
+        try project.updateLabel(tide) { $0.extras["later"] = .number("1.50") }
+        try project.setLabel(tide, of: .scene(chapters[0].scenes[0].id))
+        try project.setLabel(project.labels[2].id, of: .section(chapters[1].id))
+        project.wordTarget = 90_000
+        project.dayTarget = 400
+        try project.updateSection(chapters[0].id) { $0.wordTarget = 3500 }
+        project.addDecision(.sameThing, names: ["Ilse", "Ильза"], in: world, ids: &ids)
+        project.addDecision(.isA, answer: Finding.place.name, names: ["Marrow"], in: world, ids: &ids)
+        return project
+    }
+
     static func novella() throws -> Project {
         var sample = Sample(.novella, "Eleven Windows", seed: 102)
         for (title, text) in [("One", "The house had eleven windows and ten rooms."), ("Two", "He counted again from the garden.")] as [(ExactString, ExactString)] {

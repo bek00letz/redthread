@@ -478,6 +478,25 @@ extension TextBlock {
     }
 }
 
+extension TextBlock {
+    /// This block or one inside its footnotes and captions, however deep.
+    package func paragraph(_ id: BlockID) -> TextBlock? {
+        if self.id == id { return self }
+        for inline in inlines {
+            let inner: [TextBlock]
+            switch inline {
+            case .text, .unknown: continue
+            case .footnote(let footnote): inner = footnote.content
+            case .picture(let picture): inner = picture.caption
+            }
+            for block in inner {
+                if let found = block.paragraph(id) { return found }
+            }
+        }
+        return nil
+    }
+}
+
 extension Inline {
     package func collectIdentities(into found: inout [UUID]) {
         switch self {

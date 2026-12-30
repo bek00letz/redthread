@@ -41,6 +41,7 @@ struct RandomEditTests {
                 "join scene", "move scene", "describe scene", "duplicate scene", "add section", "split section",
                 "join section", "move section", "duplicate section", "delete section", "describe section", "add item",
                 "join items", "nest item", "add kind", "change kind", "remove kind", "assign kind", "decide", "undo", "redo",
+                "add label", "change label", "remove label", "label", "target", "answer", "rename",
             ] {
                 #expect(counts[step, default: 0] > 10, "“\(step)” hardly ran")
             }
@@ -56,10 +57,12 @@ struct RandomEditTests {
         for half in 0..<2 {
             for _ in 0..<(steps / 2) { try session.advance() }
             package.project = session.project
+            package.writing = session.writing
             for data in session.pictures { _ = try package.addPicture(data, fileExtension: "png") }
             try package.save(to: file)
             let opened = try ProjectPackage.open(file)
             guard opened.project == session.project else { throw session.failure("save \(half + 1) opened differently") }
+            guard opened.writing == session.writing else { throw session.failure("the writing history opened differently") }
             guard opened.notices.isEmpty else { throw session.failure("save \(half + 1) opened with \(opened.notices)") }
             for picture in opened.project.pictures {
                 guard try sha256(opened.picture(picture)) == picture.fingerprint else {
@@ -80,6 +83,7 @@ struct RandomEditTests {
         }
         #expect(first.project == second.project)
         #expect(first.log == second.log)
+        #expect(first.writing == second.writing)
     }
 
     @Test("are compared strictly: a differently spelled accent counts as a change")

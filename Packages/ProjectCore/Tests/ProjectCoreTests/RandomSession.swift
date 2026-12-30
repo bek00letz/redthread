@@ -30,6 +30,11 @@ struct RandomSession {
     var ids: IdentityMaker
     var project: Project
     var history = ProjectHistory()
+    var writing = WritingHistory()
+    /// The writing history as it was before each step that can be undone.
+    var writingBefore: [WritingHistory] = []
+    /// Only the steps a program from before format 1.1 knows, exactly as it takes them.
+    var isOlder = false
     var clipboard = Fragment.nothing
     var pictures: [Data] = []
     var step = 0
@@ -51,6 +56,13 @@ struct RandomSession {
         for finding in [.person, .person, .place, .place] as [Finding] {
             project.addItem(ExactString(words()), foundAs: finding, in: project.worlds[0].id, ids: &ids)
         }
+    }
+
+    /// Goes on with a project that already exists, the way a program that knows only format 1.0 would.
+    init(seed: UInt64, olderWith project: Project) throws {
+        try self.init(seed: seed)
+        self.project = project
+        isOlder = true
     }
 
     // MARK: Choices
@@ -159,11 +171,12 @@ extension RandomSession {
         case 62..<68: try markText()
         case 68..<76: try changeScenes()
         case 76..<83: try changeSections()
+        case 88..<94 where !isOlder: try changePlans()
         case 83..<92: try changeStory()
         default: try travel()
         }
         if project != before, log.last?.hasPrefix("undo") != true, log.last?.hasPrefix("redo") != true {
-            history.record(log.last ?? "", before: before)
+            try record(before: before)
         }
         let problems = project.problems()
         if !problems.isEmpty { throw failure(problems.joined(separator: "; ")) }
@@ -172,6 +185,27 @@ extension RandomSession {
             let (read, notices) = try project.throughFiles()
             if read != project { throw failure("the files read back differently") }
             if !notices.isEmpty { throw failure("the files read back with notices: \(notices)") }
+        }
+    }
+
+    /// Makes the change one undo and counts it if it was writing, as the app does.
+    private mutating func record(before: Project) throws {
+        let isWriting = ["type ", "delete "].contains { log.last?.hasPrefix($0) == true }
+        if isWriting, !isOlder, history.past.last?.written != nil, history.future.isEmpty, chance(30) {
+            history.extendLatest(after: nil)
+        } else {
+            history.record(log.last ?? "", before: before)
+            writingBefore.append(writing)
+        }
+        guard isWriting, !isOlder else { return }
+        let old = writing
+        history.countLatest(in: &writing, now: project, on: pick(["2030-12-31", "2031-01-01", "2031-01-02"]))
+        for (id, section) in project.sections {
+            let grown = section.wordCount - (before.sections[id]?.wordCount ?? 0)
+            let was = old.words(in: id), now = writing.words(in: id)
+            if (now.added - now.removed) - (was.added - was.removed) != grown {
+                throw failure("the history counted something other than the \(grown) words that came or went")
+            }
         }
     }
 
@@ -193,8 +227,11 @@ extension RandomSession {
         // Passages the edit does not touch must still read the same afterwards.
         let untouched = project.decisions.flatMap(\.passages).filter { passage in
             guard project.stillReads(passage), !passage.range.isEmpty else { return false }
-            guard let start = old.position(of: passage.block) else { return true }
-            let low = start + passage.range.lowerBound, high = start + passage.range.upperBound
+            // A passage in a footnote or caption goes with the one character that stands for it.
+            let inside = old.element(holding: passage.block).map { $0..<($0 + 1) }
+            let own = old.position(of: passage.block).map { $0 + passage.range.lowerBound..<$0 + passage.range.upperBound }
+            guard let place = own ?? inside else { return true }
+            let low = place.lowerBound, high = place.upperBound
             return high <= range.lowerBound || low >= range.upperBound
         }.map(\.quote)
         let records = project.sceneRecords
@@ -283,7 +320,10 @@ extension RandomSession {
         let range = caretOrRange(in: section, caret: 70)
         note("paste", "\(range) \(clipboard.lines.count) lines")
         var fragment = clipboard
-        if chance(15) { fragment.origin = ids.make() }
+        if chance(15) {
+            let elsewhere: ProjectID = ids.make()
+            if !isOlder { fragment.origin = elsewhere }
+        }
         try change(range, in: section, inserting: fragment) { project, ids in
             try project.paste(fragment, replacing: range, in: section.id, ids: &ids)
         }
@@ -481,7 +521,7 @@ extension RandomSession {
         default:
             note("decide")
             let section = anySection()
-            let block = pick(section.blocks)
+            let block = pick(isOlder ? section.blocks : section.blocks.flatMap(\.withInner))
             guard block.length > 0 else { return skipped("decide") }
             let low = block.aligned(number(0..<block.length))
             let high = block.aligned(number(low..<(block.length + 1)))
@@ -491,20 +531,104 @@ extension RandomSession {
         }
     }
 
+    /// Everything format 1.1 added.
+    mutating func changePlans() throws {
+        let section = anySection()
+        let subject = section.scenes.isEmpty || chance(30) ? Subject.section(section.id) : .scene(pick(section.scenes).id)
+        let label = project.labels.isEmpty ? nil : pick(project.labels)
+        switch number(0..<9) {
+        case 0:
+            note("add label")
+            project.addLabel(name: ExactString(words()), color: pick([.palette("sky"), .unknown(["later"])]), at: number(0..<3), ids: &ids)
+        case 1:
+            note("change label")
+            guard let label else { return skipped("change label") }
+            let name = ExactString(words())
+            try project.updateLabel(label.id) { $0.name = name; $0.color = .custom(.init(red: 9, green: 8, blue: 7)) }
+            try project.moveLabel(label.id, to: number(0..<4))
+        case 2:
+            note("remove label")
+            guard let label else { return skipped("remove label") }
+            try project.removeLabel(label.id)
+            let mark = Data(label.id.description.utf8)
+            if ProjectParts.encode(project).values.contains(where: { $0.data.range(of: mark) != nil }) {
+                throw failure("a removed label is still somewhere")
+            }
+        case 3, 4:
+            note("label")
+            let chosen = chance(20) ? nil : label?.id
+            try project.setLabel(chosen, of: subject)
+            if project.label(of: subject)?.id != chosen { throw failure("the label is not the chosen one") }
+        case 5:
+            note("target")
+            let target: Int? = pick([nil, 0, -5, 1200])
+            try project.updateSection(section.id) { $0.wordTarget = target }
+            project.wordTarget = pick([nil, 80_000])
+            project.dayTarget = pick([nil, 500])
+        case 6, 7:
+            note("answer")
+            let names = (0..<number(1..<3)).map { _ in ExactString(pick(["Marrow", "ferry", words()])) }
+            project.addDecision(pick([.sameThing, .onlyOne, .inside, "later"]), answer: ExactString(words()), names: names,
+                                in: pick(project.worlds).id, ids: &ids)
+        default:
+            note("rename")
+            try rename(pick(["Marrow", "ferry"]), to: pick(["Korv", "a longer boat"]))
+        }
+    }
+
+    mutating func rename(_ old: String, to new: String) throws {
+        // In reading order, so that the same seed always does the same.
+        let sections = project.outline.all.compactMap { project.sections[$0] }
+        let places = sections.flatMap { section -> [Project.TextReplacement] in
+            let text = section.plainText as NSString
+            var found: [Project.TextReplacement] = [], from = 0
+            while true {
+                let range = text.range(of: old, options: .literal, range: NSRange(location: from, length: text.length - from))
+                guard range.location != NSNotFound else { return found }
+                from = range.location + range.length
+                found.append(.init(section: section.id, range: range.location..<from, text: new))
+            }
+        }
+        // A decision goes on reading true unless only part of a renamed word was in it.
+        let holding = project.decisions.filter { decision in
+            decision.passages.contains { passage in
+                guard project.stillReads(passage), !passage.range.isEmpty else { return false }
+                return places.allSatisfy { place in
+                    guard let start = project.sections[place.section]?.position(of: passage.block) else { return true }
+                    let low = start + passage.range.lowerBound, high = start + passage.range.upperBound
+                    return high <= place.range.lowerBound || low >= place.range.upperBound
+                        || (low <= place.range.lowerBound && high >= place.range.upperBound)
+                }
+            }
+        }.map(\.id)
+        let world = pick(project.worlds).id, before = project.decisions
+        try project.rename([ExactString(old): ExactString(new)], in: world, replacing: places, ids: &ids)
+        for (was, now) in zip(before, project.decisions) {
+            let expected = was.world == world ? was.names.map { $0.string == old ? ExactString(new) : $0 } : was.names
+            if now.id != was.id || now.names != expected { throw failure("a rename did not reach the author's answers") }
+            if holding.contains(now.id), !now.passages.allSatisfy(project.stillReads) {
+                throw failure("a decision lost its words to a rename")
+            }
+        }
+    }
+
     mutating func travel() throws {
-        let current = project
+        let current = project, currentWriting = writing
         if history.future.isEmpty || chance(40) {
             guard let expected = history.past.last?.project else { return }
             note("undo", history.past.last?.name ?? "")
-            _ = history.undo(&project)
+            _ = history.undo(&project, writing: &writing)
             if project != expected { throw failure("undo did not bring back the project") }
-            var again = project, copy = history
-            _ = copy.redo(&again)
+            if writing != writingBefore.removeLast() { throw failure("undo left the wrong writing history") }
+            var again = project, copy = history, writingAgain = writing
+            _ = copy.redo(&again, writing: &writingAgain)
             if again != current { throw failure("redo did not bring back the change") }
+            if writingAgain != currentWriting { throw failure("redo did not count the writing again") }
         } else {
             guard !history.future.isEmpty else { return }
             note("redo")
-            _ = history.redo(&project)
+            writingBefore.append(writing)
+            _ = history.redo(&project, writing: &writing)
         }
     }
 
@@ -521,6 +645,19 @@ extension RandomSession {
             if alone.section != section { throw failure("the attributed text alone does not rebuild the section") }
             let helped = SectionText.read(view, into: section, ids: &unused)
             if helped.section != section { throw failure("the attributed text does not read back as the section") }
+        }
+    }
+}
+
+extension TextBlock {
+    /// The block and every paragraph inside its footnotes and captions.
+    var withInner: [TextBlock] {
+        [self] + inlines.flatMap { inline -> [TextBlock] in
+            switch inline {
+            case .footnote(let footnote): footnote.content.flatMap(\.withInner)
+            case .picture(let picture): picture.caption.flatMap(\.withInner)
+            case .text, .unknown: []
+            }
         }
     }
 }
@@ -550,6 +687,19 @@ extension ProjectSection {
             }
             return TextBlock(header: BlockHeader(id: block.id), inlines: plain).inlines
         }
+    }
+
+    /// Where the footnote or picture stands that holds this paragraph.
+    func element(holding id: BlockID) -> Int? {
+        for block in blocks {
+            var offset = position(of: block.id) ?? 0
+            for inline in block.inlines {
+                let alone = TextBlock(header: BlockHeader(id: block.id), inlines: [inline])
+                if alone.withInner.dropFirst().contains(where: { $0.id == id }) { return offset }
+                offset += inline.length
+            }
+        }
+        return nil
     }
 
     var recordList: [SceneRecord] { header.absorbedScenes + scenes.flatMap(\.header.allRecords) }
