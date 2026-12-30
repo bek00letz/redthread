@@ -70,7 +70,8 @@ private struct ProjectBuilder {
 
     mutating func build(title: String?, author: String?, ids: inout IdentityMaker) throws -> WordImport {
         divide()
-        let nameOnTitlePage = sections.first { $0.role == .titlePage && !$0.title.isEmpty }?.title
+        // A file made here says what the book is called, also when it has no name yet.
+        let nameOnTitlePage = manuscript.isOurs ? nil : sections.first { $0.role == .titlePage && !$0.title.isEmpty }?.title
         var project = Project(
             id: ids.make(), title: ExactString(title ?? manuscript.title ?? nameOnTitlePage ?? ""),
             author: ExactString(author ?? manuscript.author ?? ""), language: manuscript.language, form: form
@@ -121,6 +122,11 @@ private struct ProjectBuilder {
                     isTaken = true
                 } else if draft.marks.contains(.scene) {
                     beginScene()
+                    // A section without a title may open with the title of its first scene.
+                    if draft.role == .sceneTitle {
+                        takeSceneTitle(draft, index)
+                        isTaken = true
+                    }
                 }
             case .scene?:
                 beginScene()

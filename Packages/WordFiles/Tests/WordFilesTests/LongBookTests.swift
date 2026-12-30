@@ -10,12 +10,15 @@ struct LongBookTests {
     private static let words = "the salt ferry left before dawn and nobody on the quay said a word about lamp or ledger while rain came in from open water".split(separator: " ").map(String.init)
 
     /// Memory this process holds right now, as Activity Monitor counts it.
-    private static func memory() -> Int {
+    private static func memory() -> Int { usage().now }
+    private static func lifetimePeak() -> Int { usage().peak }
+
+    private static func usage() -> (now: Int, peak: Int) {
         var info = rusage_info_v4()
         let status = withUnsafeMutablePointer(to: &info) { pointer in
             pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
         }
-        return status == 0 ? Int(info.ri_phys_footprint) : 0
+        return status == 0 ? (Int(info.ri_phys_footprint), Int(info.ri_lifetime_max_phys_footprint)) : (0, 0)
     }
 
     private static func measured<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
@@ -32,6 +35,7 @@ struct LongBookTests {
         watch.cancel()
         let line = "| \(name) | \(time.formatted(.units(allowed: [.milliseconds]))) | \((highest - before) / 1_048_576) MB |"
         print("MEASURED \(line)")
+        print("MEASURED most memory this whole test process ever held: \(lifetimePeak() / 1_048_576) MB")
         if let path = ProcessInfo.processInfo.environment["WORD_MEASURES"], !path.isEmpty {
             let old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? "| 120,000 words | Time | Most extra memory |\n|---|---|---|\n"
             try? (old + line + "\n").write(toFile: path, atomically: true, encoding: .utf8)
