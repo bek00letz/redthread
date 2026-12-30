@@ -1,0 +1,56 @@
+# {Marta>Edda} goes to the weir
+## The boat
+~ {Marta>Edda} doesn't know yet that the boat is sold. Keep {Marta's>Edda's} brother out of it.
+{Marta Vance>Edda Holm} came down to the weir before it was light. {Marta>Edda} had her father's coat on and nobody's gloves.
+
+“{Marta>Edda}!” Bo shouted from the far bank. “{Marta Vance>Edda Holm}, you are standing in the wrong river.”
+
+It was {Marta's>Edda's} river as much as anyone's. {Marta’s>Edda’s} name was cut into the rail, five letters and a crooked line under them.
+
+The boat was called the *{Marta}*, after her. She had never forgiven him for it. The {Marta} leaked at the bow and pulled to the left, and people said the same of its namesake.
+
+## The office
+“Is that a {Marta>Edda?} I see before me?” said the clerk. He wrote {MARTA VANCE>EDDA HOLM} in the book, in capitals, and M. V. beside it.
+
+“{Mrs. Vance>Mrs. Holm?} is my mother,” said {Marta>Edda}. “I am only {Marta>Edda}.”
+
+Old {Mrs. Vance>Mrs. Holm?} had been dead for a year by then, but the clerk was not to know.^
+
+^ {Marta's>Edda's} mother is buried at Low Weir. See {Marta Vance>Edda Holm} in the parish book.
+
+# The family
+{The Vances>The Holms?} had kept the weir for a hundred years. Bo {Vance} kept the books, Ilse {Vance} kept the peace, and {Marta>Edda} kept out of the way.
+
+At the wedding they sat in order of name: Bo, Ilse, {Marta>Edda}, Nils and Odo. {Marta>Edda} sat beside a boy who said {Marta>Edda} was a good name for a horse.
+
+{Martha} Pell came late, as {Martha} did, with a cake. Nobody confused {Marta>Edda} with {Martha} twice.
+
+{Vance} Street runs from the weir to the church. It was named after a {Vance} nobody could remember, and {Marta Vance>Edda Holm} had never once walked to the end of it.
+
+| The river took the ferry, the river took the barter,
+| the river took the miller's boy and never came for {Marta>Edda}.
+
+Her card said {Marta\
+Vance>Edda\
+Holm}, on two lines, because the printer had run out of room.
+
+{Marta-like>Edda-like?}, she said nothing. It was a {Marta>Edda?} sort of silence, and Bo had learned to wait it out.
+
+“Dear {Marta>Edda},” said the letter, “your brother says you spell it M-A-R-T-A. I have written it with an h all my life.”
+
+===
+rename: Marta Vance > Edda Holm
+form: Marta > Edda
+form: Vance > Holm
+form: Mrs. Vance > Mrs. Holm
+people: Marta Vance; Marta = Marta Vance; Bo Vance; Bo = Bo Vance; Ilse Vance; Ilse = Ilse Vance; Nils; Odo; Martha Pell; Martha = Martha Pell; Mrs. Vance
+places: Vance Street; Low Weir
+item: Marta Vance; Marta
+only: Marta Vance; Marta
+nearby: letters | five letters
+nearby: namesake | namesake
+nearby: article | a Marta
+nearby: initials | M. V.
+nearby: order | Bo, Ilse, Marta, Nils and Odo
+nearby: rhyme | Marta
+nearby: spelledOut | M-A-R-T-A
