@@ -48,10 +48,14 @@ struct TimelineBuilder {
 
     private var base: [Int?]
     private var placed: [Placed]
+    private var changes: Changes
     private var shifts: [WorldID: Shift] = [:]
+    /// Where everything was before the move. "7 April" keeps its year from there, and moves like any other date.
+    private var unmoved: [ClosedRange<DayNumber>?] = []
 
     init(_ input: Timeline.Input) {
         self.input = input
+        changes = input.changes
         all = input.expressions
         byBlock = Dictionary(grouping: all.indices, by: { input.expressions[$0].passage.block })
         base = Array(repeating: nil, count: all.count)
@@ -65,6 +69,13 @@ struct TimelineBuilder {
         linkFound()
         chooseAnchors()
         let authorBirths = births
+        if !shifts.isEmpty {
+            let changed = (changes, shifts)
+            (changes, shifts) = (Changes(), [:])
+            place(births: [:])
+            unmoved = placed.map(\.placement.days)
+            (changes, shifts) = changed
+        }
         place(births: [:])
         births = findBirths(authorBirths)
         place(births: births)
@@ -294,7 +305,7 @@ struct TimelineBuilder {
             anchors[own.world] = index
         }
         result.anchors = anchors.mapValues(id)
-        for (world, target) in input.changes.anchors {
+        for (world, target) in changes.anchors {
             guard let anchor = anchors[world], let words = all[anchor].date, !input.isFactual else { continue }
             shifts[world] = Shift(from: words, to: target)
         }
@@ -321,7 +332,7 @@ struct TimelineBuilder {
         if let date = own.date, date.years != nil {
             let movement = movement(ofDate: index)
             var days = date.days
-            if let changed = input.changes.dates[own.id] ?? (anchors[own.world] == index ? input.changes.anchors[own.world] : nil) {
+            if let changed = changes.dates[own.id] ?? (anchors[own.world] == index ? changes.anchors[own.world] : nil) {
                 days = changed.days
             } else if movement == .withTheStory, let shift = shifts[own.world] {
                 days = days.map { shift($0) }
@@ -332,6 +343,9 @@ struct TimelineBuilder {
         if let from = base[index] {
             let start = placed[from]
             let link = links[index] == nil ? Judgement(.likely, []) : .author
+            if own.date != nil, start.movement == .withTheStory, let shift = shifts[own.world], let days = unmoved[index] {
+                return Placed(placement: Placement(shift(days)), judgement: reading, dependsOn: [id(from)], movement: start.movement)
+            }
             let found = placement(of: own, from: start.placement.days, id(from), isSame: isSame.contains(index))
             if found != .unknown {
                 return Placed(
@@ -340,7 +354,7 @@ struct TimelineBuilder {
                 )
             }
         }
-        if let who = own.who, let birth = births[who], let ages = input.changes.ages[own.id].map({ $0...$0 }) ?? own.ages {
+        if let who = own.who, let birth = births[who], let ages = changes.ages[own.id].map({ $0...$0 }) ?? own.ages {
             let low = Days.adding(years: ages.lowerBound, months: 0, to: birth.days.lowerBound)
             let high = Days.adding(years: ages.upperBound + 1, months: 0, to: birth.days.upperBound) - 1
             return Placed(
@@ -394,7 +408,7 @@ struct TimelineBuilder {
             guard let who = own.who, !removed.contains(index), own.telling.isTold, own.judgement.certainty >= .likely,
                   let days = placed[index].placement.days else { return nil }
             if own.event == .born, own.date?.years != nil { return (who, index, days, true) }
-            guard base[index] != nil, let ages = input.changes.ages[own.id].map({ $0...$0 }) ?? own.ages else { return nil }
+            guard base[index] != nil, let ages = changes.ages[own.id].map({ $0...$0 }) ?? own.ages else { return nil }
             return (who, index, Self.birth(ages, on: days), false)
         }
     }
@@ -410,7 +424,7 @@ struct TimelineBuilder {
                 Birth(days: days, from: used.map(\.index), judgement: Judgement(.likely, []), movement: placed[used[0].index].movement, world: all[used[0].index].world)
             }
             // An age the author is trying out decides, then the author's answer, then a date with the ages.
-            if let tried = found.first(where: { input.changes.ages[all[$0.index].id] != nil }) {
+            if let tried = found.first(where: { changes.ages[all[$0.index].id] != nil }) {
                 result[who] = birth([tried], tried.days)
             } else if result[who] == nil {
                 // Every age that agrees narrows it down.

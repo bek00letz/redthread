@@ -93,7 +93,7 @@ struct ScoreTests {
 
     @Test func scores() async throws {
         var lines = ["# Time in the practice stories", ""]
-        for name in ["first-story"] {
+        for name in ["first-story", "second-story"] {
             let story = try Story.named(name)
             for (title, record) in [("people named by hand", await story.record()), ("without the memory", StoryRecord())] {
                 let score = Self.score(story, record)

@@ -215,7 +215,8 @@ struct Finder {
             let slack = match["rough"] == nil ? 0 : max(1, age / 10)
             return age - slack...age + slack
         }
-        let amount = match["n"] ?? (match["one"] == nil ? nil : 1)
+        // "Half a year later" leaves the amount open, because distances count in whole units.
+        let amount = match["n"] ?? (match["one"] == nil || match["half"] != nil ? nil : 1)
         switch ready.rules[match.rule].kind {
         case .date:
             var result = StoryDate(month: match["month"], day: match["day"])

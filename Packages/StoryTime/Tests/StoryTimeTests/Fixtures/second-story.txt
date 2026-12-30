@@ -45,7 +45,7 @@ The tide-keepers' own book counts otherwise. It says the church was built in the
 # 7
 {p:june|June Abbot} sailed from Saltry on {t:1924-06-07 saturday@1924-06-07|Saturday, 7 June 1924}, with the clapper in a hatbox. She reached Hull on {t:1924-06-05@1924-06-05|5 June 1924} and was sick on the steps of the museum.
 
-{p:august|August} met her there. He had come up {t:-3 days@1924-06-02|three days earlier}, on {t:1924-06-02@1924-06-02|2 June}, and he had already argued with everyone.
+{p:august|August} met her there. He had come up {t:-3 days@1924-06-02|three days earlier}, on {t:*-06-02@1924-06-02|2 June}, and he had already argued with everyone.
 
 # 8
 They never married. In {t:1941@1941|nineteen forty-one} a bomb fell on the museum and the bell rang by itself. {p:june|June} was in her {t:age 30..39 june@1941|thirties} and driving an ambulance. {t:same night@1941|That night} she drove towards the sound.
