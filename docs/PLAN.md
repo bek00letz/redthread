@@ -16,10 +16,11 @@ Each stage ends with checks passing on GitHub and a review. Nothing moves on whi
 | Stage | What it delivers | Done when |
 |---|---|---|
 | 0. Proof | No interface. A book survives editing, saving and reopening. The engine runs safely beside the app. | Thousands of random edits come back identical, for every form listed in the brief. A forced engine crash leaves the app running. Time and memory are measured on a public-domain novel. |
-| 1. A place to write | Write, sidebar, sections and scenes, "Where was I?", versions, Word in and out, find and replace | Crash and sync tests pass. Word import lists everything it could not bring over. break-it finds nothing that loses text. |
-| 2. The memory | People and places, corrections, rename everywhere, Loose ends, Scenes, Apple's model | On marked test chapters, no wrong change is ever listed as sure. |
-| 3. The book | Pictures, sketches, Pages, EPUB and print | Pages and the printed file match. |
-| 4. The bigger picture | Timeline and dates, changed facts, Board, online and local models | Nothing is sent online without consent for that book. |
+| 1. A place to write | Write, sidebar, sections and scenes, "Where was I?", versions, Word in and out, find and replace, scene labels, word counts and targets, writing history, two pages side by side | Crash and sync tests pass. Word import lists everything it could not bring over. break-it finds nothing that loses text. |
+| 2. The memory | People and places, corrections, rename everywhere, Loose ends, Scenes, Apple's model, questions worth asking | On marked test chapters, no wrong change is ever listed as sure. |
+| 3. The book | Pictures, sketches, the pinboard, Pages, EPUB and print | Pages and the printed file match. Everything pinned is still there after moving to another Mac. |
+| 4. The bigger picture | Timeline and dates, changed facts, Board, story shapes, online and local models | Nothing is sent online without consent for that book. |
+| 5. Beyond one novel | Script formatting (screenplay, stage play), series | A script has the page layout its readers expect. A person shared by two books is one person, and each book still opens alone. |
 
 ## Who does what
 
@@ -39,6 +40,9 @@ Each stage ends with checks passing on GitHub and a review. Nothing moves on whi
 - Books are ordinary files, and the app also has a library that shows them. The library is a view of the files, never a second copy. A moved or missing file is found again or explained, not dropped.
 - The document format fits every form in the brief from the start. Long prose is built first; other forms get their own stage once it is comfortable to use.
 - No product name in code, identifiers or file types beyond one configuration file, so choosing a name later is one change.
+
+- Labels, word targets, script formatting, a pinboard and series are part of the product, decided by the author after comparing with Scrivener and Plottr. See "Added after comparing" in [PRODUCT.md](PRODUCT.md). Working with other people is not.
+- Everything stage 5 needs from the file format is checked before stage 2 stores people, so a person can later be shared between books without changing old files.
 
 ## What stage 0 showed about the engine
 

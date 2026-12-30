@@ -141,6 +141,17 @@ Named in Draftline's `go.mod` for its own app.
 
 **Not confirmed:** `github.com/neurosnap/sentences` v1.0.6 appears only as a checksum in `go.sum`; its licence was not read. The npm packages of Draftline's own interface were not checked, because nothing here builds or ships it.
 
+## Used only to check the code
+
+These are downloaded by the checks on GitHub. They are not in this repository, not linked into anything here, and never part of the app.
+
+| What | Copyright | Licence |
+|---|---|---|
+| `DocumentFormat.OpenXml` and `DocumentFormat.OpenXml.Framework` 3.3.0, which check exported Word files | (c) .NET Foundation and Contributors | [MIT](#mit-licence) |
+| `System.IO.Packaging` 8.0.1, which those two need | (c) .NET Foundation and Contributors | [MIT](#mit-licence) |
+
+LibreOffice, from Ubuntu's own packages, reads the same files in those checks as a separate program.
+
 ## Test texts
 
-The texts in `Engine/Fixtures` are in the public domain or invented. [Their sources](Engine/Fixtures/README.md) are listed beside them.
+The texts in `Engine/Fixtures` are in the public domain or invented. [Their sources](Engine/Fixtures/README.md) are listed beside them. The texts in `Packages/WordFiles` are invented.

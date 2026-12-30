@@ -50,6 +50,28 @@ A book-making app, not a text editor with extras. Think of the script supervisor
 - One author, no collaboration. Mac first. A later iPad version should stay possible.
 - The interface is new and native. The engine for analysis, spelling, book files and export comes from Draftline.
 
+## Added after comparing with Scrivener and Plottr
+
+Wanted by the author. This replaces the earlier advice in FLOW-REVIEW.md to leave out word goals and templates.
+
+- **Pinboard, not a research folder.** An open surface where pictures, sketches, clippings, PDFs, links and notes lie in plain sight and are arranged by hand. Nothing is a file name in a list. Anything pinned can also belong to a person, place or scene, and then shows on that card and beside the writing. The app never rearranges it.
+- **Word counts and targets.** For the project, a section or a day. Quiet until asked for. No streaks and no scolding.
+- **Writing history.** How much was written each day and where in the book. Off to the side, for the author only.
+- **Labels on scenes.** The author's own names and colours, such as "needs work" or "done". Shown in the sidebar and on scene cards, and usable as a filter.
+- **Two pages side by side.** Read one chapter while writing another.
+- **Script formatting.** Screenplay and stage play, with their page conventions and Fountain and Final Draft files.
+- **Series.** Books share people, places and history. Each book is still its own file.
+- **Story shapes (nice to have).** Known plot structures, laid over what is already written to compare. Never blanks to fill in.
+
+**Questions worth asking (idea, not yet agreed).** The author wants questions that help think about people and places, and no stock ones. Proposed rules:
+
+- A question starts from the author's own sentence and shows it.
+- It never contains or hints at an answer.
+- One at a time, on the card, only when the card is open or the author asks.
+- The answer goes to "In your head", never into the text.
+- "Not this one" is remembered for good.
+- With nothing written yet, it asks about the picture in the author's head, not about character traits.
+
 ## Forms: not everything is a novel
 
 Novels come first, but nothing in the foundations may assume one. Settled before the document format is built:
