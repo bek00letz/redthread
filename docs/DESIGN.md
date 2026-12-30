@@ -33,6 +33,15 @@ Decided by the author from pictures of the working app.
 - **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. ⌃⌘↑ and ⌃⌘↓ move the row that is marked in the sidebar up and down, from the sidebar and while writing. They were chosen because they mean nothing else in text. VoiceOver offers the same moves, because not everyone can drag.
 - **Deleting doesn't ask first.** Undo brings everything back.
 
+## Buttons for writing
+
+Asked for by the author: everything that can be typed as a sign, such as `***`, also has a button. Nobody needs to know the signs. The arrangement is the coordinator's proposal.
+
+- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
+- **New scene** is a button of its own beside it, because it is used most.
+- **+** adds parts of the book, as before.
+- Pointing at a button shows its name and shortcut. In a narrow window the buttons stay, and the title gives way.
+
 ## Labels and word count
 
 Decided by the author from drawings.
@@ -63,6 +72,7 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 - **"Don't ask again" can be undone** in the app's settings.
 - If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
 - The Word file is never changed. The list of what didn't come across can be read and copied.
+- **At first only the marks in the file count:** headings, chapter names, new pages, signs such as `***`, rare blank lines. Nothing has read the story yet. Once the memory has, it can offer places that might begin a new scene, such as a jump in time or a change of place. It offers them only in the view for looking over, with the reason, and never splits anything itself.
 
 **Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.
 
