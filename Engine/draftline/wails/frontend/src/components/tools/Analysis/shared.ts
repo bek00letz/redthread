@@ -1,0 +1,214 @@
+// Shared helpers for the analysis sidebar suite (Signals, Prose, Pacing,
+// Chapters, Worth Reviewing, AI Analysis). Logic only — panel components
+// live beside this file; ALL styles live in styles/global.css (single-file
+// stylesheet, see the ANALYSIS SUITE banner there).
+
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useBookStore } from '../../../store/bookStore'
+import { chapterLocation } from '../../characters/shared'
+import type {
+  BookData,
+  ChapterAnalysis,
+  StoryAnalysisData,
+  StoryAnalysisObservation,
+} from '../../../types/draftline'
+import type { GlyphSection } from '../types'
+
+// ── Cross-panel navigation ──────────────────────────────────────────────────
+
+// ToolsPanel listens for this event and switches the active sidebar section,
+// so any panel (or the dashboard) can deep-link into another panel.
+export const OPEN_TOOLS_SECTION_EVENT = 'draftline:open-tools-section'
+
+export function openToolsSection(section: Exclude<GlyphSection, null>) {
+  window.dispatchEvent(new CustomEvent(OPEN_TOOLS_SECTION_EVENT, { detail: section }))
+}
+
+// Navigate the editor to a chapter by its combined (front+body+back) index —
+// the same index space ChapterAnalysis.chapter_index and
+// StoryAnalysisObservation.chapter_index use.
+export function goToChapter(globalIndex: number) {
+  const { book, setCurrentChapter } = useBookStore.getState()
+  if (!book) return
+  const { section, index } = chapterLocation(book, globalIndex)
+  setCurrentChapter(section, index)
+}
+
+// ── Formatting ──────────────────────────────────────────────────────────────
+
+// "Analyzed today at 3:41 PM" / "Analyzed yesterday at 9:02 AM" / "Analyzed Aug 12"
+export function formatAnalyzedStamp(iso: string): string {
+  const then = new Date(iso)
+  if (isNaN(then.getTime())) return 'Analyzed'
+  const now = new Date()
+  const time = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const dayDiff = Math.round((dayStart(now) - dayStart(then)) / 86_400_000)
+  if (dayDiff <= 0) return `Analyzed today at ${time}`
+  if (dayDiff === 1) return `Analyzed yesterday at ${time}`
+  return `Analyzed ${then.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+}
+
+// "+1 since last run" / "−38 since last run" / "unchanged". `digits` controls
+// rounding for fractional metrics; null when there is no previous run.
+export function formatDelta(current: number, previous: number | null | undefined, digits = 0): string | null {
+  if (previous === null || previous === undefined) return null
+  const factor = Math.pow(10, digits)
+  const diff = Math.round((current - previous) * factor) / factor
+  if (diff === 0) return 'unchanged'
+  const magnitude = Math.abs(diff).toLocaleString(undefined, { maximumFractionDigits: digits })
+  return `${diff > 0 ? '+' : '−'}${magnitude} since last run`
+}
+
+// ── Book identity / persistence ─────────────────────────────────────────────
+
+export function bookKey(book: BookData): string {
+  return `${book.file_path || ''}\u0000${book.metadata?.created || ''}`
+}
+
+function readJSON<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function writeJSON(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Non-fatal: deltas/dismissals just won't persist.
+  }
+}
+
+// ── Since-last-run overview deltas ──────────────────────────────────────────
+
+type Overview = StoryAnalysisData['overview']
+
+interface OverviewHistory {
+  latest: { hash: string; overview: Overview }
+  previous: { hash: string; overview: Overview } | null
+}
+
+const overviewHistoryKey = (book: BookData) => `draftline.analysis.overview-history.${bookKey(book)}`
+
+// Returns the overview of the run before the current one (per book, persisted
+// in localStorage), rolling the history forward whenever content_hash changes.
+export function usePreviousOverview(book: BookData | null): Overview | null {
+  const story = book?.analysis?.story
+  const hash = story?.content_hash
+  const [previous, setPrevious] = useState<Overview | null>(null)
+
+  useEffect(() => {
+    if (!book || !story || !hash) {
+      setPrevious(null)
+      return
+    }
+    const key = overviewHistoryKey(book)
+    let history = readJSON<OverviewHistory>(key)
+    if (!history || history.latest.hash !== hash) {
+      history = {
+        latest: { hash, overview: story.overview },
+        previous: history?.latest ?? null,
+      }
+      writeJSON(key, history)
+    }
+    setPrevious(history.previous?.overview ?? null)
+  }, [book, hash])
+
+  return previous
+}
+
+// ── Dismissable "Worth reviewing" observations ──────────────────────────────
+
+// Dismissals are keyed by observation content, so an unchanged observation
+// stays dismissed across re-runs while a changed one resurfaces.
+export function observationKey(o: StoryAnalysisObservation): string {
+  return `${o.kind}\u0000${o.title}\u0000${o.detail}`
+}
+
+const dismissedStorageKey = (book: BookData) => `draftline.analysis.dismissed.${bookKey(book)}`
+
+const dismissListeners = new Set<() => void>()
+const EMPTY_SET: ReadonlySet<string> = new Set()
+let dismissCache: { key: string; raw: string; set: ReadonlySet<string> } | null = null
+
+function readDismissedSet(key: string): ReadonlySet<string> {
+  const raw = localStorage.getItem(key) || '[]'
+  if (!dismissCache || dismissCache.key !== key || dismissCache.raw !== raw) {
+    let parsed: string[] = []
+    try {
+      const value = JSON.parse(raw)
+      if (Array.isArray(value)) parsed = value.filter((v): v is string => typeof v === 'string')
+    } catch { /* corrupt entry — treat as none dismissed */ }
+    dismissCache = { key, raw, set: new Set(parsed) }
+  }
+  return dismissCache.set
+}
+
+function notifyDismissChanged() {
+  dismissListeners.forEach(listener => listener())
+}
+
+export function dismissObservation(book: BookData, key: string) {
+  const storage = dismissedStorageKey(book)
+  const next = new Set(readDismissedSet(storage))
+  next.add(key)
+  writeJSON(storage, [...next])
+  notifyDismissChanged()
+}
+
+export function restoreAllObservations(book: BookData) {
+  writeJSON(dismissedStorageKey(book), [])
+  notifyDismissChanged()
+}
+
+export function useDismissedSet(book: BookData | null): ReadonlySet<string> {
+  return useSyncExternalStore(
+    listener => {
+      dismissListeners.add(listener)
+      return () => dismissListeners.delete(listener)
+    },
+    () => (book ? readDismissedSet(dismissedStorageKey(book)) : EMPTY_SET),
+  )
+}
+
+export function activeObservations(
+  analysis: StoryAnalysisData | undefined,
+  dismissed: ReadonlySet<string>,
+): StoryAnalysisObservation[] {
+  return (analysis?.observations ?? []).filter(o => !dismissed.has(observationKey(o)))
+}
+
+// Live count for the rail badge and the Signals jump row. Subscribes to both
+// the book and the dismissal store.
+export function useReviewCount(): number {
+  const book = useBookStore(state => state.book)
+  const dismissed = useDismissedSet(book)
+  return activeObservations(book?.analysis?.story, dismissed).length
+}
+
+// ── Aggregates ──────────────────────────────────────────────────────────────
+
+// Manuscript-level word-class percentages, weighted by chapter word count.
+export function aggregateWordClasses(chapters: ChapterAnalysis[]): {
+  verb: number
+  adjective: number
+  adverb: number
+} {
+  let words = 0
+  let verb = 0
+  let adjective = 0
+  let adverb = 0
+  for (const ch of chapters) {
+    words += ch.word_count
+    verb += ch.verb_percent * ch.word_count
+    adjective += ch.adjective_percent * ch.word_count
+    adverb += ch.adverb_percent * ch.word_count
+  }
+  if (words === 0) return { verb: 0, adjective: 0, adverb: 0 }
+  const round1 = (n: number) => Math.round((n / words) * 10) / 10
+  return { verb: round1(verb), adjective: round1(adjective), adverb: round1(adverb) }
+}

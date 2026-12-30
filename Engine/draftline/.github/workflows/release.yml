@@ -1,0 +1,388 @@
+# Builds downloadable packages for every published GitHub release and attaches
+# them to that release:
+#
+#   Windows  Draftline-<version>-windows-amd64-setup.exe     (NSIS installer)
+#            Draftline-<version>-windows-amd64-portable.zip  (plain exe)
+#   macOS    Draftline-<version>-macos-universal.dmg          (Intel + Apple Silicon)
+#   Linux    Draftline-<version>-linux-x86_64.deb           (Debian/Ubuntu and derivatives)
+#            Draftline-<version>-linux-x86_64.rpm           (Fedora/openSUSE and derivatives; RHEL lacks WebKitGTK 4.1)
+#            Draftline-<version>-linux-x86_64.AppImage
+#            SHA256SUMS.txt
+#
+# The version is read from `const AppVersion` in wails/app.go and must match the
+# release tag (with or without a leading "v", optionally followed by a
+# pre-release suffix such as "-beta" or "-rc.1"; the suffix is used in asset
+# names only). Run the workflow manually
+# (workflow_dispatch) to produce the same packages as run artifacts without
+# touching a release. See docs/RELEASING.md.
+
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  WAILS_VERSION: v2.15.0
+  NODE_VERSION: "22"
+
+jobs:
+  version:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      label: ${{ steps.resolve.outputs.label }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: resolve
+        shell: bash
+        run: |
+          version="$(sed -nE 's/^const AppVersion = "([^"]+)".*/\1/p' wails/app.go)"
+          if [ -z "$version" ]; then
+            echo "::error::Could not read AppVersion from wails/app.go"
+            exit 1
+          fi
+          tag="${{ github.event.release.tag_name }}"
+          label="$version"
+          if [ -n "$tag" ]; then
+            label="${tag#v}"
+            case "$label" in
+              "$version"|"$version"-[A-Za-z0-9.]*) ;;
+              *)
+                echo "::error::Release tag '$tag' does not match AppVersion '$version' in wails/app.go (allowed: v$version or v$version-<suffix>). Bump the version (docs/VERSION.md) or retag the release."
+                exit 1 ;;
+            esac
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+          echo "Building Draftline $version (assets labelled $label)"
+
+  windows:
+    name: Windows installer
+    needs: version
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      LABEL: ${{ needs.version.outputs.label }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: wails/frontend/package-lock.json
+      - name: Install Wails CLI
+        run: go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+      - name: Ensure NSIS is available
+        run: |
+          if ! command -v makensis >/dev/null 2>&1; then
+            choco install nsis -y --no-progress
+            echo "C:\\Program Files (x86)\\NSIS" >> "$GITHUB_PATH"
+          fi
+      - name: Install frontend dependencies
+        working-directory: wails/frontend
+        run: npm ci
+      - name: Stamp version into wails.json
+        run: node .github/scripts/stamp-version.js "$VERSION"
+      - name: Build and package
+        working-directory: wails
+        run: wails build -platform windows/amd64 -nsis -webview2 download -clean -trimpath -ldflags "-s -w"
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp wails/build/bin/draftline-amd64-installer.exe "dist/Draftline-${LABEL}-windows-amd64-setup.exe"
+          (cd wails/build/bin && 7z a -tzip "../../../dist/Draftline-${LABEL}-windows-amd64-portable.zip" draftline.exe)
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux packages
+    needs: version
+    # Built on the oldest supported Ubuntu so the binary links against its
+    # glibc and WebKitGTK 4.1: a package built on 24.04 installs on 22.04 but
+    # fails to start there. Packages built here run on 22.04 and everything
+    # newer.
+    runs-on: ubuntu-22.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      LABEL: ${{ needs.version.outputs.label }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: wails/frontend/package-lock.json
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+      - name: Install Wails CLI
+        run: go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+      - name: Install frontend dependencies
+        working-directory: wails/frontend
+        run: npm ci
+      - name: Stamp version into wails.json
+        run: node .github/scripts/stamp-version.js "$VERSION"
+      - name: Build
+        working-directory: wails
+        run: wails build -platform linux/amd64 -tags webkit2_41 -clean -trimpath -ldflags "-s -w"
+      - name: Build AppImage
+        run: |
+          set -euo pipefail
+          appdir=AppDir
+          rm -rf "$appdir"
+          mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications" \
+                   "$appdir/usr/share/icons/hicolor/512x512/apps" "$appdir/usr/share/icons/hicolor/256x256/mimetypes" \
+                   "$appdir/usr/share/mime/packages"
+          install -m 755 wails/build/bin/draftline "$appdir/usr/bin/draftline"
+          install -m 644 wails/build/linux/draftline.desktop "$appdir/usr/share/applications/draftline.desktop"
+          install -m 644 wails/build/linux/draftline-mime.xml "$appdir/usr/share/mime/packages/draftline-mime.xml"
+          install -m 644 wails/build/linux/draftline.png "$appdir/usr/share/icons/hicolor/512x512/apps/draftline.png"
+          install -m 644 wails/build/linux/application-x-draftline.png "$appdir/usr/share/icons/hicolor/256x256/mimetypes/application-x-draftline.png"
+          install -m 644 wails/build/linux/application-x-storiverse.png "$appdir/usr/share/icons/hicolor/256x256/mimetypes/application-x-storiverse.png"
+          cp "$appdir/usr/share/applications/draftline.desktop" "$appdir/draftline.desktop"
+          cp "$appdir/usr/share/icons/hicolor/512x512/apps/draftline.png" "$appdir/draftline.png"
+          ln -s usr/bin/draftline "$appdir/AppRun"
+
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool
+          # Embed the current static type2 runtime explicitly. It carries its
+          # own FUSE support, so the AppImage runs on a stock desktop without
+          # the libfuse2 package that Ubuntu 22.04 and newer no longer ship.
+          curl -fsSL -o runtime-x86_64 "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
+          mkdir -p dist
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run --no-appstream \
+            --runtime-file runtime-x86_64 "$appdir" "dist/Draftline-${LABEL}-linux-x86_64.AppImage"
+          ls -l dist
+      - name: Build deb and rpm packages
+        # nfpm packages the same file layout as the AppDir for both families
+        # from wails/build/linux/nfpm.yaml; no dpkg or rpmbuild is needed.
+        # The prebuilt release binary is used, pinned: building nfpm from
+        # source ties the job to whatever Go version its newest release wants.
+        env:
+          NFPM_VERSION: 2.47.0
+        run: |
+          set -euo pipefail
+          curl -fsSL -o nfpm.tar.gz "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          tar -xzf nfpm.tar.gz nfpm
+          export VERSION
+          for packager in deb rpm; do
+            ./nfpm package --config wails/build/linux/nfpm.yaml \
+              --packager "$packager" --target "dist/Draftline-${LABEL}-linux-x86_64.$packager"
+          done
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macOS DMG
+    needs: version
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      LABEL: ${{ needs.version.outputs.label }}
+      # Optional signing/notarization inputs. Every step below degrades to an
+      # ad-hoc-signed, un-notarized DMG when they are absent (docs/RELEASING.md).
+      APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: wails/frontend/package-lock.json
+      - name: Install Wails CLI
+        run: go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+      - name: Install frontend dependencies
+        working-directory: wails/frontend
+        run: npm ci
+      - name: Stamp version into wails.json and Info.plist
+        run: |
+          node .github/scripts/stamp-version.js "$VERSION"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $VERSION" wails/build/darwin/Info.plist
+      - name: Build universal app bundle
+        working-directory: wails
+        run: wails build -platform darwin/universal -clean -trimpath -ldflags "-s -w"
+      - name: Import signing certificate
+        # Runs only when a Developer ID certificate is configured (docs/RELEASING.md).
+        if: ${{ env.APPLE_CERTIFICATE_P12 != '' }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          echo "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity="$(security find-identity -v -p codesigning "$keychain" | sed -nE 's/.*"(Developer ID Application: [^"]+)".*/\1/p' | head -n 1)"
+          if [ -z "$identity" ]; then
+            echo "::error::No 'Developer ID Application' identity found in the imported certificate"
+            exit 1
+          fi
+          echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/certificate.p12"
+      - name: Sign app bundle
+        run: |
+          set -euo pipefail
+          mv wails/build/bin/draftline.app Draftline.app
+          if [ -n "${SIGNING_IDENTITY:-}" ]; then
+            codesign --force --deep --options runtime --timestamp \
+              --entitlements wails/build/darwin/entitlements.plist \
+              --sign "$SIGNING_IDENTITY" Draftline.app
+          else
+            echo "No Developer ID certificate configured; applying an ad-hoc signature."
+            codesign --force --deep --sign - Draftline.app
+          fi
+          codesign --verify --verbose=2 Draftline.app
+      - name: Reclaim disk space
+        # The hosted macOS runners leave only a few GB free, and hdiutil below
+        # needs scratch space for a staging volume plus the compressed image.
+        # By this point the Go caches, node_modules, and the build tree are
+        # dead weight; drop them and show what is left so the next space
+        # failure is obvious from the log.
+        run: |
+          set -euo pipefail
+          df -h /
+          go clean -cache -modcache
+          rm -rf wails/frontend/node_modules wails/frontend/dist wails/build/bin
+          df -h /
+      - name: Create DMG
+        run: |
+          set -euo pipefail
+          rm -rf dmg-root && mkdir dmg-root dist
+          # Move, not copy: nothing after this step needs the loose bundle,
+          # and a second copy of a universal app is exactly the space hdiutil
+          # keeps running out of.
+          mv Draftline.app dmg-root/
+          ln -s /Applications dmg-root/Applications
+          dmg="dist/Draftline-${LABEL}-macos-universal.dmg"
+          # hdiutil's automatic sizing undershoots on the macos-26 runners'
+          # APFS default and dies with "No space left on device" despite a
+          # near-empty disk, so the staging image gets an explicit filesystem
+          # and size; the retry covers the runners' intermittent mount flake.
+          size_mb=$(( $(du -sm dmg-root | cut -f1) + 64 ))
+          created=0
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "Draftline" -srcfolder dmg-root -ov \
+                 -fs HFS+ -size "${size_mb}m" -format UDZO "$dmg"; then
+              created=1
+              break
+            fi
+            echo "hdiutil create failed (attempt $attempt of 3); retrying in 10s"
+            sleep 10
+          done
+          [ "$created" -eq 1 ]
+          if [ -n "${SIGNING_IDENTITY:-}" ]; then
+            codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$dmg"
+          fi
+          ls -l dist
+      - name: Notarize DMG
+        # Runs only when signing succeeded and notarization credentials exist (docs/RELEASING.md).
+        if: ${{ env.SIGNING_IDENTITY != '' && env.APPLE_ID != '' }}
+        run: |
+          set -euo pipefail
+          dmg="dist/Draftline-${LABEL}-macos-universal.dmg"
+          xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" --wait
+          xcrun stapler staple "$dmg"
+      - uses: actions/upload-artifact@v7
+        id: upload
+        # The hosted macOS runners intermittently time out against the
+        # artifact service (CreateArtifact ETIMEDOUT), losing a DMG that
+        # built fine; the retry below gives the upload a second chance.
+        continue-on-error: true
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+      - name: Wait before retrying the artifact upload
+        if: steps.upload.outcome == 'failure'
+        run: sleep 30
+      - uses: actions/upload-artifact@v7
+        if: steps.upload.outcome == 'failure'
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Attach to release
+    # macOS is best-effort: its runner images have broken two releases, so a
+    # failed DMG no longer discards the working Windows and Linux packages.
+    # The in-app updater already serves each platform the newest release that
+    # has its asset, so Macs stay on the previous release until a DMG ships.
+    if: github.event_name == 'release' && !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success'
+    needs: [version, windows, linux, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Note a missing macOS package
+        if: needs.macos.result != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::warning::The macOS job failed, so this release ships without a DMG. Macs are offered the previous release until the next one builds."
+          tag="${{ github.event.release.tag_name }}"
+          note="> **No macOS download in this release.** The Mac build failed on GitHub's hosted macOS runner; Draftline on a Mac keeps offering the previous release and picks up the next one automatically. Details: https://docs.draftline.ink/getting-started/mac-updates"
+          body="$(gh release view "$tag" --repo "${{ github.repository }}" --json body --jq .body)"
+          printf '%s\n\n%s\n' "$body" "$note" | gh release edit "$tag" --repo "${{ github.repository }}" --notes-file -
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber --repo "${{ github.repository }}"
+
+      # Tell the feed a release happened; it never polls. Kept last so the
+      # refresh sees the finished assets, though the feed now skips any
+      # release that has none.
+      - name: Refresh the update feed
+        run: |
+          code="$(curl -sS -o feed.json -w '%{http_code}' "https://draftline.ink/api/update.php?new-release")"
+          cat feed.json; echo
+          if [ "$code" != "200" ]; then
+            echo "::error::The update feed refused the refresh (HTTP $code). The release is published but installs will not see it until the feed renews."
+            exit 1
+          fi
