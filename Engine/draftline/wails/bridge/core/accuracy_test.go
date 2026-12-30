@@ -82,11 +82,12 @@ func touches(entry mark, span Span) bool {
 
 // owners says whose entry it is when the engine's name for it leaves no doubt.
 // A passage cannot show this by itself: every "Mr. Bingley" in the chapter may
-// sit together, tidily, under his sister's name. The last two are people from
-// other chapters.
+// sit together, tidily, under his sister's name. The last three are people from
+// other chapters; "Catherine" is what the engine calls Lady Catherine.
 var owners = map[string]string{
 	"Elizabeth Bennet": "elizabeth", "Jane Bennet": "jane", "Caroline Bingley": "caroline-bingley",
 	"William Lucas": "sir-william", "Maria Lucas": "maria-lucas", "Mary King": "mary-king",
+	"Catherine": "lady-catherine",
 }
 
 // compare counts the uses in an entry that are about its owner as right, and

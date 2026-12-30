@@ -170,6 +170,15 @@ func TestEveryPositionInANovelIsRight(t *testing.T) {
 	result := analyzed(t, novel(t), Decisions{})
 	t.Logf("%d people, %d places, %d others, %d facts, %d lines of dialogue, %d events, %d warnings",
 		len(result.People), len(result.Places), len(result.Others), len(result.Facts), len(result.Dialogue), len(result.Events), len(result.Warnings))
+	assigned, unresolved := 0, 0
+	for _, person := range result.People {
+		assigned += len(person.Mentions)
+	}
+	for _, name := range result.Unresolved {
+		unresolved += len(name.Mentions)
+		t.Logf("unresolved: %q, %d times", name.Name, len(name.Mentions))
+	}
+	t.Logf("%d uses of a name were given to a person, %d were not settled", assigned, unresolved)
 	if len(result.People) == 0 || len(result.Facts) == 0 || len(result.Dialogue) == 0 || len(result.Events) == 0 {
 		t.Error("a whole novel should give findings of every kind")
 	}

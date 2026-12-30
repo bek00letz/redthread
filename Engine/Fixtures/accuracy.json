@@ -208,7 +208,7 @@
     "people": {
       "marked": 44,
       "found": 34,
-      "confused": 22,
+      "confused": 23,
       "unresolved": 10,
       "misfiled": 0,
       "missed": 0,
@@ -218,8 +218,8 @@
       "split": 1,
       "mixed": 1,
       "wrongNames": 0,
-      "sure": 11,
-      "sureButNot": 21
+      "sure": 10,
+      "sureButNot": 22
     },
     "places": {
       "marked": 9,
