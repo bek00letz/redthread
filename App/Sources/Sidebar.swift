@@ -330,6 +330,19 @@ final class SidebarOutline: NSOutlineView {
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
 
+    /// Always leaves room for the arrows. AppKit decides that only when the whole list is loaded, so the first scene
+    /// of a book would get no indent, and its chapter an arrow on top of the title.
+    override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
+        var frame = super.frameOfCell(atColumn: column, row: row)
+        let level = level(forRow: row)
+        guard level > 0 else { return frame }
+        // Where AppKit has it too once a list was loaded with arrows, at every sidebar size.
+        let start = 25 + CGFloat(level - 1) * indentationPerLevel
+        frame.size.width += frame.minX - start
+        frame.origin.x = start
+        return frame
+    }
+
     override func resignFirstResponder() -> Bool {
         let isResigning = super.resignFirstResponder()
         if isResigning { onRest() }

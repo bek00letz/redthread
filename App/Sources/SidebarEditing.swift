@@ -104,6 +104,9 @@ extension SidebarController {
         _ view: NSOutlineView, draggingSession: NSDraggingSession, willBeginAt point: NSPoint, forItems items: [Any]
     ) {
         dragging = (items.first as? Row).flatMap { moves($0.item.id) }
+        #if DEBUG
+        Rehearsal.note("drag began, with \(dragging?.slots.count ?? 0) places to go")
+        #endif
     }
 
     func outlineView(
@@ -121,6 +124,9 @@ extension SidebarController {
         _ view: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int
     ) -> Bool {
         guard let slot = slot(info, item, index), let moves = dragging else { return false }
+        #if DEBUG
+        Rehearsal.note("dropped at \(slot)")
+        #endif
         onMove(moves, slot)
         return true
     }
@@ -128,6 +134,9 @@ extension SidebarController {
     func outlineView(
         _ view: NSOutlineView, draggingSession: NSDraggingSession, endedAt point: NSPoint, operation: NSDragOperation
     ) {
+        #if DEBUG
+        Rehearsal.note("drag ended, operation \(operation.rawValue)")
+        #endif
         dragging = nil
         // Chapters that opened under the pointer close again, and the row the author is at is marked.
         tidy()

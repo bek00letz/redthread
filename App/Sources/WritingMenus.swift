@@ -44,6 +44,8 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil) + [.separator()] + moving
         case .format: looks(form)
         }
+        // A button that opens a menu takes the first item put into it for its own title, and hides it.
+        menu.items.first?.isHidden = false
     }
 
     // MARK: Adding

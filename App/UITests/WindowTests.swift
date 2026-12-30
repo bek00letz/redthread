@@ -215,6 +215,11 @@ final class WindowTests: XCTestCase {
         plus.click()
         Thread.sleep(forTimeInterval: 0.6)
         keepScreen("add-button-open")
+        // Only what is on screen: the menu bar has items of the same name, without a size while it is closed.
+        for title in ["New chapter", "New scene", "Add notes"] {
+            let items = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
+            XCTAssertTrue(items.contains { $0.frame.width > 0 && $0.frame.minY > plus.frame.minY }, "\(title) is behind the + button")
+        }
         app.typeKey(.escape, modifierFlags: [])
         app.menuBars.menuBarItems["Section"].click()
         Thread.sleep(forTimeInterval: 0.6)
@@ -243,6 +248,8 @@ final class WindowTests: XCTestCase {
         app.typeText("First.\r***\rSecond.")
         XCTAssertEqual(text, "First.\nSecond.\n")
         wait("Two scenes are listed") { self.row("First.").exists && self.row("Second.").exists }
+        // The first scenes of a book stand inside their chapter.
+        XCTAssertGreaterThan(row("First.").frame.minX, row("Chapter 1").frame.minX + 8)
         app.typeKey("1", modifierFlags: [.command, .option])
         app.menuBars.menuBarItems["Format"].click()
         XCTAssertTrue(app.menuBars.menuItems["Heading"].isEnabled)
@@ -302,7 +309,7 @@ final class WindowTests: XCTestCase {
     private func drag(_ title: String, below other: String, holding: TimeInterval) {
         let target = row(other).coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.95))
         row(title).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
-            .press(forDuration: 0.6, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: holding)
+            .click(forDuration: 0.6, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: holding)
     }
 
     /// Only for the picture, taken while the row is held. The drag itself is checked above.
