@@ -35,6 +35,44 @@ struct StyleTests {
         #expect(bench.current.blocks.map(\.header.level) == [1, nil, 2, nil])
     }
 
+    /// The styles behind Aa are items of the Format menu that no menu shows.
+    @Test("An item outside the menu shows its state and does the same, and bold chosen before typing survives")
+    func outsideTheMenu() throws {
+        let bench = try Bench()
+        bench.type("Low water")
+        let heading = item(try element(.heading, 1), #selector(TextStyling.setTextElement(_:)))
+        let bold = item(0, #selector(TextStyling.toggleBold(_:)))
+        #expect(bench.editor.update(heading) && heading.state == .off)
+        bench.select(4, 5)
+        bench.editor.choose(heading)
+        bench.check()
+        #expect(bench.editor.update(heading) && heading.state == .on)
+        #expect(bench.current.blocks.map(\.kind) == [.heading])
+        #expect(bench.page.selectedRange() == NSRange(location: 4, length: 5))
+
+        bench.select(9, 0)
+        bench.editor.choose(bold)
+        // Opening the styles again ends what was being typed.
+        bench.editor.finishTyping()
+        #expect(bench.editor.update(bold) && bold.state == .on)
+        bench.type("!")
+        bench.check()
+        #expect(bench.editor.isOn(.strong))
+    }
+
+    @Test("Every style of every form has a sample that fits in a list")
+    func samples() throws {
+        let look = PageLook(size: 15)
+        for form in ProjectForm.all {
+            for element in form.elements {
+                let sample = look.sample(of: element, in: LanguageTag(name: "en"))
+                #expect(sample.text.string.contains(element.title))
+                #expect(sample.text.size().width + sample.indent < 170, "\(element.title)")
+                #expect(sample.text.size().height < 40, "\(element.title)")
+            }
+        }
+    }
+
     @Test("Return in verse makes a new line of verse, and only the last line has a gap below it")
     func verse() throws {
         let bench = try Bench()

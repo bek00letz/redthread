@@ -61,7 +61,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
                 let isUsual = offer == form.usualSection
                 items.append(item(offer, isUsual: isUsual, exists: existing.contains(offer.role)))
                 if isUsual, form.usesScenes {
-                    items.append(MainMenu.item("New scene", #selector(ProjectSplitController.newScene(_:)), "n", [.command, .option]))
+                    items.append(Self.newScene())
                 }
             }
         }
@@ -77,6 +77,10 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         )
         item.representedObject = offer
         return item
+    }
+
+    static func newScene() -> NSMenuItem {
+        MainMenu.item("New scene", #selector(ProjectSplitController.newScene(_:)), "n", [.command, .option])
     }
 
     // MARK: Rows
@@ -104,8 +108,17 @@ final class WritingMenu: NSObject, NSMenuDelegate {
 
     // MARK: Looks
 
-    private func looks(_ form: ProjectForm) -> [NSMenuItem] {
-        let elements = form.elements.enumerated().map { index, element in
+    /// Bold and italic, for words.
+    static func letterStyles() -> [NSMenuItem] {
+        [
+            MainMenu.item("Bold", #selector(TextStyling.toggleBold(_:)), "b"),
+            MainMenu.item("Italic", #selector(TextStyling.toggleItalic(_:)), "i"),
+        ]
+    }
+
+    /// What a paragraph can be. The menu and the styles behind Aa both show these.
+    static func elements(of form: ProjectForm) -> [NSMenuItem] {
+        form.elements.enumerated().map { index, element in
             // Ordinary text is 0, and the others count up from there.
             let item = MainMenu.item(
                 element.title, #selector(TextStyling.setTextElement(_:)), index < 10 ? "\(index)" : "", [.command, .option]
@@ -113,13 +126,16 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             item.representedObject = element
             return item
         }
+    }
+
+    static func showStyles() -> NSMenuItem {
+        MainMenu.item("Show text styles", #selector(ProjectWindowController.showStyles(_:)), "t")
+    }
+
+    private func looks(_ form: ProjectForm) -> [NSMenuItem] {
         let languages = NSMenuItem(title: "Language", action: nil, keyEquivalent: "")
         languages.submenu = language.menu
-        return [
-            MainMenu.item("Bold", #selector(TextStyling.toggleBold(_:)), "b"),
-            MainMenu.item("Italic", #selector(TextStyling.toggleItalic(_:)), "i"),
-            .separator(),
-        ] + elements + [.separator(), languages]
+        return Self.letterStyles() + [.separator()] + Self.elements(of: form) + [.separator(), languages, .separator(), Self.showStyles()]
     }
 }
 

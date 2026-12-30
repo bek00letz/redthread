@@ -11,6 +11,18 @@ enum MainMenu {
         return item
     }
 
+    /// Its shortcut as menus write it, such as "⌥⌘N".
+    static func shortcut(of item: NSMenuItem) -> String {
+        if item.keyEquivalent.isEmpty { return "" }
+        let signs: [(NSEvent.ModifierFlags, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+        return signs.filter { item.keyEquivalentModifierMask.contains($0.0) }.map(\.1).joined() + item.keyEquivalent.uppercased()
+    }
+
+    /// What pointing at a button says: the command, and its shortcut.
+    static func tip(_ item: NSMenuItem, _ name: String? = nil) -> String {
+        [name ?? item.title, shortcut(of: item)].filter { !$0.isEmpty }.joined(separator: "  ")
+    }
+
     private static func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
         let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         holder.submenu = NSMenu(title: title)

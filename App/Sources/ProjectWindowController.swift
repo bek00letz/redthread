@@ -9,6 +9,7 @@ final class ProjectWindowController: NSWindowController {
     private let split: ProjectSplitController
     /// What the + button opens.
     private let adding = WritingMenu(.adding, title: "Add")
+    private lazy var styles = StylesController(session)
     private var saveProblem: MessageError?
     private var putAway: [Message] = []
     private let note: Message.Note?
@@ -44,6 +45,7 @@ final class ProjectWindowController: NSWindowController {
             self?.refreshMessages()
         }
         window.layoutIfNeeded()
+        session.observe(self) { [weak self] _ in self?.updateButtons() }
         split.start()
         refreshMessages()
     }
@@ -132,11 +134,12 @@ extension ProjectWindowController: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) { rememberPlace() }
 }
 
-extension ProjectWindowController: NSToolbarDelegate {
+extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations {
+    private static let styles = NSToolbarItem.Identifier("Styles"), scene = NSToolbarItem.Identifier("Scene")
     private static let add = NSToolbarItem.Identifier("Add")
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.add]
+        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.styles, Self.scene, .space, Self.add]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -147,13 +150,53 @@ extension ProjectWindowController: NSToolbarDelegate {
         _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar isInserted: Bool
     ) -> NSToolbarItem? {
-        guard identifier == Self.add else { return nil }
+        switch identifier {
+        case Self.styles:
+            return button(identifier, "Text styles", "textformat", MainMenu.tip(WritingMenu.showStyles(), "Text styles"), #selector(showStyles(_:)))
+        case Self.scene:
+            let command = WritingMenu.newScene()
+            let item = button(identifier, command.title, "rectangle.split.1x2", MainMenu.tip(command), command.action)
+            item.isHidden = !usesScenes
+            return item
+        case Self.add: break
+        default: return nil
+        }
         let item = NSMenuToolbarItem(itemIdentifier: identifier)
         item.label = "Add"
         item.toolTip = "Add a section"
         item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add a section")
         item.menu = adding.menu
         item.showsIndicator = false
+        // In a narrow window the title gives way, not the buttons.
+        item.visibilityPriority = .high
         return item
+    }
+
+    private func button(
+        _ identifier: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ tip: String, _ action: Selector?
+    ) -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        item.label = label
+        item.toolTip = tip
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        item.action = action
+        item.isBordered = true
+        item.visibilityPriority = .high
+        return item
+    }
+
+    private var usesScenes: Bool { ProjectForm.named(session.project.form).usesScenes }
+
+    private func updateButtons() {
+        window?.toolbar?.items.first { $0.itemIdentifier == Self.scene }?.isHidden = !usesScenes
+    }
+
+    @objc func showStyles(_ sender: Any?) {
+        guard let editor = split.editor, let item = window?.toolbar?.items.first(where: { $0.itemIdentifier == Self.styles }) else { return }
+        styles.toggle(from: item, for: editor)
+    }
+
+    func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        item.action == #selector(showStyles(_:)) ? split.editor != nil && session.isEditable : true
     }
 }

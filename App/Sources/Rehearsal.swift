@@ -67,6 +67,7 @@ enum Rehearsal {
             var ids = IdentityMaker()
             project = Project(id: ids.make())
         case "styles": project = try InventedText.styles()
+        case "play": project = try InventedText.play()
         case "quotes": project = try InventedText.quotes()
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()
@@ -76,7 +77,7 @@ enum Rehearsal {
                 try project.updateSection(id) { $0.title = InventedText.longTitle }
             }
         }
-        let url = Product.folders.root.appending(path: "The Salt Ferry.\(Product.fileExtension)", directoryHint: .isDirectory)
+        let url = Product.folders.root.appending(path: "\(value("RehearsalName") ?? "The Salt Ferry").\(Product.fileExtension)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
         var package = ProjectPackage(project: project)
         try package.save(to: url)

@@ -31,6 +31,13 @@
 - **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and its line stays where it is on screen.
 - **Deleting asks nothing.** Undo says what comes back. Deleting a part leaves its chapters.
 
+## Buttons
+
+- **Everything that can be typed as a sign has a button.** Aa opens the text styles (`StylesController`), New scene is a button of its own, + adds sections.
+- **The styles behind Aa are items of the Format menu,** made by the same functions in `WritingMenu`, and the page answers for their state as it does for the menu. How each looks comes from `PageLook.sample`.
+- **What a button says when pointed at comes from its menu item** (`MainMenu.tip`), so a changed shortcut is changed in one place.
+- **In a narrow window the title gives way,** not the buttons.
+
 ## Quotes
 
 - **`QuotationMarks` in ProjectCore is the one answer to which marks go where.** The page and Word files use it, and printing will. The marks of each language come from the system; how they go over several paragraphs is in `QuotationStyle`.

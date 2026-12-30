@@ -76,6 +76,17 @@ public struct LanguageChoices: Equatable {
 }
 
 extension SectionEditor {
+    // MARK: The Format menu, shown elsewhere
+
+    /// Brings the state of an item of the Format menu up to date, as opening that menu would.
+    /// - Returns: whether it can be chosen now.
+    public func update(_ item: NSMenuItem) -> Bool { page.validateMenuItem(item) }
+
+    /// Does what an item of the Format menu does.
+    public func choose(_ item: NSMenuItem) {
+        if let action = item.action { NSApp.sendAction(action, to: page, from: item) }
+    }
+
     // MARK: Elements
 
     /// Makes the paragraphs of the selection a heading, a quote, verse and so on.

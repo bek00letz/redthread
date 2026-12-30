@@ -86,6 +86,30 @@ public final class PageLook {
         ])
     }
 
+    /// The name of an element, looking the way the element does on the page.
+    public struct Sample {
+        public let text: NSAttributedString
+        /// Set in from the edge, as on the page but never by more than fits in a list.
+        public let indent: CGFloat
+        /// A letter has a line down its side.
+        public let hasEdge: Bool
+    }
+
+    public func sample(of element: ProjectForm.TextElement, in language: LanguageTag) -> Sample {
+        let block = TextBlock(header: BlockHeader(id: BlockID(UUID()), kind: element.kind, level: element.level), inlines: [
+            .text(ExactString(element.title), .none),
+        ])
+        let looks = attributes(block.header, .none, startsScene: false)
+        let marks = QuotationMarks.around([block], in: language).first ?? nil
+        return Sample(
+            text: NSAttributedString(string: (marks?.before ?? "") + element.title + (marks?.after ?? ""), attributes: [
+                .font: looks[.font] ?? Self.font(size),
+            ]),
+            indent: min((looks[.paragraphStyle] as? NSParagraphStyle)?.firstLineHeadIndent ?? 0, size),
+            hasEdge: element.kind == .letter
+        )
+    }
+
     private var markWidths: [String: CGFloat] = [:]
 
     func width(ofQuoteMark words: String) -> CGFloat {

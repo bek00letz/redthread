@@ -264,6 +264,111 @@ final class WindowTests: XCTestCase {
         XCTAssertEqual(text, "First.\nSecond.\nAfter.\n")
     }
 
+    // MARK: Buttons for writing
+
+    private func button(_ label: String) -> XCUIElement {
+        app.windows.firstMatch.toolbars.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+    private var styles: XCUIElement { app.popovers.firstMatch }
+    private func style(_ title: String) -> XCUIElement { styles.radioButtons[title].firstMatch }
+    private func isMarked(_ element: XCUIElement) -> Bool { (element.value as? NSNumber)?.intValue == 1 || element.value as? String == "1" }
+
+    private func openStyles() {
+        button("Text styles").click()
+        wait("The styles are open") { self.styles.exists && self.styles.radioButtons.count > 0 }
+    }
+
+    func testStylesBehindTheButton() {
+        launch("buttons", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        let before = text
+        app.typeKey(.upArrow, modifierFlags: .command)
+        app.typeKey(.rightArrow, modifierFlags: [.shift, .option])
+        openStyles()
+        // The same styles as in the Format menu, in the same order.
+        let shown = styles.radioButtons.allElementsBoundByIndex.map(\.label)
+        let offered = app.menuBars.menuBarItems["Format"].menuItems.allElementsBoundByIndex.map(\.title)
+        XCTAssertEqual(offered.filter(shown.contains), shown)
+        XCTAssertEqual(shown.first, "Body text")
+        XCTAssertTrue(isMarked(style("Body text")), style("Body text").debugDescription)
+        style("Quote").click()
+        wait("Choosing closes them") { !self.styles.exists }
+        // The word is still selected and the page has the keyboard, so typing replaces it.
+        app.typeText("Typed")
+        XCTAssertEqual(text, "Typed" + before.drop { !$0.isWhitespace })
+        openStyles()
+        XCTAssertTrue(isMarked(style("Quote")), style("Quote").debugDescription)
+        XCTAssertFalse(isMarked(style("Body text")))
+        app.typeKey(.escape, modifierFlags: [])
+        wait("Escape closes them") { !self.styles.exists }
+    }
+
+    func testStylesWithTheKeyboard() {
+        launch("button keys")
+        app.typeText("One.")
+        app.typeKey("t", modifierFlags: .command)
+        wait("The styles are open") { self.style("Body text").exists }
+        // From body text one down to the heading.
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        wait("Choosing closes them") { !self.styles.exists }
+        app.typeText(" Two.")
+        XCTAssertEqual(text, "One. Two.\n")
+        app.typeKey("t", modifierFlags: .command)
+        wait("The heading is marked") { self.isMarked(self.style("Heading")) }
+        // Bold stays open, because italic may be wanted as well.
+        app.typeKey("b", modifierFlags: .command)
+        wait("Bold is marked") { self.isMarked(self.styles.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bold'")).firstMatch) }
+        app.typeKey("t", modifierFlags: .command)
+        wait("The shortcut closes them") { !self.styles.exists }
+        app.typeText(" Three.")
+        XCTAssertEqual(text, "One. Two. Three.\n")
+    }
+
+    func testNewSceneButton() {
+        launch("scene button")
+        app.typeText("First.\rSecond.")
+        button("New scene").click()
+        app.typeText("Third.")
+        XCTAssertEqual(text, "First.\nSecond.\nThird.\n")
+        wait("Two scenes are listed") { self.row("First.").exists && self.row("Third.").exists }
+        app.typeKey("z", modifierFlags: .command)
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(text, "First.\nSecond.\n")
+    }
+
+    func testPicturesOfTheStylesButton() {
+        for look in ["light", "dark"] {
+            launch("open styles \(look)", ["RehearsalSample": "novel", "RehearsalLook": look])
+            openStyles()
+            Thread.sleep(forTimeInterval: 0.6)
+            keepScreen("text-styles-open-\(look)")
+            app.terminate()
+        }
+        launch("open styles play", ["RehearsalSample": "play", "RehearsalLook": "light"])
+        openStyles()
+        XCTAssertTrue(style("Dialogue").exists)
+        XCTAssertFalse(style("Quote").exists)
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("text-styles-open-play")
+    }
+
+    /// The title gives way. The buttons stay, whole and inside the window.
+    func testButtonsStayInANarrowWindow() {
+        let name = "The long and winding account of the ferry that crossed the salt water twice a day"
+        launch("narrow buttons", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalName": name])
+        let window = app.windows.firstMatch.frame
+        var last = window.minX
+        for label in ["Text styles", "New scene"] {
+            let frame = button(label).frame
+            XCTAssertTrue(frame.width > 20 && window.contains(frame) && frame.minX >= last, "\(label) \(frame) in \(window)")
+            last = frame.maxX
+        }
+        keep("narrow-long-book-title")
+        openStyles()
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("text-styles-open-narrow")
+    }
+
     func testNamingAndDeletingInTheSidebar() {
         launch("naming", ["RehearsalSample": "novel", "RehearsalLook": "light"])
         row("A letter under the chair").doubleClick()
