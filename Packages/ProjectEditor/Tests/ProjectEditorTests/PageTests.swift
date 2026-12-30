@@ -28,6 +28,26 @@ struct PageTests {
         #expect(bench.text == "The ent out.\n")
     }
 
+    @Test("Joining an empty paragraph to the one before keeps the first one, on the page as well")
+    func joining() throws {
+        let bench = try Bench()
+        bench.type("One")
+        let first = bench.current.blocks[0].id
+        bench.page.insertNewline(nil)
+        bench.page.deleteBackward(nil)
+        bench.check()
+        #expect(bench.current.blocks.map(\.id) == [first])
+        bench.page.insertNewline(nil)
+        bench.page.insertNewline(nil)
+        bench.select(3)
+        bench.page.deleteForward(nil)
+        bench.check()
+        bench.select(3)
+        bench.page.deleteForward(nil)
+        bench.check()
+        #expect(bench.text == "One\n")
+    }
+
     @Test("Nothing can stand after the last paragraph, or remove its end")
     func lastBreak() throws {
         let bench = try Bench()
@@ -314,10 +334,17 @@ struct PageTests {
         #expect(abs(bench.editor.scrollView.contentView.bounds.minY - offset) < 1)
         #expect(bench.page.selectedRange() == NSRange(location: 20_000, length: 5))
 
-        // Another launch, with another window.
+        // Another launch: exactly the same line.
+        let same = try Bench(project)
+        same.editor.show(id, at: place)
+        #expect(same.editor.place == place)
+
+        // And with a narrower window, the line that now holds the same words.
         let later = try Bench(project, size: NSSize(width: 420, height: 500))
         later.editor.show(id, at: place)
-        #expect(later.editor.place.top == place.top)
+        let first = try #require(place.top), found = try #require(later.editor.place.top)
+        #expect(found.block == first.block)
+        #expect((0..<80).contains(first.offset - found.offset))
         #expect(abs(later.editor.place.topDistance - place.topDistance) < 1)
         let top = later.editor.place.top
         later.editor.textSize = 26

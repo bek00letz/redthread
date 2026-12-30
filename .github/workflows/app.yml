@@ -119,12 +119,14 @@ jobs:
       - name: Collect the pictures
         if: always()
         run: |
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/window.xcresult" --output-path "$RUNNER_TEMP/raw"
           mkdir -p "$RUNNER_TEMP/pictures"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/window.xcresult" --output-path "$RUNNER_TEMP/raw"
           jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$RUNNER_TEMP/raw/manifest.json" |
             while IFS=$'\t' read -r file name; do
               cp "$RUNNER_TEMP/raw/$file" "$RUNNER_TEMP/pictures/$(sed -E 's/_[0-9]+_[0-9A-F-]{36}//' <<<"$name")"
             done
+          # The icon as the system draws it, at the sizes people see.
+          swift App/Checks/icon-pictures.swift "$(ls -d "$RUNNER_TEMP"/build/Build/Products/Debug/*.app | grep -v Runner)" "$RUNNER_TEMP/pictures"
           ls -l "$RUNNER_TEMP/pictures"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -82,16 +82,30 @@ final class Bench {
 }
 
 extension NSAttributedString {
-    /// The same letters with the same attributes. Fonts AppKit put in for letters that a font lacks don't count.
+    /// The same letters with the same attributes. Where a font lacks a letter, AppKit shows it in another font.
+    /// That is allowed for such letters only, and for the spaces beside them.
     func looks(like other: NSAttributedString?) -> Bool {
         guard let other, string.utf16.elementsEqual(other.string.utf16) else { return false }
         func bare(_ text: NSAttributedString) -> NSAttributedString {
-            let copy = NSMutableAttributedString(attributedString: text)
-            copy.removeAttribute(NSAttributedString.Key("NSOriginalFont"), range: NSRange(location: 0, length: copy.length))
+            let copy = NSMutableAttributedString(attributedString: text), all = NSRange(location: 0, length: text.length)
+            for key in [NSAttributedString.Key.font, NSAttributedString.Key("NSOriginalFont")] { copy.removeAttribute(key, range: all) }
             return copy
         }
-        let left = NSTextStorage(attributedString: self), right = NSTextStorage(attributedString: other)
-        for storage in [left, right] { storage.fixAttributes(in: NSRange(location: 0, length: storage.length)) }
-        return bare(left).isEqual(to: bare(right))
+        guard bare(self).isEqual(to: bare(other)) else { return false }
+        let text = string as NSString
+        var position = 0
+        while position < length {
+            let letter = text.rangeOfComposedCharacterSequence(at: position)
+            position = letter.upperBound
+            guard let shown = attribute(.font, at: letter.location, effectiveRange: nil) as? NSFont,
+                  let meant = other.attribute(.font, at: letter.location, effectiveRange: nil) as? NSFont
+            else { return false }
+            if shown == meant { continue }
+            let piece = text.substring(with: letter)
+            if piece.unicodeScalars.allSatisfy({ $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint }) { continue }
+            var units = Array(piece.utf16), glyphs = [CGGlyph](repeating: 0, count: units.count)
+            if CTFontGetGlyphsForCharacters(meant, &units, &glyphs, units.count) { return false }
+        }
+        return true
     }
 }

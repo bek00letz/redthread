@@ -70,23 +70,29 @@ struct ShownText {
     }
 
     /// Makes the page show the section.
-    /// - Parameter composing: a character that is still being composed. Its looks belong to the input method.
+    /// - Parameters:
+    ///   - touched: what the view changed by itself since the last update, as a range of the text before. Those
+    ///     paragraphs are always compared with the page, even if the project says they did not change. When a line
+    ///     break is deleted, for example, the page keeps one paragraph's break and the project may keep the other's.
+    ///   - composing: a character that is still being composed. Its looks belong to the input method.
     mutating func update(
-        _ storage: NSTextStorage, to section: ProjectSection, _ look: PageLook, composing: NSRange?
+        _ storage: NSTextStorage, to section: ProjectSection, _ look: PageLook, touched: Range<Int>?,
+        composing: NSRange?
     ) {
         let new = Self.paragraphs(of: section)
         let settled = composing == nil ? unfinished : []
         func isSame(_ old: Paragraph, _ new: Paragraph) -> Bool { old == new && !settled.contains(new.block.id) }
+        let (firstTouched, lastTouched) = paragraphs(touching: touched)
 
         let shared = min(paragraphs.count, new.count)
         var start = 0
-        while start < shared, isSame(paragraphs[start], new[start]) { start += 1 }
-        if start == new.count, start == paragraphs.count, storage.length == length {
+        while start < min(shared, firstTouched), isSame(paragraphs[start], new[start]) { start += 1 }
+        if touched == nil, start == new.count, start == paragraphs.count, storage.length == length {
             if composing == nil { unfinished = [] }
             return
         }
         var end = 0
-        while end < shared - start, isSame(paragraphs[paragraphs.count - 1 - end], new[new.count - 1 - end]) { end += 1 }
+        while end < min(shared - start, paragraphs.count - 1 - lastTouched), isSame(paragraphs[paragraphs.count - 1 - end], new[new.count - 1 - end]) { end += 1 }
 
         let before = lengths[..<start].reduce(0, +)
         let after = lengths[(lengths.count - end)...].reduce(0, +)
@@ -108,6 +114,22 @@ struct ShownText {
         lengths.replaceSubrange(start..<(paragraphs.count - end), with: changed.map { $0.block.length + 1 })
         paragraphs = new
         measure()
+    }
+
+    /// The first and last paragraph a change reached. Without a change, nothing holds the comparison back.
+    private func paragraphs(touching range: Range<Int>?) -> (first: Int, last: Int) {
+        guard let range else { return (paragraphs.count, -1) }
+        var first = paragraphs.count, last = -1, position = 0
+        for (index, length) in lengths.enumerated() {
+            if range.lowerBound < position + length, range.upperBound >= position {
+                first = min(first, index)
+                last = index
+            }
+            position += length
+            if position > range.upperBound { break }
+        }
+        // At the very end of the text.
+        return last < 0 ? (max(0, paragraphs.count - 1), paragraphs.count - 1) : (first, last)
     }
 
     private static func dress(

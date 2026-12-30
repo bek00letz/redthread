@@ -93,7 +93,10 @@ struct RandomTypingTests {
             if dice.next() % 2 == 0 { page.unmarkText() } else if page.hasMarkedText() { bench.type(steps.last!) }
             return "compose \(steps)"
         case 21: bench.editor.addSceneBreak(); return "scene"
-        case 22: _ = bench.session.undo(); return "undo"
+        case 22:
+            // The first step in the history is the sample itself.
+            if bench.session.history.past.count > 1 { _ = bench.session.undo() }
+            return "undo"
         default: _ = bench.session.redo(); return "redo"
         }
     }

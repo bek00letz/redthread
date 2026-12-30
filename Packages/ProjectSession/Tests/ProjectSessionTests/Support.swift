@@ -36,8 +36,8 @@ final class Desk {
     }
 
     /// Acts as if the app was gone: nothing is saved or tidied, and a new launch may use every journal.
-    func crash(_ session: ProjectSession) async {
-        await JournalClaims.release(folders.journals.appending(path: "\(session.project.id)"))
+    @MainActor func crash(_ session: ProjectSession) async {
+        JournalClaims.release(folders.journals.appending(path: "\(session.project.id)"))
     }
 
     var journals: [String] {

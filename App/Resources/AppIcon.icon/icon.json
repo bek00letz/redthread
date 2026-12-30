@@ -1,31 +1,34 @@
 {
   "fill": {
-    "linear-gradient": [
-      "extended-srgb:0.87059,0.83137,0.97255,1.00000",
-      "extended-srgb:0.72549,0.66667,0.90980,1.00000"
-    ]
+    "solid": "extended-srgb:0.80392,0.76078,0.94902,1.00000"
   },
   "groups": [
     {
       "layers": [
         {
+          "glass": false,
           "image-name": "thread.svg",
-          "name": "thread",
-          "glass": true
+          "name": "thread"
         },
         {
+          "glass": false,
+          "image-name": "notes.svg",
+          "name": "notes"
+        },
+        {
+          "glass": false,
           "image-name": "page.svg",
-          "name": "page",
-          "glass": true
+          "name": "page"
         }
       ],
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.4
+        "kind": "none",
+        "opacity": 0.5
       },
+      "specular": false,
       "translucency": {
         "enabled": false,
-        "value": 0.3
+        "value": 0.5
       }
     }
   ],

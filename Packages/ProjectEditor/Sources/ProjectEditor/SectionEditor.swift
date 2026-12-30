@@ -34,6 +34,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// What the view did to its text and the model has not heard of yet, as one replaced range.
     private var pending: (old: Range<Int>, newEnd: Int, count: Int)?
+    /// What the view did since the page last matched the project, as a range of the text before.
+    private var touched: Range<Int>?
     private var isShowing = false
     private var isComposing = false
     private var isLayingOut = false
@@ -140,6 +142,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         shown.fill(storage, with: section, look)
         isShowing = false
         pending = nil
+        touched = nil
         isComposing = false
         nextStyles = nil
         updateTitle()
@@ -405,7 +408,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         isShowing = true
         isUpToDate = true
         let starts = shown.sceneStarts
-        shown.update(storage, to: current, look, composing: composing)
+        shown.update(storage, to: current, look, touched: touched, composing: composing)
+        touched = nil
         isShowing = false
         if shown.sceneStarts != starts { page.needsDisplay = true }
         let oldTitle = titleField.stringValue, oldName = nameLabel.stringValue
@@ -452,6 +456,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             return
         }
         pending = nil
+        touched = edit.old
         // AppKit may move the caret only after this. It is still the same typing.
         expected = NSRange(location: edit.newEnd, length: 0)
         let wasComposing = isComposing
