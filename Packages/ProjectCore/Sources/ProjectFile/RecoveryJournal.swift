@@ -196,7 +196,7 @@ public struct RecoveryJournal: Sendable {
         var found: [AssetName: Data] = [:]
         for name in (try? FileManager.default.contentsOfDirectory(atPath: pictures.path)) ?? [] {
             guard let asset = AssetName(name), let data = try? Data(contentsOf: pictures.appending(path: name)),
-                  fingerprint(data) == asset.fingerprint
+                  sha256(data) == asset.fingerprint
             else { continue }
             found[asset] = data
         }
@@ -208,7 +208,7 @@ public struct RecoveryJournal: Sendable {
     /// A record is one line with its fingerprint and length, then its content.
     private static func encode(_ record: Record) -> Data {
         let content = record.json.data
-        return Data("\(fingerprint(content)) \(content.count)\n".utf8) + content
+        return Data("\(sha256(content)) \(content.count)\n".utf8) + content
     }
 
     private static func records(in data: Data) -> (records: [Record], length: Int) {
@@ -219,7 +219,7 @@ public struct RecoveryJournal: Sendable {
             let line = String(decoding: data[position..<lineEnd], as: UTF8.self).split(separator: " ")
             guard line.count == 2, let count = Int(line[1]), count >= 0, count <= data.endIndex - lineEnd - 1 else { break }
             let content = Data(data[(lineEnd + 1)..<(lineEnd + 1 + count)])
-            guard fingerprint(content) == line[0], let json = try? JSON(data: content),
+            guard sha256(content) == line[0], let json = try? JSON(data: content),
                   let record = try? Record(json: json)
             else { break }
             records.append(record)

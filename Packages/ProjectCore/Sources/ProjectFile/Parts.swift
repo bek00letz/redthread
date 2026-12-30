@@ -44,7 +44,7 @@ package enum PartPath {
     }
 }
 
-package func fingerprint(_ data: Data) -> String {
+package func sha256(_ data: Data) -> String {
     SHA256.hash(data: data).map { byte in
         let digits = String(byte, radix: 16)
         return digits.count == 1 ? "0" + digits : digits
@@ -54,7 +54,7 @@ package func fingerprint(_ data: Data) -> String {
 extension AssetName {
     /// The name for a picture's bytes. The same picture always gets the same name.
     public init?(data: Data, fileExtension: String) {
-        self.init("\(fingerprint(data)).\(fileExtension.lowercased())")
+        self.init("\(sha256(data)).\(fileExtension.lowercased())")
     }
 }
 

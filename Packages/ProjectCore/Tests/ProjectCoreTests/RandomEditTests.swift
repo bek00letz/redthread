@@ -62,7 +62,7 @@ struct RandomEditTests {
             guard opened.project == session.project else { throw session.failure("save \(half + 1) opened differently") }
             guard opened.notices.isEmpty else { throw session.failure("save \(half + 1) opened with \(opened.notices)") }
             for picture in opened.project.pictures {
-                guard try fingerprint(opened.picture(picture)) == picture.fingerprint else {
+                guard try sha256(opened.picture(picture)) == picture.fingerprint else {
                     throw session.failure("a picture changed")
                 }
             }

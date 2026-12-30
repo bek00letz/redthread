@@ -84,7 +84,7 @@ extension ProjectPackage {
         var savedState: String?
         do {
             let data = try listing.data(PartPath.manifest)
-            savedState = fingerprint(data)
+            savedState = sha256(data)
             manifest = try Manifest(json: JSON(data: data))
         } catch {
             access = .readOnly(.unreadableManifest)
@@ -112,7 +112,7 @@ extension ProjectPackage {
                 || PartPath.section(from: path) != nil
             let result = Result { try listing.data(path) }
             if case .success(let data) = result {
-                let entry = Manifest.Entry(bytes: data.count, fingerprint: fingerprint(data))
+                let entry = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
                 entries[path] = entry
                 if let known, known != entry { notices.append(Notice(.changedOutside, path)) }
             }
@@ -308,7 +308,7 @@ extension ProjectPackage {
                 if source.links.contains(from) { continue }
                 written[to] = try entries[from] ?? {
                     let data = try source.data(from)
-                    return Manifest.Entry(bytes: data.count, fingerprint: fingerprint(data))
+                    return Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
                 }()
                 try step(.wrote(to))
             }
@@ -316,7 +316,7 @@ extension ProjectPackage {
         for path in contents.keys.sorted() {
             guard let data = contents[path] else { continue }
             try Disk.write(data, to: staging.appending(path: path)) { try step(.partlyWritten(path)) }
-            written[path] = Manifest.Entry(bytes: data.count, fingerprint: fingerprint(data))
+            written[path] = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
             try step(.wrote(path))
         }
         let newFormat = max(format, .current)
@@ -340,7 +340,7 @@ extension ProjectPackage {
         // 4. Exchange old and new.
         try Self.exchange(staging, with: target, targetExists: targetExists, options: options, step: step)
         location = target
-        savedState = fingerprint(manifestData)
+        savedState = sha256(manifestData)
         format = newFormat
         owned = Set(parts.keys)
         damaged = stillDamaged
@@ -354,12 +354,12 @@ extension ProjectPackage {
     private func checkUnchanged(_ url: URL) throws -> Listing {
         guard FileManager.default.fileExists(atPath: url.path) else { throw PackageError.fileIsGone }
         let listing = try Listing(url)
-        guard let manifest = try? listing.data(PartPath.manifest), fingerprint(manifest) == savedState else {
+        guard let manifest = try? listing.data(PartPath.manifest), sha256(manifest) == savedState else {
             throw PackageError.changedOnDisk
         }
         for path in owned.union(damaged) {
             let data = try? listing.data(path)
-            if data.map(fingerprint) != entries[path]?.fingerprint { throw PackageError.changedOnDisk }
+            if data.map(sha256) != entries[path]?.fingerprint { throw PackageError.changedOnDisk }
         }
         return listing
     }
@@ -375,13 +375,13 @@ extension ProjectPackage {
             default: nil
             }
         }
-        if copy.savedState != fingerprint(manifest) { problems.append("the manifest reads differently") }
+        if copy.savedState != sha256(manifest) { problems.append("the manifest reads differently") }
         if copy.access != .editable { problems.append("the copy cannot be edited") }
         if copy.project != project { problems.append("the project reads differently") }
         for (path, entry) in written where copy.entries[path] != entry { problems.append("\(path) reads differently") }
         for name in newAssets.keys {
             let data = try Data(contentsOf: staging.appending(path: PartPath.asset(name)))
-            if fingerprint(data) != name.fingerprint { problems.append("\(name) reads differently") }
+            if sha256(data) != name.fingerprint { problems.append("\(name) reads differently") }
         }
         if !problems.isEmpty { throw PackageError.didNotReadBack(problems) }
     }
@@ -475,7 +475,7 @@ extension ProjectPackage {
             guard let data = try? Data(contentsOf: location.appending(path: path)) else {
                 return Notice(.missing, path)
             }
-            return fingerprint(data) == name.fingerprint ? nil : Notice(.damaged, path)
+            return sha256(data) == name.fingerprint ? nil : Notice(.damaged, path)
         }
     }
 
@@ -580,7 +580,7 @@ extension ProjectPackage {
         var parts: [String: String] = [:]
         for (path, json) in ProjectParts.encode(project) {
             let data = json.data
-            let mark = fingerprint(data)
+            let mark = sha256(data)
             parts[path] = mark
             let copy = ProjectVersion.storedCopy(mark)
             if entries[copy]?.fingerprint != mark { newVersionFiles[copy] = data }
@@ -619,7 +619,7 @@ extension ProjectPackage {
         let parts = version.parts.mapValues { mark in
             Result<JSON, any Error> {
                 let data = try stored(ProjectVersion.storedCopy(mark))
-                guard fingerprint(data) == mark else {
+                guard sha256(data) == mark else {
                     throw FormatError(place: "version", reason: "a stored part was changed")
                 }
                 return try JSON(data: data)
