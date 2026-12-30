@@ -8,10 +8,10 @@ import ProjectSession
 /// Lets tests start the app with invented text and in a chosen look, away from the real projects.
 /// Not in the app people get.
 enum Rehearsal {
-    private static func value(_ key: String) -> String? { UserDefaults.standard.string(forKey: key) }
+    private nonisolated static func value(_ key: String) -> String? { UserDefaults.standard.string(forKey: key) }
 
     /// A folder of its own inside the sandbox.
-    static var folderName: String? { value("RehearsalFolder").map { "Rehearsal/\($0)" } }
+    nonisolated static var folderName: String? { value("RehearsalFolder").map { "Rehearsal/\($0)" } }
 
     /// "1080x760"
     static var windowSize: NSSize? {
@@ -96,12 +96,13 @@ enum Rehearsal {
             ) else { return }
             window.sendEvent(event)
         }
-        Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { _ in
-            MainActor.assumeIsolated {
+        Task {
+            while true {
                 number += 1
                 for character in "w\(number)" { key(character) }
                 key(number % 25 == 0 ? "\r" : " ")
                 say("typed \(number) \(Date().timeIntervalSince1970)")
+                try? await Task.sleep(for: .milliseconds(60))
             }
         }
     }

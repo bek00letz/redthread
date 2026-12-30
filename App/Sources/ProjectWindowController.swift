@@ -88,7 +88,7 @@ final class ProjectWindowController: NSWindowController {
         // Cancelling the save panel is not a problem.
         if (error as? CocoaError)?.code == .userCancelled { return }
         saveProblem = error.map { $0 as? MessageError ?? MessageError(saving: $0, name: window?.title ?? "") }
-        if error == nil, !session.isUnnamed { putAway.append(contentsOf: note.map { [.note($0)] } ?? []) }
+        if error == nil, !session.isUnnamed { if let note { putAway.append(.note(note)) } }
         refreshMessages()
     }
 

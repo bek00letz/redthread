@@ -161,12 +161,12 @@ final class ProjectSplitController: NSSplitViewController {
 
     func show(_ message: Message?) {
         guard let pageItem else { return }
-        let isShown = pageItem.topAlignedAccessoryViewControllers.contains(bar)
+        let isShown = pageItem.topAlignedAccessoryViewControllers.contains { $0 === bar }
         if let message {
             bar.show(message)
             if !isShown { pageItem.addTopAlignedAccessoryViewController(bar) }
         } else if isShown {
-            bar.removeFromParent()
+            pageItem.topAlignedAccessoryViewControllers.removeAll { $0 === bar }
         }
     }
 

@@ -95,9 +95,9 @@ enum MainMenu {
             item("Italic", #selector(TextStyling.toggleItalic(_:)), "i"),
         ])
 
-        let up = String(UnicodeScalar(NSUpArrowFunctionKey)!), down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
-        let adding = adding().items
-        for item in adding { item.menu?.removeItem(item) }
+        let up = "\u{F700}", down = "\u{F701}"
+        let adding = Self.adding().items
+        for entry in adding { entry.menu?.removeItem(entry) }
         let section = menu("Section", adding + [
             .separator(),
             item("Previous chapter", #selector(ProjectSplitController.showPreviousChapter(_:)), up, [.command, .option]),

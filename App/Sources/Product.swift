@@ -3,7 +3,7 @@ import ProjectSession
 
 /// What the product is called and how its files are named. All of it comes from Config/Product.xcconfig,
 /// through the app's Info.plist.
-enum Product {
+nonisolated enum Product {
     static let name = text("CFBundleDisplayName")
     static let fileExtension = text("ProjectFileExtension")
     static let projectType = text("ProjectIdentifierPrefix") + ".project"

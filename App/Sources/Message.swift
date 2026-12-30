@@ -95,7 +95,7 @@ struct Message: Equatable {
 }
 
 /// An error in plain words, with what to do next.
-struct MessageError: LocalizedError, Equatable {
+nonisolated struct MessageError: LocalizedError, Equatable {
     var title: String
     var advice: String
     /// Trying again can't work. A copy somewhere else can.

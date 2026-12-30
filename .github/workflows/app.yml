@@ -8,7 +8,6 @@ on:
       - "Packages/ProjectCore/**"
       - "Packages/ProjectSession/**"
       - "Packages/ProjectEditor/**"
-      - "Scripts/kill-while-typing.sh"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
@@ -122,7 +121,7 @@ jobs:
         run: |
           set -o pipefail
           echo "### Killed while typing" >> "$GITHUB_STEP_SUMMARY"
-          Scripts/kill-while-typing.sh "$(ls -d "$RUNNER_TEMP"/build/Build/Products/Debug/*.app | grep -v Runner)" 8 \
+          App/Checks/kill-while-typing.sh "$(ls -d "$RUNNER_TEMP"/build/Build/Products/Debug/*.app | grep -v Runner)" 8 \
             | tee /dev/stderr | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
       - name: Collect the pictures
         if: always()

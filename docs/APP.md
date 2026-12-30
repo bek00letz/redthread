@@ -1,0 +1,35 @@
+# The app
+
+| Part | Owns | Knows nothing about |
+|---|---|---|
+| `Packages/ProjectCore` | The project, its file, text to and from AppKit | Windows, sessions |
+| `Packages/ProjectSession` | One open project: every edit, undo, journal, saving in the background, recovery, names in the sidebar | Views |
+| `Packages/ProjectEditor` | The page for one section | Files, the sidebar |
+| `App` | Windows, sidebar, menus, messages, which projects are open | How text is changed or saved |
+
+## Rules
+
+- **Every change goes through `ProjectSession.change`.** That is what puts it in undo, the journal and the file. A view never keeps its own copy of the text; it hears of every change through `observe`.
+- **The editor's boundary is `SectionEditor`:** `show`, `place`, `reveal`, a few commands, and `onMove`. Everything behind it can be replaced.
+- **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
+- **Nothing on the main thread waits for the disk** while someone writes.
+- The name, the file type and identifiers come from `Config/Product.xcconfig`, through `Config/App.xcconfig` and Info.plist. Swift reads them in `Product`.
+
+## Where things are kept
+
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the folded rows (`Places`), and which files were open (`Open.json`).
+
+## When something goes wrong
+
+| What happens | What the author sees |
+|---|---|
+| Crash or power cut | The same line, with everything up to about a second before. A bar offers the last save. |
+| File changed on another Mac while there is unsaved writing here | Two projects: the file, and the writing from here |
+| File moved or renamed | Nothing. It is followed. |
+| File gone | What this Mac still has, as a project without a name |
+| Newer format, or a damaged file | Opened for reading, with the reason |
+| Saving fails | A bar that stays until it works, with one thing to do |
+
+## Checks
+
+`.github/workflows/app.yml` tests the packages, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).
