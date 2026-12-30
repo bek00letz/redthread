@@ -1,0 +1,121 @@
+import Foundation
+import ProjectModel
+
+/// Everything the author has settled in one world: the project's own items, and the answers given.
+struct AuthorRules: Sendable {
+    struct Item: Sendable {
+        var id: ItemID
+        var kind: EntityKind
+        var names: [String]
+        var within: ItemID?
+    }
+
+    struct Pair: Hashable, Sendable {
+        var first: String, second: String
+        /// The order of the two makes no difference.
+        init(_ one: String, _ two: String) { (first, second) = one < two ? (one, two) : (two, one) }
+    }
+
+    private(set) var items: [Item] = []
+    /// Which items use a name. Two of them share it.
+    private(set) var owners: [String: [Int]] = [:]
+    private(set) var same: [Pair] = []
+    private(set) var different: Set<Pair> = []
+    private(set) var onlyOne: Set<String> = []
+    /// Pairs from an answer, not from an item. They speak of every mention of both names.
+    private var answered: Set<Pair> = []
+    private(set) var notNames: Set<String> = []
+    private(set) var kinds: [String: EntityKind] = [:]
+    /// Inner and outer place, and whether the one is inside the other.
+    private(set) var inside: [[String]: Bool] = [:]
+    /// Every name the author used, to be looked for even if no model suggests it.
+    private(set) var names: [String] = []
+
+    init(project: Project, world: WorldID, answers: [AuthorAnswer]) {
+        for item in project.items where item.world == world {
+            guard let kind = Self.kind(of: item, in: project) else { continue }
+            var keys: [String] = []
+            for name in Self.names(of: item) {
+                if let key = note(name), !keys.contains(key) { keys.append(key) }
+            }
+            guard !keys.isEmpty else { continue }
+            for key in keys {
+                owners[key, default: []].append(items.count)
+                kinds[key] = kind
+            }
+            for key in keys.dropFirst() { same.append(Pair(keys[0], key)) }
+            items.append(Item(id: item.id, kind: kind, names: keys, within: item.within.flatMap { project.item($0)?.id }))
+        }
+        for answer in answers {
+            switch answer {
+            case .same(let one, let two, in: world):
+                guard let one = note(one), let two = note(two), one != two else { continue }
+                different.remove(Pair(one, two))
+                answered.insert(Pair(one, two))
+                same.append(Pair(one, two))
+            case .different(let one, let two, in: world):
+                guard let one = note(one), let two = note(two), one != two else { continue }
+                same.removeAll { $0 == Pair(one, two) }
+                answered.remove(Pair(one, two))
+                different.insert(Pair(one, two))
+            case .onlyOne(let name, in: world):
+                if let key = note(name) { onlyOne.insert(key) }
+            case .notAName(let name, in: world):
+                if let key = Form(written: name)?.key { notNames.insert(key) }
+            case .kind(let name, let kind, in: world):
+                guard let key = note(name) else { continue }
+                kinds[key] = kind
+            case .inside(let inner, let outer, in: world):
+                if let inner = note(inner), let outer = note(outer) { inside[[inner, outer]] = true }
+            case .notInside(let inner, let outer, in: world):
+                if let inner = note(inner), let outer = note(outer) { inside[[inner, outer]] = false }
+            default: continue
+            }
+        }
+        names.removeAll(where: notNames.contains)
+    }
+
+    /// Remembers a name the author used, and that it is one.
+    private mutating func note(_ name: String) -> String? {
+        guard let key = Form(written: name)?.key else { return nil }
+        if !names.contains(key) { names.append(key) }
+        notNames.remove(key)
+        return key
+    }
+
+    private static func names(of item: StoryItem) -> [String] {
+        [item.name.string] + item.otherNames.map(\.text.string) + item.absorbed.flatMap(names)
+    }
+
+    private static func kind(of item: StoryItem, in project: Project) -> EntityKind? {
+        if let kind = project.kind(of: .item(item.id)) {
+            func rule(_ finding: Finding) -> KindID? {
+                project.findingRules.first { $0.finding == finding }.flatMap { project.kind($0.kind)?.id }
+            }
+            if kind.id == rule(.person) { return .person }
+            if kind.id == rule(.place) { return .place }
+        }
+        switch item.foundAs {
+        case .some(.person): return .person
+        case .some(.place): return .place
+        default: return nil
+        }
+    }
+
+    /// Whether nothing the author said keeps these two names apart.
+    func allows(_ one: String, _ two: String) -> Bool {
+        if different.contains(Pair(one, two)) { return false }
+        guard let first = owners[one], let second = owners[two] else { return true }
+        return !Set(first).isDisjoint(with: second)
+    }
+
+    /// Whether an answer covers every mention of a name that does not look like something else.
+    func settles(_ name: String) -> Bool {
+        onlyOne.contains(name) || answered.contains { $0.first == name || $0.second == name }
+    }
+
+    func saysSame(_ one: String, _ two: String) -> Bool { same.contains(Pair(one, two)) }
+
+    /// Several items have this name, so the words alone do not say which one is meant.
+    func isShared(_ name: String) -> Bool { (owners[name]?.count ?? 0) > 1 }
+}
