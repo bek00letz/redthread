@@ -42,7 +42,9 @@ struct RenameTests {
     @Test("Possessives, capitals and the kind of apostrophe are kept")
     func newWords() async throws {
         #expect(try await sure("Then Marta’s hat fell, and Marta's coat.") == ["Edda’s", "Edda's"])
-        #expect(try await sure("The sign said MARTA VANCE, in red.") == ["EDDA HOLM"])
+        // The memory only takes capitals as likely, so the author is asked.
+        let sign = await (try Story("The sign said MARTA VANCE, in red.", rename: names, only: settled)).plan()
+        #expect(sign.look.filter { $0.passage != nil }.map(\.new) == ["EDDA HOLM"])
         #expect(try await sure("I saw James’ hat. I saw James's coat.", "James > Vera", only: "James") == ["Vera’s", "Vera's"])
     }
 
@@ -136,7 +138,7 @@ struct RenameTests {
     @Test("What a new name breaks is listed, and never changed")
     func nearby() async throws {
         let story = try Story(
-            "It was a Marta day.\nMarta has five letters.\nAda, Marta and Nell came.\nThey wrote M. V. on it.\nThen Zoë came.\nSpell it M-A-R-T-A.",
+            "It was a Marta day.\nMarta has five letters.\nAda, Marta and Nell came.\nThey wrote M. V. I saw it.\nThen Zoë came.\nSpell it M-A-R-T-A. I can.",
             rename: "Marta Vance > Zoe Holm; Marta > Zoe", people: "Marta Vance; Marta = Marta Vance; Zoë; Nell", only: settled
         )
         let found = await story.plan().nearby

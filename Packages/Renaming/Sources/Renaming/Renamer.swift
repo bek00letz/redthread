@@ -293,7 +293,7 @@ struct Search {
         }
 
         doubts += self.doubts(hit, named, text, words, language)
-        let others = sharing(hit.pattern.form)
+        let others = sharing(hit.pattern.form).filter { !doubts.contains(.sharedWith([$0])) }
         if !others.isEmpty { doubts.append(.sharedWith(others)) }
         switch text.place {
         case .block:

@@ -29,11 +29,13 @@ extension Search {
             // The old name in letters.
             for at in words.indices where words[at].key.count == 1 && (at == 0 || words[at - 1].key.count > 1) {
                 var end = at
-                while end + 1 < words.count, words[end + 1].key.count == 1, words[end + 1].gap.count < 3 { end += 1 }
+                while end + 1 < words.count, words[end + 1].key.count == 1, words[end + 1].gap.count < 3,
+                      end == at || words[end + 1].gap == words[at + 1].gap { end += 1 }
                 let letters = words[at...end].map(\.key)
                 if letters.count > 2, spelled.contains(letters.joined().lowercased()) { add(.spelledOut, range(at, end)) }
                 guard initials.count > 1, initials != newInitials else { continue }
-                if letters == initials { add(.initials, range(at, end)) }
+                // "M. V. I had" goes on after the initials.
+                if letters.starts(with: initials) { add(.initials, range(at, at + initials.count - 1)) }
                 if letters == [initials[0]], words[at].isCapitalised, let entry = here.first(where: { end + 1 < words.count && $0.range.contains(words[end + 1].range.lowerBound) }),
                    words[end + 1].gap.first == "." { add(.initials, words[at].range.lowerBound..<entry.range.upperBound) }
             }
