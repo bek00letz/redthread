@@ -1,4 +1,5 @@
 import AppKit
+import ProjectFile
 import ProjectModel
 import ProjectText
 import Testing
