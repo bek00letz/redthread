@@ -33,6 +33,19 @@ Decided by the author from pictures of the working app.
 - **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. ⌃⌘↑ and ⌃⌘↓ move the row that is marked in the sidebar up and down, from the sidebar and while writing. They were chosen because they mean nothing else in text. VoiceOver offers the same moves, because not everyone can drag.
 - **Deleting doesn't ask first.** Undo brings everything back.
 
+## Buttons for writing
+
+Asked for by the author: everything that can be typed as a sign, such as `***`, also has a button. Nobody needs to know the signs. The arrangement is the coordinator's proposal.
+
+- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
+- **New scene** is a button of its own beside it, because it is used most.
+- **+** adds parts of the book, as before.
+- **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
+- **It never opens by itself,** not even when text is selected. There is no "/" menu, because a slash is a character in a book.
+- The shortcut is not decided. Until the author picks one it is ⌘/, defined in one place.
+- Later the help with wording lives here too: "Another word", "Another way to say this".
+- Pointing at a button shows its name and shortcut. In a narrow window the buttons stay, and the title gives way.
+
 ## Labels and word count
 
 Decided by the author from drawings.
@@ -52,6 +65,26 @@ Decided by the author from drawings: a list, read from top to bottom.
 - **A book only in iCloud** says so and downloads when opened.
 - **A missing file keeps its row,** with "Find it…". It never disappears by itself.
 - Taking a book off the list never touches its file.
+
+## Opening a Word file
+
+Decided by the author: it depends on the day. Someone in the mood to write wants to dive in, someone moving over from another app wants to look it over first. So the app asks.
+
+- **A small dialog** says what was found ("12 chapters, 48,210 words") and offers **Start writing** and **Look it over first**, with "Don't ask again". Ticking it remembers the button that is then chosen.
+- **Look it over first** shows the chapters and scenes that were found, to rename, join, split, move or leave out, and the list of what didn't come across. Then it makes the book.
+- **Start writing** opens the book at once. A bar above the page says what was found and what didn't come across, with a button that opens the same view for looking it over. So a quick choice is never a wrong one.
+- **"Don't ask again" can be undone** in the app's settings.
+- If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
+- The Word file is never changed. The list of what didn't come across can be read and copied.
+- **At first only the marks in the file count:** headings, chapter names, new pages, signs such as `***`, rare blank lines. Nothing has read the story yet. Once the memory has, it can offer places that might begin a new scene, such as a jump in time or a change of place. It offers them only in the view for looking over, with the reason, and never splits anything itself.
+
+**Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.
+
+- The author can write from the moment the text is there. The reading never blocks, slows typing or moves the page.
+- **A small, quiet progress sign sits beside the word count** at the bottom of the sidebar: "Getting to know your book" with a thin line. Clicking it says how far it is and offers Pause. It fades away when done, with no message and no sound. It only appears when the reading takes more than a few seconds, so ordinary writing never shows it.
+- The chapter the author is in is read first, then its neighbours. What was found appears as it comes.
+- It goes on where it left off after quitting. It waits on low battery, in Low Power Mode and when the Mac is hot.
+- Opening the file itself shows progress only if it takes longer than about a second, with a way to cancel.
 
 ## Looking back at older versions
 
