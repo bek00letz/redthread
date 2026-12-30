@@ -74,15 +74,25 @@ Wanted by the author. This replaces the earlier advice in FLOW-REVIEW.md to leav
 - If a model's questions are dull, the feature waits until they are good. Tried on the practice story first.
 - With nothing written yet, it asks about the picture in the author's head, not about character traits.
 
+## Help with wording
+
+Decided by the author: a smarter thesaurus and grammar checker is welcome, a ghostwriter is not. The same rules hold for the Mac's own model, an online one and an outside assistant.
+
+- **It starts from the author's words.** Pick a word, sentence or paragraph and ask: another word, does this flow, another way to put it. Nothing selected means nothing to suggest.
+- **It says what isn't working first,** then shows a few versions beside the original with the changes marked.
+- **The author decides.** Use one, borrow a piece of it, or close it. Using one is a single undo, and the original can always be brought back.
+- **It keeps to what is there:** the author's voice, facts, language and any deliberate oddness. It adds no new events or details.
+- **Never unasked.** No suggestions while typing.
+
 ## A helper from outside
 
 Wanted by the author: an assistant they already use can connect to the app (over MCP) to do research or critique what is written, never the writing itself. Example of research: a chart of military ranks, in order, for the right country, branch and time.
 
 Proposed rules, not all agreed yet:
 
-- **It adds beside the book, never in it:** pins, notes on cards, and comments attached to a passage. There is no command that changes the book's text, so no assistant can be talked into it.
+- **It adds beside the book, never in it:** pins, notes on cards, and comments attached to a passage. It has no command that changes the book's text, so no assistant can be talked into it. Wording it suggests waits beside the passage until the author uses it.
 - **What it brings waits to be looked at.** It is marked as found by an assistant, with its sources, until the author keeps it or throws it away.
-- **A critique is comments in the margin.** Each points at the author's own words and says what isn't working and why. There is no button that applies one. Assistants are told not to offer replacement wording, but that is a request, not something the app can guarantee.
+- **A critique is comments in the margin.** Each points at the author's own words and says what isn't working and why. It offers other wording only if the author asks for that.
 - **The author picks what to show and what to ask about:** a scene, a chapter or the whole book, and pace, clarity, dialogue or anything else.
 - Research works without reading the book. A critique cannot.
 - **Reading the book is a separate switch,** off at first and set for each book, because an online assistant sends what it reads to its maker. The app says so in plain words.
