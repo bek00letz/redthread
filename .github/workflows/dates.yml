@@ -9,6 +9,7 @@ on:
       - "Packages/ProjectCore/Package.swift"
       - "Packages/ProjectCore/Sources/**"
       - "Fixtures/Stories/**"
+      - "Engine/Fixtures/pride-and-prejudice.txt"
       - ".github/workflows/dates.yml"
   push:
     branches: [main]

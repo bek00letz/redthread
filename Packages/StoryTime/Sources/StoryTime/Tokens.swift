@@ -166,11 +166,12 @@ struct Tokens {
         /// Whether a number may follow the ones before it, as "one" follows "twenty".
         func follows(_ next: Int) -> Bool {
             guard let sum else { return true }
-            return next < 100 && sum % 100 == 0 || next < 10 && sum % 10 == 0 && sum % 100 >= 20
+            return next < 100 && sum % 100 == 0 || sum < 10 && next >= 20 && next < 100 && all[index].gap.contains("-") || next < 10 && sum % 10 == 0 && sum % 100 >= 20
         }
         while index < all.count, !all[index].isName, index == start || joins(index) {
             var at = index
-            if let sum, sum % 100 == 0, ready.has("numberJoin", all[at].key), at + 1 < all.count, joins(at + 1) { at += 1 }
+            // "One hundred and four", and "three-and-twenty" with its hyphens.
+            if let sum, sum % 100 == 0 || sum < 10 && all[at].gap == "-", ready.has("numberJoin", all[at].key), at + 1 < all.count, joins(at + 1) { at += 1 }
             guard index == at || ready.has("cardinal", all[at].key) || ready.has("ordinalWord", all[at].key) else { break }
             if let next = ready.value("cardinal", all[at].key) {
                 if next >= 100 {
@@ -225,7 +226,8 @@ struct Tokens {
                 case "“", "”", "«", "»", "\"", "„":
                     if open == nil { open = mark } else if mark != "“" || open == "„" { open = nil }
                 case "‘", "'":
-                    if open == nil, place == gap.count - 1 { open = "‘" } else if open == "‘", place == 0 { open = nil }
+                    // "The summer of '42" opens nothing.
+                    if open == nil, place == gap.count - 1, all[index].number == nil { open = "‘" } else if open == "‘", place == 0 { open = nil }
                 case "’":
                     if open == "‘", place == 0 { open = nil }
                 default: break

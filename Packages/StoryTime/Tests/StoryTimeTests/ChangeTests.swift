@@ -88,7 +88,7 @@ struct ChangeTests {
         #expect(result.answers == [.born(ids[0], StoryDate(1915, 2, 28), isReal: false, in: world), answers[1]])
     }
 
-    /// Moving the anchor and moving it back gives exactly what was there before, and nothing depends on itself on the way.
+    /// Moving the anchor and moving it back gives exactly what was there before.
     @Test func thereAndBackAgain() async throws {
         var dice = Dice(seed: 21), moves = 0
         for seed in 0..<120 {

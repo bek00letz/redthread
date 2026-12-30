@@ -59,7 +59,8 @@ extension TimeLanguage {
             "half": list("half"),
             "rough": list("about almost nearly around over than roughly barely"),
             "later": list("later afterwards afterward"),
-            "earlier": list("earlier previously ago"),
+            "earlier": list("earlier previously"),
+            "ago": list("ago"),
             "after": list("after"),
             "before": list("before"),
             "on": list("on hence"),
@@ -89,11 +90,12 @@ extension TimeLanguage {
             "arrived": list("arrived reached landed docked"),
             "history": list("war battle armistice revolution treaty coronation earthquake assassination plague epidemic "
                 + "invasion election king queen emperor president"),
-            "remembered": list("had remembered once ago"),
-            "reported": list("said says say told claimed insisted swore lied pretended"),
+            "remembered": list("had once ago"),
+            "reported": list("said says say told claimed insisted swore lied pretended thought believed felt guessed supposed"),
             // 1 marks a word that counts only without a capital, because "Will" is also a name.
             "condition": ["if": 0, "suppose": 0, "perhaps": 0, "planned": 0, "will": 1],
-            "dream": list("dream dreams dreamed dreamt dreaming legend tale fable myth imagined"),
+            // These go on to the end of the paragraph.
+            "dream": list("dream dreams dreamed dreamt dreaming legend tale fable myth imagined remembered recalled photograph portrait"),
 
             // A number before a street is a house. The others say where a word and a time end.
             "street": list("street road avenue lane square drive place court way row terrace"),
@@ -148,6 +150,11 @@ extension TimeLanguage {
             Rule(.earlier, "$rough? a|an $one $earlier"),
             Rule(.earlier, "$rough? $few of? $many $earlier"),
             Rule(.earlier, "$many $earlier"),
+            Rule(.ago, "$rough? $n $unit $ago"),
+            Rule(.ago, "$rough? a|an $one $ago"),
+            Rule(.ago, "$half a|an $one $ago"),
+            Rule(.ago, "$rough? $few of? $many $ago"),
+            Rule(.ago, "$many $ago"),
             Rule(.earlier, "$rough? $n $unit $before STOP"),
             Rule(.earlier, "$rough? $n $unit $back STOP"),
             Rule(.earlier, "$few? $many $before STOP"),
@@ -163,8 +170,8 @@ extension TimeLanguage {
             Rule(.same, "$that $season"),
             Rule(.same, "$that $one"),
             // Ages
-            Rule(.age, "$who had? been|was|is|am|turned just|only|already|still|now? $rough? $n $yearword $old"),
-            Rule(.age, "$who had? been|was|is|am|turned just|only|already|still|now? $rough? $n END"),
+            Rule(.age, "$who had? was|is|am|turned just|only|already|still|now? $rough? $n $yearword $old"),
+            Rule(.age, "$who had? was|is|am|turned just|only|already|still|now? $rough? $n END"),
             Rule(.age, "$whos just|only|already|still|now? $rough? $n $yearword $old"),
             Rule(.age, "$whos just|only|already|still|now? $rough? $n STOP"),
             Rule(.age, "$who was|is a|an $people of $n END"),
@@ -175,6 +182,10 @@ extension TimeLanguage {
             Rule(.age, "in $whose early|late|mid|middle? $decade"),
             Rule(.atAge, "when|once $who was|turned just|only|already|still|barely? $n $yearword $old"),
             Rule(.atAge, "when|once $who was|turned just|only|already|still|barely? $n END"),
+            // "She was nine when her father left" is about then, not about now.
+            Rule(.atAge, "$who had? been|was|turned just|only|already|still|barely? $n $yearword? $old? when"),
+            Rule(.atAge, "$who had? been|was|turned just|only|already|still|barely? $n $yearword? $old? the year|month|week|day|night|spring|summer|autumn|winter"),
+            Rule(.atAge, "$who had been $n $yearword? $old? END"),
             Rule(.atAge, "until|till|before|since|after $who was|turned $n $yearword? $old? END", .question),
             Rule(.atAge, "age of $n"),
             Rule(.atAgeOrClock, "at $n , $who"),

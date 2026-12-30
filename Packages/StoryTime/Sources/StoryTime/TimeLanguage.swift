@@ -18,7 +18,7 @@ public struct TimeLanguage: Sendable {
     public struct Rule: Sendable {
         public enum Kind: Sendable {
             case date, numericDate, bareYear, century, clock
-            case later, earlier, laterThan, earlierThan, next, same
+            case later, earlier, ago, laterThan, earlierThan, next, same
             case age, atAge, atAgeOrClock
         }
 

@@ -13,7 +13,7 @@ public enum DayPart: Int, Hashable, Sendable, CaseIterable {
     case dawn = 1, morning, noon, afternoon, evening, night, midnight
 }
 
-/// Arithmetic with days.
+/// Arithmetic with days. The conversions follow the date algorithms Howard Hinnant gave to the public domain.
 enum Days {
     static func number(_ year: Int, _ month: Int, _ day: Int) -> DayNumber {
         let shifted = month <= 2 ? year - 1 : year

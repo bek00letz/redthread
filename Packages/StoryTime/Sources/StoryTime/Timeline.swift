@@ -186,7 +186,7 @@ extension TimeReading {
             result.append(TimeExpression(
                 id: .init(block: passage.block, words: passage.quote, number: -1 - passage.range.lowerBound), section: known.section.id,
                 world: known.world, passage: passage, meaning: .event, telling: .narrated, judgement: .author, mayBeHistory: false,
-                sentence: -1, countsFromNext: false, countsFromWords: false
+                sentence: -1, countsFromNext: false, countsFromWords: false, countsFromNow: false
             ))
         }
         return result

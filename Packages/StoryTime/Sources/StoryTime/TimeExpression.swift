@@ -82,7 +82,7 @@ public enum Telling: Hashable, Sendable {
     case letter
     /// Inside quotation marks, or reported. People get dates wrong, and they lie.
     case spoken
-    /// A dream, a tale, a plan or a condition.
+    /// A dream, a tale, a memory, a plan or a condition.
     case imagined
 
     var isTold: Bool { self != .spoken && self != .imagined }
@@ -119,6 +119,8 @@ public struct TimeExpression: Hashable, Sendable, Identifiable {
     var countsFromNext: Bool
     /// "Three years after the fire": counted from something these rules can't place.
     var countsFromWords: Bool
+    /// "Three years ago": counted from where the story is, not from a date just spoken of.
+    var countsFromNow: Bool
 
     var date: StoryDate? { if case .date(let date) = meaning { date } else { nil } }
 }

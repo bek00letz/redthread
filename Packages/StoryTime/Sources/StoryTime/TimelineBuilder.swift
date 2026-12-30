@@ -47,6 +47,8 @@ struct TimelineBuilder {
     private var allowed: [Set<Int>] = []
 
     private var base: [Int?]
+    /// Counted from another paragraph. Good enough to place something, not to ask about it.
+    private var isFar: Set<Int> = []
     private var placed: [Placed]
     private var changes: Changes
     private var shifts: [WorldID: Shift] = [:]
@@ -217,7 +219,8 @@ struct TimelineBuilder {
             if index > range.lowerBound, all[index - 1].passage.block != own.passage.block { nearby = [] }
             let counts: Bool
             switch own.meaning {
-            case .date(let date): counts = date.years != nil || date.month != nil
+            // A whole century is no place to count three days from.
+            case .date(let date): counts = date.year != nil || date.years == nil && date.month != nil
             case .distance, .atAge: counts = true
             // "That year" only points back, and says less than what it points to.
             case .same, .age, .event: counts = false
@@ -227,17 +230,19 @@ struct TimelineBuilder {
                 base[index] = index + 1
             } else if own.countsFromNext || own.countsFromWords {
                 open(index, [])
-            } else if needsBase(own), let date = onlyDate(besides: index, in: range) {
-                base[index] = date
+            } else if own.ages != nil, let dates = dates(besides: index, in: range) {
+                // "Seventeen in 1911 and thirty in 1915": with two dates nobody can tell which.
+                if dates.count == 1 { base[index] = dates[0] }
             } else if case .atAge = own.meaning {
                 // Without a date in the sentence it is counted from the birth.
             } else if needsBase(own) {
-                let near = nearby.last { all[$0].telling.isTold || all[$0].telling == own.telling }
+                let near = own.countsFromNow ? nil : nearby.last { all[$0].telling.isTold || all[$0].telling == own.telling }
                 let far = own.telling == .letter ? letterHead : main
                 if let near {
                     base[index] = near
                 } else if let far, isSteady || own.telling == .letter {
                     base[index] = far
+                    isFar.insert(index)
                 } else {
                     open(index, [main, before, lastOfWorld[own.world]].compactMap { $0 })
                 }
@@ -266,12 +271,8 @@ struct TimelineBuilder {
         }
     }
 
-    /// For an age: the one date in its own sentence. "She was nine in 1911."
-    private func onlyDate(besides index: Int, in range: Range<Int>) -> Int? {
-        switch all[index].meaning {
-        case .age, .atAge: break
-        case .date, .distance, .same, .event: return nil
-        }
+    /// The dates in the same sentence, for an age: "She was nine in 1911." Nil when there are none.
+    private func dates(besides index: Int, in range: Range<Int>) -> [Int]? {
         func isBeside(_ other: Int) -> Bool {
             range.contains(other) && all[other].passage.block == all[index].passage.block && all[other].sentence == all[index].sentence
         }
@@ -281,7 +282,7 @@ struct TimelineBuilder {
         let dates = (first...last).filter {
             all[$0].date?.year != nil && all[$0].event != .born && all[$0].telling == all[index].telling && !removed.contains($0)
         }
-        return dates.count == 1 ? dates[0] : nil
+        return dates.isEmpty ? nil : dates
     }
 
     private mutating func open(_ index: Int, _ candidates: [Int]) {
@@ -447,6 +448,7 @@ struct TimelineBuilder {
         var next: Int? = index
         while let at = next {
             if all[at].date?.year != nil { return all[at].judgement.certainty >= .likely }
+            guard links[at] != nil || !isFar.contains(at) else { return false }
             if case .distance(let distance) = all[at].meaning, links[at] == nil, distance.unit == .month || distance.unit == .year { return false }
             next = base[at]
         }
@@ -513,7 +515,8 @@ struct TimelineBuilder {
             if own.event == .left {
                 leaving[who] = index
             } else if let left = leaving.removeValue(forKey: who), all[left].section == own.section,
-                      days.upperBound < placed[left].placement.days!.lowerBound {
+                      // More than a year before, it was another journey.
+                      case let gap = placed[left].placement.days!.lowerBound - days.upperBound, (1...366).contains(gap) {
                 ask(.journey, [left, index])
             }
         }

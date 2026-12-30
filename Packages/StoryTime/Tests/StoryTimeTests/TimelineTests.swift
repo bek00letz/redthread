@@ -36,6 +36,20 @@ struct TimelineTests {
         #expect(found.place(story.passage("next day")) == "?" && found.openDistances.count == 1)
     }
 
+    @Test func agoIsCountedFromNow() async throws {
+        let story = try Story("It rained in 1911. In 1850 a wall had been built. Fifty years ago it fell. In the eleventh century there was none. Three years later it snowed.")
+        let found = await timeline(story)
+        #expect(found.place(story.passage("Fifty years")) == "1861" && found.place(story.passage("Three years")) == "1864")
+    }
+
+    /// A whole novel by Jane Austen, 1813, in the public domain. It has nothing to ask about, and hardly a date.
+    @Test func aNovelWithoutDatesIsLeftInPeace() async throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Engine/Fixtures/pride-and-prejudice.txt")
+        let story = try Story(String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n# "))
+        let found = await timeline(story, ["Elizabeth", "Jane", "Lydia", "Mr. Darcy", "Mr. Bingley", "Charlotte", "Mr. Collins", "Mr. Wickham"])
+        #expect(found.moments.count > 200 && found.mismatches.isEmpty && found.anchors.isEmpty)
+    }
+
     @Test func leapYearsAndTheTurnOfTheCentury() async throws {
         let story = try Story("It rained on 28 February 1900. The next day it snowed.", "It rained on 28 February 1904. The next day it snowed.",
                               "It rained on 31 December 1899. Two days later it snowed.", "It rained on 31 January 1911. A month later it snowed.")
@@ -69,8 +83,11 @@ struct TimelineTests {
         #expect(try await passages("In 1920 Ada was eighteen. Ada was born in 1902.") == [])
         #expect(try await passages("In 1920 May was twenty-five. Ada was born in 1902.") == [])
         #expect(try await passages("In 1920 Ada was nine. In 1922 Ada was sixty.") == [], "over forty years apart is another Ada")
+        #expect(try await passages("It was 1950.\n\nAda was seventeen in 1920 and nineteen in 1922. Ada was nine when it burned. Ada was born in 1902.") == [])
         #expect(try await passages("“In 1920 Ada was twenty-five,” he said. Ada was born in 1902.") == [])
         #expect(try await passages("She dreamed that in 1920 Ada was twenty-five. \n\nAda was born in 1902.") == [])
+        #expect(try await passages("It was 1950.\n\nAda was four again. Ada was born in 1902.") == [], "1950 is a paragraph away")
+        #expect(try await passages("In 1950 Ada remembered the flood. She was four. Ada was born in 1902.") == [])
         let fits = try await passages("In 1920 Ada was twenty-five. Ada was born in 1902.") { [.fits([$0.passage("1902"), $0.passage("twenty-five")])] }
         #expect(fits == [])
     }

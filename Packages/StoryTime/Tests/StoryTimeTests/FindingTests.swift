@@ -48,8 +48,11 @@ struct FindingTests {
         ("Ada, nine, said nothing.", "age 9"),
         ("Ada turned twelve.", "age 12"),
         ("Nine-year-old Ada said nothing.", "age 9"),
+        ("Ada was three-and-twenty.", "age 23"),
         ("Ada was about sixty.", "age 54..66"),
         ("When Ada was nine, it burned.", "at age 9"),
+        ("Ada was nine when it burned.", "at age 9"),
+        ("Ada had been nine the summer it burned.", "at age 9"),
         ("At the age of nine, Ada left.", "at age 9"),
         ("Ada came in. She was a woman in her forties.", "age 40..49"),
     ])
@@ -82,7 +85,7 @@ struct FindingTests {
     }
 
     @Test(arguments: [
-        ("“It was in 1911,” he said.", Telling.spoken), ("He said that it was built in 1911.", .spoken), ("— It was in 1911.", .spoken),
+        ("“It was in 1911,” he said.", Telling.spoken), ("He said that it was built in 1911.", .spoken), ("It was the winter of '42. It opened in 1911.", .narrated), ("— It was in 1911.", .spoken),
         ("She dreamed. It was winter. In 1911 the lock was full.", .imagined), ("If it rained in 1911, he forgot.", .imagined),
         ("It had been built in 1911.", .remembered), ("It opened in 1911.", .narrated), ("> It opened in 1911.", .letter),
     ])

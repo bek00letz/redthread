@@ -51,7 +51,7 @@ struct Finder {
             let end = all[start...].firstIndex { $0.sentence != all[start].sentence } ?? all.count
             let words = all[start..<end].filter { !$0.isName && !$0.isSpoken && (!$0.isCapitalised || $0.startsSentence) }
             func says(_ name: String) -> Bool { words.contains { ready.has(name, $0.key) } }
-            // A dream or a tale goes on to the end of the paragraph.
+            // A dream, a tale or a memory goes on to the end of the paragraph.
             isDream = isDream || says("dream")
             // "Will" with a capital is somebody, or a question.
             let isCondition = words.contains { word in ready.value("condition", word.key).map { $0 == 0 || !word.isCapitalised } ?? false }
@@ -96,7 +96,7 @@ struct Finder {
                 meaning: meaning.value, who: whom ?? happened?.who, event: happened?.event, telling: tellings[match.first],
                 judgement: Judgement(meaning.isDoubtful ? .question : ready.rules[match.rule].found, []),
                 mayBeHistory: isHistory(match.first), sentence: all[match.first].sentence,
-                countsFromNext: false, countsFromWords: countsOn
+                countsFromNext: false, countsFromWords: countsOn, countsFromNow: kind == .ago
             )))
             free = match.last + 1
             taken.formUnion(match.first...match.last)
@@ -246,7 +246,7 @@ struct Finder {
             let part = match["part"].flatMap(DayPart.init), isAfternoon = hour < 12 && (part == .afternoon || part == .evening)
             return date(StoryDate(minute: ((hour + (isAfternoon ? 12 : 0)) % 24) * 60 + (match["minute"] ?? 0)))
         case .later, .laterThan: return distance(isLater: true, amount: amount)
-        case .earlier, .earlierThan: return distance(isLater: false, amount: amount)
+        case .earlier, .ago, .earlierThan: return distance(isLater: false, amount: amount)
         case .next: return match["one"] == nil ? (.distance(Distance(1, .day)), false) : distance(isLater: true, amount: 1)
         case .same:
             let date = StoryDate(season: match["season"].flatMap(Season.init), part: match["part"].flatMap(DayPart.init))
