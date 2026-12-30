@@ -36,17 +36,16 @@ enum LibraryLook {
     }
 
     /// Which entry a file already has. An entry whose own file is gone is taken over by the same project
-    /// somewhere else: that is where it went.
+    /// somewhere else: that is where it went. A drive that is away still has its file.
     static func entry(for url: URL, among entries: [UUID: LibraryEntry]) -> UUID? {
         let path = path(url)
         var gone: [(id: UUID, entry: LibraryEntry)] = []
         for (id, entry) in entries {
-            if let place = find(entry), !isInTrash(place), FileManager.default.fileExists(atPath: place.path) {
-                if Self.path(place) == path { return id }
-            } else if entry.path == path {
-                return id
-            } else if !Drive.isAway(entry.url), !entry.project.isEmpty {
-                gone.append((id, entry))
+            if entry.path == path || find(entry).map(Self.path) == path { return id }
+            if entry.project.isEmpty { continue }
+            switch look(at: entry).state {
+            case .missing(.gone), .missing(.inTrash), .missing(.replaced): gone.append((id, entry))
+            default: break
             }
         }
         return gone.max { ($0.entry.opened ?? .distantPast, $0.id.uuidString) < ($1.entry.opened ?? .distantPast, $1.id.uuidString) }?.id
@@ -73,8 +72,10 @@ enum LibraryLook {
                 }
                 state = Self.state(of: glance)
                 if glance.hasDetails { entry.details = details(of: glance, isSettled: state == .here) }
+                entry.isChangedElsewhere = !entry.noted.isEmpty && entry.noted != glance.stamp
             } else {
                 state = .here
+                entry.isChangedElsewhere = !entry.noted.isEmpty && entry.noted != entry.details?.stamp
             }
         } catch {
             return Found(entry: entry, state: Self.state(of: error, at: url))
@@ -111,8 +112,21 @@ enum LibraryLook {
     private static func details(of glance: ProjectGlance, isSettled: Bool) -> LibraryEntry.Details {
         LibraryEntry.Details(
             title: glance.project.title.string, author: glance.project.author.string, form: glance.project.form.name.string,
-            words: Words.count(in: glance.project), changed: glance.changed, stamp: isSettled ? glance.stamp : ""
+            words: Words.count(in: glance.project), changed: glance.changed, sections: names(in: glance.project), stamp: isSettled ? glance.stamp : ""
         )
+    }
+
+    /// The author's own title, or what stands in for it.
+    private static func names(in project: Project) -> [String: String] {
+        SectionNames.all(in: project).reduce(into: [:]) { names, item in
+            let title = SectionNames.line(project.sections[item.key]?.title.string ?? "")
+            names["\(item.key)"] = title.isEmpty ? item.value : title
+        }
+    }
+
+    /// Where the author was, as this Mac remembers it for a project.
+    static func place(in project: String, _ folders: WorkFolders) -> String? {
+        ProjectID(project).flatMap { WindowMemory.read(folders.place($0))?.place?.section }
     }
 
     /// The projects without a name. The journal is written before the file, so if there is one it knows best.
@@ -139,6 +153,7 @@ enum LibraryLook {
             return LibraryProject(
                 id: .unnamed(id), project: id, title: project?.title.string ?? "", author: project?.author.string ?? "",
                 form: project?.form, words: project.map(Words.count(in:)), changed: time as? Date ?? glance?.changed,
+                lastSection: project.flatMap { project in place(in: "\(id)", folders).flatMap { names(in: project)[$0] } },
                 opened: nil, url: nil, movedFrom: nil, state: state
             )
         }

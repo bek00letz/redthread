@@ -16,7 +16,8 @@ struct RememberedFileTests {
     private static func entry() -> LibraryEntry {
         LibraryEntry(
             project: "p", bookmark: Data([1]), path: "/x", movedFrom: "/y", opened: .now,
-            details: .init(title: "t", author: "a", form: "novel", words: 3, changed: .now, stamp: "s")
+            details: .init(title: "t", author: "a", form: "novel", words: 3, changed: .now, sections: ["x": "y"], stamp: "s"),
+            place: "x", noted: "s", isChangedElsewhere: true
         )
     }
 
@@ -64,8 +65,8 @@ struct RememberedFileTests {
 
         // From a newer version: unknown fields at every level are there after this version has written.
         var newer = full
-        for path in paths(full, []) + [["later"]] where path.last == "later" || (paths(full, []).contains { $0.starts(with: path) && $0.count > path.count }) {
-            newer = changing(newer, (path.last == "later" ? path : path + ["later"])[...]) { $0[$1] = ["kept": 1] }
+        for part in [""] + Value.usualParts.keys {
+            newer = changing(newer, (part.split(separator: ".").map(String.init) + ["later"])[...]) { $0[$1] = ["kept": 1] }
         }
         try JSONSerialization.data(withJSONObject: newer).write(to: url)
         try RememberedFile.write(value, to: url)

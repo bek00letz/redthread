@@ -58,6 +58,9 @@ public struct LibraryProject: Hashable, Sendable, Identifiable {
     public let words: Int?
     /// When the file was last saved, on any Mac.
     public let changed: Date?
+    /// The section the author was last in, by the name the sidebar gives it. Nil when that is not known: the project
+    /// was last worked on elsewhere, was never opened here, or the section is gone.
+    public let lastSection: String?
     /// When it was last opened on this Mac.
     public let opened: Date?
     /// Where it is, or was when it was last seen. Nil without a name.
@@ -67,6 +70,9 @@ public struct LibraryProject: Hashable, Sendable, Identifiable {
     public let state: State
     /// Another file in the list is the same project, so its place has to be shown to tell them apart.
     public internal(set) var hasTwin = false
+
+    /// What the list is sorted by, latest first. Opening a book only to look at it is not working on it.
+    public var lastWorkedOn: Date? { changed ?? opened }
 }
 
 /// Why something asked of the library did not happen. No file was touched.
@@ -89,6 +95,8 @@ struct LibraryEntry: Remembered, Hashable, Sendable {
         var title = "", author = "", form = ""
         var words = 0
         var changed = Date.distantPast
+        /// What each section is called, so that the last one can be named while the file is away.
+        var sections: [String: String] = [:]
         /// The file these details were read from. While it is the same there is no need to read again.
         var stamp = ""
     }
@@ -99,6 +107,16 @@ struct LibraryEntry: Remembered, Hashable, Sendable {
     var movedFrom: String?
     var opened: Date?
     var details: Details?
+    /// The section the author was last in, here.
+    var place: String?
+    /// The state of the file after it was last opened or saved here. Empty if it never was.
+    var noted = ""
+    /// The file was changed since, so the author was somewhere else in it last.
+    var isChangedElsewhere = false
+
+    var lastSection: String? {
+        noted.isEmpty || isChangedElsewhere ? nil : place.flatMap { details?.sections[$0] }
+    }
 
     var url: URL { URL(filePath: path, directoryHint: .isDirectory) }
 

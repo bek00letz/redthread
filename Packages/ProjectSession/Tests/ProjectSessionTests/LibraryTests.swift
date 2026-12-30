@@ -107,6 +107,73 @@ struct LibraryTests {
         await session.close()
     }
 
+    @Test("Names the section the author was last in, also while the file is away, and only when that is true")
+    func lastSection() async throws {
+        let novel = try InventedText.novel(), url = try desk.save(novel, as: "Ferry")
+        let crossing = novel.outline[.body][0].children[0].section, untitled = novel.outline[.body][1].children[1].section
+        try await library.add(url)
+        #expect(library.projects[0].lastSection == nil, "Never opened here")
+
+        var session = try desk.open(url)
+        await library.note(url, project: novel.id, opened: .now)
+        func be(in id: SectionID) async {
+            let spot = WritingPlace.Spot(block: session.project.sections[id]!.blocks[0].id, offset: 0)
+            session.memory.place = WritingPlace(section: id, caret: spot)
+            await session.flush()
+        }
+        await be(in: crossing)
+        await library.refresh()
+        #expect(library.projects[0].lastSection == "The crossing")
+        // Moving on without writing anything counts too, and a save from here keeps it.
+        await be(in: untitled)
+        try session.type("More.", in: untitled)
+        try await session.save(to: url)
+        await library.note(url, project: novel.id)
+        await library.refresh()
+        #expect(library.projects[0].lastSection == "Chapter 5")
+        await session.close()
+
+        // A copy was not worked on, so it says nothing.
+        let copy = desk.file("Copy")
+        try FileManager.default.copyItem(at: url, to: copy)
+        try await library.add(copy)
+        #expect(library.projects.map(\.lastSection).sorted { ($0 ?? "") < ($1 ?? "") } == [nil, "Chapter 5"])
+        try await library.remove(try #require(library.projects.first { $0.lastSection == nil }).id)
+
+        // Away, and after a new launch.
+        try FileManager.default.removeItem(at: url)
+        let next = Self.library(desk)
+        await next.refresh()
+        #expect(next.projects[0].state == .missing(.gone) && next.projects[0].lastSection == "Chapter 5")
+        // "Find it" leads the entry to the copy.
+        #expect(try await next.add(copy) == next.projects[0].id)
+        #expect(next.projects.count == 1 && next.projects[0].state == .here)
+
+        // Opened here, then changed on another Mac.
+        session = try desk.open(copy)
+        await next.note(copy, project: novel.id, opened: .now)
+        await next.refresh()
+        #expect(next.projects[0].lastSection == "Chapter 5")
+        await session.close()
+        var other = try ProjectPackage.open(copy)
+        other.project.title = "From elsewhere"
+        try other.save()
+        await next.refresh()
+        #expect(next.projects[0].title == "From elsewhere" && next.projects[0].lastSection == nil)
+
+        // The section is gone.
+        session = try desk.open(copy)
+        try session.change("Delete") { project, _ in
+            try project.deleteSection(untitled)
+            return nil
+        }
+        try await session.save(to: copy)
+        await next.note(copy, project: novel.id, opened: .now)
+        await next.refresh()
+        #expect(next.projects[0].state == .here && next.projects[0].lastSection == nil)
+        await session.close()
+    }
+
     @Test("Two files that are the same project are two entries with journals of their own")
     func twins() async throws {
         let one = try project("One"), url = try desk.save(one, as: "First"), copy = desk.file("First copy")
@@ -202,7 +269,13 @@ struct LibraryTests {
         await session.flush()
         await library.refresh()
         let item = try #require(library.projects.first)
-        #expect(item.state == .unnamed && item.words == 5 && item.url == nil)
+        #expect(item.state == .unnamed && item.words == 5 && item.url == nil && item.lastSection == nil)
+        session.memory.place = WritingPlace(
+            section: session.firstChapter, caret: WritingPlace.Spot(block: session.project.sections[session.firstChapter]!.blocks[0].id, offset: 0)
+        )
+        await session.flush()
+        await library.refresh()
+        #expect(library.projects.first?.lastSection == "Chapter 1")
         await #expect(throws: LibraryFailure.hasNoName) { try await library.remove(item.id) }
         await #expect(throws: LibraryFailure.isOpen) { try await library.moveToTrash(item.id, at: nil) }
 
@@ -235,12 +308,12 @@ struct LibraryTests {
     func many() async throws {
         for number in 0..<60 { try await library.add(try desk.save(try project("Project \(number)"), as: "\(number)")) }
         let library = Self.library(desk), clock = ContinuousClock()
-        let isDone = Mutex(false), desk = self.desk
+        let isDone = Mutex(false), urls = (0..<5).map { desk.file("\($0)") }
         let changing = Task.detached {
             var round = 0
             while !isDone.withLock({ $0 }) {
-                for number in 0..<5 {
-                    guard var package = try? ProjectPackage.open(desk.file("\(number)")) else { continue }
+                for url in urls {
+                    guard var package = try? ProjectPackage.open(url) else { continue }
                     package.project.author = ExactString("Round \(round)")
                     try? package.save()
                 }

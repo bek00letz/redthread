@@ -89,7 +89,7 @@ public struct ProjectDifference: Hashable, Sendable {
         if old == new { return [] }
         var changes: Set<Section.Change> = []
         if old.title != new.title { changes.insert(.renamed) }
-        if TextDifference(from: old, to: new).pieces.contains(where: \.isChange) { changes.insert(.text) }
+        if !TextDifference(from: old, to: new).isEmpty { changes.insert(.text) }
         func notes(_ section: ProjectSection) -> [ExactString] {
             [section.header.note] + section.scenes.flatMap { [$0.title, $0.note] }
         }
@@ -148,10 +148,13 @@ public struct TextDifference: Hashable, Sendable {
         /// The same paragraph with other words, or another look.
         case changed(from: Passage, to: Passage)
 
-        var isChange: Bool { if case .same = self { false } else { true } }
+        var isSame: Bool { if case .same = self { true } else { false } }
     }
 
     public let pieces: [Piece]
+
+    /// The two read the same.
+    public var isEmpty: Bool { pieces.allSatisfy(\.isSame) }
 
     /// - Parameters: nil for a section that did not exist.
     public init(from old: ProjectSection?, to new: ProjectSection?) {

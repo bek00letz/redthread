@@ -6,7 +6,7 @@ import ProjectModel
 /// and losing it loses only the list. A file comes back to it when it is opened or added.
 @MainActor
 public final class ProjectLibrary {
-    /// The last opened or changed first.
+    /// The last worked on first.
     public private(set) var projects: [LibraryProject] = []
     /// False while the list cannot be written to disk. It then lasts until the app quits.
     public private(set) var isKept = true
@@ -78,7 +78,12 @@ public final class ProjectLibrary {
             await earlier?.task.value
             // The author opened or saved it while it was being read? Then what was read is old.
             while let entry = entries[id] {
-                let found = await Background.run { LibraryLook.look(at: entry) }
+                let isLatest = isLatest(id)
+                let found = await Background.run { [folders] in
+                    var found = LibraryLook.look(at: entry)
+                    if isLatest, let place = LibraryLook.place(in: found.entry.project, folders) { found.entry.place = place }
+                    return found
+                }
                 guard entries[id] == entry else { continue }
                 entries[id] = found.entry
                 states[id] = found.state
@@ -92,16 +97,24 @@ public final class ProjectLibrary {
         if looks[id]?.number == number { looks[id] = nil }
     }
 
+    /// This Mac remembers one place for a project, however many files are that project. It is the place in the one
+    /// that was opened last.
+    private func isLatest(_ id: UUID) -> Bool {
+        guard let entry = entries[id], let opened = entry.opened else { return false }
+        return !entries.contains { $0.key != id && $0.value.project == entry.project && ($0.value.opened ?? .distantPast) > opened }
+    }
+
     // MARK: Adding
 
     /// Tells the library where an open project's file is. Needed after opening it and after every save, because a save
     /// puts a new folder at the address and what was kept to find the old one no longer fits.
     /// - Parameter opened: set when the author opened it just now.
     public func note(_ url: URL, project: ProjectID, opened: Date? = nil) async {
-        if let id = await note(url, project, opened), states[id] == nil { await look(at: id) }
+        if let id = await note(url, project, opened, isOpen: true), states[id] == nil { await look(at: id) }
     }
 
     /// Adds a file the author chose, or one the system remembers from before. It is read once and not opened.
+    /// Also what "Find it" needs: the project in a new place takes over the entry of the file that is missing.
     @discardableResult
     public func add(_ url: URL) async throws(LibraryFailure) -> LibraryProject.ID {
         // Something that is not a project never gets into the list.
@@ -116,28 +129,33 @@ public final class ProjectLibrary {
         case .notReadable: throw .notReadable
         default: break
         }
-        guard let id = await note(url, project, nil) else { throw .missing(.notAllowed) }
+        guard let id = await note(url, project, nil, isOpen: false) else { throw .missing(.notAllowed) }
         await look(at: id)
         return .file(id)
     }
 
     /// One after the other for each project, so two notes about one file never make two entries.
-    private func note(_ url: URL, _ project: ProjectID?, _ opened: Date?) async -> UUID? {
+    private func note(_ url: URL, _ project: ProjectID?, _ opened: Date?, isOpen: Bool) async -> UUID? {
         await load()
         let earlier = notes[project]
         let task = Task { () -> UUID? in
             _ = await earlier?.value
             let candidates = entries.filter { project == nil || $0.value.project.isEmpty || $0.value.project == "\(project!)" }
-            let found = await Background.run { () -> (UUID?, Data, String)? in
+            let found = await Background.run { () -> (UUID?, Data, String, String?)? in
                 guard let bookmark = LibraryLook.bookmark(url) else { return nil }
-                return (LibraryLook.entry(for: url, among: candidates), bookmark, LibraryLook.path(url))
+                return (LibraryLook.entry(for: url, among: candidates), bookmark, LibraryLook.path(url), ProjectGlance.stamp(of: url))
             }
-            guard let (known, bookmark, path) = found else { return nil }
+            guard let (known, bookmark, path, stamp) = found else { return nil }
             let id = known ?? UUID()
             var entry = entries[id] ?? LibraryEntry()
             if let project { entry.project = "\(project)" }
             entry.bookmark = bookmark
             entry.path = path
+            // One that was only added was not worked on here.
+            if isOpen, let stamp {
+                entry.noted = stamp
+                entry.isChangedElsewhere = false
+            }
             if let opened {
                 entry.opened = opened
                 entry.movedFrom = nil
@@ -203,11 +221,12 @@ public final class ProjectLibrary {
         let (file, entry) = try entry(id)
         guard let url else { throw .notInTheList }
         let result = await Background.run { [folders, trash] () -> Result<Void, LibraryFailure> in
-            guard let place = LibraryLook.find(entry) else {
-                return .failure(.missing(Drive.isAway(entry.url) ? .driveIsAway : .gone))
-            }
-            guard LibraryLook.path(place) == LibraryLook.path(url) else { return .failure(.isElsewhere(place)) }
             if case .missing(let missing) = LibraryLook.look(at: entry).state { return .failure(.missing(missing)) }
+            guard let place = LibraryLook.find(entry) else { return .failure(.missing(.gone)) }
+            let path = LibraryLook.path(place)
+            guard path == LibraryLook.path(url) else {
+                return .failure(.isElsewhere(URL(filePath: path, directoryHint: .isDirectory)))
+            }
             if JournalClaims.isOpen(place, nil, in: folders) { return .failure(.isOpen) }
             let isAllowed = place.startAccessingSecurityScopedResource()
             defer { if isAllowed { place.stopAccessingSecurityScopedResource() } }
@@ -272,13 +291,13 @@ public final class ProjectLibrary {
             return LibraryProject(
                 id: .file(id), project: ProjectID(entry.project), title: details?.title ?? "", author: details?.author ?? "",
                 form: details.map { FormID(name: ExactString($0.form)) }, words: details?.words, changed: details?.changed,
-                opened: entry.opened, url: entry.url, movedFrom: entry.movedFrom.map { URL(filePath: $0, directoryHint: .isDirectory) },
+                lastSection: entry.lastSection, opened: entry.opened, url: entry.url, movedFrom: entry.movedFrom.map { URL(filePath: $0, directoryHint: .isDirectory) },
                 state: states[id] ?? .notCheckedYet
             )
         }
         let counts = Dictionary(grouping: found.compactMap(\.project)) { $0 }.mapValues(\.count)
         for index in found.indices { found[index].hasTwin = found[index].project.map { counts[$0, default: 0] > 1 } ?? false }
-        func latest(_ item: LibraryProject) -> Date { max(item.opened ?? .distantPast, item.changed ?? .distantPast) }
+        func latest(_ item: LibraryProject) -> Date { item.lastWorkedOn ?? .distantPast }
         found.sort { (latest($0), "\($0.id)") > (latest($1), "\($1.id)") }
         if found == projects { return }
         projects = found

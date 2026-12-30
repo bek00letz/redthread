@@ -97,6 +97,12 @@ If anything fails before step 4, the old file has not been touched. On drives th
 
 Before a change that touches much of the project, a named version is saved first. If that fails, the change does not happen.
 
+**A version is saved when it can be read back from the project's own file.** Nothing less counts:
+
+- **No name yet:** the file is the one among the app's own (`Drafts`). Giving the project a name takes its versions along.
+- **The drive is away, full or locked, or the file changed elsewhere:** there is no version, so the large change is refused, with the reason. Ordinary writing goes on in the journal.
+- The journal holds no versions, so it never stands in for one.
+
 **The journal** is a separate folder on this Mac, outside the project. Its first record holds the whole project; every later one holds the full text of what changed. A record cut short by a crash is ignored, and the ones before it count. It can bring the project back even if the file is gone.
 
 After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. A file that matches an earlier state in the journal was saved from here, so it is not a conflict. If the file changed on another Mac meanwhile, the journal's side becomes a separate project with its pictures. The two are never mixed.

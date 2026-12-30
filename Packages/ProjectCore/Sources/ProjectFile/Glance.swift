@@ -35,6 +35,11 @@ public struct ProjectGlance: Sendable {
         try look(at: url, unless: known) { $0.st_flags & UInt32(SF_DATALESS) != 0 }
     }
 
+    /// The stamp the files have right now, without reading any. Nil if they are not all here.
+    public static func stamp(of url: URL) -> String? {
+        withoutDownloading { try? Survey(url) { $0.st_flags & UInt32(SF_DATALESS) != 0 }.stamp }
+    }
+
     package static func look(
         at url: URL, unless known: String?, reading: () -> Void = {}, isElsewhere: (stat) -> Bool
     ) throws -> ProjectGlance? {
@@ -136,6 +141,8 @@ private struct Survey {
         for path in paths {
             let url = root.appending(path: path)
             guard let found = try look(url), found.st_mode & S_IFMT == S_IFREG else { continue }
+            // Permission can go without the file changing, so it is asked every time.
+            guard access(url.path, R_OK) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EACCES) }
             files[path] = url
             let time = found.st_mtimespec
             marks.append("\(path) \(found.st_ino) \(found.st_size) \(time.tv_sec).\(time.tv_nsec)")

@@ -288,7 +288,9 @@ struct VersionTests {
         let renamed = size("versions", in: url)
         try session.type("Two.")
         let last = try await clock.measure { try await session.save(to: url) }
-        let list = try await clock.measure { #expect(try await session.versions().versions.count == 42) }
+        var count = 0
+        let list = try await clock.measure { count = try await session.versions().versions.count }
+        #expect(count == 42)
         print("""
         ROOM: \(words) words in 40 chapters are \(book / 1024) KB.
         ROOM: 40 versions, one chapter changed for each: \(daily / 1024) KB, \((daily - book) / 40 / 1024) KB for each after the first.
@@ -317,9 +319,12 @@ struct DifferenceTests {
         new.author = "Nobody"
         let difference = ProjectDifference(from: old, to: new)
         #expect(difference.project == [.author])
-        let changes = Dictionary(uniqueKeysWithValues: difference.sections.map { ($0.id, $0.changes) })
+        var changes = Dictionary(uniqueKeysWithValues: difference.sections.map { ($0.id, $0.changes) })
+        // Two that changed places: one of them moved, and either will do.
+        #expect(changes.values.filter { $0.contains(.moved) }.count == 1)
+        changes = changes.mapValues { $0.subtracting([.moved]) }.filter { !$0.value.isEmpty }
         #expect(changes == [
-            chapters[0]: [.text, .renamed], chapters[1]: [.removed], chapters[2]: [.moved], bells: [.notes], added: [.added],
+            chapters[0]: [.text, .renamed], chapters[1]: [.removed], bells: [.notes], added: [.added],
         ])
         let removed = try #require(difference.sections.first { $0.id == chapters[1] })
         #expect(removed.before == .init(name: "Chapter 2", title: "A letter under the chair") && removed.after == nil)
@@ -344,18 +349,18 @@ struct DifferenceTests {
         }
         for id in Set(old.outline.all + session.project.outline.all) {
             let before = old.sections[id], after = session.project.sections[id]
-            let pieces = TextDifference(from: before, to: after).pieces
+            let difference = TextDifference(from: before, to: after), pieces = difference.pieces
             #expect(text(before) == pieces.compactMap { piece in
                 switch piece { case .same(let one), .removed(let one), .changed(let one, _): words(one); case .added: nil }
             }, "seed \(seed)")
             #expect(text(after) == pieces.compactMap { piece in
                 switch piece { case .same(let one), .added(let one), .changed(_, let one): words(one); case .removed: nil }
             }, "seed \(seed)")
-            if before == after { #expect(!pieces.contains(where: \.isChange)) }
+            if before == after { #expect(difference.isEmpty) }
         }
-        var ids = IdentityMaker(InventedText.Dice(seed)), copied = old
+        var ids = IdentityMaker(InventedText.Dice(seed + 1_000)), copied = old
         let copy = try copied.duplicateSection(old.outline.all[3], ids: &ids)
-        #expect(!TextDifference(from: old.sections[old.outline.all[3]], to: copied.sections[copy]).pieces.contains(where: \.isChange))
+        #expect(TextDifference(from: old.sections[old.outline.all[3]], to: copied.sections[copy]).isEmpty)
     }
 
     @Test("Words are counted the way people count them", arguments: [
