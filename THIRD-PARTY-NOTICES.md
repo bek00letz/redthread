@@ -154,4 +154,4 @@ LibreOffice, from Ubuntu's own packages, reads the same files in those checks as
 
 ## Test texts
 
-The texts in `Engine/Fixtures` are in the public domain or invented. [Their sources](Engine/Fixtures/README.md) are listed beside them. The texts in `Packages/WordFiles` are invented.
+The texts in `Engine/Fixtures` are in the public domain or invented. [Their sources](Engine/Fixtures/README.md) are listed beside them. The texts in `Packages/WordFiles` and `Packages/StoryMemory` are invented.
