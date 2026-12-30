@@ -1,0 +1,44 @@
+name: Mac probe
+
+# Temporary: does a Namespace Mac have what our tests need? Removed before merging.
+on:
+  push:
+    branches: [ci/namespace]
+    paths: [".github/workflows/mac-probe.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  probe:
+    name: What this Mac has
+    runs-on: namespace-profile-mac
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: stage1/first-window
+          persist-credentials: false
+      - name: Look around
+        run: |
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          ls -d /Applications/Xcode*.app
+          xcode-select -p
+          sudo -n true && echo "sudo: yes" || echo "sudo: no"
+          echo "desktop session: $(stat -f %Su /dev/console), $(launchctl managername)"
+          system_profiler SPDisplaysDataType | grep -iE 'resolution|display' || true
+          ls /Applications/Xcode_27.2.app/Contents/Developer
+      - name: Open the window and use it
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+        run: |
+          xcodebuild build-for-testing -project App/App.xcodeproj -scheme App \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
+          xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
+            -only-testing:AppUITests/WindowTests/testFirstLaunchIsReadyToTypeAndEverythingIsBackAfterQuitting
