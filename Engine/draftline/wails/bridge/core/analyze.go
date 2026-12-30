@@ -249,7 +249,7 @@ func parse(ctx context.Context, sections []*sectionText, workers int) bool {
 func collect(snapshot Snapshot, book types.BookData, report types.ContinuityReport, sections []*sectionText, skipped []Skipped) *Analysis {
 	result := &Analysis{
 		ProjectID: snapshot.ProjectID, ScopeID: snapshot.ScopeID, Revision: snapshot.Revision,
-		People: []Entity{}, Places: []Entity{}, Others: []Entity{}, Facts: []Fact{},
+		People: []Entity{}, Places: []Entity{}, Others: []Entity{}, Unresolved: []Unresolved{}, Facts: []Fact{},
 		Dialogue: []Dialogue{}, Events: []Event{}, Warnings: []Warning{}, Skipped: skipped,
 	}
 	locate := func(section, start, end int) []Span {
@@ -318,6 +318,9 @@ func collectEntities(result *Analysis, book types.BookData, locate func(section,
 	for _, mention := range resolved.Mentions {
 		mentions[mention.ID] = mention
 	}
+	place := func(mention types.MentionRecord) []Span {
+		return locate(mention.Chapter, mention.CharOffset, mention.CharOffset+len(mention.Text))
+	}
 	// Two people can share a surname; upstream tells them apart by the name on
 	// the character record, not on the entity.
 	names := map[string]string{}
@@ -344,7 +347,7 @@ func collectEntities(result *Analysis, book types.BookData, locate func(section,
 		})
 		spans := []Span{}
 		for _, mention := range at {
-			spans = append(spans, locate(mention.Chapter, mention.CharOffset, mention.CharOffset+len(mention.Text))...)
+			spans = append(spans, place(mention)...)
 		}
 		if len(spans) == 0 {
 			continue
@@ -365,6 +368,22 @@ func collectEntities(result *Analysis, book types.BookData, locate func(section,
 		default:
 			result.Others = append(result.Others, entity)
 		}
+	}
+
+	groups := map[string]int{}
+	for _, id := range resolved.UnresolvedMentionIDs {
+		mention := mentions[id]
+		spans := place(mention)
+		if len(spans) == 0 {
+			continue
+		}
+		group, known := groups[mention.Text]
+		if !known {
+			group = len(result.Unresolved)
+			groups[mention.Text] = group
+			result.Unresolved = append(result.Unresolved, Unresolved{Name: mention.Text})
+		}
+		result.Unresolved[group].Mentions = append(result.Unresolved[group].Mentions, spans...)
 	}
 }
 

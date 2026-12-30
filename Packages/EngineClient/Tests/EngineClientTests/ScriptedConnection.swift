@@ -102,7 +102,7 @@ final class ScriptedConnection: EngineConnection {
                 mentions: spans)
             let analysis = Analysis(
                 projectID: snapshot.projectID, scopeID: snapshot.scopeID, revision: revision ?? snapshot.revision,
-                people: spans.isEmpty ? [] : [person], places: [], others: [], facts: [], dialogue: [], events: [],
+                people: spans.isEmpty ? [] : [person], places: [], others: [], unresolved: [], facts: [], dialogue: [], events: [],
                 eventsTruncated: false, warnings: [], skipped: [])
             guard let result = try? JSONEncoder().encode(analysis) else { return Data() }
             return Data(#"{"protocol":1,"id":"\#(request.id)","result":"#.utf8) + result + Data("}".utf8)

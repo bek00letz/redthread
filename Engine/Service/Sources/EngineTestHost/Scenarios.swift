@@ -86,13 +86,21 @@ enum Scenarios {
     private static func cancel() async throws -> RecoveryReport {
         let client = try connect()
         let novel = try text("pride-and-prejudice", project: "novel")
-        let round = try await recovery(client) {
-            let task = Task { try await client.analyze(novel) }
-            try await Task.sleep(for: .seconds(1))
-            task.cancel()
-            _ = try await task.value
+        var report = RecoveryReport(hostProcessID: getpid(), rounds: [])
+        // The first is stopped while the engine parses. After a full run the
+        // parsing is remembered, so the rest land in the steps after it, which
+        // the engine cannot leave halfway.
+        for delay in [1, 1, 2, 3, 4] {
+            let round = try await recovery(client) {
+                let task = Task { try await client.analyze(novel) }
+                try await Task.sleep(for: .seconds(delay))
+                task.cancel()
+                _ = try await task.value
+            }
+            report.rounds.append(round)
+            if report.rounds.count == 1 { _ = try await client.analyze(novel) }
         }
-        return RecoveryReport(hostProcessID: getpid(), rounds: [round])
+        return report
     }
 
     private static func reach(address: String, host: String, file: String) async throws -> ReachReport {

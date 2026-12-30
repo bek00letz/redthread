@@ -129,19 +129,26 @@ type Span struct {
 // Analysis is the result of "analyze". IDs link findings inside one result and
 // mean nothing in the next one.
 type Analysis struct {
-	ProjectID string     `json:"projectID"`
-	ScopeID   string     `json:"scopeID"`
-	Revision  int64      `json:"revision"`
-	People    []Entity   `json:"people"`
-	Places    []Entity   `json:"places"`
-	Others    []Entity   `json:"others"`
-	Facts     []Fact     `json:"facts"`
-	Dialogue  []Dialogue `json:"dialogue"`
-	Events    []Event    `json:"events"`
+	ProjectID string   `json:"projectID"`
+	ScopeID   string   `json:"scopeID"`
+	Revision  int64    `json:"revision"`
+	People    []Entity `json:"people"`
+	Places    []Entity `json:"places"`
+	Others    []Entity `json:"others"`
+
+	// Unresolved holds names that fit more than one person, such as a surname
+	// a family shares. The engine will not guess, and the author can say.
+	Unresolved []Unresolved `json:"unresolved"`
+
+	Facts    []Fact     `json:"facts"`
+	Dialogue []Dialogue `json:"dialogue"`
+	Events   []Event    `json:"events"`
+
 	// EventsTruncated says upstream stopped at its limit of 50,000 events.
-	EventsTruncated bool      `json:"eventsTruncated"`
-	Warnings        []Warning `json:"warnings"`
-	Skipped         []Skipped `json:"skipped"`
+	EventsTruncated bool `json:"eventsTruncated"`
+
+	Warnings []Warning `json:"warnings"`
+	Skipped  []Skipped `json:"skipped"`
 }
 
 // Entity is a person, a place, or something the engine could not place.
@@ -154,6 +161,12 @@ type Entity struct {
 	Status     string   `json:"status"` // accepted, review
 	Confidence float64  `json:"confidence"`
 	Mentions   []Span   `json:"mentions"`
+}
+
+// Unresolved is a name whose owner the engine could not settle.
+type Unresolved struct {
+	Name     string `json:"name"`
+	Mentions []Span `json:"mentions"`
 }
 
 // Fact is one statement the text supports, with the rule that found it.

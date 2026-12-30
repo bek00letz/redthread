@@ -134,6 +134,9 @@ func checkSpans(t testing.TB, snapshot Snapshot, result *Analysis) {
 			check("entity", entity.Mentions)
 		}
 	}
+	for _, name := range result.Unresolved {
+		check("unresolved name", name.Mentions)
+	}
 	for _, fact := range result.Facts {
 		check("fact "+fact.Kind, fact.Spans)
 	}

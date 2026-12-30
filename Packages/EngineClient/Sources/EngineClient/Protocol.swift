@@ -149,6 +149,8 @@ public struct Analysis: Codable, Sendable, Equatable {
     public var people: [Entity]
     public var places: [Entity]
     public var others: [Entity]
+    /// Names that fit more than one person, such as a surname a family shares.
+    public var unresolved: [Unresolved]
     public var facts: [Fact]
     public var dialogue: [Dialogue]
     public var events: [Event]
@@ -164,6 +166,11 @@ public struct Analysis: Codable, Sendable, Equatable {
         public var titles: [String]
         public var status: String
         public var confidence: Double
+        public var mentions: [Span]
+    }
+
+    public struct Unresolved: Codable, Sendable, Equatable {
+        public var name: String
         public var mentions: [Span]
     }
 

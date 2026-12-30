@@ -14,6 +14,7 @@ extension Analysis {
         result.people = people.compactMap { $0.keepingMentions(in: text) }
         result.places = places.compactMap { $0.keepingMentions(in: text) }
         result.others = others.compactMap { $0.keepingMentions(in: text) }
+        result.unresolved = unresolved.compactMap { $0.keepingMentions(in: text) }
         result.facts = facts.filter { text.matches($0.spans) }
         result.dialogue = dialogue.filter { text.matches($0.spans) }
         result.events = events.filter { text.matches($0.spans) }
@@ -24,12 +25,20 @@ extension Analysis {
     /// How many places the findings point at.
     public var spanCount: Int {
         let entities = (people + places + others).reduce(0) { $0 + $1.mentions.count }
+        let names = unresolved.reduce(0) { $0 + $1.mentions.count }
         let findings = facts.map(\.spans) + dialogue.map(\.spans) + events.map(\.spans) + warnings.map(\.spans)
-        return entities + findings.reduce(0) { $0 + $1.count }
+        return entities + names + findings.reduce(0) { $0 + $1.count }
     }
 }
 
-extension Analysis.Entity {
+private protocol Mentioned {
+    var mentions: [Span] { get set }
+}
+
+extension Analysis.Entity: Mentioned {}
+extension Analysis.Unresolved: Mentioned {}
+
+extension Mentioned {
     fileprivate func keepingMentions(in text: BlockText) -> Self? {
         var result = self
         result.mentions = mentions.filter { text.matches($0) }

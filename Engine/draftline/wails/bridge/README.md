@@ -35,6 +35,8 @@ The payload is a **snapshot** (project, scope, revision, language, and sections 
 - **Kinds** read as prose: `paragraph`, `quote`, `letter`, `verseLine`, `footnote`, `action`, `dialogue`. Headings, cues and similar elements are not read: they say outright what they are, so the app reads those itself.
 - **Language:** English only. Other text is not guessed at.
 
+A name that fits several people, such as a surname a family shares, is returned under `unresolved` and not assigned to anyone.
+
 Everything left out is listed in `skipped` with a reason.
 
 Every finding points at the text with spans: section ID, block ID, start and length in **UTF-16 units**, and the exact quote. When the block no longer holds that quote there, the finding is out of date.
@@ -45,7 +47,7 @@ IDs of findings link one result together and mean nothing in the next. Anything 
 
 - **One analysis at a time.** Others wait their turn.
 - **Cancelling** works between steps, not inside one.
-- **A crash ends the process.** The engine works in threads this code cannot guard, so the library must run in a process of its own.
+- **A crash ends the process.** The engine works in threads this code cannot guard, so the library must run in a process of its own. macOS starts the first replacement at once, but makes a service that keeps crashing wait 10 seconds.
 - **Memory:** the only text kept between requests is in upstream's cache of parsed paragraphs, which has a fixed limit.
 
 `-tags faultinjection` adds operations that crash, hang and try to leave the sandbox, for the tests. The shipping build has none of them, which is also tested.

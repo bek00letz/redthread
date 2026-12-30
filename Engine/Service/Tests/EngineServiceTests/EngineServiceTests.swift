@@ -63,10 +63,14 @@ struct EngineServiceTests {
 
     @Test func aCancelledNovelMakesWayForTheNextRequest() throws {
         let report: RecoveryReport = try TestHost.run("cancel")
-        let round = try #require(report.rounds.first)
-        #expect(round.failure == "cancelled")
-        #expect(round.peopleAfter > 0)
-        recordRecovery("A novel, cancelled after 1 second", report)
+        #expect(report.rounds.count == 5)
+        for round in report.rounds {
+            #expect(round.failure == "cancelled")
+            #expect(round.peopleAfter > 0)
+            // Stopped by asking, not by ending the process.
+            #expect(round.processIDAfter == round.processIDBefore)
+        }
+        recordRecovery("A novel, cancelled while parsing, then four times after it", report)
     }
 
     @Test func theServiceCannotReachTheNetworkOrFiles() throws {

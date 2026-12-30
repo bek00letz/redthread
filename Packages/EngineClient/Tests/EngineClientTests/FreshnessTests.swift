@@ -16,7 +16,7 @@ struct FreshnessTests {
                     id: "e", kind: "person", name: "Ruth", aliases: [], titles: [], status: "accepted", confidence: 1,
                     mentions: [first, second])
             ],
-            places: [], others: [],
+            places: [], others: [], unresolved: [],
             facts: [.init(id: "f", kind: "presence.enter", subjects: ["Ruth"], confidence: 1, spans: [first])],
             dialogue: [], events: [], eventsTruncated: false,
             warnings: [
@@ -41,6 +41,13 @@ struct FreshnessTests {
 
     @Test func aPersonWithNoMentionsLeftIsDropped() {
         #expect(analysis().current(in: snapshot("Someone came in.", "Then she left.")).people.isEmpty)
+    }
+
+    @Test func aNameNobodyOwnsYetFollowsTheSameRule() {
+        var one = analysis()
+        one.unresolved = [.init(name: "Webb", mentions: [span("b0", 0, "Webb"), span("b1", 5, "Webb")])]
+        let result = one.current(in: snapshot("Webb came in.", "Then someone left."))
+        #expect(result.unresolved == [.init(name: "Webb", mentions: [span("b0", 0, "Webb")])])
     }
 
     @Test func aDeletedBlockTakesItsFindingsWithIt() {

@@ -148,6 +148,16 @@ func TestDecisionsAreHonoured(t *testing.T) {
 	}
 }
 
+func TestANameThatFitsTwoPeopleIsNotDropped(t *testing.T) {
+	texts := append(scene("Ruth Webb"), scene("Marcus Webb")...)
+	texts = append(texts, "Nobody could find Webb that evening.")
+	result := analyzed(t, paragraphs(texts...), Decisions{})
+	want := []Unresolved{{Name: "Webb", Mentions: []Span{{SectionID: "section", BlockID: "b6", Start16: 18, Length16: 4, Quote: "Webb"}}}}
+	if !reflect.DeepEqual(result.Unresolved, want) {
+		t.Errorf("got %+v", result.Unresolved)
+	}
+}
+
 func TestDialogueNamesItsSpeaker(t *testing.T) {
 	result := analyzed(t, paragraphs(scene("Ruth")...), Decisions{Accepted: []string{"Ruth"}})
 	if len(result.Dialogue) != 2 || result.Dialogue[0].Speaker != "Ruth" || result.Dialogue[0].Spans[0].Quote != "“The boat is late,”" {

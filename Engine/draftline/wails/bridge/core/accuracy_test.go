@@ -61,24 +61,28 @@ func marked(t *testing.T, name string) markedPassage {
 // uses of a name; names are distinct people or places.
 type score struct {
 	Marked     int `json:"marked"`     // uses of a name in the passage
-	Found      int `json:"found"`      // of those, filed as the right kind
-	Misfiled   int `json:"misfiled"`   // of those, filed as another kind
-	Missed     int `json:"missed"`     // of those, not found at all
+	Found      int `json:"found"`      // filed as the right kind
+	Confused   int `json:"confused"`   // of those found, filed under someone else
+	Unresolved int `json:"unresolved"` // fits several people, and reported so
+	Misfiled   int `json:"misfiled"`   // filed as another kind
+	Missed     int `json:"missed"`     // not found at all
 	Wrong      int `json:"wrong"`      // findings of this kind that are not
 	Names      int `json:"names"`      // distinct people or places
 	NamesFound int `json:"namesFound"` // of those, found at least once
 	Split      int `json:"split"`      // one person or place filed as several
 	Mixed      int `json:"mixed"`      // one entry holding several of them
 	WrongNames int `json:"wrongNames"` // entries with nothing right in them
-	Sure       int `json:"sure"`       // right uses in entries it is sure of
-	SureButNot int `json:"sureButNot"` // wrong uses in entries it is sure of
+	Sure       int `json:"sure"`       // uses under the right name it is sure of
+	SureButNot int `json:"sureButNot"` // all other uses it is sure of
 }
 
 func touches(entry mark, span Span) bool {
 	return entry.block == span.BlockID && span.Start16 < entry.start+entry.length && entry.start < span.Start16+span.Length16
 }
 
-func compare(marks []mark, right []Entity, others []Entity, inside func(Span) bool) score {
+// compare counts an entry as belonging to whoever most of its uses are about,
+// so other people's uses in it are "confused".
+func compare(marks []mark, right, others []Entity, unresolved []Unresolved, inside func(Span) bool) score {
 	result := score{Marked: len(marks)}
 	names, found := map[string]bool{}, map[string]map[string]bool{}
 	hit := make([]bool, len(marks))
@@ -86,7 +90,7 @@ func compare(marks []mark, right []Entity, others []Entity, inside func(Span) bo
 		names[entry.id] = true
 	}
 	for _, entity := range right {
-		here, ids := 0, map[string]bool{}
+		here, ids := 0, map[string]int{}
 		for _, span := range entity.Mentions {
 			if !inside(span) {
 				continue
@@ -95,19 +99,23 @@ func compare(marks []mark, right []Entity, others []Entity, inside func(Span) bo
 			correct := false
 			for index, entry := range marks {
 				if touches(entry, span) {
-					correct, hit[index], ids[entry.id] = true, true, true
+					correct, hit[index] = true, true
+					ids[entry.id]++
 				}
 			}
 			if !correct {
 				result.Wrong++
 			}
-			if entity.Status == "accepted" {
-				if correct {
-					result.Sure++
-				} else {
-					result.SureButNot++
-				}
-			}
+		}
+		owned := 0
+		for _, count := range ids {
+			owned = max(owned, count)
+			result.Confused += count
+		}
+		result.Confused -= owned
+		if entity.Status == "accepted" {
+			result.Sure += owned
+			result.SureButNot += here - owned
 		}
 		if here == 0 {
 			continue
@@ -131,12 +139,15 @@ func compare(marks []mark, right []Entity, others []Entity, inside func(Span) bo
 			result.Found++
 			continue
 		}
-		elsewhere := slices.ContainsFunc(others, func(entity Entity) bool {
-			return slices.ContainsFunc(entity.Mentions, func(span Span) bool { return touches(entry, span) })
-		})
-		if elsewhere {
+		at := func(spans []Span) bool {
+			return slices.ContainsFunc(spans, func(span Span) bool { return touches(entry, span) })
+		}
+		switch {
+		case slices.ContainsFunc(unresolved, func(name Unresolved) bool { return at(name.Mentions) }):
+			result.Unresolved++
+		case slices.ContainsFunc(others, func(entity Entity) bool { return at(entity.Mentions) }):
 			result.Misfiled++
-		} else {
+		default:
 			result.Missed++
 		}
 	}
@@ -167,9 +178,9 @@ func measure(name string, passage markedPassage, result *Analysis, inside func(S
 	}
 	return passageScore{
 		Passage:       name,
-		People:        compare(passage.people, result.People, slices.Concat(result.Places, result.Others), inside),
-		Places:        compare(passage.places, result.Places, slices.Concat(result.People, result.Others), inside),
-		PlacesInFacts: compare(passage.places, settings, nil, inside),
+		People:        compare(passage.people, result.People, slices.Concat(result.Places, result.Others), result.Unresolved, inside),
+		Places:        compare(passage.places, result.Places, slices.Concat(result.People, result.Others), result.Unresolved, inside),
+		PlacesInFacts: compare(passage.places, settings, nil, nil, inside),
 	}
 }
 
@@ -222,15 +233,15 @@ func TestAccuracy(t *testing.T) {
 
 func table(scores []passageScore) string {
 	var out strings.Builder
-	out.WriteString("| Passage | Kind | Uses marked | Found | Filed as something else | Missed | Wrong | Names found | Split | Mixed | Wrong names | Sure and right | Sure and wrong |\n")
-	out.WriteString("|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n")
+	out.WriteString("| Passage | Kind | Uses marked | Found | Of those, under the wrong name | Unsettled | Filed as something else | Missed | Wrong | Names found | Split | Mixed | Wrong names | Sure and right | Sure and wrong |\n")
+	out.WriteString("|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n")
 	for _, entry := range scores {
 		for _, row := range []struct {
 			kind string
 			score
 		}{{"People", entry.People}, {"Places", entry.Places}, {"Places, from facts", entry.PlacesInFacts}} {
-			fmt.Fprintf(&out, "| %s | %s | %d | %d | %d | %d | %d | %d of %d | %d | %d | %d | %d | %d |\n", entry.Passage, row.kind,
-				row.Marked, row.Found, row.Misfiled, row.Missed, row.Wrong, row.NamesFound, row.Names, row.Split, row.Mixed, row.WrongNames, row.Sure, row.SureButNot)
+			fmt.Fprintf(&out, "| %s | %s | %d | %d | %d | %d | %d | %d | %d | %d of %d | %d | %d | %d | %d | %d |\n", entry.Passage, row.kind,
+				row.Marked, row.Found, row.Confused, row.Unresolved, row.Misfiled, row.Missed, row.Wrong, row.NamesFound, row.Names, row.Split, row.Mixed, row.WrongNames, row.Sure, row.SureButNot)
 		}
 	}
 	return out.String()
@@ -248,6 +259,11 @@ func logEntities(t *testing.T, passage string, result *Analysis, inside func(Spa
 			if len(quotes) > 0 {
 				t.Logf("%s: %s, %s, %q: %v", passage, entity.Kind, entity.Status, entity.Name, quotes)
 			}
+		}
+	}
+	for _, name := range result.Unresolved {
+		if count := len(slices.DeleteFunc(slices.Clone(name.Mentions), func(span Span) bool { return !inside(span) })); count > 0 {
+			t.Logf("%s: unresolved, %q: %d", passage, name.Name, count)
 		}
 	}
 }
