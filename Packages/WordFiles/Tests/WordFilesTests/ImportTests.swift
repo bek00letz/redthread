@@ -143,6 +143,20 @@ struct ImportTests {
         #expect(package.missingPictures().isEmpty)
     }
 
+    @Test("a caption stays with its picture when a new page begins right after it")
+    func captionBeforePageBreak() throws {
+        var file = HandMadeFile(
+            "<w:p>\(drawing("p1"))</w:p><w:p><w:pPr><w:pStyle w:val=\"Caption\"/></w:pPr>" + r("The gull.")
+                + "<w:r><w:br w:type=\"page\"/></w:r></w:p>" + p("Next", style: "Heading1") + p("Text.")
+        )
+        file.links = [("p1", "image", "media/image1.png", false)]
+        file.files = ["word/media/image1.png": TestPicture.make(1)]
+        let result = try file.imported()
+        #expect(result.report.count(.captions) == 1)
+        #expect(!result.project.sceneTexts.joined().contains("The gull."))
+        #expect(result.project.allWords.contains("The gull."))
+    }
+
     @Test("marks are the author's, not the style's")
     func marks() throws {
         let result = try HandMadeFile(

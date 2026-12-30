@@ -61,3 +61,14 @@ Text comes back exactly, byte by byte. So do titles, parts, chapters, scenes, ki
 - Picture types Word cannot show (WebP, HEIC) become PNG. Photos lose their hidden details.
 
 If a file goes through another program in between, its bookmarks and styles may be gone. Then chapters and scenes are found as in any other file.
+
+## How this is checked
+
+- **Our own reader:** 2,000 random projects go out and come back in every run. The list above is also code, in `RoundTripTests`: anything else that differs is a failure. The seed is printed.
+- **Nothing lost in silence:** 2,400 tangled files in which every word is different. Each word must turn up in the project or in the report.
+- **Other readers:** 61 exported files are opened by Microsoft's validator for the format, by LibreOffice and by the reader in macOS. The last two must find every paragraph in order.
+- **Hostile files:** cut off, locked, changed at random, over-compressed, nested without end, or pointing at the network or outside the archive.
+
+**Not checked yet:** no exported file was opened in Word itself, and no file made by Word, Pages or Google Docs was read. Try both with real ones before the first release.
+
+macOS leaves the address of a link out of the Word files it writes, for example from TextEdit. There is nothing to bring in then, and nothing in the file to report it by.

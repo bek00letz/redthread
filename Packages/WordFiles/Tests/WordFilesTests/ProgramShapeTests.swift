@@ -7,7 +7,8 @@ import Testing
 /// The same small book, shaped the way four programs write it.
 ///
 /// These were put together by hand after how those programs structure their files. They were NOT made by the
-/// programs themselves. The two files further down were: one by macOS, one by LibreOffice.
+/// programs themselves. Two tests use files that were: the one from macOS below, and the one LibreOffice saved,
+/// in `OutsideTests`.
 @Suite("Files shaped like those of other programs")
 struct ProgramShapeTests {
     private func check(_ result: WordImport, scenes: [[String]] = [["It was a korv, and it leaked.", "See the catalogue."], ["Night fell."], ["Three."]]) {

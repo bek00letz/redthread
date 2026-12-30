@@ -179,7 +179,7 @@ final class BodyReader {
                 var before = paragraph
                 before.block = piece
                 describe(&before, format: format, own: own, isRule: false)
-                flow.paragraphs.append(before)
+                append(before, to: flow)
                 paragraph.marks = []
             }
             paragraph.startsPage = true
@@ -218,6 +218,11 @@ final class BodyReader {
         if !isInContents { endContents() }
 
         describe(&paragraph, format: format, own: own, isRule: line.isRule)
+        append(paragraph, to: flow)
+    }
+
+    /// Puts a finished paragraph where it belongs: a caption with its picture, everything else in the text.
+    private func append(_ paragraph: DraftParagraph, to flow: Flow) {
         if case .caption = paragraph.role, var last = flow.paragraphs.last {
             let number = paragraph.marks.lazy.compactMap { mark -> Int? in
                 if case .caption(let number) = mark { number } else { nil }

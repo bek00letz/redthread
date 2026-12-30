@@ -85,12 +85,24 @@ struct OutsideTests {
             try file.data.write(to: folder.appending(path: sample.name + ".docx"))
             try JSONEncoder().encode(Expected(sample.project)).write(to: folder.appending(path: sample.name + ".json"))
         }
-        let story = try Self.smallBook()
-        try story.write(to: folder.appending(path: "small-book.docx"))
+        try Self.smallBook().data.write(to: folder.appending(path: "small-book.docx"))
+    }
+
+    /// `Fixtures/saved-by-libreoffice.docx` is the small book below after LibreOffice opened it and saved it again.
+    @Test("a book that LibreOffice opened and saved again comes back whole")
+    func savedByLibreOffice() throws {
+        let file = try #require(Bundle.module.url(forResource: "Fixtures/saved-by-libreoffice", withExtension: "docx"))
+        let manuscript = try WordManuscript.read(from: file)
+        var ids = IdentityMaker.repeatable(1)
+        let result = try manuscript.makeProject(manuscript.structure(), ids: &ids)
+        let before = Kept(try Self.smallBook().project, nil), after = Kept(result.project, nil)
+        #expect(before == after, "\(before.firstDifference(from: after))")
+        #expect(result.project.title == "The Salt Ferry" && result.project.author == "A. Writer")
+        #expect(result.report.lines(.leftOut).isEmpty, "\(result.report.lines(.leftOut).map(\.sentence))")
     }
 
     /// A small invented book holding one of everything a reader would see.
-    static func smallBook() throws -> Data {
+    static func smallBook() throws -> (project: Project, data: Data) {
         var ids = IdentityMaker.repeatable(42)
         var project = Project(id: ids.make(), title: "The Salt Ferry", author: "A. Writer")
         let picture = TestPicture.plain(1)
@@ -112,6 +124,6 @@ struct OutsideTests {
                 ProjectScene(id: ids.make(), blocks: [first, quote, verse]), ProjectScene(id: ids.make(), blocks: [text(second), gull]),
             ]))
         }
-        return try WordExport.make(from: project, options: .init(page: .a4)) { _ in picture }.data
+        return (project, try WordExport.make(from: project, options: .init(page: .a4)) { _ in picture }.data)
     }
 }
