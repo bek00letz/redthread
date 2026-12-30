@@ -10,7 +10,7 @@ Run on 31 December 2026 on a Mac with an M1 Pro, macOS 27.2.1, using Apple's on-
 - **Places:** usable. About seven in ten were found.
 - **Scenes:** a first draft. In short ideas most were found, but about one card in three is not a scene, or is a piece of one.
 - **Order:** the model could not do it. It mostly guessed. Plain code that looks for words such as "before that" and "ends with" did better, so the order no longer comes from the model.
-- **A long ramble** of about 1,070 words gave 25 "scenes" for 12, split in odd places, and missed 5 of the 12. Its chapters were every third scene and meant nothing.
+- **A long ramble** of about 1,070 words gave 25 "scenes" for 12, split in odd places, and missed 5 of the 12. Its chapters were every third scene and meant nothing. In the last version it found 9 of the 12, among 27, and no chapters.
 - **No word is made up.** Every word shown is a stretch of what the author said. The model can still be wrong *about* those words.
 
 ## Scores
@@ -22,6 +22,8 @@ Found, wrong and missed, against the marks. Four ideas were kept aside until the
 | Four kept aside | 9, 1, 3 | 2, 0, 2 | 8, 3, 4 | 2 of 4 pairs |
 | Twelve short ones used while building | 21, 5, 5 | 16, 0, 5 | 24, 12, 4 | 19 of 19 pairs |
 | The long ramble | 8, 4, 1 | 6, 1, 3 | 7, 18, 5 | 19 of 21 pairs |
+
+These are the scores from before one last change. The model often copied the author's words correctly but gave the wrong piece number, so now the words decide. With that, scenes in the short ideas went from 24, 12, 4 to 25, 11, 3, and in the long one from 7, 18, 5 to 9, 18, 3. The ideas kept aside, no longer unseen by then, did not change. The tests hold this last version.
 
 The eighteenth is in Romanian, which Apple's model does not support. The app says so and keeps the text.
 

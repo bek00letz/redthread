@@ -1,5 +1,5 @@
 import Foundation
-import IdeaReader
+@testable import IdeaReader
 import PracticeIdeas
 import Testing
 
@@ -158,7 +158,7 @@ struct IdeaTests {
             guard case .people(let pieces) = question else { return answer }
             if pieces.count > 20 { throw IdeaProblem.tooLong }
             if pieces.contains(where: { $0.contains("forbidden") }) { throw IdeaProblem.refused }
-            answer.people = [.init("Oren", [1])]
+            answer.things = [.init("Oren", [1])]
             return answer
         }).read(text)
         #expect(text.split(separator: " ").count > 1900)

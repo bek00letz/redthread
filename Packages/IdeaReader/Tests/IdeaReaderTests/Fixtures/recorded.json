@@ -1,0 +1,6136 @@
+{
+  "entries" : [
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Lighthouse keeper"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "A lighthouse keeper finds out that the ship she has been signalling every night sank forty years ago."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "lighthouse"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "A lighthouse keeper finds out that the ship she has been signalling every night sank forty years ago."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "A lighthouse keeper finds out that the ship she has been signalling every night sank forty years ago"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "A lighthouse keeper finds out that the ship she has been signalling every night sank forty years ago."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "The neighbours"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "A lighthouse keeper finds out that the ship she has been signalling every night sank forty years ago."
+          ],
+          "listed" : [
+            "Lighthouse keeper"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "No idea what happened to the ship"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "A lighthouse keeper finds out that the ship she has been signalling every night sank forty years ago."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            "words" : "Oren"
+          },
+          {
+            "pieces" : [
+              3,
+              4
+            ],
+            "words" : "Pia"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "So there's this guy Oren who fixes church organs,",
+            "right, and he gets a call from his brother.",
+            "No, wait, his sister.",
+            "His sister Pia. She says their dad's old workshop is being sold",
+            "and he has to come and clear it out.",
+            "He drives up to Halvik,",
+            "it's this tiny harbour town,",
+            "everything smells of tar.",
+            "And when he opens the workshop there's a half-built organ in there that nobody ever knew",
+            "about. I think the dad was deaf by then?",
+            "Yeah, the dad was going deaf.",
+            "So who was it for.",
+            "Anyway in the end Oren finishes it and plays it with the doors open",
+            "and the whole harbour can hear it."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              6,
+              7,
+              8
+            ],
+            "words" : "Halvik"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "So there's this guy Oren who fixes church organs,",
+            "right, and he gets a call from his brother.",
+            "No, wait, his sister.",
+            "His sister Pia. She says their dad's old workshop is being sold",
+            "and he has to come and clear it out.",
+            "He drives up to Halvik,",
+            "it's this tiny harbour town,",
+            "everything smells of tar.",
+            "And when he opens the workshop there's a half-built organ in there that nobody ever knew",
+            "about. I think the dad was deaf by then?",
+            "Yeah, the dad was going deaf.",
+            "So who was it for.",
+            "Anyway in the end Oren finishes it and plays it with the doors open",
+            "and the whole harbour can hear it."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "His sister Pia says their dad's old workshop is being sold"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "He drives up to Halvik"
+          },
+          {
+            "pieces" : [
+              9
+            ],
+            "words" : "And when he opens the workshop there's a half-built organ in there that nobody ever knew about"
+          },
+          {
+            "pieces" : [
+              14
+            ],
+            "words" : "He finishes it and plays it with the doors open and the whole harbour can hear it"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "So there's this guy Oren who fixes church organs,",
+            "right, and he gets a call from his brother.",
+            "No, wait, his sister.",
+            "His sister Pia. She says their dad's old workshop is being sold",
+            "and he has to come and clear it out.",
+            "He drives up to Halvik,",
+            "it's this tiny harbour town,",
+            "everything smells of tar.",
+            "And when he opens the workshop there's a half-built organ in there that nobody ever knew",
+            "about. I think the dad was deaf by then?",
+            "Yeah, the dad was going deaf.",
+            "So who was it for.",
+            "Anyway in the end Oren finishes it and plays it with the doors open",
+            "and the whole harbour can hear it."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              10,
+              11
+            ],
+            "words" : "His dad"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "So there's this guy Oren who fixes church organs,",
+            "right, and he gets a call from his brother.",
+            "No, wait, his sister.",
+            "His sister Pia. She says their dad's old workshop is being sold",
+            "and he has to come and clear it out.",
+            "He drives up to Halvik,",
+            "it's this tiny harbour town,",
+            "everything smells of tar.",
+            "And when he opens the workshop there's a half-built organ in there that nobody ever knew",
+            "about. I think the dad was deaf by then?",
+            "Yeah, the dad was going deaf.",
+            "So who was it for.",
+            "Anyway in the end Oren finishes it and plays it with the doors open",
+            "and the whole harbour can hear it."
+          ],
+          "listed" : [
+            "Oren",
+            "Pia"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              12
+            ],
+            "words" : "Who was it for."
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "So there's this guy Oren who fixes church organs,",
+            "right, and he gets a call from his brother.",
+            "No, wait, his sister.",
+            "His sister Pia. She says their dad's old workshop is being sold",
+            "and he has to come and clear it out.",
+            "He drives up to Halvik,",
+            "it's this tiny harbour town,",
+            "everything smells of tar.",
+            "And when he opens the workshop there's a half-built organ in there that nobody ever knew",
+            "about. I think the dad was deaf by then?",
+            "Yeah, the dad was going deaf.",
+            "So who was it for.",
+            "Anyway in the end Oren finishes it and plays it with the doors open",
+            "and the whole harbour can hear it."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3
+            ],
+            "words" : "Pia"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Jory"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Oren"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Oh and Pia is the one who's buying the workshop,",
+            "that's the twist,",
+            "she's been behind it the whole time.",
+            "And there's a kid,",
+            "Jory, who hangs around the harbour and helps Oren carry the pipes."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4,
+              5
+            ],
+            "words" : "harbour"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Oh and Pia is the one who's buying the workshop,",
+            "that's the twist,",
+            "she's been behind it the whole time.",
+            "And there's a kid,",
+            "Jory, who hangs around the harbour and helps Oren carry the pipes."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "a kid hangs around the harbour"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "she's been behind it the whole time"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Oh and Pia is the one who's buying the workshop,",
+            "that's the twist,",
+            "she's been behind it the whole time.",
+            "And there's a kid,",
+            "Jory, who hangs around the harbour and helps Oren carry the pipes."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "words" : "The neighbours"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Oh and Pia is the one who's buying the workshop,",
+            "that's the twist,",
+            "she's been behind it the whole time.",
+            "And there's a kid,",
+            "Jory, who hangs around the harbour and helps Oren carry the pipes."
+          ],
+          "listed" : [
+            "Pia",
+            "Jory",
+            "Oren"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "No idea what he wants yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Oh and Pia is the one who's buying the workshop,",
+            "that's the twist,",
+            "she's been behind it the whole time.",
+            "And there's a kid,",
+            "Jory, who hangs around the harbour and helps Oren carry the pipes."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              6,
+              7,
+              8,
+              9
+            ],
+            "words" : "Delphine"
+          },
+          {
+            "pieces" : [
+              6,
+              8
+            ],
+            "words" : "Madame Roux"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "It ends with Delphine burning the recipe book on the beach,",
+            "I know that much.",
+            "The middle is the competition,",
+            "she wins it with a soup that isn't hers.",
+            "Oh, and before that,",
+            "way before, she's nineteen and washing dishes in Madame Roux's kitchen",
+            "and she copies the recipes out at night.",
+            "And right after the competition Madame Roux turns up at the restaurant and orders the soup",
+            "and says nothing."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "beach"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "kitchen"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "It ends with Delphine burning the recipe book on the beach,",
+            "I know that much.",
+            "The middle is the competition,",
+            "she wins it with a soup that isn't hers.",
+            "Oh, and before that,",
+            "way before, she's nineteen and washing dishes in Madame Roux's kitchen",
+            "and she copies the recipes out at night.",
+            "And right after the competition Madame Roux turns up at the restaurant and orders the soup",
+            "and says nothing."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "It ends with Delphine burning the recipe book on the beach"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "she wins it with a soup that isn't hers"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "she's nineteen and washing dishes in Madame Roux's kitchen"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "and she copies the recipes out at night"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "and she copies the recipes out at night"
+          },
+          {
+            "pieces" : [
+              8
+            ],
+            "words" : "and right after the competition Madame Roux turns up at the restaurant and orders the soup and says nothing"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "It ends with Delphine burning the recipe book on the beach,",
+            "I know that much.",
+            "The middle is the competition,",
+            "she wins it with a soup that isn't hers.",
+            "Oh, and before that,",
+            "way before, she's nineteen and washing dishes in Madame Roux's kitchen",
+            "and she copies the recipes out at night.",
+            "And right after the competition Madame Roux turns up at the restaurant and orders the soup",
+            "and says nothing."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              6,
+              8
+            ],
+            "words" : "Her neighbour"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "It ends with Delphine burning the recipe book on the beach,",
+            "I know that much.",
+            "The middle is the competition,",
+            "she wins it with a soup that isn't hers.",
+            "Oh, and before that,",
+            "way before, she's nineteen and washing dishes in Madame Roux's kitchen",
+            "and she copies the recipes out at night.",
+            "And right after the competition Madame Roux turns up at the restaurant and orders the soup",
+            "and says nothing."
+          ],
+          "listed" : [
+            "Delphine",
+            "Madame Roux"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              11
+            ],
+            "words" : "No idea what she's going to do with the book yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "It ends with Delphine burning the recipe book on the beach,",
+            "I know that much.",
+            "The middle is the competition,",
+            "she wins it with a soup that isn't hers.",
+            "Oh, and before that,",
+            "way before, she's nineteen and washing dishes in Madame Roux's kitchen",
+            "and she copies the recipes out at night.",
+            "And right after the competition Madame Roux turns up at the restaurant and orders the soup",
+            "and says nothing."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              4,
+              5,
+              6
+            ],
+            "words" : "Anna"
+          },
+          {
+            "pieces" : [
+              1,
+              3,
+              7
+            ],
+            "words" : "Anna"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "There are two Annas.",
+            "Anna Berg runs the ferry and the other Anna,",
+            "the little one,",
+            "is her neighbour's daughter who's eight and never speaks.",
+            "One morning little Anna is just sitting on the ferry before it opens.",
+            "Anna Berg takes her across and back all day and doesn't ask.",
+            "Then the neighbour comes running down to the dock screaming because she thought the girl had drowned."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5,
+              6
+            ],
+            "words" : "ferry"
+          },
+          {
+            "pieces" : [
+              1,
+              4,
+              7
+            ],
+            "words" : "town"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "dock"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "There are two Annas.",
+            "Anna Berg runs the ferry and the other Anna,",
+            "the little one,",
+            "is her neighbour's daughter who's eight and never speaks.",
+            "One morning little Anna is just sitting on the ferry before it opens.",
+            "Anna Berg takes her across and back all day and doesn't ask.",
+            "Then the neighbour comes running down to the dock screaming because she thought the girl had drowned."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "little Anna is just sitting on the ferry"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "Anna Berg takes her across"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "Then the neighbour comes running"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "There are two Annas.",
+            "Anna Berg runs the ferry and the other Anna,",
+            "the little one,",
+            "is her neighbour's daughter who's eight and never speaks.",
+            "One morning little Anna is just sitting on the ferry before it opens.",
+            "Anna Berg takes her across and back all day and doesn't ask.",
+            "Then the neighbour comes running down to the dock screaming because she thought the girl had drowned."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              6,
+              7
+            ],
+            "words" : "The neighbour"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "There are two Annas.",
+            "Anna Berg runs the ferry and the other Anna,",
+            "the little one,",
+            "is her neighbour's daughter who's eight and never speaks.",
+            "One morning little Anna is just sitting on the ferry before it opens.",
+            "Anna Berg takes her across and back all day and doesn't ask.",
+            "Then the neighbour comes running down to the dock screaming because she thought the girl had drowned."
+          ],
+          "listed" : [
+            "Anna",
+            "Anna"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "No idea who the little one is"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "There are two Annas.",
+            "Anna Berg runs the ferry and the other Anna,",
+            "the little one,",
+            "is her neighbour's daughter who's eight and never speaks.",
+            "One morning little Anna is just sitting on the ferry before it opens.",
+            "Anna Berg takes her across and back all day and doesn't ask.",
+            "Then the neighbour comes running down to the dock screaming because she thought the girl had drowned."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "words" : "Old woman"
+          },
+          {
+            "pieces" : [
+              3,
+              5
+            ],
+            "words" : "Man"
+          },
+          {
+            "pieces" : [
+              6,
+              7
+            ],
+            "words" : "Boy"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "I keep seeing this old woman who rents out umbrellas at a train station.",
+            "She never tells anyone her name.",
+            "A man in a good coat rents one on a dry day and she knows,",
+            "she just knows,",
+            "he isn't going to bring it back.",
+            "A week later it's returned by a boy she has never seen before,",
+            "and there's a letter rolled up inside it."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              3,
+              6
+            ],
+            "words" : "train station"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "I keep seeing this old woman who rents out umbrellas at a train station.",
+            "She never tells anyone her name.",
+            "A man in a good coat rents one on a dry day and she knows,",
+            "she just knows,",
+            "he isn't going to bring it back.",
+            "A week later it's returned by a boy she has never seen before,",
+            "and there's a letter rolled up inside it."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3,
+              4
+            ],
+            "words" : "A man in a good coat rents one on a dry day and she knows,"
+          },
+          {
+            "pieces" : [
+              6,
+              7
+            ],
+            "words" : "A week later it's returned by a boy she has never seen before,"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "I keep seeing this old woman who rents out umbrellas at a train station.",
+            "She never tells anyone her name.",
+            "A man in a good coat rents one on a dry day and she knows,",
+            "she just knows,",
+            "he isn't going to bring it back.",
+            "A week later it's returned by a boy she has never seen before,",
+            "and there's a letter rolled up inside it."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              6,
+              7
+            ],
+            "words" : "Stranger"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "I keep seeing this old woman who rents out umbrellas at a train station.",
+            "She never tells anyone her name.",
+            "A man in a good coat rents one on a dry day and she knows,",
+            "she just knows,",
+            "he isn't going to bring it back.",
+            "A week later it's returned by a boy she has never seen before,",
+            "and there's a letter rolled up inside it."
+          ],
+          "listed" : [
+            "Old woman",
+            "Man",
+            "Boy"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "No idea who the man is"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "I keep seeing this old woman who rents out umbrellas at a train station.",
+            "She never tells anyone her name.",
+            "A man in a good coat rents one on a dry day and she knows,",
+            "she just knows,",
+            "he isn't going to bring it back.",
+            "A week later it's returned by a boy she has never seen before,",
+            "and there's a letter rolled up inside it."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3,
+              4,
+              5
+            ],
+            "words" : "Sunday kid"
+          },
+          {
+            "pieces" : [
+              1,
+              2,
+              6
+            ],
+            "words" : "Story"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "I don't really have a story yet.",
+            "It's more a feeling.",
+            "Like Sunday evening when you were a kid and the light goes orange",
+            "and you know there's school tomorrow.",
+            "Kind of sad but warm.",
+            "I want the whole thing to feel like that."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+
+            ],
+            "words" : "towns"
+          },
+          {
+            "pieces" : [
+
+            ],
+            "words" : "streets"
+          },
+          {
+            "pieces" : [
+
+            ],
+            "words" : "buildings"
+          },
+          {
+            "pieces" : [
+
+            ],
+            "words" : "rooms"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "landscapes"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "I don't really have a story yet.",
+            "It's more a feeling.",
+            "Like Sunday evening when you were a kid and the light goes orange",
+            "and you know there's school tomorrow.",
+            "Kind of sad but warm.",
+            "I want the whole thing to feel like that."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "I don't really have a story yet.",
+            "It's more a feeling.",
+            "Like Sunday evening when you were a kid and the light goes orange",
+            "and you know there's school tomorrow.",
+            "Kind of sad but warm.",
+            "I want the whole thing to feel like that."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "I don't really have a story yet.",
+            "It's more a feeling.",
+            "Like Sunday evening when you were a kid and the light goes orange",
+            "and you know there's school tomorrow.",
+            "Kind of sad but warm.",
+            "I want the whole thing to feel like that."
+          ],
+          "listed" : [
+            "Sunday kid",
+            "Story"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "I don't really have a story yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "I don't really have a story yet.",
+            "It's more a feeling.",
+            "Like Sunday evening when you were a kid and the light goes orange",
+            "and you know there's school tomorrow.",
+            "Kind of sad but warm.",
+            "I want the whole thing to feel like that."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "words" : "Hotel"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Basement"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "It's a hotel built into an old dam.",
+            "The water side has no windows,",
+            "the valley side is all glass.",
+            "The lifts are slow and they hum.",
+            "In the basement there's a ballroom that's always a bit damp,",
+            "and at the very top the bar,",
+            "where you can feel the turbines in your drink."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3
+            ],
+            "words" : "dam"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "basement"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "ballroom"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "bar"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "It's a hotel built into an old dam.",
+            "The water side has no windows,",
+            "the valley side is all glass.",
+            "The lifts are slow and they hum.",
+            "In the basement there's a ballroom that's always a bit damp,",
+            "and at the very top the bar,",
+            "where you can feel the turbines in your drink."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "the lifts are slow and they hum"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "In the basement there's a ballroom that's always a bit damp"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "and at the very top the bar,"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "It's a hotel built into an old dam.",
+            "The water side has no windows,",
+            "the valley side is all glass.",
+            "The lifts are slow and they hum.",
+            "In the basement there's a ballroom that's always a bit damp,",
+            "and at the very top the bar,",
+            "where you can feel the turbines in your drink."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "words" : "The owner"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "It's a hotel built into an old dam.",
+            "The water side has no windows,",
+            "the valley side is all glass.",
+            "The lifts are slow and they hum.",
+            "In the basement there's a ballroom that's always a bit damp,",
+            "and at the very top the bar,",
+            "where you can feel the turbines in your drink."
+          ],
+          "listed" : [
+            "Hotel",
+            "Basement"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "It's a hotel built into an old dam.",
+            "The water side has no windows,",
+            "the valley side is all glass.",
+            "The lifts are slow and they hum.",
+            "In the basement there's a ballroom that's always a bit damp,",
+            "and at the very top the bar,",
+            "where you can feel the turbines in your drink."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5,
+              6
+            ],
+            "words" : "Constance"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "Mr. Abara"
+          },
+          {
+            "pieces" : [
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "words" : "Student"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "A play, one set,",
+            "three people.",
+            "It's the waiting room of a vet,",
+            "middle of the night.",
+            "There's Constance,",
+            "who is the receptionist and has given her notice,",
+            "there's Mr. Abara with a parrot in a box,",
+            "and a student who won't say what's in her bag.",
+            "Act one they just wait.",
+            "The power goes out and the parrot starts repeating things,",
+            "private things, in Constance's voice.",
+            "Second act, the student opens the bag.",
+            "I don't know what's in it yet."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "waiting room"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "A play, one set,",
+            "three people.",
+            "It's the waiting room of a vet,",
+            "middle of the night.",
+            "There's Constance,",
+            "who is the receptionist and has given her notice,",
+            "there's Mr. Abara with a parrot in a box,",
+            "and a student who won't say what's in her bag.",
+            "Act one they just wait.",
+            "The power goes out and the parrot starts repeating things,",
+            "private things, in Constance's voice.",
+            "Second act, the student opens the bag.",
+            "I don't know what's in it yet."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              9
+            ],
+            "words" : "Act one they just wait."
+          },
+          {
+            "pieces" : [
+              10,
+              11
+            ],
+            "words" : "The power goes out and the parrot"
+          },
+          {
+            "pieces" : [
+              12
+            ],
+            "words" : "Second act, the student opens the bag."
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "A play, one set,",
+            "three people.",
+            "It's the waiting room of a vet,",
+            "middle of the night.",
+            "There's Constance,",
+            "who is the receptionist and has given her notice,",
+            "there's Mr. Abara with a parrot in a box,",
+            "and a student who won't say what's in her bag.",
+            "Act one they just wait.",
+            "The power goes out and the parrot starts repeating things,",
+            "private things, in Constance's voice.",
+            "Second act, the student opens the bag.",
+            "I don't know what's in it yet."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              8,
+              12
+            ],
+            "words" : "Her student"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "A play, one set,",
+            "three people.",
+            "It's the waiting room of a vet,",
+            "middle of the night.",
+            "There's Constance,",
+            "who is the receptionist and has given her notice,",
+            "there's Mr. Abara with a parrot in a box,",
+            "and a student who won't say what's in her bag.",
+            "Act one they just wait.",
+            "The power goes out and the parrot starts repeating things,",
+            "private things, in Constance's voice.",
+            "Second act, the student opens the bag.",
+            "I don't know what's in it yet."
+          ],
+          "listed" : [
+            "Constance",
+            "Mr. Abara",
+            "Student"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              13
+            ],
+            "words" : "I don't know what's in it yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "A play, one set,",
+            "three people.",
+            "It's the waiting room of a vet,",
+            "middle of the night.",
+            "There's Constance,",
+            "who is the receptionist and has given her notice,",
+            "there's Mr. Abara with a parrot in a box,",
+            "and a student who won't say what's in her bag.",
+            "Act one they just wait.",
+            "The power goes out and the parrot starts repeating things,",
+            "private things, in Constance's voice.",
+            "Second act, the student opens the bag.",
+            "I don't know what's in it yet."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "words" : "Lidia"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "This one's real,",
+            "it's about the summer I worked at my aunt Lidia's bakery in Corvo",
+            "when I was fifteen.",
+            "She got up at three every morning and sang.",
+            "I burned an entire batch of rolls on my first day",
+            "and she ate one in front of the customers and said it was how her mother made them.",
+            "What I didn't know then was that she'd already sold the place.",
+            "She told me on the last night,",
+            "sitting on flour sacks."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2,
+              3,
+              7,
+              9
+            ],
+            "words" : "Corvo"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "This one's real,",
+            "it's about the summer I worked at my aunt Lidia's bakery in Corvo",
+            "when I was fifteen.",
+            "She got up at three every morning and sang.",
+            "I burned an entire batch of rolls on my first day",
+            "and she ate one in front of the customers and said it was how her mother made them.",
+            "What I didn't know then was that she'd already sold the place.",
+            "She told me on the last night,",
+            "sitting on flour sacks."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              8,
+              9
+            ],
+            "words" : "She told me on the last night"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "I burned an entire batch of rolls"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "This one's real,",
+            "it's about the summer I worked at my aunt Lidia's bakery in Corvo",
+            "when I was fifteen.",
+            "She got up at three every morning and sang.",
+            "I burned an entire batch of rolls on my first day",
+            "and she ate one in front of the customers and said it was how her mother made them.",
+            "What I didn't know then was that she'd already sold the place.",
+            "She told me on the last night,",
+            "sitting on flour sacks."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              6,
+              7
+            ],
+            "words" : "Her mother"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "This one's real,",
+            "it's about the summer I worked at my aunt Lidia's bakery in Corvo",
+            "when I was fifteen.",
+            "She got up at three every morning and sang.",
+            "I burned an entire batch of rolls on my first day",
+            "and she ate one in front of the customers and said it was how her mother made them.",
+            "What I didn't know then was that she'd already sold the place.",
+            "She told me on the last night,",
+            "sitting on flour sacks."
+          ],
+          "listed" : [
+            "Lidia"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "What I didn't know then was that she'd already sold the place"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "This one's real,",
+            "it's about the summer I worked at my aunt Lidia's bakery in Corvo",
+            "when I was fifteen.",
+            "She got up at three every morning and sang.",
+            "I burned an entire batch of rolls on my first day",
+            "and she ate one in front of the customers and said it was how her mother made them.",
+            "What I didn't know then was that she'd already sold the place.",
+            "She told me on the last night,",
+            "sitting on flour sacks."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "words" : "Teodora Winn"
+          },
+          {
+            "pieces" : [
+              5,
+              6,
+              7
+            ],
+            "words" : "His daughter"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "ok so theres a jugde,",
+            "Teodora Winn, and she gets a leter evry year on the same day from a man she sentanced.",
+            "he allways thanks her.",
+            "then one year the leter doesnt come and she goes looking for him.",
+            "she finds his dauhgter insted,",
+            "runing a laundrette in Pell Street.",
+            "the dauhgter says he never lernt to write"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "Pell Street"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "ok so theres a jugde,",
+            "Teodora Winn, and she gets a leter evry year on the same day from a man she sentanced.",
+            "he allways thanks her.",
+            "then one year the leter doesnt come and she goes looking for him.",
+            "she finds his dauhgter insted,",
+            "runing a laundrette in Pell Street.",
+            "the dauhgter says he never lernt to write"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "a letter doesn't come"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "she goes looking for him"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "she finds his daughter"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "the daughter says he never wrote"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "ok so theres a jugde,",
+            "Teodora Winn, and she gets a leter evry year on the same day from a man she sentanced.",
+            "he allways thanks her.",
+            "then one year the leter doesnt come and she goes looking for him.",
+            "she finds his dauhgter insted,",
+            "runing a laundrette in Pell Street.",
+            "the dauhgter says he never lernt to write"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "words" : "The judge"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "ok so theres a jugde,",
+            "Teodora Winn, and she gets a leter evry year on the same day from a man she sentanced.",
+            "he allways thanks her.",
+            "then one year the leter doesnt come and she goes looking for him.",
+            "she finds his dauhgter insted,",
+            "runing a laundrette in Pell Street.",
+            "the dauhgter says he never lernt to write"
+          ],
+          "listed" : [
+            "Teodora Winn",
+            "His daughter"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "No idea who he is"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "ok so theres a jugde,",
+            "Teodora Winn, and she gets a leter evry year on the same day from a man she sentanced.",
+            "he allways thanks her.",
+            "then one year the leter doesnt come and she goes looking for him.",
+            "she finds his dauhgter insted,",
+            "runing a laundrette in Pell Street.",
+            "the dauhgter says he never lernt to write"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "words" : "Casimir"
+          },
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "words" : "Lute"
+          },
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "words" : "They"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "okay so its about two brothers casimir and lute and they build kites like huge ones",
+            "and there is this contest on the salt flats every spring and casimir always wins",
+            "and one year lute cuts his brothers line right in the middle of it",
+            "and the kite just goes",
+            "and they chase it for two days across the flats in a van and they dont talk",
+            "and then they find it on the roof of a school in some village",
+            "and the kids have painted it"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2,
+              3,
+              5
+            ],
+            "words" : "salt flats"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "village"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "okay so its about two brothers casimir and lute and they build kites like huge ones",
+            "and there is this contest on the salt flats every spring and casimir always wins",
+            "and one year lute cuts his brothers line right in the middle of it",
+            "and the kite just goes",
+            "and they chase it for two days across the flats in a van and they dont talk",
+            "and then they find it on the roof of a school in some village",
+            "and the kids have painted it"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "two brothers build huge kites"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "one year lute cuts the line"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "the kite just goes"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "they chase it for two days"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "they find it on a school roof"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "the kids have painted it"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "okay so its about two brothers casimir and lute and they build kites like huge ones",
+            "and there is this contest on the salt flats every spring and casimir always wins",
+            "and one year lute cuts his brothers line right in the middle of it",
+            "and the kite just goes",
+            "and they chase it for two days across the flats in a van and they dont talk",
+            "and then they find it on the roof of a school in some village",
+            "and the kids have painted it"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "words" : "Her parents"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "okay so its about two brothers casimir and lute and they build kites like huge ones",
+            "and there is this contest on the salt flats every spring and casimir always wins",
+            "and one year lute cuts his brothers line right in the middle of it",
+            "and the kite just goes",
+            "and they chase it for two days across the flats in a van and they dont talk",
+            "and then they find it on the roof of a school in some village",
+            "and the kids have painted it"
+          ],
+          "listed" : [
+            "Casimir",
+            "Lute",
+            "They"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "and the kids have painted it"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "okay so its about two brothers casimir and lute and they build kites like huge ones",
+            "and there is this contest on the salt flats every spring and casimir always wins",
+            "and one year lute cuts his brothers line right in the middle of it",
+            "and the kite just goes",
+            "and they chase it for two days across the flats in a van and they dont talk",
+            "and then they find it on the roof of a school in some village",
+            "and the kids have painted it"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            "words" : "Solène"
+          },
+          {
+            "pieces" : [
+              9
+            ],
+            "words" : "Mathis"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "C'est l'histoire d'une horlogère,",
+            "Solène, qui répare les montres des morts.",
+            "Un jour un homme lui apporte une montre qui tourne à l'envers.",
+            "Elle la garde une nuit dans son atelier,",
+            "rue des Tanneurs,",
+            "et le matin elle a rajeuni d'un an.",
+            "Avant tout ça,",
+            "il faut dire qu'elle avait perdu son fils,",
+            "Mathis, à la rivière.",
+            "À la fin elle doit choisir si elle rend la montre ou pas."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "atelier"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "rue des Tanneurs"
+          },
+          {
+            "pieces" : [
+              9
+            ],
+            "words" : "rivière"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "C'est l'histoire d'une horlogère,",
+            "Solène, qui répare les montres des morts.",
+            "Un jour un homme lui apporte une montre qui tourne à l'envers.",
+            "Elle la garde une nuit dans son atelier,",
+            "rue des Tanneurs,",
+            "et le matin elle a rajeuni d'un an.",
+            "Avant tout ça,",
+            "il faut dire qu'elle avait perdu son fils,",
+            "Mathis, à la rivière.",
+            "À la fin elle doit choisir si elle rend la montre ou pas."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Un jour un homme lui apporte une montre qui tourne à l'envers"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Elle la garde une nuit dans son atelier"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "et le matin elle a rajeuni d'un an"
+          },
+          {
+            "pieces" : [
+              10
+            ],
+            "words" : "À la fin elle doit choisir si elle rend la montre ou pas"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "C'est l'histoire d'une horlogère,",
+            "Solène, qui répare les montres des morts.",
+            "Un jour un homme lui apporte une montre qui tourne à l'envers.",
+            "Elle la garde une nuit dans son atelier,",
+            "rue des Tanneurs,",
+            "et le matin elle a rajeuni d'un an.",
+            "Avant tout ça,",
+            "il faut dire qu'elle avait perdu son fils,",
+            "Mathis, à la rivière.",
+            "À la fin elle doit choisir si elle rend la montre ou pas."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              8
+            ],
+            "words" : "Her husband"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "C'est l'histoire d'une horlogère,",
+            "Solène, qui répare les montres des morts.",
+            "Un jour un homme lui apporte une montre qui tourne à l'envers.",
+            "Elle la garde une nuit dans son atelier,",
+            "rue des Tanneurs,",
+            "et le matin elle a rajeuni d'un an.",
+            "Avant tout ça,",
+            "il faut dire qu'elle avait perdu son fils,",
+            "Mathis, à la rivière.",
+            "À la fin elle doit choisir si elle rend la montre ou pas."
+          ],
+          "listed" : [
+            "Solène",
+            "Mathis"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              10
+            ],
+            "words" : "À la fin elle doit choisir si elle rend la montre ou pas."
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "C'est l'histoire d'une horlogère,",
+            "Solène, qui répare les montres des morts.",
+            "Un jour un homme lui apporte une montre qui tourne à l'envers.",
+            "Elle la garde une nuit dans son atelier,",
+            "rue des Tanneurs,",
+            "et le matin elle a rajeuni d'un an.",
+            "Avant tout ça,",
+            "il faut dire qu'elle avait perdu son fils,",
+            "Mathis, à la rivière.",
+            "À la fin elle doit choisir si elle rend la montre ou pas."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "Bastian Orr"
+          },
+          {
+            "pieces" : [
+              10
+            ],
+            "words" : "Wilhelmina"
+          },
+          {
+            "pieces" : [
+              12,
+              32
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              13
+            ],
+            "words" : "Fitch"
+          },
+          {
+            "pieces" : [
+              26
+            ],
+            "words" : "Josepha"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Right, so, this is the big one,",
+            "I've had it in my head for years and I've never said it out loud,",
+            "so bear with me.",
+            "It's about a family who run a travelling cinema.",
+            "Not now, in the fifties,",
+            "they've got a truck and a projector and a white sheet and they go round the villages.",
+            "The father is called Bastian Orr and he's charming and hopeless with money.",
+            "The mother, Wilhelmina,",
+            "everybody calls her Mina,",
+            "she's the one who actually runs the projector.",
+            "And there are two children,",
+            "Rosalind who's sixteen,",
+            "and Fitch who's nine and collects the ticket stubs.",
+            "The first thing that happens,",
+            "the opening, is a night in a village called Upper Tarn.",
+            "It's raining and they put the sheet up inside a barn instead.",
+            "Halfway through the film the picture burns,",
+            "you know how old film burns,",
+            "that brown hole spreading out,",
+            "and everybody laughs because they think it's part of it.",
+            "But Mina sees something in the frame just before it burns.",
+            "She sees her own sister.",
+            "Who's supposed to have died before the war.",
+            "Well, not died,",
+            "disappeared. Nobody says died.",
+            "So that's Josepha,",
+            "the sister.",
+            "I want her to be a kind of absence all the way through.",
+            "Then the next morning Mina cuts the burned piece out and keeps it in her sewing tin,",
+            "and she doesn't tell Bastian.",
+            "She tells Rosalind,",
+            "though. No, actually,",
+            "she doesn't tell anyone,",
+            "Rosalind finds it.",
+            "Rosalind finds the piece of film in the sewing tin when she's looking for a button.",
+            "That's better.",
+            "What's the truck like.",
+            "The truck is green and it's called the Duchess and it breaks down constantly."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              15
+            ],
+            "words" : "Upper Tarn"
+          },
+          {
+            "pieces" : [
+              16
+            ],
+            "words" : "barn"
+          },
+          {
+            "pieces" : [
+              29
+            ],
+            "words" : "sewing tin"
+          },
+          {
+            "pieces" : [
+              37
+            ],
+            "words" : "truck"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Right, so, this is the big one,",
+            "I've had it in my head for years and I've never said it out loud,",
+            "so bear with me.",
+            "It's about a family who run a travelling cinema.",
+            "Not now, in the fifties,",
+            "they've got a truck and a projector and a white sheet and they go round the villages.",
+            "The father is called Bastian Orr and he's charming and hopeless with money.",
+            "The mother, Wilhelmina,",
+            "everybody calls her Mina,",
+            "she's the one who actually runs the projector.",
+            "And there are two children,",
+            "Rosalind who's sixteen,",
+            "and Fitch who's nine and collects the ticket stubs.",
+            "The first thing that happens,",
+            "the opening, is a night in a village called Upper Tarn.",
+            "It's raining and they put the sheet up inside a barn instead.",
+            "Halfway through the film the picture burns,",
+            "you know how old film burns,",
+            "that brown hole spreading out,",
+            "and everybody laughs because they think it's part of it.",
+            "But Mina sees something in the frame just before it burns.",
+            "She sees her own sister.",
+            "Who's supposed to have died before the war.",
+            "Well, not died,",
+            "disappeared. Nobody says died.",
+            "So that's Josepha,",
+            "the sister.",
+            "I want her to be a kind of absence all the way through.",
+            "Then the next morning Mina cuts the burned piece out and keeps it in her sewing tin,",
+            "and she doesn't tell Bastian.",
+            "She tells Rosalind,",
+            "though. No, actually,",
+            "she doesn't tell anyone,",
+            "Rosalind finds it.",
+            "Rosalind finds the piece of film in the sewing tin when she's looking for a button.",
+            "That's better.",
+            "What's the truck like.",
+            "The truck is green and it's called the Duchess and it breaks down constantly."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              15
+            ],
+            "words" : "a night in a village called Upper Tarn"
+          },
+          {
+            "pieces" : [
+              20
+            ],
+            "words" : "the picture burns"
+          },
+          {
+            "pieces" : [
+              22
+            ],
+            "words" : "Mina sees her own sister"
+          },
+          {
+            "pieces" : [
+              29
+            ],
+            "words" : "Mina cuts the burned piece out"
+          },
+          {
+            "pieces" : [
+              35
+            ],
+            "words" : "Rosalind finds the piece of film"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Right, so, this is the big one,",
+            "I've had it in my head for years and I've never said it out loud,",
+            "so bear with me.",
+            "It's about a family who run a travelling cinema.",
+            "Not now, in the fifties,",
+            "they've got a truck and a projector and a white sheet and they go round the villages.",
+            "The father is called Bastian Orr and he's charming and hopeless with money.",
+            "The mother, Wilhelmina,",
+            "everybody calls her Mina,",
+            "she's the one who actually runs the projector.",
+            "And there are two children,",
+            "Rosalind who's sixteen,",
+            "and Fitch who's nine and collects the ticket stubs.",
+            "The first thing that happens,",
+            "the opening, is a night in a village called Upper Tarn.",
+            "It's raining and they put the sheet up inside a barn instead.",
+            "Halfway through the film the picture burns,",
+            "you know how old film burns,",
+            "that brown hole spreading out,",
+            "and everybody laughs because they think it's part of it.",
+            "But Mina sees something in the frame just before it burns.",
+            "She sees her own sister.",
+            "Who's supposed to have died before the war.",
+            "Well, not died,",
+            "disappeared. Nobody says died.",
+            "So that's Josepha,",
+            "the sister.",
+            "I want her to be a kind of absence all the way through.",
+            "Then the next morning Mina cuts the burned piece out and keeps it in her sewing tin,",
+            "and she doesn't tell Bastian.",
+            "She tells Rosalind,",
+            "though. No, actually,",
+            "she doesn't tell anyone,",
+            "Rosalind finds it.",
+            "Rosalind finds the piece of film in the sewing tin when she's looking for a button.",
+            "That's better.",
+            "What's the truck like.",
+            "The truck is green and it's called the Duchess and it breaks down constantly."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              7,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38
+            ],
+            "words" : "The father"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Right, so, this is the big one,",
+            "I've had it in my head for years and I've never said it out loud,",
+            "so bear with me.",
+            "It's about a family who run a travelling cinema.",
+            "Not now, in the fifties,",
+            "they've got a truck and a projector and a white sheet and they go round the villages.",
+            "The father is called Bastian Orr and he's charming and hopeless with money.",
+            "The mother, Wilhelmina,",
+            "everybody calls her Mina,",
+            "she's the one who actually runs the projector.",
+            "And there are two children,",
+            "Rosalind who's sixteen,",
+            "and Fitch who's nine and collects the ticket stubs.",
+            "The first thing that happens,",
+            "the opening, is a night in a village called Upper Tarn.",
+            "It's raining and they put the sheet up inside a barn instead.",
+            "Halfway through the film the picture burns,",
+            "you know how old film burns,",
+            "that brown hole spreading out,",
+            "and everybody laughs because they think it's part of it.",
+            "But Mina sees something in the frame just before it burns.",
+            "She sees her own sister.",
+            "Who's supposed to have died before the war.",
+            "Well, not died,",
+            "disappeared. Nobody says died.",
+            "So that's Josepha,",
+            "the sister.",
+            "I want her to be a kind of absence all the way through.",
+            "Then the next morning Mina cuts the burned piece out and keeps it in her sewing tin,",
+            "and she doesn't tell Bastian.",
+            "She tells Rosalind,",
+            "though. No, actually,",
+            "she doesn't tell anyone,",
+            "Rosalind finds it.",
+            "Rosalind finds the piece of film in the sewing tin when she's looking for a button.",
+            "That's better.",
+            "What's the truck like.",
+            "The truck is green and it's called the Duchess and it breaks down constantly."
+          ],
+          "listed" : [
+            "Bastian Orr",
+            "Wilhelmina",
+            "Rosalind",
+            "Fitch",
+            "Josepha"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "I've had it in my head for years and I've never said it out loud."
+          },
+          {
+            "pieces" : [
+              28
+            ],
+            "words" : "I want her to be a kind of absence all the way through."
+          },
+          {
+            "pieces" : [
+              32
+            ],
+            "words" : "She tells Rosalind, though. No, actually,"
+          },
+          {
+            "pieces" : [
+              33
+            ],
+            "words" : "she doesn't tell anyone,"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Right, so, this is the big one,",
+            "I've had it in my head for years and I've never said it out loud,",
+            "so bear with me.",
+            "It's about a family who run a travelling cinema.",
+            "Not now, in the fifties,",
+            "they've got a truck and a projector and a white sheet and they go round the villages.",
+            "The father is called Bastian Orr and he's charming and hopeless with money.",
+            "The mother, Wilhelmina,",
+            "everybody calls her Mina,",
+            "she's the one who actually runs the projector.",
+            "And there are two children,",
+            "Rosalind who's sixteen,",
+            "and Fitch who's nine and collects the ticket stubs.",
+            "The first thing that happens,",
+            "the opening, is a night in a village called Upper Tarn.",
+            "It's raining and they put the sheet up inside a barn instead.",
+            "Halfway through the film the picture burns,",
+            "you know how old film burns,",
+            "that brown hole spreading out,",
+            "and everybody laughs because they think it's part of it.",
+            "But Mina sees something in the frame just before it burns.",
+            "She sees her own sister.",
+            "Who's supposed to have died before the war.",
+            "Well, not died,",
+            "disappeared. Nobody says died.",
+            "So that's Josepha,",
+            "the sister.",
+            "I want her to be a kind of absence all the way through.",
+            "Then the next morning Mina cuts the burned piece out and keeps it in her sewing tin,",
+            "and she doesn't tell Bastian.",
+            "She tells Rosalind,",
+            "though. No, actually,",
+            "she doesn't tell anyone,",
+            "Rosalind finds it.",
+            "Rosalind finds the piece of film in the sewing tin when she's looking for a button.",
+            "That's better.",
+            "What's the truck like.",
+            "The truck is green and it's called the Duchess and it breaks down constantly."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ],
+            "words" : "Mr. Lovage"
+          },
+          {
+            "pieces" : [
+              20,
+              21
+            ],
+            "words" : "Mrs. Pomfret"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't.",
+            "I love the truck.",
+            "A lot of the book is just them in the truck.",
+            "Then there's a man who starts following them.",
+            "Or it seems like he's following them.",
+            "He turns up at three showings in three different villages,",
+            "always at the back,",
+            "always leaves before the lights go up.",
+            "Fitch notices first,",
+            "because of the stubs,",
+            "he keeps the stubs in order and he sees that the same seat has been,",
+            "no, they don't have seats,",
+            "it's a barn.",
+            "He notices that the man always tears his ticket the same way,",
+            "in a little triangle.",
+            "His name is Mr. Lovage.",
+            "We don't find that out until much later.",
+            "They get to the town of Greave,",
+            "which has a real cinema,",
+            "the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them,",
+            "because they take her customers.",
+            "Bastian tries to charm her and it doesn't work.",
+            "It really doesn't work,",
+            "she calls the police and they get their projector taken away.",
+            "So they're stuck in Greave with no projector and no money.",
+            "That's the end of the first part,",
+            "I think.",
+            "In Greave Rosalind gets a job at the Alhambra,",
+            "selling ices, behind her father's back.",
+            "And she meets the projectionist's boy,",
+            "Emlyn, and he shows her how the reels come in,",
+            "in tins with labels,",
+            "from a place in the city,",
+            "a distributor.",
+            "And so she shows him the piece of film.",
+            "And he knows what it's from.",
+            "It isn't from the film they were showing at all.",
+            "Somebody spliced it in.",
+            "Oh, I forgot,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              18,
+              20,
+              28,
+              29
+            ],
+            "words" : "Greave"
+          },
+          {
+            "pieces" : [
+              33
+            ],
+            "words" : "city"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't.",
+            "I love the truck.",
+            "A lot of the book is just them in the truck.",
+            "Then there's a man who starts following them.",
+            "Or it seems like he's following them.",
+            "He turns up at three showings in three different villages,",
+            "always at the back,",
+            "always leaves before the lights go up.",
+            "Fitch notices first,",
+            "because of the stubs,",
+            "he keeps the stubs in order and he sees that the same seat has been,",
+            "no, they don't have seats,",
+            "it's a barn.",
+            "He notices that the man always tears his ticket the same way,",
+            "in a little triangle.",
+            "His name is Mr. Lovage.",
+            "We don't find that out until much later.",
+            "They get to the town of Greave,",
+            "which has a real cinema,",
+            "the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them,",
+            "because they take her customers.",
+            "Bastian tries to charm her and it doesn't work.",
+            "It really doesn't work,",
+            "she calls the police and they get their projector taken away.",
+            "So they're stuck in Greave with no projector and no money.",
+            "That's the end of the first part,",
+            "I think.",
+            "In Greave Rosalind gets a job at the Alhambra,",
+            "selling ices, behind her father's back.",
+            "And she meets the projectionist's boy,",
+            "Emlyn, and he shows her how the reels come in,",
+            "in tins with labels,",
+            "from a place in the city,",
+            "a distributor.",
+            "And so she shows him the piece of film.",
+            "And he knows what it's from.",
+            "It isn't from the film they were showing at all.",
+            "Somebody spliced it in.",
+            "Oh, I forgot,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't."
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "A lot of the book is just them in the truck."
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Then there's a man who starts following them."
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "He turns up at three showings in three different villages,"
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "always at the back,"
+          },
+          {
+            "pieces" : [
+              8
+            ],
+            "words" : "always leaves before the lights go up."
+          },
+          {
+            "pieces" : [
+              9
+            ],
+            "words" : "Fitch notices first,"
+          },
+          {
+            "pieces" : [
+              10
+            ],
+            "words" : "because of the stubs,"
+          },
+          {
+            "pieces" : [
+              11
+            ],
+            "words" : "he keeps the stubs in order and he sees that the same seat has been,"
+          },
+          {
+            "pieces" : [
+              12
+            ],
+            "words" : "no, they don't have seats,"
+          },
+          {
+            "pieces" : [
+              13
+            ],
+            "words" : "it's a barn."
+          },
+          {
+            "pieces" : [
+              14
+            ],
+            "words" : "He notices that the man always tears his ticket the same way,"
+          },
+          {
+            "pieces" : [
+              15
+            ],
+            "words" : "in a little triangle."
+          },
+          {
+            "pieces" : [
+              16
+            ],
+            "words" : "His name is Mr. Lovage."
+          },
+          {
+            "pieces" : [
+              22
+            ],
+            "words" : "They get to the town of Greave,"
+          },
+          {
+            "pieces" : [
+              23
+            ],
+            "words" : "which has a real cinema,"
+          },
+          {
+            "pieces" : [
+              24
+            ],
+            "words" : "the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them,"
+          },
+          {
+            "pieces" : [
+              25
+            ],
+            "words" : "because they take her customers."
+          },
+          {
+            "pieces" : [
+              26
+            ],
+            "words" : "Bastian tries to charm her and it doesn't work."
+          },
+          {
+            "pieces" : [
+              27
+            ],
+            "words" : "It really doesn't work,"
+          },
+          {
+            "pieces" : [
+              28
+            ],
+            "words" : "she calls the police and they get their projector taken away."
+          },
+          {
+            "pieces" : [
+              29
+            ],
+            "words" : "So they're stuck in Greave with no projector and no money."
+          },
+          {
+            "pieces" : [
+              30
+            ],
+            "words" : "In Greave Rosalind gets a job at the Alhambra,"
+          },
+          {
+            "pieces" : [
+              31
+            ],
+            "words" : "selling ices, behind her father's back."
+          },
+          {
+            "pieces" : [
+              32
+            ],
+            "words" : "And she meets the projectionist's boy,"
+          },
+          {
+            "pieces" : [
+              33
+            ],
+            "words" : "Emlyn, and he shows her how the reels come in,"
+          },
+          {
+            "pieces" : [
+              34
+            ],
+            "words" : "in tins with labels,"
+          },
+          {
+            "pieces" : [
+              35
+            ],
+            "words" : "from a place in the city,"
+          },
+          {
+            "pieces" : [
+              36
+            ],
+            "words" : "a distributor."
+          },
+          {
+            "pieces" : [
+              37
+            ],
+            "words" : "And so she shows him the piece of film."
+          },
+          {
+            "pieces" : [
+              38
+            ],
+            "words" : "And he knows what it's from."
+          },
+          {
+            "pieces" : [
+              39
+            ],
+            "words" : "It isn't from the film they were showing at all."
+          },
+          {
+            "pieces" : [
+              40
+            ],
+            "words" : "Somebody spliced it in."
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't.",
+            "I love the truck.",
+            "A lot of the book is just them in the truck.",
+            "Then there's a man who starts following them.",
+            "Or it seems like he's following them.",
+            "He turns up at three showings in three different villages,",
+            "always at the back,",
+            "always leaves before the lights go up.",
+            "Fitch notices first,",
+            "because of the stubs,",
+            "he keeps the stubs in order and he sees that the same seat has been,",
+            "no, they don't have seats,",
+            "it's a barn.",
+            "He notices that the man always tears his ticket the same way,",
+            "in a little triangle.",
+            "His name is Mr. Lovage.",
+            "We don't find that out until much later.",
+            "They get to the town of Greave,",
+            "which has a real cinema,",
+            "the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them,",
+            "because they take her customers.",
+            "Bastian tries to charm her and it doesn't work.",
+            "It really doesn't work,",
+            "she calls the police and they get their projector taken away.",
+            "So they're stuck in Greave with no projector and no money.",
+            "That's the end of the first part,",
+            "I think.",
+            "In Greave Rosalind gets a job at the Alhambra,",
+            "selling ices, behind her father's back.",
+            "And she meets the projectionist's boy,",
+            "Emlyn, and he shows her how the reels come in,",
+            "in tins with labels,",
+            "from a place in the city,",
+            "a distributor.",
+            "And so she shows him the piece of film.",
+            "And he knows what it's from.",
+            "It isn't from the film they were showing at all.",
+            "Somebody spliced it in.",
+            "Oh, I forgot,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              28,
+              30,
+              31,
+              32,
+              33,
+              35,
+              36,
+              37,
+              39
+            ],
+            "words" : "Rosalind"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't.",
+            "I love the truck.",
+            "A lot of the book is just them in the truck.",
+            "Then there's a man who starts following them.",
+            "Or it seems like he's following them.",
+            "He turns up at three showings in three different villages,",
+            "always at the back,",
+            "always leaves before the lights go up.",
+            "Fitch notices first,",
+            "because of the stubs,",
+            "he keeps the stubs in order and he sees that the same seat has been,",
+            "no, they don't have seats,",
+            "it's a barn.",
+            "He notices that the man always tears his ticket the same way,",
+            "in a little triangle.",
+            "His name is Mr. Lovage.",
+            "We don't find that out until much later.",
+            "They get to the town of Greave,",
+            "which has a real cinema,",
+            "the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them,",
+            "because they take her customers.",
+            "Bastian tries to charm her and it doesn't work.",
+            "It really doesn't work,",
+            "she calls the police and they get their projector taken away.",
+            "So they're stuck in Greave with no projector and no money.",
+            "That's the end of the first part,",
+            "I think.",
+            "In Greave Rosalind gets a job at the Alhambra,",
+            "selling ices, behind her father's back.",
+            "And she meets the projectionist's boy,",
+            "Emlyn, and he shows her how the reels come in,",
+            "in tins with labels,",
+            "from a place in the city,",
+            "a distributor.",
+            "And so she shows him the piece of film.",
+            "And he knows what it's from.",
+            "It isn't from the film they were showing at all.",
+            "Somebody spliced it in.",
+            "Oh, I forgot,"
+          ],
+          "listed" : [
+            "Bastian",
+            "Mr. Lovage",
+            "Mrs. Pomfret"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              39
+            ],
+            "words" : "I don't know what happened to the film yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't.",
+            "I love the truck.",
+            "A lot of the book is just them in the truck.",
+            "Then there's a man who starts following them.",
+            "Or it seems like he's following them.",
+            "He turns up at three showings in three different villages,",
+            "always at the back,",
+            "always leaves before the lights go up.",
+            "Fitch notices first,",
+            "because of the stubs,",
+            "he keeps the stubs in order and he sees that the same seat has been,",
+            "no, they don't have seats,",
+            "it's a barn.",
+            "He notices that the man always tears his ticket the same way,",
+            "in a little triangle.",
+            "His name is Mr. Lovage.",
+            "We don't find that out until much later.",
+            "They get to the town of Greave,",
+            "which has a real cinema,",
+            "the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them,",
+            "because they take her customers.",
+            "Bastian tries to charm her and it doesn't work.",
+            "It really doesn't work,",
+            "she calls the police and they get their projector taken away.",
+            "So they're stuck in Greave with no projector and no money.",
+            "That's the end of the first part,",
+            "I think.",
+            "In Greave Rosalind gets a job at the Alhambra,",
+            "selling ices, behind her father's back.",
+            "And she meets the projectionist's boy,",
+            "Emlyn, and he shows her how the reels come in,",
+            "in tins with labels,",
+            "from a place in the city,",
+            "a distributor.",
+            "And so she shows him the piece of film.",
+            "And he knows what it's from.",
+            "It isn't from the film they were showing at all.",
+            "Somebody spliced it in.",
+            "Oh, I forgot,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            4,
+            5,
+            6
+          ],
+          [
+            7,
+            8,
+            9
+          ],
+          [
+            10,
+            11,
+            12
+          ],
+          [
+            13,
+            14
+          ],
+          [
+            15,
+            16,
+            17
+          ],
+          [
+            18,
+            19,
+            20
+          ],
+          [
+            21,
+            22
+          ],
+          [
+            23,
+            24,
+            25
+          ],
+          [
+            26,
+            27,
+            28
+          ],
+          [
+            29,
+            30
+          ],
+          [
+            31
+          ]
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "together" : {
+          "_0" : [
+            "It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't.",
+            "A lot of the book is just them in the truck.",
+            "Then there's a man who starts following them.",
+            "He turns up at three showings in three different villages,",
+            "always at the back,",
+            "always leaves before the lights go up.",
+            "Fitch notices first,",
+            "because of the stubs,",
+            "he keeps the stubs in order and he sees that the same seat has been,",
+            "no, they don't have seats,",
+            "it's a barn.",
+            "He notices that the man always tears his ticket the same way,",
+            "in a little triangle.",
+            "His name is Mr. Lovage.",
+            "They get to the town of Greave,",
+            "which has a real cinema,",
+            "the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them,",
+            "because they take her customers.",
+            "Bastian tries to charm her and it doesn't work.",
+            "It really doesn't work,",
+            "she calls the police and they get their projector taken away.",
+            "So they're stuck in Greave with no projector and no money.",
+            "In Greave Rosalind gets a job at the Alhambra,",
+            "selling ices, behind her father's back.",
+            "And she meets the projectionist's boy,",
+            "Emlyn, and he shows her how the reels come in,",
+            "in tins with labels,",
+            "from a place in the city,",
+            "And so she shows him the piece of film.",
+            "And he knows what it's from.",
+            "It isn't from the film they were showing at all."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              9,
+              11
+            ],
+            "words" : "Fitch"
+          },
+          {
+            "pieces" : [
+              2,
+              4,
+              10,
+              12,
+              15,
+              20,
+              31,
+              32,
+              33,
+              35
+            ],
+            "words" : "Mr. Lovage"
+          },
+          {
+            "pieces" : [
+              6,
+              7,
+              8,
+              13,
+              14,
+              16,
+              17,
+              18,
+              21,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              23
+            ],
+            "words" : "Mrs. Pomfret"
+          },
+          {
+            "pieces" : [
+              16,
+              17,
+              19
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              38,
+              39
+            ],
+            "words" : "Josepha"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "before they ever get to Greave there's a scene at a river where Fitch nearly drowns,",
+            "and Mr. Lovage pulls him out and then walks off without a word,",
+            "soaking wet.",
+            "That's important because it means he isn't a villain.",
+            "So that has to come before Greave.",
+            "Then Mina goes to the city.",
+            "On her own,",
+            "on a train,",
+            "she's never been on a train by herself.",
+            "She goes to the distributor,",
+            "which is this basement full of tins,",
+            "floor to ceiling,",
+            "and a clerk who's half asleep.",
+            "She asks who had that reel before them.",
+            "And the clerk looks in the book and says a name and it's Lovage.",
+            "Meanwhile Bastian has a plan to steal the projector back from the police station,",
+            "which goes about as well as you'd think.",
+            "It's funny,",
+            "that bit, it should be really funny.",
+            "He gets stuck in a window.",
+            "Fitch has to go and get Mrs. Pomfret,",
+            "of all people,",
+            "and she laughs so much she lets them have the projector back.",
+            "So she turns out all right.",
+            "When Mina comes back she doesn't tell them what she found,",
+            "she just says they're going to do a showing in Upper Tarn again.",
+            "Same barn.",
+            "And she puts the piece of film back in.",
+            "She splices it back in with the burn and everything.",
+            "And they show it,",
+            "and Mr. Lovage is there at the back,",
+            "and when the face comes up he stands up.",
+            "And he doesn't leave before the lights go up this time.",
+            "And then they talk,",
+            "Mina and Mr. Lovage,",
+            "sitting in the truck,",
+            "with the smell of oranges.",
+            "He was married to Josepha.",
+            "He's been putting her into films for ten years,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4,
+              5
+            ],
+            "words" : "Greave"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "city"
+          },
+          {
+            "pieces" : [
+              26
+            ],
+            "words" : "Upper Tarn"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "before they ever get to Greave there's a scene at a river where Fitch nearly drowns,",
+            "and Mr. Lovage pulls him out and then walks off without a word,",
+            "soaking wet.",
+            "That's important because it means he isn't a villain.",
+            "So that has to come before Greave.",
+            "Then Mina goes to the city.",
+            "On her own,",
+            "on a train,",
+            "she's never been on a train by herself.",
+            "She goes to the distributor,",
+            "which is this basement full of tins,",
+            "floor to ceiling,",
+            "and a clerk who's half asleep.",
+            "She asks who had that reel before them.",
+            "And the clerk looks in the book and says a name and it's Lovage.",
+            "Meanwhile Bastian has a plan to steal the projector back from the police station,",
+            "which goes about as well as you'd think.",
+            "It's funny,",
+            "that bit, it should be really funny.",
+            "He gets stuck in a window.",
+            "Fitch has to go and get Mrs. Pomfret,",
+            "of all people,",
+            "and she laughs so much she lets them have the projector back.",
+            "So she turns out all right.",
+            "When Mina comes back she doesn't tell them what she found,",
+            "she just says they're going to do a showing in Upper Tarn again.",
+            "Same barn.",
+            "And she puts the piece of film back in.",
+            "She splices it back in with the burn and everything.",
+            "And they show it,",
+            "and Mr. Lovage is there at the back,",
+            "and when the face comes up he stands up.",
+            "And he doesn't leave before the lights go up this time.",
+            "And then they talk,",
+            "Mina and Mr. Lovage,",
+            "sitting in the truck,",
+            "with the smell of oranges.",
+            "He was married to Josepha.",
+            "He's been putting her into films for ten years,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "before they ever get to Greave there's a scene at a river where Fitch nearly drowns"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Mr. Lovage pulls him out and then walks off without a word, soaking wet."
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "Then Mina goes to the city."
+          },
+          {
+            "pieces" : [
+              9
+            ],
+            "words" : "On her own, on a train, she's never been on a train by herself."
+          },
+          {
+            "pieces" : [
+              11
+            ],
+            "words" : "she's never been on a train by herself."
+          },
+          {
+            "pieces" : [
+              14
+            ],
+            "words" : "She asks who had that reel before them."
+          },
+          {
+            "pieces" : [
+              15
+            ],
+            "words" : "And the clerk looks in the book and says a name and it's Lovage."
+          },
+          {
+            "pieces" : [
+              19
+            ],
+            "words" : "It's funny, that bit, it should be really funny."
+          },
+          {
+            "pieces" : [
+              20
+            ],
+            "words" : "He gets stuck in a window."
+          },
+          {
+            "pieces" : [
+              22
+            ],
+            "words" : "Fitch has to go and get Mrs. Pomfret, of all people, and she laughs so much she lets them have the projector back."
+          },
+          {
+            "pieces" : [
+              24
+            ],
+            "words" : "So she turns out all right."
+          },
+          {
+            "pieces" : [
+              26
+            ],
+            "words" : "When Mina comes back she doesn't tell them what she found, she just says they're going to do a showing in Upper Tarn again."
+          },
+          {
+            "pieces" : [
+              27
+            ],
+            "words" : "Same barn."
+          },
+          {
+            "pieces" : [
+              29
+            ],
+            "words" : "And she puts the piece of film back in."
+          },
+          {
+            "pieces" : [
+              30
+            ],
+            "words" : "She splices it back in with the burn and everything."
+          },
+          {
+            "pieces" : [
+              31
+            ],
+            "words" : "And they show it, and Mr. Lovage is there at the back, and when the face comes up he stands up."
+          },
+          {
+            "pieces" : [
+              33
+            ],
+            "words" : "And he doesn't leave before the lights go up this time."
+          },
+          {
+            "pieces" : [
+              35
+            ],
+            "words" : "And then they talk, Mina and Mr. Lovage, sitting in the truck, with the smell of oranges."
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "before they ever get to Greave there's a scene at a river where Fitch nearly drowns,",
+            "and Mr. Lovage pulls him out and then walks off without a word,",
+            "soaking wet.",
+            "That's important because it means he isn't a villain.",
+            "So that has to come before Greave.",
+            "Then Mina goes to the city.",
+            "On her own,",
+            "on a train,",
+            "she's never been on a train by herself.",
+            "She goes to the distributor,",
+            "which is this basement full of tins,",
+            "floor to ceiling,",
+            "and a clerk who's half asleep.",
+            "She asks who had that reel before them.",
+            "And the clerk looks in the book and says a name and it's Lovage.",
+            "Meanwhile Bastian has a plan to steal the projector back from the police station,",
+            "which goes about as well as you'd think.",
+            "It's funny,",
+            "that bit, it should be really funny.",
+            "He gets stuck in a window.",
+            "Fitch has to go and get Mrs. Pomfret,",
+            "of all people,",
+            "and she laughs so much she lets them have the projector back.",
+            "So she turns out all right.",
+            "When Mina comes back she doesn't tell them what she found,",
+            "she just says they're going to do a showing in Upper Tarn again.",
+            "Same barn.",
+            "And she puts the piece of film back in.",
+            "She splices it back in with the burn and everything.",
+            "And they show it,",
+            "and Mr. Lovage is there at the back,",
+            "and when the face comes up he stands up.",
+            "And he doesn't leave before the lights go up this time.",
+            "And then they talk,",
+            "Mina and Mr. Lovage,",
+            "sitting in the truck,",
+            "with the smell of oranges.",
+            "He was married to Josepha.",
+            "He's been putting her into films for ten years,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              21
+            ],
+            "words" : "Mr. Pomfret"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "before they ever get to Greave there's a scene at a river where Fitch nearly drowns,",
+            "and Mr. Lovage pulls him out and then walks off without a word,",
+            "soaking wet.",
+            "That's important because it means he isn't a villain.",
+            "So that has to come before Greave.",
+            "Then Mina goes to the city.",
+            "On her own,",
+            "on a train,",
+            "she's never been on a train by herself.",
+            "She goes to the distributor,",
+            "which is this basement full of tins,",
+            "floor to ceiling,",
+            "and a clerk who's half asleep.",
+            "She asks who had that reel before them.",
+            "And the clerk looks in the book and says a name and it's Lovage.",
+            "Meanwhile Bastian has a plan to steal the projector back from the police station,",
+            "which goes about as well as you'd think.",
+            "It's funny,",
+            "that bit, it should be really funny.",
+            "He gets stuck in a window.",
+            "Fitch has to go and get Mrs. Pomfret,",
+            "of all people,",
+            "and she laughs so much she lets them have the projector back.",
+            "So she turns out all right.",
+            "When Mina comes back she doesn't tell them what she found,",
+            "she just says they're going to do a showing in Upper Tarn again.",
+            "Same barn.",
+            "And she puts the piece of film back in.",
+            "She splices it back in with the burn and everything.",
+            "And they show it,",
+            "and Mr. Lovage is there at the back,",
+            "and when the face comes up he stands up.",
+            "And he doesn't leave before the lights go up this time.",
+            "And then they talk,",
+            "Mina and Mr. Lovage,",
+            "sitting in the truck,",
+            "with the smell of oranges.",
+            "He was married to Josepha.",
+            "He's been putting her into films for ten years,"
+          ],
+          "listed" : [
+            "Fitch",
+            "Mr. Lovage",
+            "Mina",
+            "Mrs. Pomfret",
+            "Bastian",
+            "Josepha"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              28
+            ],
+            "words" : "She splices it back in with the burn and everything."
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "before they ever get to Greave there's a scene at a river where Fitch nearly drowns,",
+            "and Mr. Lovage pulls him out and then walks off without a word,",
+            "soaking wet.",
+            "That's important because it means he isn't a villain.",
+            "So that has to come before Greave.",
+            "Then Mina goes to the city.",
+            "On her own,",
+            "on a train,",
+            "she's never been on a train by herself.",
+            "She goes to the distributor,",
+            "which is this basement full of tins,",
+            "floor to ceiling,",
+            "and a clerk who's half asleep.",
+            "She asks who had that reel before them.",
+            "And the clerk looks in the book and says a name and it's Lovage.",
+            "Meanwhile Bastian has a plan to steal the projector back from the police station,",
+            "which goes about as well as you'd think.",
+            "It's funny,",
+            "that bit, it should be really funny.",
+            "He gets stuck in a window.",
+            "Fitch has to go and get Mrs. Pomfret,",
+            "of all people,",
+            "and she laughs so much she lets them have the projector back.",
+            "So she turns out all right.",
+            "When Mina comes back she doesn't tell them what she found,",
+            "she just says they're going to do a showing in Upper Tarn again.",
+            "Same barn.",
+            "And she puts the piece of film back in.",
+            "She splices it back in with the burn and everything.",
+            "And they show it,",
+            "and Mr. Lovage is there at the back,",
+            "and when the face comes up he stands up.",
+            "And he doesn't leave before the lights go up this time.",
+            "And then they talk,",
+            "Mina and Mr. Lovage,",
+            "sitting in the truck,",
+            "with the smell of oranges.",
+            "He was married to Josepha.",
+            "He's been putting her into films for ten years,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ],
+          [
+            8,
+            9
+          ],
+          [
+            10,
+            11
+          ],
+          [
+            12,
+            13,
+            14
+          ],
+          [
+            15,
+            16
+          ]
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "together" : {
+          "_0" : [
+            "before they ever get to Greave there's a scene at a river where Fitch nearly drowns, and Mr. Lovage pulls him out and then walks off without a word,",
+            "Then Mina goes to the city.",
+            "she's never been on a train by herself.",
+            "She asks who had that reel before them.",
+            "And the clerk looks in the book and says a name and it's Lovage.",
+            "that bit, it should be really funny.",
+            "He gets stuck in a window.",
+            "Fitch has to go and get Mrs. Pomfret, of all people,",
+            "So she turns out all right.",
+            "When Mina comes back she doesn't tell them what she found,",
+            "Same barn.",
+            "And she puts the piece of film back in.",
+            "She splices it back in with the burn and everything.",
+            "and Mr. Lovage is there at the back,",
+            "And he doesn't leave before the lights go up this time.",
+            "And then they talk, Mina and Mr. Lovage,"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "Josepha"
+          },
+          {
+            "pieces" : [
+              10,
+              19
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              11
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              17
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              20
+            ],
+            "words" : "Emlyn"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "one frame here and one frame there,",
+            "in every reel that passed through his hands,",
+            "hoping someone who knew her would see it.",
+            "That's it,",
+            "that's the thing the whole book is going towards.",
+            "I get goosebumps.",
+            "I don't know if Josepha is alive.",
+            "I go back and forth.",
+            "I think the last scene is just the family driving,",
+            "and Rosalind is at the wheel for the first time,",
+            "and Mina's in the back with the projector,",
+            "and there's an address on a piece of paper on the dashboard.",
+            "And we don't see whose it is.",
+            "We just see the road.",
+            "What else.",
+            "There should be a dog,",
+            "maybe. Bastian would definitely have a dog.",
+            "I don't know its name.",
+            "And there's something about Rosalind wanting to stay in Greave with Emlyn and not going,",
+            "there has to be a goodbye there,",
+            "behind the Alhambra by the bins,",
+            "not romantic at all.",
+            "That's before the last showing obviously.",
+            "And I want each part to start with a description of a film that doesn't exist.",
+            "Just a paragraph.",
+            "Like a poster would describe it.",
+            "I haven't got any of those yet.",
+            "The feeling is,",
+            "it's warm,",
+            "it's dusty,",
+            "it's a bit like a circus book but without any circus.",
+            "It's about how people disappear and how you keep them.",
+            "I don't want it to be sad.",
+            "Well. A bit sad."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              19,
+              20
+            ],
+            "words" : "Greave"
+          },
+          {
+            "pieces" : [
+              21
+            ],
+            "words" : "Alhambra"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "one frame here and one frame there,",
+            "in every reel that passed through his hands,",
+            "hoping someone who knew her would see it.",
+            "That's it,",
+            "that's the thing the whole book is going towards.",
+            "I get goosebumps.",
+            "I don't know if Josepha is alive.",
+            "I go back and forth.",
+            "I think the last scene is just the family driving,",
+            "and Rosalind is at the wheel for the first time,",
+            "and Mina's in the back with the projector,",
+            "and there's an address on a piece of paper on the dashboard.",
+            "And we don't see whose it is.",
+            "We just see the road.",
+            "What else.",
+            "There should be a dog,",
+            "maybe. Bastian would definitely have a dog.",
+            "I don't know its name.",
+            "And there's something about Rosalind wanting to stay in Greave with Emlyn and not going,",
+            "there has to be a goodbye there,",
+            "behind the Alhambra by the bins,",
+            "not romantic at all.",
+            "That's before the last showing obviously.",
+            "And I want each part to start with a description of a film that doesn't exist.",
+            "Just a paragraph.",
+            "Like a poster would describe it.",
+            "I haven't got any of those yet.",
+            "The feeling is,",
+            "it's warm,",
+            "it's dusty,",
+            "it's a bit like a circus book but without any circus.",
+            "It's about how people disappear and how you keep them.",
+            "I don't want it to be sad.",
+            "Well. A bit sad."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "one frame here and one frame there"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "hoping someone who knew her would see it"
+          },
+          {
+            "pieces" : [
+              14
+            ],
+            "words" : "We just see the road"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "one frame here and one frame there,",
+            "in every reel that passed through his hands,",
+            "hoping someone who knew her would see it.",
+            "That's it,",
+            "that's the thing the whole book is going towards.",
+            "I get goosebumps.",
+            "I don't know if Josepha is alive.",
+            "I go back and forth.",
+            "I think the last scene is just the family driving,",
+            "and Rosalind is at the wheel for the first time,",
+            "and Mina's in the back with the projector,",
+            "and there's an address on a piece of paper on the dashboard.",
+            "And we don't see whose it is.",
+            "We just see the road.",
+            "What else.",
+            "There should be a dog,",
+            "maybe. Bastian would definitely have a dog.",
+            "I don't know its name.",
+            "And there's something about Rosalind wanting to stay in Greave with Emlyn and not going,",
+            "there has to be a goodbye there,",
+            "behind the Alhambra by the bins,",
+            "not romantic at all.",
+            "That's before the last showing obviously.",
+            "And I want each part to start with a description of a film that doesn't exist.",
+            "Just a paragraph.",
+            "Like a poster would describe it.",
+            "I haven't got any of those yet.",
+            "The feeling is,",
+            "it's warm,",
+            "it's dusty,",
+            "it's a bit like a circus book but without any circus.",
+            "It's about how people disappear and how you keep them.",
+            "I don't want it to be sad.",
+            "Well. A bit sad."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              11,
+              12
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              16,
+              17,
+              18
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Emlyn"
+          },
+          {
+            "pieces" : [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              11,
+              12
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              16,
+              17,
+              18
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Emlyn"
+          },
+          {
+            "pieces" : [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              11,
+              12
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              16,
+              17,
+              18
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Emlyn"
+          },
+          {
+            "pieces" : [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              11,
+              12
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              16,
+              17,
+              18
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Emlyn"
+          },
+          {
+            "pieces" : [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              11,
+              12
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              16,
+              17,
+              18
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Emlyn"
+          },
+          {
+            "pieces" : [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              11,
+              12
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              16,
+              17,
+              18
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Emlyn"
+          },
+          {
+            "pieces" : [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Rosalind"
+          },
+          {
+            "pieces" : [
+              11,
+              12
+            ],
+            "words" : "Mina"
+          },
+          {
+            "pieces" : [
+              16,
+              17,
+              18
+            ],
+            "words" : "Bastian"
+          },
+          {
+            "pieces" : [
+              30,
+              31,
+              32,
+              33,
+              34
+            ],
+            "words" : "Emlyn"
+          },
+          {
+            "pieces" : [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              21,
+              22
+            ],
+            "words" : "Rosalind"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "one frame here and one frame there,",
+            "in every reel that passed through his hands,",
+            "hoping someone who knew her would see it.",
+            "That's it,",
+            "that's the thing the whole book is going towards.",
+            "I get goosebumps.",
+            "I don't know if Josepha is alive.",
+            "I go back and forth.",
+            "I think the last scene is just the family driving,",
+            "and Rosalind is at the wheel for the first time,",
+            "and Mina's in the back with the projector,",
+            "and there's an address on a piece of paper on the dashboard.",
+            "And we don't see whose it is.",
+            "We just see the road.",
+            "What else.",
+            "There should be a dog,",
+            "maybe. Bastian would definitely have a dog.",
+            "I don't know its name.",
+            "And there's something about Rosalind wanting to stay in Greave with Emlyn and not going,",
+            "there has to be a goodbye there,",
+            "behind the Alhambra by the bins,",
+            "not romantic at all.",
+            "That's before the last showing obviously.",
+            "And I want each part to start with a description of a film that doesn't exist.",
+            "Just a paragraph.",
+            "Like a poster would describe it.",
+            "I haven't got any of those yet.",
+            "The feeling is,",
+            "it's warm,",
+            "it's dusty,",
+            "it's a bit like a circus book but without any circus.",
+            "It's about how people disappear and how you keep them.",
+            "I don't want it to be sad.",
+            "Well. A bit sad."
+          ],
+          "listed" : [
+            "Josepha",
+            "Rosalind",
+            "Mina",
+            "Bastian",
+            "Emlyn"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              18
+            ],
+            "words" : "I don't know its name."
+          },
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "I don't know if Josepha is alive."
+          },
+          {
+            "pieces" : [
+              27
+            ],
+            "words" : "I haven't got any of those yet."
+          },
+          {
+            "pieces" : [
+              33
+            ],
+            "words" : "I don't want it to be sad."
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "one frame here and one frame there,",
+            "in every reel that passed through his hands,",
+            "hoping someone who knew her would see it.",
+            "That's it,",
+            "that's the thing the whole book is going towards.",
+            "I get goosebumps.",
+            "I don't know if Josepha is alive.",
+            "I go back and forth.",
+            "I think the last scene is just the family driving,",
+            "and Rosalind is at the wheel for the first time,",
+            "and Mina's in the back with the projector,",
+            "and there's an address on a piece of paper on the dashboard.",
+            "And we don't see whose it is.",
+            "We just see the road.",
+            "What else.",
+            "There should be a dog,",
+            "maybe. Bastian would definitely have a dog.",
+            "I don't know its name.",
+            "And there's something about Rosalind wanting to stay in Greave with Emlyn and not going,",
+            "there has to be a goodbye there,",
+            "behind the Alhambra by the bins,",
+            "not romantic at all.",
+            "That's before the last showing obviously.",
+            "And I want each part to start with a description of a film that doesn't exist.",
+            "Just a paragraph.",
+            "Like a poster would describe it.",
+            "I haven't got any of those yet.",
+            "The feeling is,",
+            "it's warm,",
+            "it's dusty,",
+            "it's a bit like a circus book but without any circus.",
+            "It's about how people disappear and how you keep them.",
+            "I don't want it to be sad.",
+            "Well. A bit sad."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "chapters" : {
+          "_0" : [
+            "night in a village called Upper Tarn",
+            "the picture burns",
+            "sees her own sister",
+            "Mina cuts the burned piece out",
+            "Rosalind finds the piece of film",
+            "petrol and oranges because Bastian once bought",
+            "three showings in three different villages",
+            "Fitch notices first",
+            "no, they don't have seats",
+            "little triangle",
+            "They get to the town of Greave",
+            "because they take her customers",
+            "she calls the police and they get their",
+            "Greave Rosalind gets a job at the Alhambra",
+            "Emlyn, and he shows her how the reels",
+            "And so she shows him the piece",
+            "isn't from the film they were showing",
+            "before they ever get to Greave there",
+            "She asks who had that reel before them",
+            "that bit, it should be really funny",
+            "and get Mrs. Pomfret, of all people",
+            "When Mina comes back she doesn't tell",
+            "And she puts the piece of film back",
+            "And he doesn't leave before the lights",
+            "one frame here and one frame there",
+            "hoping someone who knew her would see",
+            "just see the road"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              7,
+              8,
+              9,
+              15
+            ],
+            "words" : "Imke"
+          },
+          {
+            "pieces" : [
+              1,
+              3,
+              6,
+              19,
+              21
+            ],
+            "words" : "Dorrit"
+          },
+          {
+            "pieces" : [
+              10,
+              11
+            ],
+            "words" : "Mr. Quill"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Okay. Two sisters,",
+            "Imke and Dorrit,",
+            "inherit a swimming pool.",
+            "Like an actual public pool,",
+            "in a town called Vessen,",
+            "closed for years.",
+            "Dorrit wants to sell it and Imke moves in,",
+            "she literally sleeps in the lifeguard's room.",
+            "The first time she fills it the water comes out black.",
+            "There's an old swimming teacher,",
+            "Mr. Quill, who still has a key and still comes every morning",
+            "and sits on the edge with his feet in nothing.",
+            "Before the water,",
+            "sorry, before she fills it,",
+            "she finds all the lost property,",
+            "forty years of single shoes and goggles,",
+            "and she lays it all out on the tiles.",
+            "Then people start coming to get their things.",
+            "And at the end Dorrit comes,",
+            "and she's come for her own goggles,",
+            "from when she was six."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "town"
+          },
+          {
+            "pieces" : [
+              8
+            ],
+            "words" : "lifeguard's room"
+          },
+          {
+            "pieces" : [
+              3,
+              4,
+              9,
+              15
+            ],
+            "words" : "swimming pool"
+          },
+          {
+            "pieces" : [
+              15
+            ],
+            "words" : "tiles"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Okay. Two sisters,",
+            "Imke and Dorrit,",
+            "inherit a swimming pool.",
+            "Like an actual public pool,",
+            "in a town called Vessen,",
+            "closed for years.",
+            "Dorrit wants to sell it and Imke moves in,",
+            "she literally sleeps in the lifeguard's room.",
+            "The first time she fills it the water comes out black.",
+            "There's an old swimming teacher,",
+            "Mr. Quill, who still has a key and still comes every morning",
+            "and sits on the edge with his feet in nothing.",
+            "Before the water,",
+            "sorry, before she fills it,",
+            "she finds all the lost property,",
+            "forty years of single shoes and goggles,",
+            "and she lays it all out on the tiles.",
+            "Then people start coming to get their things.",
+            "And at the end Dorrit comes,",
+            "and she's come for her own goggles,",
+            "from when she was six."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3,
+              9
+            ],
+            "words" : "two sisters inherit a swimming pool"
+          },
+          {
+            "pieces" : [
+              15
+            ],
+            "words" : "she finds all the lost property"
+          },
+          {
+            "pieces" : [
+              18
+            ],
+            "words" : "people start coming to get things"
+          },
+          {
+            "pieces" : [
+              20
+            ],
+            "words" : "Dorrit comes for her goggles"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Okay. Two sisters,",
+            "Imke and Dorrit,",
+            "inherit a swimming pool.",
+            "Like an actual public pool,",
+            "in a town called Vessen,",
+            "closed for years.",
+            "Dorrit wants to sell it and Imke moves in,",
+            "she literally sleeps in the lifeguard's room.",
+            "The first time she fills it the water comes out black.",
+            "There's an old swimming teacher,",
+            "Mr. Quill, who still has a key and still comes every morning",
+            "and sits on the edge with his feet in nothing.",
+            "Before the water,",
+            "sorry, before she fills it,",
+            "she finds all the lost property,",
+            "forty years of single shoes and goggles,",
+            "and she lays it all out on the tiles.",
+            "Then people start coming to get their things.",
+            "And at the end Dorrit comes,",
+            "and she's come for her own goggles,",
+            "from when she was six."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21
+            ],
+            "words" : "Her sisters"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Okay. Two sisters,",
+            "Imke and Dorrit,",
+            "inherit a swimming pool.",
+            "Like an actual public pool,",
+            "in a town called Vessen,",
+            "closed for years.",
+            "Dorrit wants to sell it and Imke moves in,",
+            "she literally sleeps in the lifeguard's room.",
+            "The first time she fills it the water comes out black.",
+            "There's an old swimming teacher,",
+            "Mr. Quill, who still has a key and still comes every morning",
+            "and sits on the edge with his feet in nothing.",
+            "Before the water,",
+            "sorry, before she fills it,",
+            "she finds all the lost property,",
+            "forty years of single shoes and goggles,",
+            "and she lays it all out on the tiles.",
+            "Then people start coming to get their things.",
+            "And at the end Dorrit comes,",
+            "and she's come for her own goggles,",
+            "from when she was six."
+          ],
+          "listed" : [
+            "Imke",
+            "Dorrit",
+            "Mr. Quill"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              21
+            ],
+            "words" : "No idea what to do with the old goggles yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Okay. Two sisters,",
+            "Imke and Dorrit,",
+            "inherit a swimming pool.",
+            "Like an actual public pool,",
+            "in a town called Vessen,",
+            "closed for years.",
+            "Dorrit wants to sell it and Imke moves in,",
+            "she literally sleeps in the lifeguard's room.",
+            "The first time she fills it the water comes out black.",
+            "There's an old swimming teacher,",
+            "Mr. Quill, who still has a key and still comes every morning",
+            "and sits on the edge with his feet in nothing.",
+            "Before the water,",
+            "sorry, before she fills it,",
+            "she finds all the lost property,",
+            "forty years of single shoes and goggles,",
+            "and she lays it all out on the tiles.",
+            "Then people start coming to get their things.",
+            "And at the end Dorrit comes,",
+            "and she's come for her own goggles,",
+            "from when she was six."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3
+            ],
+            "words" : "Mr. Quill"
+          },
+          {
+            "pieces" : [
+              5,
+              6
+            ],
+            "words" : "Haddow"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "I forgot to say,",
+            "Mr. Quill taught both of them to swim.",
+            "And the old teacher dies before the pool opens,",
+            "so they fill it for the funeral.",
+            "Also there's a council man,",
+            "Haddow, who keeps measuring things."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3,
+              4
+            ],
+            "words" : "pool"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "council"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "I forgot to say,",
+            "Mr. Quill taught both of them to swim.",
+            "And the old teacher dies before the pool opens,",
+            "so they fill it for the funeral.",
+            "Also there's a council man,",
+            "Haddow, who keeps measuring things."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3,
+              4
+            ],
+            "words" : "They fill it for the funeral"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "I forgot to say,",
+            "Mr. Quill taught both of them to swim.",
+            "And the old teacher dies before the pool opens,",
+            "so they fill it for the funeral.",
+            "Also there's a council man,",
+            "Haddow, who keeps measuring things."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "The council man"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "I forgot to say,",
+            "Mr. Quill taught both of them to swim.",
+            "And the old teacher dies before the pool opens,",
+            "so they fill it for the funeral.",
+            "Also there's a council man,",
+            "Haddow, who keeps measuring things."
+          ],
+          "listed" : [
+            "Mr. Quill",
+            "Haddow"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "No idea what he wants yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "I forgot to say,",
+            "Mr. Quill taught both of them to swim.",
+            "And the old teacher dies before the pool opens,",
+            "so they fill it for the funeral.",
+            "Also there's a council man,",
+            "Haddow, who keeps measuring things."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "words" : "Woman"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Ex-husband"
+          },
+          {
+            "pieces" : [
+              4,
+              6
+            ],
+            "words" : "Fish"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "so um a woman who translates for the deep sea miners gets sent down herself",
+            "because the interpreter down there stopped answering and",
+            "when she gets there hes fine hes just sitting there and he says he didnt stop answering you",
+            "stopped asking and then uh",
+            "oh yeah before she goes down her ex husband brings her their daughters drawing of a fish",
+            "and that fish is real its down there she sees it at the end"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              6
+            ],
+            "words" : "deep sea"
+          },
+          {
+            "pieces" : [
+              1,
+              6
+            ],
+            "words" : "fish"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "so um a woman who translates for the deep sea miners gets sent down herself",
+            "because the interpreter down there stopped answering and",
+            "when she gets there hes fine hes just sitting there and he says he didnt stop answering you",
+            "stopped asking and then uh",
+            "oh yeah before she goes down her ex husband brings her their daughters drawing of a fish",
+            "and that fish is real its down there she sees it at the end"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "a woman gets sent down herself"
+          },
+          {
+            "pieces" : [
+              5,
+              6
+            ],
+            "words" : "the fish is real"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "so um a woman who translates for the deep sea miners gets sent down herself",
+            "because the interpreter down there stopped answering and",
+            "when she gets there hes fine hes just sitting there and he says he didnt stop answering you",
+            "stopped asking and then uh",
+            "oh yeah before she goes down her ex husband brings her their daughters drawing of a fish",
+            "and that fish is real its down there she sees it at the end"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Her daughters"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "so um a woman who translates for the deep sea miners gets sent down herself",
+            "because the interpreter down there stopped answering and",
+            "when she gets there hes fine hes just sitting there and he says he didnt stop answering you",
+            "stopped asking and then uh",
+            "oh yeah before she goes down her ex husband brings her their daughters drawing of a fish",
+            "and that fish is real its down there she sees it at the end"
+          ],
+          "listed" : [
+            "Woman",
+            "Ex-husband",
+            "Fish"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "No idea what the fish is"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "so um a woman who translates for the deep sea miners gets sent down herself",
+            "because the interpreter down there stopped answering and",
+            "when she gets there hes fine hes just sitting there and he says he didnt stop answering you",
+            "stopped asking and then uh",
+            "oh yeah before she goes down her ex husband brings her their daughters drawing of a fish",
+            "and that fish is real its down there she sees it at the end"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "Man"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Something about a man who paints the white lines on roads",
+            "and starts painting them where he wants to go."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "roads"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Something about a man who paints the white lines on roads",
+            "and starts painting them where he wants to go."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Something about a man who paints the white lines on roads"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "He starts painting them where he wants to go"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Something about a man who paints the white lines on roads",
+            "and starts painting them where he wants to go."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "The man"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Something about a man who paints the white lines on roads",
+            "and starts painting them where he wants to go."
+          ],
+          "listed" : [
+            "Man"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "No idea what he wants to paint yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Something about a man who paints the white lines on roads",
+            "and starts painting them where he wants to go."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            "words" : "Young Matei"
+          },
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            "words" : "Sabine"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "It's a wedding,",
+            "and the groom and his grandfather are both called Matei.",
+            "The grandfather hasn't spoken to the bride's family since a football match.",
+            "No, a card game.",
+            "A card game in 1974,",
+            "he lost a horse.",
+            "So at the dinner somebody puts a pack of cards on the table,",
+            "and everyone goes quiet.",
+            "Old Matei plays the bride's uncle for the horse.",
+            "The horse has been dead for thirty years.",
+            "Young Matei and the bride,",
+            "Sabine, go outside,",
+            "and I think they leave,",
+            "but I'm not sure whether that's before or after the game ends."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            "words" : "wedding"
+          },
+          {
+            "pieces" : [
+              11
+            ],
+            "words" : "towns"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "It's a wedding,",
+            "and the groom and his grandfather are both called Matei.",
+            "The grandfather hasn't spoken to the bride's family since a football match.",
+            "No, a card game.",
+            "A card game in 1974,",
+            "he lost a horse.",
+            "So at the dinner somebody puts a pack of cards on the table,",
+            "and everyone goes quiet.",
+            "Old Matei plays the bride's uncle for the horse.",
+            "The horse has been dead for thirty years.",
+            "Young Matei and the bride,",
+            "Sabine, go outside,",
+            "and I think they leave,",
+            "but I'm not sure whether that's before or after the game ends."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "A card game in 1974, he lost a horse."
+          },
+          {
+            "pieces" : [
+              9
+            ],
+            "words" : "Old Matei plays the bride's uncle for the horse."
+          },
+          {
+            "pieces" : [
+              12
+            ],
+            "words" : "Young Matei and the bride, Sabine, go outside."
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "It's a wedding,",
+            "and the groom and his grandfather are both called Matei.",
+            "The grandfather hasn't spoken to the bride's family since a football match.",
+            "No, a card game.",
+            "A card game in 1974,",
+            "he lost a horse.",
+            "So at the dinner somebody puts a pack of cards on the table,",
+            "and everyone goes quiet.",
+            "Old Matei plays the bride's uncle for the horse.",
+            "The horse has been dead for thirty years.",
+            "Young Matei and the bride,",
+            "Sabine, go outside,",
+            "and I think they leave,",
+            "but I'm not sure whether that's before or after the game ends."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3,
+              9
+            ],
+            "words" : "The bride's family"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "It's a wedding,",
+            "and the groom and his grandfather are both called Matei.",
+            "The grandfather hasn't spoken to the bride's family since a football match.",
+            "No, a card game.",
+            "A card game in 1974,",
+            "he lost a horse.",
+            "So at the dinner somebody puts a pack of cards on the table,",
+            "and everyone goes quiet.",
+            "Old Matei plays the bride's uncle for the horse.",
+            "The horse has been dead for thirty years.",
+            "Young Matei and the bride,",
+            "Sabine, go outside,",
+            "and I think they leave,",
+            "but I'm not sure whether that's before or after the game ends."
+          ],
+          "listed" : [
+            "Young Matei",
+            "Sabine"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "runs" : [
+
+        ],
+        "starts" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              14
+            ],
+            "words" : "I'm not sure whether that's before or after the game ends"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "It's a wedding,",
+            "and the groom and his grandfather are both called Matei.",
+            "The grandfather hasn't spoken to the bride's family since a football match.",
+            "No, a card game.",
+            "A card game in 1974,",
+            "he lost a horse.",
+            "So at the dinner somebody puts a pack of cards on the table,",
+            "and everyone goes quiet.",
+            "Old Matei plays the bride's uncle for the horse.",
+            "The horse has been dead for thirty years.",
+            "Young Matei and the bride,",
+            "Sabine, go outside,",
+            "and I think they leave,",
+            "but I'm not sure whether that's before or after the game ends."
+          ]
+        }
+      }
+    }
+  ],
+  "model" : "apple-on-device/6/27.2"
+}
