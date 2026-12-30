@@ -3,8 +3,10 @@ import Foundation
 /// Checks every answer against what the author said, and keeps only what holds.
 struct Sorter {
     let told: Told
+    /// In the order they were told.
     private(set) var scenes: [IdeaReading.Scene] = []
-    private(set) var times: [IdeaAnswer.Time] = []
+    /// What happens in the part being read. Those that belong together become one scene.
+    private(set) var events: [IdeaReading.Scene] = []
     private(set) var gaps: [IdeaReading.Gap] = []
     private(set) var dropped: [String] = []
     private var things: [KnownCard.Kind: [IdeaReading.Card]] = [:]
@@ -13,98 +15,110 @@ struct Sorter {
 
     func cards(_ kind: KnownCard.Kind) -> [IdeaReading.Card] { things[kind] ?? [] }
 
-    func words(of pieces: Set<Int>) -> String { told.passages(pieces).joined(separator: " … ") }
-
-    mutating func add(_ answer: IdeaAnswer, from part: Range<Int>) {
-        for (kind, found) in [(KnownCard.Kind.person, answer.people), (.place, answer.places)] {
-            var here: Set<String> = []
-            for thing in found { add(thing, kind, from: part, &here) }
-        }
-        for (index, scene) in answer.scenes.enumerated() {
-            // A piece belongs to one scene, the first that asks for it.
-            let taken = scenes.reduce(into: Set<Int>()) { $0.formUnion($1.pieces) }
-            let own = valid(scene.pieces, part).subtracting(taken)
-            guard let first = own.min() else {
-                dropped.append("scene: \(scene.title)")
+    mutating func add(_ found: [IdeaAnswer.Thing], _ kind: KnownCard.Kind, from part: Range<Int>) {
+        var here: Set<String> = []
+        for thing in found {
+            var own = valid(thing.pieces, part)
+            // Someone in every single piece says nothing about any of them.
+            if own.count == part.count { own = [] }
+            // The model may write "the baker" where the author said "this baker", so the first word may differ.
+            let shorter = Told.words(in: thing.words).dropFirst().map(\.plain).joined(separator: " ")
+            var spots = told.places(of: thing.words, in: Set(part))
+            if spots.isEmpty, shorter.count >= 3 { spots = told.places(of: shorter, in: Set(part)) }
+            guard let title = spots.first(where: { own.contains(told.piece(at: $0)) }) ?? spots.first else {
+                dropped.append("\(kind.rawValue): \(thing.words)")
                 continue
             }
-            let title = told.places(of: scene.title, in: own).first
-            if title == nil, !scene.title.isEmpty { dropped.append("title: \(scene.title)") }
-            scenes.append(.init(
-                title: title ?? told.opening(of: first), hasOpeningWordsAsTitle: title == nil, pieces: own, order: .asTold
-            ))
-            times.append(index < answer.times.count ? answer.times[index] : .init(.notSaid))
-        }
-    }
-
-    private mutating func add(_ thing: IdeaAnswer.Thing, _ kind: KnownCard.Kind, from part: Range<Int>, _ here: inout Set<String>) {
-        let own = valid(thing.pieces, part)
-        // The model may write "the baker" where the author said "this baker", so the first word may differ.
-        let shorter = Told.words(in: thing.words).dropFirst().map(\.plain).joined(separator: " ")
-        var spots = told.places(of: thing.words, in: Set(part))
-        if spots.isEmpty, shorter.count > 3 { spots = told.places(of: shorter, in: Set(part)) }
-        guard let title = spots.first(where: { own.contains(told.piece(at: $0)) }) ?? spots.first else {
-            dropped.append("\(kind.rawValue): \(thing.words)")
-            return
-        }
-        let named = Set(spots.map(told.piece(at:)))
-        let name = Told.plain(told.said(title))
-        if let old = things[kind]?.firstIndex(where: { Told.plain(told.said($0.title)) == name }) {
-            things[kind]![old].named.formUnion(named)
-            things[kind]![old].thought.formUnion(own.subtracting(named))
-            if !here.insert(name).inserted { gaps.append(.init(piece: told.piece(at: title), kind: .oneOrTwo)) }
-        } else {
-            here.insert(name)
-            things[kind, default: []].append(.init(title: title, named: named, thought: own.subtracting(named)))
-        }
-    }
-
-    mutating func add(gaps found: [IdeaAnswer.Gap], from part: Range<Int>) {
-        var seen: Set<Int> = []
-        for gap in found.prefix(3) {
-            guard let piece = valid([gap.piece], part).first, seen.insert(piece).inserted else { continue }
-            gaps.append(.init(piece: piece, kind: .missing(gap.missing)))
-        }
-    }
-
-    /// Scenes stay where they were told. One moves only if the author's own words say so.
-    func ordered(_ times: [IdeaAnswer.Time]) -> [IdeaReading.Scene] {
-        var line: [Int] = [], order: [Int: IdeaReading.Order] = [:]
-        let byTelling = scenes.indices.sorted { scenes[$0].pieces.min()! < scenes[$1].pieces.min()! }
-        for (position, index) in byTelling.enumerated() {
-            let time = index < times.count ? times[index] : .init(.notSaid)
-            let first = scenes[index].pieces.min()!
-            let near = scenes[index].pieces.union(first > 0 ? [first - 1] : [])
-            let clue = told.places(of: time.clue, in: near).first
-            order[index] = clue.map { .said($0) } ?? .asTold
-            let previous = position > 0 ? line.firstIndex(of: byTelling[position - 1])! : -1
-            switch (time.when, clue) {
-            case (.first, .some): line.insert(index, at: 0)
-            case (.before, .some) where position > 0: line.insert(index, at: previous)
-            case (.after, _), (.last, .some): line.insert(index, at: time.when == .last ? line.count : previous + 1)
-            default:
-                line.insert(index, at: previous + 1)
-                order[index] = position == 0 ? .asTold : .unsure
+            let named = Set(spots.map(told.piece(at:))), name = Told.plain(told.said(title))
+            if let old = things[kind]?.firstIndex(where: { Told.plain(told.said($0.title)) == name }) {
+                things[kind]![old].named.formUnion(named)
+                things[kind]![old].thought.formUnion(own.subtracting(named))
+                if !here.insert(name).inserted { gaps.append(.init(piece: told.piece(at: title), kind: .oneOrTwo)) }
+            } else {
+                here.insert(name)
+                things[kind, default: []].append(.init(title: title, named: named, thought: own.subtracting(named)))
             }
         }
-        return line.map { index in
-            var scene = scenes[index]
-            scene.order = order[index]!
-            return scene
+    }
+
+    mutating func add(events found: [IdeaAnswer.Thing], from part: Range<Int>) {
+        // A piece belongs to one event, the first that asks for it.
+        var taken: Set<Int> = []
+        for event in found {
+            let own = valid(event.pieces, part).subtracting(taken)
+            guard let first = own.min() else {
+                dropped.append("event: \(event.words)")
+                continue
+            }
+            taken.formUnion(own)
+            let title = told.phrase(like: event.words, in: own)
+            if title == nil { dropped.append("title: \(event.words)") }
+            events.append(.init(title: title ?? told.opening(of: first), hasOpeningWordsAsTitle: title == nil, pieces: own, order: .asTold))
         }
+        events.sort { $0.pieces.min()! < $1.pieces.min()! }
+    }
+
+    /// Only events told one after the other are joined.
+    mutating func join(_ runs: [[Int]]) {
+        var joined: [IdeaReading.Scene] = [], home: [Int: Int] = [:]
+        for (number, run) in runs.enumerated() { for event in run where home[event - 1] == nil { home[event - 1] = number } }
+        for (index, event) in events.enumerated() {
+            if index > 0, let mine = home[index], mine == home[index - 1] {
+                joined[joined.count - 1].pieces.formUnion(event.pieces)
+                if joined.last!.hasOpeningWordsAsTitle, !event.hasOpeningWordsAsTitle {
+                    (joined[joined.count - 1].title, joined[joined.count - 1].hasOpeningWordsAsTitle) = (event.title, false)
+                }
+            } else { joined.append(event) }
+        }
+        events = joined
+    }
+
+    mutating func closePart() {
+        scenes += events
+        events = []
+    }
+
+    mutating func add(open found: [IdeaAnswer.Thing], from part: Range<Int>) {
+        for thing in found {
+            guard let place = told.phrase(like: thing.words, in: valid(thing.pieces, part)) else {
+                dropped.append("open: \(thing.words)")
+                continue
+            }
+            gaps.append(.init(piece: told.piece(at: place), kind: .open))
+        }
+    }
+
+    func words(of pieces: Set<Int>) -> String { told.passages(pieces).joined(separator: " … ") }
+
+    /// The pieces of a scene, with the one just before it if that is in no scene. "Oh, and before that" may be there.
+    func near(_ scene: IdeaReading.Scene) -> Set<Int> {
+        let before = scene.pieces.min()! - 1
+        return before < 0 || scenes.contains { $0.pieces.contains(before) } ? scene.pieces : scene.pieces.union([before])
+    }
+
+    /// Scenes stay where they were told. One moves only if the author's own words say so. Asked for the order,
+    /// Apple's model mostly guessed, so plain code looks for the words.
+    func ordered() -> [IdeaReading.Scene] {
+        var line: [Int] = [], end: [Int] = [], result = scenes, justMoved = false
+        for index in scenes.indices {
+            let cue = OrderWords.cue(in: told, near(scenes[index]))
+            result[index].order = cue.map { $0.when == .unclear ? .unsure : .said($0.words) } ?? (justMoved ? .unsure : .asTold)
+            // After a scene that jumped back, nobody can tell whether the next one goes on from there.
+            justMoved = false
+            switch cue?.when {
+            case .first: line.insert(index, at: 0)
+            case .last: end.append(index)
+            case .earlier where index > 0:
+                line.insert(index, at: line.firstIndex(of: index - 1) ?? line.count)
+                justMoved = true
+            default: line.append(index)
+            }
+        }
+        return (line + end).map { result[$0] }
     }
 
     /// Numbers that belong to this part, counted from 0.
     private func valid(_ numbers: [Int], _ part: Range<Int>) -> Set<Int> {
         Set(numbers.map { $0 - 1 + part.lowerBound }.filter(part.contains))
-    }
-
-    /// Whether two titles share a word that starts with a capital in both. "Old Tom" and "Tom Reed" do.
-    static func shareAName(_ one: String, _ two: String) -> Bool {
-        if Told.plain(one) == Told.plain(two) { return true }
-        func names(_ text: String) -> Set<String> {
-            Set(Told.words(in: text).filter { text[$0.range].first!.isUppercase }.map(\.plain))
-        }
-        return !names(one).isDisjoint(with: names(two))
     }
 }

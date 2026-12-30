@@ -1,7 +1,7 @@
 // Asks Apple's on-device model to sort the invented ideas, scores the result, and can keep the raw answers for the
 // tests. Nothing leaves this Mac. Run it in Packages/IdeaReader:
 //
-//   swift run -c release TryIdeas [--way atOnce|inSteps|byPiece] [--only <id>] [--held] [--varied] [--show] [--record]
+//   swift run -c release TryIdeas [--only <id>] [--held] [--varied] [--show] [--record]
 //
 // --held adds the ideas kept aside for the final score. --show prints every reading in full.
 import AppleIdeaModel
@@ -32,13 +32,12 @@ final class Recorder: IdeaModel {
 
 let arguments = CommandLine.arguments
 func value(after flag: String) -> String? { arguments.firstIndex(of: flag).map { arguments[$0 + 1] } }
-let way = value(after: "--way").flatMap(IdeaReader.Way.init) ?? .inSteps
 let recorder = Recorder(AppleIdeaModel(varied: arguments.contains("--varied")))
 do { try recorder.check("") } catch {
     print("Apple's model cannot be used here: \(error). Nothing was tried.")
     exit(2)
 }
-let reader = IdeaReader(model: recorder, way: way)
+let reader = IdeaReader(model: recorder)
 var scores: [Score] = [], rows: [String] = []
 for idea in try PracticeIdea.all() where arguments.contains("--held") || !idea.heldBack {
     if let only = value(after: "--only"), only != idea.id { continue }
@@ -56,7 +55,7 @@ for idea in try PracticeIdea.all() where arguments.contains("--held") || !idea.h
         let later = await reader.read(more.text, known: reading.known)
         print("### Told later\n" + (arguments.contains("--show") ? later.summary : ""))
         for match in later.matches {
-            print("  ? \(later.known[later.index(match.new)].title) = \(reading.known[match.known].title)\(match.sharesWords ? "" : " (model only)")")
+            print("  ? \(later.known[later.index(match.new)].title) = \(reading.known[match.known].title)")
         }
     }
 }

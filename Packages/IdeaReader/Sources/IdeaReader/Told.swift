@@ -64,6 +64,32 @@ public struct Told: Hashable, Sendable {
         }
     }
 
+    private static let longestTitle = 8
+    private static let negations: Set<String> = ["not", "t", "never", "no", "ne", "nicht", "kein", "keine", "non", "nunca"]
+
+    /// The author's own phrase that comes closest to a title the model wrote. It is always one unbroken run of
+    /// their words, so nothing can be turned around or left out in the middle. Nil if too little of it was said.
+    func phrase(like title: String, in allowed: Set<Int>) -> Range<String.Index>? {
+        let wanted = Self.words(in: title).map(\.plain).filter { $0.count > 2 }.prefix(Self.longestTitle)
+        var best: (count: Int, run: ClosedRange<Int>)?
+        for start in words.indices where allowed.contains(words[start].piece) {
+            guard var next = wanted.firstIndex(where: { Self.isNearly($0, words[start].plain) }) else { continue }
+            var count = 1, end = start
+            next += 1
+            for index in words.indices[(start + 1)...].prefix(Self.longestTitle - 1) {
+                guard allowed.contains(words[index].piece) else { break }
+                guard let found = wanted[next...].firstIndex(where: { Self.isNearly($0, words[index].plain) }) else { continue }
+                (count, end, next) = (count + 1, index, found + 1)
+            }
+            if count > best?.count ?? 0 || (count == best!.count && end - start < best!.run.count - 1) { best = (count, start...end) }
+        }
+        guard let best, best.count >= 2, best.count * 2 >= wanted.count else { return nil }
+        var start = best.run.lowerBound
+        // "Opens the letter" must not stand for "never opens the letter".
+        while start > 0, Self.negations.contains(words[start - 1].plain) { start -= words[start - 1].plain == "t" && start > 1 ? 2 : 1 }
+        return words[start].range.lowerBound..<words[best.run.upperBound].range.upperBound
+    }
+
     func piece(at range: Range<String.Index>) -> Int { pieces.firstIndex { $0.contains(range.lowerBound) }! }
 
     /// The first words of a piece, for a title when there is nothing better.
@@ -81,23 +107,32 @@ public struct Told: Hashable, Sendable {
         text.split { !$0.isLetter && !$0.isNumber }.map { (plain($0), $0.startIndex..<$0.endIndex) }
     }
 
-    /// One slip in a word of five letters or more, two in a word of nine or more.
+    /// One slip in a word of five letters or more, two in a word of nine or more. Two letters swapped are one slip.
     static func isNearly(_ one: String, _ two: String) -> Bool {
         if one == two { return true }
         let one = Array(one), two = Array(two), shorter = min(one.count, two.count)
         let slips = shorter >= 9 ? 2 : shorter >= 5 ? 1 : 0
         guard slips > 0, abs(one.count - two.count) <= slips else { return false }
-        var row = Array(0...two.count)
+        var rows = [Array(0...two.count)]
         for i in one.indices {
-            var corner = row[0]
-            row[0] = i + 1
+            var row = [i + 1]
             for j in two.indices {
-                let next = min(row[j] + 1, row[j + 1] + 1, corner + (one[i] == two[j] ? 0 : 1))
-                corner = row[j + 1]
-                row[j + 1] = next
+                var cost = min(row[j] + 1, rows[i][j + 1] + 1, rows[i][j] + (one[i] == two[j] ? 0 : 1))
+                if i > 0, j > 0, one[i] == two[j - 1], one[i - 1] == two[j] { cost = min(cost, rows[i - 1][j - 1] + 1) }
+                row.append(cost)
             }
+            rows.append(row)
         }
-        return row[two.count] <= slips
+        return rows[one.count][two.count] <= slips
+    }
+
+    /// Whether two titles share a word that starts with a capital in both. "Old Tom" and "Tom Reed" do.
+    static func shareAName(_ one: String, _ two: String) -> Bool {
+        if plain(one) == plain(two) { return true }
+        func names(_ text: String) -> Set<String> {
+            Set(words(in: text).filter { text[$0.range].first!.isUppercase && $0.plain.count > 2 }.map(\.plain))
+        }
+        return !names(one).isDisjoint(with: names(two))
     }
 
     // MARK: Cutting
@@ -110,15 +145,16 @@ public struct Told: Hashable, Sendable {
         "et", "mais", "puis", "alors", "quand", "parce", "qui",
         "und", "aber", "dann", "weil", "y", "pero", "entonces", "cuando", "e", "ma", "poi", "quando",
     ]
-    private static let shortest = 3, longest = 14
+    private static let shortest = 3, longest = 18
 
     private static func cut(_ text: String, _ words: [(plain: String, range: Range<String.Index>)]) -> [Range<String.Index>] {
-        guard let first = words.first else { return text.isEmpty ? [] : [text.startIndex..<text.endIndex] }
+        guard !text.isEmpty else { return [] }
         var starts = [text.startIndex], count = 1, joint: Int?, begun = 0
-        _ = first
         for index in words.indices.dropFirst() {
             let between = text[words[index - 1].range.upperBound..<words[index].range.lowerBound]
-            let ends = between.contains { enders.contains($0) } && between.contains(where: \.isWhitespace)
+            // "Mr. Hale" and "J. Hale" are not two sentences.
+            let last = words[index - 1], isShort = last.plain.count <= 3 && text[last.range].first!.isUppercase && between == ". "
+            let ends = between.contains { enders.contains($0) } && between.contains(where: \.isWhitespace) && !isShort
             let pauses = between.contains { pauses.contains($0) } || between.contains(" - ")
             if (ends && count >= 2) || (pauses && count >= shortest) {
                 begin(index)

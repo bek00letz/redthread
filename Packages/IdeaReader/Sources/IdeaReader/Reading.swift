@@ -32,7 +32,8 @@ public struct IdeaReading: Sendable {
 
     public struct Gap: Hashable, Sendable {
         public enum Kind: Hashable, Sendable {
-            case missing(Missing)
+            /// The author said they don't know this yet.
+            case open
             /// These words were listed twice: one person or place, or two with one name.
             case oneOrTwo
             case order
@@ -45,11 +46,15 @@ public struct IdeaReading: Sendable {
     public struct Match: Hashable, Sendable {
         public var new: Subject
         public var known: Int
-        /// They share a word. If not, only the model thinks so.
-        public var sharesWords: Bool
     }
 
-    public enum Subject: Hashable, Sendable { case person(Int), place(Int), scene(Int) }
+    /// Two cards of one telling that share a name, such as Bastian and Bastian Orr. Also never joined unasked.
+    public struct Double: Hashable, Sendable {
+        public var one: Subject
+        public var other: Subject
+    }
+
+    public enum Subject: Hashable, Sendable { case person(Int), place(Int) }
 
     public struct Unread: Hashable, Sendable {
         public var pieces: Range<Int>
@@ -65,6 +70,7 @@ public struct IdeaReading: Sendable {
     public var chapters: [Range<Int>] = []
     public var gaps: [Gap] = []
     public var matches: [Match] = []
+    public var doubles: [Double] = []
     public var unread: [Unread] = []
     /// What the model sent back and plain code threw away.
     public var dropped: [String] = []

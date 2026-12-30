@@ -6,7 +6,6 @@ extension IdeaReading {
         switch subject {
         case .person(let index): index
         case .place(let index): people.count + index
-        case .scene(let index): people.count + places.count + index
         }
     }
 
@@ -29,6 +28,8 @@ extension IdeaReading {
         }
         for chapter in chapters { lines.append("Chapter: scenes \(chapter.lowerBound + 1) to \(chapter.upperBound)") }
         for gap in gaps { lines.append("Gap: \(gap.kind) in “\(told.said(gap.piece))”") }
+        for double in doubles { lines.append("Question: is \(known[index(double.one)].title) the same as \(known[index(double.other)].title)?") }
+        for part in unread { lines.append("Not read: pieces \(part.pieces.lowerBound + 1) to \(part.pieces.upperBound), \(part.problem.rawValue)") }
         lines.append("Left over: \(words(Set(leftOver)))")
         return lines.joined(separator: "\n")
     }

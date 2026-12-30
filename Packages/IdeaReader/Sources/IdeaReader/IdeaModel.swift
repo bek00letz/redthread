@@ -11,70 +11,38 @@ public protocol IdeaModel: Sendable {
 }
 
 public enum IdeaQuestion: Codable, Hashable, Sendable {
-    /// People, places and scenes in one go.
-    case everything([String])
-    case peopleAndPlaces([String])
-    case scenes([String])
-    /// What each piece is about, one by one.
-    case labels([String])
-    /// When each of these scenes happens, given in the order they were told.
-    case order([String])
-    case gaps([String])
-    /// Which of the new ones may be one of those already there.
-    case same(new: [String], known: [String])
+    case people([String])
+    /// Who is still missing from this list.
+    case morePeople([String], listed: [String])
+    case places([String])
+    /// Whatever happens, big or small.
+    case events([String])
+    /// Which of these events, given in the order they were told, are one scene.
+    case together([String])
+    /// Where the author says they don't know something yet.
+    case open([String])
     /// Where a new chapter begins, given the scenes in story order.
     case chapters([String])
 }
 
 /// One answer, exactly as the model gave it. Numbers are counted from 1. Unused parts are empty.
 public struct IdeaAnswer: Codable, Hashable, Sendable {
+    /// A person, a place, an event or an open question, in a few words and the numbers they go with.
     public struct Thing: Codable, Hashable, Sendable {
         public var words: String
         public var pieces: [Int]
         public init(_ words: String, _ pieces: [Int]) { (self.words, self.pieces) = (words, pieces) }
     }
 
-    public struct Scene: Codable, Hashable, Sendable {
-        public var title: String
-        public var pieces: [Int]
-        public init(_ title: String, _ pieces: [Int]) { (self.title, self.pieces) = (title, pieces) }
+    public var things: [Thing] = []
+    /// Events that are one scene.
+    public var runs: [[Int]] = []
+    /// Scenes that begin a chapter.
+    public var starts: [Int] = []
+    public init(things: [Thing] = [], runs: [[Int]] = [], starts: [Int] = []) {
+        (self.things, self.runs, self.starts) = (things, runs, starts)
     }
-
-    /// When a scene happens, next to the one told just before it.
-    public enum When: String, Codable, Hashable, Sendable, CaseIterable { case first, before, after, last, notSaid }
-
-    public struct Time: Codable, Hashable, Sendable {
-        public var when: When
-        /// The author's words that say so.
-        public var clue: String
-        public init(_ when: When, _ clue: String = "") { (self.when, self.clue) = (when, clue) }
-    }
-
-    public struct Gap: Codable, Hashable, Sendable {
-        public var piece: Int
-        public var missing: Missing
-        public init(_ piece: Int, _ missing: Missing) { (self.piece, self.missing) = (piece, missing) }
-    }
-
-    public struct Pair: Codable, Hashable, Sendable {
-        public var new: Int
-        public var known: Int
-        public init(_ new: Int, _ known: Int) { (self.new, self.known) = (new, known) }
-    }
-
-    public var people: [Thing] = []
-    public var places: [Thing] = []
-    public var scenes: [Scene] = []
-    /// One for each scene.
-    public var times: [Time] = []
-    public var gaps: [Gap] = []
-    public var pairs: [Pair] = []
-    public var chapters: [Int] = []
-    public init() {}
 }
-
-/// What was not said. The question itself is written elsewhere, from the author's sentence.
-public enum Missing: String, Codable, Hashable, Sendable, CaseIterable { case who, `where`, when, why, whatHappens }
 
 /// Why something was not sorted. The text is always kept.
 public enum IdeaProblem: String, Error, Codable, Hashable, Sendable {

@@ -2,16 +2,12 @@ import Foundation
 
 /// Sorts what an author said. It never fails: what could not be sorted is left over, with the reason.
 public struct IdeaReader: Sendable {
-    /// The ways of asking that the trial compares.
-    public enum Way: String, Codable, Sendable, CaseIterable { case atOnce, inSteps, byPiece }
-
     private let model: (any IdeaModel)?
-    private let way: Way
     /// About as many words as Apple's model sorts well at once.
     private let most: Int
 
-    public init(model: (any IdeaModel)?, way: Way = .inSteps, most: Int = 300) {
-        (self.model, self.way, self.most) = (model, way, most)
+    public init(model: (any IdeaModel)?, most: Int = 300) {
+        (self.model, self.most) = (model, most)
     }
 
     /// `known` is what the project already has, when the author tells more later.
@@ -28,13 +24,16 @@ public struct IdeaReader: Sendable {
         }
         var sorter = Sorter(told: reading.told)
         for part in parts(of: reading.told) { await sort(part, into: &sorter, &reading) }
-        reading.people = sorter.cards(.person)
         reading.places = sorter.cards(.place)
-        let times = await times(of: sorter, &reading)
-        reading.scenes = sorter.ordered(times)
+        // The model sometimes lists a hotel among the people too.
+        let places = Set(reading.places.map { Told.plain(reading.title($0)) })
+        reading.people = sorter.cards(.person).filter { !places.contains(Told.plain(reading.title($0))) }
+        reading.scenes = sorter.ordered()
         reading.chapters = await chapters(of: reading)
         reading.gaps += sorter.gaps + reading.scenes.filter { $0.order == .unsure }.map { .init(piece: $0.pieces.min()!, kind: .order) }
-        reading.matches = await matches(of: reading, known)
+        reading.matches = matches(of: reading, known)
+        reading.doubles = doubles(of: reading.people.map(reading.title), IdeaReading.Subject.person)
+            + doubles(of: reading.places.map(reading.title), IdeaReading.Subject.place)
         reading.dropped = sorter.dropped
         return reading
     }
@@ -57,17 +56,22 @@ public struct IdeaReader: Sendable {
     private func sort(_ part: Range<Int>, into sorter: inout Sorter, _ reading: inout IdeaReading) async {
         let pieces = part.map(reading.told.said)
         do {
-            var answer: IdeaAnswer
-            switch way {
-            case .atOnce: answer = try await ask(.everything(pieces))
-            case .byPiece: answer = try await ask(.labels(pieces))
-            case .inSteps:
-                answer = try await ask(.peopleAndPlaces(pieces))
-                answer.scenes = try await ask(.scenes(pieces)).scenes
+            // These answers are needed before any is used, so a part is read whole or left over whole.
+            let people = try await ask(.people(pieces)).things
+            let places = try await ask(.places(pieces)).things, events = try await ask(.events(pieces)).things
+            // These are extra. Without them the cards are still good.
+            let more = try? await ask(.morePeople(pieces, listed: people.map(\.words))).things
+            let open = try? await ask(.open(pieces)).things
+            sorter.add(people, .person, from: part)
+            sorter.add((more ?? []).filter { new in !people.contains { Told.plain($0.words) == Told.plain(new.words) } }, .person, from: part)
+            sorter.add(places, .place, from: part)
+            sorter.add(events: events, from: part)
+            sorter.add(open: open ?? [], from: part)
+            // A few events are a few scenes. Asked about those, the model puts the whole story into one.
+            if sorter.events.count >= 8, let runs = try? await ask(.together(sorter.events.map { sorter.words(of: $0.pieces) })).runs {
+                sorter.join(runs)
             }
-            sorter.add(answer, from: part)
-            // Gaps are extra. Without them the cards are still good.
-            if let gaps = try? await ask(.gaps(pieces)) { sorter.add(gaps: gaps.gaps, from: part) }
+            sorter.closePart()
         } catch IdeaProblem.tooLong where part.count > 1 {
             let middle = (part.lowerBound + part.upperBound) / 2
             await sort(part.lowerBound..<middle, into: &sorter, &reading)
@@ -77,47 +81,33 @@ public struct IdeaReader: Sendable {
         }
     }
 
-    private func times(of sorter: Sorter, _ reading: inout IdeaReading) async -> [IdeaAnswer.Time] {
-        if way != .inSteps { return sorter.times }
-        guard sorter.scenes.count > 1 else { return [] }
-        return (try? await ask(.order(sorter.scenes.map { sorter.words(of: $0.pieces) })).times)
-            ?? sorter.scenes.map { _ in .init(.notSaid) }
-    }
-
     /// Only with enough scenes, and only if every chapter gets at least two.
     private func chapters(of reading: IdeaReading) async -> [Range<Int>] {
-        guard reading.scenes.count >= 6,
+        guard reading.scenes.count >= 8,
               let answer = try? await ask(.chapters(reading.scenes.map(reading.title))) else { return [] }
         let count = reading.scenes.count
-        let starts = [0] + Set(answer.chapters.map { $0 - 1 }).filter { (1..<count).contains($0) }.sorted()
+        let starts = [0] + Set(answer.starts.map { $0 - 1 }).filter { (1..<count).contains($0) }.sorted()
         let runs = zip(starts, starts.dropFirst() + [count]).map { $0..<$1 }
         return runs.count > 1 && runs.allSatisfy { $0.count > 1 } ? runs : []
     }
 
-    /// A shared name is found by plain search. The model may add others, such as "his sister" for Ilse.
-    private func matches(of reading: IdeaReading, _ known: [KnownCard]) async -> [IdeaReading.Match] {
-        guard !known.isEmpty else { return [] }
-        let new = reading.known
-        guard !new.isEmpty else { return [] }
-        func subject(_ index: Int) -> IdeaReading.Subject {
-            if index < reading.people.count { return .person(index) }
-            let index = index - reading.people.count
-            return index < reading.places.count ? .place(index) : .scene(index - reading.places.count)
+    /// A new card that shares a name with one already there, or whose title is among the words of its card.
+    private func matches(of reading: IdeaReading, _ known: [KnownCard]) -> [IdeaReading.Match] {
+        func matches(_ card: IdeaReading.Card, _ kind: KnownCard.Kind, _ subject: IdeaReading.Subject) -> [IdeaReading.Match] {
+            let title = reading.title(card), old = known.indices.filter { known[$0].kind == kind }
+            let named = old.filter { Told.shareAName(title, known[$0].title) }
+            let words = Set(Told.words(in: title).map(\.plain))
+            let found = named.isEmpty ? old.filter { words.isSubset(of: Told.words(in: known[$0].words).map(\.plain)) } : named
+            return found.map { .init(new: subject, known: $0) }
         }
-        func line(_ card: KnownCard) -> String { "\(card.kind.rawValue): \(card.title) (\(card.words.prefix(160)))" }
-        var matches: [IdeaReading.Match] = []
-        for (index, card) in new.enumerated() where card.kind != .scene {
-            for (other, old) in known.enumerated() where old.kind == card.kind && Sorter.shareAName(card.title, old.title) {
-                matches.append(.init(new: subject(index), known: other, sharesWords: true))
-            }
+        return reading.people.enumerated().flatMap { matches($1, .person, .person($0)) }
+            + reading.places.enumerated().flatMap { matches($1, .place, .place($0)) }
+    }
+
+    private func doubles(of titles: [String], _ subject: (Int) -> IdeaReading.Subject) -> [IdeaReading.Double] {
+        titles.indices.flatMap { one in
+            titles.indices.filter { $0 > one && Told.shareAName(titles[one], titles[$0]) }.map { .init(one: subject(one), other: subject($0)) }
         }
-        let pairs = (try? await ask(.same(new: new.map(line), known: known.map(line))).pairs) ?? []
-        for pair in pairs where new.indices.contains(pair.new - 1) && known.indices.contains(pair.known - 1) {
-            let (one, two) = (pair.new - 1, pair.known - 1)
-            guard new[one].kind == known[two].kind, !matches.contains(where: { $0.new == subject(one) }) else { continue }
-            matches.append(.init(new: subject(one), known: two, sharesWords: false))
-        }
-        return matches
     }
 
     private func ask(_ question: IdeaQuestion) async throws -> IdeaAnswer {
