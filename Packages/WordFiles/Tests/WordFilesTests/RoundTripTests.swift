@@ -168,6 +168,70 @@ struct RoundTripTests {
         #expect(modern.type == "png" && modern.wasConverted)
     }
 
+    /// The paragraphs of a chapter as Word shows them, and as they come back.
+    private func trip(_ blocks: [TextBlock], _ language: LanguageTag, change: (String) -> String = { $0 }) throws -> (shown: [String], back: [TextBlock]) {
+        var ids = IdentityMaker.repeatable(8)
+        var project = Project(id: ids.make(), language: language)
+        let chapter = try project.addSection(role: .chapter, title: "One", ids: &ids)
+        try project.setSection(ProjectSection(header: project.sections[chapter]!.header, scenes: [ProjectScene(id: ids.make(), blocks: blocks)]))
+        let file = try ZipReader(WordExport.make(from: project, options: .init(page: .a4)) { _ in Data() }.data, limits: .standard)
+        var writer = ZipWriter()
+        var document = ""
+        for name in file.entries.values.map(\.name).sorted() {
+            var content = try #require(try file.read(name, limit: 1 << 20))
+            if name == "word/document.xml" {
+                document = change(String(decoding: content, as: UTF8.self))
+                content = Data(document.utf8)
+            }
+            try writer.add(name, content)
+        }
+        let shown = document.components(separatedBy: "<w:pStyle w:val=\"Quote\"/>").dropFirst().map { paragraph in
+            paragraph.components(separatedBy: "</w:p>")[0].components(separatedBy: "<w:t xml:space=\"preserve\">").dropFirst()
+                .map { $0.components(separatedBy: "</w:t>")[0] }.joined()
+        }
+        let manuscript = try WordManuscript.read(writer.finished())
+        let back = try manuscript.makeProject(manuscript.structure(), ids: &ids).project
+        return (shown, try #require(back.inOrder.first).blocks)
+    }
+
+    @Test("a quote goes out with its marks and comes back without them, however often")
+    func quotationMarks() throws {
+        var ids = IdentityMaker.repeatable(9)
+        func quote(_ inlines: Inline...) -> TextBlock { TextBlock(header: BlockHeader(id: ids.make(), kind: .quote), inlines: inlines) }
+        let note = Inline.footnote(Footnote(id: ids.make(), content: [TextBlock(id: ids.make(), kind: .quote, text: "A flat boat.")]))
+        let blocks = [
+            quote(.text("Nobody owns ", .none), .text("the tide.", Marks(styles: [.emphasis])), note, .text(" ", .none)),
+            quote(),
+            quote(.text("Ask ", .none), .text("the ferry", Marks(link: "https://example.com/ferry"))),
+            TextBlock(id: ids.make(), text: "She put the book down."),
+            quote(.text("„Typed by hand.”", .none)),
+        ]
+        for (language, expected) in [
+            ("en", ["“Nobody owns the tide. ", "", "“Ask the ferry”", "„Typed by hand.”"]),
+            ("fr", ["«\u{A0}Nobody owns the tide. ", "", "«\u{A0}Ask the ferry\u{A0}»", "„Typed by hand.”"]),
+        ] as [(LanguageTag, [String])] {
+            var now = blocks
+            for _ in 0..<3 {
+                let (shown, back) = try trip(now, language)
+                #expect(shown == expected)
+                #expect(back.map(\.plainText) == blocks.map(\.plainText) && back.map(\.kind) == blocks.map(\.kind))
+                now = back
+            }
+        }
+        let (shown, back) = try trip([quote(.text("הגאות שלנו.", .none), note)], "he")
+        #expect(shown.count == 1 && back[0].plainText == "הגאות שלנו.\u{FFFC}")
+    }
+
+    @Test("words typed in Word beside a quote's marks stay, and so do marks once it is no quote")
+    func editedQuotes() throws {
+        var ids = IdentityMaker.repeatable(10)
+        let quote = TextBlock(id: ids.make(), kind: .quote, text: "Nobody owns the tide.")
+        let typed = try trip([quote], "en") { $0.replacingOccurrences(of: ">“<", with: ">“Truly. <").replacingOccurrences(of: ">”<", with: ">” So they say.<") }
+        #expect(typed.back.map(\.plainText) == ["Truly. Nobody owns the tide. So they say."])
+        let plain = try trip([quote], "en") { $0.replacingOccurrences(of: "<w:pStyle w:val=\"Quote\"/>", with: "") }
+        #expect(plain.back.map(\.plainText) == ["“Nobody owns the tide.”"])
+    }
+
     @Test("what a Word file cannot hold is said, one by one")
     func exportLosses() throws {
         var ids = IdentityMaker.repeatable(2)

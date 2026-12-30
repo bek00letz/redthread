@@ -164,6 +164,29 @@ extension Project {
         }
     }
 
+    /// Makes every paragraph a range touches one of the form's elements.
+    public mutating func setElement(_ element: ProjectForm.TextElement, _ range: Range<Int>, in id: SectionID) throws {
+        try edit(id) { section in
+            section.updateBlocks(touching: range) { header in
+                header.kind = element.kind
+                header.level = element.level
+            }
+            return nil
+        }
+    }
+
+    /// Says which language the words in a range are in. Nothing is stored where that is already so.
+    public mutating func setLanguage(_ language: LanguageTag, _ range: Range<Int>, in id: SectionID) throws {
+        let own = self.language(of: id)
+        try edit(id) { section in
+            for (block, part) in section.blocks(touching: range) {
+                let isUsual = language == block.header.language ?? own
+                section.mark(part) { $0.language = isUsual ? nil : language }
+            }
+            return nil
+        }
+    }
+
     public func copy(_ range: Range<Int>, in id: SectionID) throws -> Fragment {
         guard let section = sections[id] else { throw EditError.noSuchSection }
         var fragment = section.copy(range, origin: self.id, language: language)

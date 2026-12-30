@@ -185,6 +185,287 @@ final class WindowTests: XCTestCase {
         app.terminate()
         launch("dark contrast", ["RehearsalSample": "novel", "RehearsalLook": "dark"])
         keep("contrast-dark")
+        app.terminate()
+        launch("styles contrast", ["RehearsalSample": "styles", "RehearsalLook": "light", "RehearsalSize": "1000x1000"])
+        keep("contrast-styles")
+    }
+
+    // MARK: Sections and styles
+
+    private func row(_ title: String) -> XCUIElement { sidebar.staticTexts[title].firstMatch }
+
+    /// The whole screen, because an open menu is a window of its own.
+    private func keepScreen(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func choose(_ menu: String, _ item: String) {
+        app.menuBars.menuBarItems[menu].click()
+        app.menuBars.menuItems[item].firstMatch.click()
+    }
+
+    func testSectionMenuPutsThingsWhereTheyBelong() {
+        launch("sections", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        let plus = app.windows.firstMatch.toolbars.descendants(matching: .any)
+            .matching(NSPredicate(format: "label IN %@ OR title == 'Add'", ["Add", "Add a section"])).firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), app.windows.firstMatch.toolbars.firstMatch.debugDescription)
+        plus.click()
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("add-button-open")
+        // Only what is on screen: the menu bar has items of the same name, without a size while it is closed.
+        for title in ["New chapter", "New scene", "Add notes"] {
+            let items = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
+            XCTAssertTrue(items.contains { $0.frame.width > 0 && $0.frame.minY > plus.frame.minY }, "\(title) is behind the + button")
+        }
+        app.typeKey(.escape, modifierFlags: [])
+        app.menuBars.menuBarItems["Section"].click()
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("section-menu-open")
+        // Rows are dragged. A menu for every step would be tiring.
+        let moves = app.menuBars.menuBarItems["Section"].menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Move '"))
+        XCTAssertEqual(moves.count, 0)
+        app.menuBars.menuItems["Add title page"].click()
+        app.typeText("The Salt Ferry")
+        XCTAssertEqual(text, "The Salt Ferry\n")
+        XCTAssertLessThan(row("Title page").frame.minY, row("Dedication").frame.minY)
+        // There is one dedication, so the item leads there.
+        choose("Section", "Go to dedication")
+        wait("The dedication is on the page") { self.text == "For whoever kept the lamp lit.\n" }
+        app.typeText("Yes: ")
+        XCTAssertTrue(text.hasPrefix("Yes: "))
+        // A part begins at the current chapter, and its name is what is typed.
+        row("A letter under the chair").click()
+        Thread.sleep(forTimeInterval: 0.4)
+        choose("Section", "New part")
+        app.typeText("Slack water\r")
+        XCTAssertTrue(row("Slack water").waitForExistence(timeout: 5))
+        XCTAssertLessThan(row("Slack water").frame.minY, row("A letter under the chair").frame.minY)
+        XCTAssertGreaterThan(row("Slack water").frame.minY, row("The crossing").frame.minY)
+    }
+
+    func testAsterisksMakeASceneAndStylesFollowTheirRules() {
+        launch("asterisks")
+        app.typeText("First.\r***\rSecond.")
+        XCTAssertEqual(text, "First.\nSecond.\n")
+        wait("Two scenes are listed") { self.row("First.").exists && self.row("Second.").exists }
+        // The first scenes of a book stand inside their chapter.
+        XCTAssertGreaterThan(row("First.").frame.minX, row("Chapter 1").frame.minX + 8)
+        app.typeKey("1", modifierFlags: [.command, .option])
+        app.menuBars.menuBarItems["Format"].click()
+        XCTAssertTrue(app.menuBars.menuItems["Heading"].isEnabled)
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("format-menu-open")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeText("\rAfter.")
+        XCTAssertEqual(text, "First.\nSecond.\nAfter.\n")
+    }
+
+    func testNamingAndDeletingInTheSidebar() {
+        launch("naming", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        row("A letter under the chair").doubleClick()
+        let field = sidebar.textFields.firstMatch
+        wait("The row can be typed in") { field.exists }
+        app.typeText("The short")
+        keep("naming-a-row")
+        app.typeText(" leg\r")
+        XCTAssertTrue(row("The short leg").waitForExistence(timeout: 5))
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(row("A letter under the chair").waitForExistence(timeout: 5))
+        // Escape keeps the old name.
+        app.typeKey("r", modifierFlags: [.command, .option])
+        app.typeText("Never")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(row("A letter under the chair").waitForExistence(timeout: 5))
+        XCTAssertFalse(row("Never").exists)
+        // With the keyboard: into the list, and delete.
+        app.typeKey(.leftArrow, modifierFlags: [.command, .option])
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertTrue(row("A letter under the chair").waitForNonExistence(timeout: 5))
+        app.menuBars.menuBarItems["Edit"].click()
+        XCTAssertTrue(app.menuBars.menuItems["Undo delete “A letter under the chair”"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(row("A letter under the chair").waitForExistence(timeout: 5))
+        XCTAssertEqual(text, "It took him until dark to work the letter free.\n")
+    }
+
+    func testMovingInTheSidebar() {
+        launch("moving", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        func isAbove(_ first: String, _ second: String) -> Bool { row(first).frame.minY < row(second).frame.minY }
+        row("A letter under the chair").click()
+        app.typeKey(.upArrow, modifierFlags: [.command, .control])
+        wait("One step up") { isAbove("A letter under the chair", "The crossing") }
+        app.typeKey("z", modifierFlags: .command)
+        wait("Undone") { isAbove("The crossing", "A letter under the chair") }
+
+        // Dragged below the last chapter of the other part.
+        drag("A letter under the chair", below: "Three bells for the door", holding: 0.5)
+        wait("It is in the other part") { isAbove("Three bells for the door", "A letter under the chair") }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo") { isAbove("A letter under the chair", "Three bells for the door") }
+    }
+
+    func testStepsWithTheKeyboard() {
+        launch("steps", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        func order(_ titles: String...) -> Bool {
+            let places = titles.map { row($0).frame.minY }
+            return zip(places, places.dropFirst()).allSatisfy { $0 < $1 }
+        }
+        let letter = "A letter under the chair", bells = "Three bells for the door"
+        // From the list, where the keyboard stays.
+        row(letter).click()
+        wait("Its text is on the page") { self.text.hasPrefix("It took him") }
+        app.typeKey(.leftArrow, modifierFlags: [.command, .option])
+        // Below Chapter 3, between the parts, into the next part, and below its first chapter.
+        for _ in 0..<4 { app.typeKey(.downArrow, modifierFlags: [.command, .control]) }
+        wait("Four steps down lead below the first chapter of the next part") { order("High water", bells, letter) }
+        app.typeKey(.upArrow, modifierFlags: [])
+        wait("The arrows still belong to the list") { self.text.hasPrefix("There was no wind") }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo for all four") { order("The crossing", letter, "High water", bells) }
+
+        // While writing, the caret stays in the same words.
+        row(letter).click()
+        wait("Its text is on the page") { self.text.hasPrefix("It took him") }
+        app.typeKey(.upArrow, modifierFlags: .command)
+        app.typeText("Again: ")
+        app.typeKey(.upArrow, modifierFlags: [.command, .control])
+        wait("One step up") { order("Low water", letter, "The crossing") }
+        app.typeText("it ")
+        XCTAssertEqual(text, "Again: it It took him until dark to work the letter free.\n")
+        // With Shift the same arrows select text, as everywhere on the Mac.
+        app.typeKey(.upArrow, modifierFlags: [.command, .shift])
+        app.typeText("Once ")
+        XCTAssertEqual(text, "Once It took him until dark to work the letter free.\n")
+        XCTAssertTrue(order("Low water", letter, "The crossing"))
+    }
+
+    /// In a list longer than the window, the marked row stays in sight.
+    func testStepsScrollALongList() {
+        launch("long steps", ["RehearsalSample": "many chapters", "RehearsalLook": "light"])
+        row("Day 1").click()
+        let words = text
+        for _ in 0..<30 { app.typeKey(.downArrow, modifierFlags: [.command, .control]) }
+        wait("The row is still in the window") { self.app.windows.firstMatch.frame.contains(self.row("Day 1").frame) }
+        XCTAssertGreaterThan(row("Day 1").frame.minY, row("Day 31").frame.minY)
+        XCTAssertEqual(text, words)
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo") { self.row("Day 1").frame.minY < self.row("Day 2").frame.minY }
+    }
+
+    private func point(_ title: String, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        row(title).coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    private func drag(_ title: String, below other: String, holding: TimeInterval) {
+        drag(title, to: point(other, 0.4, 0.95), holding: holding)
+    }
+
+    /// - Parameter picture: taken while the row is still held.
+    private func drag(_ title: String, to target: XCUICoordinate, holding: TimeInterval, picture: String? = nil) {
+        if let picture {
+            // The way there takes longer the further it is, and the drag ends on its own. The middle of the hold is
+            // safe from both ends.
+            let start = point(title, 0.3, 0.5).screenPoint, end = target.screenPoint
+            let way = Double(hypot(end.x - start.x, end.y - start.y)) / Self.dragSpeed
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2 + way + holding / 2) {
+                MainActor.assumeIsolated { self.keepScreen(picture) }
+            }
+        }
+        point(title, 0.3, 0.5)
+            .click(forDuration: 0.6, thenDragTo: target, withVelocity: .init(CGFloat(Self.dragSpeed)), thenHoldForDuration: holding)
+    }
+
+    /// Points in a second, about as fast as a careful hand.
+    private static let dragSpeed = 300.0
+
+    func testDraggingASceneToAnotherChapter() {
+        launch("dragging scene", ["RehearsalSample": "novel", "RehearsalLook": "dark"])
+        let scene = "The lamp house, before", letter = "A letter under the chair"
+        drag(scene, to: point(letter, 0.4, 0.5), holding: 4, picture: "dragging-a-scene")
+        wait("It left its chapter") { !self.row(scene).exists }
+        row(letter).click()
+        wait("It is the last scene of the other one") {
+            self.row(scene).exists && self.row(scene).frame.minY > self.row(letter).frame.minY
+                && self.row(scene).frame.minY < self.row("Chapter 3").frame.minY
+        }
+        wait("Its text went along") { self.text.hasPrefix("It took him") && self.text.contains("On the last page there was a different hand.") }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo") { self.row(scene).exists && self.row(scene).frame.minY < self.row(letter).frame.minY }
+    }
+
+    /// At the lower edge of a chapter's row a scene lands behind its last one while the chapter is closed, and before
+    /// its first one when it is open. So where it lands says whether the chapter opened.
+    func testAClosedChapterOpensUnderADrag() {
+        launch("dragging over", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        let scene = "The lamp house, before", hat = "The harbour master slept in his hat."
+        XCTAssertFalse(row(hat).exists)
+        // A title is half as high as its row.
+        drag(scene, to: point("Chapter 3", 0.4, 1.35), holding: 4, picture: "dragging-over-a-closed-chapter")
+        row("Chapter 3").click()
+        wait("The scene is the first of that chapter") { self.text.hasPrefix("His father had kept the light") && self.text.contains(hat) }
+    }
+
+    func testDraggingAChapterToAnEmptyNotPlaced() {
+        launch("dragging aside", ["RehearsalSample": "nothing aside", "RehearsalLook": "light"])
+        let chapter = "A letter under the chair", aside = row("Not placed")
+        XCTAssertFalse(aside.exists)
+        // Its heading appears one gap below the last row, as every heading does.
+        let step = row("Epigraph").frame.minY - row("Dedication").frame.minY
+        let below = point("Acknowledgements", 0.3, 0.5)
+        // Let go over the page, nothing happens, and the heading goes again.
+        drag(chapter, to: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), holding: 0.5)
+        wait("The heading is gone") { !aside.exists }
+        XCTAssertLessThan(row("The crossing").frame.minY, row(chapter).frame.minY)
+        XCTAssertLessThan(row(chapter).frame.minY, row("Chapter 3").frame.minY)
+
+        drag(chapter, to: below.withOffset(CGVector(dx: 0, dy: step * 1.2)), holding: 4, picture: "dragging-a-chapter-aside")
+        wait("It is below Not placed") { aside.exists && self.row(chapter).frame.minY > aside.frame.minY }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo") { !aside.exists && self.row(chapter).frame.minY < self.row("Chapter 3").frame.minY }
+    }
+
+    func testALongListScrollsUnderADrag() {
+        launch("dragging far", ["RehearsalSample": "many chapters", "RehearsalLook": "light"])
+        let window = app.windows.firstMatch.frame
+        func isSeen(_ day: Int) -> Bool { row("Day \(day)").exists && window.contains(row("Day \(day)").frame) }
+        XCTAssertTrue(isSeen(1))
+        XCTAssertFalse(isSeen(28))
+        let edge = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 100, dy: -12))
+        drag("Day 1", to: edge, holding: 2, picture: "dragging-far")
+        wait("It is below days the window did not reach") {
+            isSeen(1) && (28...60).contains { isSeen($0) && self.row("Day \($0)").frame.minY < self.row("Day 1").frame.minY }
+        }
+    }
+
+    /// Only for the picture, taken while the row is held.
+    func testPictureOfDraggingAChapter() {
+        launch("dragging", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        drag("A letter under the chair", to: point("Three bells for the door", 0.4, 0.95), holding: 4, picture: "dragging-a-chapter")
+    }
+
+    func testPicturesOfQuotes() {
+        for look in ["light", "dark"] {
+            launch("quotes \(look)", ["RehearsalSample": "quotes", "RehearsalLook": look, "RehearsalSize": "1000x900"])
+            keep("quotes-\(look)")
+            app.terminate()
+        }
+        launch("quotes narrow", ["RehearsalSample": "quotes", "RehearsalLook": "light", "RehearsalSize": "420x900", "TextSize": "22"])
+        keep("quotes-narrow-large")
+    }
+
+    func testPicturesOfTextStyles() {
+        for look in ["light", "dark"] {
+            launch("styles \(look)", ["RehearsalSample": "styles", "RehearsalLook": look, "RehearsalSize": "1000x1000"])
+            keep("styles-\(look)")
+            app.terminate()
+        }
+        launch("styles narrow", ["RehearsalSample": "styles", "RehearsalLook": "light", "RehearsalSize": "420x900", "TextSize": "22"])
+        keep("styles-narrow-large")
     }
 
     private var sidebar: XCUIElement { app.outlines.firstMatch }

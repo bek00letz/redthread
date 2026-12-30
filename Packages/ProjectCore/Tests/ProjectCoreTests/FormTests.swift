@@ -93,4 +93,30 @@ struct FormTests {
         #expect(blocks[index + 1].length == 0)
         #expect(play.problems() == [])
     }
+
+    @Test("Every form offers each section and element once, and ordinary text first", arguments: ProjectForm.all)
+    func offers(_ form: ProjectForm) {
+        #expect(Set(form.offers.map(\.role)).count == form.offers.count)
+        #expect(Set(form.elements.map { "\($0.kind) \($0.level ?? 0)" }).count == form.elements.count)
+        #expect(form.elements.first == form.usualElement)
+        #expect(form.offers.contains { $0.place == .next })
+        for element in form.elements { #expect(form.elements.contains { $0.kind == element.next }) }
+    }
+
+    @Test("A paragraph becomes an element of the form, and words another language, without touching a letter")
+    func elementsAndLanguages() throws {
+        var project = try Samples.novel()
+        let before = try #require(project.sections.values.first { $0.blocks.count > 2 })
+        let range = 0..<(before.blocks[0].length + 3)
+        let quote = try #require(ProjectForm.named(project.form).elements.first { $0.kind == .quote })
+        try project.setElement(quote, range, in: before.id)
+        try project.setLanguage("fr", range, in: before.id)
+        let after = try #require(project.sections[before.id])
+        #expect(after.plainText.utf8.elementsEqual(before.plainText.utf8))
+        #expect(after.blocks.prefix(2).allSatisfy { $0.kind == .quote })
+        #expect(after.blocks[2] == before.blocks[2])
+        #expect(after.blocks.map(\.id) == before.blocks.map(\.id))
+        #expect(project.problems() == [])
+        #expect(try project.throughFiles().project == project)
+    }
 }

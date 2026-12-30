@@ -25,6 +25,14 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
     /// A scene that is planned but not written.
     public var isUnwritten: Bool
     public var children: [ContentsItem]
+
+    /// Not placed with nothing in it. `Contents` never lists it; it is there while something can be dropped on it.
+    public static var emptyUnplaced: ContentsItem { heading(.unplaced, []) }
+
+    static func heading(_ zone: OutlineZone, _ children: [ContentsItem]) -> ContentsItem {
+        let name = SectionNames.name(of: zone)
+        return ContentsItem(id: .zone(zone), title: name, name: name, hasOwnTitle: false, isUnwritten: false, children: children)
+    }
 }
 
 public struct Contents: Hashable, Sendable {
@@ -46,10 +54,7 @@ public struct Contents: Hashable, Sendable {
             let nodes = project.outline[zone]
             // Only what exists is listed. The body is always there, so the list never starts empty.
             if nodes.isEmpty, zone != .body { continue }
-            zones.append(ContentsItem(
-                id: .zone(zone), title: SectionNames.name(of: zone), name: SectionNames.name(of: zone),
-                hasOwnTitle: false, isUnwritten: false, children: items(nodes, in: project)
-            ))
+            zones.append(.heading(zone, items(nodes, in: project)))
         }
         self.zones = zones
     }
@@ -68,10 +73,20 @@ public struct Contents: Hashable, Sendable {
                 )
             }
             let name = names[section.id] ?? ""
-            let title = SectionNames.line(section.title.string)
+            var title = SectionNames.line(section.title.string)
+            let hasOwnTitle = !title.isEmpty
+            if !hasOwnTitle, let scene = section.looseScene {
+                // It is only there to hold the scene, so it is called what the scene is called.
+                title = SectionNames.line(scene.title.string)
+                if title.isEmpty { title = SectionNames.firstWords(of: scene) }
+                return ContentsItem(
+                    id: .section(section.id), title: title.isEmpty ? "Empty scene" : title, name: "Scene",
+                    hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, children: children
+                )
+            }
             return ContentsItem(
                 id: .section(section.id), title: title.isEmpty ? name : title, name: name,
-                hasOwnTitle: !title.isEmpty, isUnwritten: false, children: scenes(of: section) + children
+                hasOwnTitle: hasOwnTitle, isUnwritten: false, children: scenes(of: section) + children
             )
         }
     }
@@ -110,7 +125,7 @@ public enum SectionNames {
     /// Roles that are counted when there can be many of them.
     private static let counted: Set<SectionRole> = [.part, .chapter, .story, .essay, .poem, .script, .act, .spread]
 
-    static func name(of role: SectionRole) -> String {
+    public static func name(of role: SectionRole) -> String {
         if role == .loose { return "Untitled" }
         // "title-page" reads "Title page". A role from a newer version is shown by its own name.
         let words = role.name.string.replacingOccurrences(of: "-", with: " ")

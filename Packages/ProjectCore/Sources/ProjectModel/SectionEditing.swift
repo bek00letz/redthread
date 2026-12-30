@@ -302,10 +302,12 @@ extension ProjectSection {
     }
 
     /// Return at the end of a heading or cue moves on to what normally follows it, as the form says.
+    /// So does Return in one that is still empty.
     @discardableResult
     package mutating func splitBlock(at position: Int, form: ProjectForm, ids: inout IdentityMaker) -> EditMap {
+        let wasEmpty = block(location(at: position).block)?.length == 0
         let map = replace(position..<position, with: .paragraphBreak, ids: &ids)
-        if map.start.offset > 0, let new = block(map.newEnd.block), new.length == 0,
+        if map.start.offset > 0 || wasEmpty, let new = block(map.newEnd.block), new.length == 0,
            let next = form.kind(after: new.kind) {
             updateBlock(new.id) { header in
                 header.kind = next
@@ -430,6 +432,36 @@ extension ProjectSection {
             }
         }
         return false
+    }
+
+    /// The paragraphs a range touches, each with the part of the range inside it. A caret touches the paragraph
+    /// it is in. A selection that ends where a paragraph begins does not touch that one.
+    public func blocks(touching range: Range<Int>) -> [(block: TextBlock, part: Range<Int>)] {
+        var found: [(block: TextBlock, part: Range<Int>)] = []
+        var start = 0
+        for block in blocks {
+            let end = start + block.length
+            if start > range.lowerBound, start >= range.upperBound { break }
+            if end >= range.lowerBound {
+                found.append((block, max(start, range.lowerBound)..<max(start, range.lowerBound, min(end, range.upperBound))))
+            }
+            start = end + 1
+        }
+        return found
+    }
+
+    /// Changes every paragraph a range touches. Identities cannot change.
+    package mutating func updateBlocks(touching range: Range<Int>, _ change: (inout BlockHeader) -> Void) {
+        let touched = Set(blocks(touching: range).map(\.block.id))
+        var groups = self.groups
+        for groupIndex in groups.indices {
+            for index in groups[groupIndex].blocks.indices where touched.contains(groups[groupIndex].blocks[index].id) {
+                let id = groups[groupIndex].blocks[index].id
+                change(&groups[groupIndex].blocks[index].header)
+                groups[groupIndex].blocks[index].header.id = id
+            }
+        }
+        setGroups(groups)
     }
 
     // MARK: Scenes

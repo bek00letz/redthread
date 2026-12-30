@@ -9,6 +9,8 @@ enum StyleName {
     static let sceneTitle = "Scene Title"
     static let privateNote = "Private Note"
     static let privateDecision = "Private Decision"
+    /// For characters: the marks around a quote. The app puts them there, so an import leaves them out again.
+    static let quotationMark = "Quotation Mark"
 
     /// Kinds of text and the style each becomes. A plain paragraph and headings have no entry.
     static let kinds: [(kind: BlockKind, style: String)] = [
@@ -109,22 +111,7 @@ enum LanguageName {
     }
 }
 
-enum Direction {
-    /// Whether a letter is written from right to left. Nil for anything that has no direction of its own.
-    static func isRightToLeft(_ scalar: Unicode.Scalar) -> Bool? {
-        switch scalar.value {
-        case 0x0590...0x08FF, 0xFB1D...0xFDFF, 0xFE70...0xFEFF, 0x10800...0x10FFF, 0x1E800...0x1EFFF:
-            scalar.properties.isAlphabetic ? true : nil
-        default:
-            scalar.properties.isAlphabetic ? false : nil
-        }
-    }
-
-    static func startsRightToLeft(_ text: some Sequence<Unicode.Scalar>) -> Bool {
-        for scalar in text { if let answer = isRightToLeft(scalar) { return answer } }
-        return false
-    }
-
+extension Direction {
     /// Cuts text where its direction turns, because Word wants to be told. Spaces and signs stay with what is before.
     static func pieces(_ text: String) -> [(text: String, isRightToLeft: Bool)] {
         guard text.unicodeScalars.contains(where: { isRightToLeft($0) == true }) else { return [(text, false)] }

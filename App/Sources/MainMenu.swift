@@ -1,9 +1,8 @@
 import AppKit
-import ProjectEditor
 
 /// The menu bar. Every command of the app is here, with its shortcut. Only what exists is listed.
 enum MainMenu {
-    private static func item(
+    static func item(
         _ title: String, _ action: Selector?, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
@@ -20,15 +19,7 @@ enum MainMenu {
     }
 
     private static let recent = RecentMenu()
-
-    static func adding() -> NSMenu {
-        let menu = NSMenu(title: "Add")
-        menu.items = [
-            item("New chapter", #selector(ProjectSplitController.newChapter(_:)), "n", [.command, .shift]),
-            item("New scene", #selector(ProjectSplitController.newScene(_:)), "n", [.command, .option]),
-        ]
-        return menu
-    }
+    private static let format = WritingMenu(.format, title: "Format"), section = WritingMenu(.section, title: "Section")
 
     static func make() -> NSMenu {
         let bar = NSMenu()
@@ -90,20 +81,9 @@ enum MainMenu {
             ]),
         ])
 
-        let format = menu("Format", [
-            item("Bold", #selector(TextStyling.toggleBold(_:)), "b"),
-            item("Italic", #selector(TextStyling.toggleItalic(_:)), "i"),
-        ])
-
-        let up = "\u{F700}", down = "\u{F701}", left = "\u{F702}"
-        let adding = Self.adding().items
-        for entry in adding { entry.menu?.removeItem(entry) }
-        let section = menu("Section", adding + [
-            .separator(),
-            item("Previous chapter", #selector(ProjectSplitController.showPreviousChapter(_:)), up, [.command, .option]),
-            item("Next chapter", #selector(ProjectSplitController.showNextChapter(_:)), down, [.command, .option]),
-            item("Choose in the sidebar", #selector(ProjectSplitController.goToSidebar(_:)), left, [.command, .option]),
-        ])
+        let format = menu("Format", []), section = menu("Section", [])
+        format.submenu = Self.format.menu
+        section.submenu = Self.section.menu
 
         let view = menu("View", [
             item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),

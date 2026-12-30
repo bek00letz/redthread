@@ -21,6 +21,9 @@ public enum PageColor {
         isDark && !isHighContrast ? NSColor(srgbRed: 0xDC / 255, green: 0xDA / 255, blue: 0xE1 / 255, alpha: 1) : .textColor
     }
 
+    /// The dots under words marked as another language.
+    static let foreign = NSColor(name: "PageForeign") { $0.isHighContrast ? .labelColor : .tertiaryLabelColor }
+
     /// The accent the person picked for the whole Mac, or nil when each app shows its own.
     public static func chosenAccent(in appearance: NSAppearance) -> NSColor? {
         // Absent means every app uses its own accent.
@@ -69,11 +72,39 @@ public final class PageLook {
     /// The space around a scene break. The mark is drawn in the middle of it.
     public var sceneGap: CGFloat { (size * 3.6).rounded() }
 
+    /// How far text such as a quote is set in.
+    var indent: CGFloat { (size * 1.6).rounded() }
+    private var quoteSize: CGFloat { (size * 0.94).rounded() }
+
+    /// The marks of a quote in the letters of its words.
+    func quoteMark(_ words: String, isRightToLeft: Bool) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        // Pointed marks turn around with the direction of the text.
+        style.baseWritingDirection = isRightToLeft ? .rightToLeft : .leftToRight
+        return NSAttributedString(string: words, attributes: [
+            .font: Self.font(quoteSize), .foregroundColor: PageColor.text, .paragraphStyle: style.copy(),
+        ])
+    }
+
+    private var markWidths: [String: CGFloat] = [:]
+
+    func width(ofQuoteMark words: String) -> CGFloat {
+        if let known = markWidths[words] { return known }
+        let line = CTLineCreateWithAttributedString(quoteMark(words, isRightToLeft: false))
+        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+        markWidths[words] = width
+        return width
+    }
+
     private struct Key: Hashable {
         var kind: BlockKind
         var level: Int?
         var styles: Set<InlineStyle>
         var startsScene: Bool
+        var endsVerse: Bool
+        var isRightToLeft: Bool
+        /// Set only for words in another language than the text around them.
+        var language: LanguageTag?
     }
 
     private var known: [Key: [NSAttributedString.Key: Any]] = [:]
@@ -88,8 +119,13 @@ public final class PageLook {
         return NSFont(descriptor: descriptor, size: size) ?? system
     }
 
-    func attributes(_ header: BlockHeader, _ marks: Marks, startsScene: Bool) -> [NSAttributedString.Key: Any] {
-        let key = Key(kind: header.kind, level: header.level, styles: marks.styles, startsScene: startsScene)
+    func attributes(
+        _ header: BlockHeader, _ marks: Marks, startsScene: Bool, endsVerse: Bool = false, isRightToLeft: Bool = false
+    ) -> [NSAttributedString.Key: Any] {
+        let key = Key(
+            kind: header.kind, level: header.level, styles: marks.styles, startsScene: startsScene,
+            endsVerse: endsVerse, isRightToLeft: isRightToLeft, language: marks.language ?? header.language
+        )
         if let known = known[key] { return known }
         let made = make(key)
         known[key] = made
@@ -101,28 +137,55 @@ public final class PageLook {
         style.lineSpacing = (size * 0.44).rounded()
         style.paragraphSpacing = (size * 0.62).rounded()
         style.lineBreakStrategy = .pushOut
+        // Said outright, because AppKit alone would order the letters rightly and still set them from the left edge.
+        if key.isRightToLeft { style.baseWritingDirection = .rightToLeft }
         var fontSize = size
         var weight = NSFont.Weight.regular
         var isItalic = false
-        let indent = (size * 1.6).rounded()
 
         switch key.kind {
         case .heading:
             fontSize = (size * (key.level ?? 1 == 1 ? 1.4 : 1.18)).rounded()
             weight = .semibold
             style.paragraphSpacingBefore = size
-        case .quote, .letter:
+        case .quote:
+            // A little smaller and set in from both sides, as in print. The opening mark hangs in the space.
+            fontSize = quoteSize
             style.headIndent = indent
             style.firstLineHeadIndent = indent
             style.tailIndent = -indent
+        case .letter:
+            // At full size, because a letter is often long. A line down its side tells it from a quote.
+            style.headIndent = indent
+            style.firstLineHeadIndent = indent
         case .epigraph:
             isItalic = true
             style.headIndent = indent
             style.firstLineHeadIndent = indent
         case .verse:
-            style.paragraphSpacing = 0
+            if !key.endsVerse { style.paragraphSpacing = 0 }
             style.firstLineHeadIndent = indent
             style.headIndent = indent * 2
+        case .sceneHeading:
+            weight = .semibold
+            style.paragraphSpacingBefore = (size * 0.6).rounded()
+        case .cue:
+            weight = .medium
+            style.paragraphSpacing = 0
+            style.firstLineHeadIndent = indent * 5
+            style.headIndent = indent * 5
+        case .dialogue:
+            style.firstLineHeadIndent = indent * 2
+            style.headIndent = indent * 2
+            style.tailIndent = -indent * 2
+        case .parenthetical:
+            isItalic = true
+            style.paragraphSpacing = 0
+            style.firstLineHeadIndent = indent * 3
+            style.headIndent = indent * 3
+            style.tailIndent = -indent * 3
+        case .transition: style.alignment = .right
+        case .stageDirection: isItalic = true
         default: break
         }
         if key.startsScene { style.paragraphSpacingBefore = sceneGap }
@@ -135,7 +198,16 @@ public final class PageLook {
             .foregroundColor: PageColor.text,
             .paragraphStyle: style.copy(),
         ]
-        if key.styles.contains(.underline) { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if let language = key.language {
+            // For the Mac's own use: letters that differ between languages, and reading aloud.
+            attributes[.languageIdentifier] = language.name.string
+            attributes[.underlineStyle] = NSUnderlineStyle([.single, .patternDot]).rawValue
+            attributes[.underlineColor] = PageColor.foreign
+        }
+        if key.styles.contains(.underline) { 
+            attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+            attributes[.underlineColor] = nil
+        }
         if key.styles.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
         return attributes
     }
