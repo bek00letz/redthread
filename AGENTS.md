@@ -1,6 +1,6 @@
 # Writing studio
 
-A native Mac app for writing books. It builds its own record of the story (people, places, dates, open questions) from what the author writes. The name is a placeholder: keep it out of code, identifiers and file types except in the one configuration file.
+Redthread is a native Mac app for writing books. It builds its own record of the story (people, places, dates, open questions) from what the author writes. The name may still change: keep it out of code, identifiers and file types except in the one configuration file.
 
 Read [docs/PRODUCT.md](docs/PRODUCT.md) before changing anything a person can see.
 

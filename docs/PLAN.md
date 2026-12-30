@@ -1,6 +1,6 @@
 # Plan
 
-Status: agreed in outline. The name is still open; the repository uses a placeholder.
+Status: agreed in outline. The name is Redthread. It lives in `Config/Product.xcconfig` and nowhere in code.
 
 ## Architecture
 
