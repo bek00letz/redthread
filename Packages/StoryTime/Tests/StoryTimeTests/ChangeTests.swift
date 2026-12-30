@@ -29,6 +29,9 @@ struct ChangeTests {
         #expect(words(result.undecided) == ["1914", "1899"] && result.undecided.map(\.reasons) == [[.mayBeHistory], [.said]])
         #expect(result.timeline.place(story.passage("Three days")) == "1924-04-06" && result.timeline.place(story.passage("1920")) == "1933")
         #expect(result.needsAuthor.last?.after.description == "1925-02-28")
+        for impossible in [StoryDate(1924, 13), StoryDate(1924, 4, 31), StoryDate(month: 5)] {
+            #expect(timeline.after(.anchor(in: world, to: impossible)) == nil)
+        }
     }
 
     @Test func realHistoryStays() async throws {

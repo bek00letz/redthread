@@ -93,8 +93,10 @@ public struct StoryDate: Hashable, Sendable, CustomStringConvertible {
 
     /// False only for a day that no calendar had, such as 29 February 1925 or 31 April.
     public var exists: Bool {
-        guard let month, let day else { return true }
-        guard (1...12).contains(month), day >= 1 else { return false }
+        guard let month else { return true }
+        guard (1...12).contains(month) else { return false }
+        guard let day else { return true }
+        guard day >= 1 else { return false }
         guard let year else { return day <= Days.length(2000, month) }
         return day <= Days.length(year, month) || (year < StoryDate.newCalendarEverywhere && month == 2 && day == 29 && year % 4 == 0)
     }
