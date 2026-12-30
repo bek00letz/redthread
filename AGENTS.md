@@ -1,6 +1,6 @@
-# Condei
+# Writing studio
 
-A native Mac app for writing books. It builds its own record of the story (people, places, dates, open questions) from what the author writes. "Condei" is a working title.
+A native Mac app for writing books. It builds its own record of the story (people, places, dates, open questions) from what the author writes. The name is a placeholder: keep it out of code, identifiers and file types except in the one configuration file.
 
 Read [docs/PRODUCT.md](docs/PRODUCT.md) before changing anything a person can see.
 
@@ -39,10 +39,14 @@ When a tradeoff comes up between shipping fast and getting these details right, 
 ## Promises to the author
 
 - The app never writes prose for the author. Models read and take notes. There is no "write this for me" control.
-- Nothing changes the manuscript without a preview, one undo for the whole change, and a restorable version from before.
-- The author's text stays on the Mac unless they turn on an online model for that book.
+- Nothing changes wording the author did not type without a preview, one undo for the whole change, and a restorable version from before.
+- The app never sends the author's text anywhere unless they turn on an online model for that project. Syncing their own files through iCloud Drive is their choice.
 - Never ask the author to write the same thing twice.
 - No accounts, analytics or telemetry.
+
+## Sizes on the Mac
+
+Use standard Mac control sizes, with the whole row or button clickable. The 44pt minimum applies to touch, on iPad.
 
 ## This repository is public
 

@@ -91,7 +91,7 @@ Finding  { kind, subject, value, spans[], confidence, rule }
 
 **Proposed package:**
 ```
-Book.condei/
+Project package/
   book.json            order, parts, chapters, scene IDs, metadata, format version
   sections/<id>.json   blocks and marks (the source of truth)
   notes.json  decisions.json  board.json
@@ -146,7 +146,7 @@ Build our own model: one anchor, linked distances, fixed real events, each tied 
 ## 5. Source, updates, licence
 
 - **Method:** `git subtree` of the whole repo at `Engine/draftline`, pinned to a commit. This allows one pull request across Swift and Go.
-- **Our Go code** must sit inside the upstream module, for example `Engine/draftline/wails/condei/`. Go blocks outside code from importing `internal/`, and the module is just named `draftline`, so it can't be fetched normally.
+- **Our Go code** must sit inside the upstream module, for example `Engine/draftline/wails/bridge/`. Go blocks outside code from importing `internal/`, and the module is just named `draftline`, so it can't be fetched normally.
 - **Discipline:** don't edit upstream files unless unavoidable; list any patch in one file. Offer general fixes upstream. Take updates monthly, gated by golden tests on public-domain text.
 - **Churn:** in the 60 days before the clone, `dialogue` (53 file changes) and `plotwalk` (41) moved most; `book` had 5. Expect findings to change between updates.
 - **Licence:** MIT; keep `LICENSE` and show it in an acknowledgements screen. Also carry the SCOWL dictionary notices, the font licences (OFL) and Go module notices; I didn't check each module's licence.

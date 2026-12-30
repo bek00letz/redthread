@@ -50,16 +50,18 @@ A book-making app, not a text editor with extras. Think of the script supervisor
 - One author, no collaboration. Mac first. A later iPad version should stay possible.
 - The interface is new and native. The engine for analysis, spelling, book files and export comes from Draftline.
 
-## Other forms: screenplays and stage plays
+## Forms: not everything is a novel
 
 Novels come first, but nothing in the foundations may assume one. Settled before the document format is built:
 
-- **A project has a form:** novel, screenplay or stage play, with room for more. The form decides which sections, text elements, toolbar items, page layout and exports are offered. It is data, not separate code paths.
-- **Shared by every form:** sections, scenes with permanent identities, people, places, dates, gaps, notes, Scenes, Board, Timeline, versions, rename.
-- **Text elements are typed:** scene heading, action, character cue, dialogue, parenthetical, transition, stage direction, alongside the novel's paragraph, quote, letter and footnote.
+- **A project has a form.** Prose: novel, novella, short story, story collection, memoir, essays, narrative nonfiction, children's book. Verse. Scripts: screenplay, stage play. The list stays open. The form decides which sections, text elements, toolbar items, page layout and exports are offered. It is data, not separate code paths.
+- **A form is a starting point, not a cage.** It can be changed later without losing text, and nothing is forbidden: a novel can hold a poem, a letter or a page of script.
+- **Structure is free.** Chapters are optional. A short story may be one unbroken piece, a collection holds separate pieces, an essay has headings rather than scenes.
+- **The memory has a scope.** Pieces in a collection may share a world or not. Two people called Anna in two unrelated stories are not one person and not a contradiction.
+- **Real or invented.** In memoir and nonfiction, people, places and dates are real. The anchor date cannot be moved freely there, and facts may need a source.
+- **Text elements are typed:** paragraph, quote, letter, verse line, footnote, heading, scene heading, action, character cue, dialogue, parenthetical, transition, stage direction.
 - **Scripts state what prose implies.** A scene heading names the place and time, and a cue names the speaker. Those facts are read from the elements, with no guessing and no model.
-- **Page layout belongs to the form.** Script pages follow strict conventions, and length is read from them.
-- **Export and import belong to the form,** such as Fountain and Final Draft files for screenplays.
-- In code, say "project" and "section" rather than "book" and "chapter" for anything shared.
+- **Page layout, import and export belong to the form.** Script pages follow strict conventions. Fountain and Final Draft files matter for screenplays. A picture book is laid out by the spread.
+- In code, say "project", "section" and "scene" rather than "book" and "chapter" for anything shared.
 
-The first version ships the novel only. Tests for the document format include small invented examples of all three forms, so support for the others is proven before it is offered.
+The first version is tuned for long prose. Tests for the document format include small invented examples of a novel, a collection with separate worlds, an essay without scenes, verse, a screenplay and a stage play, so the others are proven to fit before they are offered.

@@ -1,6 +1,6 @@
 # Plan
 
-Status: agreed in outline. The name is still open, so the public repository does not exist yet.
+Status: agreed in outline. The name is still open; the repository uses a placeholder.
 
 ## Architecture
 
@@ -15,7 +15,7 @@ Each stage ends with checks passing on GitHub and a review. Nothing moves on whi
 
 | Stage | What it delivers | Done when |
 |---|---|---|
-| 0. Proof | No interface. A book survives editing, saving and reopening. The engine runs safely beside the app. | Thousands of random edits come back identical, for a novel, a screenplay and a stage play. A forced engine crash leaves the app running. Time and memory are measured on a public-domain novel. |
+| 0. Proof | No interface. A book survives editing, saving and reopening. The engine runs safely beside the app. | Thousands of random edits come back identical, for every form listed in the brief. A forced engine crash leaves the app running. Time and memory are measured on a public-domain novel. |
 | 1. A place to write | Write, sidebar, sections and scenes, "Where was I?", versions, Word in and out, find and replace | Crash and sync tests pass. Word import lists everything it could not bring over. break-it finds nothing that loses text. |
 | 2. The memory | People and places, corrections, rename everywhere, Loose ends, Scenes, Apple's model | On marked test chapters, no wrong change is ever listed as sure. |
 | 3. The book | Pictures, sketches, Pages, EPUB and print | Pages and the printed file match. |
@@ -37,4 +37,5 @@ Each stage ends with checks passing on GitHub and a review. Nothing moves on whi
 - The Pages view is for looking. Double-click a word to edit it in Write. May be revisited.
 - Write shows one chapter at a time, its scenes flowing together.
 - Books are ordinary files, and the app also has a library that shows them. The library is a view of the files, never a second copy. A moved or missing file is found again or explained, not dropped.
-- The document format supports novels, screenplays and stage plays from the start. The novel is built first; the script forms get their own stage after the novel is comfortable to use.
+- The document format fits every form in the brief from the start. Long prose is built first; other forms get their own stage once it is comfortable to use.
+- No product name in code, identifiers or file types beyond one configuration file, so choosing a name later is one change.
