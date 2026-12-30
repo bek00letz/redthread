@@ -136,6 +136,12 @@ final class ProjectDocument: NSDocument {
         let isNewPlace = operation == .saveAsOperation || operation == .saveToOperation
         do {
             let saved = try leaving.keeper.write(leaving.copy, to: url, isNewPlace: isNewPlace)
+            // What the save panel's "Hide extension" says. Later saves carry it along with the file's tags.
+            if operation == .saveAsOperation {
+                var place = url, values = URLResourceValues()
+                values.hasHiddenExtension = fileNameExtensionWasHiddenInLastRunSavePanel
+                try? place.setResourceValues(values)
+            }
             written.withLock { $0 = saved }
         } catch {
             throw MessageError(saving: error, name: url.deletingPathExtension().lastPathComponent)

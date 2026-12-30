@@ -100,6 +100,8 @@ jobs:
         run: |
           xcodebuild build-for-testing -project App/App.xcodeproj -scheme App \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
+      - name: Make room on the desktop
+        run: swift App/Checks/bigger-screen.swift
       - name: Use the app like a person
         id: window
         continue-on-error: true
@@ -107,6 +109,18 @@ jobs:
           xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
             -resultBundlePath "$RUNNER_TEMP/window.xcresult"
+      - name: Look at it with more contrast
+        id: contrast
+        if: always()
+        continue-on-error: true
+        run: |
+          sudo defaults write /Library/Preferences/com.apple.universalaccess increaseContrast -bool true || true
+          defaults write com.apple.universalaccess increaseContrast -bool true || true
+          killall cfprefsd universalaccessd 2>/dev/null || true
+          xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
+            -only-testing:AppUITests/WindowTests/testPicturesWithMoreContrast \
+            -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
       - name: Kill it while typing
         id: kill
         if: always()
@@ -120,11 +134,13 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/window.xcresult" --output-path "$RUNNER_TEMP/raw"
-          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$RUNNER_TEMP/raw/manifest.json" |
-            while IFS=$'\t' read -r file name; do
-              cp "$RUNNER_TEMP/raw/$file" "$RUNNER_TEMP/pictures/$(sed -E 's/_[0-9]+_[0-9A-F-]{36}//' <<<"$name")"
-            done
+          for run in window contrast; do
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$run.xcresult" --output-path "$RUNNER_TEMP/raw-$run" || continue
+            jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$RUNNER_TEMP/raw-$run/manifest.json" |
+              while IFS=$'\t' read -r file name; do
+                cp "$RUNNER_TEMP/raw-$run/$file" "$RUNNER_TEMP/pictures/$(sed -E 's/_[0-9]+_[0-9A-F-]{36}//' <<<"$name")"
+              done
+          done
           # The icon as the system draws it, at the sizes people see.
           swift App/Checks/icon-pictures.swift "$(ls -d "$RUNNER_TEMP"/build/Build/Products/Debug/*.app | grep -v Runner)" "$RUNNER_TEMP/pictures"
           ls -l "$RUNNER_TEMP/pictures"
@@ -137,5 +153,5 @@ jobs:
       - name: Say how it went
         if: always()
         run: |
-          echo "Using the app: ${{ steps.window.outcome }}. Killing it: ${{ steps.kill.outcome }}."
+          echo "Using the app: ${{ steps.window.outcome }}. More contrast: ${{ steps.contrast.outcome }}. Killing it: ${{ steps.kill.outcome }}."
           [[ "${{ steps.window.outcome }}" == success && "${{ steps.kill.outcome }}" == success ]]

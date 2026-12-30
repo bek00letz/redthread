@@ -36,6 +36,13 @@ final class WritingView: NSTextView {
     /// The last line break belongs to the last paragraph. Nothing can stand after it.
     private var lastPosition: Int { max(0, (textStorage?.length ?? 1) - 1) }
 
+    /// AppKit moves the caret when the selection or the text changes, but not when the whole column moves.
+    /// Without this it stays behind, and so does the window of an input method.
+    func textDidMove() {
+        updateInsertionPointStateAndRestartTimer(true)
+        inputContext?.invalidateCharacterCoordinates()
+    }
+
     // MARK: Selection
 
     override func setSelectedRanges(

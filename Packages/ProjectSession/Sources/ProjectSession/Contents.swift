@@ -155,7 +155,8 @@ public enum SectionNames {
                 if words.count >= 120 { break }
             }
             let line = Self.line(words)
-            if !line.isEmpty { return String(line.prefix(120)) }
+            if line.count >= 80, let end = line.prefix(80).lastIndex(of: " ") { return line[..<end] + "…" }
+            if !line.isEmpty { return String(line.prefix(80)) }
         }
         return ""
     }

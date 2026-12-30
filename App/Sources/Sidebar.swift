@@ -38,6 +38,7 @@ final class SidebarController: NSViewController {
     private var rows: [Row] = []
     private var folded: Set<String>
     private let outline = SidebarOutline()
+    private let scroll = NSScrollView()
     private var isQuiet = false
 
     init(folded: Set<String>) {
@@ -68,17 +69,30 @@ final class SidebarController: NSViewController {
         outline.onLeave = { [weak self] in self?.onLeave() }
         outline.setAccessibilityLabel("Contents")
 
-        let scroll = NSScrollView()
         scroll.documentView = outline
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
+        scroll.automaticallyAdjustsContentInsets = false
         let back = TintView()
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
         scroll.frame = back.bounds
         scroll.autoresizingMask = [.width, .height]
         back.addSubview(scroll)
         view = back
+    }
+
+    /// Below the toolbar, with a little air above the first heading.
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        let top = view.safeAreaInsets.top + 8, clip = scroll.contentView
+        guard scroll.contentInsets.top != top else { return }
+        let wasAtTop = clip.bounds.minY <= -scroll.contentInsets.top + 1
+        scroll.contentInsets = NSEdgeInsets(top: top, left: 0, bottom: 8, right: 0)
+        scroll.scrollerInsets = NSEdgeInsets(top: -8, left: 0, bottom: -8, right: 0)
+        guard wasAtTop else { return }
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: -top))
+        scroll.reflectScrolledClipView(clip)
     }
 
     // MARK: Showing
@@ -265,37 +279,93 @@ private final class SidebarCell: NSTableCellView {
 
     private func dress() {
         guard let item else { return }
-        if case .zone = item.id { return }
+        if case .zone = item.id {
+            label.textColor = quiet
+            return
+        }
         let isOnAccent = backgroundStyle == .emphasized
         let isScene = if case .scene = item.id { true } else { false }
         if isOnAccent {
             // White never goes on lavender.
-            label.textColor = SidebarRowView.usesOwnAccent(effectiveAppearance) ? SidebarRowView.onAccent : .alternateSelectedControlTextColor
+            label.textColor = SelectionView.usesOwnAccent(effectiveAppearance) ? SelectionView.onAccent : .alternateSelectedControlTextColor
         } else {
-            label.textColor = isScene && !effectiveAppearance.isHighContrast ? .secondaryLabelColor : .labelColor
+            label.textColor = isScene ? quiet : .labelColor
         }
-        mark.contentTintColor = isOnAccent ? label.textColor : .secondaryLabelColor
+        mark.contentTintColor = isOnAccent ? label.textColor : quiet
     }
 }
 
+/// Shows where the author is. AppKit draws the selection of a source list itself and in grey, so this row has a
+/// view of its own for it, behind the text.
 private final class SidebarRowView: NSTableRowView {
+    private let selection = SelectionView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        selection.isHidden = true
+        addSubview(selection)
+        setFrameSize(frame.size)
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        selection.frame = NSRect(x: 10, y: 0, width: max(0, size.width - 20), height: size.height)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override var selectionHighlightStyle: NSTableView.SelectionHighlightStyle { get { .none } set {} }
+    override var isSelected: Bool { didSet { update() } }
+    override var isEmphasized: Bool { didSet { update() } }
+    override var interiorBackgroundStyle: NSView.BackgroundStyle { isSelected && isEmphasized ? .emphasized : .normal }
+
+    override func didAddSubview(_ view: NSView) {
+        super.didAddSubview(view)
+        update()
+    }
+
+    private func update() {
+        selection.isHidden = !isSelected
+        selection.isEmphasized = isEmphasized
+        for case let cell as SidebarCell in subviews { cell.backgroundStyle = interiorBackgroundStyle }
+    }
+}
+
+private final class SelectionView: NSView {
     static let accent = NSColor(srgbRed: 0xCD / 255, green: 0xC2 / 255, blue: 0xF2 / 255, alpha: 1)
     static let onAccent = NSColor(srgbRed: 0x33 / 255, green: 0x26 / 255, blue: 0x5F / 255, alpha: 1)
 
     static func usesOwnAccent(_ appearance: NSAppearance) -> Bool { PageColor.chosenAccent(in: appearance) == nil }
 
-    override func drawSelection(in dirtyRect: NSRect) {
-        guard Self.usesOwnAccent(effectiveAppearance) else { return super.drawSelection(in: dirtyRect) }
-        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 10, dy: 0), xRadius: 8, yRadius: 8)
-        // While the author writes, the row only says where they are, so it steps back.
-        Self.accent.withAlphaComponent(isEmphasized ? 1 : effectiveAppearance.isDark ? 0.24 : 0.5).setFill()
-        shape.fill()
-        if effectiveAppearance.isHighContrast {
-            NSColor.labelColor.setStroke()
-            shape.lineWidth = 1
-            shape.stroke()
+    var isEmphasized = false { didSet { if isEmphasized != oldValue { needsDisplay = true } } }
+
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        let isHighContrast = effectiveAppearance.isHighContrast
+        let color: NSColor = if Self.usesOwnAccent(effectiveAppearance) {
+            // While the author writes, the row only says where they are, so it steps back.
+            Self.accent.withAlphaComponent(isEmphasized ? 1 : effectiveAppearance.isDark ? 0.26 : 0.55)
+        } else {
+            isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
         }
+        layer?.backgroundColor = color.cgColor
+        layer?.cornerRadius = 8
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = isHighContrast ? 1 : 0
+        layer?.borderColor = NSColor.labelColor.cgColor
     }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+}
+
+/// Quieter than a chapter, and still easy to read on the sidebar's tint. The system's secondary colour is not.
+private let quiet = NSColor(name: "SidebarQuiet") { appearance in
+    if appearance.isHighContrast { return .labelColor }
+    return appearance.isDark
+        ? NSColor(srgbRed: 0xB4 / 255, green: 0xB0 / 255, blue: 0xC0 / 255, alpha: 1)
+        : NSColor(srgbRed: 0x62 / 255, green: 0x5E / 255, blue: 0x70 / 255, alpha: 1)
 }
 
 private final class TintView: NSView {

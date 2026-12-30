@@ -26,8 +26,6 @@ enum Rehearsal {
         let appearance: NSAppearance.Name? = switch value("RehearsalLook") {
         case "light": .aqua
         case "dark": .darkAqua
-        case "contrast": .accessibilityHighContrastAqua
-        case "dark contrast": .accessibilityHighContrastDarkAqua
         default: nil
         }
         if let appearance { NSApp.appearance = NSAppearance(named: appearance) }
@@ -64,6 +62,9 @@ enum Rehearsal {
         try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
         var package = ProjectPackage(project: project)
         try package.save(to: url)
+        var file = url, values = URLResourceValues()
+        values.hasHiddenExtension = true
+        try file.setResourceValues(values)
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
             if let error { fatalError("\(error)") }
         }

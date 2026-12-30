@@ -18,6 +18,7 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
         text.font = .preferredFont(forTextStyle: .callout)
         text.isSelectable = false
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        text.setContentHuggingPriority(.init(1), for: .horizontal)
         button.target = self
         button.action = #selector(act)
         button.bezelStyle = .push

@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// The real, sandboxed app, used the way a person does. Every word is invented.
@@ -25,6 +26,8 @@ final class WindowTests: XCTestCase {
     private var text: String { page.value as? String ?? "" }
 
     private func keep(_ name: String) {
+        // Nothing under the pointer shows its tip or its highlight.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.02)).hover()
         // Animations have ended and the caret is where it stays.
         Thread.sleep(forTimeInterval: 0.8)
         let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
@@ -74,7 +77,8 @@ final class WindowTests: XCTestCase {
         field.typeText(name)
         sheet.buttons["Save"].firstMatch.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
-        XCTAssertTrue(app.windows[name].waitForExistence(timeout: 10) || app.windows.firstMatch.title.hasPrefix(name))
+        // The name as it was typed, without the extension.
+        XCTAssertTrue(app.windows[name].waitForExistence(timeout: 10), "The title is \(app.windows.firstMatch.title)")
         // In place, twice, the way autosaving does it. This is where a sandbox could refuse.
         for round in 1...2 {
             page.click()
@@ -88,7 +92,7 @@ final class WindowTests: XCTestCase {
         app.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         launch("panel", fresh: false)
-        XCTAssertTrue(app.windows.firstMatch.title.hasPrefix(name))
+        XCTAssertEqual(app.windows.firstMatch.title, name)
         XCTAssertEqual(text, "Kept under a name. Round 1. Round 2.\n")
     }
 
@@ -153,14 +157,37 @@ final class WindowTests: XCTestCase {
         launch("none", ["RehearsalSample": "no chapters", "RehearsalLook": "light"])
         keep("no-chapters")
         app.terminate()
-        launch("contrast", ["RehearsalSample": "novel", "RehearsalLook": "contrast"])
-        keep("contrast")
-        app.terminate()
         launch("large", ["RehearsalSample": "novel", "RehearsalLook": "dark", "TextSize": "31"])
         keep("large-text-dark")
         app.terminate()
         launch("long", ["RehearsalSample": "long", "RehearsalLook": "light"])
         keep("long-project")
+    }
+
+    /// Only the system can turn this on, so the checks do that first and run this test by itself.
+    func testPicturesWithMoreContrast() throws {
+        try XCTSkipUnless(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast, "Increase contrast is off")
+        launch("contrast", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        keep("contrast")
+        app.terminate()
+        launch("dark contrast", ["RehearsalSample": "novel", "RehearsalLook": "dark"])
+        keep("contrast-dark")
+    }
+
+    /// A narrow window takes room from the sidebar and gives it back.
+    func testSidebarGetsItsWidthBack() {
+        launch("sidebar", ["RehearsalSample": "novel", "RehearsalSize": "900x600"])
+        let window = app.windows.firstMatch, sidebar = app.outlines.firstMatch
+        let before = sidebar.frame.width
+        func drag(by change: CGFloat) {
+            let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            corner.press(forDuration: 0.1, thenDragTo: corner.withOffset(CGVector(dx: change, dy: 0)))
+        }
+        drag(by: -360)
+        XCTAssertLessThan(window.frame.width, 700)
+        drag(by: 360)
+        XCTAssertGreaterThan(window.frame.width, 800)
+        XCTAssertEqual(sidebar.frame.width, before, accuracy: 1)
     }
 
     func testPictureAfterACrash() {

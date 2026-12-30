@@ -228,6 +228,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         change()
         if let top { scrollTo(top.position, distance: top.distance) }
         isLayingOut = false
+        page.textDidMove()
     }
 
     /// The first line in view and how far below the top edge it starts.

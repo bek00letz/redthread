@@ -11,7 +11,10 @@ final class ProjectSplitController: NSSplitViewController {
     private let host = PageHost()
     private var editor: SectionEditor?
     private let bar = MessageBarController()
+    private var sidebarItem: NSSplitViewItem?
     private var pageItem: NSSplitViewItem?
+    /// The window's width when the sidebar was last fitted to it.
+    private var fittedWidth: CGFloat?
     private var updating: DispatchWorkItem?
     private var remembering: DispatchWorkItem?
 
@@ -28,8 +31,9 @@ final class ProjectSplitController: NSSplitViewController {
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
         sidebarItem.minimumThickness = 190
         sidebarItem.maximumThickness = 380
-        sidebarItem.preferredThicknessFraction = 0.22
+        sidebarItem.isCollapsed = UserDefaults.standard.bool(forKey: Remembered.isHidden)
         addSplitViewItem(sidebarItem)
+        self.sidebarItem = sidebarItem
         let page = NSSplitViewItem(viewController: host)
         page.minimumThickness = 320
         addSplitViewItem(page)
@@ -49,10 +53,41 @@ final class ProjectSplitController: NSSplitViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        splitView.autosaveName = "Project"
-        splitView.identifier = NSUserInterfaceItemIdentifier("Project")
+    // MARK: The sidebar's width
+
+    private enum Remembered {
+        static let width = "SidebarWidth", isHidden = "SidebarIsHidden"
+    }
+
+    /// What the author chose. A narrow window can take some of it for a while, and gives it back.
+    private var chosenWidth: CGFloat {
+        let width = UserDefaults.standard.double(forKey: Remembered.width)
+        return width > 0 ? width : 240
+    }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        guard let sidebarItem, let pageItem, !sidebarItem.isCollapsed else { return fittedWidth = nil }
+        let width = splitView.bounds.width
+        guard width > 0, width != fittedWidth else { return }
+        fittedWidth = width
+        let room = width - pageItem.minimumThickness - splitView.dividerThickness
+        let wanted = min(max(sidebarItem.minimumThickness, min(chosenWidth, room)), sidebarItem.maximumThickness)
+        if abs(sidebar.view.frame.width - wanted) > 0.5 { splitView.setPosition(wanted, ofDividerAt: 0) }
+    }
+
+    override func splitViewDidResizeSubviews(_ notification: Notification) {
+        super.splitViewDidResizeSubviews(notification)
+        // Only a drag is a choice. Everything else is the window finding room.
+        guard let sidebarItem, NSApp.currentEvent?.type == .leftMouseDragged, view.window?.inLiveResize == false,
+              splitView.bounds.width == fittedWidth || sidebarItem.isCollapsed else { return }
+        UserDefaults.standard.set(sidebarItem.isCollapsed, forKey: Remembered.isHidden)
+        if !sidebarItem.isCollapsed { UserDefaults.standard.set(Double(sidebar.view.frame.width), forKey: Remembered.width) }
+    }
+
+    override func toggleSidebar(_ sender: Any?) {
+        if let sidebarItem { UserDefaults.standard.set(!sidebarItem.isCollapsed, forKey: Remembered.isHidden) }
+        super.toggleSidebar(sender)
     }
 
     /// Shows the project where the author left it. Called once the window has its size.
