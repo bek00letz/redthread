@@ -161,9 +161,11 @@ struct Forms: Sendable {
     mutating func deriveShorterNames(isPerson: (Form) -> Bool) {
         var parts: Set<String> = []
         for form in all where form.form == .name && isPerson(form) && !form.core.isEmpty {
-            parts.formUnion(form.core.count > 1 ? [form.core.first!, form.core.last!] : form.core)
+            // A word without a capital, as in "the Lee girl", is no name by itself.
+            let ends = [form.core.first!, form.core.last!].filter { $0.unicodeScalars.first?.properties.isLowercase == false }
+            parts.formUnion(ends)
             guard form.core.count > 1 else { continue }
-            for part in [form.core.first!, form.core.last!] where part.count > 1 {
+            for part in ends where part.count > 1 {
                 add(Form(derived: [part]), vote: position[part] == nil ? .person : nil)
             }
         }

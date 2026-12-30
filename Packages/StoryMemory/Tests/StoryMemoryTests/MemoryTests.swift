@@ -49,6 +49,12 @@ import Testing
         #expect(!record.entities.contains { $0.label == "Lady Ann Lee" && record.certainty(of: "Ann", in: $0) == .certain })
     }
 
+    @Test func aWordWithoutACapitalIsNoNameByItself() async throws {
+        let project = try Project.story("They asked the Lee girl. The girl said nothing.")
+        let record = await read(project, FakeModel(people: ["Lee girl"]))
+        #expect(!record.entities.flatMap(\.names).contains { $0.text == "girl" })
+    }
+
     @Test func twoPeopleMayShareAFirstName() async throws {
         let project = try Project.story(
             "Ann Lee sat down. Ann was cold.", "Ann Moe laughed. Ann was warm.", "Somebody had seen Ann."
