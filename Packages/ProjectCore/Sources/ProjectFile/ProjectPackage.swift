@@ -641,7 +641,7 @@ public struct ProjectVersion: Hashable, Sendable, Identifiable {
         extras = JSONObject()
     }
 
-    fileprivate static func storedCopy(_ fingerprint: String) -> String {
+    static func storedCopy(_ fingerprint: String) -> String {
         "\(PartPath.versionParts)\(fingerprint).json"
     }
 }
@@ -702,7 +702,7 @@ extension ProjectPackage {
         return version
     }
 
-    private func stored(_ path: String) throws -> Data {
+    func stored(_ path: String) throws -> Data {
         if let data = newVersionFiles[path] { return data }
         guard let location, entries[path] != nil else { throw PackageError.noSuchVersion }
         return try Data(contentsOf: location.appending(path: path))
