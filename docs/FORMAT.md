@@ -71,6 +71,14 @@ An item can also be added under an identity the caller already uses for it, such
 - When two items become one, the remaining item's own kind wins. If it had none, it takes the other's.
 - An unknown icon, colour, kind or subject is kept and written back. If a kind is missing from a damaged file, a blank one takes its place and the author is told.
 
+## A scene without a chapter
+
+Under Not placed a scene can stand alone. The outline holds sections, so it has a section with the role `loose` around it, which is only its holder.
+
+- **What is said about the holder is said about the scene.** Title, note, label, target and the records of joined scenes and sections go into the chapter with it.
+- The holder keeps the language and the world of the chapter the scene came from, so nothing changes by setting it aside.
+- A holder with fields this version does not know, or with a title or note that differs from the scene's own, is a section in its own right.
+
 ## Labels
 
 - A project holds its own list of labels, in the author's order. It starts with "Needs work" and "Done". They can be renamed, recoloured, moved and removed, and the list may be empty.
@@ -82,7 +90,7 @@ An item can also be added under an identity the caller already uses for it, such
 
 ## Word targets
 
-`wordTarget` is on the project and on a section, `dayTarget` on the project. A missing target is no target, and so is nought. How far along the author is comes from the text and the writing history, and is never stored.
+`wordTarget` is on the project, on a section and on a scene, `dayTarget` on the project. A missing target is no target, and so is nought. How far along the author is comes from the text and the writing history, and is never stored.
 
 **Words** are counted in the text, footnotes and captions, not in titles or notes. The system decides where a word begins, so languages without spaces work too. A hyphen inside a word does not make two.
 
