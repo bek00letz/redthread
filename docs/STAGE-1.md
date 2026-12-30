@@ -15,6 +15,9 @@ Starts when the project format (stage 0) passes its checks. Behaviour comes from
 | **In my head** | One free note per scene, in the inspector. |
 | **Where was I?** | After a week away: last scenes touched, the author's last sentences and their notes. Their own words, no model. |
 | **Find and replace** | The whole project, with a preview and one undo. |
+| **Labels** | The author's own labels on scenes, in the sidebar and as a filter. |
+| **Words** | Counts, optional targets, and a quiet history of what was written when. |
+| **Side by side** | Read one chapter while writing another. |
 | **Versions** | Named whole-project versions, compared and restored. One is saved before any large change. |
 | **Word** | Import with an honest list of what didn't come across. Export as a way out. |
 

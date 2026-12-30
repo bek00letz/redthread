@@ -32,6 +32,8 @@ I read the brief, the project rules, Draftline's documents and parts of its code
 - Drop caps move to book design in Pages. They are a choice for the whole book.
 - Full page, ornament, map and sketch become one picture with a "Show as" choice.
 
+*Later decision: word goals and templates are wanted after all, in another shape. See [PRODUCT.md](PRODUCT.md).*
+
 **Leave behind from Draftline:** rewriting tools, style sliders, AI-writing detection, readability scores, word goals and streaks, beat templates, the new-book wizard, and the edition and ISBN records. Rewriting breaks a promise to the author. The rest doesn't serve a listed job.
 
 **Two review patterns, used everywhere**
