@@ -19,7 +19,7 @@ Each stage ends with checks passing on GitHub and a review. Nothing moves on whi
 | 1. A place to write | Write, sidebar, sections and scenes, "Where was I?", versions, Word in and out, find and replace, scene labels, word counts and targets, writing history, two pages side by side | Crash and sync tests pass. Word import lists everything it could not bring over. break-it finds nothing that loses text. |
 | 2. The memory | People and places, corrections, rename everywhere, Loose ends, Scenes, Apple's model, questions worth asking | On marked test chapters, no wrong change is ever listed as sure. |
 | 3. The book | Pictures, sketches, the pinboard, Pages, EPUB and print | Pages and the printed file match. Everything pinned is still there after moving to another Mac. |
-| 4. The bigger picture | Timeline and dates, changed facts, Board, story shapes, online and local models | Nothing is sent online without consent for that book. |
+| 4. The bigger picture | Timeline and dates, changed facts, Board, story shapes, online and local models, a door for outside assistants | Nothing is sent online without consent for that book. An outside assistant cannot change the book's text. |
 | 5. Beyond one novel | Script formatting (screenplay, stage play), series | A script has the page layout its readers expect. A person shared by two books is one person, and each book still opens alone. |
 
 ## Who does what

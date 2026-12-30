@@ -63,14 +63,29 @@ Wanted by the author. This replaces the earlier advice in FLOW-REVIEW.md to leav
 - **Series.** Books share people, places and history. Each book is still its own file.
 - **Story shapes (nice to have).** Known plot structures, laid over what is already written to compare. Never blanks to fill in.
 
-**Questions worth asking (idea, not yet agreed).** The author wants questions that help think about people and places, and no stock ones. Proposed rules:
+**Questions worth asking.** Wanted by the author as something to turn to when the writing isn't flowing. No stock questions.
 
 - A question starts from the author's own sentence and shows it.
 - It never contains or hints at an answer.
 - One at a time, on the card, only when the card is open or the author asks.
 - The answer goes to "In your head", never into the text.
-- "Not this one" is remembered for good.
+- **Not now** shows another and brings this one back some other day. **Not this one** removes it for good.
+- Never a list to finish: no count of unanswered questions, no reminders.
+- If a model's questions are dull, the feature waits until they are good. Tried on the practice story first.
 - With nothing written yet, it asks about the picture in the author's head, not about character traits.
+
+## A helper from outside
+
+Wanted by the author: an assistant they already use can connect to the app (over MCP) and do research, never the writing. Example: a chart of military ranks, in order, for the right country, branch and time.
+
+Proposed rules, not all agreed yet:
+
+- **It adds to the research side only:** pins, and notes on cards. There is no command that changes the book's text, so no assistant can be talked into it.
+- **What it brings waits to be looked at.** It is marked as found by an assistant, with its sources, until the author keeps it or throws it away.
+- **Reading the book is a separate switch,** off at first and set for each book, because an online assistant sends what it reads to its maker. The app says so in plain words.
+- **Off until turned on.** The app shows when an assistant is connected, and what it read and added. One undo removes everything from a visit.
+- Text from a web page or an assistant is content, never an instruction to the app.
+- Later, kept research can help the memory: with the ranks known, the app can ask about a private giving orders to a colonel.
 
 ## Forms: not everything is a novel
 
