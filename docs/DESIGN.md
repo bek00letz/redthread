@@ -53,6 +53,17 @@ Decided by the author from drawings: a list, read from top to bottom.
 - **A missing file keeps its row,** with "Find it…". It never disappears by itself.
 - Taking a book off the list never touches its file.
 
+## Opening a Word file
+
+Decided by the author: it depends on the day. Someone in the mood to write wants to dive in, someone moving over from another app wants to look it over first. So the app asks.
+
+- **A small dialog** says what was found ("12 chapters, 48,210 words") and offers **Start writing** and **Look it over first**, with "Don't ask again". Ticking it remembers the button that is then chosen.
+- **Look it over first** shows the chapters and scenes that were found, to rename, join, split, move or leave out, and the list of what didn't come across. Then it makes the book.
+- **Start writing** opens the book at once. A bar above the page says what was found and what didn't come across, with a button that opens the same view for looking it over. So a quick choice is never a wrong one.
+- **"Don't ask again" can be undone** in the app's settings.
+- If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
+- The Word file is never changed. The list of what didn't come across can be read and copied.
+
 ## Looking back at older versions
 
 Decided by the author from drawings: one page with the changes marked in it, and the versions in a list beside it.
