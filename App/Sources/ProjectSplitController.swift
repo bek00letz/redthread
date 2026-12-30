@@ -3,23 +3,24 @@ import ProjectEditor
 import ProjectModel
 import ProjectSession
 
-/// Holds the sidebar and the page together, and is where the commands about chapters, scenes and undo arrive.
+/// Holds the sidebar and the page together. The commands are in `WritingCommands`, the bar above the page in
+/// `ProjectMessages`.
 final class ProjectSplitController: NSSplitViewController {
-    private let session: ProjectSession
+    let session: ProjectSession
     private var contents: Contents
-    private let sidebar: SidebarController
+    let sidebar: SidebarController
     private let host = PageHost()
-    private var editor: SectionEditor?
-    private let bar = MessageBarController()
+    var editor: SectionEditor?
+    let bar = MessageBarController()
     private var sidebarItem: NSSplitViewItem?
-    private var pageItem: NSSplitViewItem?
+    var pageItem: NSSplitViewItem?
     private var fit = SidebarFit(
         width: UserDefaults.standard.object(forKey: Remembered.width) as? Double ?? SidebarFit.usual,
         isHidden: UserDefaults.standard.bool(forKey: Remembered.isHidden)
     )
     /// The window's width when the sidebar was last fitted to it.
     private var fittedWidth: CGFloat?
-    private var isSidebarShown = true
+    var isSidebarShown = true
     private var isSidebarMoving = false
     private var updating: DispatchWorkItem?
     private var remembering: DispatchWorkItem?
@@ -163,7 +164,7 @@ final class ProjectSplitController: NSSplitViewController {
         return first(project.outline[.body]) ?? project.outline.all.first { project.sections[$0] != nil }
     }
 
-    private func makeEditor(_ section: SectionID) {
+    func makeEditor(_ section: SectionID) {
         let editor = SectionEditor(
             session: session, section: section, clipboard: Clipboard(type: Product.clipboardType),
             textSize: AppDelegate.shared?.textSize ?? PageLook.usualSize
@@ -245,82 +246,8 @@ final class ProjectSplitController: NSSplitViewController {
         if isClick { DispatchQueue.main.async { [weak self] in self?.focusText() } }
     }
 
-    // MARK: Messages
-
-    func show(_ message: Message?) {
-        guard let pageItem else { return }
-        let isShown = pageItem.topAlignedAccessoryViewControllers.contains { $0 === bar }
-        if let message {
-            bar.show(message)
-            if !isShown { pageItem.addTopAlignedAccessoryViewController(bar) }
-        } else if isShown {
-            pageItem.topAlignedAccessoryViewControllers.removeAll { $0 === bar }
-        }
-    }
-
-    func undoRecovery() {
-        // Everything typed since is part of what is left behind, and Redo has all of it.
-        while session.history.past.count > 1 { guard session.undo() else { return } }
-        session.undo()
-    }
-
-    // MARK: Commands
-
-    @objc func undo(_ sender: Any?) { if !session.undo() { NSSound.beep() } }
-    @objc func redo(_ sender: Any?) { if !session.redo() { NSSound.beep() } }
-
-    @objc func newChapter(_ sender: Any?) {
-        rememberPlace()
-        do {
-            let new = try session.addChapter(after: editor?.section)
-            if editor == nil { makeEditor(new) }
-            editor?.show(new)
-            editor?.focus()
-        } catch {
-            NSSound.beep()
-        }
-    }
-
-    @objc func newScene(_ sender: Any?) {
-        editor?.addSceneBreak()
-        editor?.focus()
-    }
-
-    @objc func goToSidebar(_ sender: Any?) {
-        if !isSidebarShown { toggleSidebar(sender) }
-        sidebar.focus()
-    }
-
-    @objc func showPreviousChapter(_ sender: Any?) { step(-1) }
-    @objc func showNextChapter(_ sender: Any?) { step(1) }
-
-    private func neighbour(_ change: Int) -> SectionID? {
-        let all = session.project.outline.all.filter { session.project.sections[$0] != nil }
-        guard let editor, let index = all.firstIndex(of: editor.section), all.indices.contains(index + change) else { return nil }
-        return all[index + change]
-    }
-
-    private func step(_ change: Int) {
-        guard let next = neighbour(change) else { return }
-        editor?.show(next)
-        editor?.focus()
-    }
-
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        let menuItem = item as? NSMenuItem
-        func title(_ verb: String, _ name: String?) -> Bool {
-            menuItem?.title = name.map { "\(verb) \($0.prefix(1).lowercased() + $0.dropFirst())" } ?? verb
-            return name != nil && session.isEditable
-        }
-        switch item.action {
-        case #selector(undo(_:)): return title("Undo", session.undoName)
-        case #selector(redo(_:)): return title("Redo", session.redoName)
-        case #selector(newChapter(_:)): return session.isEditable
-        case #selector(newScene(_:)): return session.isEditable && editor != nil
-        case #selector(showPreviousChapter(_:)): return neighbour(-1) != nil
-        case #selector(showNextChapter(_:)): return neighbour(1) != nil
-        default: return super.validateUserInterfaceItem(item)
-        }
+        isAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
 }
 
