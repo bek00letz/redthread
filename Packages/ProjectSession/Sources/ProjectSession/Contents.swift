@@ -25,6 +25,14 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
     /// A scene that is planned but not written.
     public var isUnwritten: Bool
     public var children: [ContentsItem]
+
+    /// Not placed with nothing in it. `Contents` never lists it; it is there while something can be dropped on it.
+    public static var emptyUnplaced: ContentsItem { heading(.unplaced, []) }
+
+    static func heading(_ zone: OutlineZone, _ children: [ContentsItem]) -> ContentsItem {
+        let name = SectionNames.name(of: zone)
+        return ContentsItem(id: .zone(zone), title: name, name: name, hasOwnTitle: false, isUnwritten: false, children: children)
+    }
 }
 
 public struct Contents: Hashable, Sendable {
@@ -46,10 +54,7 @@ public struct Contents: Hashable, Sendable {
             let nodes = project.outline[zone]
             // Only what exists is listed. The body is always there, so the list never starts empty.
             if nodes.isEmpty, zone != .body { continue }
-            zones.append(ContentsItem(
-                id: .zone(zone), title: SectionNames.name(of: zone), name: SectionNames.name(of: zone),
-                hasOwnTitle: false, isUnwritten: false, children: items(nodes, in: project)
-            ))
+            zones.append(.heading(zone, items(nodes, in: project)))
         }
         self.zones = zones
     }

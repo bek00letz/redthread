@@ -33,6 +33,8 @@ final class SidebarController: NSViewController {
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }
+    /// The same moves for VoiceOver, which can't drag.
+    var spokenMoves: (ContentsItem.ID) -> [NSAccessibilityCustomAction] = { _ in [] }
 
     struct Naming {
         let row: Row
@@ -46,6 +48,12 @@ final class SidebarController: NSViewController {
     var waitingContents: Contents?
     /// The row being dragged.
     var dragging: Moves?
+    /// The closed row something is held over, and what opens it.
+    var held: (row: Row, opening: Timer)?
+    /// Where the dragged row would land now.
+    var proposed: Slot?
+    /// What the list was last asked to show.
+    private var shownContents: Contents?
     /// Where the author was last said to be.
     private(set) var marked: (section: SectionID, scene: SceneID?)?
 
@@ -94,7 +102,7 @@ final class SidebarController: NSViewController {
 
         // The system's line is in the accent colour, which can't be seen on this tint.
         outline.draggingDestinationFeedbackStyle = .none
-        outline.onDragOut = { [weak self] in self?.landing.shape = nil }
+        outline.onDragOut = { [weak self] in self?.leaveDrop() }
 
         scroll.documentView = outline
         scroll.hasVerticalScroller = true
@@ -133,11 +141,15 @@ final class SidebarController: NSViewController {
         loadViewIfNeeded()
         // The field being typed in stays where it is.
         if naming != nil { return waitingContents = contents }
+        shownContents = contents
+        var zones = contents.zones
+        // Something can always be set aside, also when nothing is yet. It comes last, so no row moves.
+        if dragging?.aside != nil, !zones.contains(where: { $0.id == .zone(.unplaced) }) { zones.append(.emptyUnplaced) }
         isQuiet = true
         defer { isQuiet = false }
         if rows.isEmpty {
             working = section
-            rows = contents.zones.map { Row($0) }
+            rows = zones.map { Row($0) }
             outline.reloadData()
             arrange(rows, isAnimated: false, mayClose: true)
             return
@@ -145,10 +157,13 @@ final class SidebarController: NSViewController {
         NSAnimationContext.runAnimationGroup { context in
             Motion.settle(context, 0.28)
             outline.beginUpdates()
-            change(nil, to: contents.zones, animates ? [.effectFade, .slideDown] : [])
+            change(nil, to: zones, animates ? [.effectFade, .slideDown] : [])
             outline.endUpdates()
         }
     }
+
+    /// The same contents again, when what is listed beside them is another matter now.
+    func showAgain() { if let shownContents { show(shownContents) } }
 
     /// Turns one list of rows into another, touching only what differs, so nothing jumps and folding stays.
     private func change(_ parent: Row?, to items: [ContentsItem], _ effect: NSTableView.AnimationOptions) {
@@ -233,7 +248,7 @@ final class SidebarController: NSViewController {
         isQuiet = false
     }
 
-    private var animates: Bool {
+    var animates: Bool {
         view.window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
@@ -267,6 +282,9 @@ final class SidebarController: NSViewController {
         outline.scrollRowToVisible(index)
     }
 
+    /// Keeps the marked row in sight, for example while it moves.
+    func showMarked() { if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) } }
+
     @objc private func clicked() {
         #if DEBUG
         Rehearsal.note("clicked row \(outline.clickedRow), selected \(outline.selectedRow)")
@@ -298,9 +316,11 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
     func outlineView(_ view: NSOutlineView, viewFor column: NSTableColumn?, item: Any) -> NSView? {
         guard let row = item as? Row else { return nil }
         let isHeading = if case .zone = row.item.id { true } else { false }
-        let id = NSUserInterfaceItemIdentifier(isHeading ? "Heading" : "Cell")
-        let cell = view.makeView(withIdentifier: id, owner: nil) as? SidebarCell ?? SidebarCell(id, isHeading: isHeading)
+        let kind = NSUserInterfaceItemIdentifier(isHeading ? "Heading" : "Cell")
+        let cell = view.makeView(withIdentifier: kind, owner: nil) as? SidebarCell ?? SidebarCell(kind, isHeading: isHeading)
         cell.show(row.item)
+        let id = row.item.id
+        cell.moves = { [weak self] in self?.spokenMoves(id) ?? [] }
         return cell
     }
 
@@ -379,11 +399,17 @@ final class SidebarOutline: NSOutlineView {
 
 /// One line: the title, and a quiet hollow mark for a scene that is planned but not written.
 final class SidebarCell: NSTableCellView {
-    private let label = NSTextField(labelWithString: "")
+    private let label = SidebarLabel(labelWithString: "")
     private let mark = NSImageView()
     private var item: ContentsItem?
-    private var isNaming = false
-    private var fullWidth: NSLayoutConstraint?
+    private var field: NamingField?
+    /// What VoiceOver offers for this row.
+    var moves: () -> [NSAccessibilityCustomAction] {
+        get { label.moves }
+        set { label.moves = newValue }
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { label.accessibilityCustomActions() }
 
     init(_ id: NSUserInterfaceItemIdentifier, isHeading: Bool) {
         super.init(frame: .zero)
@@ -405,7 +431,6 @@ final class SidebarCell: NSTableCellView {
         } else {
             textField = label
         }
-        fullWidth = row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4)
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: leadingAnchor),
             row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
@@ -432,40 +457,47 @@ final class SidebarCell: NSTableCellView {
 
     /// - Parameter delegate: hears when the author is done.
     func beginNaming(_ delegate: any NSTextFieldDelegate) {
-        guard let item else { return }
-        isNaming = true
-        label.stringValue = item.hasOwnTitle ? item.title : ""
-        label.placeholderString = item.title
-        label.setAccessibilityLabel("Title of \(item.name)")
-        label.isEditable = true
-        label.isSelectable = true
-        label.drawsBackground = true
-        label.backgroundColor = .textBackgroundColor
-        label.cell?.isScrollable = true
-        label.delegate = delegate
+        guard let item, field == nil, let row = superview else { return }
+        let field = NamingField(font: label.font)
+        field.stringValue = item.hasOwnTitle ? item.title : ""
+        field.placeholderString = item.title
+        field.setAccessibilityLabel("Title of \(item.name)")
+        field.delegate = delegate
+        self.field = field
+        addSubview(field)
+        // As high and as wide as the row, with room for the focus ring around it.
+        let end = row.bounds.width - SidebarRowView.inset - NamingField.ring - frame.maxX
+        NSLayoutConstraint.activate([
+            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -NamingField.inset),
+            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: end),
+            field.centerYAnchor.constraint(equalTo: centerYAnchor),
+            field.heightAnchor.constraint(equalToConstant: row.bounds.height - NamingField.ring * 2),
+        ])
+        label.isHidden = true
         mark.isHidden = true
-        fullWidth?.isActive = true
-        dress()
+        arrow?.alphaValue = 0
         layoutSubtreeIfNeeded()
-        window?.makeFirstResponder(label)
-        label.currentEditor()?.selectAll(nil)
+        window?.makeFirstResponder(field)
+        field.currentEditor()?.selectAll(nil)
     }
+
+    /// Beside a chapter, where the box begins.
+    private var arrow: NSView? { superview?.subviews.first { $0.identifier == NSOutlineView.disclosureButtonIdentifier } }
 
     /// Makes it a line of the list again.
     /// - Parameter isGivenUp: the author pressed Escape, so the field is still being typed in.
     /// - Returns: what was typed.
     func endNaming(isGivenUp: Bool) -> String {
-        let title = label.stringValue.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        isNaming = false
-        label.delegate = nil
-        if isGivenUp { label.abortEditing() }
-        label.isEditable = false
-        label.isSelectable = false
-        label.drawsBackground = false
-        label.placeholderString = nil
-        label.cell?.isScrollable = false
-        label.lineBreakMode = .byTruncatingTail
-        fullWidth?.isActive = false
+        guard let field else { return "" }
+        let title = field.stringValue.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        self.field = nil
+        field.delegate = nil
+        if isGivenUp { field.abortEditing() }
+        field.isHidden = true
+        // It is still giving up the keyboard.
+        DispatchQueue.main.async { field.removeFromSuperview() }
+        label.isHidden = false
+        arrow?.alphaValue = 1
         if let item { show(item) }
         return title
     }
@@ -475,10 +507,6 @@ final class SidebarCell: NSTableCellView {
 
     private func dress() {
         guard let item else { return }
-        if isNaming {
-            label.textColor = .textColor
-            return
-        }
         if case .zone = item.id {
             label.textColor = quiet
             return
@@ -494,9 +522,80 @@ final class SidebarCell: NSTableCellView {
     }
 }
 
+/// The title of a row. For VoiceOver this is the row, so what can be done with it is found here.
+private final class SidebarLabel: NSTextField {
+    var moves: () -> [NSAccessibilityCustomAction] = { [] }
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { moves() }
+}
+
+/// Where a title is typed. Its letters stand exactly where the title stood.
+private final class NamingField: NSTextField {
+    /// The room the focus ring takes on each side.
+    static let ring: CGFloat = 3
+    /// From the edge of the box to where the title began.
+    static let inset: CGFloat = 6
+
+    override class var cellClass: AnyClass? { get { NamingCell.self } set {} }
+
+    init(font: NSFont?) {
+        super.init(frame: .zero)
+        self.font = font
+        isBordered = false
+        drawsBackground = false
+        isEditable = true
+        isSelectable = true
+        textColor = .textColor
+        focusRingType = .default
+        cell?.isScrollable = true
+        cell?.usesSingleLineMode = true
+        translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
+private final class NamingCell: NSTextFieldCell {
+    private func box(_ frame: NSRect) -> NSBezierPath {
+        // Concentric with the row's own corners.
+        let radius = SidebarRowView.radius - NamingField.ring
+        return NSBezierPath(roundedRect: frame, xRadius: radius, yRadius: radius)
+    }
+
+    /// One line in the middle, as in the row.
+    private func line(_ frame: NSRect) -> NSRect {
+        let height = min(frame.height, super.cellSize(forBounds: frame).height)
+        return NSRect(
+            x: frame.minX + NamingField.inset, y: frame.minY + (frame.height - height) / 2,
+            width: max(0, frame.width - NamingField.inset * 2), height: height
+        )
+    }
+
+    override func draw(withFrame frame: NSRect, in view: NSView) {
+        NSColor.textBackgroundColor.setFill()
+        box(frame).fill()
+        super.draw(withFrame: line(frame), in: view)
+    }
+
+    override func edit(withFrame frame: NSRect, in view: NSView, editor: NSText, delegate: Any?, event: NSEvent?) {
+        super.edit(withFrame: line(frame), in: view, editor: editor, delegate: delegate, event: event)
+    }
+
+    override func select(withFrame frame: NSRect, in view: NSView, editor: NSText, delegate: Any?, start: Int, length: Int) {
+        super.select(withFrame: line(frame), in: view, editor: editor, delegate: delegate, start: start, length: length)
+    }
+
+    override func resetCursorRect(_ frame: NSRect, in view: NSView) { view.addCursorRect(frame, cursor: .iBeam) }
+    override func focusRingMaskBounds(forFrame frame: NSRect, in view: NSView) -> NSRect { frame }
+    override func drawFocusRingMask(withFrame frame: NSRect, in view: NSView) { box(frame).fill() }
+}
+
 /// Shows where the author is. AppKit draws the selection of a source list itself and in grey, so this row has a
 /// view of its own for it, behind the text.
-private final class SidebarRowView: NSTableRowView {
+final class SidebarRowView: NSTableRowView {
+    /// How far the selection stays away from the sides, and how round it is.
+    static let inset: CGFloat = 10, radius: CGFloat = 8
+
     private let selection = SelectionView()
 
     override init(frame: NSRect) {
@@ -508,7 +607,7 @@ private final class SidebarRowView: NSTableRowView {
 
     override func setFrameSize(_ size: NSSize) {
         super.setFrameSize(size)
-        selection.frame = NSRect(x: 10, y: 0, width: max(0, size.width - 20), height: size.height)
+        selection.frame = NSRect(x: Self.inset, y: 0, width: max(0, size.width - Self.inset * 2), height: size.height)
     }
 
     @available(*, unavailable)
@@ -553,7 +652,7 @@ private final class SelectionView: NSView {
             isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
         }
         layer?.backgroundColor = color.cgColor
-        layer?.cornerRadius = 8
+        layer?.cornerRadius = SidebarRowView.radius
         layer?.cornerCurve = .continuous
         layer?.borderWidth = isHighContrast ? 1 : 0
         layer?.borderColor = NSColor.labelColor.cgColor

@@ -26,6 +26,8 @@ protocol WritingViewOwner: AnyObject {
     var sceneGap: CGFloat { get }
     /// The letters somebody in the story wrote, each as one range.
     var letters: [Range<Int>] { get }
+    var quoteMarks: [ShownText.QuoteMark] { get }
+    var look: PageLook { get }
 }
 
 /// The page. It lets AppKit do what it is good at, which is typing, input methods, dictation, selection and
@@ -181,14 +183,63 @@ final class WritingView: NSTextView {
         super.drawBackground(in: rect)
         guard let owner, let layoutManager, let textContainer, !owner.sceneStarts.isEmpty || !owner.letters.isEmpty
         else { return }
-        let origin = textContainerOrigin
-        let glyphs = layoutManager.glyphRange(
-            forBoundingRect: rect.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: 0, dy: -owner.sceneGap),
-            in: textContainer
-        )
-        let visible = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        let visible = characters(in: rect, layoutManager, textContainer)
         drawSceneBreaks(owner, visible, layoutManager, textContainer)
         drawLetterEdges(owner, visible, layoutManager)
+    }
+
+    private func characters(in rect: NSRect, _ layoutManager: NSLayoutManager, _ container: NSTextContainer) -> NSRange {
+        let origin = textContainerOrigin
+        let glyphs = layoutManager.glyphRange(
+            forBoundingRect: rect.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: 0, dy: -(owner?.sceneGap ?? 0)),
+            in: container
+        )
+        return layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+    }
+
+    override func draw(_ rect: NSRect) {
+        super.draw(rect)
+        // On top, because the colour of a selection may reach past the words.
+        guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty else { return }
+        let visible = characters(in: rect, layoutManager, textContainer)
+        for mark in owner.quoteMarks where NSLocationInRange(mark.position, visible) {
+            owner.look.quoteMark(mark.words, isRightToLeft: mark.isRightToLeft)
+                .draw(with: NSRect(origin: place(of: mark, owner.look, layoutManager, textContainer).baseline, size: .zero), options: [])
+        }
+    }
+
+    /// Where a mark of a quote goes: the left end of its baseline, and its width.
+    func place(
+        of mark: ShownText.QuoteMark, _ look: PageLook, _ layoutManager: NSLayoutManager, _ container: NSTextContainer
+    ) -> (baseline: NSPoint, width: CGFloat) {
+        let width = look.width(ofQuoteMark: mark.words), origin = textContainerOrigin
+        let glyph = layoutManager.glyphIndexForCharacter(at: mark.position)
+        let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let point = layoutManager.location(forGlyphAt: glyph)
+        // The edges of the column a quote is set in.
+        let inset = container.lineFragmentPadding + look.indent
+        let left = line.minX + inset, right = line.maxX - inset
+        // The mark stands on this side of x if the text runs from left to right, else on the other.
+        var x: CGFloat
+        switch mark.place {
+        case .before: x = mark.isRightToLeft ? right : left - width
+        case .after:
+            // The line break is always at the end of the line, whichever way its words run. Spaces can lie past the edge.
+            x = line.minX + point.x
+            x = mark.isRightToLeft ? max(x, left) - width : min(x, right)
+        case .beforeNotes:
+            if mark.isRightToLeft {
+                x = line.minX + point.x - width
+            } else {
+                // What follows begins behind the room left for the mark, unless it had to go to the next line.
+                let next = layoutManager.glyphIndexForCharacter(at: mark.position + 1)
+                let isBeside = layoutManager.lineFragmentRect(forGlyphAt: next, effectiveRange: nil) == line
+                x = isBeside ? line.minX + layoutManager.location(forGlyphAt: next).x
+                    : layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).maxX
+                x -= width
+            }
+        }
+        return (NSPoint(x: origin.x + x, y: origin.y + line.minY + point.y), width)
     }
 
     /// Between two scenes stand three small dots. They are drawn, not typed, so no one can delete half of one.

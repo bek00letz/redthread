@@ -24,9 +24,18 @@
 ## Adding, naming, moving
 
 - **The form decides what is offered.** `ProjectForm.offers` says what can be added and where it belongs, `elements` how text can look and what Return leads to. `WritingMenu` only shows them. A new form is a new row in the table.
-- **`Moves` is the one answer to what may go where,** for dragging, for the keyboard and for the line drawn while dragging. It counts places without the thing being moved.
-- **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and the line at the top of the page stays.
+- **`Moves` is the one answer to what may go where,** for dragging, for the keyboard, for VoiceOver and for the line drawn while dragging. It counts places without the thing being moved.
+- **Rows are dragged.** No menu lists moves. While something is dragged, Not placed is there even when it is empty, always last, so no row moves. A closed row opens when something that fits inside is held over it.
+- **Control, Command and an arrow move the marked row one step,** from the list and while writing (`RowStep`, `ProjectWindow`). Steps of one row right after each other are one undo, and none if they lead back to the start.
+- **VoiceOver gets the moves as actions of the row.**
+- **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and its line stays where it is on screen.
 - **Deleting asks nothing.** Undo says what comes back. Deleting a part leaves its chapters.
+
+## Quotes
+
+- **`QuotationMarks` in ProjectCore is the one answer to which marks go where.** The page and Word files use it, and printing will. The marks of each language come from the system; how they go over several paragraphs is in `QuotationStyle`.
+- **They are drawn, never part of the text,** so they can't be selected, found, counted or saved. The opening mark hangs in the space a quote is set in by.
+- **Marks the author typed win.** `QuotationMarks` adds only the half that is missing.
 
 ## The library
 

@@ -10,7 +10,7 @@ public enum Slot: Hashable, Sendable {
 
 /// Everything about moving rows of the sidebar: what may go where, and which line of the list that is.
 ///
-/// Dragging, the Move commands and their tests all ask this, so there is one answer.
+/// Dragging, the keyboard, VoiceOver and their tests all ask this, so there is one answer.
 public struct Moves {
     public let project: Project
     public let contents: Contents
@@ -88,6 +88,22 @@ public struct Moves {
     public var aside: Slot? {
         if let own = id.section, project.outline.zone(of: own) == .unplaced { return nil }
         return .section(in: .unplaced, inside: nil, at: project.outline[.unplaced].count)
+    }
+
+    /// Whether it can go somewhere inside a row, which is a reason to open one that is closed.
+    public func fits(inside row: ContentsItem.ID) -> Bool {
+        func inside(_ item: ContentsItem) -> Set<ContentsItem.ID> {
+            item.children.reduce(into: [item.id]) { $0.formUnion(inside($1)) }
+        }
+        guard row != id, let rows = contents.item(row).map(inside) else { return false }
+        return slots.contains { rows.contains(line(of: $0).row) }
+    }
+
+    /// What is on its way, whichever section holds it.
+    var moved: ProjectSession.Run.Moved? {
+        if case .scene(let scene, _) = id { return .scene(scene) }
+        guard let section = id.section else { return nil }
+        return project.sections[section]?.looseScene.map { .scene($0.id) } ?? .section(section)
     }
 
     // MARK: Lines of the list
@@ -214,13 +230,16 @@ extension Contents {
 
 extension ProjectSession {
     /// Moves a section or scene with all its text, as one undo.
-    /// - Parameter place: where the author is. The result is where those words are now.
+    /// - Parameters:
+    ///   - isStep: one step up or down. Steps of the same row, one right after the other, are one undo together.
+    ///   - place: where the author is. The result is where those words are now.
     @discardableResult
-    public func move(_ moves: Moves, to slot: Slot, at place: Place? = nil) throws -> Place? {
+    public func move(_ moves: Moves, to slot: Slot, isStep: Bool = false, at place: Place? = nil) throws -> Place? {
         guard moves.project == project, moves.slots.contains(slot) else { throw EditError.wouldContainItself }
         if slot == moves.current { return place }
         let name = moves.contents.item(moves.id).map(\.shortName) ?? ""
-        return try change("Move \(name)", at: place) { project, ids in
+        let run = isStep ? moves.moved.map { Run(.moving($0), in: nil, from: 0, to: 0) } : nil
+        return try change("Move \(name)", run: run, at: place) { project, ids in
             let before = project
             switch (moves.id, slot) {
             case (.zone, _): break

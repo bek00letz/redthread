@@ -62,17 +62,35 @@ extension ProjectSplitController {
     }
 
     @objc func deleteRow(_ sender: Any?) { if let item = target(sender) { delete(item) } }
-    @objc func moveRowUp(_ sender: Any?) { step(target(sender), -1) }
-    @objc func moveRowDown(_ sender: Any?) { step(target(sender), 1) }
 
-    @objc func setRowAside(_ sender: Any?) {
-        guard let moves = target(sender).flatMap({ moves($0.id) }), let slot = moves.aside else { return NSSound.beep() }
-        move(moves, to: slot)
+    /// Moves the marked row one step. It works in the list and while writing, so the list has to be seen.
+    func stepRow(_ step: RowStep) {
+        if sidebar.naming != nil { return NSSound.beep() }
+        if !isSidebarShown { toggleSidebar(nil) }
+        // Letters just typed can still be waiting to be listed.
+        editor?.finishTyping()
+        guard let moves = sidebar.chosen.flatMap({ moves($0.id) }), let slot = moves.step(step.change) else { return NSSound.beep() }
+        move(moves, to: slot, isStep: true)
     }
 
-    private func step(_ item: ContentsItem?, _ change: Int) {
-        guard let moves = item.flatMap({ moves($0.id) }), let slot = moves.step(change) else { return NSSound.beep() }
-        move(moves, to: slot)
+    /// The moves of a row for someone who can't drag it, in words.
+    func spokenMoves(_ id: ContentsItem.ID) -> [NSAccessibilityCustomAction] {
+        guard let moves = moves(id) else { return [] }
+        func action(_ name: String, _ slot: Slot?, isStep: Bool) -> NSAccessibilityCustomAction? {
+            guard let slot else { return nil }
+            return NSAccessibilityCustomAction(name: name) { [weak self] in
+                MainActor.assumeIsolated {
+                    // The list may have changed since the actions were read out.
+                    guard let self, let now = self.moves(id), now.slots.contains(slot) else { return false }
+                    self.move(now, to: slot, isStep: isStep)
+                    return true
+                }
+            }
+        }
+        return [
+            action("Move up", moves.step(-1), isStep: true), action("Move down", moves.step(1), isStep: true),
+            action("Move to Not placed", moves.aside, isStep: false),
+        ].compactMap { $0 }
     }
 
     func rename(_ item: ContentsItem, to title: String) {
@@ -84,21 +102,23 @@ extension ProjectSplitController {
         keepingPlace { try session.delete(item, at: $0) }
     }
 
-    func move(_ moves: Moves, to slot: Slot) {
+    func move(_ moves: Moves, to slot: Slot, isStep: Bool = false) {
         // The rows show where it went. Someone who can't see them is told.
         NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: moves.landing(at: slot), .priority: NSAccessibilityPriorityLevel.medium.rawValue,
         ])
         let wasChosen = sidebar.chosen?.id == moves.id
-        keepingPlace { try session.move(moves, to: slot, at: $0) }
-        // Moved step by step, a scene stays the one the next step is about.
-        if wasChosen, let editor, case .scene = slot { sidebar.mark(editor.section, scene: editor.scene, isChoice: true) }
+        keepingPlace { try session.move(moves, to: slot, isStep: isStep, at: $0) }
+        guard wasChosen, let editor else { return }
+        // Moved step by step, a scene stays the one the next step is about, and the list goes along with it.
+        if case .scene = slot { sidebar.mark(editor.section, scene: editor.scene, isChoice: true) }
+        sidebar.showMarked()
     }
 
-    /// Runs a change of the order. The author stays with the words they were at, and the line at the top stays too.
+    /// Runs a change of the order. The author stays with the words they were at, and those stay where they are on screen.
     private func keepingPlace(_ change: (ProjectSession.Place?) throws -> ProjectSession.Place?) {
         editor?.finishTyping()
-        let before = editor?.place, own = editor?.section
+        let before = editor?.placeByCaret, own = editor?.section
         do {
             guard let after = try change(editor?.selection), let editor, let section = session.project.sections[after.section]
             else { return }
@@ -144,11 +164,11 @@ extension ProjectSplitController {
             return name != nil && session.isEditable
         }
         /// In the menu bar the item names what it is about. A menu opened on a row is already about that row.
-        func about(_ verb: String, _ rest: String, _ isPossible: (ContentsItem.ID) -> Bool) -> Bool {
+        func about(_ verb: String) -> Bool {
             let row = target(item)
             let name = menuItem?.representedObject == nil ? row.map(\.shortName) ?? "" : ""
-            menuItem?.title = [verb, name, rest].filter { !$0.isEmpty }.joined(separator: " ")
-            return row.map { isPossible($0.id) } ?? false
+            menuItem?.title = [verb, name].filter { !$0.isEmpty }.joined(separator: " ")
+            return row.map { session.canChange($0.id) } ?? false
         }
         switch item.action {
         case #selector(undo(_:)): return title("Undo", session.undoName)
@@ -158,14 +178,41 @@ extension ProjectSplitController {
         case #selector(addSection(_:)):
             let offer = menuItem?.representedObject as? ProjectForm.Offer
             return session.isEditable || offer.flatMap(session.project.existing) != nil
-        case #selector(renameRow(_:)): return about("Rename", "") { session.canChange($0) }
-        case #selector(deleteRow(_:)): return about("Delete", "") { session.canChange($0) }
-        case #selector(moveRowUp(_:)): return about("Move", "up") { moves($0)?.step(-1) != nil }
-        case #selector(moveRowDown(_:)): return about("Move", "down") { moves($0)?.step(1) != nil }
-        case #selector(setRowAside(_:)): return about("Move", "to Not placed") { moves($0)?.aside != nil }
+        case #selector(renameRow(_:)): return about("Rename")
+        case #selector(deleteRow(_:)): return about("Delete")
         case #selector(showPreviousChapter(_:)): return neighbour(-1) != nil
         case #selector(showNextChapter(_:)): return neighbour(1) != nil
         default: return nil
         }
+    }
+}
+
+/// Control, Command and an arrow move the marked row, wherever the keyboard is. No menu lists it, because rows are
+/// usually dragged, so the window looks for it itself.
+enum RowStep {
+    case up, down
+
+    var change: Int { self == .up ? -1 : 1 }
+
+    init?(_ event: NSEvent) {
+        guard event.type == .keyDown,
+              event.modifierFlags.intersection([.command, .control, .option, .shift]) == [.command, .control] else { return nil }
+        switch event.specialKey {
+        case .upArrow: self = .up
+        case .downArrow: self = .down
+        default: return nil
+        }
+    }
+}
+
+/// The window of a project.
+final class ProjectWindow: NSWindow {
+    var onStep: (RowStep) -> Void = { _ in }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        guard let step = RowStep(event) else { return false }
+        onStep(step)
+        return true
     }
 }

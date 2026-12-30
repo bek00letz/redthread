@@ -104,6 +104,7 @@ extension SidebarController {
         _ view: NSOutlineView, draggingSession: NSDraggingSession, willBeginAt point: NSPoint, forItems items: [Any]
     ) {
         dragging = (items.first as? Row).flatMap { moves($0.item.id) }
+        showAgain()
         if let window = view.window {
             // The row hangs beside the pointer, not over the place where it will land.
             let pointer = view.convert(window.convertPoint(fromScreen: point), from: nil)
@@ -119,16 +120,62 @@ extension SidebarController {
     func outlineView(
         _ view: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int
     ) -> NSDragOperation {
-        guard let slot = slot(info, item, index), let moves = dragging else {
+        hold(over: view.row(at: view.convert(info.draggingLocation, from: nil)))
+        proposed = slot(info, item, index)
+        return showLanding() ? .move : []
+    }
+
+    /// The line, or the ring around a row, is drawn exactly where the row will land.
+    @discardableResult
+    private func showLanding() -> Bool {
+        guard let place = proposed.flatMap(place) else {
             landing.shape = nil
-            return []
+            return false
         }
-        // The line, or the ring around a row, is drawn exactly where the row will land.
-        let line = moves.line(of: slot), row = find(rows, line.row)
-        let index = row.map { view.isItemExpanded($0) } == true ? line.index : nil
-        view.setDropItem(row, dropChildIndex: index ?? NSOutlineViewDropOnItemIndex)
-        landing.shape = row.flatMap { shape(at: $0, index) }
-        return .move
+        outline.setDropItem(place.row, dropChildIndex: place.index ?? NSOutlineViewDropOnItemIndex)
+        landing.shape = shape(at: place.row, place.index)
+        return true
+    }
+
+    /// The line of the list where something lands. Without an index the row itself takes it, because it is closed.
+    private func place(of slot: Slot) -> (row: Row, index: Int?)? {
+        guard let line = dragging?.line(of: slot), let row = find(rows, line.row) else { return nil }
+        return (row, outline.isItemExpanded(row) ? line.index : nil)
+    }
+
+    /// A closed row opens when something that fits inside is held over it.
+    private func hold(over index: Int) {
+        let row = index >= 0 ? outline.item(atRow: index) as? Row : nil
+        if let held, held.row === row { return }
+        letGo()
+        guard let row, !row.children.isEmpty, !outline.isItemExpanded(row), dragging?.fits(inside: row.item.id) == true else { return }
+        // Long enough to pass over it on the way elsewhere.
+        let timer = Timer(timeInterval: 0.6, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.openHeld() } }
+        // While something is dragged, only timers in the common modes run.
+        RunLoop.main.add(timer, forMode: .common)
+        held = (row, timer)
+    }
+
+    private func openHeld() {
+        guard let row = held?.row else { return }
+        letGo()
+        #if DEBUG
+        Rehearsal.note("a held row opened")
+        #endif
+        (animates ? outline.animator() : outline).expandItem(row)
+        showLanding()
+    }
+
+    private func letGo() {
+        held?.opening.invalidate()
+        held = nil
+    }
+
+    /// What is dragged is over something else now.
+    func leaveDrop() {
+        letGo()
+        proposed = nil
+        landing.shape = nil
     }
 
     func outlineView(
@@ -149,7 +196,8 @@ extension SidebarController {
         Rehearsal.note("drag ended, operation \(operation.rawValue)")
         #endif
         dragging = nil
-        landing.shape = nil
+        leaveDrop()
+        showAgain()
         // Chapters that opened under the pointer close again, and the row the author is at is marked.
         tidy()
         if let marked { mark(marked.section, scene: marked.scene) }
@@ -160,7 +208,7 @@ extension SidebarController {
         let own = outline.row(forItem: parent)
         guard own >= 0 else { return nil }
         func seen(_ rect: NSRect) -> NSRect { landing.convert(rect, from: outline) }
-        guard let index else { return .ring(seen(outline.rect(ofRow: own).insetBy(dx: 10, dy: 0))) }
+        guard let index else { return .ring(seen(outline.rect(ofRow: own).insetBy(dx: SidebarRowView.inset, dy: 0))) }
         let y: CGFloat
         if index < parent.children.count {
             y = outline.rect(ofRow: outline.row(forItem: parent.children[index])).minY
@@ -214,7 +262,8 @@ final class LandingMark: NSView {
             path.line(to: NSPoint(x: rect.maxX, y: rect.minY))
         case .ring(let rect):
             // In the shape of the selection.
-            path = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 1), xRadius: 7, yRadius: 7)
+            let radius = SidebarRowView.radius - 1
+            path = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 1), xRadius: radius, yRadius: radius)
         }
         path.lineWidth = 2
         path.stroke()

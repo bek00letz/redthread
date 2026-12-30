@@ -151,14 +151,16 @@ private struct Paragraph {
     var opening = Edge.none, closing = Edge.none
 
     init(_ block: TextBlock) {
+        // This runs for every quote of a chapter at every key, so only the edges are looked at if they hold no mark.
         let text = block.plainText
         func isAside(_ letter: Character) -> Bool { letter == "\u{FFFC}" || letter.isWhitespace }
         guard let start = text.firstIndex(where: { !isAside($0) }), let stop = text.lastIndex(where: { !isAside($0) }) else { return }
         isBlank = false
         first = text[start]
         last = text[stop]
-        end = text.utf16.distance(from: text.startIndex, to: text.index(after: stop))
+        end = block.length - text[text.index(after: stop)...].utf16.count
 
+        guard Self.isMark(text[start]) || Self.isMark(text[stop]) else { return }
         let letters = Array(text[start...stop])
         opening = Self.edge(letters, Self.closers)
         closing = Self.edge(letters.reversed(), Self.openers)

@@ -18,10 +18,21 @@ public final class ProjectSession {
 
     /// Edits that belong together in one undo, such as the letters of a sentence.
     public struct Run: Hashable, Sendable {
-        public enum Kind: Hashable, Sendable { case typing, deleting, titling }
+        public enum Kind: Hashable, Sendable {
+            case typing, deleting, titling
+            /// One row of the sidebar goes up or down step by step.
+            case moving(Moved)
+        }
+
+        /// A row by what it holds. The section around a scene changes on the way.
+        public enum Moved: Hashable, Sendable {
+            case section(SectionID)
+            case scene(SceneID)
+        }
 
         public var kind: Kind
-        public var section: SectionID
+        /// Where words change. Nil for a move, which is about no words.
+        public var section: SectionID?
         /// Where this edit began, and where the next one has to begin to belong to the same run.
         public var start: Int
         public var end: Int
@@ -31,7 +42,7 @@ public final class ProjectSession {
         public var isWordEnd: Bool
 
         public init(
-            _ kind: Kind, in section: SectionID, from start: Int, to end: Int, continues: Bool = false,
+            _ kind: Kind, in section: SectionID?, from start: Int, to end: Int, continues: Bool = false,
             isWordEnd: Bool = false
         ) {
             self.kind = kind
@@ -159,6 +170,14 @@ public final class ProjectSession {
         if group == nil {
             if let run, joins(run) {
                 history.extendLatest(after: after)
+                // A row that is back where it began. An undo that does nothing would only puzzle.
+                if case .moving = run.kind, history.past.last?.changesNothing(in: changed) == true {
+                    history.forgetLatest()
+                    self.run = nil
+                    schedule()
+                    tell(.edit, previous: previous)
+                    return after
+                }
             } else {
                 history.record(name, before: previous, at: place, after: after)
                 self.run = nil
@@ -182,8 +201,12 @@ public final class ProjectSession {
         return last.run.end == next.start && last.time.duration(to: .now) < Self.runPause
     }
 
-    /// The author moved away, so the next letter starts a new undo.
-    public func endRun() { run = nil }
+    /// The author moved away, so the next letter starts a new undo. A row on its way takes the page along with it,
+    /// so that is no reason to end its steps.
+    public func endRun() {
+        if case .moving = run?.run.kind { return }
+        run = nil
+    }
 
     /// Makes several changes one undo, such as dragging words from one place to another.
     public func together<Result>(_ name: String, at place: Place? = nil, _ body: () throws -> Result) rethrows -> Result {

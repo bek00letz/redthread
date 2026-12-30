@@ -267,6 +267,9 @@ public struct ProjectHistory: Sendable {
         /// The words this step counted for in the writing history. Nil if it was not writing.
         public package(set) var written: WrittenWords?
         package let project: Project
+
+        /// Whether undoing this step from that project changes nothing.
+        public func changesNothing(in other: Project) -> Bool { project == other }
     }
 
     public private(set) var past: [Step] = []
@@ -289,6 +292,11 @@ public struct ProjectHistory: Sendable {
         guard !past.isEmpty else { return }
         past[past.count - 1].after = place
         future.removeAll()
+    }
+
+    /// Drops the latest step, when what was added to it has undone it.
+    public mutating func forgetLatest() {
+        if !past.isEmpty { past.removeLast() }
     }
 
     /// Counts the latest step as writing. Call it after `record`, and again after every `extendLatest`:

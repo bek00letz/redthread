@@ -72,12 +72,37 @@ public final class PageLook {
     /// The space around a scene break. The mark is drawn in the middle of it.
     public var sceneGap: CGFloat { (size * 3.6).rounded() }
 
+    /// How far text such as a quote is set in.
+    var indent: CGFloat { (size * 1.6).rounded() }
+    private var quoteSize: CGFloat { (size * 0.94).rounded() }
+
+    /// The marks of a quote in the letters of its words.
+    func quoteMark(_ words: String, isRightToLeft: Bool) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        // Pointed marks turn around with the direction of the text.
+        style.baseWritingDirection = isRightToLeft ? .rightToLeft : .leftToRight
+        return NSAttributedString(string: words, attributes: [
+            .font: Self.font(quoteSize), .foregroundColor: PageColor.text, .paragraphStyle: style.copy(),
+        ])
+    }
+
+    private var markWidths: [String: CGFloat] = [:]
+
+    func width(ofQuoteMark words: String) -> CGFloat {
+        if let known = markWidths[words] { return known }
+        let line = CTLineCreateWithAttributedString(quoteMark(words, isRightToLeft: false))
+        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+        markWidths[words] = width
+        return width
+    }
+
     private struct Key: Hashable {
         var kind: BlockKind
         var level: Int?
         var styles: Set<InlineStyle>
         var startsScene: Bool
         var endsVerse: Bool
+        var isRightToLeft: Bool
         /// Set only for words in another language than the text around them.
         var language: LanguageTag?
     }
@@ -95,11 +120,11 @@ public final class PageLook {
     }
 
     func attributes(
-        _ header: BlockHeader, _ marks: Marks, startsScene: Bool, endsVerse: Bool = false
+        _ header: BlockHeader, _ marks: Marks, startsScene: Bool, endsVerse: Bool = false, isRightToLeft: Bool = false
     ) -> [NSAttributedString.Key: Any] {
         let key = Key(
             kind: header.kind, level: header.level, styles: marks.styles, startsScene: startsScene,
-            endsVerse: endsVerse, language: marks.language ?? header.language
+            endsVerse: endsVerse, isRightToLeft: isRightToLeft, language: marks.language ?? header.language
         )
         if let known = known[key] { return known }
         let made = make(key)
@@ -112,10 +137,11 @@ public final class PageLook {
         style.lineSpacing = (size * 0.44).rounded()
         style.paragraphSpacing = (size * 0.62).rounded()
         style.lineBreakStrategy = .pushOut
+        // Said outright, because AppKit alone would order the letters rightly and still set them from the left edge.
+        if key.isRightToLeft { style.baseWritingDirection = .rightToLeft }
         var fontSize = size
         var weight = NSFont.Weight.regular
         var isItalic = false
-        let indent = (size * 1.6).rounded()
 
         switch key.kind {
         case .heading:
@@ -123,8 +149,8 @@ public final class PageLook {
             weight = .semibold
             style.paragraphSpacingBefore = size
         case .quote:
-            // A little smaller and set in from both sides, as in print.
-            fontSize = (size * 0.94).rounded()
+            // A little smaller and set in from both sides, as in print. The opening mark hangs in the space.
+            fontSize = quoteSize
             style.headIndent = indent
             style.firstLineHeadIndent = indent
             style.tailIndent = -indent

@@ -81,17 +81,13 @@ final class WritingMenu: NSObject, NSMenuDelegate {
 
     // MARK: Rows
 
+    /// Moving is not among them: rows are dragged, or go step by step with the keyboard (`RowStep`).
     /// - Parameter row: what the commands are about, or nil for the row the author is at.
     static func rowCommands(for row: ContentsItem.ID?) -> [NSMenuItem] {
         // Shortcuts belong in the menu bar, not in a menu opened with the mouse.
         func key(_ key: String) -> String { row == nil ? key : "" }
         let items = [
             MainMenu.item("Rename", #selector(ProjectSplitController.renameRow(_:)), key("r"), [.command, .option]),
-            .separator(),
-            MainMenu.item("Move up", #selector(ProjectSplitController.moveRowUp(_:)), key("\u{F700}"), [.command, .control]),
-            MainMenu.item("Move down", #selector(ProjectSplitController.moveRowDown(_:)), key("\u{F701}"), [.command, .control]),
-            MainMenu.item("Move to Not placed", #selector(ProjectSplitController.setRowAside(_:))),
-            .separator(),
             MainMenu.item("Delete", #selector(ProjectSplitController.deleteRow(_:))),
         ]
         for item in items { item.representedObject = row }

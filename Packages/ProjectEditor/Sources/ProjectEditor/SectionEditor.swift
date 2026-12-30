@@ -29,7 +29,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private let titleField = PageTitle()
     private let nameLabel = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "Start writing")
-    private var look: PageLook
+    private(set) var look: PageLook
     private var shown = ShownText()
 
     /// What the view did to its text and the model has not heard of yet, as one replaced range.
@@ -139,7 +139,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func fill() {
         guard let section = session.project.sections[section] else { return }
         isShowing = true
-        shown.fill(storage, with: section, look)
+        shown.fill(storage, with: section, language, look)
         isShowing = false
         pending = nil
         touched = nil
@@ -341,6 +341,21 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         )
     }
 
+    /// The same, held by the line the caret is in. For a change of the order, which can take the words around it
+    /// somewhere else: what the author is looking at then stays where it was. Out of view, the top line has to do.
+    public var placeByCaret: WritingPlace {
+        var place = self.place
+        let caret = page.selectedRange().location
+        guard storage.length > 0, caret < storage.length else { return place }
+        let line = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: caret), effectiveRange: nil)
+        let distance = line.minY + page.topMargin - visibleTop
+        let clip = scroll.contentView
+        guard distance > -line.height, distance < clip.bounds.height - clip.contentInsets.top else { return place }
+        place.top = place.caret
+        place.topDistance = Double(distance)
+        return place
+    }
+
     /// The selected characters, as the session names them.
     public var selection: Place {
         let range = page.selectedRange()
@@ -420,7 +435,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         isShowing = true
         isUpToDate = true
         let marks = shown.drawn
-        shown.update(storage, to: current, look, touched: touched, composing: composing)
+        shown.update(storage, to: current, language, look, touched: touched, composing: composing)
         touched = nil
         isShowing = false
         if shown.drawn != marks { page.needsDisplay = true }
@@ -678,7 +693,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let caret = page.selectedRange().location
         var next = marks(at: caret)
         let block = session.project.sections[section]?.blocks(touching: caret..<caret).first?.block
-        let isUsual = language == block?.header.language ?? session.project.language(of: section)
+        let isUsual = language == block?.header.language ?? self.language
         next.language = isUsual ? nil : language
         nextMarks = next
     }
@@ -761,9 +776,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     var sceneStarts: [Int] { shown.drawn.sceneStarts }
     var letters: [Range<Int>] { shown.drawn.letters }
+    /// The language of the text around everything that names none of its own.
+    private var language: LanguageTag { session.project.language(of: section) }
+    var quoteMarks: [ShownText.QuoteMark] { shown.drawn.quoteMarks }
     var sceneGap: CGFloat { look.sceneGap }
     /// What the page would look like if it were opened now. Tests compare it with what is there.
-    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, look) } }
+    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look) } }
     var scrollView: NSScrollView { scroll }
     var titleView: NSTextField { titleField }
 }

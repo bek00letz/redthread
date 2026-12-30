@@ -213,6 +213,60 @@ struct SectionTests {
         }
     }
 
+    @Test("Steps made one right after the other are one undo, also through Not placed, and none if they lead back")
+    func stepsTogether() throws {
+        let (desk, session) = try open(try InventedText.novel())
+        let start = session.project
+        func step(_ change: Int, _ find: (Project) throws -> ContentsItem.ID) throws -> Bool {
+            let contents = Contents(session.project)
+            guard let moves = Moves(try find(session.project), in: session.project, contents), let slot = moves.step(change) else { return false }
+            try session.move(moves, to: slot, isStep: true)
+            // As the page does when it follows a scene into another chapter.
+            session.endRun()
+            return true
+        }
+        let scene = try #require(start.sections[try named("The crossing", start)]?.scenes.last)
+        func place(_ project: Project) throws -> ContentsItem.ID {
+            let holder = try #require(project.sections.values.first { $0.scenes.contains { $0.id == scene.id } })
+            return holder.looseScene == nil ? .scene(scene.id, in: holder.id) : .section(holder.id)
+        }
+        var count = 0
+        while try step(1, place) { count += 1 }
+        #expect(count > 3)
+        let holder = try #require(try place(session.project).section)
+        #expect(session.project.outline.zone(of: holder) == .unplaced)
+        session.undo()
+        #expect(session.project == start && session.undoName == nil)
+
+        // Down and up again leaves nothing to undo.
+        #expect(try step(1, place) && step(-1, place))
+        #expect(session.project == start && session.undoName == nil)
+
+        // Another row is another undo.
+        let chapter = ContentsItem.ID.section(try named("A letter under the chair", start))
+        #expect(try step(-1, place) && step(1) { _ in chapter })
+        session.undo()
+        #expect(session.project != start)
+        session.undo()
+        #expect(session.project == start)
+        withExtendedLifetime(desk) {}
+    }
+
+    @Test("A closed row opens for what can go inside it, and for nothing else")
+    func fitting() throws {
+        let project = try InventedText.novel(), contents = Contents(project)
+        func moves(_ title: ExactString) throws -> Moves { try #require(Moves(.section(try named(title, project)), in: project, contents)) }
+        let crossing = try named("The crossing", project), part = ContentsItem.ID.section(try named("High water", project))
+        let first = try #require(project.sections[crossing]?.scenes.first).id
+        let scene = try #require(Moves(.scene(first, in: crossing), in: project, contents))
+        #expect(scene.fits(inside: part) && scene.fits(inside: .section(crossing)))
+        #expect(scene.fits(inside: .section(try named("A letter under the chair", project))))
+        let chapter = try moves("A letter under the chair")
+        #expect(chapter.fits(inside: part) && !chapter.fits(inside: .section(crossing)))
+        #expect(!chapter.fits(inside: chapter.id))
+        #expect(try !moves("Low water").fits(inside: part))
+    }
+
     @Test("A scene goes to Not placed as itself, and back into a chapter with its title and note")
     func aside() throws {
         let (desk, session) = try open(try InventedText.novel())

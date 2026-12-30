@@ -54,6 +54,7 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.onDelete = { [weak self] item in self?.delete(item) }
         sidebar.moves = { [weak self] id in self?.moves(id) }
         sidebar.onMove = { [weak self] moves, slot in self?.move(moves, to: slot) }
+        sidebar.spokenMoves = { [weak self] id in self?.spokenMoves(id) ?? [] }
         sidebar.onLeave = { [weak self] in self?.editor?.focus() }
         bar.onAct = { [weak self] message in self?.onMessage(message) }
         bar.onPutAway = { [weak self] message in self?.onPutAway(message) }
