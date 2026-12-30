@@ -403,3 +403,38 @@ struct ContentsTests {
         #expect(contents.zones[0].children == [])
     }
 }
+
+@Suite("Adding") @MainActor
+struct AddingTests {
+    @Test("A new chapter goes after the one the author is in, inside the same part")
+    func chapters() throws {
+        let desk = try Desk()
+        let session = try desk.open(desk.save(InventedText.novel(), as: "Novel"))
+        let body = session.project.outline[.body]
+        let first = body[0].children[0].section
+        let new = try session.addChapter(after: first)
+        #expect(session.project.outline[.body][0].children.map(\.section)[1] == new)
+        #expect(Contents(session.project).name(of: new) == "Chapter 2")
+        // From a part's page: its last chapter.
+        let inPart = try session.addChapter(after: body[0].section)
+        #expect(session.project.outline[.body][0].children.last?.section == inPart)
+        // From the dedication: the end of the book, which is inside the last part.
+        let atEnd = try session.addChapter(after: session.project.outline[.front][0].section)
+        #expect(session.project.outline[.body].last?.children.last?.section == atEnd)
+        #expect(session.undoName == "New chapter")
+        for _ in 0..<3 { session.undo() }
+        #expect(session.project.outline[.body] == body)
+    }
+
+    @Test("Only a project with nothing in it counts as blank")
+    func blank() throws {
+        let session = try Desk().new()
+        #expect(session.isBlank)
+        try session.type("A")
+        #expect(!session.isBlank)
+        session.undo()
+        #expect(session.isBlank)
+        try session.addChapter(after: session.firstChapter)
+        #expect(!session.isBlank)
+    }
+}

@@ -177,3 +177,11 @@ final class WritingView: NSTextView {
         if isNewWidth { owner?.widthDidChange() }
     }
 }
+
+/// The style commands, for a menu that knows nothing of the page.
+@MainActor @objc public protocol TextStyling {
+    func toggleBold(_ sender: Any?)
+    func toggleItalic(_ sender: Any?)
+}
+
+extension WritingView: TextStyling {}

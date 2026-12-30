@@ -1,0 +1,157 @@
+import AppKit
+import ProjectEditor
+
+/// The menu bar. Every command of the app is here, with its shortcut. Only what exists is listed.
+enum MainMenu {
+    private static func item(
+        _ title: String, _ action: Selector?, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0
+    ) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.keyEquivalentModifierMask = modifiers
+        item.tag = tag
+        return item
+    }
+
+    private static func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+        let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        holder.submenu = NSMenu(title: title)
+        holder.submenu?.items = items
+        return holder
+    }
+
+    private static let recent = RecentMenu()
+
+    static func adding() -> NSMenu {
+        let menu = NSMenu(title: "Add")
+        menu.items = [
+            item("New chapter", #selector(ProjectSplitController.newChapter(_:)), "n", [.command, .shift]),
+            item("New scene", #selector(ProjectSplitController.newScene(_:)), "n", [.command, .option]),
+        ]
+        return menu
+    }
+
+    static func make() -> NSMenu {
+        let bar = NSMenu()
+        let services = menu("Services", [])
+        NSApp.servicesMenu = services.submenu
+        let app = menu(Product.name, [
+            item("About \(Product.name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            .separator(),
+            services,
+            .separator(),
+            item("Hide \(Product.name)", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("Show all", #selector(NSApplication.unhideAllApplications(_:))),
+            .separator(),
+            item("Quit \(Product.name)", #selector(NSApplication.terminate(_:)), "q"),
+        ])
+
+        let openRecent = menu("Open recent", [])
+        openRecent.submenu?.delegate = recent
+        let file = menu("File", [
+            item("New project", #selector(AppDelegate.newProject(_:)), "n"),
+            item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
+            openRecent,
+            .separator(),
+            item("Close", #selector(NSWindow.performClose(_:)), "w"),
+            item("Save…", #selector(NSDocument.save(_:)), "s"),
+            item("Rename…", #selector(NSDocument.rename(_:))),
+            item("Move to…", #selector(NSDocument.move(_:))),
+        ])
+
+        let checker = #selector(NSText.checkSpelling(_:))
+        let edit = menu("Edit", [
+            item("Undo", #selector(ProjectSplitController.undo(_:)), "z"),
+            item("Redo", #selector(ProjectSplitController.redo(_:)), "z", [.command, .shift]),
+            .separator(),
+            item("Cut", #selector(NSText.cut(_:)), "x"),
+            item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Paste and match style", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
+            item("Delete", #selector(NSText.delete(_:))),
+            item("Select all", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            menu("Spelling and grammar", [
+                item("Show spelling and grammar", #selector(NSText.showGuessPanel(_:)), ":"),
+                item("Check document now", checker, ";"),
+                .separator(),
+                item("Check spelling while typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+                item("Check grammar with spelling", #selector(NSTextView.toggleGrammarChecking(_:))),
+                item("Correct spelling automatically", #selector(NSTextView.toggleAutomaticSpellingCorrection(_:))),
+            ]),
+            menu("Substitutions", [
+                item("Smart quotes", #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:))),
+                item("Smart dashes", #selector(NSTextView.toggleAutomaticDashSubstitution(_:))),
+                item("Text replacement", #selector(NSTextView.toggleAutomaticTextReplacement(_:))),
+            ]),
+            menu("Speech", [
+                item("Start speaking", #selector(NSTextView.startSpeaking(_:))),
+                item("Stop speaking", #selector(NSTextView.stopSpeaking(_:))),
+            ]),
+        ])
+
+        let format = menu("Format", [
+            item("Bold", #selector(TextStyling.toggleBold(_:)), "b"),
+            item("Italic", #selector(TextStyling.toggleItalic(_:)), "i"),
+        ])
+
+        let up = String(UnicodeScalar(NSUpArrowFunctionKey)!), down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+        let adding = adding().items
+        for item in adding { item.menu?.removeItem(item) }
+        let section = menu("Section", adding + [
+            .separator(),
+            item("Previous chapter", #selector(ProjectSplitController.showPreviousChapter(_:)), up, [.command, .option]),
+            item("Next chapter", #selector(ProjectSplitController.showNextChapter(_:)), down, [.command, .option]),
+        ])
+
+        let view = menu("View", [
+            item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+            .separator(),
+            item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
+            item("Smaller text", #selector(AppDelegate.makeTextSmaller(_:)), "-"),
+            item("Actual size", #selector(AppDelegate.makeTextUsual(_:)), "0"),
+            .separator(),
+            item("Enter full screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ])
+
+        let window = menu("Window", [
+            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Zoom", #selector(NSWindow.performZoom(_:))),
+            .separator(),
+            item("Bring all to front", #selector(NSApplication.arrangeInFront(_:))),
+        ])
+        NSApp.windowsMenu = window.submenu
+        let help = menu("Help", [])
+        NSApp.helpMenu = help.submenu
+        bar.items = [app, file, edit, format, section, view, window, help]
+        return bar
+    }
+}
+
+/// The projects opened lately, newest first.
+private final class RecentMenu: NSObject, NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let controller = NSDocumentController.shared
+        menu.items = controller.recentDocumentURLs.map { url in
+            let item = NSMenuItem(title: FileManager.default.displayName(atPath: url.path), action: #selector(open(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = url
+            item.toolTip = url.deletingLastPathComponent().path(percentEncoded: false)
+            let icon = NSWorkspace.shared.icon(forFile: url.path)
+            icon.size = NSSize(width: 16, height: 16)
+            item.image = icon
+            return item
+        }
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        let clear = NSMenuItem(title: "Clear menu", action: #selector(NSDocumentController.clearRecentDocuments(_:)), keyEquivalent: "")
+        clear.target = controller
+        menu.addItem(clear)
+    }
+
+    @objc private func open(_ item: NSMenuItem) {
+        guard let url = item.representedObject as? URL else { return }
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            if let error { NSApp.presentError(error) }
+        }
+    }
+}
