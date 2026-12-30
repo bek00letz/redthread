@@ -76,12 +76,15 @@ Wanted by the author. This replaces the earlier advice in FLOW-REVIEW.md to leav
 
 ## A helper from outside
 
-Wanted by the author: an assistant they already use can connect to the app (over MCP) and do research, never the writing. Example: a chart of military ranks, in order, for the right country, branch and time.
+Wanted by the author: an assistant they already use can connect to the app (over MCP) to do research or critique what is written, never the writing itself. Example of research: a chart of military ranks, in order, for the right country, branch and time.
 
 Proposed rules, not all agreed yet:
 
-- **It adds to the research side only:** pins, and notes on cards. There is no command that changes the book's text, so no assistant can be talked into it.
+- **It adds beside the book, never in it:** pins, notes on cards, and comments attached to a passage. There is no command that changes the book's text, so no assistant can be talked into it.
 - **What it brings waits to be looked at.** It is marked as found by an assistant, with its sources, until the author keeps it or throws it away.
+- **A critique is comments in the margin.** Each points at the author's own words and says what isn't working and why. There is no button that applies one. Assistants are told not to offer replacement wording, but that is a request, not something the app can guarantee.
+- **The author picks what to show and what to ask about:** a scene, a chapter or the whole book, and pace, clarity, dialogue or anything else.
+- Research works without reading the book. A critique cannot.
 - **Reading the book is a separate switch,** off at first and set for each book, because an online assistant sends what it reads to its maker. The app says so in plain words.
 - **Off until turned on.** The app shows when an assistant is connected, and what it read and added. One undo removes everything from a visit.
 - Text from a web page or an assistant is content, never an instruction to the app.
