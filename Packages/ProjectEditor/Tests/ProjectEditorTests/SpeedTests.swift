@@ -46,7 +46,7 @@ struct SpeedTests {
         for (name, position) in [("start", 40), ("middle", bench.current.length / 2), ("end", bench.current.length - 1)] {
             bench.select(bench.safe(position))
             bench.page.scrollRangeToVisible(bench.page.selectedRange())
-            bench.window.displayIfNeeded()
+            bench.draw()
             let letters = Array("and the lamps went out one by one along the wall ")
             let before = bench.current.length, drawn = DrawCounter.count
             let times = measure(240) { index in
@@ -58,7 +58,7 @@ struct SpeedTests {
                 )!
                 // What a key press does: the view interprets it, the project changes, the page is laid out and drawn.
                 bench.page.interpretKeyEvents([event])
-                bench.window.displayIfNeeded()
+                bench.draw()
             }
             bench.check(name)
             // Otherwise this would have measured nothing.
@@ -69,12 +69,12 @@ struct SpeedTests {
         }
         let returns = measure(40) { _ in
             bench.page.insertNewline(nil)
-            bench.window.displayIfNeeded()
+            bench.draw()
         }
         try report("Return", returns)
         let undos = measure(40) { _ in
             bench.session.undo()
-            bench.window.displayIfNeeded()
+            bench.draw()
         }
         try report("Undo", undos)
     }
@@ -86,7 +86,7 @@ struct SpeedTests {
         let all = bench.session.project.outline.all
         let times = measure(24) { index in
             bench.editor.show(all[(index + 1) % all.count])
-            bench.window.displayIfNeeded()
+            bench.draw()
         }
         try report("Switching to another chapter", times)
         #expect(times.sorted()[times.count / 2] < 500)
@@ -139,8 +139,19 @@ enum DrawCounter {
         }
     }
 
-    static func watch(_ bench: Bench) {
+    fileprivate static func watch(_ bench: Bench) {
         object_setClass(bench.editor.layout, Layout.self)
+    }
+}
+
+extension Bench {
+    /// Draws everything in view into a picture. A window outside an app draws nothing by itself. The real one
+    /// draws only the lines that changed, so this measures more work than typing causes.
+    fileprivate func draw() {
+        page.layoutSubtreeIfNeeded()
+        let area = page.visibleRect
+        if canvas?.size != area.size { canvas = page.bitmapImageRepForCachingDisplay(in: area) }
+        if let canvas { page.cacheDisplay(in: area, to: canvas) }
     }
 }
 

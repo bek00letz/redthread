@@ -13,6 +13,7 @@ final class Bench {
     let editor: SectionEditor
     let window: NSWindow
     let board: NSPasteboard
+    var canvas: NSBitmapImageRep?
     private let folder: URL
 
     init(_ project: Project? = nil, section: SectionID? = nil, size: NSSize = NSSize(width: 760, height: 700)) throws {

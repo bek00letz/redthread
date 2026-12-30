@@ -1,3 +1,5 @@
+// An optimised build has none of this unless it is asked for, so the app people get never carries it.
+#if DEBUG || INVENTED_TEXT
 import Foundation
 import ProjectModel
 
@@ -144,3 +146,4 @@ public enum InventedText {
     public static let longTitle: ExactString =
         "In which the ferry is late, the harbour master is asleep in his hat, and somebody at last reads out the letter that was holding up the chair"
 }
+#endif

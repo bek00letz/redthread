@@ -60,7 +60,7 @@ jobs:
         run: |
           status=0
           swift test --package-path Packages/ProjectEditor --configuration release \
-            -Xswiftc -enable-testing --filter SpeedTests || status=$?
+            -Xswiftc -enable-testing -Xswiftc -DINVENTED_TEXT --filter SpeedTests || status=$?
           {
             echo "### Speed"; echo
             echo "$(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, $(($(sysctl -n hw.memsize) >> 30)) GB, macOS $(sw_vers -productVersion)"; echo
