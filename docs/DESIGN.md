@@ -40,6 +40,10 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 - **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
 - **New scene** is a button of its own beside it, because it is used most.
 - **+** adds parts of the book, as before.
+- **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
+- **It never opens by itself,** not even when text is selected. There is no "/" menu, because a slash is a character in a book.
+- The shortcut is not decided. Until the author picks one it is ⌘/, defined in one place.
+- Later the help with wording lives here too: "Another word", "Another way to say this".
 - Pointing at a button shows its name and shortcut. In a narrow window the buttons stay, and the title gives way.
 
 ## Labels and word count
