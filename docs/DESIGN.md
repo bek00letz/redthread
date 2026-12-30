@@ -64,6 +64,14 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 - If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
 - The Word file is never changed. The list of what didn't come across can be read and copied.
 
+**Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.
+
+- The author can write from the moment the text is there. The reading never blocks, slows typing or moves the page.
+- **A small, quiet progress sign sits beside the word count** at the bottom of the sidebar: "Getting to know your book" with a thin line. Clicking it says how far it is and offers Pause. It fades away when done, with no message and no sound. It only appears when the reading takes more than a few seconds, so ordinary writing never shows it.
+- The chapter the author is in is read first, then its neighbours. What was found appears as it comes.
+- It goes on where it left off after quitting. It waits on low battery, in Low Power Mode and when the Mac is hot.
+- Opening the file itself shows progress only if it takes longer than about a second, with a way to cancel.
+
 ## Looking back at older versions
 
 Decided by the author from drawings: one page with the changes marked in it, and the versions in a list beside it.
