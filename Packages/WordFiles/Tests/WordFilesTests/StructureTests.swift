@@ -96,11 +96,11 @@ struct StructureTests {
 
     @Test("without styles, words such as Chapter 4 are enough, in several languages")
     func wording() throws {
-        for (first, second) in [("Chapter One", "Chapter Two: The Ledger"), ("Глава 1", "Глава 2"), ("Capitolul I", "Capitolul II"), ("第一章", "第二章 灯"), ("1", "2")] {
+        for (first, second) in [("Chapter One", "Chapter Two: The Ledger"), ("Chapter Twenty-One", "Chapter Twenty-Two. Salt"), ("Глава 1", "Глава 2"), ("Capitolul I", "Capitolul II"), ("第一章", "第二章 灯"), ("1", "2")] {
             let result = try HandMadeFile(p(first) + p("Part of him wanted to stay.") + p(second) + p("He left.")).imported()
             #expect(shape(result) == ["body chapter “\(first)” 1", "body chapter “\(second)” 1"], "\(first)")
         }
-        for line in ["Part of him wanted to stay.", "Chapter and verse, she said, was all he knew.", "Note the time.", "...", "—"] {
+        for line in ["Part of him wanted to stay.", "Chapter and verse, she said, was all he knew.", "Note the time.", "Part of him: the rest had gone.", "...", "—"] {
             #expect(Wording.role(of: line) == nil && !Ornament.isOne(line), "\(line)")
         }
         for sign in ["***", "* * *", "#", "⁂", "~", "---", "•", "* - *", "❦"] { #expect(Ornament.isOne(sign), "\(sign)") }

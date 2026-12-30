@@ -128,7 +128,7 @@ enum Direction {
     /// Cuts text where its direction turns, because Word wants to be told. Spaces and signs stay with what is before.
     static func pieces(_ text: String) -> [(text: String, isRightToLeft: Bool)] {
         guard text.unicodeScalars.contains(where: { isRightToLeft($0) == true }) else { return [(text, false)] }
-        var result: [(String, Bool)] = []
+        var result: [(text: String, isRightToLeft: Bool)] = []
         var piece = String.UnicodeScalarView()
         var current: Bool?
         for scalar in text.unicodeScalars {

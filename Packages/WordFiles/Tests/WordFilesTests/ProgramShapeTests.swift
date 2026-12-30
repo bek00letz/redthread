@@ -112,6 +112,7 @@ struct ProgramShapeTests {
     }
 
     @Test("a file really made by macOS, as TextEdit saves it")
+    @MainActor
     func textEdit() throws {
         let text = NSMutableAttributedString(string: "Chapter 1\nThe ferry ", attributes: [.font: NSFont.systemFont(ofSize: 12)])
         text.append(NSAttributedString(string: "leaked", attributes: [.font: NSFontManager.shared.convert(NSFont(name: "Times New Roman", size: 12)!, toHaveTrait: .italicFontMask)]))

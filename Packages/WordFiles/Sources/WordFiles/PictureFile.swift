@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// What a picture file is, judged by its content. Names lie.
 enum PictureFile {
-    static func type(of data: Data) -> String? {
+    static func kind(of data: Data) -> String? {
         let start = [UInt8](data.prefix(16))
         guard start.count == 16 else { return nil }
         if start.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { return "png" }
@@ -37,7 +37,7 @@ enum PictureFile {
 
     /// A picture ready to go into a Word file: a type Word can show, and without hidden details.
     static func prepared(_ original: Data) -> Prepared? {
-        guard let type = type(of: original) else { return nil }
+        guard let type = kind(of: original) else { return nil }
         guard let source = CGImageSourceCreateWithData(original as CFData, nil), CGImageSourceGetCount(source) > 0 else {
             // Passed on as it is. A picture this Mac cannot read may still be one Word can.
             return shownByWord[type] == nil ? nil : Prepared(data: original, type: type, size: CGSize(width: 216, height: 216))
@@ -162,7 +162,9 @@ enum PictureDetails {
     }
 
     private static func onlyOrientation(_ value: UInt8) -> [UInt8] {
-        [0xFF, 0xE1, 0x00, 0x22] + Array("Exif".utf8) + [0, 0]
-            + [0x4D, 0x4D, 0x00, 0x2A, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0, 0, 0, 0, 0]
+        var segment: [UInt8] = [0xFF, 0xE1, 0x00, 0x22]
+        segment += Array("Exif".utf8)
+        segment += [0, 0, 0x4D, 0x4D, 0x00, 0x2A, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0, 0, 0, 0, 0]
+        return segment
     }
 }

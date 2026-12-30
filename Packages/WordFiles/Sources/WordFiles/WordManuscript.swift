@@ -58,7 +58,7 @@ public struct WordManuscript: Sendable {
         // Only a description, so a book is never refused because of it.
         let about = try? archive.links(of: "").values.first { $0.type == "core-properties" && !$0.isExternal }
             .flatMap { try archive.xml(WordArchive.resolve($0.target, from: "")) }
-        let language = styles.isOurs ? about??.first("dc:language")?.text : nil
+        let language = styles.isOurs ? about?.first("dc:language")?.text : nil
         let reader = BodyReader(
             archive: archive, styles: styles,
             notes: try xml("footnotes"), endnotes: try xml("endnotes"), comments: try xml("comments"),
@@ -83,7 +83,7 @@ public struct WordManuscript: Sendable {
         reader.addHeadersAndFooters(margins)
         if archive.holdsMacros { reader.addMacros() }
 
-        return WordManuscript(reader: reader, styles: styles, about: about ?? nil)
+        return WordManuscript(reader: reader, styles: styles, about: about)
     }
 
     private init(reader: BodyReader, styles: StyleSheet, about: XMLNode?) {

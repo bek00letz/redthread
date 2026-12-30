@@ -41,6 +41,7 @@ struct OutsideTests {
         var rest = letters(read.string)[...]
         for line in Self.lines(project) {
             let wanted = letters(line)
+            if wanted.isEmpty { continue }
             guard let found = rest.firstRange(of: wanted) else {
                 Issue.record("“\(line)” is missing or out of place in sample \(number)")
                 return

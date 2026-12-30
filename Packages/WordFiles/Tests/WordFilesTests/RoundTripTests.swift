@@ -15,7 +15,7 @@ struct RoundTripTests {
     static let onlySeed = ProcessInfo.processInfo.environment["WORD_SEED"].flatMap { UInt64($0) }
     static let firstSeed = ProcessInfo.processInfo.environment["WORD_FIRST_SEED"].flatMap { UInt64($0) } ?? 0
 
-    @Test("keeps text exactly, and structure apart from the documented differences", arguments: 0..<batches)
+    @Test("keeps text exactly, and structure apart from the documented differences", arguments: 0..<RoundTripTests.batches)
     func survives(_ batch: Int) throws {
         var seeds = (0..<UInt64(Self.projectsPerBatch)).map { Self.firstSeed + UInt64(batch * Self.projectsPerBatch) + $0 }
         if let only = Self.onlySeed { seeds = batch == 0 ? [only] : [] }
@@ -269,7 +269,7 @@ struct Kept: Equatable {
             switch inline {
             case .text(let text, let marks):
                 let styles = marks.styles.map(\.name.string).sorted()
-                let language = language(marks.language ?? own)
+                let language = Kept.language(marks.language ?? own)
                 if case .text(let before, styles, language, let link)? = pieces.last, link == marks.link?.string {
                     pieces[pieces.count - 1] = .text(before + Array(text.string.utf8), styles: styles, language: language, link: link)
                 } else {

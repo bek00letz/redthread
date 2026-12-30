@@ -894,7 +894,7 @@ final class BodyReader {
         let name = part.split(separator: "/").last.map(String.init) ?? part
         // One bad picture must not keep the whole book out.
         if let data = try? archive.read(part, limit: archive.limits.pictureBytes),
-           let type = PictureFile.type(of: data) {
+           let type = PictureFile.kind(of: data) {
             // The project file decides how pictures are named, so it is asked rather than imitated.
             var namer = BodyReader.namer
             let asset = try namer.addPicture(data, fileExtension: type)

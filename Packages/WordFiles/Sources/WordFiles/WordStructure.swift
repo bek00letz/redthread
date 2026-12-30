@@ -306,13 +306,26 @@ private struct StructureFinder {
 
     /// A level holds the one below it if most of its headings have several of those.
     private func holdsChapters(_ levels: [(index: Int, level: Int)], _ top: Int, _ next: Int) -> Bool {
-        var counts: [Int] = []
-        for heading in levels {
-            if heading.level == top { counts.append(0) } else if heading.level == next, !counts.isEmpty { counts[counts.count - 1] += 1 }
+        // A prologue or an epilogue beside the parts says nothing about them.
+        func standsAlone(_ heading: (index: Int, level: Int)) -> Bool {
+            guard heading.level == top, let role = Wording.role(of: drafts[heading.index].block.plain) else { return false }
+            return role != .part && role != .chapter
         }
+        var counts: [Int] = []
+        var isInside = false
+        for heading in levels {
+            if heading.level == top {
+                isInside = !standsAlone(heading)
+                if isInside { counts.append(0) }
+            } else if heading.level == next, isInside {
+                counts[counts.count - 1] += 1
+            }
+        }
+        guard !counts.isEmpty else { return false }
         // And if little is said before the first of them: a chapter with subheadings begins with text.
         var direct = 0
-        for (position, heading) in levels.enumerated() where heading.level == top && position + 1 < levels.count {
+        for (position, heading) in levels.enumerated()
+        where heading.level == top && position + 1 < levels.count && !standsAlone(heading) {
             let following = levels[position + 1]
             let between = drafts[(heading.index + 1)..<max(heading.index + 1, following.index)].count { !$0.isBlank }
             if following.level == next, between <= 1 { direct += 1 }
@@ -474,8 +487,8 @@ enum Wording {
 
     private static let named: [String: SectionRole] = {
         var words: [String: SectionRole] = [:]
-        for (role, names) in [
-            (SectionRole.prologue, ["prologue", "prolog", "prólogo", "prologo", "пролог", "πρόλογος", "proloog", "פרולוג"]),
+        let all: [(SectionRole, [String])] = [
+            (.prologue, ["prologue", "prolog", "prólogo", "prologo", "пролог", "πρόλογος", "proloog", "פרולוג"]),
             (.epilogue, ["epilogue", "epilog", "épilogue", "epílogo", "epilogo", "эпилог", "епілог", "επίλογος", "epiloog", "אפילוג"]),
             (.dedication, ["dedication", "dedicație", "widmung", "dédicace", "dedicatoria", "dedica", "посвящение", "dedykacja"]),
             (.epigraph, ["epigraph", "epigraf", "épigraphe", "epígrafe", "эпиграф"]),
@@ -484,7 +497,8 @@ enum Wording {
             (.acknowledgements, ["acknowledgements", "acknowledgments", "mulțumiri", "danksagung", "remerciements",
                                  "agradecimientos", "agradecimentos", "ringraziamenti", "благодарности", "podziękowania", "dankwoord"]),
             (.notes, ["notes", "note", "anmerkungen", "notas", "примечания"]),
-        ] { for name in names { words[name] = role } }
+        ]
+        for (role, names) in all { for name in names { words[name] = role } }
         return words
     }()
 
@@ -504,9 +518,12 @@ enum Wording {
         if let role = named[first], [.prologue, .epilogue].contains(role), text.dropFirst(first.count).first == ":" { return role }
         guard let role = numbered[first], words.count >= 2 else { return nil }
         if isNumber(words[1]) { return role }
-        // "Chapter Twenty-One", but not "Part of him wanted to stay."
-        return words.count == 2 && text.last?.isLetter == true && role == .chapter
-            || words.count == 2 && numberWords.contains(words[1]) ? role : nil
+        // "Chapter Twenty-One" and "Part Two: The Ledger", but not "Part of him wanted to stay."
+        let name = text.prefix { !":.–—".contains($0) }
+        guard name.split(whereSeparator: \.isWhitespace).count == 2 else { return nil }
+        let hasTitle = name.count < text.count && name.count + 1 < text.count
+        let isWhole = text.last?.isLetter == true
+        return numberWords.contains(words[1]) || (role == .chapter && (hasTitle || isWhole)) ? role : nil
     }
 
     private static let numberWords: Set<String> = [

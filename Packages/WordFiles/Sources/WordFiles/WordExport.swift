@@ -559,25 +559,27 @@ private struct WordWriter {
     private var contentTypes: String {
         let base = "application/vnd.openxmlformats-officedocument.wordprocessingml."
         let pictures = Set(media.compactMap { $0.name.split(separator: ".").last.map(String.init) }).sorted()
-        return "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
-            + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
-            + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
-            + pictures.map { "<Default Extension=\"\($0)\" ContentType=\"\(PictureFile.shownByWord[$0] ?? "image/png")\"/>" }.joined()
-            + "<Override PartName=\"/word/document.xml\" ContentType=\"\(base)document.main+xml\"/>"
-            + ["styles", "settings", "footnotes"].map {
-                "<Override PartName=\"/word/\($0).xml\" ContentType=\"\(base)\($0)+xml\"/>"
-            }.joined()
-            + "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>"
+        var xml = "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+        xml += "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+        xml += "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+        for type in pictures {
+            xml += "<Default Extension=\"\(type)\" ContentType=\"\(PictureFile.shownByWord[type] ?? "image/png")\"/>"
+        }
+        xml += "<Override PartName=\"/word/document.xml\" ContentType=\"\(base)document.main+xml\"/>"
+        for part in ["styles", "settings", "footnotes"] {
+            xml += "<Override PartName=\"/word/\(part).xml\" ContentType=\"\(base)\(part)+xml\"/>"
+        }
+        return xml + "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>"
     }
 
     /// Title, author and language, as the author entered them in the project. Nothing about this Mac, its owner,
     /// the time or the app.
     private var about: String {
-        "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\""
+        var xml = "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\""
             + " xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
-            + (project.title.isEmpty ? "" : "<dc:title>\(XMLText.escaped(project.title.string))</dc:title>")
-            + (project.author.isEmpty ? "" : "<dc:creator>\(XMLText.escaped(project.author.string))</dc:creator>")
-            + "<dc:language>\(XMLText.escaped(project.language.name.string))</dc:language></cp:coreProperties>"
+        if !project.title.isEmpty { xml += "<dc:title>\(XMLText.escaped(project.title.string))</dc:title>" }
+        if !project.author.isEmpty { xml += "<dc:creator>\(XMLText.escaped(project.author.string))</dc:creator>" }
+        return xml + "<dc:language>\(XMLText.escaped(project.language.name.string))</dc:language></cp:coreProperties>"
     }
 
     /// None of these may set bold, italic and the like, or an import could not tell them from the author's own.
@@ -586,10 +588,15 @@ private struct WordWriter {
             _ name: String, id: String? = nil, basedOn: String? = "Normal", next: String? = nil, isCustom: Bool = false,
             paragraph: String = "", run: String = ""
         ) -> String {
-            "<w:style w:type=\"paragraph\"\(isCustom ? " w:customStyle=\"1\"" : "") w:styleId=\"\(id ?? StyleName.identifier(name))\">"
-                + "<w:name w:val=\"\(name)\"/>" + (basedOn.map { "<w:basedOn w:val=\"\($0)\"/>" } ?? "")
-                + (next.map { "<w:next w:val=\"\($0)\"/>" } ?? "") + "<w:qFormat/>"
-                + (paragraph.isEmpty ? "" : "<w:pPr>\(paragraph)</w:pPr>") + (run.isEmpty ? "" : "<w:rPr>\(run)</w:rPr>") + "</w:style>"
+            let custom = isCustom ? " w:customStyle=\"1\"" : ""
+            var xml = "<w:style w:type=\"paragraph\"\(custom) w:styleId=\"\(id ?? StyleName.identifier(name))\">"
+            xml += "<w:name w:val=\"\(name)\"/>"
+            if let basedOn { xml += "<w:basedOn w:val=\"\(basedOn)\"/>" }
+            if let next { xml += "<w:next w:val=\"\(next)\"/>" }
+            xml += "<w:qFormat/>"
+            if !paragraph.isEmpty { xml += "<w:pPr>\(paragraph)</w:pPr>" }
+            if !run.isEmpty { xml += "<w:rPr>\(run)</w:rPr>" }
+            return xml + "</w:style>"
         }
         let centered = "<w:ind w:firstLine=\"0\"/><w:jc w:val=\"center\"/>"
         func size(_ halfPoints: Int) -> String { "<w:sz w:val=\"\(halfPoints)\"/><w:szCs w:val=\"\(halfPoints)\"/>" }

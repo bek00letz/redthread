@@ -11,14 +11,11 @@ struct LongBookTests {
 
     /// Memory this process holds right now, as Activity Monitor counts it.
     private static func memory() -> Int {
-        var info = task_vm_info_data_t()
-        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        var info = rusage_info_v4()
         let status = withUnsafeMutablePointer(to: &info) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-            }
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
         }
-        return status == KERN_SUCCESS ? Int(info.phys_footprint) : 0
+        return status == 0 ? Int(info.ri_phys_footprint) : 0
     }
 
     private static func measured<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
