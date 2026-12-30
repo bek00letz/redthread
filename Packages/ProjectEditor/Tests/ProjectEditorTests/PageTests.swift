@@ -48,6 +48,35 @@ struct PageTests {
         #expect(bench.text == "One\n")
     }
 
+    @Test("Text on a dark page is softer than white and still easy to read, and Increase Contrast gets all of it")
+    func darkText() throws {
+        var paper: NSColor?, white: NSColor?
+        try #require(NSAppearance(named: .darkAqua)).performAsCurrentDrawingAppearance {
+            paper = NSColor.textBackgroundColor.usingColorSpace(.sRGB)
+            white = NSColor.textColor.usingColorSpace(.sRGB)
+        }
+        func light(_ color: NSColor) -> Double {
+            func linear(_ part: CGFloat) -> Double { part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent) + 0.0722 * linear(color.blueComponent)
+        }
+        func contrast(_ color: NSColor, on paper: NSColor) -> Double { (light(color) + 0.05) / (light(paper) + 0.05) }
+        let dark = try #require(paper), soft = try #require(PageColor.wordColor(isDark: true, isHighContrast: false).usingColorSpace(.sRGB))
+        // Seven to one is the strictest level of the accessibility guidelines.
+        #expect(contrast(soft, on: dark) >= 7)
+        #expect(contrast(soft, on: dark) < contrast(try #require(white), on: dark))
+        #expect(PageColor.wordColor(isDark: true, isHighContrast: true) == .textColor)
+        #expect(PageColor.wordColor(isDark: false, isHighContrast: false) == .textColor)
+    }
+
+    @Test("The room the page needs grows with its text")
+    func room() {
+        let widths = PageLook.sizes.map { PageLook(size: $0).comfortableWidth }
+        #expect(widths == widths.sorted() && Set(widths).count == widths.count)
+        for (size, width) in zip(PageLook.sizes, widths) {
+            #expect(abs(width - PageLook.margin(for: width) * 2 - size * 24) < 2)
+        }
+    }
+
     @Test("Nothing can stand after the last paragraph, or remove its end")
     func lastBreak() throws {
         let bench = try Bench()

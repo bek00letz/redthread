@@ -182,7 +182,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func layOutPage() {
         guard let container = page.textContainer else { return }
         let width = page.frame.width
-        let margin = min(max(24, width * 0.06), 64)
+        let margin = PageLook.margin(for: width)
         let column = max(120, min(look.columnWidth, width - margin * 2)).rounded(.down)
         let side = ((width - column) / 2).rounded(.down)
         // Text in a field starts two points in. The title has to stand exactly above the text.

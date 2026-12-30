@@ -120,7 +120,10 @@ final class ProjectWindowController: NSWindowController {
 }
 
 extension ProjectWindowController: NSWindowDelegate {
-    func windowDidResize(_ notification: Notification) { window?.saveFrame(usingName: "Project") }
+    func windowDidResize(_ notification: Notification) {
+        window?.saveFrame(usingName: "Project")
+        split.fitSidebar()
+    }
     func windowDidMove(_ notification: Notification) { window?.saveFrame(usingName: "Project") }
     func windowDidResignKey(_ notification: Notification) { rememberPlace() }
     func windowWillClose(_ notification: Notification) { rememberPlace() }

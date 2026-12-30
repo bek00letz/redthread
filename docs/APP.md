@@ -15,9 +15,14 @@
 - **Nothing on the main thread waits for the disk** while someone writes.
 - The name, the file type and identifiers come from `Config/Product.xcconfig`, through `App/Support/App.xcconfig` and Info.plist. Swift reads them in `Product`.
 
+## The sidebar
+
+- **Scenes show only for the section being worked on.** What the author opens or closes by hand wins and is remembered (`Folding`). While the pointer or the keyboard is in the list nothing in it closes, so no row moves away from under the pointer.
+- **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered.
+
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the folded rows (`Places`), and which files were open (`Open.json`).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the rows opened or closed by hand (`Places`), and which files were open (`Open.json`).
 
 ## When something goes wrong
 

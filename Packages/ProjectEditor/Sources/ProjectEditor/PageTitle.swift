@@ -12,7 +12,7 @@ final class PageTitle: NSTextField {
         lineBreakMode = .byWordWrapping
         cell?.wraps = true
         cell?.isScrollable = false
-        textColor = .textColor
+        textColor = PageColor.text
     }
 
     @available(*, unavailable)

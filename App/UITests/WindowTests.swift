@@ -14,7 +14,8 @@ final class WindowTests: XCTestCase {
 
     private func launch(_ folder: String, fresh: Bool = true, _ more: [String: String] = [:]) {
         app = XCUIApplication()
-        var values = ["RehearsalFolder": folder, "RehearsalSize": "1080x760"]
+        // The bars most people see. The machine these checks run on has no trackpad, and shows them all the time.
+        var values = ["RehearsalFolder": folder, "RehearsalSize": "1080x760", "AppleShowScrollBars": "WhenScrolling"]
         if fresh { values["RehearsalStart"] = "fresh" }
         values.merge(more) { $1 }
         app.launchArguments = values.sorted { $0.key < $1.key }.flatMap { ["-\($0.key)", $0.value] }
@@ -27,7 +28,7 @@ final class WindowTests: XCTestCase {
 
     private func keep(_ name: String) {
         // Nothing under the pointer shows its tip or its highlight.
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.02)).hover()
+        pointElsewhere()
         // Animations have ended and the caret is where it stays.
         Thread.sleep(forTimeInterval: 0.8)
         let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
@@ -101,10 +102,7 @@ final class WindowTests: XCTestCase {
         app.typeText("Not named yet.")
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(app.windows.firstMatch.sheets.firstMatch.waitForExistence(timeout: 10))
-        // The system draws the icon in this panel in its own time.
-        Thread.sleep(forTimeInterval: 3)
         keep("closing-without-a-name")
-        print("SHEET \(app.windows.firstMatch.sheets.firstMatch.images.allElementsBoundByIndex.map(\.frame))")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertEqual(text, "Not named yet.\n")
     }
@@ -177,23 +175,109 @@ final class WindowTests: XCTestCase {
         keep("contrast-dark")
     }
 
-    /// A narrow window takes room from the sidebar and gives it back.
-    func testSidebarGetsItsWidthBack() {
+    private var sidebar: XCUIElement { app.outlines.firstMatch }
+
+    /// Moves the pointer off the sidebar and off everything that would react to it.
+    private func pointElsewhere() {
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.02)).hover()
+    }
+
+    private func wait(_ what: String, _ isTrue: () -> Bool, line: UInt = #line) {
+        let end = Date().addingTimeInterval(8)
+        while !isTrue(), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertTrue(isTrue(), what, line: line)
+    }
+
+    /// The page needs its room first. The sidebar goes and comes back by itself, unless the author decides.
+    func testSidebarMakesRoomForThePage() {
         launch("sidebar", ["RehearsalSample": "novel", "RehearsalSize": "900x600"])
-        let window = app.windows.firstMatch, sidebar = app.outlines.firstMatch
+        let button = app.windows.firstMatch.toolbars.buttons.firstMatch
+        func widen(_ hundreds: Int) { app.typeKey("\(hundreds)", modifierFlags: [.control, .option, .command]) }
+        func isShown() -> Bool { sidebar.exists && sidebar.isHittable && sidebar.frame.width > 100 }
+        pointElsewhere()
+        wait("The sidebar is there at first", isShown)
         let before = sidebar.frame.width
-        func drag(by change: CGFloat) {
-            let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -1, dy: 0))
-            edge.press(
-                forDuration: 0.3, thenDragTo: edge.withOffset(CGVector(dx: change, dy: 0)),
-                withVelocity: .slow, thenHoldForDuration: 0.3
-            )
+
+        widen(5)
+        wait("It goes when the page gets tight") { !isShown() }
+        XCTAssertEqual(app.windows.firstMatch.frame.width, 500, accuracy: 1)
+        widen(9)
+        wait("It comes back", isShown)
+        wait("It has the width it had") { abs(self.sidebar.frame.width - before) < 1.5 }
+
+        widen(5)
+        wait("It goes again") { !isShown() }
+        button.click()
+        wait("The button still shows it", isShown)
+        XCTAssertEqual(app.windows.firstMatch.frame.width, 500, accuracy: 1)
+        keep("narrow-with-sidebar")
+        button.click()
+        wait("The button sends it away") { !isShown() }
+        widen(9)
+        wait("That was no wish for a wide window", isShown)
+
+        button.click()
+        wait("The author hides it") { !isShown() }
+        widen(5)
+        widen(9)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(isShown(), "Room does not bring back what the author hid")
+        button.click()
+        wait("The author shows it", isShown)
+    }
+
+    func testOnlyTheChapterBeingWrittenShowsItsScenes() {
+        launch("folding", ["RehearsalSample": "long"])
+        func chapter(_ number: Int) -> XCUIElement { sidebar.staticTexts["Chapter \(number)"].firstMatch }
+        func isOpen(_ number: Int) -> Bool {
+            let next = chapter(number + 1), this = chapter(number)
+            return next.frame.minY - this.frame.minY > this.frame.height * 3
         }
-        drag(by: -360)
-        XCTAssertLessThan(window.frame.width, 700)
-        drag(by: 360)
-        XCTAssertGreaterThan(window.frame.width, 800)
-        XCTAssertEqual(sidebar.frame.width, before, accuracy: 1)
+        pointElsewhere()
+        wait("Chapter 1 shows its scenes") { isOpen(1) }
+        XCTAssertFalse(isOpen(2) || isOpen(3) || isOpen(4))
+
+        // The clicked row stays under the pointer, and nothing above it closes yet.
+        let place = chapter(3).frame.minY
+        chapter(3).click()
+        wait("Chapter 3 shows its scenes") { isOpen(3) }
+        XCTAssertEqual(chapter(3).frame.minY, place, accuracy: 1)
+        XCTAssertTrue(isOpen(1))
+        pointElsewhere()
+        wait("Chapter 1 closes once the pointer is gone") { !isOpen(1) && isOpen(3) }
+
+        // A chapter opened by hand stays open, and one closed by hand stays closed, also after quitting.
+        func turn(_ number: Int) {
+            let middle = chapter(number).frame.midY
+            let triangle = sidebar.disclosureTriangles.allElementsBoundByIndex.first { abs($0.frame.midY - middle) < 8 }
+            XCTAssertNotNil(triangle)
+            triangle?.click()
+        }
+        turn(2)
+        wait("Chapter 2 opens") { isOpen(2) }
+        turn(3)
+        wait("Chapter 3 closes") { !isOpen(3) }
+        pointElsewhere()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(isOpen(2) && !isOpen(3))
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        launch("folding", fresh: false)
+        pointElsewhere()
+        wait("Both are remembered") { isOpen(2) && !isOpen(3) && !isOpen(1) }
+    }
+
+    /// The app has no say in what scroll bars look like. What the person chose for the Mac holds.
+    func testScrollBarsFollowTheSystem() {
+        var widths: [String: CGFloat] = [:]
+        for choice in ["Always", "WhenScrolling"] {
+            launch("bars", ["RehearsalSample": "novel", "RehearsalSize": "900x400", "AppleShowScrollBars": choice])
+            widths[choice] = sidebar.frame.width
+            keep(choice == "Always" ? "scroll-bars-always" : "scroll-bars-when-scrolling")
+            app.terminate()
+        }
+        // Bars that are always there take room from the list. The others lie on top of it.
+        XCTAssertGreaterThan(widths["WhenScrolling"] ?? 0, (widths["Always"] ?? 0) + 5)
     }
 
     func testPictureAfterACrash() {

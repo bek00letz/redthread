@@ -281,7 +281,7 @@ struct SafetyTests {
         try session.type(" Done.")
         let section = try #require(session.project.sections[session.firstChapter])
         session.memory.place = WritingPlace(section: section.id, caret: section.spot(at: 3), topDistance: 12)
-        session.memory.folded = ["x"]
+        session.memory.folding.choose(.section(section.id), isOpen: false)
         try await session.save(to: url)
         await session.close()
         #expect(desk.journals == [])

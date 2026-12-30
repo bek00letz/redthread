@@ -14,6 +14,13 @@ public enum PageColor {
                 : NSColor(srgbRed: 0x7A / 255, green: 0x68 / 255, blue: 0xC4 / 255, alpha: 1)
     }
 
+    /// The words on the page. White on a dark page glows, and makes the letters look bolder than they are.
+    public static let text = NSColor(name: "PageText") { wordColor(isDark: $0.isDark, isHighContrast: $0.isHighContrast) }
+
+    static func wordColor(isDark: Bool, isHighContrast: Bool) -> NSColor {
+        isDark && !isHighContrast ? NSColor(srgbRed: 0xDC / 255, green: 0xDA / 255, blue: 0xE1 / 255, alpha: 1) : .textColor
+    }
+
     /// The accent the person picked for the whole Mac, or nil when each app shows its own.
     public static func chosenAccent(in appearance: NSAppearance) -> NSColor? {
         // Absent means every app uses its own accent.
@@ -48,6 +55,17 @@ public final class PageLook {
     public let size: CGFloat
     /// About seventy letters, the width of a line in a well set book.
     public var columnWidth: CGFloat { (size * 36).rounded() }
+    /// The least width in which writing is still comfortable: lines of about forty-five letters, and the margins.
+    public var comfortableWidth: CGFloat {
+        let column = size * 24
+        // The margins are a share of the width that is being looked for.
+        let width = column / (1 - 2 * Self.marginShare)
+        return (column + Self.margin(for: width) * 2).rounded(.up)
+    }
+
+    private static let marginShare: CGFloat = 0.06
+    static func margin(for width: CGFloat) -> CGFloat { min(max(24, width * marginShare), 64) }
+
     /// The space around a scene break. The mark is drawn in the middle of it.
     public var sceneGap: CGFloat { (size * 3.6).rounded() }
 
@@ -114,7 +132,7 @@ public final class PageLook {
         if key.styles.contains(.strong) { weight = .bold }
         var attributes: [NSAttributedString.Key: Any] = [
             .font: Self.font(fontSize, weight: weight, italic: isItalic),
-            .foregroundColor: NSColor.textColor,
+            .foregroundColor: PageColor.text,
             .paragraphStyle: style.copy(),
         ]
         if key.styles.contains(.underline) { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }

@@ -18,31 +18,27 @@ final class SidebarController: NSViewController {
             super.init()
             children = item.children.map { Row($0, parent: self) }
         }
-
-        /// How folding is remembered.
-        var key: String {
-            switch item.id {
-            case .zone(let zone): zone.rawValue
-            case .section(let id): id.description
-            case .scene(let id, _): id.description
-            }
-        }
     }
 
     /// A row was chosen, with a click or by moving there with the keyboard.
     var onOpen: (ContentsItem.ID, _ isClick: Bool) -> Void = { _, _ in }
-    var onFold: (Set<String>) -> Void = { _ in }
+    /// The author opened or closed a row.
+    var onFold: (Folding) -> Void = { _ in }
     /// Return, Tab or Escape: back to the text.
     var onLeave: () -> Void = {}
 
     private var rows: [Row] = []
-    private var folded: Set<String>
+    private var folding: Folding
+    /// Where the author is. Its scenes are the ones listed.
+    private var working: SectionID?
+    /// What each row was last told to be. A row that says otherwise was opened or closed by the author.
+    private var told: [ContentsItem.ID: Bool] = [:]
     private let outline = SidebarOutline()
     private let scroll = NSScrollView()
     private var isQuiet = false
 
-    init(folded: Set<String>) {
-        self.folded = folded
+    init(folding: Folding) {
+        self.folding = folding
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -67,6 +63,8 @@ final class SidebarController: NSViewController {
         outline.target = self
         outline.action = #selector(clicked)
         outline.onLeave = { [weak self] in self?.onLeave() }
+        // After the keyboard has moved on, not while it is moving.
+        outline.onRest = { [weak self] in DispatchQueue.main.async { self?.tidy() } }
         outline.setAccessibilityLabel("Contents")
 
         scroll.documentView = outline
@@ -75,6 +73,7 @@ final class SidebarController: NSViewController {
         scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false
         let back = TintView()
+        back.onExit = { [weak self] in self?.tidy() }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
         scroll.frame = back.bounds
         scroll.autoresizingMask = [.width, .height]
@@ -97,17 +96,18 @@ final class SidebarController: NSViewController {
 
     // MARK: Showing
 
-    func show(_ contents: Contents, isAnimated: Bool) {
+    /// - Parameter section: where the author is, when the list is shown for the first time.
+    func show(_ contents: Contents, workingIn section: SectionID? = nil) {
         loadViewIfNeeded()
         isQuiet = true
         defer { isQuiet = false }
         if rows.isEmpty {
+            working = section
             rows = contents.zones.map { Row($0) }
             outline.reloadData()
-            unfold(rows)
+            arrange(rows, isAnimated: false, mayClose: true)
             return
         }
-        let animates = isAnimated && view.window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         outline.beginUpdates()
         change(nil, to: contents.zones, animates ? [.effectFade, .slideDown] : [])
         outline.endUpdates()
@@ -128,7 +128,7 @@ final class SidebarController: NSViewController {
                 list.insert(Row(item, parent: parent), at: index)
                 store()
                 outline.insertItems(at: IndexSet(integer: index), inParent: parent, withAnimation: effect)
-                unfold([list[index]])
+                arrange([list[index]], isAnimated: false, mayClose: true)
             }
         }
         for (row, item) in zip(list, items) where row.item != item {
@@ -136,26 +136,81 @@ final class SidebarController: NSViewController {
             change(row, to: item.children, effect)
             row.item = item
             outline.reloadItem(row)
-            if !hadChildren, !row.children.isEmpty { unfold([row]) }
+            if !hadChildren, !row.children.isEmpty { arrange([row], isAnimated: false, mayClose: true) }
         }
     }
 
-    private func unfold(_ rows: [Row]) {
+    // MARK: Opening and closing rows
+
+    /// Someone is pointing at the list, or going through it with the keyboard.
+    private var isInUse: Bool { pointedRow != nil || view.window?.firstResponder === outline }
+
+    /// The row under the pointer, or -1 below the last one. Nil if the pointer is elsewhere.
+    private var pointedRow: Int? {
+        guard let window = view.window, window.isVisible else { return nil }
+        let point = window.mouseLocationOutsideOfEventStream
+        guard view.bounds.contains(view.convert(point, from: nil)) else { return nil }
+        return outline.row(at: outline.convert(point, from: nil))
+    }
+
+    /// Opens and closes rows as `Folding` says.
+    private func arrange(_ rows: [Row], isAnimated: Bool, mayClose: Bool) {
         for row in rows where !row.children.isEmpty {
-            if !folded.contains(row.key) { outline.expandItem(row) }
-            unfold(row.children)
+            let isOpen = folding.isOpen(row.item, workingIn: working)
+            if isOpen != outline.isItemExpanded(row), isOpen || mayClose {
+                told[row.item.id] = isOpen
+                let list = isAnimated ? outline.animator() : outline
+                if isOpen { list.expandItem(row) } else { list.collapseItem(row) }
+            }
+            if isOpen { arrange(row.children, isAnimated: isAnimated, mayClose: mayClose) }
         }
+    }
+
+    /// Shows the scenes of the section the author went to. While the list is in use nothing in it closes, and
+    /// what opens above the pointer moves the list along, so the row being pointed at stays where it is.
+    private func follow(_ section: SectionID) {
+        guard section != working else { return }
+        working = section
+        let wasQuiet = isQuiet
+        isQuiet = true
+        defer { isQuiet = wasQuiet }
+        let pointed = pointedRow.flatMap { $0 >= 0 ? outline.item(atRow: $0) as? Row : nil }
+        guard let pointed else { return arrange(rows, isAnimated: animates, mayClose: !isInUse) }
+        let before = outline.rect(ofRow: outline.row(forItem: pointed)).minY
+        let opens = find(rows, .section(section)).map { outline.row(forItem: $0) } ?? -1
+        let isAbove = opens >= 0 && opens < outline.row(forItem: pointed)
+        arrange(rows, isAnimated: animates && !isAbove, mayClose: false)
+        guard isAbove else { return }
+        outline.layoutSubtreeIfNeeded()
+        let moved = outline.rect(ofRow: outline.row(forItem: pointed)).minY - before
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: clip.bounds.minY + moved))
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    /// Closes what is no longer worked on, once nobody is pointing at the list.
+    private func tidy() {
+        guard !isInUse, !rows.isEmpty else { return }
+        isQuiet = true
+        arrange(rows, isAnimated: animates, mayClose: true)
+        isQuiet = false
+    }
+
+    private var animates: Bool {
+        view.window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    private func find(_ rows: [Row], _ id: ContentsItem.ID) -> Row? {
+        for row in rows {
+            if row.item.id == id { return row }
+            if let found = find(row.children, id) { return found }
+        }
+        return nil
     }
 
     /// Marks where the author is. A chapter stays marked as a whole until a scene in it was chosen.
     func mark(_ section: SectionID, scene: SceneID?) {
-        func find(_ rows: [Row], _ id: ContentsItem.ID) -> Row? {
-            for row in rows {
-                if row.item.id == id { return row }
-                if let found = find(row.children, id) { return found }
-            }
-            return nil
-        }
+        follow(section)
         var target = find(rows, .section(section))
         if let selected = outline.item(atRow: outline.selectedRow) as? Row,
            case .scene(_, in: section) = selected.item.id, let scene,
@@ -212,18 +267,29 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
         onOpen(row.item.id, false)
     }
 
-    func outlineViewItemDidExpand(_ notification: Notification) { fold(notification, false) }
-    func outlineViewItemDidCollapse(_ notification: Notification) { fold(notification, true) }
+    func outlineViewItemDidExpand(_ notification: Notification) { changed(notification, isOpen: true) }
+    func outlineViewItemDidCollapse(_ notification: Notification) { changed(notification, isOpen: false) }
 
-    private func fold(_ notification: Notification, _ isFolded: Bool) {
-        guard !isQuiet, let row = notification.userInfo?["NSObject"] as? Row else { return }
-        if isFolded { folded.insert(row.key) } else { folded.remove(row.key) }
-        onFold(folded)
+    private func changed(_ notification: Notification, isOpen: Bool) {
+        guard let row = notification.userInfo?["NSObject"] as? Row, told[row.item.id] != isOpen else { return }
+        told[row.item.id] = isOpen
+        folding.choose(row.item.id, isOpen: isOpen)
+        onFold(folding)
+        // What is inside could not be arranged while it was closed.
+        if isOpen { arrange(row.children, isAnimated: false, mayClose: true) }
     }
 }
 
 private final class SidebarOutline: NSOutlineView {
     var onLeave: () -> Void = {}
+    /// The keyboard went elsewhere.
+    var onRest: () -> Void = {}
+
+    override func resignFirstResponder() -> Bool {
+        let isResigning = super.resignFirstResponder()
+        if isResigning { onRest() }
+        return isResigning
+    }
 
     override func keyDown(with event: NSEvent) {
         switch event.charactersIgnoringModifiers {
@@ -375,6 +441,23 @@ private let quiet = NSColor(name: "SidebarQuiet") { appearance in
 }
 
 private final class TintView: NSView {
+    /// The pointer left the sidebar.
+    var onExit: () -> Void = {}
+    private var tracking: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        onExit()
+    }
+
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() { layer?.backgroundColor = NSColor(named: "SidebarTint")?.cgColor }
 }

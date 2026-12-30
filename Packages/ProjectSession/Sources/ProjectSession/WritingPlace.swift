@@ -48,8 +48,8 @@ extension ProjectSection {
 /// What the window remembers about a project between launches.
 public struct WindowMemory: Codable, Hashable, Sendable {
     public var place: WritingPlace?
-    /// Parts and chapters the author folded in the sidebar.
-    public var folded: Set<String> = []
+    /// What the author opened and closed in the sidebar.
+    public var folding = Folding()
 
     public init() {}
 
