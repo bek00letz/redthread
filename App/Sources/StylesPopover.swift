@@ -3,9 +3,16 @@ import ProjectEditor
 import ProjectModel
 import ProjectSession
 
-/// The text styles behind the Aa button, for everyone who does not know the signs or the shortcuts. Its rows are the
-/// items of the Format menu, each looking the way it does on the page.
+/// The text styles, for everyone who does not know the signs or the shortcuts. Its rows are items of the menus, each
+/// looking the way it does on the page. The Aa button opens it, and so does a command, at the cursor. It never opens
+/// by itself.
 final class StylesController: NSObject, NSPopoverDelegate {
+    enum Origin {
+        case button(NSToolbarItem)
+        /// Beside the selection, if there is one.
+        case cursor
+    }
+
     private let session: ProjectSession
     private let popover = NSPopover()
     private let list = StylesList()
@@ -26,22 +33,33 @@ final class StylesController: NSObject, NSPopoverDelegate {
         session.observe(self) { [weak self] _ in self?.update() }
     }
 
-    func toggle(from item: NSToolbarItem, for editor: SectionEditor) {
+    func toggle(_ origin: Origin, for editor: SectionEditor) {
         if popover.isShown { return popover.performClose(nil) }
         editor.finishTyping()
         self.editor = editor
+        let form = ProjectForm.named(session.project.form)
+        // Beside Aa there is a button for a new scene already.
+        let isAtCursor = if case .cursor = origin { true } else { false }
         list.show(
-            WritingMenu.letterStyles(), WritingMenu.elements(of: ProjectForm.named(session.project.form)),
+            WritingMenu.letterStyles(), WritingMenu.elements(of: form),
+            isAtCursor && form.usesScenes ? [(WritingMenu.newScene(), WritingMenu.sceneSymbol)] : [],
             in: session.project.language(of: editor.section)
         )
         update()
         popover.contentSize = list.fittingSize
-        popover.show(relativeTo: item)
+        switch origin {
+        case .button(let item): popover.show(relativeTo: item)
+        case .cursor:
+            let place = editor.showSelection()
+            // Below the words, or above them where there is no room.
+            popover.show(relativeTo: place.rect, of: place.area, preferredEdge: .maxY)
+        }
         list.window?.makeKey()
         list.focusCurrent()
     }
 
     private func choose(_ item: NSMenuItem, closes: Bool) {
+        let editor = editor
         editor?.choose(item)
         update()
         guard closes else { return }
@@ -65,31 +83,44 @@ private final class StylesList: NSView {
     var onCancel: () -> Void = {}
 
     private var letters: [LetterButton] = []
-    private var rows: [StyleRow] = []
+    private var styles: [StyleRow] = []
+    private var commands: [CommandRow] = []
+    /// Everything below bold and italic, from top to bottom.
+    private var rows: [StyleButton] { styles + commands }
 
-    func show(_ letterItems: [NSMenuItem], _ elements: [NSMenuItem], in language: LanguageTag) {
+    /// - Parameter others: commands that are not styles, below them.
+    func show(_ letterItems: [NSMenuItem], _ elements: [NSMenuItem], _ others: [(item: NSMenuItem, symbol: String)], in language: LanguageTag) {
         subviews.forEach { $0.removeFromSuperview() }
         let look = PageLook(size: 15)
         letters = letterItems.map(LetterButton.init)
-        rows = elements.compactMap { item in
+        commands = others.map { CommandRow($0.item, $0.symbol) }
+        styles = elements.compactMap { item in
             (item.representedObject as? ProjectForm.TextElement).map { StyleRow(item, look.sample(of: $0, in: language)) }
         }
-        for (button, item) in zip(letters, letterItems) { button.onPress = { [weak self] in self?.onChoose(item, false) } }
-        for (row, item) in zip(rows, elements) { row.onPress = { [weak self] in self?.onChoose(item, true) } }
+        for button in letters { button.onPress = { [weak self, item = button.item] in self?.onChoose(item, false) } }
+        for row in rows { row.onPress = { [weak self, item = row.item] in self?.onChoose(item, true) } }
 
         let top = NSStackView(views: letters)
         top.distribution = .fillEqually
         top.spacing = 6
-        let line = NSBox()
-        line.boxType = .separator
-        let styles = NSStackView(views: rows)
-        styles.orientation = .vertical
-        styles.spacing = 0
+        func list(_ rows: [NSView]) -> NSStackView {
+            let list = NSStackView(views: rows)
+            list.orientation = .vertical
+            list.spacing = 0
+            return list
+        }
+        let group = list(styles)
         // One group, so that VoiceOver can say which of how many a style is.
-        styles.setAccessibilityElement(true)
-        styles.setAccessibilityRole(.radioGroup)
-        styles.setAccessibilityLabel("Text styles")
-        let all = NSStackView(views: [top, line, styles])
+        group.setAccessibilityElement(true)
+        group.setAccessibilityRole(.radioGroup)
+        group.setAccessibilityLabel("Text styles")
+        let lists = commands.isEmpty ? [group] : [group, list(commands)]
+        let lines = lists.map { _ in
+            let line = NSBox()
+            line.boxType = .separator
+            return line
+        }
+        let all = NSStackView(views: [top as NSView] + zip(lines, lists).flatMap { [$0 as NSView, $1] })
         all.orientation = .vertical
         all.spacing = 8
         all.edgeInsets = NSEdgeInsets(top: 12, left: 8, bottom: 8, right: 8)
@@ -98,11 +129,11 @@ private final class StylesList: NSView {
         NSLayoutConstraint.activate([
             all.topAnchor.constraint(equalTo: topAnchor), all.bottomAnchor.constraint(equalTo: bottomAnchor),
             all.leadingAnchor.constraint(equalTo: leadingAnchor), all.trailingAnchor.constraint(equalTo: trailingAnchor),
-            widthAnchor.constraint(equalToConstant: 260),
-            top.widthAnchor.constraint(equalTo: all.widthAnchor, constant: -24),
-            line.widthAnchor.constraint(equalTo: top.widthAnchor),
-            styles.widthAnchor.constraint(equalTo: all.widthAnchor, constant: -16),
-        ] + rows.map { $0.widthAnchor.constraint(equalTo: styles.widthAnchor) })
+            all.widthAnchor.constraint(equalToConstant: 260),
+        ])
+        // The rows reach a little further out than their words, as the selection of a list does.
+        for view in [top as NSView] + lines { view.widthAnchor.constraint(equalTo: all.widthAnchor, constant: -24).isActive = true }
+        for view in (lists as [NSView]) + (rows as [NSView]) { view.widthAnchor.constraint(equalTo: all.widthAnchor, constant: -16).isActive = true }
     }
 
     func update(_ state: (NSMenuItem) -> Bool) {
@@ -112,7 +143,7 @@ private final class StylesList: NSView {
 
     /// The keyboard starts at the style the author is in.
     func focusCurrent() {
-        window?.makeFirstResponder(rows.first { $0.item.state == .on } ?? rows.first)
+        window?.makeFirstResponder(styles.first { $0.item.state == .on } ?? styles.first)
     }
 
     override func cancelOperation(_ sender: Any?) { onCancel() }
@@ -202,6 +233,26 @@ private class StyleButton: NSButton {
     }
 
     var ink: NSColor { isEnabled ? .labelColor : .disabledControlTextColor }
+
+    /// The shortcut at the right, as in a menu.
+    /// - Returns: where it begins.
+    func drawShortcut() -> CGFloat {
+        let shortcut = NSAttributedString(string: MainMenu.shortcut(of: item), attributes: [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: isEnabled ? NSColor.secondaryLabelColor : ink,
+        ])
+        let room = shortcut.size(), start = bounds.width - 8 - room.width
+        shortcut.draw(at: NSPoint(x: start, y: ((bounds.height - room.height) / 2).rounded()))
+        return start
+    }
+
+    /// One line in the middle of the height.
+    func draw(_ words: NSAttributedString, from start: CGFloat, to end: CGFloat) {
+        let text = NSMutableAttributedString(attributedString: words), style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        text.addAttributes([.foregroundColor: ink, .paragraphStyle: style], range: NSRange(location: 0, length: text.length))
+        let height = text.size().height
+        text.draw(in: NSRect(x: start, y: ((bounds.height - height) / 2).rounded(), width: max(0, end - 8 - start), height: height))
+    }
 }
 
 private final class LetterButton: StyleButton {
@@ -233,21 +284,27 @@ private final class StyleRow: StyleButton {
         if item.state != .off {
             draw(item.state == .on ? "checkmark" : "minus", 11, in: NSRect(x: 4, y: 0, width: 20, height: bounds.height), ink)
         }
-        let start = 28 + sample.indent
-        let shortcut = NSAttributedString(string: MainMenu.shortcut(of: item), attributes: [
-            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: isEnabled ? NSColor.secondaryLabelColor : ink,
-        ])
-        let room = shortcut.size(), end = bounds.width - 8 - room.width
-        shortcut.draw(at: NSPoint(x: end, y: ((bounds.height - room.height) / 2).rounded()))
-        let text = NSMutableAttributedString(attributedString: sample.text), all = NSRange(location: 0, length: text.length)
-        let style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byTruncatingTail
-        text.addAttributes([.foregroundColor: ink, .paragraphStyle: style], range: all)
-        let height = text.size().height
-        text.draw(in: NSRect(x: start, y: ((bounds.height - height) / 2).rounded(), width: max(0, end - 8 - start), height: height))
+        draw(sample.text, from: 28 + sample.indent, to: drawShortcut())
         if sample.hasEdge {
             NSColor.tertiaryLabelColor.setFill()
             NSBezierPath(roundedRect: NSRect(x: 28, y: 6, width: 2, height: bounds.height - 12), xRadius: 1, yRadius: 1).fill()
         }
+    }
+}
+
+/// Something to do at the cursor. In the letters of the app, because it is no style.
+private final class CommandRow: StyleButton {
+    private let symbol: String
+
+    init(_ item: NSMenuItem, _ symbol: String) {
+        self.symbol = symbol
+        super.init(item)
+        heightAnchor.constraint(equalToConstant: 30).isActive = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        fill(false)
+        draw(symbol, 11, in: NSRect(x: 4, y: 0, width: 20, height: bounds.height), ink)
+        draw(NSAttributedString(string: item.title, attributes: [.font: NSFont.systemFont(ofSize: 13)]), from: 28, to: drawShortcut())
     }
 }

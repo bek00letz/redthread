@@ -35,6 +35,9 @@
 
 - **Everything that can be typed as a sign has a button.** Aa opens the text styles (`StylesController`), New scene is a button of its own, + adds sections.
 - **The styles behind Aa are items of the Format menu,** made by the same functions in `WritingMenu`, and the page answers for their state as it does for the menu. How each looks comes from `PageLook.sample`.
+- **The same panel opens at the cursor,** by its command or from the menu of a right click, with New scene in it. `StylesController.toggle` takes where to open it, and nothing else differs. It never opens by itself.
+- **Its shortcut is not decided.** Only `WritingMenu.showStyles` knows it.
+- **No button takes words away.** With words selected, New scene begins with them.
 - **What a button says when pointed at comes from its menu item** (`MainMenu.tip`), so a changed shortcut is changed in one place.
 - **In a narrow window the title gives way,** not the buttons.
 

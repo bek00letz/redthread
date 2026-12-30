@@ -278,6 +278,10 @@ final class WindowTests: XCTestCase {
         wait("The styles are open") { self.styles.exists && self.styles.radioButtons.count > 0 }
     }
 
+    /// The one place in these tests that knows the shortcut.
+    private func callStyles() { app.typeKey("/", modifierFlags: .command) }
+    private var newSceneRow: XCUIElement { styles.buttons["New scene"].firstMatch }
+
     func testStylesBehindTheButton() {
         launch("buttons", ["RehearsalSample": "novel", "RehearsalLook": "light"])
         let before = text
@@ -289,6 +293,7 @@ final class WindowTests: XCTestCase {
         let offered = app.menuBars.menuBarItems["Format"].menuItems.allElementsBoundByIndex.map(\.title)
         XCTAssertEqual(offered.filter(shown.contains), shown)
         XCTAssertEqual(shown.first, "Body text")
+        XCTAssertFalse(newSceneRow.exists, "It has a button of its own beside this one")
         XCTAssertTrue(isMarked(style("Body text")), style("Body text").debugDescription)
         style("Quote").click()
         wait("Choosing closes them") { !self.styles.exists }
@@ -305,7 +310,7 @@ final class WindowTests: XCTestCase {
     func testStylesWithTheKeyboard() {
         launch("button keys")
         app.typeText("One.")
-        app.typeKey("t", modifierFlags: .command)
+        callStyles()
         wait("The styles are open") { self.style("Body text").exists }
         // From body text one down to the heading.
         app.typeKey(.downArrow, modifierFlags: [])
@@ -313,15 +318,72 @@ final class WindowTests: XCTestCase {
         wait("Choosing closes them") { !self.styles.exists }
         app.typeText(" Two.")
         XCTAssertEqual(text, "One. Two.\n")
-        app.typeKey("t", modifierFlags: .command)
+        callStyles()
         wait("The heading is marked") { self.isMarked(self.style("Heading")) }
         // Bold stays open, because italic may be wanted as well.
         app.typeKey("b", modifierFlags: .command)
         wait("Bold is marked") { self.isMarked(self.styles.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bold'")).firstMatch) }
-        app.typeKey("t", modifierFlags: .command)
+        callStyles()
         wait("The shortcut closes them") { !self.styles.exists }
         app.typeText(" Three.")
         XCTAssertEqual(text, "One. Two. Three.\n")
+    }
+
+    func testStylesAtTheCursor() {
+        launch("cursor", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        let before = text
+        app.typeKey(.upArrow, modifierFlags: .command)
+        callStyles()
+        wait("They open at the cursor") { self.newSceneRow.exists }
+        XCTAssertLessThan(styles.frame.minY, page.frame.midY)
+        // Up from the first style leads to bold, and escape leaves everything as it was.
+        app.typeKey(.upArrow, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        wait("Escape closes them") { !self.styles.exists }
+        XCTAssertEqual(text, before)
+        app.typeText("Here. ")
+        XCTAssertEqual(text, "Here. " + before)
+        // To the last row with the keyboard.
+        callStyles()
+        wait("They open at the cursor") { self.newSceneRow.exists }
+        for _ in 0..<12 { app.typeKey(.downArrow, modifierFlags: []) }
+        app.typeKey(.return, modifierFlags: [])
+        wait("Choosing closes them") { !self.styles.exists }
+        app.typeText("There. ")
+        XCTAssertEqual(text, "Here. \nThere. " + before)
+    }
+
+    func testStylesFromARightClick() {
+        launch("right click", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).rightClick()
+        let item = app.menuItems.matching(NSPredicate(format: "title == 'Show text styles'")).allElementsBoundByIndex
+            .first { $0.frame.width > 0 && $0.isHittable }
+        XCTAssertNotNil(item)
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("right-click-menu")
+        item?.click()
+        wait("The styles are open") { self.newSceneRow.exists }
+    }
+
+    func testPicturesOfStylesAtTheCursor() {
+        for look in ["light", "dark"] {
+            launch("cursor \(look)", ["RehearsalSample": "novel", "RehearsalLook": look])
+            for _ in 0..<4 { app.typeKey(.downArrow, modifierFlags: []) }
+            callStyles()
+            wait("They are open") { self.newSceneRow.exists }
+            Thread.sleep(forTimeInterval: 0.6)
+            keepScreen("text-styles-at-the-cursor-\(look)")
+            app.terminate()
+        }
+        // Words at the lower right, where there is no room below them in the window.
+        launch("cursor edge", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "700x420"])
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.9)).doubleClick()
+        callStyles()
+        wait("They are open") { self.newSceneRow.exists }
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("text-styles-beside-a-selection-at-the-edge")
+        XCTAssertTrue(XCUIScreen.main.screenshot().image.size.height > styles.frame.maxY)
     }
 
     func testNewSceneButton() {

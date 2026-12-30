@@ -155,7 +155,7 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
             return button(identifier, "Text styles", "textformat", MainMenu.tip(WritingMenu.showStyles(), "Text styles"), #selector(showStyles(_:)))
         case Self.scene:
             let command = WritingMenu.newScene()
-            let item = button(identifier, command.title, "rectangle.split.1x2", MainMenu.tip(command), command.action)
+            let item = button(identifier, command.title, WritingMenu.sceneSymbol, MainMenu.tip(command), command.action)
             item.isHidden = !usesScenes
             return item
         case Self.add: break
@@ -193,10 +193,17 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
 
     @objc func showStyles(_ sender: Any?) {
         guard let editor = split.editor, let item = window?.toolbar?.items.first(where: { $0.itemIdentifier == Self.styles }) else { return }
-        styles.toggle(from: item, for: editor)
+        styles.toggle(.button(item), for: editor)
+    }
+
+    @objc func showStylesAtCursor(_ sender: Any?) {
+        if let editor = split.editor { styles.toggle(.cursor, for: editor) }
     }
 
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        item.action == #selector(showStyles(_:)) ? split.editor != nil && session.isEditable : true
+        switch item.action {
+        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): split.editor != nil && session.isEditable
+        default: true
+        }
     }
 }

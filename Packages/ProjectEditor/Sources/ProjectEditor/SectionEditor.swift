@@ -17,6 +17,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public private(set) var section: SectionID
     /// The caret or the page moved, or another section is shown.
     public var onMove: () -> Void = {}
+    /// What the menu of a right click offers besides what every text has.
+    public var pageMenuItems: () -> [NSMenuItem] = { [] }
     /// What sections are called when they have no title, such as "Chapter 3".
     public var nameOfSection: (SectionID) -> String = { _ in "" }
 
@@ -390,10 +392,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
     }
 
-    /// Begins a new scene at the caret. What follows the caret becomes the new scene's text.
+    /// Begins a new scene at the caret. What follows the caret becomes the new scene's text. Selected words stay, and
+    /// begin the new scene.
     public func addSceneBreak() {
         perform("New scene") { project, ids, id, range in
-            if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
             let scene = try project.splitScene(at: range.lowerBound, in: id, ids: &ids)
             guard let section = project.sections[id] else { return range.lowerBound }
             // At the start of a scene's text the new, empty scene is the one above.

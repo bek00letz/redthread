@@ -79,6 +79,8 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         return item
     }
 
+    static let sceneSymbol = "rectangle.split.1x2"
+
     static func newScene() -> NSMenuItem {
         MainMenu.item("New scene", #selector(ProjectSplitController.newScene(_:)), "n", [.command, .option])
     }
@@ -128,8 +130,17 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         }
     }
 
+    /// Opens the styles at the cursor. The shortcut is not decided yet, and this is the only place that knows it.
     static func showStyles() -> NSMenuItem {
-        MainMenu.item("Show text styles", #selector(ProjectWindowController.showStyles(_:)), "t")
+        MainMenu.item("Show text styles", #selector(ProjectWindowController.showStylesAtCursor(_:)), "/")
+    }
+
+    /// For the menu of a right click on the page.
+    static func pageItems() -> [NSMenuItem] {
+        let item = showStyles()
+        // Shortcuts belong in the menu bar.
+        item.keyEquivalent = ""
+        return [item]
     }
 
     private func looks(_ form: ProjectForm) -> [NSMenuItem] {

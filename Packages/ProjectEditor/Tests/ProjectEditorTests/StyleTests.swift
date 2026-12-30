@@ -60,6 +60,55 @@ struct StyleTests {
         #expect(bench.editor.isOn(.strong))
     }
 
+    @Test("A new scene never takes selected words away. They begin it.")
+    func sceneFromSelection() throws {
+        let bench = try Bench()
+        bench.type("The lamp was out. The boat was gone.")
+        let before = bench.session.project
+        bench.select(18, 8)
+        bench.editor.addSceneBreak()
+        bench.check()
+        #expect(bench.current.scenes.map { $0.blocks.map(\.plainText) } == [["The lamp was out. "], ["The boat was gone."]])
+        #expect(bench.page.selectedRange() == NSRange(location: 19, length: 0))
+        bench.session.undo()
+        #expect(bench.session.project == before)
+    }
+
+    @Test("The place of the caret and of the selection is on the page, and seen, also for one longer than the window")
+    func placeOfSelection() throws {
+        let project = try InventedText.novel()
+        let bench = try Bench(project, section: project.sections.values.first { $0.title == "The crossing" }?.id)
+        func place() -> NSRect {
+            let place = bench.editor.showSelection()
+            #expect(place.area === bench.page)
+            #expect(place.area.visibleRect.insetBy(dx: -1, dy: -1).contains(place.rect), "\(place.rect)")
+            return place.rect
+        }
+        bench.select(4, 0)
+        let caret = place()
+        bench.select(4, 6)
+        let words = place()
+        #expect(abs(words.minY - caret.minY) < 6 && words.width > 10 && caret.width < 3)
+        bench.select(bench.current.length - 2, 0)
+        #expect(place().minY > caret.minY)
+        bench.page.selectAll(nil)
+        #expect(place().height > 0)
+    }
+
+    @Test("The app's own items stand below Paste in the menu of a right click")
+    func rightClick() throws {
+        let bench = try Bench(), menu = NSMenu()
+        for (title, action) in [("Cut", #selector(NSText.cut(_:))), ("Paste", #selector(NSText.paste(_:))), ("Font", nil)] {
+            menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        }
+        bench.editor.pageMenuItems = { [NSMenuItem(title: "Ours", action: nil, keyEquivalent: "")] }
+        let event = try #require(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+        #expect(bench.editor.textView(bench.page, menu: menu, for: event, at: 0)?.items.map(\.title) == ["Cut", "Paste", "", "Ours", "Font"])
+    }
+
     @Test("Every style of every form has a sample that fits in a list")
     func samples() throws {
         let look = PageLook(size: 15)

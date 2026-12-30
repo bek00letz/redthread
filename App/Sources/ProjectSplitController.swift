@@ -176,6 +176,7 @@ final class ProjectSplitController: NSSplitViewController {
         )
         editor.nameOfSection = { [weak self] in self?.contents.name(of: $0) ?? "" }
         editor.onMove = { [weak self] in self?.authorMoved() }
+        editor.pageMenuItems = { WritingMenu.pageItems() }
         self.editor = editor
         host.show(editor)
         view.layoutSubtreeIfNeeded()
