@@ -27,7 +27,7 @@ final class WindowTests: XCTestCase {
 
     private func keep(_ name: String) {
         // Nothing under the pointer shows its tip or its highlight.
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.02)).hover()
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.02)).hover()
         // Animations have ended and the caret is where it stays.
         Thread.sleep(forTimeInterval: 0.8)
         let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
@@ -101,7 +101,10 @@ final class WindowTests: XCTestCase {
         app.typeText("Not named yet.")
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(app.windows.firstMatch.sheets.firstMatch.waitForExistence(timeout: 10))
+        // The system draws the icon in this panel in its own time.
+        Thread.sleep(forTimeInterval: 3)
         keep("closing-without-a-name")
+        print("SHEET \(app.windows.firstMatch.sheets.firstMatch.images.allElementsBoundByIndex.map(\.frame))")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertEqual(text, "Not named yet.\n")
     }
@@ -180,8 +183,11 @@ final class WindowTests: XCTestCase {
         let window = app.windows.firstMatch, sidebar = app.outlines.firstMatch
         let before = sidebar.frame.width
         func drag(by change: CGFloat) {
-            let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-            corner.press(forDuration: 0.1, thenDragTo: corner.withOffset(CGVector(dx: change, dy: 0)))
+            let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -1, dy: 0))
+            edge.press(
+                forDuration: 0.3, thenDragTo: edge.withOffset(CGVector(dx: change, dy: 0)),
+                withVelocity: .slow, thenHoldForDuration: 0.3
+            )
         }
         drag(by: -360)
         XCTAssertLessThan(window.frame.width, 700)

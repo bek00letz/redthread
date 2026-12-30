@@ -194,8 +194,9 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
 
     func outlineView(_ view: NSOutlineView, viewFor column: NSTableColumn?, item: Any) -> NSView? {
         guard let row = item as? Row else { return nil }
-        let id = NSUserInterfaceItemIdentifier("Cell")
-        let cell = view.makeView(withIdentifier: id, owner: nil) as? SidebarCell ?? SidebarCell(id)
+        let isHeading = if case .zone = row.item.id { true } else { false }
+        let id = NSUserInterfaceItemIdentifier(isHeading ? "Heading" : "Cell")
+        let cell = view.makeView(withIdentifier: id, owner: nil) as? SidebarCell ?? SidebarCell(id, isHeading: isHeading)
         cell.show(row.item)
         return cell
     }
@@ -238,7 +239,7 @@ private final class SidebarCell: NSTableCellView {
     private let mark = NSImageView()
     private var item: ContentsItem?
 
-    init(_ id: NSUserInterfaceItemIdentifier) {
+    init(_ id: NSUserInterfaceItemIdentifier, isHeading: Bool) {
         super.init(frame: .zero)
         identifier = id
         label.lineBreakMode = .byTruncatingTail
@@ -252,7 +253,12 @@ private final class SidebarCell: NSTableCellView {
         row.spacing = 4
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
-        textField = label
+        if isHeading {
+            // AppKit paints the text of a heading it knows about in a grey that is hard to read here.
+            label.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold)
+        } else {
+            textField = label
+        }
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: leadingAnchor),
             row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
