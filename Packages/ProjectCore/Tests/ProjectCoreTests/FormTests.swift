@@ -36,7 +36,7 @@ struct FormTests {
 
         var journal = try RecoveryJournal(folder: folder.file("Journal"))
         try journal.record(ProjectPackage(project: project))
-        #expect(try RecoveryJournal(folder: folder.file("Journal")).recoverUnsaved()?.project == project)
+        #expect(try RecoveryJournal(folder: folder.file("Journal")).recoverWithoutFile()?.project == project)
     }
 
     @Test("can be changed to any other form without touching the text", arguments: forms)
