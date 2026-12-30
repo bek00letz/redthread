@@ -121,9 +121,9 @@ struct Grouping {
                 share(form, among: options)
             } else if let group = options.first {
                 if groups[group].links.contains(where: { core($0.form).count > 1 && core($0.form).first == name }) {
-                    let settled = isSettledInItsChapter(form, group)
-                    attach(form, to: group, settled
-                        ? Judgement(.certain, [.firstName, .usedInSameChapter]) : Judgement(.likely, [.firstName]))
+                    attach(form, to: group, Judgement(
+                        .likely, followsFullName(form, group) ? [.firstName, .usedInSameChapter] : [.firstName]
+                    ))
                 } else {
                     attach(form, to: group, Judgement(.likely, [.surname]))
                 }
@@ -144,9 +144,9 @@ struct Grouping {
         }
     }
 
-    /// A first name is certain only where the full name stands before it in the same chapter, in English, and
-    /// nothing at all speaks against it. "Lady Ann Lee" does not count: nobody calls her Ann, so Ann may be another.
-    private func isSettledInItsChapter(_ form: Int, _ group: Int) -> Bool {
+    /// The strongest sign the text can give: the full name stands before the first name in the same chapter, and
+    /// nothing speaks against it. "Lady Ann Lee" does not count: nobody calls her Ann, so Ann may be another.
+    private func followsFullName(_ form: Int, _ group: Int) -> Bool {
         let name = forms.all[form]
         guard name.votes[.place] == nil, !marked.contains(form),
               let full = groups[group].links.map(\.form).first(where: {
@@ -203,6 +203,15 @@ struct Grouping {
         }
     }
 
+    /// Whether an answer settles the mentions of a name in a group. "There is only one Ann" speaks of Ann Lee,
+    /// who is an Ann, but not of someone the text only links to that name.
+    func isSettled(_ form: Int, in group: Group) -> Bool {
+        guard rules.settles(forms.all[form].key), let main = group.links.first,
+              groups.count(where: { $0.links.contains { $0.form == form } }) == 1 else { return false }
+        return group.links.contains { $0.form == form && $0.judgement == .author }
+            || Set(forms.all[form].words).isSubset(of: forms.all[main.form].words)
+    }
+
     // MARK: Places
 
     private mutating func groupPlaces(_ places: [Int]) {
@@ -213,7 +222,7 @@ struct Grouping {
 
     @discardableResult
     private mutating func start(_ form: Int) -> Int {
-        let link = Group.Link(form: form, judgement: Judgement(.certain, [.mainName]))
+        let link = Group.Link(form: form, judgement: Judgement(.likely, [.mainName]))
         groups.append(Group(kind: kinds[form], links: [link], hits: forms.all[form].hits.map { (form, $0) }))
         return groups.count - 1
     }
@@ -221,15 +230,15 @@ struct Grouping {
     private mutating func attach(_ form: Int, to group: Int, _ judgement: Judgement) {
         var judgement = judgement
         if isClaimed(form, group) {
-            judgement.reasons.append(.modelSuggests)
+            judgement = judgement.adding(.modelSuggests)
         } else if groups.indices.contains(where: { $0 != group && isClaimed(form, $0) }) {
             judgement = judgement.lowered(to: .likely, because: .modelDisagrees)
         }
         switch opinion(form, group) {
-        case true?: judgement.reasons.append(.secondOpinionAgrees)
+        case true?: judgement = judgement.adding(.secondOpinionAgrees)
         case false?:
-            // A link that was only likely is no longer made.
-            guard judgement.certainty == .certain else {
+            // Only the strongest sign outweighs it.
+            guard judgement.reasons.contains(.usedInSameChapter) else {
                 ask(start(form), [group], judgement.reasons + [.secondOpinionDisagrees])
                 return
             }
@@ -252,7 +261,7 @@ struct Grouping {
                 && groups[group].links.contains { rules.saysSame(key, forms.all[$0.form].key) }
         }
         guard options.count == 1 else { return false }
-        link(form, to: options[0], Judgement(.certain, [.author]))
+        link(form, to: options[0], .author)
         return true
     }
 
@@ -373,11 +382,14 @@ struct Grouping {
                   let other = groups.firstIndex(where: { $0.links.contains { $0.form == two } }), kept != other else { continue }
             var moved = groups[other]
             if let index = moved.links.firstIndex(where: { $0.form == two }) {
-                moved.links[index].judgement = Judgement(.certain, [.author])
+                moved.links[index].judgement = .author
             }
             let known = Set(groups[kept].links.map(\.form))
+            // Other names keep the link they had to the two that the author joined.
+            let old = groups[other].links.first { $0.form == two }?.judgement
+            let oldMain = groups[kept].links[0].form == one ? .author : groups[kept].links.first { $0.form == one }?.judgement
             groups[kept].links += moved.links.filter { !known.contains($0.form) }.map { link in
-                link.judgement.reasons == [.mainName] ? Group.Link(form: link.form, judgement: Judgement(.likely, [.author])) : link
+                link.judgement.reasons == [.mainName] ? Group.Link(form: link.form, judgement: old ?? link.judgement) : link
             }
             groups[kept].hits += moved.hits
             groups[kept].isNamed = groups[kept].isNamed || moved.isNamed
@@ -396,8 +408,8 @@ struct Grouping {
             }
             if let best, best != 0, score(groups[kept].links[best].form) > score(groups[kept].links[0].form) {
                 groups[kept].links.swapAt(0, best)
-                groups[kept].links[best].judgement = Judgement(.certain, [.author])
-                groups[kept].links[0].judgement = Judgement(.certain, [.mainName])
+                groups[kept].links[best].judgement = oldMain ?? Judgement(.likely, [])
+                groups[kept].links[0].judgement = Judgement(.likely, [.mainName])
             }
         }
     }

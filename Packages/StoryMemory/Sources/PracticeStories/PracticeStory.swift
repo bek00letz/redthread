@@ -46,7 +46,7 @@ public struct PracticeStory: Sendable {
     /// Chapters of paragraphs with an empty line between them. Marks look like `{p:id|words}`.
     public init(name: String, chapters: [String]) throws {
         self.name = name
-        var ids = IdentityMaker(Counter(seed: 7))
+        var ids = IdentityMaker(Dice(seed: 7))
         var project = Project(id: ids.make())
         var marks: [Mark] = []
         for chapter in chapters {
@@ -82,12 +82,12 @@ public struct PracticeStory: Sendable {
     }
 }
 
-/// The same identities every time.
-struct Counter: RandomNumberGenerator, Sendable {
+/// The same numbers every time for the same seed.
+public struct Dice: RandomNumberGenerator, Sendable {
     private var state: UInt64
-    init(seed: UInt64) { state = seed }
+    public init(seed: UInt64) { state = seed }
 
-    mutating func next() -> UInt64 {
+    public mutating func next() -> UInt64 {
         state &+= 0x9E37_79B9_7F4A_7C15
         var z = state
         z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9

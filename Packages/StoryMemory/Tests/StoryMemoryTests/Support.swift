@@ -100,6 +100,12 @@ extension StoryRecord {
         return found.count == 1 ? found[0] : nil
     }
 
+    /// Everything the record claims, as sure as it claims it.
+    var certainties: [Certainty] {
+        entities.flatMap { [$0.kindJudgement] + $0.names.map(\.judgement) + $0.mentions.map(\.judgement) }.map(\.certainty)
+            + containments.map(\.judgement.certainty)
+    }
+
     func certainty(of name: String, in entity: StoryEntity?) -> Certainty? {
         entity?.names.first { $0.text == name }?.judgement.certainty
     }

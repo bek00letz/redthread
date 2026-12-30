@@ -4,8 +4,8 @@ import ProjectModel
 import StoryMemory
 import Testing
 
-/// Scores the memory against the practice stories. Every kind of answer is scored, good and bad, because
-/// the promise is about all of them: nothing wrong may be certain.
+/// Scores the memory against the practice stories, with good suggestions and bad ones. No author answers here, so
+/// nothing may be certain. What counts is how much of what is likely is right.
 @Suite(.serialized) struct ScoreTests {
     /// Where the suggestions come from. Only `recorded` is a real model.
     enum Source: String, CaseIterable {
@@ -132,8 +132,7 @@ import Testing
         var missing: [String] = []
 
         func line(_ title: String) -> String {
-            func count(_ certainty: Certainty) -> String { "\(right[certainty] ?? 0) | \((wrong[certainty] ?? []).count)" }
-            return "| \(title) | \(count(.certain)) | \(count(.likely)) | \(right[.question] ?? 0) | \(missing.count) |"
+            "| \(title) | \(right[.likely] ?? 0) | \((wrong[.likely] ?? []).count) | \(right[.question] ?? 0) | \(missing.count) |"
         }
     }
 
@@ -211,7 +210,7 @@ import Testing
         return (names, places, mentions)
     }
 
-    @Test func nothingWrongIsCertain() async throws {
+    @Test func scores() async throws {
         var lines: [String] = []
         for story in try PracticeStory.all() {
             let truth = try Self.truth(story)
@@ -222,21 +221,19 @@ import Testing
                     continue
                 }
                 let reading = await MemoryReader(suggester: try Self.suggester(source, truth, story)).read(story.project)
+                #expect(reading.record.certainties.allSatisfy { $0 < .certain }, "\(story.name), \(source.rawValue)")
                 let score = Self.score(reading.record, truth, story)
                 lines += [
                     "", "**\(source.rawValue)**", "",
-                    "| | Certain, right | Certain, wrong | Likely, right | Likely, wrong | Question | Missing |",
-                    "|---|--:|--:|--:|--:|--:|--:|",
+                    "| | Likely, right | Likely, wrong | Question | Missing |",
+                    "|---|--:|--:|--:|--:|",
                     score.names.line("Same person"), score.places.line("Place inside place"),
                 ]
                 if !story.marks.isEmpty { lines.append(score.mentions.line("Single mentions")) }
                 lines += ["", "Questions for the author: \(reading.record.questions.count). Passages not read: \(reading.report.unread.count)."]
                 for (title, tally) in [("Names", score.names), ("Places", score.places), ("Mentions", score.mentions)] {
-                    for certainty in Certainty.allCases.reversed() {
-                        for wrong in tally.wrong[certainty] ?? [] { lines.append("- \(title), wrong and \(certainty): \(wrong)") }
-                    }
+                    for wrong in tally.wrong[.likely] ?? [] { lines.append("- \(title), likely and wrong: \(wrong)") }
                     if !tally.missing.isEmpty { lines.append("- \(title), missing: \(tally.missing.joined(separator: ", "))") }
-                    #expect((tally.wrong[.certain] ?? []).isEmpty, "\(story.name), \(source.rawValue)")
                 }
             }
         }

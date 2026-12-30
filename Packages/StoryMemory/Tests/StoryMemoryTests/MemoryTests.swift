@@ -32,21 +32,21 @@ import Testing
         #expect(record.entities.flatMap(\.mentions).map(\.passage.quote.string).contains("Dr. Ann J. Lee"))
     }
 
-    @Test func aFirstNameIsCertainOnlyBesideTheFullName() async throws {
+    @Test func aFirstNameIsBestSupportedBesideTheFullName() async throws {
         let project = try Project.story("Ann Lee sat down. Later Ann stood up.", "Then Bo Dahl came, and Ann left.", "They missed Bo.")
         let record = await read(project, FakeModel(people: ["Ann Lee", "Bo Dahl"]))
-        let ann = record.one("Ann"), bo = record.one("Bo")
-        #expect(ann?.label == "Ann Lee")
-        #expect(record.certainty(of: "Ann", in: ann) == .certain)
-        #expect(ann?.mentions.map(\.judgement.certainty) == [.certain, .certain, .likely])
-        #expect(bo?.label == "Bo Dahl")
-        #expect(record.certainty(of: "Bo", in: bo) == .likely)
+        let ann = record.one("Ann Lee"), bo = record.one("Bo Dahl")
+        #expect(ann?.names == [
+            FoundName("Ann Lee", Judgement(.likely, [.mainName])), FoundName("Ann", Judgement(.likely, [.firstName, .usedInSameChapter])),
+        ])
+        #expect(ann?.mentions.map { $0.judgement.reasons.contains(.sameSpelling) } == [false, false, true])
+        #expect(bo?.names.last == FoundName("Bo", Judgement(.likely, [.firstName])))
     }
 
     @Test func aTitleBeforeTheFullNameLeavesTheFirstNameOpen() async throws {
         let project = try Project.story("Lady Ann Lee came to dinner. Later Ann washed the plates.")
         let record = await read(project, FakeModel(people: ["Lady Ann Lee", "Ann"]))
-        #expect(!record.entities.contains { $0.label == "Lady Ann Lee" && record.certainty(of: "Ann", in: $0) == .certain })
+        #expect(record.one("Lady Ann Lee")?.names.last == FoundName("Ann", Judgement(.likely, [.firstName])))
     }
 
     @Test func aWordWithoutACapitalIsNoNameByItself() async throws {
@@ -65,7 +65,6 @@ import Testing
         let open = try #require(record.mention(at: project.passage("Ann.")))
         #expect(open.entity.label == "Ann" && open.mention.judgement.certainty == .question)
         #expect(record.questions.contains { if case .which(open.entity.id, let options) = $0.subject { options.count == 2 } else { false } })
-        #expect(!record.entities.flatMap(\.names).contains { $0.text == "Ann" && $0.judgement.certainty == .certain && $0.judgement.reasons != [.mainName] })
     }
 
     @Test func theAuthorCanSplitOneNameInTwo() async throws {
@@ -149,7 +148,6 @@ import Testing
         if let latin = record.one("Lidia"), let other = record.one("Лідія"), latin.id != other.id {
             #expect(record.asksAbout(latin.id, other.id))
         }
-        #expect(record.certainty(of: "Лідія", in: record.one("Lidia")) != .certain)
     }
 
     @Test func ordinaryWordsAndDatesAreNotTakenForPeople() async throws {
@@ -159,7 +157,7 @@ import Testing
         let record = await read(project, FakeModel(people: ["Will Moe", "April Dahl", "April", "Friday", "She"]))
         func state(_ words: String) -> Certainty? { record.mention(at: project.passage(words))?.mention.judgement.certainty }
         #expect(state("Will you") == .question)
-        #expect(state("Will slept") == .certain)
+        #expect(state("Will slept") == .likely)
         #expect(state("April. Will") == .question)
         #expect(state("April. On") == .likely)
         #expect(state("April it") == .question)
@@ -169,7 +167,7 @@ import Testing
     @Test func aNameInsideALongerUnknownNameIsAQuestion() async throws {
         let project = try Project.story("They came to Oslo. On the Oslo Road stood a man.")
         let record = await read(project, FakeModel(people: [], places: ["Oslo"]))
-        #expect(record.one("Oslo")?.mentions.map(\.judgement.certainty) == [.certain, .question])
+        #expect(record.one("Oslo")?.mentions.map(\.judgement.certainty) == [.likely, .question])
     }
 
     @Test func placesAreInsideOthersOnlyWhereTheTextSaysSo() async throws {
@@ -177,9 +175,8 @@ import Testing
         func inside(_ text: String, _ claims: [Suggestion.Inside] = []) async throws -> StoryRecord {
             await read(try Project.story(text), FakeModel(places.map { .init($0, .place) }, inside: claims))
         }
-        #expect(try await inside("Birk House stood in Dalen. It was old.").containments.map(\.judgement.certainty) == [.certain])
-        #expect(try await inside("“Birk House is in Dalen.”").containments.map(\.judgement.certainty) == [.likely])
-        #expect(try await inside("They met at Birk House in Dalen that night.").containments.map(\.judgement.certainty) == [.likely])
+        #expect(try await inside("Birk House stood in Dalen. It was old.").containments.map(\.judgement) == [Judgement(.likely, [.textSaysInside, .wholeSentence])])
+        #expect(try await inside("They met at Birk House in Dalen that night.").containments.map(\.judgement) == [Judgement(.likely, [.textSaysInside])])
         #expect(try await inside("Birk House was not in Dalen.").containments.isEmpty)
         #expect(try await inside("Birk House was in Dalen's shadow.").containments.isEmpty)
         #expect(try await inside("He left Holm for Vik.").containments.isEmpty)
@@ -227,6 +224,46 @@ import Testing
     }
 }
 
+/// The promise everything else rests on.
+@Suite struct PromiseTests {
+    @Test func nothingIsCertainWithoutTheAuthor() async throws {
+        let names = ["Ann", "Lee", "Ann Lee", "Ann Moe", "Mrs. Lee", "Marta", "Марта", "the captain", "her father", "Will", "April", "Vik", "Holm", "Holm Mill", "Tarn"]
+        let others = [
+            "The", "the", "a", "stood", "in", "was", "slept", "petals", "will", "another", "the younger", "said", "3", "north of",
+            ".", ".", ",", "“", ".”", "—", "’s", "\n\n",
+        ]
+        for seed in UInt64(0)..<150 {
+            var dice = Dice(seed: seed)
+            func text() -> String { (0..<60).map { _ in Bool.random(using: &dice) ? names.randomElement(using: &dice)! : others.randomElement(using: &dice)! }.joined(separator: " ") }
+            // Many plain sentences too, because those carry the strongest signs.
+            func plain() -> String { "\(names.randomElement(using: &dice)!) stood in \(names.randomElement(using: &dice)!)." }
+            let chapters = (0..<3).map { _ in ([text()] + (0..<4).map { _ in plain() }).joined(separator: ". ") }
+            let story = try PracticeStory(name: "random", chapters: chapters)
+            let said = (0..<25).map { _ in Suggestion.Name(
+                names.randomElement(using: &dice)!, EntityKind.allCases.randomElement(using: &dice)!,
+                form: [.name, .title, .implied].randomElement(using: &dice)!, sameAs: names.randomElement(using: &dice)
+            ) }
+            let inside = (0..<8).map { _ in Suggestion.Inside(names.randomElement(using: &dice)!, in: names.randomElement(using: &dice)!, quote: plain()) }
+            let opinions = (0..<20).map { _ in NameOpinion(
+                world: story.project.world, names.randomElement(using: &dice)!, names.randomElement(using: &dice)!, areTheSame: Bool.random(using: &dice)
+            ) }
+            let record = await MemoryReader(suggester: FakeModel(said, inside: inside), secondOpinion: FakeOpinion(opinions: opinions)).read(story.project).record
+            #expect(!record.entities.isEmpty && record.certainties.allSatisfy { $0 < .certain }, "seed \(seed)")
+        }
+    }
+
+    /// Dreams, lies, mistakes and speech look like any other sentence.
+    @Test(arguments: [
+        "In the dream everything had moved. Tarn stood in Halm.", "The boy believed two things. Halm was in Veldt.",
+        "He had it all wrong. Halm lay in Veldt.", "It was cold. Tarn was in Winter.", "— It is late. Tarn is in Halm.",
+        "'It is late. Tarn is in Halm.'", "“It is late.\n\nTarn is in Halm.",
+    ]) func noSentenceSettlesWhereAPlaceIs(text: String) async throws {
+        let model = FakeModel(people: [], places: ["Tarn", "Halm", "Veldt", "Winter"])
+        let record = await MemoryReader(suggester: model).read(try Project.story(text)).record
+        #expect(record.containments.map(\.judgement.certainty) == [.likely])
+    }
+}
+
 /// What the author says.
 @Suite struct AuthorTests {
     @Test func answersWinAndSurviveANewReading() async throws {
@@ -249,18 +286,57 @@ import Testing
             #expect(record.one("Ann") != nil && record.one("Ann")?.id != ann?.id)
             #expect(record.one("Dawn") == nil)
             #expect(record.one("Ness")?.kind == .place && record.one("Ness")?.kindJudgement.certainty == .certain)
-            #expect(record.containments.map(\.judgement) == [Judgement(.certain, [.author])])
+            #expect(record.containments.map(\.judgement) == [.author])
             #expect(record.questions.isEmpty)
             cache = reading.cache
             if round == 0 { try project.rewrite("Ann rowed to Dalen.", as: "Ann rowed to Dalen in the dark.") }
         }
     }
 
+    /// Every name in these belongs, in part, to somebody or something else. Only meaning tells, so nothing may be
+    /// certain, and an answer about the name leaves out what looks like something else.
+    @Test(arguments: [
+        ("Marta Brandt walked down to the harbour. The Marta was a flat boat with no keel. She climbed aboard the Marta. Then Marta slept.", "Marta", 2),
+        ("Ann Lee came in. Her mother, whose name was also Ann, sat by the fire. Ann was eighty that year.", "Ann", 0),
+        ("Tom Fenn buried his father on Monday. The stone said Tom Fenn, because the family had only ever had one name. Tom had been a hard man.", "Tom", 0),
+        ("Rosa Vale was called after her grandmother. Rosa had run the inn before the war, and died in it.", "Rosa", 0),
+        ("Ivy Moss had a cat. She had named it after herself, and Ivy slept on the stove all day.", "Ivy", 0),
+        ("Paul Dean opened the book. In it a boy called Paul ran away to sea. Paul drowned on page nine. He was no longer a Paul.", "Paul", 1),
+        ("Rose Hart bent down. Rose petals lay all over the step. Then Rose slept.", "Rose", 1),
+    ]) func onlyTheAuthorKnowsWhoIsMeant(text: String, name: String, lookalikes: Int) async throws {
+        let project = try Project.story(text)
+        let full = text.split(separator: " ").prefix(2).joined(separator: " ")
+        let reader = MemoryReader(suggester: FakeModel(people: [full, name]))
+        #expect(await reader.read(project).record.certainties.allSatisfy { $0 < .certain })
+        let settled = await reader.read(project, answers: [.onlyOne(name, in: project.world)]).record
+        let mentions = settled.entities.flatMap(\.mentions).filter { $0.passage.quote.string == name }
+        #expect(mentions.count > lookalikes || lookalikes == 0)
+        #expect(mentions.filter { $0.judgement.certainty == .question }.count == lookalikes)
+        #expect(mentions.filter { $0.judgement.certainty == .certain }.count == mentions.count - lookalikes)
+    }
+
+    @Test func sameAlsoLeavesOutWhatLooksLikeSomethingElse() async throws {
+        let project = try Project.story("Kit sat. They saw Marta Brandt.", "The Marta sank. Then Marta laughed.")
+        let record = await MemoryReader(suggester: FakeModel(people: ["Marta Brandt", "Kit"]))
+            .read(project, answers: [.same("Marta", "Kit", in: project.world)]).record
+        #expect(record.mention(at: project.passage("Marta", 1))?.mention.judgement.certainty == .question)
+        #expect(record.mention(at: project.passage("Marta", 2))?.mention.judgement == .author)
+        // Nothing was said about the full name.
+        #expect(record.mention(at: project.passage("Marta Brandt"))?.mention.judgement.certainty == .likely)
+    }
+
+    @Test func onlyOneDoesNotSayWhichOfTwoIsMeant() async throws {
+        let project = try Project.story("Ann Lee sat. Ann sang.", "Ann Moe sat. Ann slept.")
+        let record = await MemoryReader(suggester: FakeModel(people: ["Ann Lee", "Ann Moe"]))
+            .read(project, answers: [.onlyOne("Ann", in: project.world)]).record
+        #expect(record.entities.flatMap(\.mentions).allSatisfy { $0.judgement.certainty < .certain })
+    }
+
     @Test func onlyOneMakesEveryMentionCertainExceptDoubtfulWords() async throws {
-        let project = try Project.story("Will Moe sat. Then Will sang.", "They saw Will. Will you go? I will.")
+        let project = try Project.story("Will Moe sat. Then Will laughed.", "They saw Will. Will you go? I will.")
         let world = project.world
         let record = await MemoryReader(suggester: FakeModel(people: ["Will Moe"])).read(project, answers: [.onlyOne("Will", in: world)]).record
-        #expect(record.one("Will Moe")?.mentions.map(\.judgement.certainty) == [.certain, .certain, .certain, .question])
+        #expect(record.one("Will Moe")?.mentions.map(\.judgement.certainty) == [.likely, .certain, .certain, .question])
     }
 
     @Test func aLaterAnswerReplacesAnEarlierOne() async throws {
@@ -338,7 +414,8 @@ import Testing
         }
         #expect(first.record.one("Elizabeth Bennet")!.mentions.count > 500)
         // Catherine without "Lady" is one of the Bennet sisters.
-        #expect(first.record.certainty(of: "Catherine", in: first.record.one("Lady Catherine de Bourgh")) != .certain)
+        #expect(first.record.one("Lady Catherine de Bourgh")!.names.allSatisfy { !$0.judgement.reasons.contains(.usedInSameChapter) })
+        #expect(first.record.certainties.allSatisfy { $0 < .certain })
         let second = await MemoryReader(suggester: asked).read(project, cache: first.cache)
         #expect(asked.take().isEmpty && second.record == first.record)
     }

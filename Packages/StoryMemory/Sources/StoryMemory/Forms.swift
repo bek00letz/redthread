@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 import ProjectModel
 
 /// What was suggested for some paragraphs.
@@ -13,6 +14,8 @@ struct Hit: Hashable, Sendable {
     var first: Int
     var last: Int
     var isShouted: Bool
+    /// Stands right before a common noun, as in "Rose petals".
+    var isBeforeNoun = false
 }
 
 /// One way of writing a name, and everywhere it is written.
@@ -209,6 +212,35 @@ struct Forms: Sendable {
         }
     }
 
+    /// Marks the names that stand right before a common noun. The Mac's own tagger tells "Rose petals" from
+    /// "Rose slept". Where it cannot tell, the name counts as doubtful.
+    mutating func markNamesBeforeNouns() {
+        let tagger = NLTagger(tagSchemes: [.lexicalClass])
+        var current = -1
+        for form in all.indices {
+            for index in all[form].hits.indices {
+                let hit = all[form].hits[index], block = blocks[hit.block], next = hit.last + 1
+                guard block.isEnglish, next < block.words.count, block.words[next].isLowercase,
+                      block.words[next].continues(block.words[hit.last]) else { continue }
+                if current != hit.block {
+                    tagger.string = block.text
+                    tagger.setLanguage(.english, range: block.text.startIndex..<block.text.endIndex)
+                    current = hit.block
+                }
+                let place = String.Index(utf16Offset: block.words[next].range.lowerBound, in: block.text)
+                let tag = tagger.tag(at: place, unit: .word, scheme: .lexicalClass).0
+                all[form].hits[index].isBeforeNoun = [nil, .noun, .adjective, .otherWord].contains(tag)
+            }
+        }
+    }
+
+    /// Whether an article stands before the name.
+    private func hasArticle(_ hit: Hit) -> Bool {
+        let block = blocks[hit.block]
+        return hit.first > 0 && block.isEnglish && block.words[hit.first].continues(block.words[hit.first - 1])
+            && LanguageRules.articles.contains(block.words[hit.first - 1].key.lowercased())
+    }
+
     // MARK: Doubts about one mention
 
     func passage(_ hit: Hit) -> Passage {
@@ -232,13 +264,18 @@ struct Forms: Sendable {
     }
 
     /// What speaks against these words being the name they look like.
-    func doubt(about hit: Hit, of form: Form, dates: Set<String>) -> (Certainty, Reason)? {
+    func doubt(about hit: Hit, of form: Form, dates: Set<String>) -> (Judgement.Found, Reason)? {
         let words = blocks[hit.block].words
         let before = hit.first > 0 ? words[hit.first - 1] : nil
         let after = hit.last + 1 < words.count ? words[hit.last + 1] : nil
         let starts = startsSentence(hit)
         if form.form != .name || form.titles.count == form.words.count { return (.likely, .withTitle) }
         if starts, isOrdinaryWord(form), form.titles.isEmpty { return (.question, .mayBeAnOrdinaryWord) }
+        // Some places always have their article: "the Thames".
+        let isPlace = form.votes[.place, default: 0] > form.votes[.person, default: 0]
+        if hit.isBeforeNoun || (hasArticle(hit) && !(isPlace && form.hits.allSatisfy(hasArticle))) {
+            return (.question, .mayBeSomethingElse)
+        }
         if form.words.count == 1, dates.contains(form.words[0].lowercased()) {
             let near = [before, after].compactMap { $0 }
             if near.contains(where: \.isNumber) || before.map({ LanguageRules.beforeDates.contains($0.key.lowercased()) }) == true {

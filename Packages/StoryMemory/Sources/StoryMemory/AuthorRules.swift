@@ -22,6 +22,8 @@ struct AuthorRules: Sendable {
     private(set) var same: [Pair] = []
     private(set) var different: Set<Pair> = []
     private(set) var onlyOne: Set<String> = []
+    /// Pairs from an answer, not from an item. They speak of every mention of both names.
+    private var answered: Set<Pair> = []
     private(set) var notNames: Set<String> = []
     private(set) var kinds: [String: EntityKind] = [:]
     /// Inner and outer place, and whether the one is inside the other.
@@ -49,10 +51,12 @@ struct AuthorRules: Sendable {
             case .same(let one, let two, in: world):
                 guard let one = note(one), let two = note(two), one != two else { continue }
                 different.remove(Pair(one, two))
+                answered.insert(Pair(one, two))
                 same.append(Pair(one, two))
             case .different(let one, let two, in: world):
                 guard let one = note(one), let two = note(two), one != two else { continue }
                 same.removeAll { $0 == Pair(one, two) }
+                answered.remove(Pair(one, two))
                 different.insert(Pair(one, two))
             case .onlyOne(let name, in: world):
                 if let key = note(name) { onlyOne.insert(key) }
@@ -103,6 +107,11 @@ struct AuthorRules: Sendable {
         if different.contains(Pair(one, two)) { return false }
         guard let first = owners[one], let second = owners[two] else { return true }
         return !Set(first).isDisjoint(with: second)
+    }
+
+    /// Whether an answer covers every mention of a name that does not look like something else.
+    func settles(_ name: String) -> Bool {
+        onlyOne.contains(name) || answered.contains { $0.first == name || $0.second == name }
     }
 
     func saysSame(_ one: String, _ two: String) -> Bool { same.contains(Pair(one, two)) }

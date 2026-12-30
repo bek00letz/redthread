@@ -114,7 +114,8 @@ public struct NameOpinion: Hashable, Sendable {
 public enum AuthorAnswer: Hashable, Sendable {
     case same(String, String, in: WorldID)
     case different(String, String, in: WorldID)
-    /// Everyone written this way in this world is one person, or one place.
+    /// Everyone written this way in this world is one person, or one place. Like `same`, it settles every mention
+    /// of the name at once, except those that look like something else, such as "the Marta" or "Rose petals".
     case onlyOne(String, in: WorldID)
     case notAName(String, in: WorldID)
     case kind(String, EntityKind, in: WorldID)

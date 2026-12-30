@@ -3,13 +3,6 @@ import ProjectModel
 
 /// Finds which place is inside which, only where words say so.
 struct Containing {
-    struct Edge {
-        var inner: ItemID
-        var outer: ItemID
-        var judgement: Judgement
-        var evidence: [Passage]
-    }
-
     let blocks: [ReadBlock]
     let places: [Int: [(hit: Hit, id: ItemID)]]
     let forms: Forms
@@ -17,30 +10,31 @@ struct Containing {
 
     func find(
         claims: [Claim], rules: AuthorRules, place: (String) -> ItemID?
-    ) -> (containments: [Containment], open: [Edge]) {
-        var edges: [Edge] = []
-        func add(_ edge: Edge) {
+    ) -> (containments: [Containment], open: [Containment]) {
+        var edges: [Containment] = []
+        func add(_ edge: Containment) {
             guard edge.inner != edge.outer else { return }
             if let index = edges.firstIndex(where: { $0.inner == edge.inner && $0.outer == edge.outer }) {
-                if edge.judgement.certainty > edges[index].judgement.certainty { edges[index] = edge }
+                let old = edges[index].judgement
+                if (edge.judgement.certainty, edge.judgement.reasons.count) > (old.certainty, old.reasons.count) { edges[index] = edge }
             } else {
                 edges.append(edge)
             }
         }
         for item in rules.items {
-            if let outer = item.within { add(Edge(inner: item.id, outer: outer, judgement: Judgement(.certain, [.author]), evidence: [])) }
+            if let outer = item.within { add(Containment(inner: item.id, outer: outer, judgement: .author, evidence: [])) }
         }
         let answers = rules.inside.sorted { $0.key.joined(separator: "\n") < $1.key.joined(separator: "\n") }
         for (pair, isInside) in answers where isInside {
             guard let inner = place(pair[0]), let outer = place(pair[1]) else { continue }
-            add(Edge(inner: inner, outer: outer, judgement: Judgement(.certain, [.author]), evidence: []))
+            add(Containment(inner: inner, outer: outer, judgement: .author, evidence: []))
         }
         for index in places.keys.sorted() {
             let hits = places[index]!.sorted { $0.hit.first < $1.hit.first }
             for (inner, outer) in zip(hits, hits.dropFirst()) {
-                guard let certainty = said(inner.hit, outer.hit) else { continue }
-                add(Edge(
-                    inner: inner.id, outer: outer.id, judgement: Judgement(certainty, [.textSaysInside]),
+                guard let reasons = said(inner.hit, outer.hit) else { continue }
+                add(Containment(
+                    inner: inner.id, outer: outer.id, judgement: Judgement(.likely, reasons),
                     evidence: [passage(from: inner.hit, to: outer.hit)]
                 ))
             }
@@ -55,7 +49,7 @@ struct Containing {
                 if containsName { reasons.append(.nameContainsPlace) }
                 // A claim whose words are not in the text is dropped, unless the name itself gives a reason to ask.
                 guard evidence != nil || containsName else { continue }
-                add(Edge(inner: inner, outer: outer, judgement: Judgement(.question, reasons), evidence: evidence.map { [$0] } ?? []))
+                add(Containment(inner: inner, outer: outer, judgement: Judgement(.question, reasons), evidence: evidence.map { [$0] } ?? []))
             }
         }
         for (pair, isInside) in answers where !isInside {
@@ -66,9 +60,9 @@ struct Containing {
     }
 
     /// A place has one direct surrounding place. Where the text gives two, one must be inside the other, or it is a question.
-    private func settle(_ edges: [Edge]) -> (containments: [Containment], open: [Edge]) {
-        var kept: [Edge] = [], open = edges.filter { $0.judgement.certainty == .question }
-        func reaches(_ from: ItemID, _ to: ItemID, _ edges: [Edge]) -> Bool {
+    private func settle(_ edges: [Containment]) -> (containments: [Containment], open: [Containment]) {
+        var kept: [Containment] = [], open = edges.filter { $0.judgement.certainty == .question }
+        func reaches(_ from: ItemID, _ to: ItemID, _ edges: [Containment]) -> Bool {
             var seen: Set<ItemID> = [], waiting = [from]
             while let next = waiting.popLast() {
                 if next == to { return true }
@@ -76,18 +70,14 @@ struct Containing {
             }
             return false
         }
+        // What the author said was added first and comes first.
         let believed = edges.filter { $0.judgement.certainty > .question }
-        // Surest first. `sorted` keeps no promise about equals, so reading order breaks ties.
-        let ranked = believed.enumerated().sorted {
-            ($1.element.judgement.certainty.rawValue, $0.offset) < ($0.element.judgement.certainty.rawValue, $1.offset)
-        }.map(\.element)
-        for edge in ranked {
-            let isAuthors = edge.judgement.reasons == [.author]
-            let clashes = ranked.contains { other in
+        for edge in believed {
+            let clashes = believed.contains { other in
                 other.inner == edge.inner && other.outer != edge.outer && !reaches(other.outer, edge.outer, believed)
                     && !reaches(edge.outer, other.outer, believed)
             }
-            if !isAuthors, clashes || reaches(edge.outer, edge.inner, believed) || reaches(edge.outer, edge.inner, kept) {
+            if edge.judgement != .author, clashes || reaches(edge.outer, edge.inner, believed) || reaches(edge.outer, edge.inner, kept) {
                 var edge = edge
                 edge.judgement = edge.judgement.lowered(to: .question, because: .conflictsWithAnotherPlace)
                 open.append(edge)
@@ -95,11 +85,12 @@ struct Containing {
                 kept.append(edge)
             }
         }
-        return (kept.map { Containment(inner: $0.inner, outer: $0.outer, judgement: $0.judgement, evidence: $0.evidence) }, open)
+        return (kept, open)
     }
 
-    /// Whether the words between two places say that the first is in the second.
-    private func said(_ inner: Hit, _ outer: Hit) -> Certainty? {
+    /// Why the words between two places seem to say that the first is in the second. Nil when they do not. It may
+    /// still be a dream, a lie or a mistake of someone's, so it is never more than likely.
+    private func said(_ inner: Hit, _ outer: Hit) -> [Reason]? {
         let block = blocks[inner.block]
         guard block.isEnglish, !block.words[inner.last].hasEnding, !block.words[outer.last].hasEnding else { return nil }
         let between = Array(block.words[(inner.last + 1)..<outer.first])
@@ -109,25 +100,18 @@ struct Containing {
         if middle.last == "the" { middle.removeLast() }
         guard let last = middle.popLast(), LanguageRules.insideWords.contains(last),
               !isPartOfMore(inner), !isPartOfMore(outer) else { return nil }
-        if middle.isEmpty { return .likely }
+        if middle.isEmpty { return [.textSaysInside] }
         guard gaps[0] == " ", middle.count == 1, LanguageRules.placingVerbs.contains(middle[0]) else { return nil }
-        // Certain only as a whole plain sentence of the narrator's: "Larkhouse stood in Upper Sallow."
         let opens = block.words[inner.first].startsSentence(after: inner.first > 0 ? block.words[inner.first - 1] : nil)
         let end = block.words[outer.last].end
         let rest = block.text.words(at: end..<block.text.utf16.count)
-        return opens && rest.hasPrefix(".") && !isInSpeech(block, before: block.words[inner.first].range.lowerBound) ? .certain : .likely
+        return opens && rest.hasPrefix(".") ? [.textSaysInside, .wholeSentence] : [.textSaysInside]
     }
 
     private func isPartOfMore(_ hit: Hit) -> Bool {
         forms.all.contains { form in
             form.hits.contains(hit) && forms.doubt(about: hit, of: form, dates: dates(hit))?.1 == .partOfALongerName
         }
-    }
-
-    private func isInSpeech(_ block: ReadBlock, before position: Int) -> Bool {
-        let text = block.text.words(at: 0..<position)
-        func count(_ character: Character) -> Int { text.count { $0 == character } }
-        return count("“") > count("”") || count("«") > count("»") || count("\"") % 2 == 1 || count("‘") > 0
     }
 
     private func passage(from first: Hit, to last: Hit) -> Passage {

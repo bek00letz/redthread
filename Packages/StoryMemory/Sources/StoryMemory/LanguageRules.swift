@@ -2,8 +2,9 @@ import Foundation
 
 /// Ordinary facts about language, and nothing about any one story.
 ///
-/// The word lists are English. In other languages the memory still finds names, but fewer links reach
-/// `certain`, because it cannot tell a first name from a surname or a title there.
+/// The word lists are English. In other languages the memory still finds names, but with weaker
+/// reasons, and an answer about a name does not settle its mentions, because it cannot tell there which of them
+/// look like something else.
 enum LanguageRules {
     /// "Ilse's", and "Ilse'll", "Ilse'd" and the like in speech.
     static let endings: Set<String> = ["s", "ll", "d", "ve", "re", "m"]
@@ -27,6 +28,9 @@ enum LanguageRules {
 
     static let suffixes: Set<String> = ["jr", "sr", "junior", "senior", "ii", "iii", "iv"]
     static let possessives: Set<String> = ["my", "your", "his", "her", "its", "our", "their"]
+
+    /// "The Marta" and "a Paul" are rarely the person called that.
+    static let articles: Set<String> = ["the", "a", "an"]
 
     /// Signs that a name belongs to more than one person.
     static let markersBefore: Set<String> = ["another", "other", "different", "second", "younger", "elder", "older"]

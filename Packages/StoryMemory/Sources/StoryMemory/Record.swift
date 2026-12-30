@@ -4,23 +4,26 @@ public enum EntityKind: String, Codable, Hashable, Sendable, CaseIterable {
     case person, place
 }
 
-/// How sure the memory is. Only `certain` may ever be treated as settled.
+/// How sure the memory is. Only `certain` may ever be treated as settled, and only the author makes anything certain.
 public enum Certainty: Int, Codable, Hashable, Sendable, Comparable, CaseIterable {
     /// Not joined, not assumed. The author decides.
     case question
     /// The best reading of the text, shown as found and never as fact.
     case likely
-    /// The author said so, or the text leaves no other ordinary reading.
+    /// The author said so.
     case certain
 
     public static func < (left: Certainty, right: Certainty) -> Bool { left.rawValue < right.rawValue }
 }
 
-/// Why something was joined, or why it is in doubt. The app puts these into words.
+/// Why something was joined, or why it is in doubt. The app puts these into words, and can sort by them:
+/// `usedInSameChapter` and `wholeSentence` are the strongest signs the text gives.
 public enum Reason: String, Codable, Hashable, Sendable {
     // For
     case author
+    /// The name this person or place goes by here. Says nothing about how sure it is.
     case mainName
+    /// Only the spelling links this to the chapter where the name first appears.
     case sameSpelling
     case firstName
     case surname
@@ -32,6 +35,8 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case modelSuggests
     case secondOpinionAgrees
     case textSaysInside
+    /// The words are a sentence of their own: "Larkhouse stood in Upper Sallow."
+    case wholeSentence
     case nameContainsPlace
     // Against
     case modelDisagrees
@@ -39,6 +44,8 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case severalShareThisName
     case mayBeAnOrdinaryWord
     case mayBeADate
+    /// "The Marta" may be a boat, "a Paul" somebody else, and "Rose petals" are no Rose.
+    case mayBeSomethingElse
     case partOfALongerName
     case inCapitals
     case onlyStartsSentences
@@ -47,19 +54,43 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case conflictsWithAnotherPlace
 }
 
+/// A certainty and its reasons.
+///
+/// Whether two uses of a name mean one person depends on what the text means, which no rule and no model can
+/// settle. So the only certain judgement there is, is `author`. Everything found is built from `Found`, which
+/// has no such case, and nothing can raise a judgement once it is made.
 public struct Judgement: Hashable, Sendable {
-    public var certainty: Certainty
-    public var reasons: [Reason]
+    /// All that the text, a model or a second opinion can ever amount to.
+    public enum Found: Hashable, Sendable {
+        case question, likely
+    }
 
-    public init(_ certainty: Certainty, _ reasons: [Reason]) {
+    public private(set) var certainty: Certainty
+    public private(set) var reasons: [Reason]
+
+    /// The author said so. Use it only for an answer, or for what the author's own item says.
+    public static let author = Judgement(certainty: .certain, reasons: [.author])
+
+    public init(_ found: Found, _ reasons: [Reason]) {
+        self.init(certainty: found.certainty, reasons: reasons)
+    }
+
+    private init(certainty: Certainty, reasons: [Reason]) {
         self.certainty = certainty
         self.reasons = reasons
     }
 
-    /// Never raises the certainty.
-    func lowered(to limit: Certainty, because reason: Reason) -> Judgement {
-        Judgement(min(certainty, limit), reasons.contains(reason) ? reasons : reasons + [reason])
+    func lowered(to limit: Found, because reason: Reason) -> Judgement {
+        Judgement(certainty: min(certainty, limit.certainty), reasons: reasons).adding(reason)
     }
+
+    func adding(_ reason: Reason) -> Judgement {
+        Judgement(certainty: certainty, reasons: reasons.contains(reason) ? reasons : reasons + [reason])
+    }
+}
+
+extension Judgement.Found {
+    fileprivate var certainty: Certainty { self == .likely ? .likely : .question }
 }
 
 /// One place in the text where a person or place is named.

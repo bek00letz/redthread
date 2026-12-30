@@ -58,8 +58,7 @@ struct Resolver {
             if group.kind == .place {
                 for (_, hit) in group.hits { places[hit.block, default: []].append((hit, id)) }
             }
-            let key = rules.kinds[forms.all[main.form].key]
-            if entity.kindJudgement.certainty == .question, key == nil {
+            if entity.kindJudgement.certainty == .question {
                 questions.append(question(.kind(id), world, entity.kindJudgement.reasons, [entity]))
             }
             if group.links.contains(where: { grouping.marked.contains($0.form) }) {
@@ -69,8 +68,8 @@ struct Resolver {
         for item in rules.items where taken.insert(item.id).inserted {
             // Known to the author, with no mention that is surely theirs.
             record.entities.append(StoryEntity(
-                id: item.id, world: world, kind: item.kind, kindJudgement: Judgement(.certain, [.author]), isNamed: true,
-                names: item.names.map { FoundName($0, Judgement(.certain, [.author])) }, mentions: []
+                id: item.id, world: world, kind: item.kind, kindJudgement: .author, isNamed: true,
+                names: item.names.map { FoundName($0, .author) }, mentions: []
             ))
         }
         for ask in grouping.asks {
@@ -118,6 +117,7 @@ struct Resolver {
             forms.remove { junk.contains($0.key) }
             forms.search()
         }
+        forms.markNamesBeforeNouns()
         setAside += forms.setAside
         return forms
     }
@@ -128,7 +128,7 @@ struct Resolver {
 
     private func judgedKind(of form: Form, in forms: Forms, _ rules: AuthorRules) -> (EntityKind, Judgement) {
         let kind = Self.kind(of: form, rules)
-        if rules.kinds[form.key] != nil { return (kind, Judgement(.certain, [.author])) }
+        if rules.kinds[form.key] != nil { return (kind, .author) }
         let people = form.votes[.person, default: 0], places = form.votes[.place, default: 0]
         // One slip among many readings is not worth a question.
         if min(people, places) * 3 > max(people, places) { return (kind, Judgement(.question, [.readAsPersonAndPlace])) }
@@ -140,15 +140,16 @@ struct Resolver {
         _ id: ItemID, _ group: Group, kind: Judgement, _ grouping: Grouping, _ world: WorldID
     ) -> StoryEntity {
         let forms = grouping.forms, rules = grouping.rules
-        // The chapter where someone first appears. Across chapters the same spelling is only probably the same person.
+        // The chapter where someone first appears. Further on, only the spelling says it is the same person.
         let home = group.hits.map { blocks[$0.hit.block].chapter }.min()
+        let settled = Set(group.links.map(\.form).filter { form in grouping.isSettled(form, in: group) })
         let mentions = group.hits.sorted { ($0.hit.block, $0.hit.first) < ($1.hit.block, $1.hit.first) }.map { form, hit in
             let known = forms.all[form]
             var judgement = group.links.first { $0.form == form }?.judgement ?? Judgement(.likely, [])
-            if judgement.reasons == [.mainName] { judgement.reasons = [.sameSpelling] }
-            if rules.onlyOne.contains(known.key) {
-                judgement = Judgement(.certain, [.author])
-            } else if blocks[hit.block].chapter != home {
+            if settled.contains(form), blocks[hit.block].isEnglish {
+                judgement = .author
+            } else if judgement == .author || blocks[hit.block].chapter != home {
+                // That a name is someone's does not say that every use of it is.
                 judgement = judgement.lowered(to: .likely, because: .sameSpelling)
             }
             if group.isUndecided || rules.isShared(known.key) {
@@ -167,8 +168,9 @@ struct Resolver {
         let names = group.links.map { link in
             // As it is first written in the text, so "Dr. Lee" keeps its full stop.
             let form = forms.all[link.form]
+            let isItems = rules.items.contains { $0.id == id && $0.names.contains(form.key) }
             let written = form.form == .name ? form.hits.first { !$0.isShouted }.map { forms.passage($0).quote.string } : nil
-            return FoundName(written ?? form.key, link.judgement)
+            return FoundName(written ?? form.key, isItems ? .author : link.judgement)
         }
         return StoryEntity(
             id: id, world: world, kind: group.kind, kindJudgement: kind, isNamed: group.isNamed, names: names, mentions: mentions
@@ -346,14 +348,14 @@ struct Resolver {
             // Someone else has this name too, so the other mentions of it are less sure than they seemed.
             for other in record.entities[index].mentions.indices {
                 let mention = record.entities[index].mentions[other]
-                guard mention.passage.quote == passage.quote, mention.judgement.reasons != [.author] else { continue }
+                guard mention.passage.quote == passage.quote, mention.judgement != .author else { continue }
                 record.entities[index].mentions[other].judgement = mention.judgement.lowered(
                     to: mention.section == block.section ? .question : .likely, because: .severalShareThisName
                 )
             }
         }
-        let mention = Mention(section: block.section, passage: passage, judgement: Judgement(.certain, [.author]))
-        let name = FoundName(passage.quote.string, Judgement(.certain, [.author]))
+        let mention = Mention(section: block.section, passage: passage, judgement: .author)
+        let name = FoundName(passage.quote.string, .author)
         if let index = record.entities.firstIndex(where: { $0.id == id }) {
             record.entities[index].mentions.append(mention)
             record.entities[index].mentions.sort {
@@ -362,7 +364,7 @@ struct Resolver {
             if !record.entities[index].names.contains(where: { $0.text == name.text }) { record.entities[index].names.append(name) }
         } else {
             record.entities.append(StoryEntity(
-                id: id, world: block.world, kind: kind, kindJudgement: Judgement(.certain, [.author]), isNamed: true,
+                id: id, world: block.world, kind: kind, kindJudgement: .author, isNamed: true,
                 names: [name], mentions: [mention]
             ))
         }
