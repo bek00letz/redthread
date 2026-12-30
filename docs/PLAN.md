@@ -30,6 +30,25 @@ Each stage ends with checks passing on GitHub and a review. Nothing moves on whi
 - **break-it:** at the end of each stage.
 - **framework-review:** after stages 1 and 2, before the next builds on them.
 
+## Order of work
+
+Two builders at a time, three when one needs no screen. Rounds overlap the stages, but a stage still ends only when its own checks and reviews pass.
+
+| Round | Builder 1 | Builder 2 | No screen |
+|---|---|---|---|
+| 1 | Writing tools, labels, word counts | Library, versions, recovery | The memory: who and where. File format additions once the first window is merged. |
+| 2 | People and place cards, questions | Rename everywhere, Loose ends | Dates |
+| 3 | The board surface and pinboard | Pages, EPUB and print | Changed facts |
+| 4 | People and Plot boards | Help with wording, online and local models | The door for outside assistants |
+| 5 | Map board | Script formatting | Series |
+| 6 | Story shapes | What real writing turns up | |
+
+- **One board surface.** Pan, zoom, drag and thread are built once, for the pinboard and all three boards.
+- **One owner of the file format at a time.** Additions are gathered into one change instead of arriving from every lane.
+- **Small pieces.** One builder per piece, with a short brief that names the files to read. The builder of a piece also fixes it.
+- **No waiting on test machines.** A builder pushes one combined change and hands in. The coordinator checks the result.
+- **The author sees every new screen** before the next one builds on it.
+
 ## Decided
 
 - A place to write comes first, the story memory second. The memory can read what was written before it existed.
