@@ -1,0 +1,262 @@
+import Foundation
+
+// MARK: - Worlds
+
+extension Project {
+    /// The story world a section belongs to: its own, or that of the part it is in, or the project's first.
+    public func world(of id: SectionID) -> WorldID {
+        var current: SectionID? = id
+        while let section = current {
+            if let world = sections[section]?.header.world { return world }
+            current = outline.parent(of: section)
+        }
+        return worlds[0].id
+    }
+
+    @discardableResult
+    public mutating func addWorld(name: ExactString, ids: inout IdentityMaker) -> WorldID {
+        let world = World(id: ids.make(), name: name)
+        worlds.append(world)
+        return world.id
+    }
+}
+
+// MARK: - People, places and other items
+
+extension Project {
+    @discardableResult
+    public mutating func addItem(
+        _ name: ExactString, foundAs finding: Finding? = nil, in world: WorldID? = nil, ids: inout IdentityMaker
+    ) -> ItemID {
+        let known = world.flatMap { world in worlds.first { $0.id == world }?.id }
+        let item = StoryItem(id: ids.make(), world: known ?? worlds[0].id, name: name, foundAs: finding)
+        items.append(item)
+        return item.id
+    }
+
+    /// The item a link leads to, even if it was since said to be the same as another.
+    public func item(_ id: ItemID) -> StoryItem? {
+        items.first { $0.id == id } ?? items.first { $0.allIDs.contains(id) }
+    }
+
+    /// Changes an item's names, note or what the reading found it to be.
+    public mutating func updateItem(_ id: ItemID, _ change: (inout StoryItem) -> Void) throws {
+        guard let current = item(id), let index = items.firstIndex(where: { $0.id == current.id }) else {
+            throw EditError.noSuchItem
+        }
+        change(&items[index])
+        items[index].id = current.id
+    }
+
+    public mutating func setContainer(_ id: ItemID, within container: ItemID?) throws {
+        guard let current = item(id), let index = items.firstIndex(where: { $0.id == current.id }) else {
+            throw EditError.noSuchItem
+        }
+        if let container {
+            guard let place = item(container) else { throw EditError.noSuchItem }
+            guard place.world == current.world else { throw EditError.differentWorlds }
+        }
+        items[index].within = container
+        if hasContainerLoop(current.id) {
+            items[index].within = current.within
+            throw EditError.wouldContainItself
+        }
+    }
+
+    package func hasContainerLoop(_ id: ItemID) -> Bool {
+        var visited: Set<ItemID> = []
+        var current = item(id)
+        while let item = current {
+            guard visited.insert(item.id).inserted else { return true }
+            current = item.within.flatMap { self.item($0) }
+        }
+        return false
+    }
+
+    /// The author said two items are the same. The second becomes part of the first, with all it held.
+    public mutating func joinItems(_ kept: ItemID, _ other: ItemID) throws {
+        guard let first = item(kept), let second = item(other), first.id != second.id else {
+            throw EditError.noSuchItem
+        }
+        guard first.world == second.world else { throw EditError.differentWorlds }
+        items.removeAll { $0.id == second.id }
+        guard let index = items.firstIndex(where: { $0.id == first.id }) else { throw EditError.noSuchItem }
+        items[index].absorbed.append(second)
+        if hasContainerLoop(first.id) { items[index].within = nil }
+        if items[index].within == nil, let outer = second.within {
+            items[index].within = outer
+            if hasContainerLoop(first.id) { items[index].within = nil }
+        }
+    }
+
+    @discardableResult
+    public mutating func addDecision(
+        _ kind: Decision.Kind, about subjects: [Subject] = [], passages: [Passage] = [],
+        answer: ExactString = "", ids: inout IdentityMaker
+    ) -> DecisionID {
+        let decision = Decision(id: ids.make(), kind: kind, subjects: subjects, passages: passages, answer: answer)
+        decisions.append(decision)
+        return decision.id
+    }
+
+    /// A passage for the words now at a range inside one paragraph.
+    public func passage(in block: BlockID, _ range: Range<Int>) -> Passage? {
+        for section in sections.values {
+            guard let found = section.block(block) else { continue }
+            let low = found.aligned(min(range.lowerBound, found.length))
+            let high = max(low, found.aligned(min(range.upperBound, found.length)))
+            return Passage(block: block, range: low..<high, quote: found.words(low..<high))
+        }
+        return nil
+    }
+
+    /// Whether the words a decision was about are still there, unchanged.
+    public func stillReads(_ passage: Passage) -> Bool {
+        self.passage(in: passage.block, passage.range)?.quote == passage.quote
+    }
+}
+
+extension TextBlock {
+    package func words(_ range: Range<Int>) -> ExactString {
+        ExactString(TextBlock(header: header, inlines: slice(range)).plainText)
+    }
+}
+
+// MARK: - Kinds
+
+extension Project {
+    /// The kind with this identity, or the one that took its place when it was removed.
+    public func kind(_ id: KindID) -> CardKind? {
+        kinds.first { $0.id == id } ?? kinds.first { $0.replaces.contains(id) }
+    }
+
+    /// The kind of anything that can stand on the board.
+    ///
+    /// The author's choice comes first. Without one, `finding` (what the latest reading says) decides,
+    /// or what the reading last said if there is no newer one. Nil only when no rule covers the finding.
+    public func kind(of subject: Subject, finding: Finding? = nil) -> CardKind? {
+        let item = subject.form == .item ? item(ItemID(subject.uuid)) : nil
+        let identities = item.map { [$0.id.uuid] + $0.allIDs.map(\.uuid) } ?? [subject.uuid]
+        for uuid in identities {
+            if let assignment = kindAssignments.first(where: { $0.subject == Subject(form: subject.form, uuid: uuid) }),
+               let kind = kind(assignment.kind) {
+                return kind
+            }
+        }
+        guard let found = finding ?? item?.foundAs else { return nil }
+        return findingRules.first { $0.finding == found }.flatMap { kind($0.kind) }
+    }
+
+    @discardableResult
+    public mutating func addKind(
+        name: ExactString, icon: IconName, color: KindColor, ids: inout IdentityMaker
+    ) -> KindID {
+        let kind = CardKind(id: ids.make(), name: name, icon: icon, color: color)
+        kinds.append(kind)
+        return kind.id
+    }
+
+    /// Changes a kind's name, icon or colour, for every card of that kind at once.
+    public mutating func updateKind(_ id: KindID, _ change: (inout CardKind) -> Void) throws {
+        guard let current = kind(id), let index = kinds.firstIndex(where: { $0.id == current.id }) else {
+            throw EditError.noSuchKind
+        }
+        change(&kinds[index])
+        kinds[index].id = current.id
+    }
+
+    /// Removes a kind. Everything that used it becomes the replacement, and nothing else changes.
+    public mutating func removeKind(_ id: KindID, replacement: KindID) throws {
+        guard let removed = kinds.first(where: { $0.id == id }) else { throw EditError.noSuchKind }
+        guard let target = kind(replacement) else { throw EditError.noSuchKind }
+        guard target.id != id else { throw EditError.replacementNeeded }
+        for index in kindAssignments.indices where kind(kindAssignments[index].kind)?.id == id {
+            kindAssignments[index].kind = target.id
+        }
+        for index in findingRules.indices where kind(findingRules[index].kind)?.id == id {
+            findingRules[index].kind = target.id
+        }
+        kinds.removeAll { $0.id == id }
+        // Data this version does not understand may still name the old kind, so it keeps leading somewhere.
+        for index in kinds.indices where kinds[index].id == target.id {
+            kinds[index].replaces += [id] + removed.replaces
+        }
+    }
+
+    /// The author's own choice of kind for one card.
+    public mutating func assignKind(_ id: KindID, to subject: Subject) throws {
+        guard let kind = kind(id) else { throw EditError.noSuchKind }
+        let subject = canonical(subject)
+        if let index = kindAssignments.firstIndex(where: { $0.subject == subject }) {
+            kindAssignments[index].kind = kind.id
+        } else {
+            kindAssignments.append(KindAssignment(subject: subject, kind: kind.id))
+        }
+    }
+
+    /// Goes back to what the reading says.
+    public mutating func clearKind(of subject: Subject) {
+        let subjects: Set<Subject>
+        if subject.form == .item, let item = item(ItemID(subject.uuid)) {
+            subjects = Set(item.allIDs.map(Subject.item))
+        } else {
+            subjects = [subject]
+        }
+        kindAssignments.removeAll { subjects.contains($0.subject) }
+    }
+
+    /// Which finding gets which kind when the author has not chosen.
+    public mutating func setRule(for finding: Finding, kind id: KindID) throws {
+        guard let kind = kind(id) else { throw EditError.noSuchKind }
+        if let index = findingRules.firstIndex(where: { $0.finding == finding }) {
+            findingRules[index].kind = kind.id
+        } else {
+            findingRules.append(FindingRule(finding: finding, kind: kind.id))
+        }
+    }
+
+    private func canonical(_ subject: Subject) -> Subject {
+        guard subject.form == .item, let item = item(ItemID(subject.uuid)) else { return subject }
+        return .item(item.id)
+    }
+}
+
+// MARK: - Undo
+
+/// Undo keeps the project as it was, not instructions for getting back.
+/// Every identity, note and decision therefore returns exactly.
+public struct ProjectHistory: Sendable {
+    public struct Step: Sendable {
+        public let name: String
+        package let project: Project
+    }
+
+    public private(set) var past: [Step] = []
+    public private(set) var future: [Step] = []
+    public let limit: Int
+
+    public init(limit: Int = 500) {
+        self.limit = max(1, limit)
+    }
+
+    /// Call with the project as it was before a change. A change to many places is one step.
+    public mutating func record(_ name: String, before project: Project) {
+        past.append(Step(name: name, project: project))
+        if past.count > limit { past.removeFirst(past.count - limit) }
+        future.removeAll()
+    }
+
+    public mutating func undo(_ project: inout Project) -> Bool {
+        guard let step = past.popLast() else { return false }
+        future.append(Step(name: step.name, project: project))
+        project = step.project
+        return true
+    }
+
+    public mutating func redo(_ project: inout Project) -> Bool {
+        guard let step = future.popLast() else { return false }
+        past.append(Step(name: step.name, project: project))
+        project = step.project
+        return true
+    }
+}
