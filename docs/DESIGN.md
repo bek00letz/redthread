@@ -39,6 +39,8 @@ Decided by the author from mockups.
 - **Doubt is a question on the card,** with Yes, No and Later. It never interrupts writing.
 - **A contradiction shows both sentences.** The author says one is wrong, or both are right.
 - A place card adds look, sound, smell and what has not been described, and shows what it is inside of and what it holds.
+- A place can change during the story. The card shows it as it is at the point being worked on.
+- Later, with pictures: the author can put their own sketch, floor plan or photo on a place card.
 
 ## Three boards, not one
 
