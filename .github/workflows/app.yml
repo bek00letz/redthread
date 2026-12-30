@@ -31,11 +31,12 @@ env:
 
 jobs:
   packages:
-    name: Packages
+    name: Packages, speed and the finished app
     # The standard runner, free for public repositories. Never an -xlarge one: those cost money.
-    # Runners are scarce, so what takes only a minute shares one.
+    # Runners are scarce, so everything that needs no window shares one. Each step runs even if one before it
+    # failed, and any failure fails the job.
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,18 +44,10 @@ jobs:
       - name: Test the session
         run: swift test --package-path Packages/ProjectSession
       - name: Test the page
-        if: always()
+        if: ${{ !cancelled() }}
         run: swift test --package-path Packages/ProjectEditor
-
-  optimised:
-    name: Speed and the finished app
-    runs-on: xcode-27
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Measure an optimised build
+        if: ${{ !cancelled() }}
         env:
           SPEED_REPORT: ${{ runner.temp }}/speed.md
         run: |
@@ -68,12 +61,12 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit $status
       - name: Build what people get
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           xcodebuild build -project App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
       - name: Check what was built
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           app=$(ls -d "$RUNNER_TEMP"/build/Build/Products/Release/*.app)
           codesign --verify --strict --deep "$app"
