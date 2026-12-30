@@ -29,3 +29,13 @@ Decided by the author: cards are coloured by kind, and both kinds and colours ca
 - Every kind has an icon and a name, so nothing depends on colour alone.
 - Removing a kind asks which kind its cards should become. Cards are never deleted with it.
 - Kinds are saved in the project, so they travel with the file.
+
+## Character and place cards
+
+Decided by the author from mockups.
+
+- **Facts first.** Short labelled facts, each with its chapter. Clicking one goes to its sentence.
+- **In your head** is a part of the same card, for what the author knows and has not written. Each note says whether it is on the page yet.
+- **Doubt is a question on the card,** with Yes, No and Later. It never interrupts writing.
+- **A contradiction shows both sentences.** The author says one is wrong, or both are right.
+- A place card adds look, sound, smell and what has not been described, and shows what it is inside of and what it holds.
