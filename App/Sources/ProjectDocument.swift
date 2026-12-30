@@ -12,7 +12,8 @@ final class ProjectDocument: NSDocument {
     /// Why this window opened, if that needs explaining.
     private(set) var note: Message.Note?
 
-    /// Read away from the main thread and picked up on it.
+    /// What `read` found, until the window or a reload takes it. Read on the main thread, because AppKit makes a
+    /// document wherever it reads it. Even a long book takes less time than two frames.
     private nonisolated let arrived = Mutex<OpenedProject?>(nil)
     /// The copy being saved, and what came of it.
     private nonisolated let leaving = Mutex<(copy: ProjectPackage, keeper: FileKeeper)?>(nil)
@@ -30,7 +31,6 @@ final class ProjectDocument: NSDocument {
     override nonisolated class var autosavesInPlace: Bool { true }
     // The project keeps its own versions. The system's would copy the whole folder again at every save.
     override nonisolated class var preservesVersions: Bool { false }
-    override nonisolated class func canConcurrentlyReadDocuments(ofType typeName: String) -> Bool { true }
     override nonisolated func canAsynchronouslyWrite(
         to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType
     ) -> Bool { true }
