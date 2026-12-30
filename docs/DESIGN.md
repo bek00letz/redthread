@@ -17,6 +17,15 @@ Chosen by the author from mockups.
 - **Red thread belongs to the Board.** Destructive actions use the system red, always with a word or icon, never colour alone.
 - The accent is the app's own, but someone who picks another accent colour in System Settings gets theirs.
 
-## Proposed, not decided
+## Board cards
 
-- Board cards tinted by kind: people lavender, places pistachio, open questions butter. Each kind also has an icon.
+Decided by the author: cards are coloured by kind, and both kinds and colours can be assigned.
+
+- **Starting kinds:** person (lavender), place (pistachio), open question (butter). Everything the app finds gets a kind by itself.
+- **The author can** rename a kind, change its colour or icon, add their own (a clue, an object, a theme), and give any card a different kind.
+- **Colour belongs to the kind, not the card.** Changing a kind's colour changes every card of that kind, everywhere it appears.
+- **An author's choice wins** over what the app inferred, and survives later readings.
+- **Colours come from a set of pastels** that stay readable in light and dark, with a custom colour as well. A custom colour is adjusted for each mode so the text on it always reads clearly.
+- Every kind has an icon and a name, so nothing depends on colour alone.
+- Removing a kind asks which kind its cards should become. Cards are never deleted with it.
+- Kinds are saved in the project, so they travel with the file.
