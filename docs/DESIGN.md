@@ -24,6 +24,15 @@ Decided by the author from pictures of the first window.
 - **The book-style serif lettering stays.**
 - **Paragraphs have a small gap between them while writing,** not a first-line indent. The printed page is a separate choice, made with the Pages view.
 
+## Styles, moving and deleting
+
+Decided by the author from pictures of the working app.
+
+- **A quote has quotation marks,** besides being set in and slightly smaller. The app puts them there, in the style of the text's language. The author doesn't type them, and typing them anyway never doubles them. They are part of how a quote looks everywhere: on the page, printed and exported.
+- **A letter** has a line down its side.
+- **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. The keyboard shortcuts for moving still work in the sidebar, and VoiceOver offers the same moves, because not everyone can drag.
+- **Deleting doesn't ask first.** Undo brings everything back.
+
 ## Labels and word count
 
 Decided by the author from drawings.
