@@ -1,0 +1,288 @@
+{
+  "about": "Invented for testing. Quotes are exact and appear once in their chapter.",
+  "mistakes": [
+    {
+      "id": "eyes",
+      "kind": "appearance",
+      "what": "Ilse's eyes are green, then brown.",
+      "evidence": [
+        {
+          "chapter": 2,
+          "quote": "green eyes"
+        },
+        {
+          "chapter": 9,
+          "quote": "brown eyes"
+        }
+      ]
+    },
+    {
+      "id": "age",
+      "kind": "date",
+      "what": "Ilse is 34 in October 1987, but her licence says she was born in 1961, which makes her 26.",
+      "evidence": [
+        {
+          "chapter": 1,
+          "quote": "thirty-four years old"
+        },
+        {
+          "chapter": 4,
+          "quote": "12 May 1961"
+        }
+      ]
+    },
+    {
+      "id": "weekday",
+      "kind": "date",
+      "what": "3 October 1987 is a Saturday, so 10 October cannot be a Tuesday.",
+      "evidence": [
+        {
+          "chapter": 1,
+          "quote": "third of October 1987, a Saturday"
+        },
+        {
+          "chapter": 5,
+          "quote": "Tuesday, the tenth of October"
+        }
+      ]
+    },
+    {
+      "id": "leg",
+      "kind": "appearance",
+      "what": "The bad leg is the left one, then the right one.",
+      "evidence": [
+        {
+          "chapter": 3,
+          "quote": "Her left leg"
+        },
+        {
+          "chapter": 6,
+          "quote": "her right leg"
+        }
+      ]
+    },
+    {
+      "id": "key",
+      "kind": "object",
+      "what": "The key is thrown into the sea, then falls out of Lena's pocket with no explanation.",
+      "evidence": [
+        {
+          "chapter": 4,
+          "quote": "threw the key as far as she could"
+        },
+        {
+          "chapter": 7,
+          "quote": "the brass key from under the plank"
+        }
+      ]
+    },
+    {
+      "id": "halm",
+      "kind": "place",
+      "what": "Halm is ten kilometres east of Veldt, which is forty kilometres north of Tarn, so it cannot be five kilometres south of Tarn.",
+      "evidence": [
+        {
+          "chapter": 2,
+          "quote": "forty kilometres north of Tarn"
+        },
+        {
+          "chapter": 6,
+          "quote": "ten kilometres east of Veldt"
+        },
+        {
+          "chapter": 8,
+          "quote": "five kilometres south of Tarn"
+        }
+      ]
+    },
+    {
+      "id": "anton",
+      "kind": "death",
+      "what": "Anton died in 1976 and orders a coffee in 1987.",
+      "evidence": [
+        {
+          "chapter": 1,
+          "quote": "They had buried him beside the chapel"
+        },
+        {
+          "chapter": 8,
+          "quote": "Anton ordered a coffee"
+        }
+      ]
+    }
+  ],
+  "not_mistakes": [
+    {
+      "id": "flashback",
+      "why": "Anton is alive in a memory of 1976.",
+      "evidence": [
+        {
+          "chapter": 5,
+          "quote": "Her father was laughing"
+        }
+      ]
+    },
+    {
+      "id": "hair",
+      "why": "Her hair is black, then red, and the text says she changed it.",
+      "evidence": [
+        {
+          "chapter": 1,
+          "quote": "Her black hair"
+        },
+        {
+          "chapter": 7,
+          "quote": "came out with red hair"
+        }
+      ]
+    },
+    {
+      "id": "lie",
+      "why": "Lena was in the boathouse. She is lying, and the text says so.",
+      "evidence": [
+        {
+          "chapter": 3,
+          "quote": "Lena was waiting in the boathouse"
+        },
+        {
+          "chapter": 7,
+          "quote": "I've never set foot in that boathouse"
+        }
+      ]
+    },
+    {
+      "id": "figure-of-speech",
+      "why": "Odo is compared to a dead man. He is alive.",
+      "evidence": [
+        {
+          "chapter": 8,
+          "quote": "He looked like a dead man"
+        }
+      ]
+    }
+  ],
+  "same_person": [
+    {
+      "person": "Ilse Brandt",
+      "also": [
+        "Ilse",
+        "Илзе",
+        "the captain"
+      ]
+    },
+    {
+      "person": "Marta Brandt",
+      "also": [
+        "Mother"
+      ]
+    },
+    {
+      "person": "Odo Farrow",
+      "also": [
+        "Odo"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "parent": "Marta Brandt",
+      "child": "Ilse Brandt"
+    },
+    {
+      "parent": "Marta Brandt",
+      "child": "Lena"
+    },
+    {
+      "parent": "Anton Brandt",
+      "child": "Ilse Brandt"
+    },
+    {
+      "parent": "Anton Brandt",
+      "child": "Lena"
+    }
+  ],
+  "places": [
+    {
+      "place": "Tarn Pier",
+      "inside": "Tarn"
+    },
+    {
+      "place": "Chapel Street",
+      "inside": "Tarn"
+    },
+    {
+      "place": "Veldt",
+      "inside": null
+    },
+    {
+      "place": "Halm",
+      "inside": null
+    }
+  ],
+  "left_open": [
+    {
+      "id": "who",
+      "question": "Who cut the rope?",
+      "evidence": [
+        {
+          "chapter": 1,
+          "quote": "somebody cut the ferry's rope"
+        }
+      ]
+    },
+    {
+      "id": "key-opens",
+      "question": "What does the key open?",
+      "evidence": [
+        {
+          "chapter": 4,
+          "quote": "it fitted nothing Ilse owned"
+        }
+      ]
+    },
+    {
+      "id": "rower",
+      "question": "Who was rowing without a light?",
+      "evidence": [
+        {
+          "chapter": 5,
+          "quote": "someone was rowing without a light"
+        }
+      ]
+    }
+  ],
+  "plot_lines": [
+    {
+      "line": "The cut rope",
+      "chapters": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "line": "Odo's debt",
+      "chapters": [
+        3,
+        4,
+        8
+      ],
+      "quiet": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "line": "Lena and Odo",
+      "chapters": [
+        3,
+        9
+      ]
+    }
+  ]
+}
