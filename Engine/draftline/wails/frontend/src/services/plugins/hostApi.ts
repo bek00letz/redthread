@@ -1,0 +1,229 @@
+// The `host` API object handed to a plugin bundle's activate(host). This is
+// API v1 — internal preview: it may change freely until the marketplace
+// freezes it. Every namespace is permission-gated by the plugin's manifest;
+// a call without the required permission throws synchronously.
+//
+// Reference documentation lives at docs/plugins/HOST-API.md and MUST be
+// updated in the same change as any edit here (standing project rule: an API
+// method without reference docs is not merged).
+
+import type { Editor } from '@tiptap/react'
+import { PluginInvoke } from '../../../wailsjs/go/main/App'
+import { EventsOn } from '../../../wailsjs/runtime/runtime'
+import {
+  clearSpotlight,
+  setSpotlightHandlers,
+  updateSpotlight,
+  type SpotlightRange,
+} from '../../extensions/RangeSpotlight'
+import { useAppStore } from '../../store/appStore'
+import { useBookStore } from '../../store/bookStore'
+import { useEditorStore } from '../../store/editorStore'
+import { usePluginStore, type MountedContribution, type PluginInfo } from '../../store/pluginStore'
+import type { BookData } from '../../types/draftline'
+
+export const HOST_API_VERSION = 1
+
+export interface SpotlightHost {
+  setRanges: (ranges: SpotlightRange[]) => void
+  setActive: (index: number) => void
+  clear: () => void
+  onRangeClick: (cb: (index: number) => void) => void
+  onDocEdited: (cb: () => void) => void
+}
+
+export interface DraftlineHost {
+  apiVersion: number
+  plugin: { id: string; version: string }
+  ui: {
+    mountDockBar: (id: string, c: { mount: (el: HTMLElement) => void; unmount?: () => void }) => void
+    mountSettingsSection: (id: string, c: { mount: (el: HTMLElement) => void; unmount?: () => void }) => void
+  }
+  editor: {
+    getSelectionText: () => string
+    spotlight: SpotlightHost
+  }
+  book: {
+    getData: () => BookData | null
+    onOpened: (cb: (book: BookData) => void) => () => void
+  }
+  settings: {
+    get: (key: string) => unknown
+    set: (key: string, value: unknown) => Promise<void>
+  }
+  commands: {
+    on: (commandId: string, fn: () => void) => void
+  }
+  backend: {
+    invoke: (method: string, payload?: unknown) => Promise<unknown>
+  }
+  events: {
+    on: (event: string, cb: (payload: unknown) => void) => () => void
+  }
+  log: (...args: unknown[]) => void
+}
+
+// Command handlers registered by plugins, keyed by plugin id and command id.
+// The loader's shortcut listener and future command palette dispatch here.
+// KEY_SEP cannot occur in either id, so the join is unambiguous.
+const KEY_SEP = '\0'
+const commandHandlers = new Map<string, () => void>()
+
+export function firePluginCommand(pluginId: string, commandId: string): boolean {
+  const fn = commandHandlers.get(pluginId + KEY_SEP + commandId)
+  if (!fn) return false
+  try {
+    fn()
+  } catch (e) {
+    console.error(`Plugin ${pluginId} command ${commandId} failed:`, e)
+  }
+  return true
+}
+
+export function dropPluginCommands(pluginId: string): void {
+  for (const key of [...commandHandlers.keys()]) {
+    if (key.startsWith(pluginId + KEY_SEP)) commandHandlers.delete(key)
+  }
+}
+
+function liveEditorView(): Editor['view'] | null {
+  const editor = useEditorStore.getState().editorRef as unknown as Editor | null
+  return editor?.view ?? null
+}
+
+export function buildHost(info: PluginInfo): DraftlineHost {
+  const id = info.id
+  const perms = new Set(info.permissions ?? [])
+  const need = (perm: string, what: string) => {
+    if (!perms.has(perm)) {
+      throw new Error(`Plugin ${id}: ${what} requires the "${perm}" permission (declare it in manifest.json)`)
+    }
+  }
+  const declaredDock = new Set((info.contributes?.editorDockBars ?? []).map(d => d.id))
+  const declaredSections = new Map((info.contributes?.settingsSections ?? []).map(s => [s.id, s.title]))
+
+  const register = (
+    kind: 'dock bar' | 'settings section',
+    declared: boolean,
+    add: (c: MountedContribution) => void,
+    contribution: MountedContribution,
+  ) => {
+    if (!declared) {
+      throw new Error(`Plugin ${id}: ${kind} "${contribution.id}" is not declared in manifest.json contributes`)
+    }
+    add(contribution)
+  }
+
+  return {
+    apiVersion: HOST_API_VERSION,
+    plugin: { id, version: info.version },
+
+    ui: {
+      mountDockBar: (barId, c) => {
+        register('dock bar', declaredDock.has(barId), usePluginStore.getState().registerDockBar, {
+          pluginId: id, id: barId, mount: c.mount, unmount: c.unmount,
+        })
+      },
+      mountSettingsSection: (sectionId, c) => {
+        register('settings section', declaredSections.has(sectionId), usePluginStore.getState().registerSettingsSection, {
+          pluginId: id, id: sectionId, title: declaredSections.get(sectionId), mount: c.mount, unmount: c.unmount,
+        })
+      },
+    },
+
+    editor: {
+      getSelectionText: () => {
+        need('editor.read', 'reading the selection')
+        return useEditorStore.getState().getEditorSelection()?.text ?? ''
+      },
+      spotlight: {
+        setRanges: (ranges) => {
+          need('editor.decorate', 'the spotlight')
+          const view = liveEditorView()
+          if (view) updateSpotlight(view, { active: true, ranges, activeIndex: -1 })
+        },
+        setActive: (index) => {
+          need('editor.decorate', 'the spotlight')
+          const view = liveEditorView()
+          if (view) updateSpotlight(view, { activeIndex: index })
+        },
+        clear: () => {
+          need('editor.decorate', 'the spotlight')
+          const view = liveEditorView()
+          if (view) clearSpotlight(view)
+        },
+        onRangeClick: (cb) => {
+          need('editor.decorate', 'the spotlight')
+          setSpotlightHandlers({ onRangeClick: cb })
+        },
+        onDocEdited: (cb) => {
+          need('editor.decorate', 'the spotlight')
+          setSpotlightHandlers({ onDocEdited: cb })
+        },
+      },
+    },
+
+    book: {
+      getData: () => {
+        need('editor.read', 'reading the book')
+        return useBookStore.getState().book ?? null
+      },
+      onOpened: (cb) => {
+        need('editor.read', 'watching book opens')
+        let lastPath = useBookStore.getState().book?.file_path
+        return useBookStore.subscribe((state) => {
+          const book = state.book
+          if (book && book.file_path !== lastPath) {
+            lastPath = book.file_path
+            try {
+              cb(book)
+            } catch (e) {
+              console.error(`Plugin ${id} onOpened failed:`, e)
+            }
+          }
+        })
+      },
+    },
+
+    settings: {
+      get: (key) => {
+        need('settings', 'plugin settings')
+        return useAppStore.getState().settings.plugin_settings?.[id]?.[key]
+      },
+      set: async (key, value) => {
+        need('settings', 'plugin settings')
+        const app = useAppStore.getState()
+        const all = app.settings.plugin_settings ?? {}
+        await app.saveSettings({
+          plugin_settings: { ...all, [id]: { ...(all[id] ?? {}), [key]: value } },
+        })
+      },
+    },
+
+    commands: {
+      on: (commandId, fn) => {
+        const declared = (info.contributes?.commands ?? []).some(c => c.id === commandId)
+        if (!declared) {
+          throw new Error(`Plugin ${id}: command "${commandId}" is not declared in manifest.json contributes`)
+        }
+        commandHandlers.set(id + KEY_SEP + commandId, fn)
+      },
+    },
+
+    backend: {
+      invoke: async (method, payload) => {
+        if (!info.has_sidecar) {
+          throw new Error(`Plugin ${id} has no sidecar on this platform`)
+        }
+        const raw = await PluginInvoke(id, method, payload === undefined ? '' : JSON.stringify(payload))
+        return raw === '' ? null : JSON.parse(raw)
+      },
+    },
+
+    events: {
+      on: (event, cb) => EventsOn(`plugin:${id}:${event}`, cb),
+    },
+
+    log: (...args) => console.log(`[plugin ${id}]`, ...args),
+  }
+}

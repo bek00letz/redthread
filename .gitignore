@@ -7,3 +7,7 @@ xcuserdata/
 *.draftline
 *.pages
 .env*
+
+# Swift packages and the engine library, all rebuilt from source
+.build/
+Engine/Service/Artifacts/

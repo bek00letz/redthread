@@ -1,0 +1,8 @@
+// The only file that knows what the product is called. Everything that needs a
+// name or an identifier derives it from here, so choosing one is one change.
+// Plain KEY = value lines: Xcode and the scripts both read this file. Swift
+// package manifests cannot, so they repeat the deployment target.
+
+PRODUCT_DISPLAY_NAME = Writing Studio
+PRODUCT_IDENTIFIER_PREFIX = com.example.writing-studio
+MACOSX_DEPLOYMENT_TARGET = 26.0

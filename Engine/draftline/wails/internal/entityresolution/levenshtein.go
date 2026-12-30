@@ -1,0 +1,97 @@
+package entityresolution
+
+import "strings"
+
+// LevenshteinDistance computes the Levenshtein (edit) distance between two strings.
+// This is the minimum number of single-character edits (insertions, deletions,
+// or substitutions) required to transform one string into the other.
+func LevenshteinDistance(s1, s2 string) int {
+	// Normalize to lowercase for comparison
+	s1 = strings.ToLower(s1)
+	s2 = strings.ToLower(s2)
+
+	// Early exit for identical strings
+	if s1 == s2 {
+		return 0
+	}
+
+	len1 := len(s1)
+	len2 := len(s2)
+
+	if len1 == 0 {
+		return len2
+	}
+	if len2 == 0 {
+		return len1
+	}
+
+	// Only the previous and current rows are ever needed.
+	prev := make([]int, len2+1)
+	curr := make([]int, len2+1)
+
+	for j := 0; j <= len2; j++ {
+		prev[j] = j
+	}
+
+	for i := 1; i <= len1; i++ {
+		curr[0] = i
+
+		for j := 1; j <= len2; j++ {
+			cost := 1
+			if s1[i-1] == s2[j-1] {
+				cost = 0
+			}
+
+			// Minimum of:
+			// - deletion (curr[j-1] + 1)
+			// - insertion (prev[j] + 1)
+			// - substitution (prev[j-1] + cost)
+			curr[j] = min(curr[j-1]+1, min(prev[j]+1, prev[j-1]+cost))
+		}
+
+		// Swap rows
+		prev, curr = curr, prev
+	}
+
+	return prev[len2]
+}
+
+// IsLikelyTypo is a stricter version that also checks:
+// - First letter must match (common typos don't change the first letter)
+// - Length difference of at most 1
+func IsLikelyTypo(s1, s2 string) bool {
+	s1 = strings.ToLower(s1)
+	s2 = strings.ToLower(s2)
+
+	if s1 == s2 {
+		return true
+	}
+
+	// Must have same first letter
+	if len(s1) == 0 || len(s2) == 0 || s1[0] != s2[0] {
+		return false
+	}
+
+	// For short names, require exact match
+	if len(s1) < 4 || len(s2) < 4 {
+		return false
+	}
+
+	// Length difference of at most 1
+	lenDiff := len(s1) - len(s2)
+	if lenDiff < 0 {
+		lenDiff = -lenDiff
+	}
+	if lenDiff > 1 {
+		return false
+	}
+
+	return LevenshteinDistance(s1, s2) <= 1
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
