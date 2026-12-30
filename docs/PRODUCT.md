@@ -74,6 +74,20 @@ Wanted by the author. This replaces the earlier advice in FLOW-REVIEW.md to leav
 - If a model's questions are dull, the feature waits until they are good. Tried on the practice story first.
 - With nothing written yet, it asks about the picture in the author's head, not about character traits.
 
+## Telling it your idea
+
+Asked for by the author: tell the app an idea in a few words, the way you would tell a friend, and get people, places and scenes from it. It finds the structure in what was said. It doesn't write the story.
+
+- The author types or dictates freely, from a few sentences to a long ramble. The order doesn't matter.
+- **What comes out:** cards for the people and places that were mentioned, scenes in story order, and chapters only if there is enough for them. A few words may give only two cards, and that is a good result.
+- **Everything is in the author's own words,** put in "In my head" of that card or scene. Titles are short and plain. The page of a scene stays empty.
+- **Nothing is made up.** What wasn't said is left out, or becomes a question under the rules of "Questions worth asking". An unsure order or link is shown as unsure.
+- **It is shown first.** The author moves, renames, joins or throws out anything. Only then is it added, as one undo.
+- Telling it more later adds to what is there. It never makes a second card for someone who has one, and never changes what the author wrote.
+- What was told is kept with the project, so nothing has to be told twice.
+- What is only in the author's head is never treated as something the book says. The app doesn't report a difference between the two unless asked.
+- It runs on the Mac's own model if that is good enough. With an online model it follows the switch for that project.
+
 ## Help with wording
 
 Decided by the author: a smarter thesaurus and grammar checker is welcome, a ghostwriter is not. The same rules hold for the Mac's own model, an online one and an outside assistant.
