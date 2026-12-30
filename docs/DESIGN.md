@@ -33,6 +33,17 @@ Decided by the author from drawings.
 - Names and colours are the author's, chosen the same way as for board kinds.
 - **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. No progress bar and no celebration.
 
+## The library
+
+Decided by the author from drawings: a list, read from top to bottom.
+
+- **Each row** has a small cover, the title, where the author was ("You were in “The crossing”"), the word count and when it was last worked on. Latest first.
+- The cover is a pastel until the author adds artwork.
+- **The app still opens at the last line.** The library is for choosing another book.
+- **A book only in iCloud** says so and downloads when opened.
+- **A missing file keeps its row,** with "Find it…". It never disappears by itself.
+- Taking a book off the list never touches its file.
+
 ## Board cards
 
 Decided by the author: cards are coloured by kind, and both kinds and colours can be assigned.
