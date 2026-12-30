@@ -1,0 +1,71 @@
+name: Word files
+
+on:
+  pull_request:
+    paths: &paths
+      - "Packages/WordFiles/**"
+      - "Packages/ProjectCore/Package.swift"
+      - "Packages/ProjectCore/Sources/**"
+      - ".github/workflows/word.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+    inputs:
+      first_seed:
+        description: "First seed for the random projects. Leave empty for the usual ones."
+        required: false
+        type: string
+      seed:
+        description: "Replay only this seed."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: word-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    # The standard runner, free for public repositories. Never an -xlarge one: those cost money.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Build and test
+            arguments: --skip RoundTripTests --skip LongBookTests
+          # Optimised, because that is what the measured times are about.
+          - name: Random projects and the long book
+            arguments: -c release -Xswiftc -enable-testing --filter RoundTripTests --filter LongBookTests
+    env:
+      # Chosen on purpose, so a new default on the runner cannot change the result.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    defaults:
+      run:
+        shell: bash
+        working-directory: Packages/WordFiles
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the tools
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+      - name: Build and test
+        env:
+          WORD_FIRST_SEED: ${{ inputs.first_seed }}
+          WORD_SEED: ${{ inputs.seed }}
+          WORD_MEASURES: ${{ runner.temp }}/measures.md
+        run: |
+          status=0
+          swift test ${{ matrix.arguments }} || status=$?
+          if [ -f "$WORD_MEASURES" ]; then cat "$WORD_MEASURES" >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $status
