@@ -1,6 +1,6 @@
 # Plan
 
-Status: proposed, waiting on the author's decisions at the end.
+Status: agreed in outline. The name is still open, so the public repository does not exist yet.
 
 ## Architecture
 
@@ -34,3 +34,6 @@ Each stage ends with checks passing on GitHub and a review. Nothing moves on whi
 - A place to write comes first, the story memory second. The memory can read what was written before it existed.
 - Book tools are three toolbar menus, not an always-open palette. Cheap to change.
 - Spelling in languages Draftline does not cover uses the Mac's own checker.
+- The Pages view is for looking. Double-click a word to edit it in Write. May be revisited.
+- Write shows one chapter at a time, its scenes flowing together.
+- Books are ordinary files, and the app also has a library that shows them. The library is a view of the files, never a second copy. A moved or missing file is found again or explained, not dropped.
