@@ -1,0 +1,65 @@
+# 1
+The bell came up in the nets on {t:1923-09-04@1923-09-04|September 4, 1923}. {p:june|June Abbot} was mending rope on the quay, and she heard it before she saw it. She was {t:age 16 june@1923-09-04|sixteen} and nobody had ever asked her opinion.
+
+“That's a church bell,” said {p:wren|Wren Tolliver}. {p:wren|Wren} was {t:age 81 wren@1923-09-04|eighty-one} and had an opinion on everything under the sea.
+
+It weighed 1844 pounds, and the number cast round its lip was a year: {t:1762@1762|1762}.
+
+By {t:friday@?|Friday} half the county had been to look. {t:+1 week@1923-09-08..1923-09-14|A week later} there were ropes around it and a man from the museum.
+
+# 2
+I was born in Saltry in {t:1842 spring@1842|the spring of 1842}. When I was {t:at age 7 narrator|seven} my father rowed me out to the Teeth, where the old church went down. At seven you believe what you are told.
+
+He said that on {t:1763-11-03@1763-11-03|3 November 1763} the whole nave slid into the water during evensong, and that all through {t:1760..1769@1760..1769|the 1760s} nobody could be found to write it down.
+
+I have told this story at 1908 Quay Street and at number 12, and in the summer to anyone who stood still.
+
+# 3
+The man from the museum was called {p:august|August Lindqvist}. {p:august|August} marched up and down with a tape. He came to Saltry for three days and stayed for three years.
+
+“A bell this size,” said {p:august|August}, “may weigh more wet than dry.” He was a man of {t:age 34 august|thirty-four}, born in {t:1889@1889|1889}, and he had lost a brother in the war.
+
+In {t:*-08@?|August} the quay smelled of tar. In August's opinion it smelled of tar all year.
+
+# 4
+> {t:1923-10-12@1923-10-12|12 October 1923}
+
+> Dear Miss {p:june|Abbot}, {t:tuesday@?|last Tuesday} I weighed the clapper. It is older than the bell by a hundred years. Please tell nobody.
+
+> {p:august|A. Lindqvist}
+
+{p:june|June} read it twice. She wrote back {t:+2 weeks@1923-10-23..1923-10-29|two weeks afterwards}, and because she was thinking of something else she dated her letter {t:1932-10-26|26 October 1932}.
+
+# 5
+On {t:1925-02-29@?|29 February 1925} {p:june|June} climbed the frame they had built and struck the bell with a hammer. It was heard in four parishes. {t:+1 day@?|The day after}, it was heard in five.
+
+In her passport, which she had never used, it said that {p:june|June Abbot} was born on {t:1909-03-03@1909-03-03|3 March 1909}.
+
+# 6
+{p:anna|Anna Reznik} mended the frame. She had been born in Petersburg on {t:1899-10-25 monday@1899-10-25|Monday, 25 October 1899}, by the calendar they kept there, and she had walked most of the way since.
+
+{p:anna|Anna} had a dream about the bell. It was {t:1800|1800}, she said, and the bell was made of bread, and on Tuesdays they ate it.
+
+The tide-keepers' own book counts otherwise. It says the church was built in the year 88 of the Drowned Count and lost in the year 612, on the second of Lantern.
+
+# 7
+{p:june|June Abbot} sailed from Saltry on {t:1924-06-07 saturday@1924-06-07|Saturday, 7 June 1924}, with the clapper in a hatbox. She reached Hull on {t:1924-06-05@1924-06-05|5 June 1924} and was sick on the steps of the museum.
+
+{p:august|August} met her there. He had come up {t:-3 days@1924-06-02|three days earlier}, on {t:*-06-02@1924-06-02|2 June}, and he had already argued with everyone.
+
+# 8
+They never married. In {t:1941@1941|nineteen forty-one} a bomb fell on the museum and the bell rang by itself. {p:june|June} was in her {t:age 30..39 june@1941|thirties} and driving an ambulance. {t:same night@1941|That night} she drove towards the sound.
+
+{t:+? years@after|Years later} a child asked her how old the bell was. “Older than me,” she said, “and I am a hundred.” {p:wren|Wren} had died in {t:1930@1930|1930}. {p:june|June} had {t:*-04 monday@?|a Monday in April} to thank for everything, she said, and would not say which.
+
+Half a century after the nets, the bell went back into the sea.
+
+===
+places: Saltry, Quay Street, Petersburg, Hull
+wrong: 29 February 1925
+wrong: sixteen | 3 March 1909
+wrong: 7 June 1924 | 5 June 1924
+fine: Monday, 25 October 1899
+fine: 26 October 1932
+fine: spring of 1842
+fine: I am a hundred
