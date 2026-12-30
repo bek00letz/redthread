@@ -44,6 +44,18 @@ Decided by the author from drawings: a list, read from top to bottom.
 - **A missing file keeps its row,** with "Find it…". It never disappears by itself.
 - Taking a book off the list never touches its file.
 
+## Looking back at older versions
+
+Decided by the author from drawings: one page with the changes marked in it, and the versions in a list beside it.
+
+- **The list** starts with "Now", then the versions, newest first, each with its name, date and word count.
+- **On the page,** words that were cut since are crossed out and words that were added are highlighted, each where it happened. Colour is never the only sign, and VoiceOver says "cut" and "added".
+- **A chapter that was mostly rewritten** shows the old text clean, without marks, and says so. The marks can be turned on or off for any chapter.
+- **"Bring back this chapter"** is on the page. Bringing back the whole book is a separate command.
+- What is there now is saved as a version first, and bringing something back is one undo.
+- Looking changes nothing. Leaving returns the author to the line they were on.
+- In a narrow window the list becomes a menu above the page.
+
 ## Board cards
 
 Decided by the author: cards are coloured by kind, and both kinds and colours can be assigned.
