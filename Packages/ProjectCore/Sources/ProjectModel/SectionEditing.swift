@@ -11,6 +11,7 @@ public enum EditError: Error, Equatable, Sendable {
     case noSuchItem
     case noSuchKind
     case noSuchLabel
+    case noSuchNote
     case nothingBefore
     case differentWorlds
     case wouldContainItself

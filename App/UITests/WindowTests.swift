@@ -386,6 +386,54 @@ final class WindowTests: XCTestCase {
         XCTAssertTrue(XCUIScreen.main.screenshot().image.size.height > styles.frame.maxY)
     }
 
+    // MARK: Footnotes and pictures
+
+    private func openTheChart(_ folder: String, _ look: String) {
+        launch(folder, ["RehearsalSample": "notes and pictures", "RehearsalLook": look, "RehearsalSize": "1080x1000"])
+        row("The chart").click()
+        wait("The chapter is open") { self.text.hasPrefix("The chart had been drawn") }
+    }
+
+    private func footnote(_ number: Int) -> XCUIElement {
+        app.windows.firstMatch.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Footnote \(number)")).firstMatch
+    }
+
+    func testAFootnoteOpensAndTakesWords() {
+        openTheChart("footnote", "light")
+        let before = text
+        XCTAssertTrue(footnote(2).exists)
+        footnote(2).click()
+        let note = app.popovers.textViews.firstMatch
+        wait("The note is open") { note.exists }
+        app.typeText(" Yet.")
+        XCTAssertEqual(note.value as? String, "By whom, nobody has ever said. Yet.\n")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(note.value as? String, "By whom, nobody has ever said.\n")
+        app.typeKey(.escape, modifierFlags: [])
+        wait("The note is closed") { !note.exists }
+        XCTAssertEqual(text, before)
+        // The number is still selected, and Return opens it again.
+        app.typeKey(.return, modifierFlags: [])
+        wait("The note is open again") { note.exists }
+        XCTAssertEqual(text, before)
+    }
+
+    func testPicturesOfFootnotesAndPictures() {
+        for look in ["light", "dark"] {
+            openTheChart("elements \(look)", look)
+            wait("The picture has its description") {
+                self.app.windows.firstMatch.images.matching(NSPredicate(format: "label CONTAINS %@", "A small boat")).firstMatch.exists
+            }
+            Thread.sleep(forTimeInterval: 1)
+            keepScreen("notes-and-pictures-\(look)")
+            footnote(2).click()
+            wait("The note is open") { self.app.popovers.textViews.firstMatch.exists }
+            Thread.sleep(forTimeInterval: 0.6)
+            keepScreen("footnote-open-\(look)")
+            app.terminate()
+        }
+    }
+
     func testNewSceneButton() {
         launch("scene button")
         app.typeText("First.\rSecond.")

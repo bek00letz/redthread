@@ -20,6 +20,8 @@ public final class ProjectSession {
     public struct Run: Hashable, Sendable {
         public enum Kind: Hashable, Sendable {
             case typing, deleting, titling
+            /// The words of a footnote.
+            case noting(FootnoteID)
             /// One row of the sidebar goes up or down step by step.
             case moving(Moved)
         }

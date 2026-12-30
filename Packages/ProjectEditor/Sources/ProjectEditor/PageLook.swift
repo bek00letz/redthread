@@ -110,6 +110,24 @@ public final class PageLook {
         )
     }
 
+    /// Something on the page that is not a letter, with everything it needs to be drawn and spoken.
+    func element(_ inline: Inline, number: Int, in header: BlockHeader) -> [NSAttributedString.Key: Any] {
+        let style = attributes(header, .none, startsScene: false)[.paragraphStyle] as? NSParagraphStyle
+        let inset = max(style?.headIndent ?? 0, style?.firstLineHeadIndent ?? 0) + abs(min(style?.tailIndent ?? 0, 0))
+        let looks = PageElement.Looks(size: size, inset: inset)
+        switch inline {
+        case .text: return [:]
+        case .footnote(let note):
+            let words = note.content.words
+            return [
+                .attachment: PageElement(.note(id: note.id, number: number, words: words), looks),
+                .cursor: NSCursor.pointingHand, .toolTip: words.isEmpty ? "Footnote \(number)" : words,
+            ]
+        case .picture(let picture): return [.attachment: PageElement(.picture(picture), looks)]
+        case .unknown: return [.attachment: PageElement(.unknown, looks)]
+        }
+    }
+
     private var markWidths: [String: CGFloat] = [:]
 
     func width(ofQuoteMark words: String) -> CGFloat {

@@ -50,12 +50,21 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private var nextMarks: Marks?
     /// Where the author was in the sections they left.
     private var visited: [SectionID: WritingPlace] = [:]
+    let pictures: PictureShelf?
+    /// The footnote that is open.
+    private(set) var note: NoteEditor?
+    /// How many footnotes each section has. Counted again only for a section that changed.
+    private var noteCounts: [SectionID: (section: ProjectSection, count: Int)] = [:]
 
     public init(session: ProjectSession, section: SectionID, clipboard: Clipboard, textSize: CGFloat = PageLook.usualSize) {
         self.session = session
         self.section = section
         self.clipboard = clipboard
         look = PageLook(size: textSize)
+        pictures = PictureShelf { [weak session] in
+            guard let package = session?.package else { return { _ in throw CocoaError(.fileNoSuchFile) } }
+            return { try package.picture($0) }
+        }
         let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         container.widthTracksTextView = false
@@ -125,6 +134,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         view = scroll
 
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        pictures?.onArrival = { [weak self] in self?.pictureArrived($0) }
         dress()
         fill()
     }
@@ -141,7 +151,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func fill() {
         guard let section = session.project.sections[section] else { return }
         isShowing = true
-        shown.fill(storage, with: section, language, look)
+        pictures?.keep(section.assets)
+        shown.fill(storage, with: section, language, look, notesBefore: notesBefore)
         isShowing = false
         pending = nil
         touched = nil
@@ -275,6 +286,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         if id != section || storage.length != new.length {
             if session.project.sections[section] != nil { visited[section] = self.place }
             session.endRun()
+            note?.close()
             section = id
             fill()
         }
@@ -437,7 +449,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         isShowing = true
         isUpToDate = true
         let marks = shown.drawn
-        shown.update(storage, to: current, language, look, touched: touched, composing: composing)
+        shown.update(storage, to: current, language, look, notesBefore: notesBefore, touched: touched, composing: composing)
         touched = nil
         isShowing = false
         if shown.drawn != marks { page.needsDisplay = true }
@@ -625,8 +637,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         page.typingAttributes = look.filter { [.font, .foregroundColor, .paragraphStyle].contains($0.key) }
     }
 
-    /// Return. A line that only says *** becomes a scene break.
+    /// Return. A line that only says *** becomes a scene break, and a selected footnote opens.
     func insertParagraphBreak() {
+        if page.selectedRange().length == 1, openNote(at: page.selectedRange().location) { return }
         if let line = sceneBreakLine {
             return perform("New scene") { project, ids, id, _ in
                 try project.type("", replacing: line.part, in: id, ids: &ids)
@@ -721,6 +734,67 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         select(place.range)
     }
 
+    // MARK: Footnotes and pictures
+
+    /// Footnotes are counted through the book, in the order it is read.
+    private var notesBefore: Int {
+        let project = session.project
+        var count = 0
+        for id in project.outline.all {
+            if id == section { break }
+            guard let section = project.sections[id] else { continue }
+            if let known = noteCounts[id], known.section == section {
+                count += known.count
+            } else {
+                noteCounts[id] = (section, section.noteCount)
+                count += noteCounts[id]?.count ?? 0
+            }
+        }
+        return count
+    }
+
+    @discardableResult
+    func openNote(at position: Int) -> Bool {
+        guard position < storage.length,
+              let element = storage.attribute(.attachment, at: position, effectiveRange: nil) as? PageElement,
+              case .note(let id, let number, _) = element.content
+        else { return false }
+        finishTyping()
+        note?.close()
+        select(position..<(position + 1))
+        let editor = NoteEditor(id, in: section, session, clipboard, pictures)
+        editor.onClose = { [weak self, weak editor] byKey in
+            guard let self, let editor, self.note === editor else { return }
+            self.note = nil
+            // Back on the page, with the number still selected. A click has already chosen another place.
+            if byKey { self.focus() }
+        }
+        note = editor
+        editor.open(number: number, at: page.frame(of: position), of: page)
+        return true
+    }
+
+    /// A picture has the right size only once it was read. The line the author is at stays where it is.
+    private func pictureArrived(_ name: AssetName) {
+        var places: [NSRange] = []
+        storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            if case .picture(let picture)? = (value as? PageElement)?.content, picture.asset == name { places.append(range) }
+        }
+        note?.pictureArrived()
+        if places.isEmpty { return }
+        keepingLine {
+            for place in places { layout.invalidateLayout(forCharacterRange: place, actualCharacterRange: nil) }
+            layOutPage()
+        }
+        if !Motion.isReduced {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.25
+            page.layer?.add(fade, forKey: "picture")
+        }
+        page.needsDisplay = true
+    }
+
     // MARK: Clipboard
 
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
@@ -776,6 +850,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     // MARK: For the window's own use
 
+    var takesElements: Bool { true }
     var sceneStarts: [Int] { shown.drawn.sceneStarts }
     var letters: [Range<Int>] { shown.drawn.letters }
     /// The language of the text around everything that names none of its own.
@@ -783,7 +858,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var quoteMarks: [ShownText.QuoteMark] { shown.drawn.quoteMarks }
     var sceneGap: CGFloat { look.sceneGap }
     /// What the page would look like if it were opened now. Tests compare it with what is there.
-    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look) } }
+    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look, notesBefore: notesBefore) } }
     var scrollView: NSScrollView { scroll }
     var titleView: NSTextField { titleField }
 }

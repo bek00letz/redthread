@@ -1,0 +1,336 @@
+import AppKit
+import ProjectModel
+import ProjectSession
+import ProjectText
+
+/// The words of one footnote, in a small popover at its number. They are written with the same view as the page, so
+/// typing, input methods, bold, languages and the clipboard work alike.
+@MainActor
+final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate, NSMenuItemValidation, WritingViewOwner {
+    let note: FootnoteID
+    private let session: ProjectSession
+    private let section: SectionID
+    let clipboard: Clipboard
+    let pictures: PictureShelf?
+    let look = PageLook(size: 15)
+    /// The author is done. True if they said so with the keyboard, and not by clicking somewhere else.
+    var onClose: (Bool) -> Void = { _ in }
+    private var isLeftByKey = false
+
+    private let storage = NSTextStorage()
+    private let layout = NSLayoutManager()
+    let page: WritingView
+    private let heading = NSTextField(labelWithString: "")
+    private let scroll = NSScrollView()
+    private let popover = NSPopover()
+    /// What the view shows.
+    private var shown: [TextBlock] = []
+    private var isShowing = false
+    private var before = 0..<0
+
+    private static let width: CGFloat = 340, margin: CGFloat = 14, highest: CGFloat = 260
+
+    init(_ note: FootnoteID, in section: SectionID, _ session: ProjectSession, _ clipboard: Clipboard, _ pictures: PictureShelf?) {
+        self.note = note
+        self.section = section
+        self.session = session
+        self.clipboard = clipboard
+        self.pictures = pictures
+        let container = NSTextContainer(size: NSSize(width: Self.width - Self.margin * 2, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        page = WritingView(frame: NSRect(x: 0, y: 0, width: Self.width - Self.margin * 2, height: 24), textContainer: container)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func loadView() {
+        page.owner = self
+        page.delegate = self
+        page.isVerticallyResizable = true
+        page.isHorizontallyResizable = false
+        page.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        page.drawsBackground = false
+        page.insertionPointColor = PageColor.line
+        page.isRichText = true
+        page.importsGraphics = false
+        page.usesFontPanel = false
+        page.usesRuler = false
+        page.allowsUndo = false
+        page.isEditable = session.isEditable
+        page.isAutomaticLinkDetectionEnabled = false
+        page.isAutomaticDataDetectionEnabled = false
+        page.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
+        page.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
+        page.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
+        page.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
+        page.isContinuousSpellCheckingEnabled = true
+        page.writingToolsBehavior = .none
+        page.inlinePredictionType = .no
+
+        heading.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
+        heading.textColor = .secondaryLabelColor
+        scroll.documentView = page
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        let all = NSView(frame: NSRect(x: 0, y: 0, width: Self.width, height: 80))
+        for view in [heading, scroll] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            all.addSubview(view)
+            view.leadingAnchor.constraint(equalTo: all.leadingAnchor, constant: Self.margin).isActive = true
+            view.trailingAnchor.constraint(equalTo: all.trailingAnchor, constant: -Self.margin).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            heading.topAnchor.constraint(equalTo: all.topAnchor, constant: 12),
+            scroll.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 6),
+            scroll.bottomAnchor.constraint(equalTo: all.bottomAnchor, constant: -12),
+        ])
+        view = all
+        session.observe(self) { [weak self] _ in self?.projectDidChange() }
+    }
+
+    // MARK: Opening and closing
+
+    /// - Parameter place: where its number is on the page.
+    func open(number: Int, at place: NSRect, of area: NSView) {
+        loadViewIfNeeded()
+        heading.stringValue = "Footnote \(number)"
+        page.setAccessibilityLabel("Footnote \(number)")
+        fill()
+        popover.contentViewController = self
+        popover.behavior = .transient
+        popover.delegate = self
+        fitHeight()
+        popover.show(relativeTo: place, of: area, preferredEdge: .maxY)
+        view.window?.makeKey()
+        view.window?.makeFirstResponder(page)
+        page.setSelectedRange(NSRange(location: max(0, storage.length - 1), length: 0))
+    }
+
+    func close() { popover.performClose(nil) }
+    var isOpen: Bool { popover.isShown }
+
+    func popoverDidClose(_ notification: Notification) { onClose(isLeftByKey) }
+    override func cancelOperation(_ sender: Any?) {
+        isLeftByKey = true
+        close()
+    }
+
+    func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
+        guard command == #selector(NSResponder.cancelOperation(_:)) else { return false }
+        cancelOperation(nil)
+        return true
+    }
+
+    /// The popover's window would take these for itself.
+    @objc func undo(_ sender: Any?) { if !session.undo() { NSSound.beep() } }
+    @objc func redo(_ sender: Any?) { if !session.redo() { NSSound.beep() } }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        let name: String?
+        switch item.action {
+        case #selector(undo(_:)):
+            name = session.undoName
+            item.title = name.map { "Undo \($0)" } ?? "Undo"
+        case #selector(redo(_:)):
+            name = session.redoName
+            item.title = name.map { "Redo \($0)" } ?? "Redo"
+        default: return true
+        }
+        return session.isEditable && name != nil
+    }
+
+    private func fitHeight() {
+        guard let container = page.textContainer else { return }
+        layout.ensureLayout(for: container)
+        let words = min(max(layout.usedRect(for: container).height, look.size * 1.6), Self.highest).rounded(.up)
+        let size = NSSize(width: Self.width, height: words + heading.fittingSize.height + 30)
+        if popover.contentSize != size { popover.contentSize = size }
+    }
+
+    // MARK: The project and the page
+
+    private var place: ProjectSession.Place? {
+        session.project.sections[section]?.footnote(note).map { .init(section: section, range: $0.position..<($0.position + 1)) }
+    }
+
+    private func attributes(_ header: BlockHeader, _ marks: Marks) -> [NSAttributedString.Key: Any] {
+        look.attributes(header, marks, startsScene: false)
+    }
+
+    private func render(_ blocks: [TextBlock]) -> NSAttributedString {
+        let text = NSMutableAttributedString()
+        for block in blocks {
+            let start = text.length
+            text.append(SectionText.render(block, in: nil, appearance: attributes))
+            ShownText.showElements(of: block, in: text, at: start, firstNote: 1, look)
+        }
+        return text
+    }
+
+    private func fill() {
+        guard let content = session.project.sections[section]?.footnote(note)?.note.content else { return }
+        let caret = page.selectedRange()
+        shown = content
+        isShowing = true
+        storage.setAttributedString(render(content))
+        isShowing = false
+        page.setSelectedRange(caret)
+        fitHeight()
+    }
+
+    private func projectDidChange() {
+        guard let content = session.project.sections[section]?.footnote(note)?.note.content else { return close() }
+        if content != shown { fill() }
+    }
+
+    /// Hands what the view holds to the project.
+    private func take(_ name: String, isTyping: Bool) {
+        if page.hasMarkedText() { return }
+        guard let current = session.project.sections[section]?.footnote(note)?.note.content else { return }
+        let caret = page.selectedRange().location, note = note, section = section, storage = storage
+        // The session joins letters typed one after the other.
+        let run = isTyping ? ProjectSession.Run(.noting(note), in: section, from: before.upperBound, to: caret) : nil
+        do {
+            try session.change(name, run: run, at: place) { [self] project, ids in
+                // A section of its own for a moment, because that is what reads text.
+                let model = ProjectSection(header: SectionHeader(id: SectionID(note.uuid), role: .notes), opening: current)
+                let read = SectionText.read(storage, into: model, ids: &ids).section.opening
+                shown = read
+                try project.setFootnote(note, to: read, in: section)
+                return place
+            }
+            dress()
+        } catch {
+            fill()
+        }
+        fitHeight()
+    }
+
+    /// Gives every letter the looks that belong to it. The words are already there.
+    private func dress() {
+        let fresh = render(shown), caret = page.selectedRange()
+        guard fresh.string.utf16.elementsEqual(storage.string.utf16) else {
+            isShowing = true
+            storage.setAttributedString(fresh)
+            isShowing = false
+            return page.setSelectedRange(caret)
+        }
+        storage.beginEditing()
+        fresh.enumerateAttributes(in: NSRange(location: 0, length: fresh.length)) { attributes, range, _ in
+            storage.setAttributes(attributes, range: range)
+        }
+        storage.endEditing()
+    }
+
+    // MARK: What the view asks
+
+    func viewWillEdit() { before = Range(page.selectedRange()) ?? 0..<0 }
+    func viewDidEdit() {
+        guard !isShowing, storage.string != shown.reduce(into: "", { $0 += $1.plainText + "\n" }) else { return }
+        take("Footnote", isTyping: true)
+    }
+
+    func insertParagraphBreak() { page.insertText("\n", replacementRange: page.selectedRange()) }
+
+    func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
+        guard let fragment = clipboard.read(type, from: board) else { return false }
+        // A note holds words. A picture or another note has no place in it.
+        let lines = fragment.lines.map { line in
+            line.inlines.reduce(into: NSMutableAttributedString()) { text, inline in
+                guard case .text(let words, let marks) = inline else { return }
+                text.append(NSAttributedString(string: words.string, attributes: marks == .none ? [:] : [.textMarks: AttributeBox(marks)]))
+            }
+        }
+        let text = NSMutableAttributedString()
+        for (index, line) in lines.enumerated() {
+            if index > 0 { text.append(NSAttributedString(string: "\n")) }
+            text.append(line)
+        }
+        guard text.length > 0, page.shouldChangeText(in: page.selectedRange(), replacementString: text.string) else { return text.length == 0 }
+        let start = page.selectedRange()
+        storage.replaceCharacters(in: start, with: text)
+        page.setSelectedRange(NSRange(location: start.location + text.length, length: 0))
+        take("Paste", isTyping: false)
+        return true
+    }
+
+    func pastePlain(from board: NSPasteboard) {
+        if let text = board.string(forType: .string) { page.insertText(text, replacementRange: page.selectedRange()) } else { NSSound.beep() }
+    }
+
+    func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
+        clipboard.write(Clipboard.fragment(storage.attributedSubstring(from: page.selectedRange())), as: type, to: board)
+    }
+
+    func cutSelection() {
+        let board = NSPasteboard.general
+        board.clearContents()
+        for type in clipboard.written where !write(type, to: board) { return NSSound.beep() }
+        page.insertText("", replacementRange: page.selectedRange())
+    }
+
+    private func marks(at position: Int) -> Marks {
+        guard position >= 0, position < storage.length else { return .none }
+        return (storage.attribute(.textMarks, at: position, effectiveRange: nil) as? AttributeBox<Marks>)?.value ?? .none
+    }
+
+    /// Changes the marks of the selection. Without one there is nothing to change, and the Mac says so.
+    private func mark(_ name: String, _ change: (inout Marks) -> Void) {
+        let range = page.selectedRange()
+        guard session.isEditable, range.length > 0 else { return NSSound.beep() }
+        storage.beginEditing()
+        storage.enumerateAttribute(.textMarks, in: range) { value, run, _ in
+            var marks = (value as? AttributeBox<Marks>)?.value ?? .none
+            change(&marks)
+            if marks == .none { storage.removeAttribute(.textMarks, range: run) } else { storage.addAttribute(.textMarks, value: AttributeBox(marks), range: run) }
+        }
+        storage.endEditing()
+        take(name, isTyping: false)
+    }
+
+    func toggle(_ style: InlineStyle) {
+        let isOn = isOn(style)
+        mark(style == .strong ? "Bold" : "Italic") { if isOn { $0.styles.remove(style) } else { $0.styles.insert(style) } }
+    }
+
+    func isOn(_ style: InlineStyle) -> Bool {
+        let range = page.selectedRange()
+        if range.length == 0 { return marks(at: range.location - 1).styles.contains(style) }
+        return (range.location..<range.upperBound).allSatisfy { marks(at: $0).styles.contains(style) }
+    }
+
+    func setLanguage(_ language: LanguageTag) {
+        let own = session.project.language(of: section)
+        mark("Language") { $0.language = language == own ? nil : language }
+    }
+
+    func state(of language: LanguageTag) -> NSControl.StateValue {
+        (marks(at: max(0, page.selectedRange().location - 1)).language ?? session.project.language(of: section)) == language ? .on : .off
+    }
+
+    /// A note is ordinary text.
+    var takesElements: Bool { false }
+    func setElement(_ element: ProjectForm.TextElement) { NSSound.beep() }
+    func state(of element: ProjectForm.TextElement) -> NSControl.StateValue { .off }
+
+    func dragged(_ body: () -> Bool) -> Bool { body() }
+    func leaveUpwards() {}
+    func widthDidChange() {}
+    func openNote(at position: Int) -> Bool { false }
+    var sceneStarts: [Int] { [] }
+    var sceneGap: CGFloat { 0 }
+    var letters: [Range<Int>] { [] }
+    var quoteMarks: [ShownText.QuoteMark] { [] }
+
+    func pictureArrived() {
+        layout.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
+        fitHeight()
+        page.needsDisplay = true
+    }
+}

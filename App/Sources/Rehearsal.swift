@@ -60,7 +60,7 @@ enum Rehearsal {
     }
 
     private static func open(_ sample: String) throws {
-        var project: Project
+        var project: Project, pictures: [Data] = []
         switch sample {
         case "long": project = try InventedText.long(chapters: 6, wordsPerChapter: 20_000)
         case "no chapters":
@@ -69,6 +69,9 @@ enum Rehearsal {
         case "styles": project = try InventedText.styles()
         case "play": project = try InventedText.play()
         case "quotes": project = try InventedText.quotes()
+        case "notes and pictures":
+            let illustrated = try InventedText.notesAndPictures()
+            (project, pictures) = (illustrated.project, illustrated.pictures)
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()
         default:
@@ -80,6 +83,7 @@ enum Rehearsal {
         let url = Product.folders.root.appending(path: "\(value("RehearsalName") ?? "The Salt Ferry").\(Product.fileExtension)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
         var package = ProjectPackage(project: project)
+        for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
         try package.save(to: url)
         var file = url, values = URLResourceValues()
         values.hasHiddenExtension = true
