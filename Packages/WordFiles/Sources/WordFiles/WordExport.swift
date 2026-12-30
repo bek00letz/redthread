@@ -75,7 +75,8 @@ private struct WordWriter {
     private var sectionCount = 0
     private var hasWritten = false
     /// Paragraphs of footnotes found inside a footnote. Word has no such thing, so they follow it.
-    private var nested: [TextBlock] = []
+    private var nested: [[TextBlock]] = []
+    private var hasQuotationMarks = false
 
     init(project: Project, options: WordExport.Options) {
         self.project = project
@@ -158,8 +159,8 @@ private struct WordWriter {
             marks = []
             startsPage = false
         }
-        for block in opening {
-            write(block, in: .text, language, depth: depth, marks: marks, startsPage: startsPage)
+        for (block, quotation) in zip(opening, QuotationMarks.around(opening, in: language)) {
+            write(block, in: .text, language, depth: depth, marks: marks, startsPage: startsPage, quotation: quotation)
             marks = []
             startsPage = false
         }
@@ -192,8 +193,8 @@ private struct WordWriter {
                 startsPage = false
             }
             if scene.isUnwritten { continue }
-            for block in scene.blocks {
-                write(block, in: .text, language, depth: depth, marks: marks, startsPage: startsPage)
+            for (block, quotation) in zip(scene.blocks, QuotationMarks.around(scene.blocks, in: language)) {
+                write(block, in: .text, language, depth: depth, marks: marks, startsPage: startsPage, quotation: quotation)
                 marks = []
                 startsPage = false
             }
@@ -257,7 +258,7 @@ private struct WordWriter {
 
     private mutating func write(
         _ block: TextBlock, in part: Part, _ outer: LanguageTag, depth: Int, marks: [Mark] = [], startsPage: Bool = false,
-        isCaption: Bool = false, startsNote: Bool = false
+        isCaption: Bool = false, startsNote: Bool = false, quotation: QuotationMarks? = nil
     ) {
         let language = block.header.language ?? outer
         var style: String?
@@ -288,8 +289,11 @@ private struct WordWriter {
             xml += "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r>"
                 + "<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>"
         }
+        if let before = quotation?.before { xml += quotationMark(before, in: block) }
         var captions: [(number: Int, blocks: [TextBlock])] = []
         var link: ExactString?
+        // How far it is to the end of the quoted words, where the closing mark goes.
+        var rest = quotation?.after == nil ? nil : quotation?.end
         for inline in block.inlines {
             let own: ExactString? = if case .text(_, let marks) = inline { marks.link } else { nil }
             if own != link {
@@ -297,14 +301,27 @@ private struct WordWriter {
                 if let own { xml += beginning(own, part) }
                 link = own
             }
+            if rest == 0, let after = quotation?.after {
+                xml += quotationMark(after, in: block)
+                rest = nil
+            }
+            let length = inline.length
             switch inline {
             case .text(let words, var marks):
                 marks.language = marks.language ?? language
-                xml += runs(words.string, marks, isLink: link != nil)
+                let words = words.string
+                if let end = rest, end < length, let after = quotation?.after {
+                    let cut = String.Index(utf16Offset: end, in: words)
+                    xml += runs(String(words[..<cut]), marks, isLink: link != nil) + quotationMark(after, in: block)
+                    xml += runs(String(words[cut...]), marks, isLink: link != nil)
+                    rest = nil
+                } else {
+                    xml += runs(words, marks, isLink: link != nil)
+                }
             case .footnote(let note):
                 if part == .notes {
                     report.add(.nestedNotes)
-                    nested += note.content.map { $0.speaking(in: language) }
+                    nested.append(note.content.map { $0.speaking(in: language) })
                 } else {
                     xml += write(note, language, depth)
                 }
@@ -319,8 +336,10 @@ private struct WordWriter {
             case .unknown:
                 report.add(.unknownElements)
             }
+            if let left = rest { rest = left - length }
         }
         if let link { xml += closing(link, part) }
+        if rest != nil, let after = quotation?.after { xml += quotationMark(after, in: block) }
         append(xml + "</w:p>", to: part)
         if part == .text { hasWritten = true }
         for (number, blocks) in captions {
@@ -337,11 +356,16 @@ private struct WordWriter {
         report.add(.notes)
         let id = noteCount
         notes += "<w:footnote w:id=\"\(id)\">"
-        for (index, block) in note.content.enumerated() {
-            write(block, in: .notes, language, depth: depth, startsNote: index == 0)
+        for (index, (block, quotation)) in zip(note.content, QuotationMarks.around(note.content, in: language)).enumerated() {
+            write(block, in: .notes, language, depth: depth, startsNote: index == 0, quotation: quotation)
         }
         // Whatever these hold in turn is added while going through them.
-        while !nested.isEmpty { write(nested.removeFirst(), in: .notes, language, depth: depth) }
+        while !nested.isEmpty {
+            let blocks = nested.removeFirst()
+            for (block, quotation) in zip(blocks, QuotationMarks.around(blocks, in: language)) {
+                write(block, in: .notes, language, depth: depth, quotation: quotation)
+            }
+        }
         notes += "</w:footnote>"
         return "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"\(id)\"/></w:r>"
     }
@@ -355,6 +379,13 @@ private struct WordWriter {
             xml += "<w:r>\(properties(marks, isLink: isLink, isRightToLeft: isRightToLeft))\(content(piece))</w:r>"
         }
         return xml
+    }
+
+    /// A real character, with a style that says who put it there.
+    private mutating func quotationMark(_ mark: String, in block: TextBlock) -> String {
+        hasQuotationMarks = true
+        let direction = Direction.startsRightToLeft(block.plainText.unicodeScalars) ? "<w:rtl/>" : ""
+        return "<w:r><w:rPr><w:rStyle w:val=\"\(StyleName.identifier(StyleName.quotationMark))\"/>\(direction)</w:rPr>\(content(mark))</w:r>"
     }
 
     private mutating func properties(_ marks: Marks, isLink: Bool, isRightToLeft: Bool) -> String {
@@ -638,6 +669,10 @@ private struct WordWriter {
             + "<w:basedOn w:val=\"DefaultParagraphFont\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>"
         xml += "<w:style w:type=\"character\" w:styleId=\"Hyperlink\"><w:name w:val=\"Hyperlink\"/>"
             + "<w:basedOn w:val=\"DefaultParagraphFont\"/><w:rPr><w:color w:val=\"0563C1\"/><w:u w:val=\"single\"/></w:rPr></w:style>"
+        if hasQuotationMarks {
+            xml += "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"\(StyleName.identifier(StyleName.quotationMark))\">"
+                + "<w:name w:val=\"\(StyleName.quotationMark)\"/><w:basedOn w:val=\"DefaultParagraphFont\"/></w:style>"
+        }
         return xml + "</w:styles>"
     }
 }

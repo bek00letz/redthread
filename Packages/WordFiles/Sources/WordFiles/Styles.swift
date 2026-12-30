@@ -165,6 +165,8 @@ struct StyleSheet {
     /// Written by this package, and not since taken apart by a program that drops unknown styles.
     private(set) var isOurs = false
     private(set) var isScript = false
+    /// Character styles for the marks an export puts around quotes.
+    private var quotationMarks: Set<String> = []
 
     init() {}
 
@@ -197,6 +199,7 @@ struct StyleSheet {
             !StyleName.proseKinds.contains($0.kind) && names.contains(StyleSheet.plain($0.style))
         }.count >= 3
 
+        quotationMarks = Set(characters.filter { raw[$0].map { StyleSheet.plain($0.name) } == StyleSheet.plain(StyleName.quotationMark) })
         for id in paragraphs { paragraphStyles[id] = resolve(id, raw) }
         for id in characters { characterStyles[id] = resolve(id, raw).run }
         if let defaultID { defaultParagraph = paragraphStyles[defaultID] ?? Resolved() }
@@ -213,6 +216,8 @@ struct StyleSheet {
     }
 
     func character(_ id: String?) -> RunFormat { id.flatMap { characterStyles[$0] } ?? RunFormat() }
+
+    func isQuotationMark(_ id: String?) -> Bool { id.map(quotationMarks.contains) ?? false }
 
     private func resolve(_ id: String, _ raw: [String: Raw]) -> Resolved {
         var result = Resolved()

@@ -9,6 +9,8 @@ enum StyleName {
     static let sceneTitle = "Scene Title"
     static let privateNote = "Private Note"
     static let privateDecision = "Private Decision"
+    /// For characters: the marks around a quote. The app puts them there, so an import leaves them out again.
+    static let quotationMark = "Quotation Mark"
 
     /// Kinds of text and the style each becomes. A plain paragraph and headings have no entry.
     static let kinds: [(kind: BlockKind, style: String)] = [
