@@ -19,8 +19,11 @@ final class Bench {
         folder = FileManager.default.temporaryDirectory.appending(path: "editor-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let folders = WorkFolders(root: folder, fileExtension: "project")
-        var ids = IdentityMaker(InventedText.Dice(99))
-        session = ProjectSession(try OpenedProject.new(folders: folders, language: "en", ids: &ids), ids: ids)
+        // Another project each time, because two open ones never share a journal. Its edits repeat exactly.
+        var fresh = IdentityMaker()
+        session = ProjectSession(
+            try OpenedProject.new(folders: folders, language: "en", ids: &fresh), ids: IdentityMaker(InventedText.Dice(99))
+        )
         if let project {
             try session.change("Sample") { current, _ in
                 current = project

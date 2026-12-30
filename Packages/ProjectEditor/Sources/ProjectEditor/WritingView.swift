@@ -133,13 +133,19 @@ final class WritingView: NSTextView {
     @objc func toggleBold(_ sender: Any?) { owner?.toggle(.strong) }
     @objc func toggleItalic(_ sender: Any?) { owner?.toggle(.emphasis) }
 
+    // AppKit asks a text view about menu items in one way and about everything else in another.
+    override func validateMenuItem(_ item: NSMenuItem) -> Bool { validate(item) ?? super.validateMenuItem(item) }
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        validate(item) ?? super.validateUserInterfaceItem(item)
+    }
+
+    private func validate(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
         let style: InlineStyle? = switch item.action {
         case #selector(toggleBold(_:)): .strong
         case #selector(toggleItalic(_:)): .emphasis
         default: nil
         }
-        guard let style else { return super.validateUserInterfaceItem(item) }
+        guard let style else { return nil }
         (item as? NSMenuItem)?.state = owner?.isOn(style) == true ? .on : .off
         return isEditable
     }

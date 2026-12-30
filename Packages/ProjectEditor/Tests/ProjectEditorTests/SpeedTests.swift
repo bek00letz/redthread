@@ -41,12 +41,14 @@ struct SpeedTests {
     func typing() throws {
         let bench = try Bench(try Self.book())
         bench.window.orderFrontRegardless()
+        DrawCounter.watch(bench)
         #expect(bench.text.split(whereSeparator: \.isWhitespace).count >= 20_000)
         for (name, position) in [("start", 40), ("middle", bench.current.length / 2), ("end", bench.current.length - 1)] {
             bench.select(bench.safe(position))
             bench.page.scrollRangeToVisible(bench.page.selectedRange())
             bench.window.displayIfNeeded()
             let letters = Array("and the lamps went out one by one along the wall ")
+            let before = bench.current.length, drawn = DrawCounter.count
             let times = measure(240) { index in
                 let letter = String(letters[index % letters.count])
                 let event = NSEvent.keyEvent(
@@ -59,6 +61,9 @@ struct SpeedTests {
                 bench.window.displayIfNeeded()
             }
             bench.check(name)
+            // Otherwise this would have measured nothing.
+            #expect(bench.current.length == before + 240)
+            #expect(DrawCounter.count >= drawn + 240, "\(DrawCounter.count - drawn) of 240 letters were drawn")
             try report("Typing one letter, at the \(name) of the chapter", times)
             #expect(times.sorted()[times.count * 95 / 100] < 16, "\(name): a letter must fit in a frame")
         }
@@ -119,6 +124,23 @@ struct SpeedTests {
         }
         try report("Writing to the journal, in the background", times)
         await session.close()
+    }
+}
+
+/// Counts how often the line being typed is really drawn.
+@MainActor
+enum DrawCounter {
+    static var count = 0
+
+    final class Layout: NSLayoutManager {
+        override func drawGlyphs(forGlyphRange range: NSRange, at origin: NSPoint) {
+            super.drawGlyphs(forGlyphRange: range, at: origin)
+            MainActor.assumeIsolated { DrawCounter.count += 1 }
+        }
+    }
+
+    static func watch(_ bench: Bench) {
+        object_setClass(bench.editor.layout, Layout.self)
     }
 }
 
