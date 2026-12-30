@@ -273,6 +273,7 @@
 				INFOPLIST_FILE = Support/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME)";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 bek00letz and contributors. Free software under the GNU General Public License, version 3 or later.";
 				INFOPLIST_KEY_NSPrincipalClass = ProjectApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -293,6 +294,7 @@
 				INFOPLIST_FILE = Support/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME)";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 bek00letz and contributors. Free software under the GNU General Public License, version 3 or later.";
 				INFOPLIST_KEY_NSPrincipalClass = ProjectApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
