@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: &paths
       - .github/workflows/engine.yml
-      - Config/**
+      - Config/Product.xcconfig
       - Engine/**
       - Packages/EngineClient/**
       - THIRD-PARTY-NOTICES.md
