@@ -1,0 +1,253 @@
+import Foundation
+
+/// A story world: the scope of the memory. Two people called Anna in two worlds are two people.
+public struct World: Hashable, Sendable, Identifiable {
+    public package(set) var id: WorldID
+    public var name: ExactString
+    public var extras: JSONObject
+
+    public init(id: WorldID, name: ExactString = "", extras: JSONObject = JSONObject()) {
+        self.id = id
+        self.name = name
+        self.extras = extras
+    }
+}
+
+/// A person, place, question, clue or anything else the project remembers.
+///
+/// This is only the permanent identity and what the author said. Facts found by reading the text
+/// can be found again, so they live in the app's cache and never in the project.
+public struct StoryItem: Hashable, Sendable, Identifiable {
+    public struct OtherName: Hashable, Sendable {
+        public var text: ExactString
+        public var language: LanguageTag?
+        public var extras: JSONObject
+
+        public init(_ text: ExactString, language: LanguageTag? = nil, extras: JSONObject = JSONObject()) {
+            self.text = text
+            self.language = language
+            self.extras = extras
+        }
+    }
+
+    public package(set) var id: ItemID
+    public package(set) var world: WorldID
+    public var name: ExactString
+    public var otherNames: [OtherName]
+    public var note: ExactString
+    /// What the reading last said this is. Nil when the author added it.
+    /// Only a starting point: an author's kind is a decision and is stored with the decisions.
+    public var foundAs: Finding?
+    /// The place this is inside of, for rooms in buildings in towns.
+    public package(set) var within: ItemID?
+    /// Items the author said are the same as this one. Links to them lead here.
+    public package(set) var absorbed: [StoryItem]
+    public var extras: JSONObject
+
+    public init(
+        id: ItemID, world: WorldID, name: ExactString, otherNames: [OtherName] = [], note: ExactString = "",
+        foundAs: Finding? = nil, within: ItemID? = nil, absorbed: [StoryItem] = [], extras: JSONObject = JSONObject()
+    ) {
+        self.id = id
+        self.world = world
+        self.name = name
+        self.otherNames = otherNames
+        self.note = note
+        self.foundAs = foundAs
+        self.within = within
+        self.absorbed = absorbed
+        self.extras = extras
+    }
+
+    package var allIDs: [ItemID] { [id] + absorbed.flatMap(\.allIDs) }
+}
+
+/// Points at anything that can carry a decision or stand on the board.
+public struct Subject: Hashable, Sendable {
+    public struct Form: OpenName {
+        public let name: ExactString
+        public init(name: ExactString) { self.name = name }
+
+        public static let item: Form = "item"
+        public static let scene: Form = "scene"
+        public static let section: Form = "section"
+        public static let picture: Form = "picture"
+    }
+
+    public var form: Form
+    public var uuid: UUID
+
+    public init(form: Form, uuid: UUID) {
+        self.form = form
+        self.uuid = uuid
+    }
+
+    public static func item(_ id: ItemID) -> Subject { Subject(form: .item, uuid: id.uuid) }
+    public static func scene(_ id: SceneID) -> Subject { Subject(form: .scene, uuid: id.uuid) }
+    public static func section(_ id: SectionID) -> Subject { Subject(form: .section, uuid: id.uuid) }
+    public static func picture(_ id: PictureID) -> Subject { Subject(form: .picture, uuid: id.uuid) }
+}
+
+/// Something the author decided about the story record. Reading the text again never changes it.
+public struct Decision: Hashable, Sendable, Identifiable {
+    public struct Kind: OpenName {
+        public let name: ExactString
+        public init(name: ExactString) { self.name = name }
+
+        public static let onPurpose: Kind = "on-purpose"
+        public static let notDecided: Kind = "not-decided"
+        public static let missed: Kind = "missed"
+        public static let misread: Kind = "misread"
+        public static let differentThings: Kind = "different-things"
+        public static let stillFits: Kind = "still-fits"
+    }
+
+    public package(set) var id: DecisionID
+    public var kind: Kind
+    public var subjects: [Subject]
+    public var passages: [Passage]
+    public var answer: ExactString
+    public var extras: JSONObject
+
+    public init(
+        id: DecisionID, kind: Kind, subjects: [Subject] = [], passages: [Passage] = [],
+        answer: ExactString = "", extras: JSONObject = JSONObject()
+    ) {
+        self.id = id
+        self.kind = kind
+        self.subjects = subjects
+        self.passages = passages
+        self.answer = answer
+        self.extras = extras
+    }
+}
+
+/// The author gave this subject a kind. It wins over whatever the reading says, now and later.
+public struct KindAssignment: Hashable, Sendable {
+    public var subject: Subject
+    public var kind: KindID
+    public var extras: JSONObject
+
+    public init(subject: Subject, kind: KindID, extras: JSONObject = JSONObject()) {
+        self.subject = subject
+        self.kind = kind
+        self.extras = extras
+    }
+}
+
+// MARK: - Storage
+
+extension World: Storable {
+    public init(json: JSON, place: String) throws {
+        var fields = try FieldReader(json, place: place)
+        id = try fields.requiredIdentity("id")
+        name = try fields.text("name") ?? ""
+        extras = fields.rest
+    }
+
+    public var json: JSON {
+        var fields = FieldWriter()
+        fields.set("id", id)
+        fields.set("name", text: name)
+        return fields.finish(extras)
+    }
+}
+
+extension StoryItem: Storable {
+    public init(json: JSON, place: String) throws {
+        var fields = try FieldReader(json, place: place)
+        id = try fields.requiredIdentity("id")
+        world = try fields.requiredIdentity("world")
+        name = try fields.text("name") ?? ""
+        otherNames = try fields.list("otherNames")
+        note = try fields.text("note") ?? ""
+        foundAs = try fields.name("foundAs")
+        within = try fields.identity("within")
+        absorbed = try fields.list("sameAs")
+        extras = fields.rest
+    }
+
+    public var json: JSON {
+        var fields = FieldWriter()
+        fields.set("id", id)
+        fields.set("world", world)
+        fields.set("name", text: name)
+        fields.set("otherNames", otherNames)
+        fields.set("note", text: note)
+        fields.set("foundAs", name: foundAs)
+        fields.set("within", within)
+        fields.set("sameAs", absorbed)
+        return fields.finish(extras)
+    }
+}
+
+extension StoryItem.OtherName: Storable {
+    public init(json: JSON, place: String) throws {
+        var fields = try FieldReader(json, place: place)
+        text = try fields.requiredText("text")
+        language = try fields.name("language")
+        extras = fields.rest
+    }
+
+    public var json: JSON {
+        var fields = FieldWriter()
+        fields.set("text", .string(text))
+        fields.set("language", name: language)
+        return fields.finish(extras)
+    }
+}
+
+/// Written as one word, such as "item:0b5c…", so a kind of subject from a newer version is kept as it is.
+extension Subject: Storable {
+    public init(json: JSON, place: String) throws {
+        guard case .string(let text) = json, let colon = text.string.lastIndex(of: ":"),
+              let uuid = UUID(uuidString: String(text.string[text.string.index(after: colon)...]))
+        else { throw FormatError(place: place, reason: "is not a subject") }
+        self.init(form: Form(name: ExactString(String(text.string[..<colon]))), uuid: uuid)
+    }
+
+    public var json: JSON {
+        .string(ExactString("\(form):\(uuid.uuidString.lowercased())"))
+    }
+}
+
+extension Decision: Storable {
+    public init(json: JSON, place: String) throws {
+        var fields = try FieldReader(json, place: place)
+        id = try fields.requiredIdentity("id")
+        kind = Kind(name: try fields.requiredText("kind"))
+        subjects = try fields.list("subjects")
+        passages = try fields.list("passages")
+        answer = try fields.text("answer") ?? ""
+        extras = fields.rest
+    }
+
+    public var json: JSON {
+        var fields = FieldWriter()
+        fields.set("id", id)
+        fields.set("kind", name: kind)
+        fields.set("subjects", subjects)
+        fields.set("passages", passages)
+        fields.set("answer", text: answer)
+        return fields.finish(extras)
+    }
+}
+
+extension KindAssignment: Storable {
+    public init(json: JSON, place: String) throws {
+        var fields = try FieldReader(json, place: place)
+        guard let subject = fields.value("subject") else {
+            throw FormatError(place: "\(place).subject", reason: "is missing")
+        }
+        self.subject = try Subject(json: subject, place: "\(place).subject")
+        kind = try fields.requiredIdentity("kind")
+        extras = fields.rest
+    }
+
+    public var json: JSON {
+        var fields = FieldWriter()
+        fields.set("subject", subject.json)
+        fields.set("kind", kind)
+        return fields.finish(extras)
+    }
+}

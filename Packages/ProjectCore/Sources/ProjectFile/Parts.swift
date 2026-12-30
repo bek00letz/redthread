@@ -1,0 +1,364 @@
+import CryptoKit
+import Foundation
+import ProjectModel
+
+/// The newest format this version writes. See docs/FORMAT.md for what each number means.
+public struct FormatVersion: Hashable, Sendable, Comparable {
+    public var major: Int
+    public var minor: Int
+
+    public init(major: Int, minor: Int) {
+        self.major = major
+        self.minor = minor
+    }
+
+    public static let current = FormatVersion(major: 1, minor: 0)
+
+    public static func < (left: FormatVersion, right: FormatVersion) -> Bool {
+        (left.major, left.minor) < (right.major, right.minor)
+    }
+}
+
+/// Names inside the package.
+package enum PartPath {
+    package static let manifest = "manifest.json"
+    package static let project = "project.json"
+    package static let story = "story.json"
+    package static let decisions = "decisions.json"
+    package static let sections = "sections/"
+    package static let assets = "assets/"
+    package static let versions = "versions/"
+    package static let versionParts = "versions/parts/"
+    package static let setAside = "damaged/"
+
+    package static func section(_ id: SectionID) -> String { "\(sections)\(id).json" }
+    package static func asset(_ name: AssetName) -> String { "\(assets)\(name)" }
+    package static func version(_ id: VersionID) -> String { "\(versions)\(id).json" }
+
+    package static func section(from path: String) -> SectionID? {
+        guard path.hasPrefix(sections), path.hasSuffix(".json"),
+              let id = SectionID(String(path.dropFirst(sections.count).dropLast(5))),
+              section(id) == path
+        else { return nil }
+        return id
+    }
+
+    package static func assetName(from path: String) -> AssetName? {
+        path.hasPrefix(assets) ? AssetName(String(path.dropFirst(assets.count))) : nil
+    }
+}
+
+package func sha256(_ data: Data) -> String {
+    SHA256.hash(data: data).map { byte in
+        let digits = String(byte, radix: 16)
+        return digits.count == 1 ? "0" + digits : digits
+    }.joined()
+}
+
+extension AssetName {
+    /// The name for a picture's bytes. The same picture always gets the same name.
+    public init?(data: Data, fileExtension: String) {
+        self.init("\(sha256(data)).\(fileExtension.lowercased())")
+    }
+}
+
+/// The project as separate files, and back. Used by saving, versions and the crash journal alike,
+/// so there is only one way a project is ever written down.
+package enum ProjectParts {
+    package static func encode(_ project: Project) -> [String: JSON] {
+        var parts: [String: JSON] = [
+            PartPath.project: projectPart(project),
+            PartPath.story: storyPart(project),
+            PartPath.decisions: decisionsPart(project),
+        ]
+        for section in project.sections.values { parts[PartPath.section(section.id)] = section.json }
+        return parts
+    }
+
+    package static func projectPart(_ project: Project) -> JSON {
+        var fields = FieldWriter()
+        fields.set("id", project.id)
+        fields.set("title", text: project.title)
+        fields.set("author", text: project.author)
+        fields.set("language", name: project.language)
+        fields.set("form", name: project.form)
+        fields.set("outline", project.outline.json)
+        fields.set("worlds", project.worlds)
+        fields.set("kinds", project.kinds)
+        fields.set("findingRules", project.findingRules)
+        return fields.finish(project.extras)
+    }
+
+    package static func storyPart(_ project: Project) -> JSON {
+        var fields = FieldWriter()
+        fields.set("items", project.items)
+        return fields.finish(project.storyExtras)
+    }
+
+    package static func decisionsPart(_ project: Project) -> JSON {
+        var fields = FieldWriter()
+        fields.set("kindAssignments", project.kindAssignments)
+        fields.set("decisions", project.decisions)
+        return fields.finish(project.decisionsExtras)
+    }
+
+    /// Reads whatever can be read. Each part that cannot is reported and leaves a gap, not a failure.
+    package static func decode(
+        _ parts: [String: Result<JSON, any Error>], fallbackID: ProjectID
+    ) -> (project: Project, notices: [Notice]) {
+        var notices: [Notice] = []
+
+        func read<Value>(_ path: String, _ body: (JSON) throws -> Value) -> Value? {
+            guard let part = parts[path] else {
+                notices.append(Notice(.missing, path))
+                return nil
+            }
+            do {
+                return try body(part.get())
+            } catch {
+                notices.append(Notice(.damaged, path, detail: String(describing: error)))
+                return nil
+            }
+        }
+
+        var project = read(PartPath.project) { json -> Project in
+            var fields = try FieldReader(json, place: "project")
+            var project = Project(id: try fields.requiredIdentity("id"))
+            project.title = try fields.text("title") ?? ""
+            project.author = try fields.text("author") ?? ""
+            project.language = try fields.name("language") ?? "en"
+            project.form = try fields.name("form") ?? .novel
+            if let outline = fields.value("outline") {
+                project.outline = try Outline(json: outline, place: "project.outline")
+            }
+            let worlds: [World] = try fields.list("worlds")
+            let kinds: [CardKind] = try fields.list("kinds")
+            let rules: [FindingRule] = try fields.list("findingRules")
+            if !worlds.isEmpty { project.worlds = worlds }
+            if !kinds.isEmpty {
+                project.kinds = kinds
+                project.findingRules = rules
+            }
+            project.extras = fields.rest
+            return project
+        } ?? Project(id: fallbackID)
+
+        for path in parts.keys.sorted() {
+            guard let id = PartPath.section(from: path) else { continue }
+            let section = read(path) { json -> ProjectSection in
+                let section = try ProjectSection(json: json, place: path)
+                guard section.id == id else {
+                    throw FormatError(place: path, reason: "holds a different section than its name says")
+                }
+                return section
+            }
+            if let section { project.sections[id] = section }
+        }
+
+        let story = read(PartPath.story) { json -> ([StoryItem], JSONObject) in
+            var fields = try FieldReader(json, place: "story")
+            return (try fields.list("items"), fields.rest)
+        }
+        if let story { (project.items, project.storyExtras) = story }
+
+        let decided = read(PartPath.decisions) { json -> ([KindAssignment], [Decision], JSONObject) in
+            var fields = try FieldReader(json, place: "decisions")
+            return (try fields.list("kindAssignments"), try fields.list("decisions"), fields.rest)
+        }
+        if let decided { (project.kindAssignments, project.decisions, project.decisionsExtras) = decided }
+
+        notices += repair(&project, present: Set(parts.keys))
+        return (project, notices)
+    }
+
+    /// Puts right what separate files can disagree about, for example after a sync service delivered
+    /// only some of them. Nothing is dropped; everything done is reported.
+    private static func repair(_ project: inout Project, present: Set<String>) -> [Notice] {
+        var notices: [Notice] = []
+
+        var listed: Set<SectionID> = []
+        func withoutRepeats(_ nodes: [OutlineNode]) -> [OutlineNode] {
+            nodes.flatMap { node -> [OutlineNode] in
+                let isNew = listed.insert(node.section).inserted
+                let children = withoutRepeats(node.children)
+                if isNew { return [OutlineNode(node.section, children: children, extras: node.extras)] }
+                notices.append(Notice(.listedTwice, PartPath.section(node.section)))
+                return children
+            }
+        }
+        for zone in OutlineZone.allCases { project.outline[zone] = withoutRepeats(project.outline[zone]) }
+
+        for id in listed.sorted(by: { $0.description < $1.description })
+        where project.sections[id] == nil && !present.contains(PartPath.section(id)) {
+            notices.append(Notice(.missing, PartPath.section(id)))
+        }
+        // Text the outline does not mention is shown to the author, not hidden from them.
+        for id in project.sections.keys.sorted(by: { $0.description < $1.description }) where !listed.contains(id) {
+            project.outline[.unplaced].append(OutlineNode(id))
+            notices.append(Notice(.notInOutline, PartPath.section(id)))
+        }
+
+        notices += replaceRepeatedIdentities(&project)
+
+        let worlds = Set(project.worlds.map(\.id))
+        var lost: [WorldID] = project.outline.all.compactMap { project.sections[$0]?.header.world }
+        lost += project.items.map(\.world)
+        for world in lost where !worlds.contains(world) && !project.worlds.contains(where: { $0.id == world }) {
+            project.worlds.append(World(id: world))
+            notices.append(Notice(.missingWorld, PartPath.project, detail: world.description))
+        }
+        let kinds = project.kindAssignments.map(\.kind) + project.findingRules.map(\.kind)
+        for kind in kinds where project.kind(kind) == nil {
+            project.kinds.append(CardKind(id: kind, name: "", icon: "", color: .unknown(.null)))
+            notices.append(Notice(.missingKind, PartPath.project, detail: kind.description))
+        }
+        var assigned: Set<Subject> = []
+        project.kindAssignments.removeAll { assignment in
+            if assigned.insert(assignment.subject).inserted { return false }
+            notices.append(Notice(.assignedTwice, PartPath.decisions, detail: "\(assignment.subject)"))
+            return true
+        }
+        for item in project.items where project.hasContainerLoop(item.id) {
+            if let index = project.items.firstIndex(where: { $0.id == item.id }) { project.items[index].within = nil }
+            notices.append(Notice(.containsItself, PartPath.story, detail: item.id.description))
+        }
+        return notices
+    }
+
+    /// Two copies of one identity, in reading order: the first keeps it.
+    private static func replaceRepeatedIdentities(_ project: inout Project) -> [Notice] {
+        let all = project.collectIdentities()
+        guard Set(all).count != all.count else { return [] }
+        var notices: [Notice] = []
+        // Seeded by the project, so opening the same file twice repairs it the same way.
+        var ids = IdentityMaker(RepeatableGenerator(seed: project.id.uuid))
+        separateRecords(&project, &ids)
+        var claims = IdentityClaims(used: Set(project.outline.all.map(\.uuid)))
+        claims.used.formUnion([project.id.uuid])
+        for id in project.outline.all {
+            guard let section = project.sections[id] else { continue }
+            claims.used.remove(id.uuid)
+            let repaired = section.claimed(&claims, &ids)
+            if repaired != section {
+                notices.append(Notice(.repeatedIdentity, PartPath.section(id)))
+                project.sections[id] = repaired
+            }
+        }
+        func unique<Subject>(_ id: Identity<Subject>, _ path: String) -> Identity<Subject> {
+            let kept = claims.keepOrReplace(id, &ids)
+            if kept != id { notices.append(Notice(.repeatedIdentity, path, detail: id.description)) }
+            return kept
+        }
+        for index in project.worlds.indices {
+            project.worlds[index].id = unique(project.worlds[index].id, PartPath.project)
+        }
+        for index in project.kinds.indices {
+            project.kinds[index].id = unique(project.kinds[index].id, PartPath.project)
+            project.kinds[index].replaces.removeAll { !claims.claimIfFree($0.uuid) }
+        }
+        func repairItem(_ item: inout StoryItem) {
+            item.id = unique(item.id, PartPath.story)
+            for index in item.absorbed.indices { repairItem(&item.absorbed[index]) }
+        }
+        for index in project.items.indices { repairItem(&project.items[index]) }
+        for index in project.decisions.indices {
+            project.decisions[index].id = unique(project.decisions[index].id, PartPath.decisions)
+        }
+        return notices
+    }
+}
+
+extension ProjectParts {
+    /// A scene can be both present and recorded as joined, if files from two different saves were mixed.
+    /// The present one keeps the identity. The record keeps its title and note under a new one.
+    private static func separateRecords(_ project: inout Project, _ ids: inout IdentityMaker) {
+        var used: Set<UUID> = []
+        for section in project.sections.values {
+            var bare = section
+            bare.header.absorbedScenes = []
+            bare.header.absorbedSections = []
+            bare.setContent(opening: section.opening, scenes: section.scenes.map { scene in
+                ProjectScene(header: SceneHeader(record: scene.header.record), blocks: scene.blocks)
+            })
+            used.formUnion(bare.identities)
+        }
+        var claims = IdentityClaims(used: used)
+        for id in project.outline.all {
+            guard var section = project.sections[id] else { continue }
+            for index in section.header.absorbedScenes.indices {
+                section.header.absorbedScenes[index].id =
+                    claims.keepOrReplace(section.header.absorbedScenes[index].id, &ids)
+            }
+            for index in section.header.absorbedSections.indices {
+                section.header.absorbedSections[index].id =
+                    claims.keepOrReplace(section.header.absorbedSections[index].id, &ids)
+            }
+            var scenes = section.scenes
+            for index in scenes.indices {
+                for record in scenes[index].header.absorbed.indices {
+                    scenes[index].header.absorbed[record].id =
+                        claims.keepOrReplace(scenes[index].header.absorbed[record].id, &ids)
+                }
+            }
+            section.setContent(opening: section.opening, scenes: scenes)
+            project.sections[id] = section
+        }
+    }
+}
+
+/// Something the author should be told about after opening. Nothing it describes has been thrown away.
+public struct Notice: Hashable, Sendable, CustomStringConvertible {
+    public enum Kind: String, Hashable, Sendable {
+        /// Listed by the project but not in the package.
+        case missing
+        /// There, but unreadable. Its bytes are kept.
+        case damaged
+        /// Readable, but not what was last saved.
+        case changedOutside
+        /// Text no outline mentions. It was put under Not placed.
+        case notInOutline
+        case listedTwice
+        case repeatedIdentity
+        case missingWorld
+        case missingKind
+        case assignedTwice
+        case containsItself
+        /// An unreadable file set aside by an earlier save.
+        case setAside
+    }
+
+    public let kind: Kind
+    public let path: String
+    public let detail: String
+
+    package init(_ kind: Kind, _ path: String, detail: String = "") {
+        self.kind = kind
+        self.path = path
+        self.detail = detail
+    }
+
+    public var description: String { detail.isEmpty ? "\(kind) \(path)" : "\(kind) \(path): \(detail)" }
+}
+
+/// A small repeatable generator, for repairs that must come out the same every time.
+package struct RepeatableGenerator: RandomNumberGenerator, Sendable {
+    private var state: UInt64
+
+    package init(seed: UInt64) {
+        state = seed
+    }
+
+    package init(seed: UUID) {
+        state = withUnsafeBytes(of: seed.uuid) { bytes in
+            bytes.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
+        }
+    }
+
+    package mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var value = state
+        value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+        return value ^ (value >> 31)
+    }
+}

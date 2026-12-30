@@ -1,0 +1,58 @@
+name: Project core
+
+on:
+  pull_request:
+    paths:
+      - "Packages/ProjectCore/**"
+      - ".github/workflows/core.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Packages/ProjectCore/**"
+      - ".github/workflows/core.yml"
+  workflow_dispatch:
+    inputs:
+      first_seed:
+        description: "First seed for the random edits. Leave empty for the usual ones."
+        required: false
+        type: string
+      seed:
+        description: "Replay only this seed."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test
+    # The standard runner, free for public repositories. Never an -xlarge one: those cost money.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      # Chosen on purpose, so a new default on the runner cannot change the result.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: Packages/ProjectCore
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the tools
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+      - name: Build
+        run: swift build --build-tests
+      - name: Test
+        env:
+          PROJECT_FIRST_SEED: ${{ inputs.first_seed }}
+          PROJECT_SEED: ${{ inputs.seed }}
+        run: swift test --skip-build
