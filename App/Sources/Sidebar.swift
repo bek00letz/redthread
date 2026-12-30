@@ -362,6 +362,21 @@ final class SidebarOutline: NSOutlineView {
     /// What is dragged left the list, or was let go.
     var onDragOut: () -> Void = {}
 
+    /// Where the list was scrolled to when AppKit last asked what a drop would mean.
+    private var placeAsked: NSPoint?
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        placeAsked = enclosingScrollView?.contentView.bounds.origin
+        return super.draggingEntered(sender)
+    }
+
+    /// AppKit asks again only when the pointer moves. Held still near an edge, it is the list that moves, and other
+    /// rows come under the pointer.
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        if enclosingScrollView?.contentView.bounds.origin != placeAsked { return draggingEntered(sender) }
+        return super.draggingUpdated(sender)
+    }
+
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
         super.draggingExited(sender)
         onDragOut()

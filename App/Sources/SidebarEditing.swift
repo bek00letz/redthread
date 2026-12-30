@@ -181,7 +181,8 @@ extension SidebarController {
     func outlineView(
         _ view: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int
     ) -> Bool {
-        guard let slot = slot(info, item, index), let moves = dragging else { return false }
+        // Where the line is, and nowhere else.
+        guard let slot = proposed, let moves = dragging else { return false }
         #if DEBUG
         Rehearsal.note("dropped at \(slot)")
         #endif
@@ -208,7 +209,12 @@ extension SidebarController {
         let own = outline.row(forItem: parent)
         guard own >= 0 else { return nil }
         func seen(_ rect: NSRect) -> NSRect { landing.convert(rect, from: outline) }
-        guard let index else { return .ring(seen(outline.rect(ofRow: own).insetBy(dx: SidebarRowView.inset, dy: 0))) }
+        guard let index else {
+            var ring = outline.rect(ofRow: own).insetBy(dx: SidebarRowView.inset, dy: 0)
+            // A heading is as high as its letters and begins at the edge. It needs air around it.
+            if case .zone = parent.item.id { ring = ring.insetBy(dx: -4, dy: -4) }
+            return .ring(seen(ring))
+        }
         let y: CGFloat
         if index < parent.children.count {
             y = outline.rect(ofRow: outline.row(forItem: parent.children[index])).minY
