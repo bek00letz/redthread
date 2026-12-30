@@ -26,6 +26,6 @@ A meaning is written the way `TimeMeaning.description` writes it:
 
 A distance in years leads to a calendar year, one in months to a month, one in weeks to the seven days around it, and one in days to a day.
 
-Below the line `===`, `wrong:` lists the planted mistakes with their passages, and `fine:` what only looks like one.
+Below the line `===`, `wrong:` lists the planted mistakes with their passages, and `fine:` what only looks like one. `places:` lists the places by name, for the memory. The two `places:` lines were added later, before the second story was scored. Its words and marks were not touched.
 
 Anything found where there is no mark counts as wrong.

@@ -1,0 +1,143 @@
+import Foundation
+import ProjectModel
+import StoryMemory
+import StoryTime
+import Testing
+
+extension Timeline {
+    func place(_ passage: Passage) -> String { moment(at: passage)?.placement.description ?? "nowhere" }
+}
+
+/// Where things are, what they rest on, what is asked, and the author's word.
+struct TimelineTests {
+    private func timeline(_ story: Story, _ names: [String] = [], _ answers: [TimeAnswer] = []) async -> Timeline {
+        Timeline(TimeReader().read(story.project, record: await story.record(names)), answers: answers)
+    }
+
+    @Test func chapterOrderIsNoProof() async throws {
+        let story = try Story("It rained on 3 April 1911.", "Two days later it snowed.")
+        let open = await timeline(story)
+        #expect(open.place(story.passage("Two days")) == "?")
+        let date = try #require(open.moment(at: story.passage("3 April")))
+        #expect(open.openDistances.map(\.candidates) == [[date.id]])
+
+        let answer = TimeAnswer.distance(story.passage("Two days later"), from: story.passage("3 April 1911"))
+        let settled = await timeline(story, [], [answer])
+        #expect(settled.place(story.passage("Two days")) == "1911-04-05" && settled.openDistances.isEmpty)
+        #expect(settled.moment(at: story.passage("Two days"))?.judgement.certainty == .likely, "the date itself was only found")
+        let sure = await timeline(story, [], [answer, .anchor(story.passage("3 April 1911"))])
+        #expect(sure.moment(at: story.passage("Two days"))?.judgement.certainty == .certain)
+    }
+
+    @Test func aStepBackInTimeMakesTheNextDistanceAQuestion() async throws {
+        let story = try Story("It rained on 3 April 1911.\n\nIn 1899 the lock was dug. Two years later it opened.\n\nThe next day it snowed.")
+        let found = await timeline(story)
+        #expect(found.place(story.passage("Two years")) == "1901")
+        #expect(found.place(story.passage("next day")) == "?" && found.openDistances.count == 1)
+    }
+
+    @Test func leapYearsAndTheTurnOfTheCentury() async throws {
+        let story = try Story("It rained on 28 February 1900. The next day it snowed.", "It rained on 28 February 1904. The next day it snowed.",
+                              "It rained on 31 December 1899. Two days later it snowed.", "It rained on 31 January 1911. A month later it snowed.")
+        let found = await timeline(story)
+        #expect(found.place(story.passage("next day")) == "1900-03-01" && found.place(story.passage("next day", 1)) == "1904-02-29")
+        #expect(found.place(story.passage("Two days")) == "1900-01-02" && found.place(story.passage("month later")) == "1911-02")
+    }
+
+    @Test func wrongWeekdaysAndDaysThatNeverWere() async throws {
+        func reasons(_ text: String) async throws -> [Mismatch.Reason] { await timeline(try Story(text)).mismatches.map(\.reason) }
+        #expect(try await reasons("They met on Tuesday, 3 April 1911.") == [.weekday])
+        #expect(try await reasons("They met on Monday, 3 April 1911.") == [])
+        #expect(try await reasons("They met on 3 April 1911. On Friday, 7 April they met again.") == [])
+        #expect(try await reasons("They met on 3 April 1911. On Sunday, 9 April they met again. On Monday, 12 April they parted.") == [.weekday])
+        // A Monday in the calendar used in Russia then, and a day only that calendar had.
+        #expect(try await reasons("They met on Monday, 25 October 1899.") == [])
+        #expect(try await reasons("They met on 29 February 1900.") == [])
+        // Before calendars agreed there is nothing to compare with.
+        #expect(try await reasons("They met on Monday, 3 April 1611.") == [])
+        #expect(try await reasons("They met on 29 February 1925.") == [.noSuchDay])
+        #expect(try await reasons("“It was Tuesday, 3 April 1911,” he said.") == [])
+    }
+
+    @Test func agesAndBirths() async throws {
+        let names = ["Ada", "May"], tail = "\n\nEveryone liked Ada and May."
+        func passages(_ text: String, _ answers: (Story) -> [TimeAnswer] = { _ in [] }) async throws -> [[String]] {
+            let story = try Story(text + tail)
+            return await timeline(story, names, answers(story)).mismatches.map { $0.passages.map(\.quote.string) }
+        }
+        #expect(try await passages("In 1920 Ada was twenty-five. Ada was born in 1902.") == [["1902", "twenty-five"]])
+        #expect(try await passages("In 1920 Ada was eighteen. Ada was born in 1902.") == [])
+        #expect(try await passages("In 1920 May was twenty-five. Ada was born in 1902.") == [])
+        #expect(try await passages("In 1920 Ada was nine. In 1922 Ada was sixty.") == [], "over forty years apart is another Ada")
+        #expect(try await passages("“In 1920 Ada was twenty-five,” he said. Ada was born in 1902.") == [])
+        #expect(try await passages("She dreamed that in 1920 Ada was twenty-five. \n\nAda was born in 1902.") == [])
+        let fits = try await passages("In 1920 Ada was twenty-five. Ada was born in 1902.") { [.fits([$0.passage("1902"), $0.passage("twenty-five")])] }
+        #expect(fits == [])
+    }
+
+    @Test func theAuthorsBirthDateWins() async throws {
+        let story = try Story("In 1920 Ada was twenty-five.\n\nWhen Ada was nine, it burned.")
+        let record = await story.record(["Ada"]), reading = TimeReader().read(story.project, record: record)
+        let ada = try #require(record.entities.first), world = story.project.worlds[0].id
+        let timeline = Timeline(reading, answers: [.born(ada.id, StoryDate(1902, 5, 1), isReal: false, in: world)])
+        #expect(timeline[.birth(.item(ada.id))]?.judgement.certainty == .certain)
+        #expect(timeline.place(story.passage("nine")) == "1911-05-01..1912-04-30")
+        #expect(timeline.mismatches.map(\.passages.count) == [1])
+    }
+
+    @Test func arrivingBeforeLeaving() async throws {
+        let text = "On 5 May 1911 it rained and they saw Ada. Ada went away and Ada left on 5 May 1911. She arrived on 3 May 1911."
+        #expect(await timeline(try Story(text), ["Ada"]).mismatches.map(\.reason) == [.journey])
+        let had = text.replacingOccurrences(of: "She arrived", with: "She had arrived")
+        #expect(await timeline(try Story(had), ["Ada"]).mismatches == [])
+    }
+
+    @Test func worldsAreApart() async throws {
+        let story = try Story(["It rained on 3 April 1911. Ada was nine.", "Two days later it snowed. In 1970 Ada was twenty."], form: .storyCollection)
+        let found = await timeline(story, ["Ada"])
+        #expect(found.anchors.count == 2 && found.mismatches.isEmpty)
+        #expect(found.openDistances.map(\.candidates) == [[]], "nothing from another world is offered")
+    }
+
+    @Test func answersThatCannotHoldAreHandedBack() async throws {
+        let story = try Story("It rained on 3 April 1911. Two days later it snowed. A week later the fire came.")
+        let one = story.passage("Two days later"), two = story.passage("week later"), fire = story.passage("fire")
+        let circle = TimeAnswer.distance(two, from: one), back = TimeAnswer.distance(one, from: two)
+        let found = await timeline(story, [], [circle, back])
+        #expect(found.unplacedAnswers == [back] && found.place(two) == "1911-04-09..1911-04-15")
+
+        // The author's link turns a found one round, and the found one goes.
+        let turned = await timeline(story, [], [back])
+        #expect(turned.unplacedAnswers == [] && turned.place(two) == "?")
+
+        // Any words can be a time.
+        let burned = await timeline(story, [], [.sameTime(fire, two)])
+        #expect(burned.place(fire) == burned.place(two) && burned.moment(at: fire)?.judgement.certainty == .likely)
+
+        let gone = TimeAnswer.realHistory(Passage(block: one.block, range: 0..<3, quote: "Was"))
+        #expect(await timeline(story, [], [gone]).unplacedAnswers == [gone])
+        let removed = await timeline(story, [], [.notADate(story.passage("3 April 1911"))])
+        #expect(removed.moment(at: story.passage("3 April")) == nil && removed.anchors.isEmpty)
+        #expect(removed.place(one) == "?")
+    }
+
+    @Test func sameTimeWithDifferentDatesIsAsked() async throws {
+        let story = try Story("The lock opened in 1911.", "The lock opened in 1912.")
+        let found = await timeline(story, [], [.sameTime(story.passage("1911"), story.passage("1912"))])
+        #expect(found.mismatches.map(\.reason) == [.notTheSameTime])
+    }
+
+    /// The practice story of the memory has two planted mistakes about time. Alone, the rules stay silent about both:
+    /// one age stands far from its owner, and one date has no year. One answer is enough to ask about the second.
+    @Test func oneAnswerIsEnoughToAskAboutAWrongWeekday() async throws {
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Fixtures/Stories/cut-rope")
+        let story = try Story((1...9).map {
+            try String(contentsOf: folder.appending(path: "chapter-0\($0).txt"), encoding: .utf8).trimmingCharacters(in: .newlines)
+        })
+        let names = ["Ilse Brandt", "Ilse", "Odo Farrow", "Odo", "Lena", "Marta Brandt", "Anton Brandt", "Anton"]
+        #expect(await timeline(story, names).mismatches == [])
+        let tuesday = story.passage("Tuesday, the tenth of October"), saturday = story.passage("third of October 1987, a Saturday")
+        let settled = await timeline(story, names, [.distance(tuesday, from: saturday)])
+        #expect(settled.mismatches == [Mismatch(reason: .weekday, passages: [tuesday, saturday])])
+    }
+}

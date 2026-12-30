@@ -1,0 +1,117 @@
+import ProjectModel
+import StoryMemory
+import StoryTime
+import Testing
+
+/// What the words of one sentence are taken to mean.
+struct FindingTests {
+    static func found(_ text: String, _ names: [String] = [], language: LanguageTag = "en", _ languages: [TimeLanguage] = [.english]) async throws -> [TimeExpression] {
+        // The memory doubts a name that only starts sentences.
+        let story = try Story([([text] + names.map { "so \($0)" }).joined(separator: "\n\n")], language: language)
+        return TimeReader(languages: languages).read(story.project, record: await story.record(names)).expressions
+    }
+
+    @Test(arguments: [
+        ("They met on 3 April 1911.", "1911-04-03"),
+        ("They met on the third of April, 1911.", "1911-04-03"),
+        ("They met on the 3rd of April 1911, a Monday.", "1911-04-03 monday"),
+        ("They met on April 3, 1911.", "1911-04-03"),
+        ("They met on Mon Sept. 4 in the rain.", "*-09-04"),
+        ("They met on 25/12/1911.", "1911-12-25"),
+        // Either the third of October or the tenth of March.
+        ("They met on 3/10/1911.", "1911"),
+        ("It opened in nineteen eleven.", "1911"),
+        ("It opened in nineteen hundred and four.", "1904"),
+        ("It opened in the 1890s.", "1890..1899"),
+        ("It opened in the fourteenth century.", "1301..1400"),
+        ("It opened in 44 BC.", "44"),
+        ("It opened in the winter of 1911.", "1911 winter"),
+        ("In May the roses came.", "*-05"),
+        ("She woke at 9:15 as usual.", "09:15"),
+        ("She woke at nine in the evening.", "21:00"),
+        ("Three years later the roof fell.", "+3 years"),
+        ("Twenty-one days after 3 April 1911 it rained.", "+21 days"),
+        ("A fortnight later it rained.", "+2 weeks"),
+        ("Some weeks later it rained.", "+? weeks"),
+        ("The week before, it had rained.", "-1 week"),
+        ("The following year it rained.", "+1 year"),
+        ("That winter it rained.", "same winter"),
+    ])
+    func means(_ text: String, _ meaning: String) async throws {
+        let first = try await Self.found(text).first?.meaning.description
+        #expect(first == (meaning == "44" ? "-43" : meaning))
+    }
+
+    @Test(arguments: [
+        ("Ada was nine that winter.", "age 9"),
+        ("Ada was thirty-four years old.", "age 34"),
+        ("Ada, nine, said nothing.", "age 9"),
+        ("Ada turned twelve.", "age 12"),
+        ("Nine-year-old Ada said nothing.", "age 9"),
+        ("Ada was about sixty.", "age 54..66"),
+        ("When Ada was nine, it burned.", "at age 9"),
+        ("At the age of nine, Ada left.", "at age 9"),
+        ("Ada came in. She was a woman in her forties.", "age 40..49"),
+    ])
+    func isAnAgeOfAda(_ text: String, _ meaning: String) async throws {
+        let first = try #require(try await Self.found(text, ["Ada"]).first)
+        #expect(first.meaning.description == meaning && first.who != nil)
+    }
+
+    /// Names, verbs, houses, amounts and other calendars.
+    @Test(arguments: [
+        "May might march, and Will may fall.", "He lived at 1911 Harbour Road.", "He lived in 1911 Harbour Road until the end.",
+        "She counted 1911 bricks and 1,200 nails.", "It cost $1911.", "She was nine miles from home.", "She was one of nine.",
+        "They stayed for three years.", "On the ninth of Frostmoon the giant woke.", "In the year 412 of the Long Reign it rained.",
+        "He ran 3 of the 9 miles.", "They waited day after day.", "The house was nine years old.", "Spring water ran down the wall.",
+        "Second, he was late.", "She read page 1850 twice.",
+    ])
+    func isNoTime(_ text: String) async throws {
+        #expect(try await Self.found(text).filter { $0.judgement.certainty > .question } == [])
+    }
+
+    @Test func aNameIsNotAMonth() async throws {
+        let text = "August Lind met May Corran in May. In August's opinion June Abbot was late."
+        #expect(try await Self.found(text, ["August Lind", "August", "May Corran", "June Abbot"]).map(\.meaning.description) == ["*-05"])
+    }
+
+    @Test func anAgeBelongsToNobodyWhenTwoPeopleAreNear() async throws {
+        #expect(try await Self.found("Ada met Bo. She was nine.", ["Ada", "Bo"]).map(\.who) == [nil])
+        #expect(try await Self.found("Ada met Bo. She was nine.", ["Ada"]).map(\.who) == [nil], "nobody knows Bo")
+        #expect(try await Self.found("Ada looked at her mother. She was forty.", ["Ada"]).map(\.who) == [nil])
+    }
+
+    @Test(arguments: [
+        ("“It was in 1911,” he said.", Telling.spoken), ("He said that it was built in 1911.", .spoken), ("— It was in 1911.", .spoken),
+        ("She dreamed. It was winter. In 1911 the lock was full.", .imagined), ("If it rained in 1911, he forgot.", .imagined),
+        ("It had been built in 1911.", .remembered), ("It opened in 1911.", .narrated), ("> It opened in 1911.", .letter),
+    ])
+    func whoSaysIt(_ text: String, _ telling: Telling) async throws {
+        #expect(try await Self.found(text).last?.telling == telling)
+    }
+
+    /// Another language is a table of words and patterns. This one is made up of a little Romanian.
+    @Test func anotherLanguageIsOnlyData() async throws {
+        let romanian = TimeLanguage(
+            code: "ro",
+            words: [
+                "cardinal": ["trei": 3, "nouă": 9], "month": ["aprilie": 4, "mai": 5], "later": ["târziu": 0], "yearword": ["ani": 0],
+                "many": ["ani": TimeLanguage.unit(.year)], "pronoun": ["ea": 0],
+            ],
+            rules: [
+                .init(.date, "$day $month $year?"), .init(.bareYear, "în $year"), .init(.later, "$n $many mai $later"),
+                .init(.age, "$who avea $n $yearword"),
+            ]
+        )
+        let text = "Pe 3 aprilie 1911 a plouat. Ada avea nouă ani. Trei ani mai târziu, în 1914, a nins."
+        let found = try await Self.found(text, ["Ada"], language: "ro", [.english, romanian])
+        #expect(found.map(\.meaning.description) == ["1911-04-03", "age 9", "+3 years", "1914"])
+        #expect(found[1].who != nil)
+    }
+
+    @Test func aLanguageWithoutRulesFindsNothingAndSaysSo() async throws {
+        let story = try Story(["Pe 3 mai 1911 a plouat."], language: "ro")
+        let reading = TimeReader().read(story.project)
+        #expect(reading.expressions.isEmpty && reading.unknownLanguages == ["ro"])
+    }
+}
