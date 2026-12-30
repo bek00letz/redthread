@@ -118,13 +118,13 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends libreoffice-writer
           soffice --version
-      - name: LibreOffice reads every paragraph
+      - name: LibreOffice reads every paragraph and footnote
         if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/read" "$RUNNER_TEMP/rewritten"
-          soffice --headless --convert-to 'txt:Text (encoded):UTF8' --outdir "$RUNNER_TEMP/read" "$RUNNER_TEMP"/samples/*.docx > /dev/null
-          python3 compare.py "$RUNNER_TEMP/samples" "$RUNNER_TEMP/read"
           soffice --headless --convert-to docx --outdir "$RUNNER_TEMP/rewritten" "$RUNNER_TEMP/samples/small-book.docx" > /dev/null
+          soffice --headless --convert-to fodt --outdir "$RUNNER_TEMP/read" "$RUNNER_TEMP"/samples/*.docx > /dev/null
+          python3 compare.py "$RUNNER_TEMP/samples" "$RUNNER_TEMP/read"
       - name: Keep what LibreOffice wrote itself
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

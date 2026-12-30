@@ -30,6 +30,31 @@ struct OutsideTests {
         }.filter { $0.contains { !$0.isWhitespace } }
     }
 
+    /// What the other programs have to find: the paragraphs in order, and the words of every footnote.
+    private struct Expected: Encodable {
+        var lines: [String]
+        var notes: [String]
+
+        init(_ project: Project) {
+            lines = OutsideTests.lines(project)
+            notes = []
+            for section in project.inOrder { collect(section.opening + section.scenes.filter { !$0.isUnwritten }.flatMap(\.blocks)) }
+        }
+
+        private mutating func collect(_ blocks: [TextBlock], isInNote: Bool = false) {
+            for block in blocks {
+                if isInNote { notes.append(block.inlines.map { if case .text(let text, _) = $0 { text.string } else { "" } }.joined()) }
+                for inline in block.inlines {
+                    switch inline {
+                    case .footnote(let note): collect(note.content, isInNote: true)
+                    case .picture(let picture): collect(picture.caption, isInNote: isInNote)
+                    case .text, .unknown: break
+                    }
+                }
+            }
+        }
+    }
+
     @Test("macOS reads every word back, in order", arguments: 0..<60)
     @MainActor
     func appleReader(_ number: Int) throws {
@@ -58,7 +83,7 @@ struct OutsideTests {
         for (number, sample) in Self.samples.enumerated() {
             let file = try WordExport.make(from: sample.project, options: Self.options(number)) { sample.pictures[$0]! }
             try file.data.write(to: folder.appending(path: sample.name + ".docx"))
-            try JSONEncoder().encode(Self.lines(sample.project)).write(to: folder.appending(path: sample.name + ".json"))
+            try JSONEncoder().encode(Expected(sample.project)).write(to: folder.appending(path: sample.name + ".json"))
         }
         let story = try Self.smallBook()
         try story.write(to: folder.appending(path: "small-book.docx"))

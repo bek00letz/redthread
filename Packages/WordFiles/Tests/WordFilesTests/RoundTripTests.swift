@@ -77,6 +77,19 @@ struct RoundTripTests {
         if Kept(last.project, nil) != after { throw Difference(description: "The second trip differs from the first") }
     }
 
+    @Test("random projects differ from one another")
+    func seedsAreIndependent() throws {
+        var owners: [String: Set<UInt64>] = [:]
+        for seed in UInt64(0)..<200 {
+            var maker = RandomProject(seed: seed)
+            for block in try maker.make().sections.values.flatMap(\.blocks) where block.plainText.count > 40 {
+                owners[block.plainText, default: []].insert(seed)
+            }
+        }
+        #expect(owners.count > 200)
+        #expect(owners.values.allSatisfy { $0.count == 1 }, "The same long paragraph came up for different seeds")
+    }
+
     @Test("private things stay private unless asked for")
     func privacy() throws {
         var ids = IdentityMaker.repeatable(1)

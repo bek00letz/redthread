@@ -8,11 +8,17 @@ import UniformTypeIdentifiers
 /// The same numbers every time for the same seed.
 struct Dice: RandomNumberGenerator, Sendable {
     private var state: UInt64
-    init(_ seed: UInt64) { state = seed &* 0x9E37_79B9_7F4A_7C15 &+ 0x1234_5678_9ABC_DEF1 }
+    /// The seed is stirred first. Without that, neighbouring seeds give the same numbers one step apart,
+    /// and a thousand projects would mostly be the same one.
+    init(_ seed: UInt64) { state = Dice.stirred(Dice.stirred(seed &+ 0x1234_5678_9ABC_DEF1) ^ 0x5851_F42D_4C95_7F2D) }
 
     mutating func next() -> UInt64 {
         state &+= 0x9E37_79B9_7F4A_7C15
-        var z = state
+        return Dice.stirred(state)
+    }
+
+    private static func stirred(_ value: UInt64) -> UInt64 {
+        var z = value
         z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
         z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
         return z ^ (z >> 31)
