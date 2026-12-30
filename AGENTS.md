@@ -57,3 +57,4 @@ Use standard Mac control sizes, with the whole row or button clickable. The 44pt
 
 - Builds, tests and lint run in GitHub Actions. Do not run the full suite on the author's Mac.
 - The engine comes from Draftline (MIT). Keep its licence and copyright notice.
+- Redthread itself is GPL, version 3 or later. Anything added must have a licence that allows that, and be listed in THIRD-PARTY-NOTICES.md.
