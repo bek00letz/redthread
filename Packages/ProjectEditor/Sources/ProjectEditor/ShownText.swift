@@ -13,6 +13,16 @@ struct ShownText {
         var block: TextBlock
         var scene: SceneHeader?
         var startsScene: Bool
+        /// The last line of a poem, which has a gap below it.
+        var endsVerse = false
+    }
+
+    /// What is drawn on the page beside the letters.
+    struct Drawn: Equatable {
+        /// Where each scene after the first begins.
+        var sceneStarts: [Int] = []
+        /// Neighbouring paragraphs of one letter are one range.
+        var letters: [Range<Int>] = []
     }
 
     private var paragraphs: [Paragraph] = []
@@ -21,8 +31,7 @@ struct ShownText {
     /// Paragraphs left alone because a character was being composed in them.
     private var unfinished: Set<BlockID> = []
 
-    /// Where each scene after the first begins.
-    private(set) var sceneStarts: [Int] = []
+    private(set) var drawn = Drawn()
     private(set) var length = 0
 
     private static func paragraphs(of section: ProjectSection) -> [Paragraph] {
@@ -32,6 +41,9 @@ struct ShownText {
                 result.append(Paragraph(block: block, scene: scene.header, startsScene: index == 0 && !result.isEmpty))
             }
         }
+        for index in result.indices where result[index].block.kind == .verse {
+            result[index].endsVerse = index + 1 == result.count || result[index + 1].block.kind != .verse
+        }
         return result
     }
 
@@ -39,7 +51,7 @@ struct ShownText {
         let text = NSMutableAttributedString()
         for paragraph in paragraphs {
             text.append(SectionText.render(paragraph.block, in: paragraph.scene) { header, marks in
-                look.attributes(header, marks, startsScene: paragraph.startsScene)
+                look.attributes(header, marks, startsScene: paragraph.startsScene, endsVerse: paragraph.endsVerse)
             })
         }
         return text
@@ -61,9 +73,16 @@ struct ShownText {
 
     private mutating func measure() {
         var position = 0
-        sceneStarts = []
+        drawn = Drawn()
         for (paragraph, length) in zip(paragraphs, lengths) {
-            if paragraph.startsScene { sceneStarts.append(position) }
+            if paragraph.startsScene { drawn.sceneStarts.append(position) }
+            if paragraph.block.kind == .letter {
+                if !paragraph.startsScene, let last = drawn.letters.last, last.upperBound == position {
+                    drawn.letters[drawn.letters.count - 1] = last.lowerBound..<(position + length)
+                } else {
+                    drawn.letters.append(position..<(position + length))
+                }
+            }
             position += length
         }
         length = position

@@ -14,12 +14,18 @@ protocol WritingViewOwner: AnyObject {
     func cutSelection()
     func toggle(_ style: InlineStyle)
     func isOn(_ style: InlineStyle) -> Bool
+    func setElement(_ element: ProjectForm.TextElement)
+    func state(of element: ProjectForm.TextElement) -> NSControl.StateValue
+    func setLanguage(_ language: LanguageTag)
+    func state(of language: LanguageTag) -> NSControl.StateValue
     func dragged(_ body: () -> Bool) -> Bool
     func leaveUpwards()
     func widthDidChange()
     var clipboard: Clipboard { get }
     var sceneStarts: [Int] { get }
     var sceneGap: CGFloat { get }
+    /// The letters somebody in the story wrote, each as one range.
+    var letters: [Range<Int>] { get }
 }
 
 /// The page. It lets AppKit do what it is good at, which is typing, input methods, dictation, selection and
@@ -140,6 +146,14 @@ final class WritingView: NSTextView {
     @objc func toggleBold(_ sender: Any?) { owner?.toggle(.strong) }
     @objc func toggleItalic(_ sender: Any?) { owner?.toggle(.emphasis) }
 
+    @objc func setTextElement(_ sender: Any?) {
+        if let element = (sender as? NSMenuItem)?.representedObject as? ProjectForm.TextElement { owner?.setElement(element) }
+    }
+
+    @objc func setTextLanguage(_ sender: Any?) {
+        if let language = (sender as? NSMenuItem)?.representedObject as? LanguageTag { owner?.setLanguage(language) }
+    }
+
     // AppKit asks a text view about menu items in one way and about everything else in another.
     override func validateMenuItem(_ item: NSMenuItem) -> Bool { validate(item) ?? super.validateMenuItem(item) }
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
@@ -147,35 +161,47 @@ final class WritingView: NSTextView {
     }
 
     private func validate(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
-        let style: InlineStyle? = switch item.action {
-        case #selector(toggleBold(_:)): .strong
-        case #selector(toggleItalic(_:)): .emphasis
-        default: nil
+        let menuItem = item as? NSMenuItem, state: NSControl.StateValue?
+        switch item.action {
+        case #selector(toggleBold(_:)): state = owner?.isOn(.strong) == true ? .on : .off
+        case #selector(toggleItalic(_:)): state = owner?.isOn(.emphasis) == true ? .on : .off
+        case #selector(setTextElement(_:)):
+            state = (menuItem?.representedObject as? ProjectForm.TextElement).flatMap { owner?.state(of: $0) }
+        case #selector(setTextLanguage(_:)):
+            state = (menuItem?.representedObject as? LanguageTag).flatMap { owner?.state(of: $0) }
+        default: return nil
         }
-        guard let style else { return nil }
-        (item as? NSMenuItem)?.state = owner?.isOn(style) == true ? .on : .off
+        menuItem?.state = state ?? .off
         return isEditable
     }
 
     // MARK: Drawing
 
-    /// Between two scenes stand three small dots. They are drawn, not typed, so no one can delete half of one.
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
-        guard let owner, let layoutManager, let textContainer, !owner.sceneStarts.isEmpty else { return }
+        guard let owner, let layoutManager, let textContainer, !owner.sceneStarts.isEmpty || !owner.letters.isEmpty
+        else { return }
         let origin = textContainerOrigin
         let glyphs = layoutManager.glyphRange(
             forBoundingRect: rect.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: 0, dy: -owner.sceneGap),
             in: textContainer
         )
         let visible = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        let isHighContrast = effectiveAppearance.isHighContrast
-        (isHighContrast ? NSColor.labelColor : NSColor.tertiaryLabelColor).setFill()
+        drawSceneBreaks(owner, visible, layoutManager, textContainer)
+        drawLetterEdges(owner, visible, layoutManager)
+    }
+
+    /// Between two scenes stand three small dots. They are drawn, not typed, so no one can delete half of one.
+    private func drawSceneBreaks(
+        _ owner: any WritingViewOwner, _ visible: NSRange, _ layoutManager: NSLayoutManager, _ container: NSTextContainer
+    ) {
+        let origin = textContainerOrigin
+        (effectiveAppearance.isHighContrast ? NSColor.labelColor : NSColor.tertiaryLabelColor).setFill()
         for start in owner.sceneStarts where NSLocationInRange(start, visible) {
             let line = layoutManager.lineFragmentUsedRect(
                 forGlyphAt: layoutManager.glyphIndexForCharacter(at: start), effectiveRange: nil
             )
-            let y = origin.y + line.minY - owner.sceneGap / 2, x = origin.x + textContainer.size.width / 2
+            let y = origin.y + line.minY - owner.sceneGap / 2, x = origin.x + container.size.width / 2
             let size = max(3, (owner.sceneGap / 18).rounded())
             for step in -1...1 {
                 let center = x + CGFloat(step) * size * 4
@@ -184,17 +210,28 @@ final class WritingView: NSTextView {
         }
     }
 
+    /// A thin line runs down the side of a letter, like the edge of the sheet it is on.
+    private func drawLetterEdges(_ owner: any WritingViewOwner, _ visible: NSRange, _ layoutManager: NSLayoutManager) {
+        let origin = textContainerOrigin, width = max(1, (owner.sceneGap / 40).rounded())
+        (effectiveAppearance.isHighContrast ? NSColor.labelColor : NSColor.tertiaryLabelColor).setFill()
+        for letter in owner.letters {
+            guard let shown = NSRange(letter).intersection(visible), shown.length > 0 else { continue }
+            let first = layoutManager.lineFragmentUsedRect(
+                forGlyphAt: layoutManager.glyphIndexForCharacter(at: shown.location), effectiveRange: nil
+            )
+            let last = layoutManager.lineFragmentUsedRect(
+                forGlyphAt: layoutManager.glyphIndexForCharacter(at: shown.upperBound - 1), effectiveRange: nil
+            )
+            let edge = NSRect(x: origin.x + width, y: origin.y + first.minY, width: width, height: last.maxY - first.minY)
+            NSBezierPath(roundedRect: edge, xRadius: width / 2, yRadius: width / 2).fill()
+        }
+    }
+
     override func setFrameSize(_ size: NSSize) {
         let isNewWidth = size.width != frame.width
         super.setFrameSize(size)
         if isNewWidth { owner?.widthDidChange() }
     }
-}
-
-/// The style commands, for a menu that knows nothing of the page.
-@MainActor @objc public protocol TextStyling {
-    func toggleBold(_ sender: Any?)
-    func toggleItalic(_ sender: Any?)
 }
 
 extension WritingView: TextStyling {}

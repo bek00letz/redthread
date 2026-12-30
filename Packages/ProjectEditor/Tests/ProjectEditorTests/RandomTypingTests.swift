@@ -29,6 +29,8 @@ struct RandomTypingTests {
             bench.check("seed \(seed), step \(step), \(action)")
         }
         bench.page.unmarkText()
+        // The last steps may have been undone, and redoing everything below would go past them.
+        while bench.session.redo() {}
         let final = bench.session.project
 
         // Through a real file.
@@ -54,7 +56,7 @@ struct RandomTypingTests {
     private func act(on bench: Bench, _ board: NSPasteboard, _ dice: inout InventedText.Dice) -> String {
         let page = bench.page, length = bench.editor.storage.length
         func place() -> Int { bench.safe(Int.random(in: 0..<length, using: &dice)) }
-        let choice = Int.random(in: 0..<24, using: &dice)
+        let choice = Int.random(in: 0..<30, using: &dice)
         switch choice {
         case 0...6:
             let word = Self.words.randomElement(using: &dice)!
@@ -93,12 +95,55 @@ struct RandomTypingTests {
             if dice.next() % 2 == 0 { page.unmarkText() } else if page.hasMarkedText() { bench.type(steps.last!) }
             return "compose \(steps)"
         case 21: bench.editor.addSceneBreak(); return "scene"
+        case 23:
+            let element = ProjectForm.named(bench.session.project.form).elements.randomElement(using: &dice)!
+            bench.editor.setElement(element)
+            return "make it \(element.title)"
+        case 24:
+            let language = (["fr", "ja", "en"] as [LanguageTag]).randomElement(using: &dice)!
+            bench.editor.setLanguage(language)
+            return "language \(language.name.string)"
+        case 25:
+            // Mostly on a line of its own, where it is a scene break.
+            if dice.next() % 4 != 0 { page.insertNewline(nil) }
+            bench.type("***")
+            page.insertNewline(nil)
+            return "asterisks"
+        case 26, 27: return move(on: bench, &dice)
+        case 28: return remove(on: bench, &dice)
         case 22:
             // The first step in the history is the sample itself.
             if bench.session.history.past.count > 1 { _ = bench.session.undo() }
             return "undo"
         default: _ = bench.session.redo(); return "redo"
         }
+    }
+
+    private func row(on bench: Bench, _ dice: inout InventedText.Dice) -> (ContentsItem, Contents)? {
+        let contents = Contents(bench.session.project)
+        func rows(_ items: [ContentsItem]) -> [ContentsItem] { items.flatMap { [$0] + rows($0.children) } }
+        return rows(contents.zones).filter { $0.id.section != nil }.randomElement(using: &dice).map { ($0, contents) }
+    }
+
+    /// Drags any row to any place it may go.
+    private func move(on bench: Bench, _ dice: inout InventedText.Dice) -> String {
+        guard let (item, contents) = row(on: bench, &dice), let moves = Moves(item.id, in: bench.session.project, contents),
+              let slot = moves.slots.randomElement(using: &dice)
+        else { return "nothing to move" }
+        #expect(throws: Never.self) { try bench.session.move(moves, to: slot, at: bench.editor.selection) }
+        return "move \(item.name) to \(slot)"
+    }
+
+    /// Deletes any row, or gives it another title.
+    private func remove(on bench: Bench, _ dice: inout InventedText.Dice) -> String {
+        guard let (item, _) = row(on: bench, &dice) else { return "nothing to delete" }
+        // The last section stays, because without one there is no page.
+        if dice.next() % 2 == 0 || bench.session.project.sections.count < 2 {
+            #expect(throws: Never.self) { try bench.session.rename(item, to: "Name \(dice.next() % 9)", at: bench.editor.selection) }
+            return "rename \(item.name)"
+        }
+        #expect(throws: Never.self) { try bench.session.delete(item, at: bench.editor.selection) }
+        return "delete \(item.name)"
     }
 }
 
