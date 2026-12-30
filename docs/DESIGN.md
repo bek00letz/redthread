@@ -17,6 +17,13 @@ Chosen by the author from mockups.
 - **Red belongs to the Board,** for the thread and the X on someone who has died. The app icon is the one exception. Destructive actions use the system red, always with a word or icon, never colour alone.
 - The accent is the app's own, but someone who picks another accent colour in System Settings gets theirs.
 
+## The writing page
+
+Decided by the author from pictures of the first window.
+
+- **The book-style serif lettering stays.**
+- **Paragraphs have a small gap between them while writing,** not a first-line indent. The printed page is a separate choice, made with the Pages view.
+
 ## Board cards
 
 Decided by the author: cards are coloured by kind, and both kinds and colours can be assigned.
