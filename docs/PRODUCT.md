@@ -49,3 +49,17 @@ A book-making app, not a text editor with extras. Think of the script supervisor
 
 - One author, no collaboration. Mac first. A later iPad version should stay possible.
 - The interface is new and native. The engine for analysis, spelling, book files and export comes from Draftline.
+
+## Other forms: screenplays and stage plays
+
+Novels come first, but nothing in the foundations may assume one. Settled before the document format is built:
+
+- **A project has a form:** novel, screenplay or stage play, with room for more. The form decides which sections, text elements, toolbar items, page layout and exports are offered. It is data, not separate code paths.
+- **Shared by every form:** sections, scenes with permanent identities, people, places, dates, gaps, notes, Scenes, Board, Timeline, versions, rename.
+- **Text elements are typed:** scene heading, action, character cue, dialogue, parenthetical, transition, stage direction, alongside the novel's paragraph, quote, letter and footnote.
+- **Scripts state what prose implies.** A scene heading names the place and time, and a cue names the speaker. Those facts are read from the elements, with no guessing and no model.
+- **Page layout belongs to the form.** Script pages follow strict conventions, and length is read from them.
+- **Export and import belong to the form,** such as Fountain and Final Draft files for screenplays.
+- In code, say "project" and "section" rather than "book" and "chapter" for anything shared.
+
+The first version ships the novel only. Tests for the document format include small invented examples of all three forms, so support for the others is proven before it is offered.
