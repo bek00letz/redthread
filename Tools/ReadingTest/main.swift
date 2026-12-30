@@ -8,6 +8,7 @@
 //   reading-test --check               is the model ready?
 //   reading-test --selftest            is the scoring right? needs no model
 //   reading-test <marked file> ...     read and score, passages side by side
+//   add --detail to see what became of every marked name
 import Foundation
 import FoundationModels
 
@@ -145,6 +146,11 @@ func read(_ path: String) async throws -> String {
         let d = (ContinuousClock.now - start).components
         times.append(Double(d.seconds) + Double(d.attoseconds) / 1e18)
     }
+    let missed = marks.map { m -> String in
+        let g = guesses.first { NSIntersectionRange($0.range, m.range).length > 0 }
+        return "\(ns.substring(with: m.range)) [\(m.id)] -> \(g?.identity ?? "MISSED")"
+    }
+    let detail = CommandLine.arguments.contains("--detail") ? "\n  " + Dictionary(grouping: missed, by: { $0 }).map { "\($0.value.count)x \($0.key)" }.sorted().joined(separator: "\n  ") : ""
     let p = score(.person, marks, guesses), l = score(.place, marks, guesses)
     func line(_ n: String, _ s: Score) -> String { "  \(n): \(s.marked) marked, \(s.found) found, \(s.right) right one, \(s.wrongKind) wrong kind, \(s.extra) extra" }
     return """
@@ -154,7 +160,7 @@ func read(_ path: String) async throws -> String {
           pieces: \(all.count), failed: \(failures.count), seconds each: \(times.map { String(format: "%.1f", $0) }.joined(separator: " "))
           not in the text: \(invented.isEmpty ? "none" : invented.joined(separator: ", "))
           identities: \(known.keys.sorted().joined(separator: "; "))
-        \(failures.map { "  FAILED \($0)" }.joined(separator: "\n"))
+        \(failures.map { "  FAILED \($0)" }.joined(separator: "\n"))\(detail)
         """
 }
 
@@ -168,6 +174,6 @@ if arguments.first == "--check" {
     exit(0)
 }
 await withTaskGroup(of: String.self) { group in
-    for path in arguments { group.addTask { do { return try await read(path) } catch { return "\(path): \(error)" } } }
+    for path in arguments where path != "--detail" { group.addTask { do { return try await read(path) } catch { return "\(path): \(error)" } } }
     for await report in group { print(report) }
 }
