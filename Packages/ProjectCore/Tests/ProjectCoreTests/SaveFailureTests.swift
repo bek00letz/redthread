@@ -148,6 +148,38 @@ struct SaveFailureTests {
 /// A separate process is killed outright, so nothing in it gets to clean up.
 @Suite("Crashes in the middle of a save")
 struct SaveCrashTests {
+    /// The app runs in a sandbox and may touch the project the author chose, but nothing beside it.
+    /// Everything proven about crashes has to hold there too.
+    enum Confinement: CaseIterable { case none, sandbox }
+
+    /// The helper as a sandboxed app, signed for this Mac only.
+    private static let sandboxedHelper = Result { () -> URL in
+        let files = FileManager.default
+        let app = files.temporaryDirectory.appending(path: "sandboxed-helper-\(UUID().uuidString)/Helper.app")
+        let binaries = app.appending(path: "Contents/MacOS")
+        try files.createDirectory(at: binaries, withIntermediateDirectories: true)
+        let binary = binaries.appending(path: "SaveCrashHelper")
+        try files.copyItem(at: helper(), to: binary)
+        let info: [String: Any] = [
+            "CFBundleIdentifier": "test.save-crash-helper", "CFBundleExecutable": "SaveCrashHelper",
+            "CFBundleName": "SaveCrashHelper", "CFBundlePackageType": "APPL", "CFBundleVersion": "1",
+        ]
+        let rights: [String: Any] = [
+            "com.apple.security.app-sandbox": true, "com.apple.security.files.user-selected.read-write": true,
+        ]
+        let entitlements = app.deletingLastPathComponent().appending(path: "Helper.entitlements")
+        for (list, url) in [(info, app.appending(path: "Contents/Info.plist")), (rights, entitlements)] {
+            try PropertyListSerialization.data(fromPropertyList: list, format: .xml, options: 0).write(to: url)
+        }
+        let sign = Process()
+        sign.executableURL = URL(filePath: "/usr/bin/codesign")
+        sign.arguments = ["--force", "--sign", "-", "--entitlements", entitlements.path, app.path]
+        try sign.run()
+        sign.waitUntilExit()
+        guard sign.terminationStatus == 0 else { throw CocoaError(.executableLoad) }
+        return binary
+    }
+
     private static func helper() throws -> URL {
         final class Marker {}
         var folder = Bundle(for: Marker.self).bundleURL
@@ -159,15 +191,39 @@ struct SaveCrashTests {
         throw CocoaError(.fileNoSuchFile)
     }
 
-    private static func process(_ arguments: [String]) throws -> Process {
+    private static func process(
+        _ arguments: [String], files: [URL], in confinement: Confinement
+    ) throws -> Process {
         let process = Process()
-        process.executableURL = try helper()
-        process.arguments = arguments
+        switch confinement {
+        case .none:
+            process.executableURL = try helper()
+            process.arguments = arguments + files.map(\.path)
+        case .sandbox:
+            process.executableURL = try sandboxedHelper.get()
+            process.arguments = try arguments + files.map { "bookmark:\(try $0.bookmarkData().base64EncodedString())" }
+        }
         return process
     }
 
-    @Test("Killed at every step, the file is complete and the next save works", arguments: ["swap", "move"])
-    func killedAtEveryStep(_ way: String) throws {
+    @Test("A sandboxed app can only touch the project it was given")
+    func sandboxIsReal() throws {
+        let setup = try SaveFailureTests.Setup()
+        let process = try Self.process(["at", "999", "swap"], files: [setup.file, setup.file], in: .sandbox)
+        // By path alone, without the access a bookmark carries.
+        process.arguments = ["at", "999", "swap", setup.file.path, setup.file.path]
+        process.standardError = Pipe()
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationReason == .exit)
+        #expect(process.terminationStatus == 2)
+    }
+
+    @Test(
+        "Killed at every step, the file is complete and the next save works",
+        arguments: ["swap", "move"], Confinement.allCases
+    )
+    func killedAtEveryStep(_ way: String, _ confinement: Confinement) throws {
         var deaths = 0
         var sawOld = false, sawNew = false
         for step in 0..<500 {
@@ -176,7 +232,7 @@ struct SaveCrashTests {
             var other = ProjectPackage(project: setup.new)
             try other.save(to: new)
 
-            let process = try Self.process(["at", "\(step)", way, setup.file.path, new.path])
+            let process = try Self.process(["at", "\(step)", way], files: [setup.file, new], in: confinement)
             try process.run()
             process.waitUntilExit()
             if process.terminationReason == .exit {
@@ -199,8 +255,11 @@ struct SaveCrashTests {
         #expect(sawOld && sawNew)
     }
 
-    @Test("Killed at a random moment, again and again, the file is always complete", arguments: ["swap", "move"])
-    func killedAtRandom(_ way: String) throws {
+    @Test(
+        "Killed at a random moment, again and again, the file is always complete",
+        arguments: ["swap", "move"], Confinement.allCases
+    )
+    func killedAtRandom(_ way: String, _ confinement: Confinement) throws {
         let setup = try SaveFailureTests.Setup()
         let new = setup.folder.file("New"), old = setup.folder.file("Old")
         var first = ProjectPackage(project: setup.old), second = ProjectPackage(project: setup.new)
@@ -208,7 +267,8 @@ struct SaveCrashTests {
         try second.save(to: new)
         var random = RepeatableGenerator(seed: 12)
         for round in 0..<60 {
-            let process = try Self.process(["loop", way, setup.file.path, new.path, old.path])
+            // Bookmarks again each time: they point at the file that is there now.
+            let process = try Self.process(["loop", way], files: [setup.file, new, old], in: confinement)
             let output = Pipe()
             process.standardOutput = output
             try process.run()

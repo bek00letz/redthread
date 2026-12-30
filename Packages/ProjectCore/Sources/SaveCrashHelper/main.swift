@@ -5,14 +5,26 @@
 //       Exits normally if the save has fewer steps than that.
 //   SaveCrashHelper loop <swap|move> <target> <first> <second>
 //       Saves the two in turn until someone kills it.
+//
+// A path can also be given as "bookmark:" and a bookmark in Base64. When this runs in a sandbox, resolving
+// the bookmark grants the same access to that one file as choosing it in an Open panel.
 
 import Darwin
 import Foundation
 import ProjectFile
 import ProjectModel
 
-func run(_ arguments: [String]) throws {
-    guard arguments.count == 5 else { throw CocoaError(.featureUnsupported) }
+func path(_ argument: String) throws -> String {
+    let mark = "bookmark:"
+    guard argument.hasPrefix(mark) else { return argument }
+    guard let data = Data(base64Encoded: String(argument.dropFirst(mark.count))) else { throw CocoaError(.fileReadCorruptFile) }
+    var isStale = false
+    return try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &isStale).path
+}
+
+func run(_ given: [String]) throws {
+    guard given.count == 5 else { throw CocoaError(.featureUnsupported) }
+    let arguments = try given.map(path)
     let stepNumber = Int(arguments[1])
     var options = SaveOptions()
     if arguments[0] == "at", let stepNumber {
