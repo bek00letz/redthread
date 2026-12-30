@@ -31,8 +31,8 @@ concurrency:
 jobs:
   test:
     name: Build and test
-    # The standard runner, free for public repositories. Never an -xlarge one: those cost money.
-    runs-on: xcode-27
+    # A Namespace Mac, paid by the minute after the trial. GitHub's own `xcode-27` is the way back.
+    runs-on: namespace-profile-mac
     timeout-minutes: 45
     env:
       # Chosen on purpose, so a new default on the runner cannot change the result.
