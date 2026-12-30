@@ -14,7 +14,7 @@ Chosen by the author from mockups.
 
 - **Lavender is the only accent.** White text never goes on it.
 - Lavender itself is too pale to carry meaning on a white page. Use the deeper line colour there.
-- **Red thread belongs to the Board.** Destructive actions use the system red, always with a word or icon, never colour alone.
+- **Red belongs to the Board,** for the thread and the X on someone who has died. The app icon is the one exception. Destructive actions use the system red, always with a word or icon, never colour alone.
 - The accent is the app's own, but someone who picks another accent colour in System Settings gets theirs.
 
 ## Board cards
@@ -29,3 +29,27 @@ Decided by the author: cards are coloured by kind, and both kinds and colours ca
 - Every kind has an icon and a name, so nothing depends on colour alone.
 - Removing a kind asks which kind its cards should become. Cards are never deleted with it.
 - Kinds are saved in the project, so they travel with the file.
+
+## Character and place cards
+
+Decided by the author from mockups.
+
+- **Facts first.** Short labelled facts, each with its chapter. Clicking one goes to its sentence.
+- **In your head** is a part of the same card, for what the author knows and has not written. Each note says whether it is on the page yet.
+- **Doubt is a question on the card,** with Yes, No and Later. It never interrupts writing.
+- **A contradiction shows both sentences.** The author says one is wrong, or both are right.
+- A place card adds look, sound, smell and what has not been described, and shows what it is inside of and what it holds.
+- A place can change during the story. The card shows it as it is at the point being worked on.
+- Later, with pictures: the author can put their own sketch, floor plan or photo on a place card.
+
+## Three boards, not one
+
+Decided by the author. One Board entry in the sidebar, with a switch at the top. Each board answers one question, so each picture stays simple.
+
+- **People: who are they to each other?** A family tree, with a different line for ties that aren't family. Family lines always show; other ties show for the person who is picked. Someone implied but never named, such as a father, keeps an open place. Someone who has died is marked with a red X through the box and when it happened. The tree shows the point in the story being worked on, so the X appears only from that chapter. If the dead turn up later, the app asks: it may be a flashback, a ghost, or a death the author knows is false. A cast without families is grouped by the scenes people share.
+- **Plot: what is going on, and when?** Like a subway map. Chapters run left to right, the main plot is the red thread, and subplots are lines that join it, leave it and cross. An end that ties into nothing is something to finish. A line that goes quiet for a long time is marked.
+- **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
+
+## App icon
+
+Chosen by the author. The master is `Design/icon.svg`: a page, three notes hanging over its edges, and red thread that dips only slightly between them. Every other version is made from it. Keep the positions of the notes and the tension of the thread.
