@@ -32,6 +32,6 @@ Run on 30 December 2026 on a Mac with an M1 Pro and 16 GB, macOS 27.2.1, using `
 - The system refuses requests when memory is critically low, while still reporting the model as available. After one such episode it kept refusing until the Mac was restarted. Reading must be able to wait.
 - Officially supported here: English and French. Not Romanian, Russian or Ukrainian.
 
-## Next round
+## No further round
 
-Several longer invented passages, so memory of famous books cannot help, and the combined method from "What follows" instead of the model alone.
+Decided with the author: comparing more models would not change the design. A stronger model means fewer questions for the author, never none. The passages stay as a check for when the combined method is built.

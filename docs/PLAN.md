@@ -48,5 +48,7 @@ Measured on GitHub's machines. Four short hand-marked passages, marked by one re
 - **Not reliable about who is who.** Reading a whole novel made identity worse, and wrong answers were marked as accepted. It rarely finds places, and is English only.
 - **So the engine is a source of clues, not the authority.** The app owns identities. A language model does the reading, the engine's findings support or question it, and uncertain cases go to the author.
 - Reading again takes 6 to 7 seconds even for one changed paragraph, so it runs in the background after a pause.
-- **Next proof, before People and places is designed:** Apple's on-device model on the same marked passages. It has to run on a real Mac.
+- **Apple's on-device model was tried on the same passages.** It finds places, which the engine does not, and still confuses people. See [READING-TEST.md](READING-TEST.md).
+- **The method, whichever model is used:** the model suggests, plain search finds every mention, the engine gives a second opinion, and the author settles what is unclear.
+- Apple's cloud model becomes another choice behind the same protocol once developers' access allows it. Nothing waits for it.
 - Later: check that a crash report cannot contain the author's text.
