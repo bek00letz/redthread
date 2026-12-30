@@ -22,13 +22,48 @@ public struct FormID: OpenName {
 public struct ProjectForm: Hashable, Sendable, Identifiable {
     public struct TextElement: Hashable, Sendable {
         public var kind: BlockKind
+        /// For headings: 1 is the largest.
+        public var level: Int?
         /// What Return leads to from the end of this element.
         public var next: BlockKind
 
-        public init(_ kind: BlockKind, next: BlockKind) {
+        public init(_ kind: BlockKind, level: Int? = nil, next: BlockKind) {
             self.kind = kind
+            self.level = level
             self.next = next
         }
+
+        /// Whether a paragraph is one of these. A heading without a level is a large one.
+        public func describes(_ header: BlockHeader) -> Bool {
+            header.kind == kind && (kind != .heading || header.level ?? 1 == level ?? 1)
+        }
+    }
+
+    /// A section the author can add, and where it belongs.
+    public struct Offer: Hashable, Sendable {
+        public enum Place: Hashable, Sendable {
+            /// After the section the author is in.
+            case next
+            /// Around the section the author is in and those that follow it.
+            case around
+            /// Before or after everything else in the body.
+            case first, last
+            /// In front or back matter, in the order the form lists them.
+            case listed
+        }
+
+        public var role: SectionRole
+        public var zone: OutlineZone
+        public var place: Place
+
+        public init(role: SectionRole, zone: OutlineZone, place: Place) {
+            self.role = role
+            self.zone = zone
+            self.place = place
+        }
+
+        /// A project has one of these at most. There can be any number of chapters and parts.
+        public var isSingle: Bool { place != .next && place != .around }
     }
 
     /// Whether separate pieces share one story world to begin with.
@@ -69,6 +104,22 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
     public var pageLayout: PageLayout
     public var exports: [FileFormat]
 
+    /// Every section that can be added, in the order to list them.
+    public var offers: [Offer] {
+        frontRoles.map { Offer(role: $0, zone: .front, place: .listed) }
+            + bodyRoles.map { Offer(role: $0, zone: .body, place: Self.bodyPlaces[$0] ?? .next) }
+            + backRoles.map { Offer(role: $0, zone: .back, place: .listed) }
+    }
+
+    /// Where a role belongs in the body, if not simply after the section before it. Also true of a role the
+    /// form does not offer, which may have come from another form or another app.
+    public static let bodyPlaces: [SectionRole: Offer.Place] = [
+        .part: .around, .prologue: .first, .epilogue: .last,
+    ]
+
+    /// What ordinary text is in this form: paragraphs in a novel, lines of verse in a book of poems.
+    public var usualElement: TextElement { elements.first ?? TextElement(.paragraph, next: .paragraph) }
+
     public func kind(after kind: BlockKind) -> BlockKind? {
         elements.first { $0.kind == kind }?.next
     }
@@ -90,7 +141,10 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
         prose(.childrensBook, roles: [.spread, .chapter], scenes: false, layout: .spreads),
         ProjectForm(
             id: .verse, bodyRoles: [.poem, .part], frontRoles: front, backRoles: back,
-            elements: [.init(.verse, next: .verse), .init(.heading, next: .verse), .init(.epigraph, next: .verse)]
+            elements: [
+                .init(.verse, next: .verse), .init(.heading, level: 1, next: .verse),
+                .init(.heading, level: 2, next: .verse), .init(.epigraph, next: .verse),
+            ]
                 + proseElements.filter { $0.kind == .paragraph || $0.kind == .quote },
             usesScenes: false, isFactual: false, memory: .perPiece, pageLayout: .bookPages,
             exports: [.word, .epub, .pdf]
@@ -111,7 +165,7 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
             elements: [
                 .init(.sceneHeading, next: .stageDirection), .init(.stageDirection, next: .cue),
                 .init(.cue, next: .dialogue), .init(.dialogue, next: .cue),
-                .init(.parenthetical, next: .dialogue), .init(.heading, next: .stageDirection),
+                .init(.parenthetical, next: .dialogue), .init(.heading, level: 1, next: .stageDirection),
             ],
             usesScenes: true, isFactual: false, memory: .shared, pageLayout: .stagePlayPages,
             exports: [.pdf, .word, .fountain]
@@ -121,7 +175,8 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
     private static let front: [SectionRole] = [.titlePage, .dedication, .epigraph, .foreword]
     private static let back: [SectionRole] = [.acknowledgements, .notes]
     private static let proseElements: [TextElement] = [
-        .init(.paragraph, next: .paragraph), .init(.heading, next: .paragraph), .init(.quote, next: .paragraph),
+        .init(.paragraph, next: .paragraph), .init(.heading, level: 1, next: .paragraph),
+        .init(.heading, level: 2, next: .paragraph), .init(.quote, next: .paragraph),
         .init(.epigraph, next: .paragraph), .init(.letter, next: .letter), .init(.verse, next: .verse),
     ]
 

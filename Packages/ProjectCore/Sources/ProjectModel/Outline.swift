@@ -39,6 +39,14 @@ public struct Outline: Hashable, Sendable {
     /// Every section, in reading order.
     public var all: [SectionID] { OutlineZone.allCases.flatMap { self[$0].flatMap(\.all) } }
 
+    /// Every section of one zone, in reading order.
+    public func sections(in zone: OutlineZone) -> [SectionID] { self[zone].flatMap(\.all) }
+
+    /// The zone a section is in, however deep.
+    public func zone(of id: SectionID) -> OutlineZone? {
+        OutlineZone.allCases.first { sections(in: $0).contains(id) }
+    }
+
     /// Changes the list of siblings that holds a section. The closure gets the list and the section's index in it.
     package mutating func changeSiblings(of id: SectionID, _ change: (inout [OutlineNode], Int) -> Void) -> Bool {
         for zone in OutlineZone.allCases {
