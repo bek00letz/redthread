@@ -130,7 +130,7 @@ extension ProjectSession {
         let package = try await packageOnDisk()
         return await Background.run {
             let (versions, notices) = package.versions()
-            let words = package.totals(in: versions, zones: Words.zones, of: Words.count(in:))
+            let words = package.wordCounts(in: versions)
             return VersionList(
                 versions: versions.reversed().map { SavedVersion(version: $0, words: words[$0.id]) }, unreadable: notices.count
             )

@@ -15,6 +15,9 @@ public struct ProjectDifference: Hashable, Sendable {
             case text
             /// The author's note, or the title or note of a scene.
             case notes
+            /// The mark in front of it, or of one of its scenes.
+            case label
+            case target
             /// Something else about it, such as its language.
             case details
             /// One of the two could not be read, so nothing can be said about its text.
@@ -34,7 +37,7 @@ public struct ProjectDifference: Hashable, Sendable {
     }
 
     /// Things that belong to the whole project.
-    public enum Detail: Hashable, Sendable { case title, author, language, form, story, other }
+    public enum Detail: Hashable, Sendable { case title, author, language, form, labels, targets, story, other }
 
     /// Only the ones that differ, in reading order. One that is gone stands where it was.
     public let sections: [Section]
@@ -48,6 +51,8 @@ public struct ProjectDifference: Hashable, Sendable {
         if old.author != new.author { details.insert(.author) }
         if old.language != new.language { details.insert(.language) }
         if old.form != new.form { details.insert(.form) }
+        if old.labels != new.labels { details.insert(.labels) }
+        if old.wordTarget != new.wordTarget || old.dayTarget != new.dayTarget { details.insert(.targets) }
         if old.items != new.items || old.kinds != new.kinds || old.kindAssignments != new.kindAssignments
             || old.decisions != new.decisions || old.findingRules != new.findingRules || old.worlds != new.worlds {
             details.insert(.story)
@@ -90,10 +95,17 @@ public struct ProjectDifference: Hashable, Sendable {
         var changes: Set<Section.Change> = []
         if old.title != new.title { changes.insert(.renamed) }
         if !TextDifference(from: old, to: new).isEmpty { changes.insert(.text) }
+        // A scene that was added or taken away is a change to the text. Only the ones in both can have another label.
+        let shared = Set(old.scenes.map(\.id)).intersection(new.scenes.map(\.id))
+        func scenes(_ section: ProjectSection) -> [SceneID: [LabelID]] {
+            Dictionary(section.scenes.filter { shared.contains($0.id) }.map { ($0.id, $0.header.record.labels) }) { first, _ in first }
+        }
         func notes(_ section: ProjectSection) -> [ExactString] {
             [section.header.note] + section.scenes.flatMap { [$0.title, $0.note] }
         }
         if notes(old) != notes(new) { changes.insert(.notes) }
+        if old.header.labels != new.header.labels || scenes(old) != scenes(new) { changes.insert(.label) }
+        if old.header.wordTarget != new.header.wordTarget { changes.insert(.target) }
         return changes.isEmpty ? [.details] : changes
     }
 

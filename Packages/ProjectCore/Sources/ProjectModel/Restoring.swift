@@ -8,7 +8,7 @@ extension Project {
         self.id = id
     }
 
-    /// Brings one section back as it was: its text, title and notes. Everything else stays as it is now.
+    /// Brings one section back as it was: its text, title, notes, labels and target. Everything else stays as it is now.
     ///
     /// A section that is still here stays where it is. One that is gone returns beside its old neighbours,
     /// without the sections it held. An identity that something else has by now, such as a scene that was moved
@@ -32,7 +32,8 @@ extension Project {
         }
         if let own = section.header.world, !worlds.contains(where: { $0.id == own }) { section.header.world = nil }
 
-        let restored = section.claimed(&claims, &ids)
+        var restored = section.claimed(&claims, &ids)
+        bringLabels(of: &restored, from: old, &claims, &ids)
         if !isHere { insert(restored.id, where: id, wasIn: old.outline) }
         sections[restored.id] = restored
         if self.world(of: restored.id) != world, worlds.contains(where: { $0.id == world }) {
@@ -40,6 +41,32 @@ extension Project {
         }
         returnPassages(from: old)
         return restored.id
+    }
+
+    /// A label that was removed since comes back to the list. If there is one with the same name by now, that one is
+    /// used, as when pasting from another project. One that neither state knows is kept as it is.
+    private mutating func bringLabels(
+        of section: inout ProjectSection, from old: Project, _ claims: inout IdentityClaims, _ ids: inout IdentityMaker
+    ) {
+        var worn: Set<LabelID> = []
+        section.changeLabels { worn.formUnion($0) }
+        var known: [LabelID: LabelID] = [:]
+        for (index, lost) in old.labels.enumerated()
+        where worn.contains(lost.id) && !labels.contains(where: { $0.id == lost.id }) {
+            if let same = labels.first(where: { $0.name == lost.name }) {
+                known[lost.id] = same.id
+            } else {
+                var label = lost
+                label.id = claims.keepOrReplace(lost.id, &ids)
+                labels.insert(label, at: min(index, labels.count))
+                known[lost.id] = label.id
+            }
+        }
+        if known.isEmpty { return }
+        section.changeLabels { worn in
+            var seen: Set<LabelID> = []
+            worn = worn.map { known[$0] ?? $0 }.filter { seen.insert($0).inserted }
+        }
     }
 
     /// Finds the place a section had, as far as its neighbours still tell.

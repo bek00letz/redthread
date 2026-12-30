@@ -112,7 +112,7 @@ enum LibraryLook {
     private static func details(of glance: ProjectGlance, isSettled: Bool) -> LibraryEntry.Details {
         LibraryEntry.Details(
             title: glance.project.title.string, author: glance.project.author.string, form: glance.project.form.name.string,
-            words: Words.count(in: glance.project), changed: glance.changed, sections: names(in: glance.project), stamp: isSettled ? glance.stamp : ""
+            words: glance.project.wordCount, changed: glance.changed, sections: names(in: glance.project), stamp: isSettled ? glance.stamp : ""
         )
     }
 
@@ -152,7 +152,7 @@ enum LibraryLook {
             let time = try? FileManager.default.attributesOfItem(atPath: journal.appending(path: "journal").path)[.modificationDate]
             return LibraryProject(
                 id: .unnamed(id), project: id, title: project?.title.string ?? "", author: project?.author.string ?? "",
-                form: project?.form, words: project.map(Words.count(in:)), changed: time as? Date ?? glance?.changed,
+                form: project?.form, words: project?.wordCount, changed: time as? Date ?? glance?.changed,
                 lastSection: project.flatMap { project in place(in: "\(id)", folders).flatMap { names(in: project)[$0] } },
                 opened: nil, url: nil, movedFrom: nil, state: state
             )

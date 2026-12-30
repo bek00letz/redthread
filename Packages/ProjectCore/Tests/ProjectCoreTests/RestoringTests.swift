@@ -13,6 +13,13 @@ struct RestoringTests {
             + section.scenes.flatMap { ["—", $0.title.string, $0.note.string] + $0.blocks.map(\.plainText) }
     }
 
+    /// The label a section and each of its scenes shows.
+    private func labels(_ id: SectionID, in project: Project) -> [SceneLabel?] {
+        guard let section = project.sections[id] else { return [] }
+        return [project.label(of: Subject(form: .section, uuid: id.uuid))]
+            + section.scenes.map { project.label(of: Subject(form: .scene, uuid: $0.id.uuid)) }
+    }
+
     @Test("The whole project comes back exactly, and so does any one section, whatever happened since", arguments: 0..<8)
     func random(_ batch: UInt64) throws {
         for seed in (batch * 40)..<(batch * 40 + 40) {
@@ -34,12 +41,47 @@ struct RestoringTests {
                 let restored = try one.restoreSection(id, from: old, ids: &session.ids)
                 #expect(one.problems() == [], "seed \(seed), section \(id)")
                 #expect(words(one.sections[restored]) == words(old.sections[id]), "seed \(seed), section \(id)")
+                // A label is called what it is called now. One that is gone is back as it was.
+                let known = Dictionary(uniqueKeysWithValues: now.labels.map { ($0.id, $0.name) })
+                #expect(labels(restored, in: one).map(\.?.name) == labels(id, in: old).map { $0.map { known[$0.id] ?? $0.name } }, "seed \(seed)")
+                #expect(one.labels.filter(now.labels.contains) == now.labels, "seed \(seed)")
+                #expect(one.sections[restored]?.header.wordTarget == old.sections[id]?.header.wordTarget, "seed \(seed)")
                 // Nothing else changed: neither the words nor the order of any other section.
                 #expect(one.sections.filter { $0.key != restored } == now.sections.filter { $0.key != restored }, "seed \(seed)")
                 #expect(one.outline.all.filter { $0 != restored } == now.outline.all.filter { $0 != restored }, "seed \(seed)")
                 #expect(one.items == now.items && one.decisions.map(\.id) == now.decisions.map(\.id), "seed \(seed)")
             }
         }
+    }
+
+    @Test("A label that was removed comes back with its chapter, unless there is one with its name by now")
+    func removedLabels() throws {
+        var ids = IdentityMaker.repeatable(6)
+        var project = Project(id: ids.make())
+        let chapter = try project.addSection(role: .chapter, ids: &ids), other = try project.addSection(role: .chapter, ids: &ids)
+        let scene = Subject(form: .scene, uuid: project.sections[chapter]!.scenes[0].id.uuid)
+        let whole = Subject(form: .section, uuid: chapter.uuid)
+        let salt = project.addLabel(name: "Salt", color: .palette("sky"), at: 1, ids: &ids)
+        let tide = project.addLabel(name: "Tide", color: .palette("butter"), ids: &ids)
+        try project.setLabel(salt, of: scene)
+        try project.setLabel(tide, of: whole)
+        let old = project
+
+        try project.removeLabel(salt)
+        try project.removeLabel(tide)
+        #expect(project.label(of: scene) == nil)
+        let new = project.addLabel(name: "Tide", color: .palette("mint"), ids: &ids)
+        let before = project
+        try project.restoreSection(chapter, from: old, ids: &ids)
+        #expect(project.label(of: scene) == old.labels[1], "Back with its name and colour")
+        #expect(project.labels.map(\.id) == [old.labels[0].id, salt, old.labels[2].id, new], "Back in its place")
+        #expect(project.label(of: whole)?.id == new && project.label(of: whole)?.color == .palette("mint"))
+        #expect(project.problems() == [])
+
+        // A section without labels brings none.
+        project = before
+        try project.restoreSection(other, from: old, ids: &ids)
+        #expect(project.labels == before.labels)
     }
 
     @Test("A deleted chapter returns between its old neighbours, and a scene that moved away stays where it is")

@@ -60,6 +60,11 @@ struct VersionTests {
             let before = session.project
             let kept = try await session.restore(id, from: old, undoName: "Restore chapter", keeping: "Before")
             #expect(session.project.sections[id]?.plainText == old.project.sections[id]?.plainText, "seed \(seed)")
+            func labels(_ project: Project) -> [ExactString?] {
+                [Subject(form: .section, uuid: id.uuid)].map { project.label(of: $0)?.name }
+            }
+            if before.labels == old.project.labels { #expect(labels(session.project) == labels(old.project), "seed \(seed)") }
+            #expect(session.project.sections[id]?.header.wordTarget == old.project.sections[id]?.header.wordTarget)
             #expect(session.project.sections.filter { $0.key != id } == before.sections.filter { $0.key != id }, "seed \(seed)")
             #expect(session.project.problems() == [])
             guard let kept else {
@@ -76,6 +81,31 @@ struct VersionTests {
         await #expect(throws: VersionFailure.noSuchSection) {
             try await session.restore(made, from: old, undoName: "Restore", keeping: "Before")
         }
+    }
+
+    @Test("Going back leaves the writing history alone, and versions do not hold it")
+    func history() async throws {
+        let novel = try InventedText.novel(), url = desk.file("Ferry"), day = try #require(CalendarDay("2031-04-02"))
+        var package = ProjectPackage(project: novel), ids = IdentityMaker()
+        let chapter = novel.outline[.body][0].children[0].section
+        try package.project.type("Four words were written. ", replacing: 0..<0, in: chapter, ids: &ids)
+        package.writing.count(WrittenWords(from: novel, to: package.project, on: day))
+        let writing = package.writing
+        #expect(writing.words(on: day).added == 4)
+        try package.save(to: url)
+
+        let session = try desk.open(url)
+        let old = try await session.contents(of: try await session.saveVersion(named: "Kept"))
+        try session.type("Later.", in: chapter)
+        try await session.restore(chapter, from: old, undoName: "Restore", keeping: "Before")
+        try session.type("Later.", in: chapter)
+        try await session.restore(old, undoName: "Restore", keeping: "Before")
+        #expect(session.project == old.project && session.package.writing == writing)
+        session.undo()
+        #expect(session.package.writing == writing)
+        try await session.save(to: url)
+        #expect(try ProjectPackage.open(url).writing == writing)
+        await session.close()
     }
 
     @Test("A project without a name keeps its versions, and takes them along when it gets one")
@@ -272,7 +302,7 @@ struct VersionTests {
         }
         let url = try desk.save(try InventedText.long(chapters: 40, wordsPerChapter: 2_500), as: "Long")
         let session = try desk.open(url), chapters = session.project.outline.all, clock = ContinuousClock()
-        let words = Words.count(in: session.project), book = size("sections", in: url)
+        let words = session.project.wordCount, book = size("sections", in: url)
         try session.type("One.")
         let first = try await clock.measure { try await session.save(to: url) }
         for day in 0..<40 {
@@ -315,16 +345,18 @@ struct DifferenceTests {
         try new.moveSection(chapters[2], to: .body, inside: low.section, at: 0)
         try new.deleteSection(chapters[1])
         try new.updateSection(bells) { $0.note = "Which door?" }
+        try new.setLabel(new.labels[0].id, of: Subject(form: .section, uuid: bells.uuid))
+        new.dayTarget = 300
         let added = try new.addSection(role: .chapter, title: "New", ids: &ids)
         new.author = "Nobody"
         let difference = ProjectDifference(from: old, to: new)
-        #expect(difference.project == [.author])
+        #expect(difference.project == [.author, .targets])
         var changes = Dictionary(uniqueKeysWithValues: difference.sections.map { ($0.id, $0.changes) })
         // Two that changed places: one of them moved, and either will do.
         #expect(changes.values.filter { $0.contains(.moved) }.count == 1)
         changes = changes.mapValues { $0.subtracting([.moved]) }.filter { !$0.value.isEmpty }
         #expect(changes == [
-            chapters[0]: [.text, .renamed], chapters[1]: [.removed], bells: [.notes], added: [.added],
+            chapters[0]: [.text, .renamed], chapters[1]: [.removed], bells: [.notes, .label], added: [.added],
         ])
         let removed = try #require(difference.sections.first { $0.id == chapters[1] })
         #expect(removed.before == .init(name: "Chapter 2", title: "A letter under the chair") && removed.after == nil)
@@ -367,5 +399,25 @@ struct DifferenceTests {
         ("", 0), ("One", 1), ("  two  words ", 2), ("don’t sea-wall", 2), ("wait — what—now", 3), ("“Go,” she said.", 3),
         ("— * —", 0), ("In 1887, 3.5 miles", 4), ("東京の夜", 3), ("Ильза ушла", 2), ("line\u{2028}break", 2),
     ])
-    func counting(_ text: String, _ count: Int) { #expect(Words.count(in: text) == count, "\(text)") }
+    func counting(_ text: String, _ count: Int) {
+        let section = ProjectSection(
+            header: SectionHeader(id: SectionID(UUID()), role: .chapter), opening: [TextBlock(id: BlockID(UUID()), text: ExactString(text))]
+        )
+        #expect(section.wordCount == count, "\(text)")
+    }
+
+    @Test("The length of a book is its manuscript, and a long one is counted quickly")
+    func length() throws {
+        let novel = try InventedText.novel(), clock = ContinuousClock()
+        func words(_ zone: OutlineZone) -> Int {
+            func all(_ nodes: [OutlineNode]) -> [SectionID] { nodes.flatMap { [$0.section] + all($0.children) } }
+            return all(novel.outline[zone]).reduce(0) { $0 + (novel.sections[$1]?.wordCount ?? 0) }
+        }
+        #expect(novel.wordCount == words(.body) && words(.front) > 0 && words(.unplaced) > 0)
+        let long = try InventedText.long(chapters: 40, wordsPerChapter: 2_500)
+        var count = 0
+        let time = clock.measure { count = long.wordCount }
+        print("WORDS: \(count) words counted in \(time)")
+        #expect(count > 100_000 && time < .seconds(5))
+    }
 }
