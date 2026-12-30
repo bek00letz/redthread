@@ -34,10 +34,31 @@ struct FindingTests {
         ("A fortnight later it rained.", "+2 weeks"),
         ("Some weeks later it rained.", "+? weeks"),
         ("The week before, it had rained.", "-1 week"),
+        ("Two or three days before, it had rained.", "-2..3 days"),
+        ("A day or two later it rained.", "+1..2 days"),
+        ("A year and a half later it rained.", "+15..21 months"),
+        ("Two and a half years later it rained.", "+27..33 months"),
+        ("A week and a half ago it rained.", "-9..12 days"),
+        ("Half a year later it rained.", "+? years"),
+        ("A month or so later it rained.", "+1 month"),
+        ("It was 8:35 P. M. by the clock.", "20:35"),
+        ("They met at 8:35 p.m. and left.", "20:35"),
+        ("They met at 12:05 a.m. and left.", "00:05"),
+        ("They met at 9 pm.", "21:00"),
+        ("They met at 7:10 in the evening.", "19:10"),
+        ("They met at eleven at night.", "23:00"),
+        ("They met at two at night.", "02:00"),
+        ("By 2040 nobody remembered the bridge.", "2040"),
+        ("By 2040 trains stopped here.", nil),
+        ("By 2040 people had forgotten.", nil),
+        ("It was built then, 2035 to be exact.", "2035"),
+        ("It was the thirties, he thought.", "*30s"),
+        ("Back in the nineties it rained.", "*90s"),
+        ("It rained in the late 90s.", "*90s"),
         ("The following year it rained.", "+1 year"),
         ("That winter it rained.", "same winter"),
     ])
-    func means(_ text: String, _ meaning: String) async throws {
+    func means(_ text: String, _ meaning: String?) async throws {
         let first = try await Self.found(text).first?.meaning.description
         #expect(first == (meaning == "44" ? "-43" : meaning))
     }
@@ -50,6 +71,10 @@ struct FindingTests {
         ("Nine-year-old Ada said nothing.", "age 9"),
         ("Ada was three-and-twenty.", "age 23"),
         ("Ada was about sixty.", "age 54..66"),
+        ("Ada was nine or ten.", "age 9..10"),
+        ("Ada, now forty-six, still did.", "age 46"),
+        ("Ada stood up. She was in her 40s.", "age 40..49"),
+        ("Ada sat down, aged nine.", "age 9"),
         ("When Ada was nine, it burned.", "at age 9"),
         ("Ada was nine when it burned.", "at age 9"),
         ("Ada had been nine the summer it burned.", "at age 9"),
@@ -82,6 +107,9 @@ struct FindingTests {
         #expect(try await Self.found("Ada met Bo. She was nine.", ["Ada", "Bo"]).map(\.who) == [nil])
         #expect(try await Self.found("Ada met Bo. She was nine.", ["Ada"]).map(\.who) == [nil], "nobody knows Bo")
         #expect(try await Self.found("Ada looked at her mother. She was forty.", ["Ada"]).map(\.who) == [nil])
+        for text in ["Ada buried her father, aged seventy.", "Ada buried Karl, aged seventy.", "Bo’s father died, aged seventy."] {
+            #expect(try await Self.found(text, ["Ada", "Bo"]).map(\.who) == [nil], "\(text)")
+        }
     }
 
     @Test(arguments: [
@@ -91,6 +119,21 @@ struct FindingTests {
     ])
     func whoSaysIt(_ text: String, _ telling: Telling) async throws {
         #expect(try await Self.found(text).last?.telling == telling)
+    }
+
+    @Test(arguments: [
+        ("Ada left on 3 April 1911.", TimeExpression.Event.left), ("Ada left for Ulm on 3 April 1911.", .left), ("Ada reached Ulm on 3 April 1911.", .arrived),
+        ("Ada arrived at the camp on 3 April 1911.", .arrived), ("Ada reached for it on 3 April 1911.", nil), ("Ada reached a decision on 3 April 1911.", nil),
+        ("Ada left the door open on 3 April 1911.", nil), ("Ada left Bo on 3 April 1911.", nil), ("Ada landed a blow on 3 April 1911.", nil),
+        ("Ada arrived at a decision on 3 April 1911.", nil), ("Ada docked his pay on 3 April 1911.", nil), ("Ada embarked on a long speech on 3 April 1911.", nil),
+    ])
+    func whatIsAJourney(_ text: String, _ event: TimeExpression.Event?) async throws {
+        #expect(try await Self.found(text, ["Ada", "Bo"]).first?.event == event)
+    }
+
+    @Test func whoGivesBirthIsNotBorn() async throws {
+        let found = try #require(try await Self.found("Ada gave birth on 3 April 1911.", ["Ada"]).first)
+        #expect(found.event == .born && found.who == nil)
     }
 
     /// Another language is a table of words and patterns. This one is made up of a little Romanian.

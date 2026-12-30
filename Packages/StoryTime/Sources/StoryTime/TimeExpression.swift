@@ -6,37 +6,60 @@ public struct Distance: Hashable, Sendable, CustomStringConvertible {
     public enum Unit: Int, Hashable, Sendable { case day, week, month, year }
 
     public var amount: Int?
+    /// The most it can be, for "two or three days". Nil when the amount is all there is.
+    public var upTo: Int?
     public var unit: Unit
     public var isLater: Bool
     /// "Almost three years later". Counts only as an order.
     public var isRough: Bool
 
-    public init(_ amount: Int?, _ unit: Unit, isLater: Bool = true, isRough: Bool = false) {
+    public init(_ amount: Int?, upTo: Int? = nil, _ unit: Unit, isLater: Bool = true, isRough: Bool = false) {
         self.amount = amount
+        self.upTo = upTo
         self.unit = unit
         self.isLater = isLater
         self.isRough = isRough
     }
 
     public var description: String {
-        "\(isLater ? "+" : "-")\(amount.map(String.init) ?? "?") \(unit)\(amount == 1 ? "" : "s")"
+        "\(isLater ? "+" : "-")\(amount.map(String.init) ?? "?")\(upTo.map { "..\($0)" } ?? "") \(unit)\(amount == 1 && upTo == nil ? "" : "s")"
     }
 
     /// The days this leads to. A distance is no more exact than its unit: years lead to a calendar year, months to
     /// a month, weeks to the seven days around, and only days to a day.
     func days(from base: ClosedRange<DayNumber>) -> ClosedRange<DayNumber>? {
         guard let amount, !isRough else { return nil }
-        let steps = isLater ? amount : -amount
+        let most = max(amount, upTo ?? amount), first = isLater ? amount : -most, last = isLater ? most : -amount
         switch unit {
-        case .day: return base.lowerBound + steps...base.upperBound + steps
-        case .week: return base.lowerBound + steps * 7 - 3...base.upperBound + steps * 7 + 3
+        case .day: return base.lowerBound + first...base.upperBound + last
+        case .week: return base.lowerBound + first * 7 - 3...base.upperBound + last * 7 + 3
         case .month:
-            let low = Days.civil(Days.adding(years: 0, months: steps, to: base.lowerBound))
-            let high = Days.civil(Days.adding(years: 0, months: steps, to: base.upperBound))
+            let low = Days.civil(Days.adding(years: 0, months: first, to: base.lowerBound))
+            let high = Days.civil(Days.adding(years: 0, months: last, to: base.upperBound))
             return Days.number(low.year, low.month, 1)...Days.number(high.year, high.month, Days.length(high.year, high.month))
         case .year:
-            return Days.year(Days.civil(base.lowerBound).year + steps...Days.civil(base.upperBound).year + steps)
+            return Days.year(Days.civil(base.lowerBound).year + first...Days.civil(base.upperBound).year + last)
         }
+    }
+}
+
+extension Distance {
+    /// "A year and a half", for a unit that stands for so many of its kind. The half is taken loosely, so it is a stretch.
+    func andAHalf(of times: Int) -> Distance? {
+        guard let amount else { return nil }
+        var result = self
+        if times > 1 {
+            let middle = amount + times / 2, slack = max(1, times / 10)
+            (result.amount, result.upTo) = (middle - slack, middle + slack)
+        } else {
+            switch unit {
+            case .day: result.upTo = amount + 1
+            case .week: (result.amount, result.upTo, result.unit) = (amount * 7 + 2, amount * 7 + 5, .day)
+            case .month: (result.amount, result.upTo, result.unit) = (amount * 30 + 10, amount * 30 + 20, .day)
+            case .year: (result.amount, result.upTo, result.unit) = (amount * 12 + 3, amount * 12 + 9, .month)
+            }
+        }
+        return result
     }
 }
 
@@ -88,6 +111,19 @@ public enum Telling: Hashable, Sendable {
     var isTold: Bool { self != .spoken && self != .imagined }
 }
 
+/// What a number that looks like a year clearly is instead.
+public enum OtherUse: Hashable, Sendable {
+    /// "1911 Mill Lane"
+    case house
+    /// "1900 people", "1850 metres", "1911%"
+    case amount
+    case money
+    /// "Room 1812", "Flight 2035"
+    case label
+    /// Part of a name the memory knows.
+    case name
+}
+
 /// Words in the text that say something about time.
 public struct TimeExpression: Hashable, Sendable, Identifiable {
     /// The paragraph, the words, and which time they appear there. The same in the next reading unless they change.
@@ -113,6 +149,10 @@ public struct TimeExpression: Hashable, Sendable, Identifiable {
     public var judgement: Judgement
     /// The sentence names a war, a coronation or the like, so this may be real history.
     public var mayBeHistory: Bool
+    /// Only for what is in `TimeReading.unread`: why it is no date. Nil when it may be one.
+    public var otherUse: OtherUse?
+    /// It could be a date, but no rule understood it. The meaning is then only what it would be.
+    var isUnread = false
     /// Order within the section.
     var sentence: Int
     /// "Three years after 1911": counted from the date that follows.

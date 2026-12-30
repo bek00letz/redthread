@@ -58,8 +58,9 @@ struct TimelineBuilder {
     init(_ input: Timeline.Input) {
         self.input = input
         changes = input.changes
-        all = input.expressions
-        byBlock = Dictionary(grouping: all.indices, by: { input.expressions[$0].passage.block })
+        let all = input.expressions
+        self.all = all
+        byBlock = Dictionary(grouping: all.indices, by: { all[$0].passage.block })
         base = Array(repeating: nil, count: all.count)
         placed = Array(repeating: Placed(), count: all.count)
     }
@@ -100,10 +101,7 @@ struct TimelineBuilder {
     // MARK: Answers
 
     private func find(_ passage: Passage) -> Int? {
-        byBlock[passage.block]?.first { index in
-            let own = all[index].passage, words = own.quote.string, said = passage.quote.string
-            return own.range.overlaps(passage.range) && (words.contains(said) || said.contains(words))
-        }
+        byBlock[passage.block]?.first { all[$0].passage.isMeant(by: passage) }
     }
 
     private mutating func takeAnswers() {
@@ -214,9 +212,11 @@ struct TimelineBuilder {
         /// What the story has reached, and whether it has only gone forward so far in this section.
         var main: Int?, before: Int?, latest: ClosedRange<DayNumber>?, isSteady = true
         var letterHead: Int?, nearby: [Int] = []
+        /// Where this paragraph was before it stepped back, as in "It was 2035. In the book it was 1740."
+        var outer: (index: Int, days: ClosedRange<DayNumber>)?
         for index in range where !removed.contains(index) {
             let own = all[index]
-            if index > range.lowerBound, all[index - 1].passage.block != own.passage.block { nearby = [] }
+            if index > range.lowerBound, all[index - 1].passage.block != own.passage.block { (nearby, outer) = ([], nil) }
             let counts: Bool
             switch own.meaning {
             // A whole century is no place to count three days from.
@@ -238,7 +238,10 @@ struct TimelineBuilder {
             } else if needsBase(own) {
                 let near = own.countsFromNow ? nil : nearby.last { all[$0].telling.isTold || all[$0].telling == own.telling }
                 let far = own.telling == .letter ? letterHead : main
-                if let near {
+                if let near, let outer, !continues(near, index) {
+                    // It may go on from the date it stepped back to, or from the time before that.
+                    open(index, [near, outer.index])
+                } else if let near {
                     base[index] = near
                 } else if let far, isSteady || own.telling == .letter {
                     base[index] = far
@@ -250,6 +253,10 @@ struct TimelineBuilder {
 
             guard counts else { continue }
             nearby.append(index)
+            if own.telling.isTold, let days = own.date?.days {
+                if let known = outer { if days.upperBound >= known.days.lowerBound { outer = nil } }
+                else if let main, let latest, days.upperBound < latest.lowerBound { outer = (main, latest) }
+            }
             if own.telling == .letter, own.date != nil { letterHead = index }
             guard own.telling == .narrated, own.event != .born, own.judgement.certainty >= .likely else { continue }
             if case .atAge = own.meaning { continue }
@@ -261,6 +268,11 @@ struct TimelineBuilder {
             (before, main) = (main, index)
         }
         if let main { lastOfWorld[all[main].world] = main }
+    }
+
+    /// Whether a sentence goes straight on from another: the same one or the next, told in the same way.
+    private func continues(_ one: Int, _ next: Int) -> Bool {
+        all[next].sentence - all[one].sentence <= 1 && all[one].telling == all[next].telling && all[one].event != .born
     }
 
     private func needsBase(_ own: TimeExpression) -> Bool {

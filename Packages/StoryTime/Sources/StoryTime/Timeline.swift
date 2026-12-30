@@ -134,16 +134,17 @@ public struct Timeline: Hashable, Sendable {
 
     /// What a timeline is worked out from. `changes` is empty unless this is a look at what would follow from one.
     struct Input: Hashable, Sendable {
-        var expressions: [TimeExpression]
+        /// All in reading order, with what was not understood.
+        var words: [TimeExpression]
         var answers: [TimeAnswer]
         var isFactual: Bool
         var changes = Changes()
+
+        var expressions: [TimeExpression] { words.filter { !$0.isUnread } }
     }
 
     public init(_ reading: TimeReading, answers: [TimeAnswer] = []) {
-        self.init(Input(
-            expressions: reading.expressions + reading.wordsPointedTo(by: answers), answers: answers, isFactual: reading.isFactual
-        ))
+        self.init(Input(words: reading.words(with: answers), answers: answers, isFactual: reading.isFactual))
     }
 
     init(_ input: Input) {
@@ -166,9 +167,34 @@ public struct Timeline: Hashable, Sendable {
     }
 }
 
+extension Passage {
+    /// Whether an answer about the other passage is about these words.
+    func isMeant(by other: Passage) -> Bool {
+        let words = quote.string, said = other.quote.string
+        return block == other.block && range.overlaps(other.range) && (words.contains(said) || said.contains(words))
+    }
+}
+
 extension TimeReading {
+    /// All words in reading order. A number that was not understood is a date once the author answers something about it.
+    func words(with answers: [TimeAnswer]) -> [TimeExpression] {
+        let passages = Dictionary(grouping: answers.flatMap { answer -> [Passage] in
+            switch answer {
+            case .anchor(let one), .realHistory(let one), .notADate(let one): [one]
+            case .distance(let one, let two), .sameTime(let one, let two): [one, two]
+            case .born, .fits: []
+            }
+        }, by: \.block)
+        let words = order.flatMap { known[$0]?.found ?? [] }.map { one in
+            var one = one
+            if one.isUnread, passages[one.passage.block]?.contains(where: one.passage.isMeant) ?? false { one.isUnread = false }
+            return one
+        }
+        return words + wordsPointedTo(by: answers, besides: words)
+    }
+
     /// Words without a time that an answer points to, such as "the fire", as long as they are still there.
-    func wordsPointedTo(by answers: [TimeAnswer]) -> [TimeExpression] {
+    private func wordsPointedTo(by answers: [TimeAnswer], besides words: [TimeExpression]) -> [TimeExpression] {
         let passages = answers.flatMap { answer -> [Passage] in
             switch answer {
             case .distance(_, let from): [from]
@@ -178,7 +204,7 @@ extension TimeReading {
         }
         var result: [TimeExpression] = []
         for passage in passages {
-            let taken = (expressions + result).contains { $0.passage.block == passage.block && $0.passage.range.overlaps(passage.range) }
+            let taken = (words + result).contains { !$0.isUnread && $0.passage.block == passage.block && $0.passage.range.overlaps(passage.range) }
             guard !taken, let known = order.lazy.compactMap({ self.known[$0] }).first(where: { $0.section.block(passage.block) != nil }),
                   let text = known.section.block(passage.block)?.plainText.utf16, passage.range.upperBound <= text.count,
                   text.dropFirst(passage.range.lowerBound).prefix(passage.range.count).elementsEqual(passage.quote.string.utf16)

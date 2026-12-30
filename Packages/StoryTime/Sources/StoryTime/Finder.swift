@@ -30,6 +30,8 @@ struct Finder {
     private var all: [Token] { tokens.all }
     /// Words that already mean a time. The "May" in "5 May" is nobody.
     private var taken: Set<Int> = []
+    /// How often the same words were found so far.
+    private var numbers: [ExactString: Int] = [:]
 
     init(block: TextBlock, section: SectionID, world: WorldID, isAside: Bool, ready: ReadyLanguage, names: [Named]) {
         text = block.plainText
@@ -52,7 +54,7 @@ struct Finder {
             let words = all[start..<end].filter { !$0.isName && !$0.isSpoken && (!$0.isCapitalised || $0.startsSentence) }
             func says(_ name: String) -> Bool { words.contains { ready.has(name, $0.key) } }
             // A dream, a tale or a memory goes on to the end of the paragraph.
-            isDream = isDream || says("dream")
+            isDream = isDream || says("dream") && !says("nobody")
             // "Will" with a capital is somebody, or a question.
             let isCondition = words.contains { word in ready.value("condition", word.key).map { $0 == 0 || !word.isCapitalised } ?? false }
             let own: Telling = isDream || isCondition ? .imagined : says("reported") ? .spoken : isWritten ? .letter : says("remembered") ? .remembered : .narrated
@@ -64,9 +66,13 @@ struct Finder {
 
     // MARK: Finding
 
-    mutating func find() -> [TimeExpression] {
+    /// Everything about time, in reading order, with what could be a date and was not understood.
+    mutating func read() -> [TimeExpression] {
+        (find() + unread()).sorted { $0.passage.range.lowerBound < $1.passage.range.lowerBound }
+    }
+
+    private mutating func find() -> [TimeExpression] {
         var found: [(match: Match, expression: TimeExpression)] = []
-        var numbers: [String: Int] = [:]
         var at = 0, free = 0
         while at < all.count {
             guard let match = matches(at: at, from: free).first(where: { self.meaning($0) != nil }), let meaning = self.meaning(match) else {
@@ -82,17 +88,12 @@ struct Finder {
                 continue
             }
             let range = all[match.first].range.lowerBound..<all[match.last].range.upperBound
-            let units = text.utf16
-            let words = String(text[units.index(units.startIndex, offsetBy: range.lowerBound)..<units.index(units.startIndex, offsetBy: range.upperBound)])
-            let number = numbers[words, default: 0]
-            numbers[words] = number + 1
             let whom = who(match, meaning.value)
             let happened = event(match, meaning.value, after: found.last?.match.last)
             let kind = ready.rules[match.rule].kind
             let countsOn = kind == .laterThan || kind == .earlierThan
             found.append((match, TimeExpression(
-                id: .init(block: block, words: ExactString(words), number: number), section: section, world: world,
-                passage: Passage(block: block, range: range, quote: ExactString(words)),
+                id: id(range), section: section, world: world, passage: passage(range),
                 meaning: meaning.value, who: whom ?? happened?.who, event: happened?.event, telling: tellings[match.first],
                 judgement: Judgement(meaning.isDoubtful ? .question : ready.rules[match.rule].found, []),
                 mayBeHistory: isHistory(match.first), sentence: all[match.first].sentence,
@@ -110,6 +111,16 @@ struct Finder {
             }
         }
         return found.map(\.expression)
+    }
+
+    private func passage(_ range: Range<Int>) -> Passage {
+        Passage(block: block, range: range, quote: ExactString(text.words(at: range)))
+    }
+
+    private mutating func id(_ range: Range<Int>) -> TimeExpression.ID {
+        let words = ExactString(text.words(at: range)), number = numbers[words, default: 0]
+        numbers[words] = number + 1
+        return .init(block: block, words: words, number: number)
     }
 
     /// Every pattern that fits at a word, the longest first. Words before `free` already mean something else.
@@ -132,6 +143,7 @@ struct Finder {
         let token = all[index]
         var names = ready.opening(token.key)
         if token.number != nil { names += ["n", "day", "year", "years", "ordinal", "hour", "minute"] }
+        if token.isDecade { names.append("decade") }
         if token.whom != nil { names += ["who", "whos"] }
         return names
     }
@@ -153,6 +165,10 @@ struct Finder {
             if stops(index) { return follow(rest, at: index, from: start, join, &captures) }
         case .end:
             if stops(index) || !all[index].isName && ready.has("boundary", all[index].key) {
+                return follow(rest, at: index, from: start, join, &captures)
+            }
+        case .uncounted:
+            if index >= all.count || !tokens.joins(index) || all[index].isCapitalised || !ready.isCounted(all[index].key) {
                 return follow(rest, at: index, from: start, join, &captures)
             }
         case .class, .words:
@@ -187,7 +203,8 @@ struct Finder {
         case "n": return number(1...999, .digits, .words)
         case "day": return number(1...31, .digits, .ordinal)
         case "year": return token.numberKind == .digits && token.key.count != 4 ? nil : number(1000...2199, .digits, .words)
-        case "years": return token.isDecade ? token.number : nil
+        case "years": return token.isDecade ? token.number.flatMap { $0 >= 1000 ? $0 : nil } : nil
+        case "decade" where token.isDecade: return token.number.flatMap { $0 < 100 ? $0 : nil }
         case "ordinal": return number(1...99, .ordinal)
         case "hour": return number(1...24, .digits, .words)
         case "minute": return token.key.count == 2 ? number(0...59, .digits) : nil
@@ -203,37 +220,41 @@ struct Finder {
 
     private func meaning(_ match: Match) -> (value: TimeMeaning, isDoubtful: Bool)? {
         func date(_ date: StoryDate) -> (TimeMeaning, Bool) { (.date(date), false) }
-        func distance(isLater: Bool, amount: Int?) -> (TimeMeaning, Bool)? {
+        let counts = match.captures.filter { $0.name == "n" }
+        func distance(isLater: Bool) -> (TimeMeaning, Bool)? {
             guard let value = match["unit", "one", "many"] else { return nil }
             let (unit, times) = TimeLanguage.distance(value)
-            return (.distance(Distance(amount.map { $0 * times }, unit, isLater: isLater, isRough: match["rough"] != nil)), false)
+            let one = match.captures.first { $0.name == "one" }, first = one.map { (1, $0.token) } ?? counts.first.map { ($0.value, $0.token) }
+            var result = Distance(first.map { $0.0 * times }, unit, isLater: isLater, isRough: match["rough", "so"] != nil)
+            if let half = match.captures.first(where: { $0.name == "half" }) {
+                // "Half a year later" leaves the amount open. "A year and a half later" is a year and some months.
+                result = first.flatMap { half.token > $0.1 ? result.andAHalf(of: times) : nil } ?? Distance(nil, unit, isLater: isLater)
+            } else if let first, let last = counts.last, last.token > first.1 {
+                guard last.value > first.0 else { return nil }
+                result.upTo = last.value * times
+            }
+            return (.distance(result), false)
         }
         /// "Nine", "about nine" and "forties". A bare "one" is rarely an age.
         var ages: ClosedRange<Int>? {
             if let decade = match["decade"] { return decade...decade + 9 }
             guard let age = match["n"], (match["yearword"] == nil && match["aged"] == nil ? 2 : 1)...120 ~= age else { return nil }
-            let slack = match["rough"] == nil ? 0 : max(1, age / 10)
-            return age - slack...age + slack
+            let slack = match["rough"] == nil ? 0 : max(1, age / 10), most = counts.last?.value ?? age
+            return age...120 ~= most ? age - slack...most + slack : nil
         }
-        // "Half a year later" leaves the amount open, because distances count in whole units.
-        let amount = match["n"] ?? (match["one"] == nil || match["half"] != nil ? nil : 1)
         switch ready.rules[match.rule].kind {
         case .date:
             var result = StoryDate(month: match["month"], day: match["day"])
             result.years = (match["year"] ?? (match["bc"] == nil ? nil : match["n"])).map { year in
                 match["bc"] == nil ? year...year : 1 - year...1 - year
             } ?? match["years"].map { $0...$0 + 9 }
+            result.decade = match["decade"]
             result.weekday = match["weekday"].flatMap(Weekday.init)
             result.season = match["season"].flatMap(Season.init)
             result.part = match["part"].flatMap(DayPart.init)
             return date(result)
         case .bareYear:
-            // "In 1911 Harbour Road" is a house.
-            let isHouse = (match.end..<match.end + 3).contains { index in
-                index < all.count && (match.end...index).allSatisfy { tokens.joins($0) && all[$0].isCapitalised }
-                    && ready.has("street", all[index].key)
-            }
-            return isHouse ? nil : match["year"].map { date(StoryDate($0)) }
+            return isHouse(match.last) || otherUse(match.last) != nil ? nil : match["year"].map { date(StoryDate($0)) }
         case .numericDate:
             let parts = match.captures.map(\.value)
             guard parts.count == 3, parts[0] <= 31, parts[1] <= 31, min(parts[0], parts[1]) <= 12 else { return nil }
@@ -242,12 +263,17 @@ struct Finder {
             return date(StoryDate(parts[2], min(parts[0], parts[1]), max(parts[0], parts[1])))
         case .century: return match["ordinal"].map { date(StoryDate(years: ($0 - 1) * 100 + 1...$0 * 100)) }
         case .clock:
-            guard let hour = match["hour"] else { return nil }
-            let part = match["part"].flatMap(DayPart.init), isAfternoon = hour < 12 && (part == .afternoon || part == .evening)
-            return date(StoryDate(minute: ((hour + (isAfternoon ? 12 : 0)) % 24) * 60 + (match["minute"] ?? 0)))
-        case .later, .laterThan: return distance(isLater: true, amount: amount)
-        case .earlier, .ago, .earlierThan: return distance(isLater: false, amount: amount)
-        case .next: return match["one"] == nil ? (.distance(Distance(1, .day)), false) : distance(isLater: true, amount: 1)
+            guard var hour = match["hour"] else { return nil }
+            if let half = match["halfDay", "halfDayLetter"], hour <= 12 {
+                hour = hour % 12 + half
+            } else if let part = match["part"].flatMap(DayPart.init), hour < 12,
+                      part == .afternoon || part == .evening || part == .night && hour > 5 {
+                hour += 12
+            }
+            return date(StoryDate(minute: hour % 24 * 60 + (match["minute"] ?? 0)))
+        case .later, .laterThan: return distance(isLater: true)
+        case .earlier, .ago, .earlierThan: return distance(isLater: false)
+        case .next: return match["one"] == nil ? (.distance(Distance(1, .day)), false) : distance(isLater: true)
         case .same:
             let date = StoryDate(season: match["season"].flatMap(Season.init), part: match["part"].flatMap(DayPart.init))
             let one = match["one"].map(TimeLanguage.distance)
@@ -263,6 +289,90 @@ struct Finder {
         all.contains { $0.sentence == all[index].sentence && !$0.isName && ready.has("history", $0.key) }
     }
 
+    // MARK: What was not understood
+
+    /// Every number that looks like a year, and every month, weekday and decade, that no rule took.
+    private mutating func unread() -> [TimeExpression] {
+        var result: [TimeExpression] = []
+        func isYear(_ word: String) -> Bool { word.utf8.count == 4 && word.utf8.allSatisfy { (48...57).contains($0) } && word.first != "0" }
+        for index in all.indices where !taken.contains(index) {
+            let token = all[index]
+            var date = StoryDate(), use: OtherUse?
+            if token.isName {
+                // "The Lock 1911", if the memory knows it.
+                guard let word = Words.read(text.words(at: token.range)).first(where: { isYear($0.key) }), let year = Int(word.key) else { continue }
+                (date, use) = (StoryDate(year), .name)
+            } else if isYear(token.key), let year = Int(token.key) {
+                (date, use) = (StoryDate(year), otherUse(index))
+            } else if token.numberKind == .words, let year = token.number, (1000...2199).contains(year) {
+                (date, use) = (StoryDate(year), otherUse(index))
+            } else if token.key.count == 2, token.number != nil, token.numberKind == .digits, let sign = token.gap.last, "'’‘".contains(sign) {
+                date.decade = token.number! / 10 * 10
+            } else if token.whom == nil, let month = named("month", index) {
+                date.month = month
+            } else if token.whom == nil, let weekday = named("weekday", index) {
+                date.weekday = Weekday(rawValue: weekday)
+            } else if let decade = value("decade", index), (max(0, index - 2)..<index).contains(where: {
+                all[$0].sentence == token.sentence && ready.has("article", all[$0].key)
+            }) {
+                date.decade = decade
+            } else {
+                continue
+            }
+            result.append(TimeExpression(
+                id: id(token.range), section: section, world: world, passage: passage(token.range), meaning: .date(date),
+                telling: tellings[index], judgement: Judgement(.question, []), mayBeHistory: isHistory(index), otherUse: use, isUnread: true,
+                sentence: token.sentence, countsFromNext: false, countsFromWords: false, countsFromNow: false
+            ))
+        }
+        return result
+    }
+
+    /// A month or a weekday, with or without an ending. "May I" and "March on" are neither.
+    private func named(_ name: String, _ index: Int) -> Int? {
+        let token = all[index]
+        guard token.isCapitalised, !(token.startsSentence && ready.has("alsoAVerb", token.key)) else { return nil }
+        return ready.value(name, token.key)
+    }
+
+    /// What a number clearly is instead of a year. After "in", "by" and the like only money and measures are clear:
+    /// "by 2040 people had forgotten" may be either.
+    private func otherUse(_ index: Int) -> OtherUse? {
+        let token = all[index], before = token.gap.last { !$0.isWhitespace }
+        let rest = text.utf16.dropFirst(token.range.upperBound).prefix(2).compactMap { Unicode.Scalar($0).map(Character.init) }
+        if before.map({ "$£€".contains($0) }) ?? false || rest.first == "€" || rest.count == 2 && rest[0].isWhitespace && rest[1] == "€" { return .money }
+        if rest.first.map({ "%°".contains($0) }) ?? false || isDecimal(index) { return .amount }
+        if token.gap.last == "#" { return .label }
+        let last = tokens.joins(index) ? all[index - 1] : nil, next = tokens.joins(index + 1) && !all[index + 1].isName ? all[index + 1].key : ""
+        if ready.has("currency", next) { return .money }
+        if ready.has("measure", next) { return .amount }
+        // "No. 1911", where the stop shortens a word.
+        if index > 0, ready.value("label", all[index - 1].key) == 1, token.gap.first == "." { return .label }
+        if let last, !last.isName {
+            if ready.has("whenWord", last.key) { return nil }
+            if ready.has("label", last.key) { return .label }
+            if ready.has("paid", last.key) { return .money }
+        }
+        if isHouse(index) { return .house }
+        return ready.has("counted", next) || ready.has("unit", next) ? .amount : nil
+    }
+
+    /// "1911 Harbour Road"
+    private func isHouse(_ number: Int) -> Bool {
+        let first = number + 1
+        return (first..<first + 3).contains { index in
+            index < all.count && (first...index).allSatisfy { tokens.joins($0) && all[$0].isCapitalised } && ready.has("street", all[index].key)
+        }
+    }
+
+    /// "1911.5" and "3.1911", but not "3.4.1911".
+    private func isDecimal(_ index: Int) -> Bool {
+        func isPoint(_ index: Int) -> Bool {
+            index > 0 && index < all.count && all[index].gap == "." && [index - 1, index].allSatisfy { all[$0].key.allSatisfy(\.isNumber) }
+        }
+        return isPoint(index) != isPoint(index + 1) && !isPoint(index - 1) && !isPoint(index + 2)
+    }
+
     // MARK: Who
 
     private func who(_ match: Match, _ meaning: TimeMeaning) -> Who? {
@@ -271,8 +381,9 @@ struct Finder {
         case .date, .distance, .same, .event: return nil
         }
         if let named = match.captures.first(where: { ["who", "whos", "whose"].contains($0.name) }) { return who(at: named.token) }
-        // "At the age of nine": whoever the sentence is about, if it names one person.
+        // "At the age of nine": whoever the sentence is about, if it names one person and no stranger comes before.
         let sentence = all.indices.filter { all[$0].sentence == all[match.first].sentence && all[$0].isSpoken == all[match.first].isSpoken }
+        guard !sentence.contains(where: { $0 < match.first && isSomeoneElse($0) }) else { return nil }
         let people = Set(sentence.filter { all[$0].whom != nil && all[$0].ending == nil }.map { who(at: $0) })
         return people.count == 1 ? people.first! : nil
     }
@@ -287,19 +398,23 @@ struct Finder {
         }
         var people: Set<ItemID> = []
         for before in all.indices.prefix(index) where all[before].isSpoken == all[index].isSpoken {
-            switch all[before].whom {
-            case .person(let item): people.insert(item)
-            case .doubtful: if !taken.contains(before) { return nil }
-            case .pronoun, .narrator, nil:
-                // "Her mother" is somebody else, but in "he was a man of forty" the man is still he.
-                let isSomeoneElse = !all[before].isName && ready.has("other", all[before].key)
-                if isSomeoneElse, before < 2 || !ready.has("being", all[before - 2].key) { return nil }
-                // A word with a capital that the memory doesn't know may be someone too.
-                let word = all[before]
-                if word.isCapitalised, !word.startsSentence, !word.isName, word.whom == nil, !taken.contains(before) { return nil }
-            }
+            if case .person(let item) = all[before].whom { people.insert(item) } else if isSomeoneElse(before) { return nil }
         }
         return people.count == 1 ? .item(people.first!) : nil
+    }
+
+    /// Whether a word may be a person that nobody has identified.
+    private func isSomeoneElse(_ index: Int) -> Bool {
+        let word = all[index]
+        guard !word.isName, !taken.contains(index) else { return false }
+        switch word.whom {
+        case .doubtful: return true
+        case .person, .pronoun, .narrator: return false
+        // "Her mother" is somebody else, but in "he was a man of forty" the man is still he. A word with a capital
+        // that the memory doesn't know may be someone too.
+        case nil where ready.has("other", word.key): return index < 2 || !ready.has("being", all[index - 2].key)
+        case nil: return word.isCapitalised && !word.startsSentence
+        }
     }
 
     /// What happened on a date, from the last verb before it in the same sentence.
@@ -312,11 +427,28 @@ struct Finder {
             if !word.isName {
                 let event: TimeExpression.Event? = ready.has("born", word.key) ? .born
                     : ready.has("left", word.key) ? .left : ready.has("arrived", word.key) ? .arrived : nil
-                if let event { return (event, subject(of: verb, in: sentence, mustTouch: event != .born)) }
+                if event == .born {
+                    // Who gives birth is not who is born.
+                    return (.born, ready.value("born", word.key) == 0 ? subject(of: verb, in: sentence, mustTouch: false) : nil)
+                }
+                if let event { return isJourney(verb, until: match.first) ? (event, subject(of: verb, in: sentence, mustTouch: true)) : nil }
             }
             verb -= 1
         }
         return nil
+    }
+
+    /// "Reached Ulm on 3 April" and "left for Ulm" are journeys. In "reached for the lamp", "left the door open" and
+    /// "landed a blow" something else stands between the verb and the date. Verbs that do nothing but travel may
+    /// name any place: "arrived at the camp".
+    private func isJourney(_ verb: Int, until date: Int) -> Bool {
+        let between = verb + 1..<date, word = all[verb].key
+        let onlyTravels = (ready.value("left", word) ?? ready.value("arrived", word)) == 1
+        if onlyTravels, (2...4).contains(between.count), ready.has("toPlace", all[verb + 1].key),
+           between.dropFirst().allSatisfy({ tokens.joins($0) && all[$0].whom == nil && !ready.has("anyOne", all[$0].key) }) { return true }
+        return between.allSatisfy { index in
+            all[index].whom == nil && (all[index].isName || all[index].isCapitalised || ready.has("onTheWay", all[index].key))
+        }
     }
 
     private func subject(of verb: Int, in sentence: Int, mustTouch: Bool) -> Who? {

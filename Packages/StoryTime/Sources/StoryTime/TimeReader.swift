@@ -4,6 +4,9 @@ import StoryMemory
 /// Everything the text says about time, in reading order. A cache: it can always be worked out again.
 public struct TimeReading: Sendable {
     public internal(set) var expressions: [TimeExpression] = []
+    /// Numbers and words that could be a date and that no rule understood, in reading order. They are on no timeline
+    /// and raise no question. `Consequences` names them when the story moves, so none is forgotten.
+    public internal(set) var unread: [TimeExpression] = []
     /// In memoir and nonfiction every date is real.
     public internal(set) var isFactual = false
     /// How many sections had to be read this time. The others had not changed.
@@ -16,6 +19,7 @@ public struct TimeReading: Sendable {
         var world: WorldID
         var language: LanguageTag
         var names: [BlockID: [Named]]
+        /// What was read and what was not, in reading order.
         var found: [TimeExpression]
         var unknown: Set<LanguageTag>
     }
@@ -28,11 +32,6 @@ public struct TimeReading: Sendable {
 
 /// Finds dates, ages and distances with plain rules. No model, no network, and nothing is ever certain.
 public struct TimeReader: Sendable {
-    /// Front and back matter is about real people and the book itself, as in the memory.
-    static let outsideTheStory: Set<SectionRole> = [
-        .titlePage, .dedication, .epigraph, .foreword, .acknowledgements, .notes,
-    ]
-
     private let languages: [String: ReadyLanguage]
 
     public init(languages: [TimeLanguage] = [.english]) {
@@ -55,7 +54,7 @@ public struct TimeReader: Sendable {
         var reading = TimeReading()
         reading.isFactual = ProjectForm.named(project.form).isFactual
         for id in project.outline.all {
-            guard let section = project.sections[id], !Self.outsideTheStory.contains(section.header.role) else { continue }
+            guard let section = project.sections[id], !Pieces.outsideTheStory.contains(section.header.role) else { continue }
             let world = project.world(of: id), language = project.language(of: id)
             let here = (names[id] ?? [:]).mapValues { $0.sorted { $0.range.lowerBound < $1.range.lowerBound } }
             var known: TimeReading.Known
@@ -66,7 +65,8 @@ public struct TimeReader: Sendable {
                 read(section.blocks, in: language, isAside: false, into: &known)
                 reading.sectionsRead += 1
             }
-            reading.expressions += known.found
+            reading.expressions += known.found.filter { !$0.isUnread }
+            reading.unread += known.found.filter(\.isUnread)
             reading.unknownLanguages.formUnion(known.unknown)
             reading.known[id] = known
             reading.order.append(id)
@@ -83,7 +83,7 @@ public struct TimeReader: Sendable {
                     block: block, section: known.section.id, world: known.world, isAside: isAside, ready: ready,
                     names: known.names[block.id] ?? []
                 )
-                known.found += finder.find()
+                known.found += finder.read()
             } else if block.length > 0 {
                 known.unknown.insert(language)
             }

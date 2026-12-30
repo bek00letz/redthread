@@ -38,14 +38,17 @@ public struct Consequences: Hashable, Sendable {
         case mayBeHistory
         /// Somebody says it, or it is in a dream, a tale or a plan.
         case said
-        /// A weekday with a day but no year, so nobody can tell whether it still holds.
+        /// A month, a weekday or a decade that the words don't place, so nobody can tell whether it still holds.
         case noYear
+        /// A number or a word that could be a date, but the words around it were not understood.
+        case mayBeADate
     }
 
     public struct Item: Hashable, Sendable {
         public var id: MomentID
         /// Nil for a birth nobody wrote down.
         public var passage: Passage?
+        /// Both unknown when the words were not placed.
         public var before: Placement
         public var after: Placement
         public var reasons: [Reason]
@@ -99,7 +102,17 @@ extension Timeline {
             shift = Shift(from: from, to: to)
         }
 
-        for (old, now) in zip(moments, moments.map { new[$0.id] ?? $0 }) {
+        let hasChanged = new.input.changes != input.changes
+        // In reading order, with the births after them. Words that were not understood have no moment.
+        let births = moments.filter { $0.expression == nil }.map { ($0.id, TimeExpression?.none) }
+        for (id, words) in input.words.map({ (MomentID.words($0.id), $0) }) + births {
+            guard let old = self[id], let now = new[id] else {
+                if let words, words.isUnread, words.world == moved, hasChanged, words.otherUse == nil, isNear(words) {
+                    let item = Consequences.Item(id: id, passage: words.passage, before: .unknown, after: .unknown, reasons: [.mayBeADate])
+                    if input.isFactual { result.stays.append(item) } else { result.undecided.append(item) }
+                }
+                continue
+            }
             let hasMoved = old.placement != now.placement
             func item(_ reasons: [Consequences.Reason]) -> Consequences.Item {
                 .init(id: old.id, passage: old.expression?.passage, before: old.placement, after: now.placement, reasons: reasons)
@@ -108,16 +121,19 @@ extension Timeline {
                 if hasMoved { result.movesAlong.append(item([.distance])) }
                 continue
             }
-            let isInMovedWorld = old.world == moved && anchors[old.world] != old.id
+            let isInMovedWorld = hasChanged && old.world == moved && anchors[old.world] != old.id
             if isInMovedWorld, !hasMoved, own.date?.years != nil, old.movement != .withTheStory {
                 if old.movement == .fixed {
                     result.stays.append(item([.realHistory]))
                 } else {
                     result.undecided.append(item([own.telling.isTold ? .mayBeHistory : .said]))
                 }
-            } else if isInMovedWorld, own.telling.isTold, let date = own.date, date.years == nil, date.day != nil, date.weekday != nil,
+            } else if isInMovedWorld, own.date?.exists == false {
+                result.needsAuthor.append(item([.noSuchDay]))
+            } else if isInMovedWorld, let date = own.date, date.years == nil, (date.month ?? date.weekday?.rawValue ?? date.decade) != nil,
                       old.placement == .unknown {
-                result.undecided.append(item([.noYear]))
+                let reason = own.judgement.certainty < .likely ? Consequences.Reason.mayBeADate : own.telling.isTold ? .noYear : .said
+                if input.isFactual { result.stays.append(item([reason])) } else { result.undecided.append(item([reason])) }
             } else {
                 let reasons = misfits(own, old, now, new)
                 if !reasons.isEmpty { result.needsAuthor.append(item(reasons)) } else if hasMoved { result.movesAlong.append(item([.distance])) }
@@ -130,6 +146,18 @@ extension Timeline {
             }
         }
         return result
+    }
+
+    /// How far from the years of the story a number can be and still be taken for one.
+    public static let yearsAround = 100
+
+    /// Whether a number is near any year of its story world. Months, weekdays and decades always are.
+    private func isNear(_ words: TimeExpression) -> Bool {
+        guard let year = words.date?.year else { return true }
+        return moments.contains { moment in
+            guard moment.world == words.world, let days = moment.placement.days else { return false }
+            return Days.civil(days.lowerBound).year - Self.yearsAround <= year && year <= Days.civil(days.upperBound).year + Self.yearsAround
+        }
     }
 
     private func date(ofAnchor world: WorldID) -> StoryDate? {

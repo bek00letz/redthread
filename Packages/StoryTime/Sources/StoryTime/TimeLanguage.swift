@@ -12,7 +12,7 @@ public struct TimeLanguage: Sendable {
     /// - `,` `/` and `:` are those signs between two words. A sign at the start stands before the first word.
     /// - `?` after a piece makes it optional.
     /// - `START` is the beginning of a sentence, `STOP` a sign or the end of the paragraph, and `END` either a
-    ///   `STOP` or a word of the class `boundary`.
+    ///   `STOP` or a word of the class `boundary`. `UNCOUNTED` means that the next word is nothing that is counted.
     ///
     /// The longest pattern that fits wins, then the one listed first.
     public struct Rule: Sendable {
@@ -64,7 +64,7 @@ struct ReadyLanguage: Sendable {
         case `class`(String)
         case words(Set<String>)
         case join(Join)
-        case start, stop, end
+        case start, stop, end, uncounted
     }
 
     struct Piece: Sendable {
@@ -96,7 +96,7 @@ struct ReadyLanguage: Sendable {
                 switch piece.test {
                 case .class(let name): byClass[name, default: []].append(index)
                 case .words(let words): for word in words { byWord[word, default: []].append(index) }
-                case .join, .start, .stop, .end: continue
+                case .join, .start, .stop, .end, .uncounted: continue
                 }
                 if !piece.isOptional { break }
             }
@@ -118,6 +118,7 @@ struct ReadyLanguage: Sendable {
         case "START": .start
         case "STOP": .stop
         case "END": .end
+        case "UNCOUNTED": .uncounted
         default: name.first == "$" ? .class(String(name.dropFirst())) : .words(Set(name.split(separator: "|").map(String.init)))
         }
         return Piece(test: test, isOptional: isOptional)
@@ -127,4 +128,10 @@ struct ReadyLanguage: Sendable {
     func opening(_ word: String) -> [String] { classes[word] ?? [] }
     func value(_ name: String, _ word: String) -> Int? { language.words[name]?[word] }
     func has(_ name: String, _ word: String) -> Bool { language.words[name]?[word] != nil }
+
+    /// "People", "metres", or any other word in the plural.
+    func isCounted(_ word: String) -> Bool {
+        ["counted", "measure", "currency", "unit"].contains { has($0, word) }
+            || !has("notPlural", word) && (language.words["pluralEnding"] ?? [:]).keys.contains { word.count > $0.count + 2 && word.hasSuffix($0) }
+    }
 }

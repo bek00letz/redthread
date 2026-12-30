@@ -63,6 +63,8 @@ enum Days {
 public struct StoryDate: Hashable, Sendable, CustomStringConvertible {
     /// More than one for "the 1890s". Years before the common era count down from 0, which is 1 BC.
     public var years: ClosedRange<Int>?
+    /// 90 for "the nineties". The words leave the century open.
+    public var decade: Int?
     public var month: Int?
     public var day: Int?
     public var weekday: Weekday?
@@ -160,6 +162,7 @@ public struct StoryDate: Hashable, Sendable, CustomStringConvertible {
             if let day { text += "-" + two(day) }
             parts.append(text)
         }
+        if let decade { parts.append("*\(decade)s") }
         if let weekday { parts.append("\(weekday)") }
         if let season { parts.append("\(season)") }
         if let minute { parts.append(two(minute / 60) + ":" + two(minute % 60)) }

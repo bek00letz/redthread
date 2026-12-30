@@ -36,10 +36,38 @@ struct TimelineTests {
         #expect(found.place(story.passage("next day")) == "?" && found.openDistances.count == 1)
     }
 
-    @Test func agoIsCountedFromNow() async throws {
-        let story = try Story("It rained in 1911. In 1850 a wall had been built. Fifty years ago it fell. In the eleventh century there was none. Three years later it snowed.")
+    /// A story inside the story, and the same with memories: once a paragraph has stepped back, only what goes straight
+    /// on from there is counted from there.
+    @Test func afterAStepBackInsideAParagraphOnlyTheNextSentenceGoesOn() async throws {
+        let book = try Story("It was 2035. Ada opened the book. In the book it was 1740, and the captain was thirty. Three years later he drowned. "
+            + "She closed it. A week later she had finished it.\n\nThey liked Ada.")
+        let found = await timeline(book, ["Ada"]), week = book.passage("week later")
+        #expect(found.place(book.passage("Three years")) == "1743" && found.place(week) == "?")
+        #expect(found.openDistances.map(\.passage) == [week])
+        #expect(found.openDistances.first?.candidates == ["Three years", "2035"].compactMap { found.moment(at: book.passage($0))?.id })
+
+        let memory = try Story("It was 2035. In 2020 Bo had died. A week later Ada left. In 2036 Ada came back. She slept. Two years later it rained.")
+        let other = await timeline(memory, ["Ada", "Bo"])
+        #expect(other.place(memory.passage("A week")) == "?", "told in another way")
+        #expect(other.place(memory.passage("Two years")) == "2038", "the story has caught up")
+    }
+
+    @Test func anAgeAtADeathIsCountedFromIt() async throws {
+        let story = try Story("Bo died in 2020, aged seventy.\n\nThey liked Bo."), found = await timeline(story, ["Bo"])
+        #expect(found.place(story.passage("seventy")) == "2020" && found.moments.last?.placement.description == "1949-01-02..1950-12-31")
+    }
+
+    @Test func aStretchIsAsWideAsItsWords() async throws {
+        let story = try Story("It rained on 3 April 1911. Two or three days later it snowed.\n\nIt rained on 3 April 1912. A year and a half later it snowed.")
         let found = await timeline(story)
-        #expect(found.place(story.passage("Fifty years")) == "1861" && found.place(story.passage("Three years")) == "1864")
+        #expect(found.place(story.passage("Two or three")) == "1911-04-05..1911-04-06")
+        #expect(found.place(story.passage("A year and a half")) == "1913-07-01..1914-01-31")
+    }
+
+    @Test func agoIsCountedFromNow() async throws {
+        let story = try Story("It rained in 1911. In 1850 a wall had been built. Fifty years ago it fell.\n\nIt burned in 1920. In the eleventh century there was none. Three years later it snowed.")
+        let found = await timeline(story)
+        #expect(found.place(story.passage("Fifty years")) == "1861" && found.place(story.passage("Three years")) == "1923")
     }
 
     /// A whole novel by Jane Austen, 1813, in the public domain. It has nothing to ask about, and hardly a date.

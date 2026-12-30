@@ -10,6 +10,10 @@ Status: finds dates, ages and distances in time, works out a timeline, and shows
 4. Births follow from dates of birth and from ages at a known time.
 5. The author's answers are applied. They always win.
 
+When a paragraph steps back in time ("It was 2035. In the book it was 1740"), only a sentence that goes straight on, told the same way, is counted from there. Any later distance in it is a question, until a date catches up with the story.
+
+Words are cut up by `StoryMemory`, which also says which sections are outside the story. There is no second copy of either.
+
 No model takes part. In a language without rules nothing is found, and the reading says so.
 
 ```swift
@@ -18,7 +22,7 @@ let timeline = Timeline(reading, answers: answers)
 let result = timeline.consequences(of: .anchor(in: world, to: StoryDate(1924)))
 ```
 
-`previous` makes it read only the chapters that changed. A book of 108,000 words takes about 2 seconds on a busy Mac without optimisation, one changed chapter 0.04, and the timeline 0.04.
+`previous` makes it read only the chapters that changed. A book of 108,000 words takes 2 to 5 seconds on a busy Mac without optimisation, one changed chapter under 0.1, and the timeline 0.04.
 
 **App:** hand over the memory's record, or ages belong to nobody. Keep the last reading in memory. It is not stored.
 
@@ -47,6 +51,21 @@ let result = timeline.consequences(of: .anchor(in: world, to: StoryDate(1924)))
 - In memoir and nonfiction every date is real. Moving the anchor there corrects that one date and what is counted from it.
 
 `consequences(of:)` gives four lists: what moves along, which passages need the author and why, what stays, and what can't be decided. It changes no text and offers no wording.
+
+### Nothing that may be a date is dropped
+
+Rules miss things, so the reading also keeps what looks like a date and wasn't understood, in `TimeReading.unread`. It is on no timeline and raises no question. Only when the anchor moves is it listed, as undecided, with the reason `mayBeADate`. In a memoir it is listed under what stays. That covers
+
+- any number with four digits, or written in words, up to 100 years before or after anything on the timeline of that story world
+- "'42", "April had been cold", "Monday's bread", "the roaring twenties".
+
+A month, a weekday or a decade that was understood but has no place on the timeline is undecided too, with the reason `noYear`, or `said` in speech.
+
+Left out, each with its reason in `otherUse`: a house ("1911 Mill Lane"), an amount ("1900 people", "1850 metres", "1911%"), money ("paid 1850"), a label ("Room 1812", "Flight 2035"), and a number in a name the memory knows. After "in", "by", "before" and the like only money and measures are left out, because "by 2040 people had forgotten" can be read both ways.
+
+**Still listed though it may be no date:** things counted that aren't in the word list ("2040 cars"), a street or people after "in" or "by", numbers beside words the rules don't know, and every weekday without a date. Answering `.notADate` removes one for good. Answering `.realHistory` or `.anchor` makes it a date. Seasons are not listed: "in winter" is as true in one year as in another.
+
+**App:** fold `noYear` and `mayBeADate` together under one line with a count. *Pride and Prejudice* has 77 months, weekdays and decades without a year, so the list can be long.
 
 **App:** the lists are a look ahead. Once the author begins rewriting, the text is half old and half new, so keep the list of passages from before the first edit and tick them off.
 
@@ -82,18 +101,20 @@ An age that doesn't match a birth or another age, a weekday that isn't that date
 
 Nothing that only looks like a mistake was asked about (0 of 8).
 
-**The second story is no longer unseen.** After its first score, one wrong mark of mine was corrected ("2 June" was marked with a year it doesn't have), and "half a century" is no longer read as a hundred years. Other rules changed after trying single sentences and *Pride and Prejudice*. One of the two still wrong is a distance I forgot to mark.
+**The second story is no longer unseen.** After its first score, one wrong mark of mine was corrected ("2 June" was marked with a year it doesn't have), and "half a century" is no longer read as a hundred years. Other rules changed after trying single sentences and *Pride and Prejudice*, and again after a review with sixteen passages by somebody else, whose misses are now tests. One of the two still wrong is a distance I forgot to mark.
 
 **Other texts.** In *Pride and Prejudice* it finds over 200 words about time and asks nothing. In `Fixtures/Stories/cut-rope` it stays silent about both planted mistakes, because the age stands far from its owner and one date has no year. After one answer from the author it asks about the date.
 
 ## What it cannot do yet
 
-- **It misses more than it gets wrong.** An age after a comma ("she stood there, thirty-four years old") is only a question. A bare year after a colon, "a Monday in April", "a year and a half later" and "you were ten" are missed or half read.
+- **It misses more than it gets wrong.** An age after a comma ("she stood there, thirty-four years old") is only a question. A bare year after a colon, "a Monday in April", "the 2036 elections" and "you were ten" are missed or half read. A missed year is still listed when the story moves; a missed age is not.
+- **A decade in words has no place.** "Back in the nineties" is found, but which century is left open.
+- "Half a year later" is only an order. "A year and a half later" is a stretch of 15 to 21 months.
 - **Reported words count as speech,** so what a passport or a gravestone "said" is never compared.
 - **A flashback without a sign** ("In the photo Ada was four") can put an age in the wrong year. It isn't asked about unless the date is in the same paragraph.
-- "8:35 p.m." is read as the morning. Hours and minutes as distances are not looked for.
-- "He reached for it" counts as arriving. "Two or three days before" is read as three.
-- Dates in an invented calendar are not found. Distances and ages still work there. A year like 1200 in such a calendar is taken for ours until the author says it's no date.
+- Hours and minutes as distances are not looked for, and "8.35 p.m." with a full stop between the numbers is missed.
+- Leaving and arriving count only with a place or nothing before the date. "She left the house on 3 April" is no journey, so an arrival before it is not asked about.
+- Dates in an invented calendar are not found. Distances and ages still work there. A year like 1200 in such a calendar is taken for ours until the author says it's no date. Decided for later: a switch for each story world that says its calendar is invented, so its years are never read as ours.
 - Two people the memory joined by mistake can lead to a wrong question about age.
 - English only. Another language is one more `TimeLanguage`: words and patterns, no code. Languages that don't put spaces between words would need more.
 

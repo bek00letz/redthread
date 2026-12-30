@@ -1,5 +1,6 @@
 import Foundation
 import ProjectModel
+import StoryMemory
 
 /// Someone or somewhere the memory found in a paragraph.
 struct Named: Hashable, Sendable {
@@ -23,7 +24,7 @@ struct Token: Sendable {
     var isCapitalised: Bool
     var number: Int?
     var numberKind = Number.digits
-    /// "1890s"
+    /// "1890s" and "90s"
     var isDecade = false
     var whom: Whom?
     /// Part of a name, so not a word with a meaning of its own.
@@ -48,56 +49,19 @@ struct Tokens {
     }
 
     private func words(_ text: String) -> [Token] {
-        let scalars = Array(text.unicodeScalars)
-        var result: [Token] = [], index = 0, offset = 0, gap = String.UnicodeScalarView()
-        func isPart(_ scalar: Unicode.Scalar) -> Bool {
-            scalar.properties.isAlphabetic || scalar.properties.numericType == .decimal
-                || scalar.properties.generalCategory == .nonspacingMark
-        }
-        func isApostrophe(_ scalar: Unicode.Scalar) -> Bool { scalar == "'" || scalar == "\u{2019}" || scalar == "\u{02BC}" }
-        while index < scalars.count {
-            guard isPart(scalars[index]) else {
-                gap.append(scalars[index])
-                offset += UTF16.width(scalars[index])
-                index += 1
-                continue
-            }
-            let start = offset, first = scalars[index]
-            var word = String.UnicodeScalarView(), end = offset
-            var short: (key: String, end: Int)?
-            while index < scalars.count {
-                if isPart(scalars[index]) {
-                    word.append(scalars[index])
-                } else if isApostrophe(scalars[index]), index + 1 < scalars.count, isPart(scalars[index + 1]) {
-                    short = (String(word), end)
-                    word.append("\u{2019}")
-                } else {
-                    break
-                }
-                end += UTF16.width(scalars[index])
-                index += 1
-            }
-            let whole = String(word).precomposedStringWithCanonicalMapping.lowercased()
-            var token = Token(key: whole, range: start..<end, gap: String(gap), isCapitalised: first.properties.isUppercase)
-            if let short {
-                let tail = String(whole.split(separator: "\u{2019}").last ?? "")
-                if ready.has("ending", tail) {
-                    token.key = short.key.precomposedStringWithCanonicalMapping.lowercased()
-                    token.range = start..<short.end
-                    token.ending = tail
-                }
+        Words.read(text).map { word in
+            var token = Token(key: word.key.lowercased(), range: word.range, gap: word.gap, isCapitalised: word.isCapitalised)
+            if word.end > word.range.upperBound {
+                token.ending = String(text.words(at: word.range.upperBound..<word.end).dropFirst()).lowercased()
             }
             readDigits(&token)
             if ready.has("pronoun", token.key) { token.whom = .pronoun }
             if ready.has("narrator", token.key), token.isCapitalised { token.whom = .narrator }
-            result.append(token)
-            gap = String.UnicodeScalarView()
-            offset = end
+            return token
         }
-        return result
     }
 
-    /// "1911", "3rd" and "1890s".
+    /// "1911", "3rd", "1890s" and "90s".
     private func readDigits(_ token: inout Token) {
         let digits = token.key.prefix { ("0"..."9").contains($0) }
         guard !digits.isEmpty, digits.count <= 4, let number = Int(digits), !token.gap.contains(where: { "$£€#".contains($0) }) else { return }
@@ -105,7 +69,7 @@ struct Tokens {
         if rest.isEmpty {
             token.number = number
             token.isDecade = token.ending == "s" && digits.count == 4 && number % 10 == 0
-        } else if rest == "s", digits.count == 4, number % 10 == 0 {
+        } else if rest == "s", digits.count == 4 || digits.count == 2, number % 10 == 0, number > 0 {
             token.number = number
             token.isDecade = true
         } else if ready.has("ordinalEnding", rest) {
