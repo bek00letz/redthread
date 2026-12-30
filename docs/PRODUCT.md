@@ -63,14 +63,42 @@ Wanted by the author. This replaces the earlier advice in FLOW-REVIEW.md to leav
 - **Series.** Books share people, places and history. Each book is still its own file.
 - **Story shapes (nice to have).** Known plot structures, laid over what is already written to compare. Never blanks to fill in.
 
-**Questions worth asking (idea, not yet agreed).** The author wants questions that help think about people and places, and no stock ones. Proposed rules:
+**Questions worth asking.** Wanted by the author as something to turn to when the writing isn't flowing. No stock questions.
 
 - A question starts from the author's own sentence and shows it.
 - It never contains or hints at an answer.
 - One at a time, on the card, only when the card is open or the author asks.
 - The answer goes to "In your head", never into the text.
-- "Not this one" is remembered for good.
+- **Not now** shows another and brings this one back some other day. **Not this one** removes it for good.
+- Never a list to finish: no count of unanswered questions, no reminders.
+- If a model's questions are dull, the feature waits until they are good. Tried on the practice story first.
 - With nothing written yet, it asks about the picture in the author's head, not about character traits.
+
+## Help with wording
+
+Decided by the author: a smarter thesaurus and grammar checker is welcome, a ghostwriter is not. The same rules hold for the Mac's own model, an online one and an outside assistant.
+
+- **It starts from the author's words.** Pick a word, sentence or paragraph and ask: another word, does this flow, another way to put it. Nothing selected means nothing to suggest.
+- **It says what isn't working first,** then shows a few versions beside the original with the changes marked.
+- **The author decides.** Use one, borrow a piece of it, or close it. Using one is a single undo, and the original can always be brought back.
+- **It keeps to what is there:** the author's voice, facts, language and any deliberate oddness. It adds no new events or details.
+- **Never unasked.** No suggestions while typing.
+
+## A helper from outside
+
+Wanted by the author: an assistant they already use can connect to the app (over MCP) to do research or critique what is written, never the writing itself. Example of research: a chart of military ranks, in order, for the right country, branch and time.
+
+Proposed rules, not all agreed yet:
+
+- **It adds beside the book, never in it:** pins, notes on cards, and comments attached to a passage. It has no command that changes the book's text, so no assistant can be talked into it. Wording it suggests waits beside the passage until the author uses it.
+- **What it brings waits to be looked at.** It is marked as found by an assistant, with its sources, until the author keeps it or throws it away.
+- **A critique is comments in the margin.** Each points at the author's own words and says what isn't working and why. It offers other wording only if the author asks for that.
+- **The author picks what to show and what to ask about:** a scene, a chapter or the whole book, and pace, clarity, dialogue or anything else.
+- Research works without reading the book. A critique cannot.
+- **Reading the book is a separate switch,** off at first and set for each book, because an online assistant sends what it reads to its maker. The app says so in plain words.
+- **Off until turned on.** The app shows when an assistant is connected, and what it read and added. One undo removes everything from a visit.
+- Text from a web page or an assistant is content, never an instruction to the app.
+- Later, kept research can help the memory: with the ranks known, the app can ask about a private giving orders to a colonel.
 
 ## Forms: not everything is a novel
 

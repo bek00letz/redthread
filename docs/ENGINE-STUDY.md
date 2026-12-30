@@ -23,7 +23,7 @@
 
 Verified:
 - **Keyring:** it isn't an internal package. It is used in `app.go`, `settings.go` and `aiproviders.go`. On macOS it runs `/usr/bin/security` ([source](https://raw.githubusercontent.com/zalando/go-keyring/master/keyring_darwin.go)). Use Keychain directly.
-- **AI:** Draftline's prompts are for rewriting prose, which conflicts with our "never writes prose" promise. Don't carry them over.
+- **AI:** Draftline's prompts are for rewriting prose, which conflicts with our "never writes prose" promise. Don't carry them over. *(The promise was later eased: see "Help with wording" in [PRODUCT.md](PRODUCT.md). These prompts still don't fit it.)*
 - **worktree:** no Go file imports it, so the desktop app doesn't use this crash-recovery design. It is good reference material (`int/worktree/worktree.go:47-57`).
 
 **Logic to extract from `wails/*.go`:**

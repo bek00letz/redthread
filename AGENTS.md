@@ -38,7 +38,8 @@ When a tradeoff comes up between shipping fast and getting these details right, 
 
 ## Promises to the author
 
-- The app never writes prose for the author. Models read and take notes. There is no "write this for me" control.
+- The app doesn't write the book for the author. Models read, take notes and, when asked, help with words already on the page: another word, or another way to put a passage. They never continue the text, fill an empty page or offer wording unasked. There is no "write this for me" control.
+- Suggested wording is shown beside the original. Only the author can put it in the book.
 - Nothing changes wording the author did not type without a preview, one undo for the whole change, and a restorable version from before.
 - The app never sends the author's text anywhere unless they turn on an online model for that project. Syncing their own files through iCloud Drive is their choice.
 - Never ask the author to write the same thing twice.
