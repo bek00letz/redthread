@@ -172,6 +172,20 @@ extension ProjectPackage {
         damaged = []
     }
 
+    /// Takes over the file of a copy of this package that was saved in the background, while writing went on
+    /// here. The project stays as it is now; pictures and versions added since are still waiting to be saved.
+    public mutating func adoptFile(of saved: ProjectPackage) {
+        location = saved.location
+        savedState = saved.savedState
+        format = saved.format
+        owned = saved.owned
+        damaged = saved.damaged
+        entries = saved.entries
+        manifestExtras = saved.manifestExtras
+        newAssets = newAssets.filter { saved.entries[PartPath.asset($0.key)]?.fingerprint != $0.key.fingerprint }
+        newVersionFiles = newVersionFiles.filter { saved.entries[$0.key] == nil }
+    }
+
     /// Tells the package its file was moved or renamed while open.
     public mutating func moved(to url: URL) {
         if location != nil { location = url }
@@ -232,13 +246,18 @@ public enum SaveStep: Hashable, Sendable {
 public struct SaveOptions: Sendable {
     /// The author agreed to replace whatever is at the new address.
     public var replacesSomethingElse: Bool
+    /// A folder of the app's own. On a drive that cannot exchange two folders in one step, a sandboxed app
+    /// may not leave the old file waiting beside the new one. The finished new file then waits here until it
+    /// has arrived, and `interruptedSave` finds it if the app is stopped in between.
+    public var safeFolder: URL?
     /// Off only in tests, to act like a volume that cannot exchange two folders in one step.
     package var usesSwap = true
     /// Used only in tests, to damage the new copy before it is read back.
     package var inspectCopy: (@Sendable (URL) throws -> Void)?
 
-    public init(replacesSomethingElse: Bool = false) {
+    public init(replacesSomethingElse: Bool = false, safeFolder: URL? = nil) {
         self.replacesSomethingElse = replacesSomethingElse
+        self.safeFolder = safeFolder
     }
 }
 
@@ -349,7 +368,9 @@ extension ProjectPackage {
 
         // 4. Exchange old and new.
         let before = self
-        try Self.exchange(staging, with: target, targetExists: targetExists, options: options, step: step) { old in
+        try Self.exchange(
+            staging, of: project.id, with: target, targetExists: targetExists, options: options, step: step
+        ) { old in
             // The very last moment: if someone else saved since the check above, their file goes back.
             if isSamePlace { _ = try before.checkUnchanged(old) }
         }
@@ -401,13 +422,13 @@ extension ProjectPackage {
     }
 
     private static func exchange(
-        _ staging: URL, with target: URL, targetExists: Bool, options: SaveOptions,
+        _ staging: URL, of project: ProjectID, with target: URL, targetExists: Bool, options: SaveOptions,
         step: (SaveStep) throws -> Void, checkOld: (URL) throws -> Void
     ) throws {
         let folder = target.deletingLastPathComponent()
         guard targetExists else {
             try Disk.move(staging, to: target)
-            try Disk.flush(folder, completely: true)
+            try Disk.settle(target)
             return
         }
         if options.usesSwap, try Disk.swap(staging, target) {
@@ -418,15 +439,22 @@ extension ProjectPackage {
                 throw error
             }
             // The old file is now in the temporary folder and goes away with it.
-            try Disk.flush(folder, completely: true)
+            try Disk.settle(target)
             return
         }
         // Without an exchange there is a moment with no file at the address. The old one waits beside it
         // under a hidden name, and opening or saving puts it back if the save never finished.
         let previous = folder.appending(path: "\(previousPrefix(for: target))\(UUID().uuidString)")
-        try Disk.move(target, to: previous)
         do {
-            try Disk.flush(folder, completely: true)
+            try Disk.move(target, to: previous)
+        } catch let error as CocoaError where error.isRefusal {
+            guard let safeFolder = options.safeFolder else { throw error }
+            return try exchange(
+                staging, with: target, keeping: safeCopy(of: project, in: safeFolder), step: step, checkOld: checkOld
+            )
+        }
+        do {
+            try Disk.settle(previous)
             try step(.movedAside)
             try checkOld(previous)
             try Disk.move(staging, to: target)
@@ -434,8 +462,54 @@ extension ProjectPackage {
             try Disk.move(previous, to: target)
             throw error
         }
-        try Disk.flush(folder, completely: true)
+        try Disk.settle(target)
         try? FileManager.default.removeItem(at: previous)
+    }
+
+    /// The way for a sandboxed app on such a drive. At every moment there is a complete file: the old one at
+    /// the address, or the new one in the app's own folder, or the new one at the address.
+    private static func exchange(
+        _ staging: URL, with target: URL, keeping copy: URL, step: (SaveStep) throws -> Void,
+        checkOld: (URL) throws -> Void
+    ) throws {
+        let files = FileManager.default
+        let partial = copy.appendingPathExtension("partial")
+        try files.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for leftover in [partial, copy] { try? files.removeItem(at: leftover) }
+        defer { for leftover in [partial, copy] { try? files.removeItem(at: leftover) } }
+        try files.copyItem(at: staging, to: partial)
+        let listing = try Listing(partial)
+        for path in listing.files + listing.folders { try Disk.flush(partial.appending(path: path)) }
+        // Only a finished copy ever has the name that is looked for.
+        try Disk.move(partial, to: copy)
+        try Disk.settle(copy)
+
+        let previous = staging.deletingLastPathComponent().appending(path: "previous", directoryHint: .isDirectory)
+        try Disk.move(target, to: previous)
+        do {
+            try step(.movedAside)
+            try checkOld(previous)
+            try Disk.move(staging, to: target)
+        } catch {
+            try Disk.move(previous, to: target)
+            throw error
+        }
+        try Disk.settle(target)
+    }
+
+    private static func safeCopy(of project: ProjectID, in folder: URL) -> URL {
+        folder.appending(path: "\(project)", directoryHint: .isDirectory)
+    }
+
+    /// The finished file of a save that was stopped before it arrived. Only of interest when there is no file
+    /// at the project's own address; otherwise that one is complete, and `forgetInterruptedSave` tidies up.
+    public static func interruptedSave(of project: ProjectID, in safeFolder: URL) -> URL? {
+        let copy = safeCopy(of: project, in: safeFolder)
+        return (try? read(copy))?.access == .editable ? copy : nil
+    }
+
+    public static func forgetInterruptedSave(of project: ProjectID, in safeFolder: URL) {
+        try? FileManager.default.removeItem(at: safeCopy(of: project, in: safeFolder))
     }
 
     private static func previousPrefix(for target: URL) -> String { ".\(target.lastPathComponent).previous-" }

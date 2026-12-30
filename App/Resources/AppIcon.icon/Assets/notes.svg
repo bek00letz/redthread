@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 144 144">
+  <g id="notes">
+    <rect x="16" y="24" width="44" height="44" rx="5" fill="#F7E08F" transform="rotate(-6 38 46)"/>
+    <rect x="84" y="48" width="44" height="44" rx="5" fill="#C3DDA0" transform="rotate(5 106 70)"/>
+    <rect x="22" y="84" width="44" height="44" rx="5" fill="#F6C6A2" transform="rotate(4 44 106)"/>
+  </g>
+</svg>

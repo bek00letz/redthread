@@ -70,6 +70,8 @@ public struct RecoveryJournal: Sendable {
     private var merged: [String: JSON?] = [:]
     /// Length of the file up to its last complete record.
     private var length = 0
+    /// The records found when the journal was opened, for telling whether a file is one of its earlier states.
+    private var found: [Record] = []
 
     private var file: URL { folder.appending(path: "journal") }
     private var pictures: URL { folder.appending(path: "pictures", directoryHint: .isDirectory) }
@@ -83,6 +85,7 @@ public struct RecoveryJournal: Sendable {
         guard let data = try? Data(contentsOf: file) else { return }
         let (records, length) = Self.records(in: data)
         self.length = length
+        found = records
         for record in records {
             if record.base != base { merged = [:] }
             base = record.base
@@ -99,6 +102,7 @@ public struct RecoveryJournal: Sendable {
         try replaceAll(with: parts, base: package.savedState)
         last = package.project
         holdsEarlierWork = false
+        found = []
         let needed = Set(package.unsavedPictures.keys.map(\.description))
         for name in (try? FileManager.default.contentsOfDirectory(atPath: pictures.path)) ?? [] where !needed.contains(name) {
             try? FileManager.default.removeItem(at: pictures.appending(path: name))
@@ -131,10 +135,12 @@ public struct RecoveryJournal: Sendable {
         try writePictures(package)
         let record = Self.encode(Record(base: base, parts: changed))
         let whole = merged.merging(changed) { _, new in new }
-        if length + record.count > foldingSize {
+        let isFull = length + record.count > foldingSize
+        if isFull || !isIntact {
+            // Also when something else removed or shortened the file: adding to it would leave a hole.
             try replaceAll(with: whole.filter { $0.value != nil }, base: base)
             // One long project must not be folded again on every keystroke.
-            foldingSize = max(foldingSize, length * 2)
+            if isFull { foldingSize = max(foldingSize, length * 2) }
         } else {
             try append(record)
             merged = whole
@@ -166,6 +172,12 @@ public struct RecoveryJournal: Sendable {
         }
     }
 
+    /// Whether everything recorded so far is still in the file.
+    private var isIntact: Bool {
+        let size = try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber
+        return (size?.intValue ?? 0) >= length
+    }
+
     private mutating func append(_ record: Data) throws {
         let handle = open(file.path, O_WRONLY | O_CREAT | O_CLOEXEC, 0o600)
         guard handle >= 0 else { throw Disk.failure(file) }
@@ -180,7 +192,7 @@ public struct RecoveryJournal: Sendable {
     /// What to do with the journal now that a file was opened. Changes nothing on disk.
     public func recover(for package: ProjectPackage) -> Recovery {
         guard let journal = recoverWithoutFile(), journal.project != package.project else { return .nothing }
-        if base == package.savedState, package.access == .editable {
+        if base == package.savedState || passedThrough(package.project), package.access == .editable {
             var recovered = package
             recovered.project = journal.project
             recovered.restoreUnsavedPictures(journal.unsavedPictures)
@@ -191,6 +203,22 @@ public struct RecoveryJournal: Sendable {
             if let data = try? package.picture(name) { copy.restoreUnsavedPictures([name: data]) }
         }
         return .separateCopy(copy)
+    }
+
+    /// Whether the project was once exactly as the file has it. Then the file is simply older: it was saved in
+    /// the background while writing went on, and the app was gone before the journal heard of it.
+    private func passedThrough(_ project: Project) -> Bool {
+        let target = ProjectParts.encode(project)
+        var parts: [String: JSON] = [:]
+        var base: String??
+        for record in found {
+            if base != .some(record.base) { parts = [:] }
+            base = .some(record.base)
+            for (path, part) in record.parts { parts[path] = part }
+            // Comparing the few parts that just changed rules out nearly every record at once.
+            if record.parts.allSatisfy({ target[$0.key] == $0.value }), parts == target { return true }
+        }
+        return false
     }
 
     /// What the journal holds, for a project that was never saved or whose file is gone.

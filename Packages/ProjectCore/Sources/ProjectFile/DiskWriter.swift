@@ -48,6 +48,19 @@ enum Disk {
         guard fsync(file) == 0 || errno == EINVAL || errno == ENOTSUP else { throw failure(url) }
     }
 
+    /// Makes sure something that was just moved to a new name stays there after a power cut.
+    ///
+    /// The name is kept by the folder around it. A sandboxed app may use the project the author chose, but not
+    /// open that folder. Flushing the project itself then has the same effect: it empties the drive's cache,
+    /// and with it every change of name made before.
+    static func settle(_ url: URL) throws {
+        do {
+            try flush(url.deletingLastPathComponent(), completely: true)
+        } catch let error as CocoaError where error.isRefusal {
+            try flush(url, completely: true)
+        }
+    }
+
     /// Exchanges two folders in one step that cannot be interrupted halfway.
     /// Returns false where the volume cannot do that.
     static func swap(_ first: URL, _ second: URL) throws -> Bool {
@@ -63,5 +76,13 @@ enum Disk {
     /// Finder tags and the like belong to the author's file, not to one save of it.
     static func copyAttributes(from source: URL, to target: URL) {
         _ = copyfile(source.path, target.path, nil, copyfile_flags_t(COPYFILE_XATTR | COPYFILE_ACL))
+    }
+}
+
+extension CocoaError {
+    /// The system does not allow this process to do that, as opposed to it having failed.
+    var isRefusal: Bool {
+        guard let cause = userInfo[NSUnderlyingErrorKey] as? NSError, cause.domain == NSPOSIXErrorDomain else { return false }
+        return cause.code == Int(EPERM) || cause.code == Int(EACCES)
     }
 }

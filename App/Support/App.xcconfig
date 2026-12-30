@@ -1,0 +1,26 @@
+// Build settings of the app and its interface tests. The name and identifiers come from Product.xcconfig.
+#include "../../Config/Product.xcconfig"
+
+PRODUCT_NAME = $(PRODUCT_DISPLAY_NAME)
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+
+// A project's file name ends in the product's name, in small letters and without spaces.
+PROJECT_FILE_EXTENSION = $(PRODUCT_DISPLAY_NAME:rfc1034identifier:lower)
+PROJECT_TYPE_IDENTIFIER = $(PRODUCT_IDENTIFIER_PREFIX).project
+
+SDKROOT = macosx
+SWIFT_VERSION = 6.0
+// An app of windows: code belongs to the main thread unless it says otherwise.
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+DEAD_CODE_STRIPPING = YES
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+CLANG_ENABLE_MODULES = YES
+
+// Signed for this Mac only. A certificate comes later, and never into the repository.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+ENABLE_HARDENED_RUNTIME = YES
+ENABLE_DEBUG_DYLIB = NO
+// What people get may not be opened by a debugger.
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS[config=Release] = NO

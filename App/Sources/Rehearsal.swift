@@ -1,0 +1,141 @@
+#if DEBUG
+import AppKit
+import InventedText
+import ProjectFile
+import ProjectModel
+import ProjectSession
+import os
+
+/// Lets tests start the app with invented text and in a chosen look, away from the real projects.
+/// Not in the app people get.
+enum Rehearsal {
+    private nonisolated static func value(_ key: String) -> String? { UserDefaults.standard.string(forKey: key) }
+
+    /// A folder of its own inside the sandbox.
+    nonisolated static var folderName: String? { value("RehearsalFolder").map { "Rehearsal/\($0)" } }
+
+    /// Something a check can read when it fails. It never holds any of the text.
+    static func note(_ line: String) { Logger(subsystem: "Rehearsal", category: "window").notice("\(line, privacy: .public)") }
+
+    /// "1080x760"
+    static var windowSize: NSSize? {
+        guard let parts = value("RehearsalSize")?.split(separator: "x").compactMap({ Double($0) }), parts.count == 2 else { return nil }
+        return NSSize(width: parts[0], height: parts[1])
+    }
+
+    static func prepare() {
+        if value("RehearsalStart") == "fresh", folderName != nil {
+            try? FileManager.default.removeItem(at: Product.folders.root)
+        }
+        let appearance: NSAppearance.Name? = switch value("RehearsalLook") {
+        case "light": .aqua
+        case "dark": .darkAqua
+        default: nil
+        }
+        // Control, Option, Command and a digit make the window that many hundred points wide.
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.modifierFlags.isSuperset(of: [.control, .option, .command]),
+                  let digit = event.charactersIgnoringModifiers.flatMap({ Double($0) }), let window = event.window
+            else { return event }
+            var frame = window.frame
+            frame.size.width = max(window.minSize.width, digit * 100)
+            window.setFrame(frame, display: true)
+            return nil
+        }
+        if let appearance { NSApp.appearance = NSAppearance(named: appearance) }
+    }
+
+    /// - Returns: true if this launch does not open the usual projects.
+    static func start() -> Bool {
+        if let sample = value("RehearsalSample") {
+            do { try open(sample) } catch { fatalError("The sample can't be made: \(error)") }
+            return true
+        }
+        switch value("RehearsalTask") {
+        case "type": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { typeForever() }
+        case "report": DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { report() }
+        default: break
+        }
+        return false
+    }
+
+    private static func open(_ sample: String) throws {
+        var project: Project
+        switch sample {
+        case "long": project = try InventedText.long(chapters: 6, wordsPerChapter: 20_000)
+        case "no chapters":
+            var ids = IdentityMaker()
+            project = Project(id: ids.make())
+        default:
+            project = try InventedText.novel()
+            if sample == "long title", let id = section("The crossing", in: project) {
+                try project.updateSection(id) { $0.title = InventedText.longTitle }
+            }
+        }
+        let url = Product.folders.root.appending(path: "The Salt Ferry.\(Product.fileExtension)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
+        var package = ProjectPackage(project: project)
+        try package.save(to: url)
+        var file = url, values = URLResourceValues()
+        values.hasHiddenExtension = true
+        try file.setResourceValues(values)
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            if let error { fatalError("\(error)") }
+        }
+    }
+
+    private static func section(_ title: ExactString, in project: Project) -> SectionID? {
+        project.sections.values.first { $0.title == title }?.id
+    }
+
+    // MARK: Writing until the app is killed
+
+    /// Types numbered words with real key events, and says on standard output when each one was typed.
+    private static func typeForever() {
+        guard let window = NSApp.windows.first(where: { $0.windowController is ProjectWindowController }) else {
+            fatalError("There is no window to type in")
+        }
+        var number = 0
+        if value("RehearsalNamed") != nil, let document = NSDocumentController.shared.documents.first {
+            let url = Product.folders.root.appending(path: "Named.\(Product.fileExtension)", directoryHint: .isDirectory)
+            document.save(to: url, ofType: Product.projectType, for: .saveAsOperation) { error in
+                if let error { fatalError("\(error)") }
+            }
+        }
+        func key(_ character: Character) {
+            let text = String(character)
+            guard let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                isARepeat: false, keyCode: character == "\r" ? 36 : 0
+            ) else { return }
+            window.sendEvent(event)
+        }
+        Task {
+            while true {
+                number += 1
+                for character in "w\(number)" { key(character) }
+                key(number % 25 == 0 ? "\r" : " ")
+                say("typed \(number) \(Date().timeIntervalSince1970)")
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+        }
+    }
+
+    /// Says what came back, then stops.
+    private static func report() {
+        let documents = NSDocumentController.shared.documents.compactMap { $0 as? ProjectDocument }
+        say("projects \(documents.count)")
+        for document in documents {
+            guard let project = document.session?.project else { continue }
+            say("named \(document.fileURL != nil)")
+            say("text " + project.outline.all.compactMap { project.sections[$0]?.plainText }
+                .joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " "))
+        }
+        say("done")
+        exit(0)
+    }
+
+    private static func say(_ line: String) { FileHandle.standardOutput.write(Data((line + "\n").utf8)) }
+}
+#endif

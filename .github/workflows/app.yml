@@ -1,0 +1,154 @@
+name: App
+
+on:
+  pull_request:
+    paths: &paths
+      - "App/**"
+      - "Config/**"
+      - "Packages/ProjectCore/**"
+      - "Packages/ProjectSession/**"
+      - "Packages/ProjectEditor/**"
+      - ".github/workflows/app.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Chosen on purpose, so a new default on the runner cannot change the result.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  packages:
+    name: Packages, speed and the finished app
+    # A rented Mac. Minutes cost money and at most two jobs run at once, so everything that needs no window
+    # shares one. Each step runs even if one before it failed, and any failure fails the job.
+    runs-on: namespace-profile-mac
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the session
+        run: swift test --package-path Packages/ProjectSession
+      - name: Test the page
+        if: ${{ !cancelled() }}
+        run: swift test --package-path Packages/ProjectEditor
+      - name: Measure an optimised build
+        if: ${{ !cancelled() }}
+        env:
+          SPEED_REPORT: ${{ runner.temp }}/speed.md
+        run: |
+          status=0
+          swift test --package-path Packages/ProjectEditor --configuration release \
+            -Xswiftc -enable-testing -Xswiftc -DINVENTED_TEXT --filter SpeedTests || status=$?
+          {
+            echo "### Speed"; echo
+            echo "$(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, $(($(sysctl -n hw.memsize) >> 30)) GB, macOS $(sw_vers -productVersion)"; echo
+            cat "$SPEED_REPORT"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - name: Build what people get
+        if: ${{ !cancelled() }}
+        run: |
+          xcodebuild build -project App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
+      - name: Check what was built
+        if: ${{ !cancelled() }}
+        run: |
+          app=$(ls -d "$RUNNER_TEMP"/build/Build/Products/Release/*.app)
+          codesign --verify --strict --deep "$app"
+          codesign --display --entitlements - --xml "$app" | plutil -convert json -o - - | tee "$RUNNER_TEMP/rights.json"; echo
+          # Sandboxed, only the files the author picks, and no network.
+          jq -e '. == {
+            "com.apple.security.app-sandbox": true,
+            "com.apple.security.files.user-selected.read-write": true,
+            "com.apple.security.files.bookmarks.app-scope": true
+          }' "$RUNNER_TEMP/rights.json"
+          plutil -p "$app/Contents/Info.plist"
+          # Test material stays out.
+          if grep -rqa -e 'Marrow' -e 'RehearsalFolder' "$app"; then echo "Test material is in the app"; exit 1; fi
+
+  window:
+    name: Use the app
+    runs-on: namespace-profile-mac
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          xcodebuild build-for-testing -project App/App.xcodeproj -scheme App \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
+      - name: Make room on the desktop
+        run: swift App/Checks/bigger-screen.swift
+      - name: Use the app like a person
+        id: window
+        continue-on-error: true
+        run: |
+          xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
+            -resultBundlePath "$RUNNER_TEMP/window.xcresult"
+      - name: Say what the app noted
+        if: always() && steps.window.outcome == 'failure'
+        run: |
+          sw_vers
+          log show --last 20m --style compact --predicate 'subsystem == "Rehearsal"' | tail -200
+      - name: Look at it with more contrast
+        id: contrast
+        if: always()
+        continue-on-error: true
+        run: |
+          sudo defaults write /Library/Preferences/com.apple.universalaccess increaseContrast -bool true || true
+          defaults write com.apple.universalaccess increaseContrast -bool true || true
+          killall cfprefsd universalaccessd 2>/dev/null || true
+          xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
+            -only-testing:AppUITests/WindowTests/testPicturesWithMoreContrast \
+            -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
+      - name: Kill it while typing
+        id: kill
+        if: always()
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          echo "### Killed while typing" >> "$GITHUB_STEP_SUMMARY"
+          App/Checks/kill-while-typing.sh "$(ls -d "$RUNNER_TEMP"/build/Build/Products/Debug/*.app | grep -v Runner)" 8 \
+            | tee /dev/stderr | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect the pictures
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/pictures"
+          for run in window contrast; do
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$run.xcresult" --output-path "$RUNNER_TEMP/raw-$run" || continue
+            jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$RUNNER_TEMP/raw-$run/manifest.json" |
+              while IFS=$'\t' read -r file name; do
+                cp "$RUNNER_TEMP/raw-$run/$file" "$RUNNER_TEMP/pictures/$(sed -E 's/_[0-9]+_[0-9A-F-]{36}//' <<<"$name")"
+              done
+          done
+          # The icon as the system draws it, at the sizes people see.
+          swift App/Checks/icon-pictures.swift "$(ls -d "$RUNNER_TEMP"/build/Build/Products/Debug/*.app | grep -v Runner)" "$RUNNER_TEMP/pictures"
+          ls -l "$RUNNER_TEMP/pictures"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 14
+      - name: Say how it went
+        if: always()
+        run: |
+          echo "Using the app: ${{ steps.window.outcome }}. More contrast: ${{ steps.contrast.outcome }}. Killing it: ${{ steps.kill.outcome }}."
+          [[ "${{ steps.window.outcome }}" == success && "${{ steps.kill.outcome }}" == success ]]

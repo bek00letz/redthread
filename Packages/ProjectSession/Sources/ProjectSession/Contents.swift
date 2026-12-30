@@ -1,0 +1,163 @@
+import Foundation
+import ProjectModel
+
+/// The project as a list of what is in it, with the names people see. The sidebar shows exactly this.
+public struct ContentsItem: Hashable, Sendable, Identifiable {
+    public enum ID: Hashable, Sendable {
+        case zone(OutlineZone)
+        case section(SectionID)
+        case scene(SceneID, in: SectionID)
+
+        public var section: SectionID? {
+            switch self {
+            case .zone: nil
+            case .section(let id), .scene(_, in: let id): id
+            }
+        }
+    }
+
+    public var id: ID
+    public var title: String
+    /// What a section is, such as "Chapter 3". Read aloud before its title, and shown when it has none.
+    public var name: String
+    /// The title is the author's own, not something that stands in for one.
+    public var hasOwnTitle: Bool
+    /// A scene that is planned but not written.
+    public var isUnwritten: Bool
+    public var children: [ContentsItem]
+}
+
+public struct Contents: Hashable, Sendable {
+    public private(set) var zones: [ContentsItem] = []
+    private var names: [SectionID: String] = [:]
+    private var known: [SectionID: (section: ProjectSection, scenes: [ContentsItem])] = [:]
+
+    public static func == (left: Contents, right: Contents) -> Bool { left.zones == right.zones }
+    public func hash(into hasher: inout Hasher) { hasher.combine(zones) }
+
+    public init(_ project: Project) { update(project) }
+
+    /// Brings the list up to date. Sections that did not change are not read again.
+    public mutating func update(_ project: Project) {
+        names = SectionNames.all(in: project)
+        known = known.filter { project.sections[$0.key] != nil }
+        var zones: [ContentsItem] = []
+        for zone in OutlineZone.allCases {
+            let nodes = project.outline[zone]
+            // Only what exists is listed. The body is always there, so the list never starts empty.
+            if nodes.isEmpty, zone != .body { continue }
+            zones.append(ContentsItem(
+                id: .zone(zone), title: SectionNames.name(of: zone), name: SectionNames.name(of: zone),
+                hasOwnTitle: false, isUnwritten: false, children: items(nodes, in: project)
+            ))
+        }
+        self.zones = zones
+    }
+
+    /// "Chapter 3", "Prologue" or "Dedication".
+    public func name(of section: SectionID) -> String { names[section] ?? "" }
+
+    private mutating func items(_ nodes: [OutlineNode], in project: Project) -> [ContentsItem] {
+        nodes.compactMap { node in
+            let children = items(node.children, in: project)
+            guard let section = project.sections[node.section] else {
+                // Its file could not be read. The place is kept, and the author is told.
+                return ContentsItem(
+                    id: .section(node.section), title: "Can’t be read", name: names[node.section] ?? "",
+                    hasOwnTitle: false, isUnwritten: false, children: children
+                )
+            }
+            let name = names[section.id] ?? ""
+            let title = SectionNames.line(section.title.string)
+            return ContentsItem(
+                id: .section(section.id), title: title.isEmpty ? name : title, name: name,
+                hasOwnTitle: !title.isEmpty, isUnwritten: false, children: scenes(of: section) + children
+            )
+        }
+    }
+
+    private mutating func scenes(of section: ProjectSection) -> [ContentsItem] {
+        if let known = known[section.id], known.section == section { return known.scenes }
+        var items: [ContentsItem] = []
+        // One scene without a title is the chapter itself. Listing it would only repeat the row above.
+        if section.scenes.count > 1 || section.scenes.contains(where: { !$0.title.isEmpty }) {
+            items = section.scenes.enumerated().map { index, scene in
+                let title = SectionNames.line(scene.title.string)
+                let words = title.isEmpty ? SectionNames.firstWords(of: scene) : title
+                return ContentsItem(
+                    id: .scene(scene.id, in: section.id), title: words.isEmpty ? "Empty scene" : words,
+                    name: "Scene \(index + 1)", hasOwnTitle: !title.isEmpty, isUnwritten: scene.isUnwritten,
+                    children: []
+                )
+            }
+        }
+        known[section.id] = (section, items)
+        return items
+    }
+}
+
+/// What the parts of a project are called when the author has not named them.
+public enum SectionNames {
+    public static func name(of zone: OutlineZone) -> String {
+        switch zone {
+        case .front: "Front matter"
+        case .body: "Manuscript"
+        case .back: "Back matter"
+        case .unplaced: "Not placed"
+        }
+    }
+
+    /// Roles that are counted when there can be many of them.
+    private static let counted: Set<SectionRole> = [.part, .chapter, .story, .essay, .poem, .script, .act, .spread]
+
+    static func name(of role: SectionRole) -> String {
+        if role == .loose { return "Untitled" }
+        // "title-page" reads "Title page". A role from a newer version is shown by its own name.
+        let words = role.name.string.replacingOccurrences(of: "-", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    /// Chapters are counted through the whole body, across parts, the way books number them.
+    static func all(in project: Project) -> [SectionID: String] {
+        var names: [SectionID: String] = [:]
+        for zone in OutlineZone.allCases {
+            var counts: [SectionRole: Int] = [:]
+            func visit(_ nodes: [OutlineNode]) {
+                for node in nodes {
+                    if let role = project.sections[node.section]?.header.role {
+                        let name = Self.name(of: role)
+                        if zone != .unplaced, counted.contains(role) {
+                            counts[role, default: 0] += 1
+                            names[node.section] = "\(name) \(counts[role] ?? 1)"
+                        } else {
+                            names[node.section] = name
+                        }
+                    }
+                    visit(node.children)
+                }
+            }
+            visit(project.outline[zone])
+        }
+        return names
+    }
+
+    /// Text on one line, for a title that may hold breaks.
+    static func line(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// Enough of a scene's beginning to recognise it.
+    static func firstWords(of scene: ProjectScene) -> String {
+        for block in scene.blocks where block.length > 0 {
+            var words = ""
+            for inline in block.inlines {
+                if case .text(let text, _) = inline { words += text.string.prefix(120) }
+                if words.count >= 120 { break }
+            }
+            let line = Self.line(words)
+            if line.count >= 80, let end = line.prefix(80).lastIndex(of: " ") { return line[..<end] + "…" }
+            if !line.isEmpty { return String(line.prefix(80)) }
+        }
+        return ""
+    }
+}

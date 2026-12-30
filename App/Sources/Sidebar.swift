@@ -1,0 +1,476 @@
+import AppKit
+import ProjectEditor
+import ProjectModel
+import ProjectSession
+
+/// What is in the project. It shows exactly what `Contents` lists.
+final class SidebarController: NSViewController {
+    /// One row. A class, because the outline view needs something that stays the same while its text changes.
+    final class Row: NSObject {
+        var item: ContentsItem
+        var children: [Row]
+        weak var parent: Row?
+
+        init(_ item: ContentsItem, parent: Row? = nil) {
+            self.item = item
+            children = []
+            self.parent = parent
+            super.init()
+            children = item.children.map { Row($0, parent: self) }
+        }
+    }
+
+    /// A row was chosen, with a click or by moving there with the keyboard.
+    var onOpen: (ContentsItem.ID, _ isClick: Bool) -> Void = { _, _ in }
+    /// The author opened or closed a row.
+    var onFold: (Folding) -> Void = { _ in }
+    /// Return, Tab or Escape: back to the text.
+    var onLeave: () -> Void = {}
+
+    private var rows: [Row] = []
+    private var folding: Folding
+    /// Where the author is. Its scenes are the ones listed.
+    private var working: SectionID?
+    /// What each row was last told to be. A row that says otherwise was opened or closed by the author.
+    private var told: [ContentsItem.ID: Bool] = [:]
+    private let outline = SidebarOutline()
+    private let scroll = NSScrollView()
+    private var isQuiet = false
+
+    init(folding: Folding) {
+        self.folding = folding
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func loadView() {
+        let column = NSTableColumn(identifier: .init("Title"))
+        column.resizingMask = .autoresizingMask
+        outline.addTableColumn(column)
+        outline.outlineTableColumn = column
+        outline.headerView = nil
+        outline.style = .sourceList
+        outline.backgroundColor = .clear
+        outline.rowSizeStyle = .default
+        outline.floatsGroupRows = false
+        outline.allowsEmptySelection = true
+        outline.allowsMultipleSelection = false
+        outline.autosaveExpandedItems = false
+        outline.dataSource = self
+        outline.delegate = self
+        outline.target = self
+        outline.action = #selector(clicked)
+        outline.onLeave = { [weak self] in self?.onLeave() }
+        // After the keyboard has moved on, not while it is moving.
+        outline.onRest = { [weak self] in DispatchQueue.main.async { self?.tidy() } }
+        outline.setAccessibilityLabel("Contents")
+
+        scroll.documentView = outline
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        scroll.automaticallyAdjustsContentInsets = false
+        let back = TintView()
+        back.onExit = { [weak self] in self?.tidy() }
+        back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
+        scroll.frame = back.bounds
+        scroll.autoresizingMask = [.width, .height]
+        back.addSubview(scroll)
+        view = back
+    }
+
+    /// Below the toolbar, with a little air above the first heading.
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        let top = view.safeAreaInsets.top + 8, clip = scroll.contentView
+        guard scroll.contentInsets.top != top else { return }
+        let wasAtTop = clip.bounds.minY <= -scroll.contentInsets.top + 1
+        scroll.contentInsets = NSEdgeInsets(top: top, left: 0, bottom: 8, right: 0)
+        scroll.scrollerInsets = NSEdgeInsets(top: -8, left: 0, bottom: -8, right: 0)
+        guard wasAtTop else { return }
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: -top))
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    // MARK: Showing
+
+    /// - Parameter section: where the author is, when the list is shown for the first time.
+    func show(_ contents: Contents, workingIn section: SectionID? = nil) {
+        loadViewIfNeeded()
+        isQuiet = true
+        defer { isQuiet = false }
+        if rows.isEmpty {
+            working = section
+            rows = contents.zones.map { Row($0) }
+            outline.reloadData()
+            arrange(rows, isAnimated: false, mayClose: true)
+            return
+        }
+        outline.beginUpdates()
+        change(nil, to: contents.zones, animates ? [.effectFade, .slideDown] : [])
+        outline.endUpdates()
+    }
+
+    /// Turns one list of rows into another, touching only what differs, so nothing jumps and folding stays.
+    private func change(_ parent: Row?, to items: [ContentsItem], _ effect: NSTableView.AnimationOptions) {
+        var list = parent?.children ?? rows
+        func store() { if let parent { parent.children = list } else { rows = list } }
+        for change in items.map(\.id).difference(from: list.map(\.item.id)) {
+            switch change {
+            case .remove(let index, _, _):
+                list.remove(at: index)
+                store()
+                outline.removeItems(at: IndexSet(integer: index), inParent: parent, withAnimation: effect)
+            case .insert(let index, let id, _):
+                guard let item = items.first(where: { $0.id == id }) else { continue }
+                list.insert(Row(item, parent: parent), at: index)
+                store()
+                outline.insertItems(at: IndexSet(integer: index), inParent: parent, withAnimation: effect)
+                arrange([list[index]], isAnimated: false, mayClose: true)
+            }
+        }
+        for (row, item) in zip(list, items) where row.item != item {
+            let hadChildren = !row.children.isEmpty
+            change(row, to: item.children, effect)
+            row.item = item
+            outline.reloadItem(row)
+            if !hadChildren, !row.children.isEmpty { arrange([row], isAnimated: false, mayClose: true) }
+        }
+    }
+
+    // MARK: Opening and closing rows
+
+    /// Someone is pointing at the list, or going through it with the keyboard.
+    private var isInUse: Bool { pointedRow != nil || view.window?.firstResponder === outline }
+
+    /// The row under the pointer, or -1 below the last one. Nil if the pointer is elsewhere.
+    private var pointedRow: Int? {
+        guard let window = view.window, window.isVisible else { return nil }
+        let point = window.mouseLocationOutsideOfEventStream
+        guard view.bounds.contains(view.convert(point, from: nil)) else { return nil }
+        return outline.row(at: outline.convert(point, from: nil))
+    }
+
+    /// Opens and closes rows as `Folding` says.
+    private func arrange(_ rows: [Row], isAnimated: Bool, mayClose: Bool) {
+        for row in rows where !row.children.isEmpty {
+            let isOpen = folding.isOpen(row.item, workingIn: working)
+            if isOpen != outline.isItemExpanded(row), isOpen || mayClose {
+                told[row.item.id] = isOpen
+                let list = isAnimated ? outline.animator() : outline
+                if isOpen { list.expandItem(row) } else { list.collapseItem(row) }
+            }
+            if isOpen { arrange(row.children, isAnimated: isAnimated, mayClose: mayClose) }
+        }
+    }
+
+    /// Shows the scenes of the section the author went to. While the list is in use nothing in it closes, and
+    /// what opens above the pointer moves the list along, so the row being pointed at stays where it is.
+    private func follow(_ section: SectionID) {
+        guard section != working else { return }
+        working = section
+        let wasQuiet = isQuiet
+        isQuiet = true
+        defer { isQuiet = wasQuiet }
+        let pointed = pointedRow.flatMap { $0 >= 0 ? outline.item(atRow: $0) as? Row : nil }
+        guard let pointed else { return arrange(rows, isAnimated: animates, mayClose: !isInUse) }
+        let before = outline.rect(ofRow: outline.row(forItem: pointed)).minY
+        let opens = find(rows, .section(section)).map { outline.row(forItem: $0) } ?? -1
+        let isAbove = opens >= 0 && opens < outline.row(forItem: pointed)
+        arrange(rows, isAnimated: animates && !isAbove, mayClose: false)
+        guard isAbove else { return }
+        outline.layoutSubtreeIfNeeded()
+        let moved = outline.rect(ofRow: outline.row(forItem: pointed)).minY - before
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: clip.bounds.minY + moved))
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    /// Closes what is no longer worked on, once nobody is pointing at the list.
+    private func tidy() {
+        guard !isInUse, !rows.isEmpty else { return }
+        isQuiet = true
+        arrange(rows, isAnimated: animates, mayClose: true)
+        isQuiet = false
+    }
+
+    private var animates: Bool {
+        view.window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    private func find(_ rows: [Row], _ id: ContentsItem.ID) -> Row? {
+        for row in rows {
+            if row.item.id == id { return row }
+            if let found = find(row.children, id) { return found }
+        }
+        return nil
+    }
+
+    /// Marks where the author is. A chapter stays marked as a whole until a scene in it was chosen.
+    func mark(_ section: SectionID, scene: SceneID?) {
+        follow(section)
+        var target = find(rows, .section(section))
+        if let selected = outline.item(atRow: outline.selectedRow) as? Row,
+           case .scene(_, in: section) = selected.item.id, let scene,
+           let row = find(rows, .scene(scene, in: section)) { target = row }
+        // Inside something folded, the row that can be seen stands for it.
+        while let row = target, outline.row(forItem: row) < 0 { target = row.parent }
+        let index = target.map { outline.row(forItem: $0) } ?? -1
+        guard index >= 0, index != outline.selectedRow else { return }
+        isQuiet = true
+        outline.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        isQuiet = false
+        outline.scrollRowToVisible(index)
+    }
+
+    @objc private func clicked() {
+        #if DEBUG
+        Rehearsal.note("clicked row \(outline.clickedRow), selected \(outline.selectedRow)")
+        #endif
+        guard let row = outline.item(atRow: outline.clickedRow) as? Row, canOpen(row) else { return }
+        onOpen(row.item.id, true)
+    }
+
+    /// Hands the arrow keys to the list.
+    func focus() { view.window?.makeFirstResponder(outline) }
+
+    private func canOpen(_ row: Row) -> Bool { row.item.id.section != nil }
+}
+
+extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
+    private func children(_ item: Any?) -> [Row] { (item as? Row)?.children ?? (item == nil ? rows : []) }
+
+    func outlineView(_ view: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { children(item).count }
+    func outlineView(_ view: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { children(item)[index] }
+    func outlineView(_ view: NSOutlineView, isItemExpandable item: Any) -> Bool { !children(item).isEmpty }
+
+    func outlineView(_ view: NSOutlineView, isGroupItem item: Any) -> Bool {
+        if case .zone = (item as? Row)?.item.id { true } else { false }
+    }
+
+    func outlineView(_ view: NSOutlineView, shouldSelectItem item: Any) -> Bool { (item as? Row).map(canOpen) ?? false }
+    func outlineView(_ view: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SidebarRowView() }
+
+    func outlineView(_ view: NSOutlineView, viewFor column: NSTableColumn?, item: Any) -> NSView? {
+        guard let row = item as? Row else { return nil }
+        let isHeading = if case .zone = row.item.id { true } else { false }
+        let id = NSUserInterfaceItemIdentifier(isHeading ? "Heading" : "Cell")
+        let cell = view.makeView(withIdentifier: id, owner: nil) as? SidebarCell ?? SidebarCell(id, isHeading: isHeading)
+        cell.show(row.item)
+        return cell
+    }
+
+    func outlineView(_ view: NSOutlineView, typeSelectStringFor column: NSTableColumn?, item: Any) -> String? {
+        (item as? Row)?.item.title
+    }
+
+    func outlineViewSelectionDidChange(_ notification: Notification) {
+        guard !isQuiet, let row = outline.item(atRow: outline.selectedRow) as? Row else { return }
+        #if DEBUG
+        Rehearsal.note("selected row \(outline.selectedRow) by event \(NSApp.currentEvent?.type.rawValue ?? 0)")
+        #endif
+        // A click arrives through the action as well, which then moves on to the text.
+        if NSApp.currentEvent?.type == .leftMouseDown || NSApp.currentEvent?.type == .leftMouseUp { return }
+        onOpen(row.item.id, false)
+    }
+
+    func outlineViewItemDidExpand(_ notification: Notification) { changed(notification, isOpen: true) }
+    func outlineViewItemDidCollapse(_ notification: Notification) { changed(notification, isOpen: false) }
+
+    private func changed(_ notification: Notification, isOpen: Bool) {
+        guard let row = notification.userInfo?["NSObject"] as? Row, told[row.item.id] != isOpen else { return }
+        told[row.item.id] = isOpen
+        folding.choose(row.item.id, isOpen: isOpen)
+        onFold(folding)
+        // What is inside could not be arranged while it was closed.
+        if isOpen { arrange(row.children, isAnimated: false, mayClose: true) }
+    }
+}
+
+private final class SidebarOutline: NSOutlineView {
+    var onLeave: () -> Void = {}
+    /// The keyboard went elsewhere.
+    var onRest: () -> Void = {}
+
+    override func resignFirstResponder() -> Bool {
+        let isResigning = super.resignFirstResponder()
+        if isResigning { onRest() }
+        return isResigning
+    }
+
+    override func keyDown(with event: NSEvent) {
+        switch event.charactersIgnoringModifiers {
+        case "\r", "\t", "\u{1B}", "\u{3}": onLeave()
+        default: super.keyDown(with: event)
+        }
+    }
+}
+
+/// One line: the title, and a quiet hollow mark for a scene that is planned but not written.
+private final class SidebarCell: NSTableCellView {
+    private let label = NSTextField(labelWithString: "")
+    private let mark = NSImageView()
+    private var item: ContentsItem?
+
+    init(_ id: NSUserInterfaceItemIdentifier, isHeading: Bool) {
+        super.init(frame: .zero)
+        identifier = id
+        label.lineBreakMode = .byTruncatingTail
+        label.cell?.truncatesLastVisibleLine = true
+        label.allowsExpansionToolTips = true
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        mark.image = NSImage(systemSymbolName: "circle.dotted", accessibilityDescription: nil)
+        mark.symbolConfiguration = .init(textStyle: .caption1)
+        mark.setContentHuggingPriority(.required, for: .horizontal)
+        let row = NSStackView(views: [label, mark])
+        row.spacing = 4
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        if isHeading {
+            // AppKit paints the text of a heading it knows about in a grey that is hard to read here.
+            label.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold)
+        } else {
+            textField = label
+        }
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+            row.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ item: ContentsItem) {
+        self.item = item
+        label.stringValue = item.title
+        mark.isHidden = !item.isUnwritten
+        mark.toolTip = "Not written yet"
+        var spoken = item.hasOwnTitle ? "\(item.name), \(item.title)" : item.title
+        if case .scene = item.id, !item.hasOwnTitle { spoken = "\(item.name), \(item.title)" }
+        if item.isUnwritten { spoken += ", not written yet" }
+        label.setAccessibilityLabel(spoken)
+        dress()
+    }
+
+    /// The row is chosen and the keyboard is in the list.
+    var isOnAccent = false { didSet { if isOnAccent != oldValue { dress() } } }
+
+    private func dress() {
+        guard let item else { return }
+        if case .zone = item.id {
+            label.textColor = quiet
+            return
+        }
+        let isScene = if case .scene = item.id { true } else { false }
+        if isOnAccent {
+            // White never goes on lavender.
+            label.textColor = SelectionView.usesOwnAccent(effectiveAppearance) ? SelectionView.onAccent : .alternateSelectedControlTextColor
+        } else {
+            label.textColor = isScene ? quiet : .labelColor
+        }
+        mark.contentTintColor = isOnAccent ? label.textColor : quiet
+    }
+}
+
+/// Shows where the author is. AppKit draws the selection of a source list itself and in grey, so this row has a
+/// view of its own for it, behind the text.
+private final class SidebarRowView: NSTableRowView {
+    private let selection = SelectionView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        selection.isHidden = true
+        addSubview(selection)
+        setFrameSize(frame.size)
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        selection.frame = NSRect(x: 10, y: 0, width: max(0, size.width - 20), height: size.height)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override var selectionHighlightStyle: NSTableView.SelectionHighlightStyle { get { .none } set {} }
+    override var isSelected: Bool { didSet { update() } }
+    override var isEmphasized: Bool { didSet { update() } }
+    private var isOnAccent: Bool { isSelected && isEmphasized }
+    /// Decides the colour of the arrow beside a chapter. On lavender it stays dark, because white can't be seen there.
+    override var interiorBackgroundStyle: NSView.BackgroundStyle {
+        isOnAccent && !SelectionView.usesOwnAccent(effectiveAppearance) ? .emphasized : .normal
+    }
+
+    override func didAddSubview(_ view: NSView) {
+        super.didAddSubview(view)
+        update()
+    }
+
+    private func update() {
+        selection.isHidden = !isSelected
+        selection.isEmphasized = isEmphasized
+        for case let cell as SidebarCell in subviews { cell.isOnAccent = isOnAccent }
+    }
+}
+
+private final class SelectionView: NSView {
+    static let accent = NSColor(srgbRed: 0xCD / 255, green: 0xC2 / 255, blue: 0xF2 / 255, alpha: 1)
+    static let onAccent = NSColor(srgbRed: 0x33 / 255, green: 0x26 / 255, blue: 0x5F / 255, alpha: 1)
+
+    static func usesOwnAccent(_ appearance: NSAppearance) -> Bool { PageColor.chosenAccent(in: appearance) == nil }
+
+    var isEmphasized = false { didSet { if isEmphasized != oldValue { needsDisplay = true } } }
+
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        let isHighContrast = effectiveAppearance.isHighContrast
+        let color: NSColor = if Self.usesOwnAccent(effectiveAppearance) {
+            // While the author writes, the row only says where they are, so it steps back.
+            Self.accent.withAlphaComponent(isEmphasized ? 1 : effectiveAppearance.isDark ? 0.26 : 0.55)
+        } else {
+            isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
+        }
+        layer?.backgroundColor = color.cgColor
+        layer?.cornerRadius = 8
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = isHighContrast ? 1 : 0
+        layer?.borderColor = NSColor.labelColor.cgColor
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+}
+
+/// Quieter than a chapter, and still easy to read on the sidebar's tint. The system's secondary colour is not.
+private let quiet = NSColor(name: "SidebarQuiet") { appearance in
+    if appearance.isHighContrast { return .labelColor }
+    return appearance.isDark
+        ? NSColor(srgbRed: 0xB4 / 255, green: 0xB0 / 255, blue: 0xC0 / 255, alpha: 1)
+        : NSColor(srgbRed: 0x62 / 255, green: 0x5E / 255, blue: 0x70 / 255, alpha: 1)
+}
+
+private final class TintView: NSView {
+    /// The pointer left the sidebar.
+    var onExit: () -> Void = {}
+    private var tracking: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        onExit()
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = NSColor(named: "SidebarTint")?.cgColor }
+}

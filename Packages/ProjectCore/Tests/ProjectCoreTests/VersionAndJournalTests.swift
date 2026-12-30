@@ -201,6 +201,45 @@ struct VersionAndJournalTests {
         }
     }
 
+    @Test("Writing that went on during a save comes back as this file's own, not as a conflict")
+    mutating func crashAfterBackgroundSave() throws {
+        var journal = try RecoveryJournal(folder: journalFolder)
+        try journal.reset(to: package)
+        try package.project.type("Saved. ", replacing: 0..<0, in: first, ids: &ids)
+        try journal.record(package)
+        // The save works on a copy while the author writes on, and the app is gone before the two meet.
+        var copy = package
+        try package.project.type("Later. ", replacing: 0..<0, in: first, ids: &ids)
+        try journal.record(package)
+        try copy.save()
+        let opened = try ProjectPackage.open(file)
+        #expect(opened.project != package.project)
+        guard case .unsavedChanges(let recovered) = try RecoveryJournal(folder: journalFolder).recover(for: opened) else {
+            Issue.record("The app's own save was taken for someone else's")
+            return
+        }
+        #expect(recovered.project == package.project)
+        #expect(recovered.savedState == opened.savedState)
+    }
+
+    @Test("A copy saved in the background hands over its file, and what was added meanwhile is still saved")
+    mutating func adoptFile() throws {
+        let early = try insertPicture(11)
+        var copy = package
+        let late = try insertPicture(12)
+        package.keepVersion(named: "Late", at: date, ids: &ids)
+        try copy.save()
+        package.adoptFile(of: copy)
+        #expect(package.savedState == copy.savedState)
+        #expect(try package.picture(early) == smallPicture(11))
+        #expect(try package.picture(late) == smallPicture(12))
+        try package.save()
+        let opened = try ProjectPackage.open(file)
+        #expect(opened.project == package.project)
+        #expect(opened.missingPictures() == [])
+        #expect(opened.versions().versions.map(\.name) == ["Late"])
+    }
+
     @Test("If the file changed on another Mac meanwhile, the two are not mixed")
     mutating func conflict() throws {
         let saved = try insertPicture(3)

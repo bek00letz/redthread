@@ -81,7 +81,7 @@ A selection inside one scene is text. Scene breaks *inside* the selection are co
 ## Saving
 
 1. Check that the file is still the one that was opened. If not, stop.
-2. Write a complete new package beside it, waiting for each file to reach the disk.
+2. Write a complete new package in a replacement folder macOS provides on the same drive, waiting for each file to reach the disk.
 3. Open that package as if for the first time and compare it with the project.
 4. Check the old file once more, then exchange the two in one step.
 
@@ -89,13 +89,19 @@ In the same moment as the exchange, the file that was replaced is checked again.
 
 If anything fails before step 4, the old file has not been touched. On drives that cannot exchange two folders, the old one waits beside the new under a hidden name, and opening puts it back if the save never finished.
 
+**In a sandbox** the app may write inside the project it was given, but not beside it:
+
+- The exchange itself is allowed.
+- The folder around the project can't be told to reach the disk. The project is flushed instead, down to the drive.
+- On drives that cannot exchange, nothing may wait beside the project. The finished new package first gets a second copy in the app's own folder, which the app looks for if the project is not at its address.
+
 Before a change that touches much of the project, a named version is saved first. If that fails, the change does not happen.
 
 **The journal** is a separate folder on this Mac, outside the project. Its first record holds the whole project; every later one holds the full text of what changed. A record cut short by a crash is ignored, and the ones before it count. It can bring the project back even if the file is gone.
 
-After a crash, the writing in the journal is offered back. Nothing new can be recorded over it until that is settled. If the file changed on another Mac meanwhile, the journal's side becomes a separate project with its pictures. The two are never mixed.
+After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. A file that matches an earlier state in the journal was saved from here, so it is not a conflict. If the file changed on another Mac meanwhile, the journal's side becomes a separate project with its pictures. The two are never mixed.
 
-**App:** open the journal, recover, let the author choose, reset, then record as they write.
+**App:** open the journal, recover, reset, then record as they write. `ProjectSession` does all of this, and the journal is written before every save.
 
 ## Rules for changing this format
 

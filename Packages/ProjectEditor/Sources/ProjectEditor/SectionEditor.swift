@@ -1,0 +1,741 @@
+import AppKit
+import ProjectModel
+import ProjectSession
+import ProjectText
+
+/// Shows one section of an open project and lets the author write in it.
+///
+/// This is the boundary between the window and writing. The window calls `show`, `place` and a few commands,
+/// and hears through `onMove` where the author is. All changes go to the session, and all changes come back
+/// from it, whoever made them.
+@MainActor
+public final class SectionEditor: NSViewController, WritingViewOwner {
+    public typealias Place = ProjectSession.Place
+
+    public let session: ProjectSession
+    /// The section on the page.
+    public private(set) var section: SectionID
+    /// The caret or the page moved, or another section is shown.
+    public var onMove: () -> Void = {}
+    /// What sections are called when they have no title, such as "Chapter 3".
+    public var nameOfSection: (SectionID) -> String = { _ in "" }
+
+    let clipboard: Clipboard
+    /// Owns the layout. A text view made by hand does not keep its storage alive.
+    let storage = NSTextStorage()
+    let layout = NSLayoutManager()
+    let page: WritingView
+    private let scroll = NSScrollView()
+    private let titleField = PageTitle()
+    private let nameLabel = NSTextField(labelWithString: "")
+    private let hint = NSTextField(labelWithString: "Start writing")
+    private var look: PageLook
+    private var shown = ShownText()
+
+    /// What the view did to its text and the model has not heard of yet, as one replaced range.
+    private var pending: (old: Range<Int>, newEnd: Int, count: Int)?
+    /// What the view did since the page last matched the project, as a range of the text before.
+    private var touched: Range<Int>?
+    private var isShowing = false
+    private var isComposing = false
+    private var isLayingOut = false
+    private var isUpToDate = true
+    private var laidOutSize = NSSize.zero
+    private var selectionBefore: Range<Int>?
+    /// Where the last change left the caret. Anywhere else, the author moved it.
+    private var expected: NSRange?
+    /// Styles chosen with no text selected. They apply to what is typed next.
+    private var nextStyles: Set<InlineStyle>?
+    /// Where the author was in the sections they left.
+    private var visited: [SectionID: WritingPlace] = [:]
+
+    public init(session: ProjectSession, section: SectionID, clipboard: Clipboard, textSize: CGFloat = PageLook.usualSize) {
+        self.session = session
+        self.section = section
+        self.clipboard = clipboard
+        look = PageLook(size: textSize)
+        let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        container.widthTracksTextView = false
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        page = WritingView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    // MARK: Building the page
+
+    public override func loadView() {
+        scroll.frame = NSRect(x: 0, y: 0, width: 700, height: 600)
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.borderType = .noBorder
+        scroll.drawsBackground = true
+        scroll.backgroundColor = .textBackgroundColor
+
+        page.owner = self
+        page.delegate = self
+        storage.delegate = self
+        page.autoresizingMask = [.width]
+        page.isVerticallyResizable = true
+        page.isHorizontallyResizable = false
+        page.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        page.backgroundColor = .textBackgroundColor
+        page.insertionPointColor = PageColor.line
+        page.isRichText = true
+        page.importsGraphics = false
+        page.usesFontPanel = false
+        page.usesRuler = false
+        page.usesFindBar = false
+        // Undo belongs to the project. The view's own would not know about identities, notes or other chapters.
+        page.allowsUndo = false
+        page.isEditable = session.isEditable
+        page.isAutomaticLinkDetectionEnabled = false
+        page.isAutomaticDataDetectionEnabled = false
+        // What the author set in System Settings for typing holds here too.
+        page.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
+        page.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
+        page.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
+        page.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
+        page.isContinuousSpellCheckingEnabled = true
+        // The app never writes for the author.
+        page.writingToolsBehavior = .none
+        page.inlinePredictionType = .no
+
+        titleField.delegate = self
+        titleField.isEditable = session.isEditable
+        titleField.isSelectable = true
+        nameLabel.textColor = .secondaryLabelColor
+        nameLabel.setAccessibilityElement(false)
+        hint.textColor = .placeholderTextColor
+        hint.setAccessibilityElement(false)
+        for view in [titleField, nameLabel, hint] as [NSView] { page.addSubview(view) }
+
+        scroll.documentView = page
+        page.frame.size = scroll.contentSize
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(pageDidScroll), name: NSView.boundsDidChangeNotification, object: scroll.contentView
+        )
+        view = scroll
+
+        session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        dress()
+        fill()
+    }
+
+    @objc private func pageDidScroll() { if !isLayingOut { onMove() } }
+
+    private func dress() {
+        titleField.dress((look.size * 1.75).rounded())
+        nameLabel.font = .systemFont(ofSize: max(11, (look.size * 0.72).rounded()), weight: .medium)
+        hint.font = PageLook.font(look.size)
+        hint.sizeToFit()
+    }
+
+    private func fill() {
+        guard let section = session.project.sections[section] else { return }
+        isShowing = true
+        shown.fill(storage, with: section, look)
+        isShowing = false
+        pending = nil
+        touched = nil
+        isComposing = false
+        nextStyles = nil
+        updateTitle()
+        layOutPage()
+        updateHint(isAnimated: false)
+    }
+
+    private func updateTitle() {
+        let title = session.project.sections[section]?.title.string ?? "", name = nameOfSection(section)
+        if titleField.stringValue != title { titleField.stringValue = title }
+        titleField.setName(name)
+        // With a title of its own, the chapter's number moves to the small line above, which is always there.
+        nameLabel.stringValue = title.isEmpty ? "" : name
+        titleField.setAccessibilityLabel("Title of \(name)")
+        page.setAccessibilityLabel(title.isEmpty ? "Text of \(name)" : "Text of \(name), \(title)")
+    }
+
+    private func updateHint(isAnimated: Bool) {
+        let isEmpty = storage.length <= 1 && session.isEditable
+        guard isEmpty == hint.isHidden || hint.alphaValue != (isEmpty ? 1 : 0) else { return }
+        if isEmpty || !isAnimated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            hint.alphaValue = isEmpty ? 1 : 0
+            hint.isHidden = !isEmpty
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.12
+            hint.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated { self?.updateHint(isAnimated: false) }
+        }
+    }
+
+    // MARK: Layout
+
+    /// Puts the column in the middle, and the title above it.
+    private func layOutPage() {
+        guard let container = page.textContainer else { return }
+        let width = page.frame.width
+        let margin = PageLook.margin(for: width)
+        let column = max(120, min(look.columnWidth, width - margin * 2)).rounded(.down)
+        let side = ((width - column) / 2).rounded(.down)
+        // Text in a field starts two points in. The title has to stand exactly above the text.
+        let nudge: CGFloat = 2
+        var y: CGFloat = 36
+        let nameHeight = ceil(nameLabel.font?.boundingRectForFont.height ?? 16)
+        nameLabel.frame = NSRect(x: side - nudge, y: y, width: column + nudge * 2, height: nameHeight)
+        y += nameHeight + 2
+        let titleHeight = titleField.height(for: column + nudge * 2)
+        titleField.frame = NSRect(x: side - nudge, y: y, width: column + nudge * 2, height: titleHeight)
+        y += titleHeight + (look.size * 1.4).rounded()
+        hint.setFrameOrigin(NSPoint(x: side - nudge, y: y))
+
+        // Room below the last line, so it never has to be written at the very bottom of the window.
+        let bottom = max(120, (scroll.contentSize.height * 0.45).rounded())
+        page.sideMargin = side
+        page.topMargin = y
+        page.textContainerInset = NSSize(width: 0, height: ((y + bottom) / 2).rounded(.up))
+        page.minSize = NSSize(width: 0, height: scroll.contentSize.height)
+        if container.size.width != column {
+            container.size = NSSize(width: column, height: .greatestFiniteMagnitude)
+        }
+        page.sizeToFit()
+        page.needsDisplay = true
+    }
+
+    func widthDidChange() {
+        let size = NSSize(width: page.frame.width, height: scroll.contentSize.height)
+        guard isViewLoaded, !isLayingOut, size != laidOutSize else { return }
+        laidOutSize = size
+        keepingLine { layOutPage() }
+    }
+
+    public override func viewDidLayout() {
+        super.viewDidLayout()
+        widthDidChange()
+    }
+
+    /// Changes the layout while the line at the top stays where it is.
+    private func keepingLine(_ change: () -> Void) {
+        let top = topLine()
+        isLayingOut = true
+        change()
+        if let top { scrollTo(top.position, distance: top.distance) }
+        isLayingOut = false
+        page.textDidMove()
+    }
+
+    /// The first line in view and how far below the top edge it starts.
+    private func topLine() -> (position: Int, distance: CGFloat)? {
+        guard let container = page.textContainer, storage.length > 0 else { return nil }
+        let edge = visibleTop
+        let point = NSPoint(x: 0, y: max(0, edge - page.topMargin))
+        let glyph = layout.glyphIndex(for: point, in: container)
+        var line = NSRange()
+        let rect = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &line)
+        return (layout.characterIndexForGlyph(at: line.location), rect.minY + page.topMargin - edge)
+    }
+
+    /// The first point of the page not covered by the toolbar.
+    private var visibleTop: CGFloat { scroll.contentView.bounds.minY + scroll.contentView.contentInsets.top }
+
+    private func scrollTo(_ position: Int, distance: CGFloat) {
+        let position = min(max(position, 0), max(0, storage.length - 1))
+        // Everything above has to be laid out before a line knows where it is.
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: storage.length))
+        page.sizeToFit()
+        let rect = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: position), effectiveRange: nil)
+        let clip = scroll.contentView
+        let target = NSPoint(x: 0, y: rect.minY + page.topMargin - distance - clip.contentInsets.top)
+        clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: target, size: clip.bounds.size)).origin)
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    // MARK: What the window asks for
+
+    /// Shows a section where the author last was in it, or at its beginning.
+    public func show(_ id: SectionID) {
+        if id == section, storage.length > 0 { return }
+        show(id, at: visited[id])
+    }
+
+    /// Shows a section at a remembered place, with the same line at the top.
+    public func show(_ id: SectionID, at place: WritingPlace?) {
+        guard let new = session.project.sections[id] else { return }
+        loadViewIfNeeded()
+        finishTyping()
+        if id != section || storage.length != new.length {
+            if session.project.sections[section] != nil { visited[section] = self.place }
+            session.endRun()
+            section = id
+            fill()
+        }
+        let caret = place.flatMap { new.position(of: $0.caret) } ?? 0
+        select(caret..<(caret + (place?.selected ?? 0)))
+        if let place, let top = place.top, let position = new.position(of: top) {
+            scrollTo(position, distance: place.topDistance)
+        } else if place != nil {
+            page.scrollRangeToVisible(page.selectedRange())
+        } else {
+            scrollToTop()
+        }
+        onMove()
+    }
+
+    private func scrollToTop() {
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: 0, y: -clip.contentInsets.top))
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    /// Brings a scene of the shown section into view, with the caret at its first word.
+    public func reveal(_ scene: SceneID) {
+        guard let current = session.project.sections[section],
+              let block = current.scenes.first(where: { $0.id == scene })?.blocks.first,
+              let position = current.position(of: block.id)
+        else { return }
+        finishTyping()
+        select(position..<position)
+        if position == 0 { return scrollToTop() }
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: storage.length))
+        let line = layout.lineFragmentUsedRect(forGlyphAt: layout.glyphIndexForCharacter(at: position), effectiveRange: nil)
+        let clip = scroll.contentView
+        let y = line.minY + page.topMargin - look.sceneGap - clip.contentInsets.top
+        let target = clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: y), size: clip.bounds.size)).origin
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || view.window == nil {
+            clip.scroll(to: target)
+        } else {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.32
+                // Starts fast and settles without overshooting, like a spring that is fully damped.
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
+                clip.animator().setBoundsOrigin(target)
+            }
+        }
+        scroll.reflectScrolledClipView(clip)
+        onMove()
+    }
+
+    /// Where the author is now, to come back to.
+    public var place: WritingPlace {
+        let selection = page.selectedRange()
+        guard let current = session.project.sections[section] else {
+            return WritingPlace(section: section, caret: .init(block: BlockID(UUID()), offset: 0))
+        }
+        let top = topLine()
+        return WritingPlace(
+            section: section, caret: current.spot(at: selection.location), selected: selection.length,
+            top: top.map { current.spot(at: $0.position) }, topDistance: top.map { Double($0.distance) } ?? 0
+        )
+    }
+
+    /// The scene the caret is in, or nil in a section's opening.
+    public var scene: SceneID? {
+        guard let current = session.project.sections[section] else { return nil }
+        let block = current.location(at: page.selectedRange().location).block
+        return current.scenes.first { $0.blocks.contains { $0.id == block } }?.id
+    }
+
+    public func focus() { view.window?.makeFirstResponder(page) }
+    public func focusTitle() {
+        view.window?.makeFirstResponder(titleField)
+        page.scrollToVisible(titleField.frame)
+    }
+
+    public var textSize: CGFloat {
+        get { look.size }
+        set {
+            guard newValue != look.size else { return }
+            finishTyping()
+            let selection = page.selectedRange()
+            keepingLine {
+                look = PageLook(size: newValue)
+                dress()
+                fill()
+                page.setSelectedRange(selection)
+            }
+        }
+    }
+
+    /// Begins a new scene at the caret. What follows the caret becomes the new scene's text.
+    public func addSceneBreak() {
+        perform("New scene") { project, ids, id, range in
+            if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
+            let scene = try project.splitScene(at: range.lowerBound, in: id, ids: &ids)
+            guard let section = project.sections[id] else { return range.lowerBound }
+            // At the start of a scene's text the new, empty scene is the one above.
+            let block = section.scenes.first { $0.id == scene }?.blocks.first?.id
+            return block.flatMap(section.position(of:)) ?? range.lowerBound
+        }
+    }
+
+    // MARK: The project changed
+
+    private func projectDidChange(_ change: ProjectSession.Change) {
+        guard isViewLoaded else { return }
+        guard session.project.sections[section] != nil else {
+            // The section on the page is gone, for example because adding it was undone.
+            let all = session.project.outline.all
+            var next = all.first
+            if case .travel(let place?) = change.cause, session.project.sections[place.section] != nil { next = place.section }
+            if let next { show(next, at: visited[next]) }
+            return
+        }
+        if case .travel(let place) = change.cause {
+            if let place, place.section != section, session.project.sections[place.section] != nil {
+                show(place.section, at: visited[place.section])
+            }
+            update()
+            if let place, place.section == section {
+                select(place.range)
+                page.scrollRangeToVisible(page.selectedRange())
+            }
+        } else {
+            update()
+        }
+        onMove()
+    }
+
+    /// Makes the page show what the project has.
+    private func update() {
+        guard let current = session.project.sections[section] else { return }
+        let composing = page.hasMarkedText() ? page.markedRange() : nil
+        isShowing = true
+        isUpToDate = true
+        let starts = shown.sceneStarts
+        shown.update(storage, to: current, look, touched: touched, composing: composing)
+        touched = nil
+        isShowing = false
+        if shown.sceneStarts != starts { page.needsDisplay = true }
+        let oldTitle = titleField.stringValue, oldName = nameLabel.stringValue
+        updateTitle()
+        if titleField.stringValue != oldTitle || nameLabel.stringValue != oldName { layOutPage() }
+        updateHint(isAnimated: true)
+    }
+
+    private func select(_ range: Range<Int>) {
+        let range = NSRange(location: range.lowerBound, length: range.count)
+        expected = range
+        page.setSelectedRange(range)
+        expected = page.selectedRange()
+    }
+
+    // MARK: Typing
+
+    func viewWillEdit() {
+        if pending == nil { selectionBefore = Range(page.selectedRange()) }
+    }
+
+    private func viewReplaced(_ range: NSRange, delta: Int) {
+        if isShowing { return }
+        let old = range.location..<(range.upperBound - delta)
+        guard let earlier = pending else {
+            pending = (old, range.upperBound, 1)
+            return
+        }
+        // A second change before the first was handled. Both are read back from the view together.
+        let end = max(earlier.newEnd, old.upperBound)
+        pending = (
+            min(earlier.old.lowerBound, old.lowerBound)..<(earlier.old.upperBound + end - earlier.newEnd),
+            end + delta, earlier.count + 1
+        )
+    }
+
+    func viewDidEdit() {
+        guard let edit = pending else {
+            // Composing can end without changing a letter. The looks left alone until now are put right.
+            if isComposing, !page.hasMarkedText() {
+                isComposing = false
+                update()
+            }
+            return
+        }
+        pending = nil
+        touched = edit.old
+        // AppKit may move the caret only after this. It is still the same typing.
+        expected = NSRange(location: edit.newEnd, length: 0)
+        let wasComposing = isComposing
+        isComposing = page.hasMarkedText()
+        let before = selectionBefore ?? edit.old
+        selectionBefore = nil
+        do {
+            isUpToDate = false
+            if edit.count == 1 {
+                try take(edit.old, newEnd: edit.newEnd, wasComposing: wasComposing, before: before)
+            } else {
+                try readBack(before: before)
+            }
+            // The session tells of every change. If there was none, the view may still differ in its looks.
+            if !isUpToDate { update() }
+        } catch {
+            // The project refused, so the page goes back to what the project has.
+            fill()
+        }
+        if !isComposing { nextStyles = nil }
+    }
+
+    /// Hands one replaced range to the project.
+    private func take(_ replaced: Range<Int>, newEnd: Int, wasComposing: Bool, before: Range<Int>) throws {
+        var old = replaced
+        var new = units(replaced.lowerBound..<newEnd)
+        // The view may report more than it changed. Letters that stayed the same keep their marks.
+        if !old.isEmpty, !new.isEmpty {
+            let was = shown.text(in: old)
+            var head = zip(was, new).prefix { $0 == $1 }.count
+            if head > 0, UTF16.isLeadSurrogate(was[head - 1]) { head -= 1 }
+            var tail = zip(was[head...].reversed(), new[head...].reversed()).prefix { $0 == $1 }.count
+            if tail > 0, UTF16.isTrailSurrogate(was[was.count - tail]) { tail -= 1 }
+            old = (old.lowerBound + head)..<(old.upperBound - tail)
+            new = Array(new[head..<(new.count - tail)])
+        }
+        let text = String(decoding: new, as: UTF16.self)
+        let end = old.lowerBound + new.count
+        let isTyping = !new.isEmpty
+        let run: ProjectSession.Run? = text.contains("\n") ? nil : isTyping
+            ? .init(
+                .typing, in: section, from: old.lowerBound, to: end, continues: wasComposing,
+                isWordEnd: text.first?.isWhitespace ?? false
+            )
+            : wasComposing
+                ? .init(.typing, in: section, from: old.lowerBound, to: end, continues: true)
+                : .init(
+                    .deleting, in: section,
+                    from: before.isEmpty && before.lowerBound == old.upperBound ? old.upperBound : old.lowerBound,
+                    to: old.lowerBound
+                )
+        let id = section, styles = nextStyles
+        try session.change(isTyping || wasComposing ? "Typing" : "Delete", run: run, at: Place(section: id, range: before)) {
+            project, ids in
+            try project.type(text, replacing: old, in: id, ids: &ids)
+            if let styles, isTyping {
+                try project.mark(old.lowerBound..<end, in: id) { $0.styles = styles }
+            }
+            return Place(section: id, range: newEnd..<newEnd)
+        }
+    }
+
+    /// The fallback docs/FORMAT.md describes: the whole section, read from the page with its tags and marks.
+    private func readBack(before: Range<Int>) throws {
+        let id = section, storage = self.storage, caret = page.selectedRange()
+        try session.change("Typing", at: Place(section: id, range: before)) { project, ids in
+            guard let current = project.sections[id] else { return nil }
+            try project.setSection(SectionText.read(storage, into: current, ids: &ids).section)
+            return Place(section: id, range: caret.location..<caret.upperBound)
+        }
+    }
+
+    private func units(_ range: Range<Int>) -> [unichar] {
+        var units = [unichar](repeating: 0, count: range.count)
+        (storage.string as NSString).getCharacters(&units, range: NSRange(location: range.lowerBound, length: range.count))
+        return units
+    }
+
+    /// Ends composing and hands over anything the view still holds, before something else changes the text.
+    private func finishTyping() {
+        if page.hasMarkedText() {
+            page.unmarkText()
+            page.inputContext?.discardMarkedText()
+        }
+        viewDidEdit()
+    }
+
+    /// Runs a command on the selection. The closure returns where the caret goes.
+    private func perform(
+        _ name: String, _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
+    ) {
+        finishTyping()
+        guard session.isEditable else { return NSSound.beep() }
+        let selection = page.selectedRange()
+        let range = selection.location..<selection.upperBound, id = section
+        do {
+            let after = try session.change(name, at: Place(section: id, range: range)) { project, ids in
+                let caret = try body(&project, &ids, id, range)
+                return Place(section: id, range: caret..<caret)
+            }
+            nextStyles = nil
+            if let after { select(after.range) }
+            page.scrollRangeToVisible(page.selectedRange())
+        } catch {
+            NSSound.beep()
+        }
+    }
+
+    func insertParagraphBreak() {
+        perform("Typing") { project, ids, id, range in
+            if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
+            try project.splitBlock(at: range.lowerBound, in: id, ids: &ids)
+            return range.lowerBound + 1
+        }
+    }
+
+    func leaveUpwards() { focusTitle() }
+
+    // MARK: Styles
+
+    func isOn(_ style: InlineStyle) -> Bool {
+        let range = page.selectedRange()
+        if range.length == 0 { return styles(at: range.location).contains(style) }
+        var isOn = true, hasText = false
+        storage.enumerateAttribute(.textMarks, in: range) { value, run, stop in
+            // Line breaks carry no marks.
+            let text = (storage.string as NSString).substring(with: run)
+            if text.allSatisfy(\.isNewline) { return }
+            hasText = true
+            if (value as? AttributeBox<Marks>)?.value.styles.contains(style) != true {
+                isOn = false
+                stop.pointee = true
+            }
+        }
+        return isOn && hasText
+    }
+
+    /// The styles typing at a position would have: those of the letter before it, in the same paragraph.
+    private func styles(at position: Int) -> Set<InlineStyle> {
+        if let nextStyles { return nextStyles }
+        let text = storage.string as NSString
+        let isAtStart = position == 0 || text.character(at: position - 1) == 0x0A
+        let index = isAtStart ? position : position - 1
+        guard index < storage.length else { return [] }
+        return (storage.attribute(.textMarks, at: index, effectiveRange: nil) as? AttributeBox<Marks>)?.value.styles ?? []
+    }
+
+    func toggle(_ style: InlineStyle) {
+        finishTyping()
+        let selection = page.selectedRange()
+        guard session.isEditable else { return NSSound.beep() }
+        if selection.length == 0 {
+            nextStyles = styles(at: selection.location).symmetricDifference([style])
+            return
+        }
+        let isOn = isOn(style), id = section
+        let place = Place(section: id, range: selection.location..<selection.upperBound)
+        _ = try? session.change(style == .strong ? "Bold" : "Italic", at: place) { project, _ in
+            try project.mark(place.range, in: id) { marks in
+                if isOn { marks.styles.remove(style) } else { marks.styles.insert(style) }
+            }
+            return place
+        }
+        select(place.range)
+    }
+
+    // MARK: Clipboard
+
+    func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
+        finishTyping()
+        let range = page.selectedRange()
+        guard range.length > 0,
+              let fragment = try? session.project.copy(range.location..<range.upperBound, in: section)
+        else { return false }
+        return clipboard.write(fragment, as: type, to: board)
+    }
+
+    func cutSelection() {
+        let board = NSPasteboard.general, clipboard = self.clipboard
+        perform("Cut") { project, ids, id, range in
+            let fragment = try project.cut(range, in: id, ids: &ids)
+            board.clearContents()
+            for type in clipboard.written where !clipboard.write(fragment, as: type, to: board) {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            return range.lowerBound
+        }
+    }
+
+    func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
+        guard let fragment = clipboard.read(type, from: board) else { return false }
+        paste(fragment)
+        return true
+    }
+
+    func pastePlain(from board: NSPasteboard) {
+        guard let text = board.string(forType: .string) else { return NSSound.beep() }
+        // Like typing, it takes on the style of what it lands in.
+        perform("Paste") { project, ids, id, range in
+            let length = project.sections[id]?.length ?? 0
+            try project.type(text, replacing: range, in: id, ids: &ids)
+            return range.upperBound + (project.sections[id]?.length ?? 0) - length
+        }
+    }
+
+    private func paste(_ fragment: Fragment) {
+        perform("Paste") { project, ids, id, range in
+            let length = project.sections[id]?.length ?? 0
+            try project.paste(fragment, replacing: range, in: id, ids: &ids)
+            return range.upperBound + (project.sections[id]?.length ?? 0) - length
+        }
+    }
+
+    /// Dragging words is a paste and a deletion. The author sees one move, so it is one undo.
+    func dragged(_ body: () -> Bool) -> Bool {
+        finishTyping()
+        let selection = page.selectedRange()
+        return session.together("Move text", at: Place(section: section, range: selection.location..<selection.upperBound), body)
+    }
+
+    // MARK: For the window's own use
+
+    var sceneStarts: [Int] { shown.sceneStarts }
+    var sceneGap: CGFloat { look.sceneGap }
+    /// What the page would look like if it were opened now. Tests compare it with what is there.
+    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, look) } }
+    var scrollView: NSScrollView { scroll }
+    var titleView: NSTextField { titleField }
+}
+
+// MARK: - What AppKit tells
+
+extension SectionEditor: NSTextViewDelegate, NSTextStorageDelegate, NSTextFieldDelegate {
+    public nonisolated func textStorage(
+        _ textStorage: NSTextStorage, didProcessEditing edited: NSTextStorageEditActions, range: NSRange,
+        changeInLength delta: Int
+    ) {
+        guard edited.contains(.editedCharacters) else { return }
+        MainActor.assumeIsolated { viewReplaced(range, delta: delta) }
+    }
+
+    public func textViewDidChangeSelection(_ notification: Notification) {
+        guard notification.object as? NSTextView === page, pending == nil, !isShowing, !page.hasMarkedText() else { return }
+        if page.selectedRange() != expected {
+            expected = nil
+            nextStyles = nil
+            session.endRun()
+        }
+        onMove()
+    }
+
+    public func controlTextDidChange(_ notification: Notification) {
+        guard notification.object as? NSTextField === titleField else { return }
+        let id = section
+        // A title is one line, however it was pasted.
+        let title = titleField.stringValue.split(whereSeparator: \.isNewline).joined(separator: " ")
+        _ = try? session.change("Title", run: .init(.titling, in: id, from: 0, to: 0)) { project, _ in
+            try project.updateSection(id) { $0.title = ExactString(title) }
+            return nil
+        }
+        layOutPage()
+    }
+
+    public func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+        guard control === titleField else { return false }
+        switch command {
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)),
+             #selector(NSResponder.cancelOperation(_:)):
+            focus()
+            select(0..<0)
+            return true
+        case #selector(NSResponder.moveDown(_:)):
+            // From the last line of the title, down leads into the text.
+            guard textView.selectedRange().upperBound == (textView.string as NSString).length else { return false }
+            focus()
+            select(0..<0)
+            return true
+        default: return false
+        }
+    }
+}
