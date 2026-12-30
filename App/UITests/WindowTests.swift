@@ -62,6 +62,10 @@ final class WindowTests: XCTestCase {
         XCTAssertEqual(text, "A second chapter.\nAnother scene.\n")
         app.outlines.staticTexts["Chapter 1"].firstMatch.click()
         XCTAssertEqual(text, "The tide went out.\nNobody said a word.\n")
+        // After choosing a chapter with a click, typing goes on in its text.
+        Thread.sleep(forTimeInterval: 0.3)
+        app.typeText("Then ")
+        wait("The page has the keyboard") { self.text.contains("Then ") }
     }
 
     /// The system's own panel, so the permission it gives is the one a person's choice gives.
@@ -120,6 +124,14 @@ final class WindowTests: XCTestCase {
         app.typeKey("s", modifierFlags: [.command, .control])
         app.typeText("Typed. ")
         XCTAssertTrue(text.contains("Typed. "))
+        // Into the sidebar, down to another row, and back to the text there.
+        app.typeKey(.leftArrow, modifierFlags: [.command, .option])
+        keep("sidebar-with-the-keyboard")
+        for _ in 1...4 { app.typeKey(.downArrow, modifierFlags: []) }
+        XCTAssertFalse(text.contains("Typed. "))
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Elsewhere. ")
+        XCTAssertTrue(text.contains("Elsewhere. "))
     }
 
     func testAccessibility() throws {
@@ -193,7 +205,9 @@ final class WindowTests: XCTestCase {
         launch("sidebar", ["RehearsalSample": "novel", "RehearsalSize": "900x600"])
         let button = app.windows.firstMatch.toolbars.buttons.firstMatch
         func widen(_ hundreds: Int) { app.typeKey("\(hundreds)", modifierFlags: [.control, .option, .command]) }
-        func isShown() -> Bool { sidebar.exists && sidebar.isHittable && sidebar.frame.width > 100 }
+        // A row in full inside the window. One that is hidden is gone, or has no place in it.
+        let row = sidebar.staticTexts["Dedication"].firstMatch
+        func isShown() -> Bool { row.exists && row.frame.width > 20 && app.windows.firstMatch.frame.contains(row.frame) }
         pointElsewhere()
         wait("The sidebar is there at first", isShown)
         let before = sidebar.frame.width

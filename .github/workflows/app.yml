@@ -101,6 +101,11 @@ jobs:
           xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
             -resultBundlePath "$RUNNER_TEMP/window.xcresult"
+      - name: Say what the app noted
+        if: always() && steps.window.outcome == 'failure'
+        run: |
+          sw_vers
+          log show --last 20m --style compact --predicate 'subsystem == "Rehearsal"' | tail -200
       - name: Look at it with more contrast
         id: contrast
         if: always()

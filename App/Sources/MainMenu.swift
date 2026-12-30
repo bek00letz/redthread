@@ -95,13 +95,14 @@ enum MainMenu {
             item("Italic", #selector(TextStyling.toggleItalic(_:)), "i"),
         ])
 
-        let up = "\u{F700}", down = "\u{F701}"
+        let up = "\u{F700}", down = "\u{F701}", left = "\u{F702}"
         let adding = Self.adding().items
         for entry in adding { entry.menu?.removeItem(entry) }
         let section = menu("Section", adding + [
             .separator(),
             item("Previous chapter", #selector(ProjectSplitController.showPreviousChapter(_:)), up, [.command, .option]),
             item("Next chapter", #selector(ProjectSplitController.showNextChapter(_:)), down, [.command, .option]),
+            item("Choose in the sidebar", #selector(ProjectSplitController.goToSidebar(_:)), left, [.command, .option]),
         ])
 
         let view = menu("View", [

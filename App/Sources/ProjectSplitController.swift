@@ -241,7 +241,8 @@ final class ProjectSplitController: NSSplitViewController {
             editor.reveal(scene)
         }
         // After a click the author wants to write. With the arrow keys they are still looking.
-        if isClick { editor.focus() }
+        // The list takes the keyboard for itself while it handles the click, so this comes after that.
+        if isClick { DispatchQueue.main.async { [weak self] in self?.focusText() } }
     }
 
     // MARK: Messages
@@ -283,6 +284,11 @@ final class ProjectSplitController: NSSplitViewController {
     @objc func newScene(_ sender: Any?) {
         editor?.addSceneBreak()
         editor?.focus()
+    }
+
+    @objc func goToSidebar(_ sender: Any?) {
+        if !isSidebarShown { toggleSidebar(sender) }
+        sidebar.focus()
     }
 
     @objc func showPreviousChapter(_ sender: Any?) { step(-1) }

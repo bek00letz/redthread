@@ -226,9 +226,15 @@ final class SidebarController: NSViewController {
     }
 
     @objc private func clicked() {
+        #if DEBUG
+        Rehearsal.note("clicked row \(outline.clickedRow), selected \(outline.selectedRow)")
+        #endif
         guard let row = outline.item(atRow: outline.clickedRow) as? Row, canOpen(row) else { return }
         onOpen(row.item.id, true)
     }
+
+    /// Hands the arrow keys to the list.
+    func focus() { view.window?.makeFirstResponder(outline) }
 
     private func canOpen(_ row: Row) -> Bool { row.item.id.section != nil }
 }
@@ -262,6 +268,9 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
 
     func outlineViewSelectionDidChange(_ notification: Notification) {
         guard !isQuiet, let row = outline.item(atRow: outline.selectedRow) as? Row else { return }
+        #if DEBUG
+        Rehearsal.note("selected row \(outline.selectedRow) by event \(NSApp.currentEvent?.type.rawValue ?? 0)")
+        #endif
         // A click arrives through the action as well, which then moves on to the text.
         if NSApp.currentEvent?.type == .leftMouseDown || NSApp.currentEvent?.type == .leftMouseUp { return }
         onOpen(row.item.id, false)
@@ -347,7 +356,8 @@ private final class SidebarCell: NSTableCellView {
         dress()
     }
 
-    override var backgroundStyle: NSView.BackgroundStyle { didSet { dress() } }
+    /// The row is chosen and the keyboard is in the list.
+    var isOnAccent = false { didSet { if isOnAccent != oldValue { dress() } } }
 
     private func dress() {
         guard let item else { return }
@@ -355,7 +365,6 @@ private final class SidebarCell: NSTableCellView {
             label.textColor = quiet
             return
         }
-        let isOnAccent = backgroundStyle == .emphasized
         let isScene = if case .scene = item.id { true } else { false }
         if isOnAccent {
             // White never goes on lavender.
@@ -390,7 +399,11 @@ private final class SidebarRowView: NSTableRowView {
     override var selectionHighlightStyle: NSTableView.SelectionHighlightStyle { get { .none } set {} }
     override var isSelected: Bool { didSet { update() } }
     override var isEmphasized: Bool { didSet { update() } }
-    override var interiorBackgroundStyle: NSView.BackgroundStyle { isSelected && isEmphasized ? .emphasized : .normal }
+    private var isOnAccent: Bool { isSelected && isEmphasized }
+    /// Decides the colour of the arrow beside a chapter. On lavender it stays dark, because white can't be seen there.
+    override var interiorBackgroundStyle: NSView.BackgroundStyle {
+        isOnAccent && !SelectionView.usesOwnAccent(effectiveAppearance) ? .emphasized : .normal
+    }
 
     override func didAddSubview(_ view: NSView) {
         super.didAddSubview(view)
@@ -400,7 +413,7 @@ private final class SidebarRowView: NSTableRowView {
     private func update() {
         selection.isHidden = !isSelected
         selection.isEmphasized = isEmphasized
-        for case let cell as SidebarCell in subviews { cell.backgroundStyle = interiorBackgroundStyle }
+        for case let cell as SidebarCell in subviews { cell.isOnAccent = isOnAccent }
     }
 }
 

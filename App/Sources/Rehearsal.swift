@@ -4,6 +4,7 @@ import InventedText
 import ProjectFile
 import ProjectModel
 import ProjectSession
+import os
 
 /// Lets tests start the app with invented text and in a chosen look, away from the real projects.
 /// Not in the app people get.
@@ -12,6 +13,9 @@ enum Rehearsal {
 
     /// A folder of its own inside the sandbox.
     nonisolated static var folderName: String? { value("RehearsalFolder").map { "Rehearsal/\($0)" } }
+
+    /// Something a check can read when it fails. It never holds any of the text.
+    static func note(_ line: String) { Logger(subsystem: "Rehearsal", category: "window").notice("\(line, privacy: .public)") }
 
     /// "1080x760"
     static var windowSize: NSSize? {
