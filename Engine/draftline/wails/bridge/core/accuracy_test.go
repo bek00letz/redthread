@@ -80,8 +80,18 @@ func touches(entry mark, span Span) bool {
 	return entry.block == span.BlockID && span.Start16 < entry.start+entry.length && entry.start < span.Start16+span.Length16
 }
 
-// compare counts an entry as belonging to whoever most of its uses are about,
-// so other people's uses in it are "confused".
+// owners says whose entry it is when the engine's name for it leaves no doubt.
+// A passage cannot show this by itself: every "Mr. Bingley" in the chapter may
+// sit together, tidily, under his sister's name. The last two are people from
+// other chapters.
+var owners = map[string]string{
+	"Elizabeth Bennet": "elizabeth", "Jane Bennet": "jane", "Caroline Bingley": "caroline-bingley",
+	"William Lucas": "sir-william", "Maria Lucas": "maria-lucas", "Mary King": "mary-king",
+}
+
+// compare counts the uses in an entry that are about its owner as right, and
+// the others as confused. Where the name does not settle who that is, it is
+// whoever most of the uses are about.
 func compare(marks []mark, right, others []Entity, unresolved []Unresolved, inside func(Span) bool) score {
 	result := score{Marked: len(marks)}
 	names, found := map[string]bool{}, map[string]map[string]bool{}
@@ -108,8 +118,11 @@ func compare(marks []mark, right, others []Entity, unresolved []Unresolved, insi
 			}
 		}
 		owned := 0
-		for _, count := range ids {
-			owned = max(owned, count)
+		owner, clear := owners[entity.Name]
+		for id, count := range ids {
+			if !clear || id == owner {
+				owned = max(owned, count)
+			}
 			result.Confused += count
 		}
 		result.Confused -= owned
@@ -233,7 +246,7 @@ func TestAccuracy(t *testing.T) {
 
 func table(scores []passageScore) string {
 	var out strings.Builder
-	out.WriteString("| Passage | Kind | Uses marked | Found | Of those, under the wrong name | Unsettled | Filed as something else | Missed | Wrong | Names found | Split | Mixed | Wrong names | Sure and right | Sure and wrong |\n")
+	out.WriteString("| Passage | Kind | Uses marked | Found | Of those, under the wrong person | Unsettled | Filed as something else | Missed | Wrong | Names found | Split | Mixed | Wrong names | Sure and right | Sure and wrong |\n")
 	out.WriteString("|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n")
 	for _, entry := range scores {
 		for _, row := range []struct {
@@ -250,14 +263,15 @@ func table(scores []passageScore) string {
 func logEntities(t *testing.T, passage string, result *Analysis, inside func(Span) bool) {
 	for _, group := range [][]Entity{result.People, result.Places, result.Others} {
 		for _, entity := range group {
-			quotes := map[string]int{}
+			here, everywhere := map[string]int{}, map[string]int{}
 			for _, span := range entity.Mentions {
+				everywhere[span.Quote]++
 				if inside(span) {
-					quotes[span.Quote]++
+					here[span.Quote]++
 				}
 			}
-			if len(quotes) > 0 {
-				t.Logf("%s: %s, %s, %q: %v", passage, entity.Kind, entity.Status, entity.Name, quotes)
+			if len(here) > 0 {
+				t.Logf("%s: %s, %s, %q: %v, in the whole text %v", passage, entity.Kind, entity.Status, entity.Name, here, everywhere)
 			}
 		}
 	}

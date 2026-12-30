@@ -22,4 +22,4 @@ The files in `names/` have every person and place marked by hand: `{p:id|text}` 
 - **Not marked:** titles alone ("the squire", "the Count"), initials, peoples and nationalities, ships, institutions that are not places, months, compass points, and words in another language.
 - A possessive ending is left outside the mark.
 
-`accuracy.json` holds the results measured against these files. It is a record, not a target: the test fails when the numbers change, so that a change is always seen and explained.
+`accuracy.json` holds the results measured against these files. It is a record, not a target: the test fails when the numbers change, so that a change is always seen and explained. "Confused" counts a name that was found but filed under someone else, such as "Mr. Bingley" under his sister.

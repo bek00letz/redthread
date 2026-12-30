@@ -87,18 +87,24 @@ enum Scenarios {
         let client = try connect()
         let novel = try text("pride-and-prejudice", project: "novel")
         var report = RecoveryReport(hostProcessID: getpid(), rounds: [])
-        // The first is stopped while the engine parses. After a full run the
-        // parsing is remembered, so the rest land in the steps after it, which
-        // the engine cannot leave halfway.
-        for delay in [1, 1, 2, 3, 4] {
+        func stop(after delay: Duration) async throws {
             let round = try await recovery(client) {
                 let task = Task { try await client.analyze(novel) }
-                try await Task.sleep(for: .seconds(delay))
+                try await Task.sleep(for: delay)
                 task.cancel()
                 _ = try await task.value
             }
             report.rounds.append(round)
-            if report.rounds.count == 1 { _ = try await client.analyze(novel) }
+        }
+        // While the engine parses, which it does first.
+        try await stop(after: .seconds(1))
+        // A full run leaves the parsing remembered, so later runs go straight
+        // to the steps after it, which the engine cannot leave halfway. Their
+        // length depends on the machine, so it is measured, not assumed.
+        _ = try await client.analyze(novel)
+        let whole = try await ContinuousClock().measure { _ = try await client.analyze(novel) }
+        for part in [0.2, 0.4, 0.6, 0.8] {
+            try await stop(after: whole * part)
         }
         return report
     }
