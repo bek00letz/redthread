@@ -69,6 +69,10 @@ public final class ProjectSession {
         didSet { if memory != oldValue { isMemoryUnsaved = true; schedule() } }
     }
 
+    /// Set by the document, so that AppKit knows of every save. It writes exactly this copy to the project's file,
+    /// tells the session through `saved`, and throws what `FileKeeper` threw. Without it the session writes itself.
+    public var saveFile: ((ProjectPackage) async throws -> Void)?
+
     private var ids: IdentityMaker
     private let journal: JournalKeeper
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
@@ -313,7 +317,10 @@ public final class ProjectSession {
     /// Saves a project that has no name yet among the app's own files, away from the main thread.
     public func saveUnnamed() async throws {
         guard isUnnamed, isEditable else { return }
-        let snapshot = await self.snapshot()
+        try await saveUnnamed(await self.snapshot())
+    }
+
+    private func saveUnnamed(_ snapshot: ProjectPackage) async throws {
         let url = folders.draftFile(project.id), file = self.file
         let result = try await Task.detached(priority: .utility) {
             try FileManager.default.createDirectory(
@@ -323,6 +330,19 @@ public final class ProjectSession {
         }.value
         // Given a name while this was being written: that file is the one that counts.
         if isUnnamed, !isClosed { saved(result, isNamed: false) }
+    }
+
+    /// The Finder moved or renamed the file while it is open. Versions and pictures are read from there now.
+    public func fileMoved(to url: URL) { package.moved(to: url) }
+
+    /// Saves one exact copy wherever this project's file is, named or not.
+    func save(_ copy: ProjectPackage) async throws {
+        if isUnnamed { return try await saveUnnamed(copy) }
+        if let saveFile { return try await saveFile(copy) }
+        guard let url = package.location else { throw PackageError.fileIsGone }
+        let file = self.file
+        let result = try await Task.detached { try file.write(copy, to: url, isNewPlace: false) }.value
+        if !isClosed { saved(result, isNamed: true) }
     }
 
     /// The project is no longer open.

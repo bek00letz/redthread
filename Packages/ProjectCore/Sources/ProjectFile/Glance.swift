@@ -17,6 +17,10 @@ public struct ProjectGlance: Sendable {
 
     /// The text and the outline. Pictures and versions are not read.
     public let project: Project
+    /// Which project it is. Nil if both files that say so are damaged.
+    public let identity: ProjectID?
+    /// Whether its title, author and order could be read.
+    public let hasDetails: Bool
     public let access: ProjectPackage.Access
     /// Parts of it that are damaged or missing. Everything else can be used.
     public let unreadable: [String]
@@ -79,6 +83,8 @@ public struct ProjectGlance: Sendable {
             access = .editable
         }
         project = decoded.project
+        hasDetails = !bad.contains(PartPath.project)
+        identity = hasDetails ? decoded.project.id : read?.project
         unreadable = bad
         changed = survey.changed
         stamp = survey.stamp

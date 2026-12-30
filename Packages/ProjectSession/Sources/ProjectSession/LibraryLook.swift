@@ -1,0 +1,180 @@
+import Foundation
+import ProjectFile
+import ProjectModel
+
+/// Finds and reads the files of the library. All of it can wait for a drive, so none of it runs on the main thread,
+/// and none of it changes a project's file.
+enum LibraryLook {
+    typealias State = LibraryProject.State
+
+    /// An entry brought up to date, and what became of its file.
+    struct Found: Sendable {
+        var entry: LibraryEntry
+        var state: State
+    }
+
+    // MARK: Finding
+
+    /// Permission to open the file again after the next launch. It also finds a file that was moved or renamed.
+    static func bookmark(_ url: URL) -> Data? {
+        try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    /// Where the file is now. Never asks for a drive to be connected.
+    static func find(_ entry: LibraryEntry) -> URL? {
+        var isStale = false
+        return try? URL(
+            resolvingBookmarkData: entry.bookmark, options: [.withSecurityScope, .withoutUI, .withoutMounting],
+            relativeTo: nil, bookmarkDataIsStale: &isStale
+        )
+    }
+
+    static func path(_ url: URL) -> String { url.resolvingSymlinksInPath().path }
+
+    static func isInTrash(_ url: URL) -> Bool {
+        url.pathComponents.contains { $0 == ".Trash" || $0 == ".Trashes" }
+    }
+
+    /// Which entry a file already has. An entry whose own file is gone is taken over by the same project
+    /// somewhere else: that is where it went.
+    static func entry(for url: URL, among entries: [UUID: LibraryEntry]) -> UUID? {
+        let path = path(url)
+        var gone: [(id: UUID, entry: LibraryEntry)] = []
+        for (id, entry) in entries {
+            if let place = find(entry), !isInTrash(place), FileManager.default.fileExists(atPath: place.path) {
+                if Self.path(place) == path { return id }
+            } else if entry.path == path {
+                return id
+            } else if !Drive.isAway(entry.url), !entry.project.isEmpty {
+                gone.append((id, entry))
+            }
+        }
+        return gone.max { ($0.entry.opened ?? .distantPast, $0.id.uuidString) < ($1.entry.opened ?? .distantPast, $1.id.uuidString) }?.id
+    }
+
+    // MARK: Reading
+
+    static func look(at entry: LibraryEntry) -> Found {
+        guard let url = find(entry) else {
+            return Found(entry: entry, state: .missing(Drive.isAway(entry.url) ? .driveIsAway : .gone))
+        }
+        if isInTrash(url) { return Found(entry: entry, state: .missing(.inTrash)) }
+        let isAllowed = url.startAccessingSecurityScopedResource()
+        defer { if isAllowed { url.stopAccessingSecurityScopedResource() } }
+
+        var entry = entry
+        let state: State
+        do {
+            if let glance = try ProjectGlance.look(at: url, unless: entry.details?.stamp) {
+                if let project = glance.identity?.description {
+                    // Only the address is the same. What is there now is some other project.
+                    if !entry.project.isEmpty, entry.project != project { return Found(entry: entry, state: .missing(.replaced)) }
+                    entry.project = project
+                }
+                state = Self.state(of: glance)
+                if glance.hasDetails { entry.details = details(of: glance, isSettled: state == .here) }
+            } else {
+                state = .here
+            }
+        } catch {
+            return Found(entry: entry, state: Self.state(of: error, at: url))
+        }
+        // It is certainly this file, so the way to it can be renewed.
+        let place = path(url)
+        if place != entry.path {
+            if !entry.path.isEmpty { entry.movedFrom = entry.movedFrom ?? entry.path }
+            entry.path = place
+            if let bookmark = bookmark(url) { entry.bookmark = bookmark }
+        }
+        return Found(entry: entry, state: state)
+    }
+
+    private static func state(of glance: ProjectGlance) -> State {
+        switch glance.access {
+        case .readOnly(.newerFormat(let format)): .newer(format)
+        case .readOnly: .damaged(.readOnly)
+        case .editable: glance.unreadable.isEmpty ? .here : .damaged(.parts(glance.unreadable.count))
+        }
+    }
+
+    static func state(of error: any Error, at url: URL) -> State {
+        switch error as? ProjectGlance.Failure {
+        case .nothingThere?: .missing(Drive.isAway(url) ? .driveIsAway : .gone)
+        case .notDownloaded?: .notDownloaded
+        case .notAProject?: .damaged(.everything)
+        case .keepsChanging?: .notReadable
+        case nil: Drive.isRefused(error) ? .missing(.notAllowed) : .notReadable
+        }
+    }
+
+    /// - Parameter isSettled: whether the next look may trust the stamp. Trouble is looked at again every time.
+    private static func details(of glance: ProjectGlance, isSettled: Bool) -> LibraryEntry.Details {
+        LibraryEntry.Details(
+            title: glance.project.title.string, author: glance.project.author.string, form: glance.project.form.name.string,
+            words: Words.count(in: glance.project), changed: glance.changed, stamp: isSettled ? glance.stamp : ""
+        )
+    }
+
+    /// The projects without a name. The journal is written before the file, so if there is one it knows best.
+    static func unnamed(in folders: WorkFolders) -> [LibraryProject] {
+        folders.unnamedProjects().compactMap { id in
+            let journal = folders.journals.appending(path: "\(id)", directoryHint: .isDirectory)
+            let hasJournal = FileManager.default.fileExists(atPath: journal.path)
+            let written = hasJournal ? (try? RecoveryJournal(folder: journal))?.recoverWithoutFile()?.project : nil
+            let file = folders.draftFile(id)
+            let read = Result { try ProjectGlance.look(at: file) }
+            let glance = try? read.get()
+            var state = State.unnamed
+            if written == nil {
+                switch read {
+                case .success(let glance?): if Self.state(of: glance) != .here { state = Self.state(of: glance) }
+                case .success(nil): break
+                // An empty folder, left by a project nobody wrote in.
+                case .failure(ProjectGlance.Failure.nothingThere): return nil
+                case .failure(let error): state = Self.state(of: error, at: file)
+                }
+            }
+            let project = written ?? glance?.project
+            let time = try? FileManager.default.attributesOfItem(atPath: journal.appending(path: "journal").path)[.modificationDate]
+            return LibraryProject(
+                id: .unnamed(id), project: id, title: project?.title.string ?? "", author: project?.author.string ?? "",
+                form: project?.form, words: project.map(Words.count(in:)), changed: time as? Date ?? glance?.changed,
+                opened: nil, url: nil, movedFrom: nil, state: state
+            )
+        }
+    }
+}
+
+/// The entries on disk, one file each, so a damaged one never costs the others. One change at a time, in order.
+actor LibraryShelf {
+    private let folder: URL
+
+    init(_ folder: URL) { self.folder = folder }
+
+    func load() -> [UUID: LibraryEntry] {
+        var entries: [UUID: LibraryEntry] = [:]
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasSuffix(".json") {
+            guard let id = UUID(uuidString: String(name.dropLast(5))),
+                  let entry = RememberedFile.read(LibraryEntry.self, from: file(id)), !entry.bookmark.isEmpty
+            else { continue }
+            entries[id] = entry
+        }
+        return entries
+    }
+
+    /// - Returns: false if it could not be written. The list then still works until the app quits.
+    func write(_ entry: LibraryEntry?, _ id: UUID) -> Bool {
+        do {
+            if let entry {
+                try RememberedFile.write(entry, to: file(id))
+            } else if FileManager.default.fileExists(atPath: file(id).path) {
+                try FileManager.default.removeItem(at: file(id))
+            }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func file(_ id: UUID) -> URL { folder.appending(path: "\(id.uuidString).json") }
+}
