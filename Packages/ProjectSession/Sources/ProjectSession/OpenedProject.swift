@@ -121,8 +121,8 @@ enum JournalClaims {
 
     private static func key(_ folder: URL) -> String { folder.standardizedFileURL.path }
     private static func isFree(_ name: String, in folders: WorkFolders) -> Bool {
-        let key = key(folders.journals.appending(path: name, directoryHint: .isDirectory))
-        return inUse.withLock { !$0.contains(key) }
+        let address = key(folders.journals.appending(path: name, directoryHint: .isDirectory))
+        return inUse.withLock { !$0.contains(address) }
     }
 
     /// Removes empty journals, which a new project leaves behind if the app is gone before anything is written.
