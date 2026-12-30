@@ -188,6 +188,15 @@ public struct Moves {
             return (.section(section), sceneRows(section) == 0 ? nil : line)
         }
     }
+
+    /// A place in words, such as "Moved below “The crossing”".
+    public func landing(at slot: Slot) -> String {
+        let line = line(of: slot), group = contents.item(line.row)
+        let above = (group?.children ?? []).prefix(line.index ?? 0).last { $0.id != id }
+        if let above { return "Moved below \(ProjectSession.shortName(of: above))" }
+        let name = group.map(ProjectSession.shortName(of:)) ?? SectionNames.name(of: .unplaced)
+        return line.index == nil ? "Moved into \(name)" : "Moved to the top of \(name)"
+    }
 }
 
 extension Contents {

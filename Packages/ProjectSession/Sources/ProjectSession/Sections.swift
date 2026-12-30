@@ -158,7 +158,9 @@ extension ProjectSession {
     }
 
     /// Deletes a section or scene with its text. Sections inside a part stay, in its place.
-    public func delete(_ item: ContentsItem, at place: Place? = nil) throws {
+    /// - Returns: where the words at `place` are now, or what is nearest to them.
+    @discardableResult
+    public func delete(_ item: ContentsItem, at place: Place? = nil) throws -> Place? {
         try change("Delete \(Self.shortName(of: item))", at: place) { project, ids in
             let before = project
             switch item.id {

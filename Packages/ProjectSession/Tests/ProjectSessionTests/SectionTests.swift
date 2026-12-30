@@ -259,6 +259,8 @@ struct SectionTests {
         #expect(part.slot(on: .section(low), at: 1) == nil, "Below that part is where it is")
         #expect(part.slot(on: .zone(.body), at: 0) == .section(in: .body, inside: nil, at: 0))
         #expect(part.slot(on: .zone(.front), at: 0) == nil)
+        #expect(part.landing(at: .section(in: .body, inside: nil, at: 0)) == "Moved to the top of Manuscript")
+        #expect(part.landing(at: .section(in: .unplaced, inside: nil, at: 1)) == "Moved below “Cut: the auction”")
         let crossing = try named("The crossing", project)
         let scene = try #require(project.sections[crossing]?.scenes[0].id)
         let moves = try #require(Moves(.scene(scene, in: crossing), in: project, contents))

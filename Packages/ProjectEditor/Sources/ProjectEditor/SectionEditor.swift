@@ -288,6 +288,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         onMove()
     }
 
+    /// Shows a place the session named, moving the page only if it is out of view.
+    public func go(to place: Place) {
+        show(place.section)
+        select(place.range)
+        page.scrollRangeToVisible(page.selectedRange())
+        onMove()
+    }
+
     private func scrollToTop() {
         let clip = scroll.contentView
         clip.scroll(to: NSPoint(x: 0, y: -clip.contentInsets.top))
@@ -542,8 +550,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         return units
     }
 
-    /// Ends composing and hands over anything the view still holds, before something else changes the text.
-    private func finishTyping() {
+    /// Ends composing and hands over anything the view still holds, before something else changes the project.
+    public func finishTyping() {
         if page.hasMarkedText() {
             page.unmarkText()
             page.inputContext?.discardMarkedText()

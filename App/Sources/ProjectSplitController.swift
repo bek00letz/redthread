@@ -7,7 +7,7 @@ import ProjectSession
 /// `ProjectMessages`.
 final class ProjectSplitController: NSSplitViewController {
     let session: ProjectSession
-    private var contents: Contents
+    private(set) var contents: Contents
     let sidebar: SidebarController
     private let host = PageHost()
     var editor: SectionEditor?
@@ -50,6 +50,10 @@ final class ProjectSplitController: NSSplitViewController {
 
         sidebar.onOpen = { [weak self] item, isClick in self?.open(item, isClick: isClick) }
         sidebar.onFold = { [weak self] folding in self?.session.memory.folding = folding }
+        sidebar.onName = { [weak self] item, title in self?.rename(item, to: title) }
+        sidebar.onDelete = { [weak self] item in self?.delete(item) }
+        sidebar.moves = { [weak self] id in self?.moves(id) }
+        sidebar.onMove = { [weak self] moves, slot in self?.move(moves, to: slot) }
         sidebar.onLeave = { [weak self] in self?.editor?.focus() }
         bar.onAct = { [weak self] message in self?.onMessage(message) }
         bar.onPutAway = { [weak self] message in self?.onPutAway(message) }

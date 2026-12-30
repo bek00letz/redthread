@@ -20,6 +20,15 @@
 - **Scenes show only for the section being worked on.** What the author opens or closes by hand wins and is remembered (`Folding`). While the pointer or the keyboard is in the list nothing in it closes, so no row moves away from under the pointer.
 - **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered.
 
+- **Double-click, or Rename in a menu, names a row in place.** Return keeps the name, Escape doesn't. While someone types there, the list doesn't change under them.
+
+## Adding, naming, moving
+
+- **The form decides what is offered.** `ProjectForm.offers` says what can be added and where it belongs, `elements` how text can look and what Return leads to. `WritingMenu` only shows them. A new form is a new row in the table.
+- **`Moves` is the one answer to what may go where,** for dragging, for the keyboard and for the line drawn while dragging. It counts places without the thing being moved.
+- **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and the line at the top of the page stays.
+- **Deleting asks nothing.** Undo says what comes back. Deleting a part leaves its chapters.
+
 ## Where things are kept
 
 Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the rows opened or closed by hand (`Places`), and which files were open (`Open.json`).

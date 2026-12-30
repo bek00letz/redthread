@@ -185,6 +185,130 @@ final class WindowTests: XCTestCase {
         app.terminate()
         launch("dark contrast", ["RehearsalSample": "novel", "RehearsalLook": "dark"])
         keep("contrast-dark")
+        app.terminate()
+        launch("styles contrast", ["RehearsalSample": "styles", "RehearsalLook": "light", "RehearsalSize": "1000x1000"])
+        keep("contrast-styles")
+    }
+
+    // MARK: Sections and styles
+
+    private func row(_ title: String) -> XCUIElement { sidebar.staticTexts[title].firstMatch }
+
+    /// The whole screen, because an open menu is a window of its own.
+    private func keepScreen(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func choose(_ menu: String, _ item: String) {
+        app.menuBars.menuBarItems[menu].click()
+        app.menuBars.menuItems[item].firstMatch.click()
+    }
+
+    func testSectionMenuPutsThingsWhereTheyBelong() {
+        launch("sections", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        let plus = app.windows.firstMatch.toolbars.menuButtons.firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), app.windows.firstMatch.toolbars.firstMatch.debugDescription)
+        plus.click()
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("add-button-open")
+        app.typeKey(.escape, modifierFlags: [])
+        app.menuBars.menuBarItems["Section"].click()
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("section-menu-open")
+        app.menuBars.menuItems["Add title page"].click()
+        app.typeText("The Salt Ferry")
+        XCTAssertEqual(text, "The Salt Ferry\n")
+        XCTAssertLessThan(row("Title page").frame.minY, row("Dedication").frame.minY)
+        // There is one dedication, so the item leads there.
+        choose("Section", "Go to dedication")
+        wait("The dedication is on the page") { self.text == "For whoever kept the lamp lit.\n" }
+        app.typeText("Yes: ")
+        XCTAssertTrue(text.hasPrefix("Yes: "))
+        // A part begins at the current chapter, and its name is what is typed.
+        row("A letter under the chair").click()
+        Thread.sleep(forTimeInterval: 0.4)
+        choose("Section", "New part")
+        app.typeText("Slack water\r")
+        XCTAssertTrue(row("Slack water").waitForExistence(timeout: 5))
+        XCTAssertLessThan(row("Slack water").frame.minY, row("A letter under the chair").frame.minY)
+        XCTAssertGreaterThan(row("Slack water").frame.minY, row("The crossing").frame.minY)
+    }
+
+    func testAsterisksMakeASceneAndStylesFollowTheirRules() {
+        launch("asterisks")
+        app.typeText("First.\r***\rSecond.")
+        XCTAssertEqual(text, "First.\nSecond.\n")
+        wait("Two scenes are listed") { self.row("First.").exists && self.row("Second.").exists }
+        app.typeKey("1", modifierFlags: [.command, .option])
+        app.menuBars.menuBarItems["Format"].click()
+        XCTAssertTrue(app.menuBars.menuItems["Heading"].isEnabled)
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("format-menu-open")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeText("\rAfter.")
+        XCTAssertEqual(text, "First.\nSecond.\nAfter.\n")
+    }
+
+    func testNamingAndDeletingInTheSidebar() {
+        launch("naming", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        row("A letter under the chair").doubleClick()
+        let field = sidebar.textFields.firstMatch
+        wait("The row can be typed in") { field.exists }
+        app.typeText("The short")
+        keep("naming-a-row")
+        app.typeText(" leg\r")
+        XCTAssertTrue(row("The short leg").waitForExistence(timeout: 5))
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(row("A letter under the chair").waitForExistence(timeout: 5))
+        // Escape keeps the old name.
+        app.typeKey("r", modifierFlags: [.command, .option])
+        app.typeText("Never")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(row("A letter under the chair").waitForExistence(timeout: 5))
+        XCTAssertFalse(row("Never").exists)
+        // With the keyboard: into the list, and delete.
+        app.typeKey(.leftArrow, modifierFlags: [.command, .option])
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertTrue(row("A letter under the chair").waitForNonExistence(timeout: 5))
+        app.menuBars.menuBarItems["Edit"].click()
+        XCTAssertTrue(app.menuBars.menuItems["Undo delete “A letter under the chair”"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(row("A letter under the chair").waitForExistence(timeout: 5))
+        XCTAssertEqual(text, "It took him until dark to work the letter free.\n")
+    }
+
+    func testMovingInTheSidebar() {
+        launch("moving", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        func isAbove(_ first: String, _ second: String) -> Bool { row(first).frame.minY < row(second).frame.minY }
+        row("A letter under the chair").click()
+        app.typeKey(.upArrow, modifierFlags: [.command, .control])
+        wait("One step up") { isAbove("A letter under the chair", "The crossing") }
+        app.typeKey("z", modifierFlags: .command)
+        wait("Undone") { isAbove("The crossing", "A letter under the chair") }
+
+        // Dragged below the last chapter of the other part. The picture is taken while it is held there.
+        let target = row("Three bells for the door").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.95))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { MainActor.assumeIsolated { self.keepScreen("dragging-a-chapter") } }
+        row("A letter under the chair").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            .press(forDuration: 0.6, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 3)
+        wait("It is in the other part") { isAbove("Three bells for the door", "A letter under the chair") }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo") { isAbove("A letter under the chair", "Three bells for the door") }
+    }
+
+    func testPicturesOfTextStyles() {
+        for look in ["light", "dark"] {
+            launch("styles \(look)", ["RehearsalSample": "styles", "RehearsalLook": look, "RehearsalSize": "1000x1000"])
+            keep("styles-\(look)")
+            app.terminate()
+        }
+        launch("styles narrow", ["RehearsalSample": "styles", "RehearsalLook": "light", "RehearsalSize": "420x900", "TextSize": "22"])
+        keep("styles-narrow-large")
     }
 
     private var sidebar: XCUIElement { app.outlines.firstMatch }

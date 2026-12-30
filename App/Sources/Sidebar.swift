@@ -27,13 +27,35 @@ final class SidebarController: NSViewController {
     /// Return, Tab or Escape: back to the text.
     var onLeave: () -> Void = {}
 
-    private var rows: [Row] = []
+    /// The author gave a row another title.
+    var onName: (ContentsItem, String) -> Void = { _, _ in }
+    var onDelete: (ContentsItem) -> Void = { _ in }
+    /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
+    var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
+    var onMove: (Moves, Slot) -> Void = { _, _ in }
+
+    struct Naming {
+        let row: Row
+        let cell: SidebarCell
+        /// The keyboard was in the list, and goes back there.
+        let startedInList: Bool
+    }
+
+    var naming: Naming?
+    /// What the list has to show once naming ends.
+    var waitingContents: Contents?
+    /// The row being dragged.
+    var dragging: Moves?
+    /// Where the author was last said to be.
+    private(set) var marked: (section: SectionID, scene: SceneID?)?
+
+    private(set) var rows: [Row] = []
     private var folding: Folding
     /// Where the author is. Its scenes are the ones listed.
     private var working: SectionID?
     /// What each row was last told to be. A row that says otherwise was opened or closed by the author.
     private var told: [ContentsItem.ID: Bool] = [:]
-    private let outline = SidebarOutline()
+    let outline = SidebarOutline()
     private let scroll = NSScrollView()
     private var isQuiet = false
 
@@ -66,6 +88,7 @@ final class SidebarController: NSViewController {
         // After the keyboard has moved on, not while it is moving.
         outline.onRest = { [weak self] in DispatchQueue.main.async { self?.tidy() } }
         outline.setAccessibilityLabel("Contents")
+        prepareForEditing()
 
         scroll.documentView = outline
         scroll.hasVerticalScroller = true
@@ -99,6 +122,8 @@ final class SidebarController: NSViewController {
     /// - Parameter section: where the author is, when the list is shown for the first time.
     func show(_ contents: Contents, workingIn section: SectionID? = nil) {
         loadViewIfNeeded()
+        // The field being typed in stays where it is.
+        if naming != nil { return waitingContents = contents }
         isQuiet = true
         defer { isQuiet = false }
         if rows.isEmpty {
@@ -108,9 +133,12 @@ final class SidebarController: NSViewController {
             arrange(rows, isAnimated: false, mayClose: true)
             return
         }
-        outline.beginUpdates()
-        change(nil, to: contents.zones, animates ? [.effectFade, .slideDown] : [])
-        outline.endUpdates()
+        NSAnimationContext.runAnimationGroup { context in
+            Motion.settle(context, 0.28)
+            outline.beginUpdates()
+            change(nil, to: contents.zones, animates ? [.effectFade, .slideDown] : [])
+            outline.endUpdates()
+        }
     }
 
     /// Turns one list of rows into another, touching only what differs, so nothing jumps and folding stays.
@@ -143,7 +171,7 @@ final class SidebarController: NSViewController {
     // MARK: Opening and closing rows
 
     /// Someone is pointing at the list, or going through it with the keyboard.
-    private var isInUse: Bool { pointedRow != nil || view.window?.firstResponder === outline }
+    private var isInUse: Bool { naming != nil || dragging != nil || pointedRow != nil || view.window?.firstResponder === outline }
 
     /// The row under the pointer, or -1 below the last one. Nil if the pointer is elsewhere.
     private var pointedRow: Int? {
@@ -189,7 +217,7 @@ final class SidebarController: NSViewController {
     }
 
     /// Closes what is no longer worked on, once nobody is pointing at the list.
-    private func tidy() {
+    func tidy() {
         guard !isInUse, !rows.isEmpty else { return }
         isQuiet = true
         arrange(rows, isAnimated: animates, mayClose: true)
@@ -200,7 +228,7 @@ final class SidebarController: NSViewController {
         view.window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
-    private func find(_ rows: [Row], _ id: ContentsItem.ID) -> Row? {
+    func find(_ rows: [Row], _ id: ContentsItem.ID) -> Row? {
         for row in rows {
             if row.item.id == id { return row }
             if let found = find(row.children, id) { return found }
@@ -209,12 +237,17 @@ final class SidebarController: NSViewController {
     }
 
     /// Marks where the author is. A chapter stays marked as a whole until a scene in it was chosen.
-    func mark(_ section: SectionID, scene: SceneID?) {
+    /// - Parameter isChoice: the scene itself is meant, not only the chapter it is in.
+    func mark(_ section: SectionID, scene: SceneID?, isChoice: Bool = false) {
+        marked = (section, scene)
+        if naming != nil { return }
         follow(section)
         var target = find(rows, .section(section))
-        if let selected = outline.item(atRow: outline.selectedRow) as? Row,
-           case .scene(_, in: section) = selected.item.id, let scene,
-           let row = find(rows, .scene(scene, in: section)) { target = row }
+        var isScene = isChoice
+        if let selected = outline.item(atRow: outline.selectedRow) as? Row, case .scene(_, in: section) = selected.item.id {
+            isScene = true
+        }
+        if isScene, let scene, let row = find(rows, .scene(scene, in: section)) { target = row }
         // Inside something folded, the row that can be seen stands for it.
         while let row = target, outline.row(forItem: row) < 0 { target = row.parent }
         let index = target.map { outline.row(forItem: $0) } ?? -1
@@ -282,6 +315,8 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
     private func changed(_ notification: Notification, isOpen: Bool) {
         guard let row = notification.userInfo?["NSObject"] as? Row, told[row.item.id] != isOpen else { return }
         told[row.item.id] = isOpen
+        // A chapter that opens because something is held over it was not opened by the author.
+        if dragging != nil { return }
         folding.choose(row.item.id, isOpen: isOpen)
         onFold(folding)
         // What is inside could not be arranged while it was closed.
@@ -289,8 +324,9 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
     }
 }
 
-private final class SidebarOutline: NSOutlineView {
+final class SidebarOutline: NSOutlineView {
     var onLeave: () -> Void = {}
+    var onDelete: () -> Void = {}
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
 
@@ -303,16 +339,19 @@ private final class SidebarOutline: NSOutlineView {
     override func keyDown(with event: NSEvent) {
         switch event.charactersIgnoringModifiers {
         case "\r", "\t", "\u{1B}", "\u{3}": onLeave()
+        case "\u{7F}", "\u{F728}": onDelete()
         default: super.keyDown(with: event)
         }
     }
 }
 
 /// One line: the title, and a quiet hollow mark for a scene that is planned but not written.
-private final class SidebarCell: NSTableCellView {
+final class SidebarCell: NSTableCellView {
     private let label = NSTextField(labelWithString: "")
     private let mark = NSImageView()
     private var item: ContentsItem?
+    private var isNaming = false
+    private var fullWidth: NSLayoutConstraint?
 
     init(_ id: NSUserInterfaceItemIdentifier, isHeading: Bool) {
         super.init(frame: .zero)
@@ -334,6 +373,7 @@ private final class SidebarCell: NSTableCellView {
         } else {
             textField = label
         }
+        fullWidth = row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4)
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: leadingAnchor),
             row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
@@ -356,11 +396,56 @@ private final class SidebarCell: NSTableCellView {
         dress()
     }
 
+    // MARK: Naming
+
+    /// - Parameter delegate: hears when the author is done.
+    func beginNaming(_ delegate: any NSTextFieldDelegate) {
+        guard let item else { return }
+        isNaming = true
+        label.stringValue = item.hasOwnTitle ? item.title : ""
+        label.placeholderString = item.title
+        label.setAccessibilityLabel("Title of \(item.name)")
+        label.isEditable = true
+        label.isSelectable = true
+        label.drawsBackground = true
+        label.backgroundColor = .textBackgroundColor
+        label.cell?.isScrollable = true
+        label.delegate = delegate
+        mark.isHidden = true
+        fullWidth?.isActive = true
+        dress()
+        layoutSubtreeIfNeeded()
+        window?.makeFirstResponder(label)
+        label.currentEditor()?.selectAll(nil)
+    }
+
+    /// Makes it a line of the list again.
+    /// - Returns: what was typed.
+    func endNaming() -> String {
+        let title = label.stringValue.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        isNaming = false
+        label.delegate = nil
+        label.abortEditing()
+        label.isEditable = false
+        label.isSelectable = false
+        label.drawsBackground = false
+        label.placeholderString = nil
+        label.cell?.isScrollable = false
+        label.lineBreakMode = .byTruncatingTail
+        fullWidth?.isActive = false
+        if let item { show(item) }
+        return title
+    }
+
     /// The row is chosen and the keyboard is in the list.
     var isOnAccent = false { didSet { if isOnAccent != oldValue { dress() } } }
 
     private func dress() {
         guard let item else { return }
+        if isNaming {
+            label.textColor = .textColor
+            return
+        }
         if case .zone = item.id {
             label.textColor = quiet
             return
@@ -408,6 +493,14 @@ private final class SidebarRowView: NSTableRowView {
     override func didAddSubview(_ view: NSView) {
         super.didAddSubview(view)
         update()
+    }
+
+    /// Around a chapter that takes what is dropped on it, in the shape of the selection.
+    override func drawDraggingDestinationFeedback(in rect: NSRect) {
+        let ring = NSBezierPath(roundedRect: selection.frame.insetBy(dx: 1, dy: 1), xRadius: 7, yRadius: 7)
+        ring.lineWidth = 2
+        PageColor.line.setStroke()
+        ring.stroke()
     }
 
     private func update() {

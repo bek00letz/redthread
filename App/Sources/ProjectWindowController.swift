@@ -7,6 +7,8 @@ import ProjectSession
 final class ProjectWindowController: NSWindowController {
     let session: ProjectSession
     private let split: ProjectSplitController
+    /// What the + button opens.
+    private let adding = WritingMenu(.adding, title: "Add")
     private var saveProblem: MessageError?
     private var putAway: [Message] = []
     private let note: Message.Note?
@@ -147,9 +149,9 @@ extension ProjectWindowController: NSToolbarDelegate {
         guard identifier == Self.add else { return nil }
         let item = NSMenuToolbarItem(itemIdentifier: identifier)
         item.label = "Add"
-        item.toolTip = "Add a chapter or scene"
-        item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add a chapter or scene")
-        item.menu = MainMenu.adding()
+        item.toolTip = "Add a section"
+        item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add a section")
+        item.menu = adding.menu
         item.showsIndicator = false
         return item
     }
