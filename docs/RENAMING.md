@@ -22,7 +22,7 @@ Status: plans and applies a new name, without an interface. The code is in `Pack
 - **The memory alone never makes anything sure.** What it finds likely is put to the author. Until the author has answered `.onlyOne`, `.same` or `.mention` for a name, all its places in the text are under "look at these".
 - **Titles, notes and descriptions** are not read by the memory. They are sure only if the author said that everyone with this name is one person.
 - **Pointing at the words settles who is meant,** also after "the" or in italics. It doesn't settle how a name across two lines or with half a word in bold is written.
-- **"Look at these" holds:** a name after "the" or "a", before a common noun, beside another word with a capital, in italics or quotation marks by itself, after "aboard" or "called", with a hyphen, joined to another word, across two lines, or spaced otherwise. Also "the Vances", "M. Vance", "Mrs. Vance", and any name someone else has too.
+- **"Look at these" holds:** a name after "the" or "a", before a common noun, beside another word with a capital, in italics or quotation marks by itself, after "aboard", "in" or "called", beside words that say what it is ("the ferry, Marta") or tell people apart ("old Marta"), with a hyphen, joined to another word, across two lines, or spaced otherwise. Also "the Vances", "M. Vance", "Mrs. Vance", and any name someone else has too.
 - **"Left alone" holds:** "Rosemary", "she rose", "5 May", "Bo Vance", "Vance Street", someone else's mention, a name the author keeps, front and back matter, and other worlds.
 
 **App:** tick "sure" from the start and nothing else. Show each entry in its sentence with the old and the new words, and say why it is there in plain words. Let the author write other words for one entry (`entry.new`). An entry with `new == nil` needs words before it can be ticked. "Left alone" can stay closed, with its number.
@@ -46,10 +46,26 @@ A language is a value of `RenameLanguage`, not more code. English is the only on
 
 ## Scores
 
-SCORES
+The first story was used to make the rules. The second was written before the code and scored once the code was committed. The agent that wrote the code also wrote both stories and their marks, so this is a check, not proof. In both, the author has settled the first name; in the first story also the full name.
+
+| Story | What | Sure | Look at these | Left alone | Not listed |
+|---|---|--:|--:|--:|--:|
+| First | Should change (23) | 19 | 4 | 0 | 0 |
+| | Only the author knows (6) | 0 | 6 | 0 | 0 |
+| | Must not change (9) | 0 | 3 | 3 | 3 |
+| Second, first score | Should change (21) | 9 | 11 | 1 | 0 |
+| | Only the author knows (3) | 0 | 3 | 0 | 0 |
+| | Must not change (12) | 0 | 5 | 6 | 1 |
+| Second, now | Should change (21) | 9 | 12 | 0 | 0 |
+
+**No wrong change is sure** in either, and a test keeps it so. "Not listed" is right where the name isn't there, as in "Martha". Of the things a new name breaks, all 7 and all 4 that were marked are listed, with one more in each.
+
+The second story is no longer unseen. Its first score showed "Miss Hale" left alone, because the memory took it for someone else. A name that differs only by a title is now put to the author. After that, about 65 single sentences were tried, and signs such as "another Marta", "Marta the elder" and "the ferry, Marta" were added.
 
 ## What it cannot do yet
 
 - A nickname the project doesn't know, and a misspelled name ("Matra"), are not found.
 - The signs that a name is something else are lists of English words and the Mac's own word tagger. What they miss is sure only where the author also said that everyone with this name is one person.
+- So once the author has said that everyone called Marta is one person, "Marta is a village" and "Marta, Texas" are listed as sure. Nothing beside the name shows the rules that it is a place.
+- More than half of the places that should change in the second story were put to the author, most because the memory was not certain of them. In a long book that is a long list.
 - Rhymes are only noticed at the end of a line of verse or beside the word "rhyme". Plays on a name are only noticed when the same word stands close by.

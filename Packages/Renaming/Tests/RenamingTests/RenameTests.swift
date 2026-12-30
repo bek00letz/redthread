@@ -52,9 +52,17 @@ struct RenameTests {
         "They sold the Marta in May.", "It was a Marta sort of day.", "They sailed aboard Marta at dawn.", "She ate Marta soup.",
         "They walked to Marta Point.", "It was very Marta-like of him.", "The Vances came.", "She read *Marta* again.",
         "He hummed “Marta” all day.", "It was signed M. Vance.", "He asked for Mrs. Vance.", "He wrote to @Marta there.",
+        "The ferry, Marta, was late.", "Marta, a ship of ten tons, sank.", "Marta (the horse) ran.", "His sister, another Marta, wept.", "Marta the elder spoke.",
+        "Marta 2 was better.", "Marta Vance, Jr., came.", "Marta & Sons closed.", "He read Marta: A Life.", "They lived in Marta.", "Then old Marta died.",
     ])
     func neverSure(_ text: String) async throws {
         #expect(try await !reasons(text, only: "Marta Vance; Marta; Vance").isEmpty)
+    }
+
+    @Test("A surname with a title is never passed over, though the memory takes it for someone else")
+    func titleAndSurname() async throws {
+        let story = try Story("“Miss Vance,” he said. Marta sat.", rename: names, people: "Marta Vance; Marta; Miss Vance", only: settled)
+        #expect(await story.plan().look.contains { $0.new?.hasSuffix("Holm") ?? false })
     }
 
     @Test("Other words are left alone, with the reason")

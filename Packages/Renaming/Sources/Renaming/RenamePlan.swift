@@ -29,11 +29,13 @@ public struct RenamePlan: Sendable {
         case afterTitle
         /// "The Marta" and "a Marta"
         case afterArticle
-        /// "Aboard Marta", "a boat called Marta"
+        /// "Aboard Marta", "a boat called Marta", "Marta, a ship of ten tons"
         case mayBeAThing
+        /// "Another Marta", "old Marta", "Marta the elder"
+        case mayBeAnother
         /// "Marta soup"
         case beforeANoun
-        /// Beside another word with a capital: "Marta Point"
+        /// Beside another word with a capital: "Marta Point", "Marta & Sons"
         case besideAName
         /// "Marta-like"
         case hyphenated

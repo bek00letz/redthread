@@ -14,6 +14,8 @@ public struct RenameLanguage: Sendable {
     public var vowels = "", soundsLikeAVowel: [String] = [], soundsLikeAConsonant: [String] = []
     /// Words that make the name after them a thing: "aboard", "called".
     public var things: Set<String> = []
+    /// Words before or after a name that tell its bearer from another one: "another Marta", "Marta the elder".
+    public var tellsApart: Set<String> = []
     /// Words that can begin a sentence right before a name. After any other, the two may be one name: "Port Marta".
     public var openers: Set<String> = []
     public var numbers: Set<String> = [], letters: Set<String> = [], spelling: Set<String> = [], rhymes: Set<String> = []
@@ -32,7 +34,10 @@ public struct RenameLanguage: Sendable {
         result.soundsLikeAConsonant = ["eu", "uni", "uri", "one", "ual"]
         result.things = list("aboard ship boat ferry schooner yacht tug barge steamer trawler brig frigate cutter launch engine locomotive "
             + "inn pub tavern hotel cafe café street road lane lake river mount island port cape hurricane storm song tune play "
-            + "novel poem opera film painting statue horse mare dog cat cow called named christened")
+            + "novel poem opera film painting statue horse mare dog cat cow called named christened "
+            + "in reached sailed built boarded launched village town city film book")
+        result.tellsApart = list("another other different second first old older elder young younger big little my your his her our their "
+            + "senior junior sr jr ii iii iv")
         result.openers = list("a after all also although always and as at because before behind beside besides between both but by could dear did do "
             + "does even every finally for from had has have hello here hey hi how however if in inside instead is it later like maybe meanwhile "
             + "near neither never next no nor not nothing now of often oh on once only or other our outside over perhaps poor quite she he since so "

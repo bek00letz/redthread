@@ -283,7 +283,12 @@ struct Search {
                     if other.judgement.certainty == .certain { return result(.leftAlone, [.someoneElse(other.item)]) }
                     doubts.append(.sharedWith([other.item]))
                 } else if other.range.lowerBound <= named.lowerBound, other.range.upperBound >= named.upperBound {
-                    return result(.leftAlone, [.partOfAnotherName(other.item)])
+                    // "Miss Hale" may be another Hale, or this one with a title.
+                    let rest = words.filter { other.range.overlaps($0.range) && !named.overlaps($0.range) }
+                    guard rest.allSatisfy({ LanguageRules.titles.contains($0.key.lowercased()) }) else {
+                        return result(.leftAlone, [.partOfAnotherName(other.item)])
+                    }
+                    doubts.append(.sharedWith([other.item]))
                 }
             }
         }
@@ -293,8 +298,7 @@ struct Search {
         }
 
         doubts += self.doubts(hit, named, text, words, language)
-        let others = sharing(hit.pattern.form).filter { !doubts.contains(.sharedWith([$0])) }
-        if !others.isEmpty { doubts.append(.sharedWith(others)) }
+        for other in sharing(hit.pattern.form) where !doubts.contains(.sharedWith([other])) { doubts.append(.sharedWith([other])) }
         switch text.place {
         case .block:
             if isPointedOut, doubts.allSatisfy(isAboutWhom) { return result(.sure, [.author]) }
@@ -316,7 +320,7 @@ struct Search {
     /// Doubts about who is meant, which end when the author points at the words.
     private func isAboutWhom(_ reason: RenamePlan.Reason) -> Bool {
         switch reason {
-        case .sharedWith, .afterArticle, .afterTitle, .afterInitial, .mayBeAThing, .beforeANoun, .besideAName, .inItalics, .inQuotes, .memory: true
+        case .sharedWith, .mayBeAnother, .afterArticle, .afterTitle, .afterInitial, .mayBeAThing, .beforeANoun, .besideAName, .inItalics, .inQuotes, .memory: true
         default: false
         }
     }
@@ -374,8 +378,10 @@ struct Search {
             let key = before.key.lowercased(), startsSentence = isFirst(hit.words.lowerBound - 1, words)
             if LanguageRules.articles.contains(key) {
                 result.append(.afterArticle)
-            } else if language?.things.contains(key) ?? false {
+            } else if language?.things.contains(key) ?? false, key != "in" || last.end == last.range.upperBound {
                 result.append(.mayBeAThing)
+            } else if language?.tellsApart.contains(key) ?? false {
+                result.append(.mayBeAnother)
             } else if LanguageRules.titles.contains(key) {
                 if hit.pattern.form.role == .last { result.append(.afterTitle) }
             } else if before.isCapitalised, before.key != "I", !startsSentence || !(language?.openers.contains(key) ?? false) {
@@ -389,7 +395,27 @@ struct Search {
                 result.append(.beforeANoun)
             }
         }
+        if let language { result += explained(hit.words, words, language) }
         if case .block(let id) = text.place, let block = blocks[id] { result += marks(block, range, plain) }
+        return result
+    }
+
+    /// What the text itself says the name is: "the ferry, Marta," and "Marta (the horse)", "Marta the elder", "Marta & Sons".
+    private func explained(_ hit: Range<Int>, _ words: [Word], _ language: RenameLanguage) -> [RenamePlan.Reason] {
+        func isAside(_ gap: String) -> Bool { gap.contains(",") || gap.contains("(") }
+        func key(_ index: Int) -> String { words[index].key.lowercased() }
+        var result: [RenamePlan.Reason] = []
+        if isAside(words[hit.lowerBound].gap), hit.lowerBound > 0, language.things.contains(key(hit.lowerBound - 1)) { result.append(.mayBeAThing) }
+        guard hit.upperBound < words.count else { return result }
+        let next = words[hit.upperBound], near = hit.upperBound..<min(words.count, hit.upperBound + 4)
+        if isAside(next.gap), near.contains(where: { index in
+            language.things.contains(key(index)) && key(index) != "in"
+                && words[near.lowerBound..<index + 1].dropFirst().allSatisfy { $0.gap == " " }
+        }) { result.append(.mayBeAThing) }
+        let afterThe = LanguageRules.articles.contains(key(hit.upperBound)) && next.gap == " " ? hit.upperBound + 1 : hit.upperBound
+        if afterThe < words.count, language.tellsApart.contains(key(afterThe)), afterThe > hit.upperBound || next.isCapitalised { result.append(.mayBeAnother) }
+        if next.gap == " ", next.key.allSatisfy(\.isNumber) { result.append(.mayBeAnother) }
+        if next.gap.contains("&") || next.gap.contains(":") && next.isCapitalised { result.append(.besideAName) }
         return result
     }
 
