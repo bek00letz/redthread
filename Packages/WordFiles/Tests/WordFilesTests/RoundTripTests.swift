@@ -1,6 +1,8 @@
 import Foundation
+import ImageIO
 import ProjectModel
 import Testing
+import UniformTypeIdentifiers
 @testable import WordFiles
 
 /// Random projects, exported and imported again.
