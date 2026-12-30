@@ -1,0 +1,260 @@
+import Foundation
+import ProjectModel
+
+/// What was suggested for some paragraphs.
+struct Claim: Sendable {
+    var blocks: Range<Int>
+    var suggestion: Suggestion
+}
+
+/// One place in the text that matches a name: a paragraph and the words in it.
+struct Hit: Hashable, Sendable {
+    var block: Int
+    var first: Int
+    var last: Int
+    var isShouted: Bool
+}
+
+/// One way of writing a name, and everywhere it is written.
+struct Form: Sendable {
+    var words: [String]
+    var form: Suggestion.Form
+    var votes: [EntityKind: Int] = [:]
+    var hits: [Hit] = []
+    /// Found as part of a fuller name instead of suggested.
+    var isDerived = false
+
+    var key: String { words.joined(separator: " ") }
+
+    // A person's name without its titles and endings: "Dr. Ann Lee" is dr + Ann Lee.
+    // Empty when nothing is left, as in "Mother" or "the captain".
+    var titles: [String] { Array(words.map { $0.lowercased() }.prefix { LanguageRules.titles.contains($0) }) }
+    var core: [String] {
+        guard form == .name else { return [] }
+        let rest = words.dropFirst(titles.count)
+        return Array(rest.count > 1 && LanguageRules.suffixes.contains(rest.last!.lowercased()) ? rest.dropLast() : rest)
+    }
+
+    /// Turns what a model or the author wrote into words to look for. Nil when it cannot be a name.
+    init?(written: String, form suggested: Suggestion.Form = .name) {
+        var words = Words.read(written).map(\.key)
+        guard (1...6).contains(words.count), written.count <= 80 else { return nil }
+        func isLower(_ word: String) -> Bool { word.unicodeScalars.first?.properties.isLowercase ?? false }
+        let first = words[0].lowercased()
+        let restIsLower = words.dropFirst().allSatisfy(isLower)
+        if words.count > 1, LanguageRules.possessives.contains(first) || suggested == .implied {
+            guard restIsLower else { return nil }
+            form = .implied
+            words[0] = LanguageRules.possessives.contains(first) ? first : words[0]
+        } else if words.count > 1, first == "the" {
+            if restIsLower {
+                form = .title
+                words[0] = first
+            } else if !isLower(words[1]) {
+                form = .name
+                words.removeFirst()
+            } else {
+                return nil
+            }
+        } else {
+            guard !words.allSatisfy(isLower) else { return nil }
+            form = .name
+        }
+        guard words.count > 1 || words[0].count > 1, !words.allSatisfy({ $0.allSatisfy(\.isNumber) }) else { return nil }
+        self.words = words
+    }
+
+    init(derived words: [String]) {
+        self.words = words
+        form = .name
+        isDerived = true
+    }
+
+    /// Whether this form is written at a word, and how far it reaches.
+    func match(in block: ReadBlock, at start: Int) -> (last: Int, isShouted: Bool)? {
+        guard start + words.count <= block.words.count else { return nil }
+        var isShouted = false
+        for (offset, expected) in words.enumerated() {
+            let word = block.words[start + offset]
+            if offset > 0, !word.continues(block.words[start + offset - 1]) { return nil }
+            if word.key == expected { continue }
+            if offset == 0, form != .name, word.key.loweringFirst == expected { continue }
+            guard word.isShouted, word.key == expected.uppercased() else { return nil }
+            isShouted = true
+        }
+        return (start + words.count - 1, isShouted)
+    }
+}
+
+/// Every form of name in one world, and where each is written.
+struct Forms: Sendable {
+    let blocks: [ReadBlock]
+    /// The paragraphs of this world.
+    let indices: [Int]
+    private(set) var all: [Form] = []
+    private(set) var setAside: [String] = []
+    /// Words that this world also writes in lower case.
+    private let ordinaryWords: Set<String>
+    private var position: [String: Int] = [:]
+
+    init(blocks: [ReadBlock], world: WorldID) {
+        self.blocks = blocks
+        indices = blocks.indices.filter { blocks[$0].world == world }
+        ordinaryWords = Set(indices.flatMap { blocks[$0].words.lazy.filter(\.isLowercase).map(\.key) })
+    }
+
+    subscript(key: String) -> Int? { position[key] }
+
+    /// The form for something the author or a model wrote, if it is known.
+    func index(written: String) -> Int? { Form(written: written).flatMap { position[$0.key] } }
+
+    @discardableResult
+    mutating func add(_ form: Form, vote kind: EntityKind?, count: Int = 1) -> Int {
+        let index: Int
+        if let known = position[form.key] {
+            index = known
+            if !form.isDerived { all[known].isDerived = false }
+        } else {
+            index = all.count
+            position[form.key] = index
+            all.append(form)
+        }
+        if let kind { all[index].votes[kind, default: 0] += count }
+        return index
+    }
+
+    /// Takes in what a model said about some paragraphs. Only what is written there counts.
+    mutating func take(_ claim: Claim) {
+        for name in claim.suggestion.names {
+            guard let form = Form(written: name.written, form: name.form), isWritten(form, in: claim.blocks) else {
+                setAside.append(name.written)
+                continue
+            }
+            if form.form == .implied { continue }
+            add(form, vote: name.kind)
+            // Models often give the full name and forget to list it. It counts only if this world has it.
+            if let fuller = name.sameAs.flatMap({ Form(written: $0) }), fuller.form == .name, position[fuller.key] == nil,
+               indices.contains(where: { isWritten(fuller, in: $0..<($0 + 1)) }) {
+                add(fuller, vote: name.kind)
+            }
+        }
+    }
+
+    func isWritten(_ form: Form, in range: Range<Int>) -> Bool { !hits(of: form, in: range).isEmpty }
+
+    func hits(of form: Form, in range: Range<Int>) -> [Hit] {
+        range.flatMap { index in
+            blocks[index].words.indices.compactMap { start in
+                form.match(in: blocks[index], at: start).map {
+                    Hit(block: index, first: start, last: $0.last, isShouted: $0.isShouted)
+                }
+            }
+        }
+    }
+
+    mutating func remove(where unwanted: (Form) -> Bool) {
+        all.removeAll(where: unwanted)
+        position = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($0.element.key, $0.offset) })
+    }
+
+    /// Adds what a full name implies: the first name and surname alone, and any title written before a known name.
+    mutating func deriveShorterNames(isPerson: (Form) -> Bool) {
+        var parts: Set<String> = []
+        for form in all where form.form == .name && isPerson(form) && !form.core.isEmpty {
+            parts.formUnion(form.core.count > 1 ? [form.core.first!, form.core.last!] : form.core)
+            guard form.core.count > 1 else { continue }
+            for part in [form.core.first!, form.core.last!] where part.count > 1 {
+                add(Form(derived: [part]), vote: position[part] == nil ? .person : nil)
+            }
+        }
+        let known = all.filter { $0.form == .name && $0.titles.isEmpty }.sorted { $0.words.count > $1.words.count }
+        for index in indices {
+            let block = blocks[index]
+            for at in block.words.indices.dropLast() {
+                let title = block.words[at], name = block.words[at + 1]
+                guard title.isCapitalised, LanguageRules.titles.contains(title.key.lowercased()), parts.contains(name.key),
+                      name.continues(title) else { continue }
+                // "Dr. Ann Lee" and not only "Dr. Ann".
+                let rest = known.first { $0.words[0] == name.key && $0.match(in: block, at: at + 1) != nil }?.words ?? [name.key]
+                let form = Form(derived: [title.key] + rest)
+                add(form, vote: position[form.key] == nil ? .person : nil)
+            }
+        }
+    }
+
+    /// Finds every form everywhere. Where several fit, the longest one counts, so "Ann" never claims "Ann Lee".
+    mutating func search() {
+        var byFirstWord: [String: [Int]] = [:]
+        for (index, form) in all.enumerated() { byFirstWord[form.words[0].lowercased(), default: []].append(index) }
+        for key in byFirstWord.keys {
+            byFirstWord[key]!.sort { left, right in
+                let one = all[left], two = all[right]
+                return one.words.count == two.words.count ? one.key > two.key : one.words.count > two.words.count
+            }
+        }
+        for index in all.indices { all[index].hits = [] }
+        for block in indices {
+            var at = 0
+            while at < blocks[block].words.count {
+                for form in byFirstWord[blocks[block].words[at].key.lowercased()] ?? [] {
+                    guard let found = all[form].match(in: blocks[block], at: at) else { continue }
+                    all[form].hits.append(Hit(block: block, first: at, last: found.last, isShouted: found.isShouted))
+                    at = found.last
+                    break
+                }
+                at += 1
+            }
+        }
+    }
+
+    // MARK: Doubts about one mention
+
+    func passage(_ hit: Hit) -> Passage {
+        let block = blocks[hit.block]
+        let range = block.words[hit.first].range.lowerBound..<block.words[hit.last].range.upperBound
+        return Passage(block: block.id, range: range, quote: ExactString(block.text.words(at: range)))
+    }
+
+    /// Whether every mention begins a sentence, where any word has a capital.
+    func onlyStartsSentences(_ form: Form) -> Bool {
+        form.words.count == 1 && !form.hits.isEmpty && form.hits.allSatisfy(startsSentence)
+    }
+
+    func isOrdinaryWord(_ form: Form) -> Bool {
+        form.words.count == 1 && ordinaryWords.contains(form.words[0].lowercased())
+    }
+
+    private func startsSentence(_ hit: Hit) -> Bool {
+        let words = blocks[hit.block].words
+        return words[hit.first].startsSentence(after: hit.first > 0 ? words[hit.first - 1] : nil)
+    }
+
+    /// What speaks against these words being the name they look like.
+    func doubt(about hit: Hit, of form: Form, dates: Set<String>) -> (Certainty, Reason)? {
+        let words = blocks[hit.block].words
+        let before = hit.first > 0 ? words[hit.first - 1] : nil
+        let after = hit.last + 1 < words.count ? words[hit.last + 1] : nil
+        let starts = startsSentence(hit)
+        if form.form != .name || form.titles.count == form.words.count { return (.likely, .withTitle) }
+        if starts, isOrdinaryWord(form), form.titles.isEmpty { return (.question, .mayBeAnOrdinaryWord) }
+        if form.words.count == 1, dates.contains(form.words[0].lowercased()) {
+            let near = [before, after].compactMap { $0 }
+            if near.contains(where: \.isNumber) || before.map({ LanguageRules.beforeDates.contains($0.key.lowercased()) }) == true {
+                return (.question, .mayBeADate)
+            }
+            return (.likely, .mayBeADate)
+        }
+        func extends(_ word: Word) -> Bool {
+            word.isCapitalised && word.key.count > 1 && !dates.contains(word.key.lowercased())
+        }
+        if let after, after.continues(words[hit.last]), extends(after), !after.gap.contains(".") {
+            return (.question, .partOfALongerName)
+        }
+        if !starts, let before, words[hit.first].continues(before), extends(before), !words[hit.first].gap.contains("."),
+           !before.startsSentence(after: hit.first > 1 ? words[hit.first - 2] : nil) {
+            return (.question, .partOfALongerName)
+        }
+        if hit.isShouted { return (.likely, .inCapitals) }
+        return nil
+    }
+}

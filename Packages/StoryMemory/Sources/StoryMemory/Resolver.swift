@@ -1,0 +1,370 @@
+import Foundation
+import ProjectModel
+
+/// Turns suggestions, the text and the author's answers into the story record.
+///
+/// It looks at everything at once and remembers nothing, so the order in which passages were read, or
+/// whether they were read today or last week, cannot change the result.
+struct Resolver {
+    struct Result {
+        var record: StoryRecord
+        var identities: [String: UUID]
+        var setAside: [String]
+        var unplaced: [AuthorAnswer]
+    }
+
+    private let project: Project
+    private let blocks: [ReadBlock]
+    private let answers: [AuthorAnswer]
+    private let oldIdentities: [String: UUID]
+    private var record = StoryRecord()
+    private var identities: [String: UUID] = [:]
+    private var taken: Set<ItemID> = []
+    private var setAside: [String] = []
+
+    init(project: Project, blocks: [ReadBlock], answers: [AuthorAnswer], identities: [String: UUID]) {
+        self.project = project
+        self.blocks = blocks
+        self.answers = answers
+        oldIdentities = identities
+    }
+
+    // MARK: One world
+
+    mutating func resolve(_ world: WorldID, claims: [Claim], opinions: [NameOpinion]) {
+        let rules = AuthorRules(project: project, world: world, answers: answers)
+        var dateWords: [String: Set<String>] = [:]
+        for index in blocks.indices where blocks[index].world == world && dateWords[blocks[index].language.description] == nil {
+            dateWords[blocks[index].language.description] = LanguageRules.dateWords(blocks[index].language.description)
+        }
+        let blocks = self.blocks
+        let dates = { (hit: Hit) in dateWords[blocks[hit.block].language.description] ?? [] }
+
+        let forms = collect(world, claims, rules, allDates: dateWords.values.reduce(into: []) { $0.formUnion($1) })
+        let judged = forms.all.map { judgedKind(of: $0, in: forms, rules) }
+        let grouping = Grouping(
+            forms: forms, rules: rules, kinds: judged.map(\.0), suggestions: claims.map(\.suggestion),
+            opinions: opinions, dates: dates
+        )
+
+        // Identities first, because questions and containment name them.
+        let ids = identify(grouping.groups, forms, rules, world)
+        var questions: [MemoryQuestion] = []
+        var places: [Int: [(hit: Hit, id: ItemID)]] = [:]
+        for (group, id) in zip(grouping.groups, ids) {
+            guard let id, let main = group.links.first else { continue }
+            let entity = self.entity(id, group, kind: judged[main.form].1, grouping, world)
+            record.entities.append(entity)
+            if group.kind == .place {
+                for (_, hit) in group.hits { places[hit.block, default: []].append((hit, id)) }
+            }
+            let key = rules.kinds[forms.all[main.form].key]
+            if entity.kindJudgement.certainty == .question, key == nil {
+                questions.append(question(.kind(id), world, entity.kindJudgement.reasons, [entity]))
+            }
+            if group.links.contains(where: { grouping.marked.contains($0.form) }) {
+                questions.append(question(.shared(id), world, [.severalShareThisName], [entity]))
+            }
+        }
+        for item in rules.items where taken.insert(item.id).inserted {
+            // Known to the author, with no mention that is surely theirs.
+            record.entities.append(StoryEntity(
+                id: item.id, world: world, kind: item.kind, kindJudgement: Judgement(.certain, [.author]), isNamed: true,
+                names: item.names.map { FoundName($0, Judgement(.certain, [.author])) }, mentions: []
+            ))
+        }
+        for ask in grouping.asks {
+            guard let id = ids[ask.group] else { continue }
+            let options = ask.options.compactMap { ids[$0] }
+            guard let first = options.first else { continue }
+            let subject: MemoryQuestion.Subject = options.count == 1 ? .same(id, first) : .which(id, options)
+            questions.append(question(subject, world, ask.reasons, ([id] + options).compactMap(record.entity)))
+        }
+        questions += addImplied(world, claims, forms, grouping, ids)
+        let found = Containing(blocks: blocks, places: places, forms: forms, dates: dates)
+            .find(claims: claims, rules: rules) { key in
+                forms[key].flatMap { form in
+                    zip(grouping.groups, ids).first { group, _ in
+                        group.kind == .place && !group.isUndecided && group.links.contains { $0.form == form }
+                    }?.1
+                }
+            }
+        record.containments += found.containments
+        questions += found.open.map { question(.inside($0.inner, $0.outer), world, $0.judgement.reasons, [], $0.evidence) }
+        record.questions += questions
+    }
+
+    /// Every form of name, checked against the text.
+    private mutating func collect(
+        _ world: WorldID, _ claims: [Claim], _ rules: AuthorRules, allDates: Set<String>
+    ) -> Forms {
+        var forms = Forms(blocks: blocks, world: world)
+        for claim in claims { forms.take(claim) }
+        for name in rules.names { if let form = Form(written: name) { forms.add(form, vote: rules.kinds[form.key]) } }
+        forms.remove { rules.notNames.contains($0.key) }
+        forms.deriveShorterNames { Self.kind(of: $0, rules) == .person }
+        forms.remove { rules.notNames.contains($0.key) }
+        forms.search()
+
+        // A capital at the start of a sentence, a month or a weekday is not a name by itself.
+        let parts = Set(forms.all.filter { $0.words.count > 1 }.flatMap(\.words))
+        let junk = Set(forms.all.filter { form in
+            guard form.words.count == 1, form.form == .name, !rules.names.contains(form.key) else { return false }
+            if parts.contains(form.words[0]) { return false }
+            return allDates.contains(form.words[0].lowercased()) || (forms.isOrdinaryWord(form) && forms.onlyStartsSentences(form))
+        }.map(\.key))
+        if !junk.isEmpty {
+            setAside += junk.sorted()
+            forms.remove { junk.contains($0.key) }
+            forms.search()
+        }
+        setAside += forms.setAside
+        return forms
+    }
+
+    private static func kind(of form: Form, _ rules: AuthorRules) -> EntityKind {
+        rules.kinds[form.key] ?? (form.votes[.person, default: 0] >= form.votes[.place, default: 0] ? .person : .place)
+    }
+
+    private func judgedKind(of form: Form, in forms: Forms, _ rules: AuthorRules) -> (EntityKind, Judgement) {
+        let kind = Self.kind(of: form, rules)
+        if rules.kinds[form.key] != nil { return (kind, Judgement(.certain, [.author])) }
+        let people = form.votes[.person, default: 0], places = form.votes[.place, default: 0]
+        // One slip among many readings is not worth a question.
+        if min(people, places) * 3 > max(people, places) { return (kind, Judgement(.question, [.readAsPersonAndPlace])) }
+        if !rules.names.contains(form.key), forms.onlyStartsSentences(form) { return (kind, Judgement(.question, [.modelSuggests, .onlyStartsSentences])) }
+        return (kind, Judgement(.likely, [.modelSuggests]))
+    }
+
+    private func entity(
+        _ id: ItemID, _ group: Group, kind: Judgement, _ grouping: Grouping, _ world: WorldID
+    ) -> StoryEntity {
+        let forms = grouping.forms, rules = grouping.rules
+        // The chapter where someone first appears. Across chapters the same spelling is only probably the same person.
+        let home = group.hits.map { blocks[$0.hit.block].chapter }.min()
+        let mentions = group.hits.sorted { ($0.hit.block, $0.hit.first) < ($1.hit.block, $1.hit.first) }.map { form, hit in
+            let known = forms.all[form]
+            var judgement = group.links.first { $0.form == form }?.judgement ?? Judgement(.likely, [])
+            if judgement.reasons == [.mainName] { judgement.reasons = [.sameSpelling] }
+            if rules.onlyOne.contains(known.key) {
+                judgement = Judgement(.certain, [.author])
+            } else if blocks[hit.block].chapter != home {
+                judgement = judgement.lowered(to: .likely, because: .sameSpelling)
+            }
+            if group.isUndecided || rules.isShared(known.key) {
+                judgement = judgement.lowered(to: .question, because: .severalShareThisName)
+            } else if grouping.marked.contains(form) {
+                judgement = judgement.lowered(to: .likely, because: .severalShareThisName)
+            }
+            if let (limit, reason) = forms.doubt(about: hit, of: known, dates: grouping.dates(hit)) {
+                judgement = judgement.lowered(to: limit, because: reason)
+            }
+            if kind.certainty == .question, let reason = kind.reasons.last {
+                judgement = judgement.lowered(to: .question, because: reason)
+            }
+            return Mention(section: blocks[hit.block].section, passage: forms.passage(hit), judgement: judgement)
+        }
+        let names = group.links.map { link in
+            // As it is first written in the text, so "Dr. Lee" keeps its full stop.
+            let form = forms.all[link.form]
+            let written = form.form == .name ? form.hits.first { !$0.isShouted }.map { forms.passage($0).quote.string } : nil
+            return FoundName(written ?? form.key, link.judgement)
+        }
+        return StoryEntity(
+            id: id, world: world, kind: group.kind, kindJudgement: kind, isNamed: group.isNamed, names: names, mentions: mentions
+        )
+    }
+
+    /// People who are only implied. "Her father" in one chapter is not "her father" in the next, so each is
+    /// held apart, and whether it is someone known is a question.
+    private mutating func addImplied(
+        _ world: WorldID, _ claims: [Claim], _ forms: Forms, _ grouping: Grouping, _ ids: [ItemID?]
+    ) -> [MemoryQuestion] {
+        var found: [String: Int] = [:]
+        var questions: [MemoryQuestion] = []
+        for claim in claims {
+            for name in claim.suggestion.names {
+                guard let form = Form(written: name.written, form: name.form), form.form == .implied else { continue }
+                let hits = forms.hits(of: form, in: claim.blocks)
+                guard let first = hits.first else { continue }
+                let chapter = blocks[first.block].section
+                let key = "\(chapter)\n\(form.key)"
+                let judgement = Judgement(.question, [.impliedOnly])
+                let index: Int
+                if let known = found[key] {
+                    index = known
+                } else {
+                    let id = newIdentity([Self.name(key, world)], preferred: nil)
+                    index = record.entities.count
+                    found[key] = index
+                    record.entities.append(StoryEntity(
+                        id: id, world: world, kind: name.kind, kindJudgement: judgement, isNamed: false,
+                        names: [FoundName(form.key, judgement)], mentions: []
+                    ))
+                }
+                for hit in hits {
+                    let mention = Mention(section: chapter, passage: forms.passage(hit), judgement: judgement)
+                    if !record.entities[index].mentions.contains(mention) { record.entities[index].mentions.append(mention) }
+                }
+                guard let known = name.sameAs.flatMap({ forms.index(written: $0) }),
+                      let group = grouping.groups.firstIndex(where: { $0.links.contains { $0.form == known } }),
+                      let other = ids[group], let person = record.entity(other) else { continue }
+                let one = record.entities[index]
+                let asked = question(.same(one.id, other), world, [.impliedOnly, .modelSuggests], [one, person])
+                if !questions.contains(where: { $0.id == asked.id }) { questions.append(asked) }
+            }
+        }
+        return questions
+    }
+
+    // MARK: Identities
+
+    private static func name(_ key: String, _ world: WorldID) -> String { "\(world)\n\(key)" }
+
+    /// An identity comes from the project's item, then from the last reading, then from the words themselves.
+    private mutating func identify(_ groups: [Group], _ forms: Forms, _ rules: AuthorRules, _ world: WorldID) -> [ItemID?] {
+        func keys(_ group: Group) -> [String] { group.links.map { forms.all[$0.form].key } }
+        var ids = [ItemID?](repeating: nil, count: groups.count)
+        for (index, group) in groups.enumerated() where !group.isUndecided {
+            let owners = keys(group).flatMap { rules.owners[$0] ?? [] }
+            if let item = owners.map({ rules.items[$0].id }).first(where: { !taken.contains($0) }) {
+                ids[index] = item
+                taken.insert(item)
+            }
+        }
+        // Those whose main name was known come before those who only share a shorter one.
+        for onlyMain in [true, false] {
+            for (index, group) in groups.enumerated() where ids[index] == nil && !group.isUndecided && !group.links.isEmpty {
+                let names = onlyMain ? Array(keys(group).prefix(1)) : keys(group)
+                let old = names.compactMap { oldIdentities[Self.name($0, world)] }.map { ItemID($0) }.first { !taken.contains($0) }
+                if let old {
+                    ids[index] = old
+                    taken.insert(old)
+                }
+            }
+        }
+        var written: Set<String> = []
+        for (index, group) in groups.enumerated() where !group.links.isEmpty {
+            let main = Self.name(keys(group)[0], world)
+            let id = newIdentity([main], preferred: ids[index])
+            ids[index] = id
+            written.insert(main)
+        }
+        for (index, group) in groups.enumerated() {
+            guard let id = ids[index] else { continue }
+            for key in keys(group).dropFirst().map({ Self.name($0, world) }) where written.insert(key).inserted {
+                identities[key] = id.uuid
+            }
+        }
+        return ids
+    }
+
+    private mutating func newIdentity(_ keys: [String], preferred: ItemID?) -> ItemID {
+        var id = preferred ?? oldIdentities[keys[0]].map { ItemID($0) } ?? ReadingCache.identity(keys[0])
+        var salt = 0
+        while preferred == nil, taken.contains(id) {
+            salt += 1
+            id = ReadingCache.identity(keys[0], String(salt))
+        }
+        taken.insert(id)
+        identities[keys[0]] = id.uuid
+        return id
+    }
+
+    // MARK: Questions
+
+    private func question(
+        _ subject: MemoryQuestion.Subject, _ world: WorldID, _ reasons: [Reason], _ about: [StoryEntity], _ evidence: [Passage] = []
+    ) -> MemoryQuestion {
+        let id = switch subject {
+        case .same(let one, let two): "same \([one, two].map(\.description).sorted().joined(separator: " "))"
+        case .which(let one, let options): "which \(one) \(options.map(\.description).sorted().joined(separator: " "))"
+        case .kind(let one): "kind \(one)"
+        case .shared(let one): "shared \(one)"
+        case .inside(let inner, let outer): "inside \(inner) \(outer)"
+        }
+        return MemoryQuestion(
+            id: id, world: world, subject: subject, reasons: reasons,
+            evidence: evidence + about.compactMap { $0.mentions.first?.passage }
+        )
+    }
+
+    // MARK: The author's word on single mentions
+
+    /// Applies what the author said about single passages, and hands over the result.
+    mutating func finish() -> Result {
+        var unplaced: [AuthorAnswer] = []
+        let order = Dictionary(uniqueKeysWithValues: blocks.enumerated().map { ($0.element.id, $0.offset) })
+        for answer in answers {
+            guard case .mention(let passage, let id) = answer else { continue }
+            guard let block = order[passage.block].map({ blocks[$0] }), let range = Self.find(passage, in: block.text) else {
+                unplaced.append(answer)
+                continue
+            }
+            assign(Passage(block: block.id, range: range, quote: passage.quote), in: block, to: id, order)
+        }
+        let items = Set(project.items.map(\.id))
+        record.entities.removeAll { $0.mentions.isEmpty && !items.contains($0.id) }
+        let known = Set(record.entities.map(\.id))
+        record.questions.removeAll { question in
+            switch question.subject {
+            case .same(let one, let two), .inside(let one, let two): !known.isSuperset(of: [one, two])
+            case .which(let one, let options): !known.isSuperset(of: options + [one])
+            case .kind(let one), .shared(let one): !known.contains(one)
+            }
+        }
+        // Names that are gone keep their identity, in case they come back.
+        return Result(
+            record: record, identities: oldIdentities.merging(identities) { $1 },
+            setAside: Set(setAside).sorted(), unplaced: unplaced
+        )
+    }
+
+    /// Where the words of an answer are now: at the same place, or at the only place that still has them.
+    private static func find(_ passage: Passage, in text: String) -> Range<Int>? {
+        let quote = passage.quote.string
+        guard !quote.isEmpty else { return nil }
+        if passage.range.upperBound <= text.utf16.count, text.words(at: passage.range) == quote { return passage.range }
+        guard let found = text.range(of: quote, options: .literal),
+              text.range(of: quote, options: .literal, range: found.upperBound..<text.endIndex) == nil else { return nil }
+        let low = found.lowerBound.utf16Offset(in: text)
+        return low..<(low + quote.utf16.count)
+    }
+
+    private mutating func assign(_ passage: Passage, in block: ReadBlock, to id: ItemID, _ order: [BlockID: Int]) {
+        func overlaps(_ mention: Mention) -> Bool {
+            mention.passage.block == passage.block && mention.passage.range.overlaps(passage.range)
+        }
+        // An item the author joined to another leads to the one that remains.
+        let id = project.item(id)?.id ?? id
+        var kind = EntityKind.person
+        for index in record.entities.indices {
+            guard record.entities[index].mentions.contains(where: overlaps) else { continue }
+            kind = record.entities[index].kind
+            record.entities[index].mentions.removeAll(where: overlaps)
+            guard record.entities[index].id != id else { continue }
+            // Someone else has this name too, so the other mentions of it are less sure than they seemed.
+            for other in record.entities[index].mentions.indices {
+                let mention = record.entities[index].mentions[other]
+                guard mention.passage.quote == passage.quote, mention.judgement.reasons != [.author] else { continue }
+                record.entities[index].mentions[other].judgement = mention.judgement.lowered(
+                    to: mention.section == block.section ? .question : .likely, because: .severalShareThisName
+                )
+            }
+        }
+        let mention = Mention(section: block.section, passage: passage, judgement: Judgement(.certain, [.author]))
+        let name = FoundName(passage.quote.string, Judgement(.certain, [.author]))
+        if let index = record.entities.firstIndex(where: { $0.id == id }) {
+            record.entities[index].mentions.append(mention)
+            record.entities[index].mentions.sort {
+                (order[$0.passage.block] ?? 0, $0.passage.range.lowerBound) < (order[$1.passage.block] ?? 0, $1.passage.range.lowerBound)
+            }
+            if !record.entities[index].names.contains(where: { $0.text == name.text }) { record.entities[index].names.append(name) }
+        } else {
+            record.entities.append(StoryEntity(
+                id: id, world: block.world, kind: kind, kindJudgement: Judgement(.certain, [.author]), isNamed: true,
+                names: [name], mentions: [mention]
+            ))
+        }
+    }
+}

@@ -1,0 +1,53 @@
+name: Story memory
+
+on:
+  pull_request:
+    paths: &paths
+      - "Packages/StoryMemory/**"
+      - "Packages/ProjectCore/Package.swift"
+      - "Packages/ProjectCore/Sources/**"
+      - "Fixtures/Stories/**"
+      - ".github/workflows/memory.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: memory-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build, test and score
+    # A Namespace Mac, paid by the minute after the trial. GitHub's own `xcode-27` is the way back.
+    runs-on: namespace-profile-mac
+    timeout-minutes: 20
+    env:
+      # Chosen on purpose, so a new default on the runner cannot change the result.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    defaults:
+      run:
+        shell: bash
+        working-directory: Packages/StoryMemory
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the tools
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+      # Apple's model does not run here. The tests use fakes and its recorded answers.
+      - name: Build and test
+        env:
+          MEMORY_SCORES: ${{ runner.temp }}/scores.md
+        run: |
+          status=0
+          swift test || status=$?
+          if [ -f "$MEMORY_SCORES" ]; then cat "$MEMORY_SCORES" >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $status

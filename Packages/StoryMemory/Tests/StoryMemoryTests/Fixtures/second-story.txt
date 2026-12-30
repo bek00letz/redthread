@@ -14,7 +14,7 @@ They walked under the first row. {p:gus|Gus} kept his hands in his pockets, as h
 
 “Who else has heard it?” asked {t:petra-lund|the doctor}.
 
-“{p:will|Will Harrow}, from the garage. And the {p:dorothea|Vance} girl, but she hears all sorts of things.”
+“{p:will|Will Harrow}, from the garage. And the {p:petra-vance|Vance} girl, but she hears all sorts of things.”
 
 “Will you show me where it began?”
 

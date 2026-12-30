@@ -1,0 +1,110 @@
+import Foundation
+
+/// Ordinary facts about language, and nothing about any one story.
+///
+/// The word lists are English. In other languages the memory still finds names, but fewer links reach
+/// `certain`, because it cannot tell a first name from a surname or a title there.
+enum LanguageRules {
+    /// "Ilse's", and "Ilse'll", "Ilse'd" and the like in speech.
+    static let endings: Set<String> = ["s", "ll", "d", "ve", "re", "m"]
+
+    /// Words that stand before a name or in place of one, and so are never a first name.
+    static let titles: Set<String> = [
+        "mr", "mrs", "ms", "mx", "miss", "dr", "prof", "st", "sir", "madam", "lady", "lord", "dame", "master", "mistress",
+        "doctor", "professor", "reverend", "rev", "pastor", "saint", "judge", "president",
+        "king", "queen", "prince", "princess", "duke", "duchess", "count", "countess", "baron", "baroness",
+        "captain", "capt", "major", "colonel", "general", "lieutenant", "lt", "sergeant", "sgt", "corporal", "private",
+        "commander", "admiral", "officer", "constable", "inspector", "detective", "sheriff",
+        "father", "mother", "brother", "sister", "uncle", "aunt", "auntie", "cousin",
+        "grandfather", "grandmother", "grandpa", "grandma", "granny", "dad", "daddy", "mum", "mummy", "mom", "mama", "papa",
+        "monsieur", "madame", "mademoiselle", "herr", "frau", "señor", "señora", "signor", "signora",
+    ]
+
+    /// Words whose full stop does not end a sentence.
+    static let abbreviations: Set<String> = [
+        "mr", "mrs", "ms", "mx", "dr", "prof", "st", "rev", "capt", "lt", "sgt", "jr", "sr",
+    ]
+
+    static let suffixes: Set<String> = ["jr", "sr", "junior", "senior", "ii", "iii", "iv"]
+    static let possessives: Set<String> = ["my", "your", "his", "her", "its", "our", "their"]
+
+    /// Signs that a name belongs to more than one person.
+    static let markersBefore: Set<String> = ["another", "other", "different", "second", "younger", "elder", "older"]
+    static let markersAfter: Set<String> = ["elder", "younger", "senior", "junior", "sr", "jr", "ii", "iii"]
+
+    /// Words before a month or weekday that make it a date.
+    static let beforeDates: Set<String> = [
+        "in", "on", "of", "since", "until", "till", "by", "last", "next", "this", "every", "each",
+        "early", "late", "mid", "during", "from", "to", "between",
+    ]
+
+    /// "Larkhouse stood in …": verbs that place one thing inside another.
+    static let placingVerbs: Set<String> = ["is", "was", "lies", "lay", "stands", "stood", "sits", "sat"]
+    static let insideWords: Set<String> = ["in", "inside", "within"]
+
+    static func isEnglish(_ language: String) -> Bool {
+        language.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first == "en"
+    }
+
+    /// Months and weekdays in a language, from the system.
+    static func dateWords(_ language: String) -> Set<String> {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: language)
+        let names = calendar.monthSymbols + calendar.standaloneMonthSymbols + calendar.weekdaySymbols
+            + calendar.standaloneWeekdaySymbols
+        return Set(names.map { $0.lowercased() })
+    }
+
+    // MARK: Alphabets
+
+    /// The alphabet of a word's first letter, coarsely. Nil when it has none we compare.
+    static func alphabet(_ word: String) -> Int? {
+        for scalar in word.unicodeScalars where scalar.properties.isAlphabetic {
+            switch scalar.value {
+            case 0x41...0x24F, 0x1E00...0x1EFF: return 0
+            case 0x370...0x3FF, 0x1F00...0x1FFF: return 1
+            case 0x400...0x52F: return 2
+            default: return Int(scalar.value >> 8) + 3
+            }
+        }
+        return nil
+    }
+
+    /// The word in plain Latin letters.
+    static func plainLatin(_ word: String) -> String {
+        let latin = word.applyingTransform(.toLatin, reverse: false) ?? word
+        let plain = latin.applyingTransform(.stripDiacritics, reverse: false) ?? latin
+        return plain.lowercased().filter { $0.isLetter }
+    }
+
+    enum Likeness { case same, close }
+
+    /// Compares two names word by word across alphabets. Nil when they share an alphabet or do not sound alike.
+    static func likeness(_ first: [String], _ second: [String]) -> Likeness? {
+        guard first.count == second.count, let one = first.first.flatMap(alphabet), let two = second.first.flatMap(alphabet),
+              one != two else { return nil }
+        var result = Likeness.same
+        for (left, right) in zip(first, second) {
+            let a = Array(plainLatin(left)), b = Array(plainLatin(right))
+            if a == b { continue }
+            guard min(a.count, b.count) >= 4, distance(a, b) <= max(1, min(a.count, b.count) / 4) else { return nil }
+            result = .close
+        }
+        return result
+    }
+
+    /// How many letters differ. Neither word may be empty.
+    private static func distance(_ a: [Character], _ b: [Character]) -> Int {
+        var row = Array(0...b.count)
+        for i in 1...a.count {
+            var diagonal = row[0]
+            row[0] = i
+            for j in 1...b.count {
+                let above = row[j]
+                row[j] = min(above + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1))
+                diagonal = above
+            }
+        }
+        return row[b.count]
+    }
+}
