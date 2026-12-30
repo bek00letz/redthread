@@ -1,0 +1,15 @@
+{
+ "kindAssignments": [
+  {"subject": "item:e98e8dbf-ba10-402d-a6ec-4d23455630b1", "kind": "fa2c77ec-da3a-45f5-b438-57d6dcac1415"}
+ ],
+ "decisions": [
+  {
+   "id": "e1cb0928-a735-4817-adcf-e59d6b986f09",
+   "kind": "on-purpose",
+   "subjects": ["item:e98e8dbf-ba10-402d-a6ec-4d23455630b1"],
+   "passages": [
+    {"block": "eb881584-9a97-4f7f-b5f0-d7236d74b1d7", "from": 0, "to": 10, "quote": "The Marrow"}
+   ]
+  }
+ ]
+}

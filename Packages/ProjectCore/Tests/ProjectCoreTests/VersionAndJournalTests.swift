@@ -337,11 +337,14 @@ struct VersionAndJournalTests {
         for _ in 0..<12 {
             try session.advance()
             package.project = session.project
+            package.writing = session.writing
             try journal.record(package)
         }
         let opened = try ProjectPackage.open(file)
         switch try RecoveryJournal(folder: journalFolder).recover(for: opened) {
-        case .unsavedChanges(let recovered): #expect(recovered.project == session.project, "seed \(seed)")
+        case .unsavedChanges(let recovered):
+            #expect(recovered.project == session.project, "seed \(seed)")
+            #expect(recovered.writing == session.writing, "seed \(seed)")
         case .nothing: #expect(opened.project == session.project, "seed \(seed)")
         case .separateCopy: Issue.record("A conflict where there was none, seed \(seed)")
         }

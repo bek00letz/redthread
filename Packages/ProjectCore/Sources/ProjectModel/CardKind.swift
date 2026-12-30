@@ -146,12 +146,7 @@ extension CardKind: Storable {
         name = try fields.text("name") ?? ""
         icon = try fields.name("icon") ?? ""
         color = try KindColor(json: fields.value("color") ?? .null, place: "\(place).color")
-        replaces = try fields.values("replaces").map { value in
-            guard case .string(let text) = value, let id = KindID(text.string) else {
-                throw FormatError(place: "\(place).replaces", reason: "is not an identity")
-            }
-            return id
-        }
+        replaces = try fields.identities("replaces")
         extras = fields.rest
     }
 
@@ -161,9 +156,7 @@ extension CardKind: Storable {
         fields.set("name", text: name)
         fields.set("icon", text: icon.name)
         if color != .unknown(.null) { fields.set("color", color.json) }
-        if !replaces.isEmpty {
-            fields.set("replaces", .array(replaces.map { .string(ExactString($0.description)) }))
-        }
+        fields.set("replaces", replaces)
         return fields.finish(extras)
     }
 }

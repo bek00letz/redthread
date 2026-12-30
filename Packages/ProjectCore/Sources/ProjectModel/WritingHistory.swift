@@ -1,0 +1,188 @@
+import Foundation
+
+/// A day on the author's own calendar, wherever they were. It has no time and no time zone, so travelling
+/// never moves what was written to another day.
+public struct CalendarDay: Hashable, Sendable, Comparable, CustomStringConvertible {
+    public let year: Int
+    public let month: Int
+    public let day: Int
+
+    /// The day it is at this moment in a place. Always the Gregorian day, whatever calendar the Mac shows.
+    public init(_ date: Date, in timeZone: TimeZone) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        year = min(max(parts.year ?? 1, 1), 9999)
+        month = parts.month ?? 1
+        day = parts.day ?? 1
+    }
+
+    /// "2031-04-02", which is the only way it is written.
+    public init?(_ string: String) {
+        let parts = string.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.map(\.utf8.count) == [4, 2, 2],
+              parts.allSatisfy({ $0.utf8.allSatisfy { (0x30...0x39).contains($0) } }),
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              year > 0, (1...12).contains(month), (1...31).contains(day)
+        else { return nil }
+        self.year = year
+        self.month = month
+        self.day = day
+    }
+
+    public var description: String {
+        [(year, 4), (month, 2), (day, 2)].map { value, width in
+            let digits = String(value)
+            return String(repeating: "0", count: max(0, width - digits.count)) + digits
+        }.joined(separator: "-")
+    }
+
+    public static func < (left: CalendarDay, right: CalendarDay) -> Bool {
+        (left.year, left.month, left.day) < (right.year, right.month, right.day)
+    }
+}
+
+/// The words one step of writing brought and took, by section.
+public struct WrittenWords: Hashable, Sendable {
+    public let day: CalendarDay
+    public let sections: [SectionID: WordChange]
+
+    package init(day: CalendarDay, sections: [SectionID: WordChange]) {
+        self.day = day
+        self.sections = sections
+    }
+
+    public init(from old: Project, to new: Project, on day: CalendarDay) {
+        self.day = day
+        var changes: [SectionID: WordChange] = [:]
+        for id in Set(old.sections.keys).union(new.sections.keys) where old.sections[id] != new.sections[id] {
+            let change = WordChange(from: old.sections[id]?.blocks ?? [], to: new.sections[id]?.blocks ?? [])
+            if change != WordChange() { changes[id] = change }
+        }
+        sections = changes
+    }
+}
+
+/// How much was written on which day, and in which section. For the author only.
+///
+/// It is not part of `Project`: undo, versions and going back to one must not erase it, and it is no reason to
+/// save. It only ever adds what was written here to what the file already says, and never compares totals, so
+/// words that arrive from another Mac are not counted a second time. docs/FORMAT.md says what counts.
+public struct WritingHistory: Hashable, Sendable {
+    package struct Entry: Hashable, Sendable {
+        package var words = WordChange()
+        package var extras = JSONObject()
+    }
+
+    package struct Section: Hashable, Sendable {
+        package var days: [CalendarDay: Entry] = [:]
+        package var extras = JSONObject()
+    }
+
+    /// One file. Only the current one changes, so the crash journal stays small after years of use.
+    package struct Year: Hashable, Sendable {
+        package var sections: [SectionID: Section] = [:]
+        package var extras = JSONObject()
+    }
+
+    package var years: [Int: Year] = [:]
+
+    public init() {}
+
+    public var isEmpty: Bool { years.isEmpty }
+
+    /// Every day something was written, in order.
+    public var days: [CalendarDay] {
+        Set(years.values.flatMap { $0.sections.values.flatMap(\.days.keys) }).sorted()
+    }
+
+    /// Every section something was written in, also those that are gone. `Project.home(of:)` tells where a
+    /// joined one is now.
+    public var sections: Set<SectionID> { Set(years.values.flatMap(\.sections.keys)) }
+
+    /// The words of a day, of a section, of both or of everything.
+    public func words(on day: CalendarDay? = nil, in section: SectionID? = nil) -> WordChange {
+        var total = WordChange()
+        for (number, year) in years where day == nil || day?.year == number {
+            for (id, record) in year.sections where section == nil || section == id {
+                for (date, entry) in record.days where day == nil || day == date {
+                    total.added += entry.words.added
+                    total.removed += entry.words.removed
+                }
+            }
+        }
+        return total
+    }
+
+    public mutating func count(_ written: WrittenWords) { apply(written, 1) }
+
+    /// Undoes `count`, on the day it was counted.
+    public mutating func takeBack(_ written: WrittenWords) { apply(written, -1) }
+
+    /// Far more than anyone writes in a day. It keeps a damaged number from doing harm.
+    package static let most = 1_000_000_000
+
+    private mutating func apply(_ written: WrittenWords, _ sign: Int) {
+        func sum(_ old: Int, _ change: Int) -> Int { min(max(old + sign * change, 0), Self.most) }
+        for (id, change) in written.sections {
+            var year = years[written.day.year] ?? Year()
+            var section = year.sections[id] ?? Section()
+            var entry = section.days[written.day] ?? Entry()
+            entry.words.added = sum(entry.words.added, change.added)
+            entry.words.removed = sum(entry.words.removed, change.removed)
+            // Whatever holds nothing any more goes, so that taking back leaves no trace.
+            section.days[written.day] = entry == Entry() ? nil : entry
+            year.sections[id] = section == Section() ? nil : section
+            years[written.day.year] = year == Year() ? nil : year
+        }
+    }
+}
+
+// MARK: - Storage
+
+extension WritingHistory.Year {
+    package init(json: JSON, year: Int, place: String) throws {
+        var fields = try FieldReader(json, place: place)
+        for (index, value) in try fields.values("sections").enumerated() {
+            var part = try FieldReader(value, place: "\(place).sections[\(index)]")
+            let id: SectionID = try part.requiredIdentity("section")
+            var section = sections[id] ?? WritingHistory.Section()
+            for (number, value) in try part.values("days").enumerated() {
+                let dayPlace = "\(part.place).days[\(number)]"
+                var row = try FieldReader(value, place: dayPlace)
+                guard let day = CalendarDay(try row.requiredText("day").string), day.year == year else {
+                    throw FormatError(place: "\(dayPlace).day", reason: "is not a day of this year")
+                }
+                let added = try row.integer("added") ?? 0, removed = try row.integer("removed") ?? 0
+                guard (0...WritingHistory.most).contains(added), (0...WritingHistory.most).contains(removed) else {
+                    throw FormatError(place: dayPlace, reason: "has an impossible number of words")
+                }
+                var entry = section.days[day] ?? WritingHistory.Entry()
+                entry.words.added = min(entry.words.added + added, WritingHistory.most)
+                entry.words.removed = min(entry.words.removed + removed, WritingHistory.most)
+                entry.extras.append(row.rest)
+                section.days[day] = entry
+            }
+            section.extras.append(part.rest)
+            sections[id] = section
+        }
+        extras = fields.rest
+    }
+
+    package var json: JSON {
+        var fields = FieldWriter()
+        fields.set("sections", .array(sections.sorted { $0.key.description < $1.key.description }.map { id, section in
+            var part = FieldWriter()
+            part.set("section", id)
+            part.set("days", .array(section.days.sorted { $0.key < $1.key }.map { day, entry in
+                var row = FieldWriter()
+                row.set("day", .string(ExactString(day.description)))
+                if entry.words.added > 0 { row.set("added", .integer(entry.words.added)) }
+                if entry.words.removed > 0 { row.set("removed", .integer(entry.words.removed)) }
+                return row.finish(entry.extras)
+            }))
+            return part.finish(section.extras)
+        }))
+        return fields.finish(extras)
+    }
+}
