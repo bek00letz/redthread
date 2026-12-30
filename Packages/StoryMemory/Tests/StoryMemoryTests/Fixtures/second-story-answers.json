@@ -1,0 +1,12 @@
+{
+  "about": "Invented for testing, and marked by the agent that also wrote the code. Not checked by a second reader.",
+  "places": [
+    { "place": "Larkhouse", "inside": "Upper Sallow" },
+    { "place": "Upper Sallow", "inside": null },
+    { "place": "Lower Sallow", "inside": null },
+    { "place": "Lund Street", "inside": null },
+    { "place": "Sallow Road", "inside": null },
+    { "place": "Carrow", "inside": null },
+    { "place": "Naxos", "inside": null }
+  ]
+}
