@@ -37,9 +37,9 @@ Two builders at a time, three when one needs no screen. Rounds overlap the stage
 | Round | Builder 1 | Builder 2 | No screen |
 |---|---|---|---|
 | 1 | Writing tools, labels, word counts | Library, versions, recovery | The memory: who and where. File format additions once the first window is merged. |
-| 2 | People and place cards, questions | Rename everywhere, Loose ends | Dates |
+| 2 | People and place cards, questions | Rename everywhere, Loose ends | Dates. A trial of telling it your idea, with invented ideas and the Mac's own model. |
 | 3 | The board surface and pinboard | Pages, EPUB and print | Changed facts |
-| 4 | People and Plot boards | Help with wording, online and local models | The door for outside assistants |
+| 4 | People and Plot boards, telling it your idea | Help with wording, online and local models | The door for outside assistants |
 | 5 | Map board | Script formatting | Series |
 | 6 | Story shapes | What real writing turns up | |
 
