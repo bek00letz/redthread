@@ -26,10 +26,12 @@ struct SpeedTests {
         func at(_ share: Double) -> String {
             sorted[min(sorted.count - 1, Int(Double(sorted.count) * share))].formatted(.number.precision(.fractionLength(2)))
         }
-        let line = "| \(name) | \(at(0.5)) | \(at(0.95)) | \(at(1)) | \(times.count) |\n"
+        // Which ones missed a frame says whether it is the first one warming up or something that comes back.
+        let late = times.enumerated().filter { $0.element > 16 }.map { "\($0.offset + 1): \(Int($0.element.rounded()))" }
+        let line = "| \(name) | \(at(0.5)) | \(at(0.95)) | \(at(1)) | \(times.count) | \(late.prefix(8).joined(separator: ", ")) |\n"
         let url = URL(filePath: try #require(ProcessInfo.processInfo.environment["SPEED_REPORT"]))
         if !FileManager.default.fileExists(atPath: url.path) {
-            try Data("| What | Usual ms | Slow (95%) ms | Slowest ms | Times |\n|---|--:|--:|--:|--:|\n".utf8).write(to: url)
+            try Data("| What | Usual ms | Slow (95%) ms | Slowest ms | Times | Over 16 ms (which: ms) |\n|---|--:|--:|--:|--:|---|\n".utf8).write(to: url)
         }
         let file = try FileHandle(forWritingTo: url)
         try file.seekToEnd()
