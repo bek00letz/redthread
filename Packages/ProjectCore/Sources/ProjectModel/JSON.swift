@@ -441,6 +441,20 @@ package struct FieldReader {
         return identity
     }
 
+    package mutating func identities<Subject>(_ key: ExactString) throws -> [Identity<Subject>] {
+        try texts(key).map { text in
+            guard let identity = Identity<Subject>(text.string) else { throw failure(key, "is not an identity") }
+            return identity
+        }
+    }
+
+    package mutating func texts(_ key: ExactString) throws -> [ExactString] {
+        try values(key).map { value in
+            guard case .string(let text) = value else { throw failure(key, "expected text") }
+            return text
+        }
+    }
+
     package mutating func values(_ key: ExactString) throws -> [JSON] {
         switch value(key) {
         case nil: return []
@@ -476,6 +490,14 @@ package struct FieldWriter {
 
     package mutating func set<Subject>(_ key: ExactString, _ identity: Identity<Subject>?) {
         if let identity { object[key] = .string(ExactString(identity.description)) }
+    }
+
+    package mutating func set<Subject>(_ key: ExactString, _ identities: [Identity<Subject>]) {
+        set(key, texts: identities.map { ExactString($0.description) })
+    }
+
+    package mutating func set(_ key: ExactString, texts: [ExactString]) {
+        if !texts.isEmpty { object[key] = .array(texts.map(JSON.string)) }
     }
 
     package mutating func set<Item: Storable>(_ key: ExactString, _ items: [Item]) {

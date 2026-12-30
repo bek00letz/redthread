@@ -64,6 +64,7 @@ public struct RecoveryJournal: Sendable {
     /// Above this many bytes the records are folded into one.
     package var foldingSize = 4 << 20
     private var last: Project?
+    private var lastWriting = WritingHistory()
     private var base: String?
     private var holdsEarlierWork = false
     /// Every part of the project as last recorded. Nil means it was deleted since the first record.
@@ -98,9 +99,9 @@ public struct RecoveryJournal: Sendable {
     /// is replaced in one step, so a crash here leaves either the old record or the new one.
     public mutating func reset(to package: ProjectPackage) throws {
         try writePictures(package)
-        let parts = ProjectParts.encode(package.project).mapValues { Optional($0) }
-        try replaceAll(with: parts, base: package.savedState)
+        try replaceAll(with: package.parts.mapValues { Optional($0) }, base: package.savedState)
         last = package.project
+        lastWriting = package.writing
         holdsEarlierWork = false
         found = []
         let needed = Set(package.unsavedPictures.keys.map(\.description))
@@ -130,7 +131,12 @@ public struct RecoveryJournal: Sendable {
             let new = part(project)
             if part(last) != new { changed.updateValue(new, forKey: path) }
         }
+        // The writing history goes along with a change to the project and is never the reason for a record.
         if changed.isEmpty { return }
+        for year in Set(package.writing.years.keys).union(lastWriting.years.keys)
+        where package.writing.years[year] != lastWriting.years[year] {
+            changed.updateValue(package.writing.years[year]?.json, forKey: PartPath.history(year))
+        }
 
         try writePictures(package)
         let record = Self.encode(Record(base: base, parts: changed))
@@ -146,6 +152,7 @@ public struct RecoveryJournal: Sendable {
             merged = whole
         }
         self.last = project
+        lastWriting = package.writing
     }
 
     private mutating func replaceAll(with parts: [String: JSON?], base: String?) throws {
@@ -195,6 +202,10 @@ public struct RecoveryJournal: Sendable {
         if base == package.savedState || passedThrough(package.project), package.access == .editable {
             var recovered = package
             recovered.project = journal.project
+            // A journal from before the writing history says nothing about it, so the file's own years stay.
+            let unmentioned = package.writing.years.filter { merged[PartPath.history($0.key)] == nil }
+            recovered.writing = journal.writing
+            recovered.writing.years.merge(unmentioned) { known, _ in known }
             recovered.restoreUnsavedPictures(journal.unsavedPictures)
             return .unsavedChanges(recovered)
         }
@@ -214,9 +225,10 @@ public struct RecoveryJournal: Sendable {
         for record in found {
             if base != .some(record.base) { parts = [:] }
             base = .some(record.base)
-            for (path, part) in record.parts { parts[path] = part }
+            let changed = record.parts.filter { PartPath.historyYear(from: $0.key) == nil }
+            for (path, part) in changed { parts[path] = part }
             // Comparing the few parts that just changed rules out nearly every record at once.
-            if record.parts.allSatisfy({ target[$0.key] == $0.value }), parts == target { return true }
+            if changed.allSatisfy({ target[$0.key] == $0.value }), parts == target { return true }
         }
         return false
     }
@@ -229,6 +241,7 @@ public struct RecoveryJournal: Sendable {
         let (project, notices) = ProjectParts.decode(parts, fallbackID: ProjectID(UUID()))
         guard !notices.contains(where: { $0.path == PartPath.project && $0.kind == .damaged }) else { return nil }
         var package = ProjectPackage(project: project)
+        package.writing = ProjectParts.decodeWriting(parts).writing
         package.restoreUnsavedPictures(storedPictures())
         return package
     }

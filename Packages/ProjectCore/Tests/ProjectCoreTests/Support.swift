@@ -52,6 +52,10 @@ extension ProjectSection {
     var emptied: ProjectSection { ProjectSection(header: header) }
 }
 
+extension CalendarDay: ExpressibleByStringLiteral {
+    public init(stringLiteral value: String) { self = CalendarDay(value)! }
+}
+
 /// Compares byte by byte. Swift's own comparison would let a changed accent through.
 func sameBytes(_ left: String, _ right: String) -> Bool {
     left.utf8.elementsEqual(right.utf8)

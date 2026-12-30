@@ -100,6 +100,20 @@ public struct Decision: Hashable, Sendable, Identifiable {
         public static let misread: Kind = "misread"
         public static let differentThings: Kind = "different-things"
         public static let stillFits: Kind = "still-fits"
+
+        // What the author told the memory about words in one story world. `names` holds the words.
+        /// Two names of one person or place.
+        public static let sameThing: Kind = "same-thing"
+        /// Everyone written this way is one person, or one place.
+        public static let onlyOne: Kind = "only-one"
+        public static let notAName: Kind = "not-a-name"
+        /// `answer` says what the name is, spelled like a `Finding`.
+        public static let isA: Kind = "is-a"
+        /// The passages mean the subject. It may not be an item of the project yet.
+        public static let mention: Kind = "mention"
+        /// The first name is a place inside the second.
+        public static let inside: Kind = "inside"
+        public static let notInside: Kind = "not-inside"
     }
 
     public package(set) var id: DecisionID
@@ -107,17 +121,24 @@ public struct Decision: Hashable, Sendable, Identifiable {
     public var subjects: [Subject]
     public var passages: [Passage]
     public var answer: ExactString
+    /// Words the decision is about wherever they are written, in the order its kind gives them.
+    /// They follow a rename, not a change to one place in the text.
+    public var names: [ExactString]
+    /// Where the names mean this. Set whenever there are names.
+    public var world: WorldID?
     public var extras: JSONObject
 
     public init(
         id: DecisionID, kind: Kind, subjects: [Subject] = [], passages: [Passage] = [],
-        answer: ExactString = "", extras: JSONObject = JSONObject()
+        answer: ExactString = "", names: [ExactString] = [], world: WorldID? = nil, extras: JSONObject = JSONObject()
     ) {
         self.id = id
         self.kind = kind
         self.subjects = subjects
         self.passages = passages
         self.answer = answer
+        self.names = names
+        self.world = world
         self.extras = extras
     }
 }
@@ -219,6 +240,8 @@ extension Decision: Storable {
         subjects = try fields.list("subjects")
         passages = try fields.list("passages")
         answer = try fields.text("answer") ?? ""
+        names = try fields.texts("names")
+        world = try fields.identity("world")
         extras = fields.rest
     }
 
@@ -229,6 +252,8 @@ extension Decision: Storable {
         fields.set("subjects", subjects)
         fields.set("passages", passages)
         fields.set("answer", text: answer)
+        fields.set("names", texts: names)
+        fields.set("world", world)
         return fields.finish(extras)
     }
 }
