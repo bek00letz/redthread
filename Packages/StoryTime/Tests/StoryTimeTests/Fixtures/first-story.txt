@@ -1,0 +1,64 @@
+# 1
+On {t:1911-04-03 monday@1911-04-03|Monday, 3 April 1911}, the water in Orrin Lock stopped moving. {p:ada|Ada Pell} noticed it first. She was {t:age 9 ada@1911-04-03|nine} {t:same spring@1911|that spring}, and she noticed most things before her father did.
+
+“It's resting,” she said.
+
+{p:tomas|Tomas Pell} looked at the gates. He was a man in his {t:age 40..49 tomas@1911-04-03|forties} with a bad knee. The lock house stood at 1911 Harbour Road, which the postman thought was a joke.
+
+The {t:+1 day morning@1911-04-04|next morning} the water was still resting. {t:+3 days@1911-04-07|Three days later} the engineers came, and at {t:09:00|nine o'clock} they let down a lamp on a rope. They counted 1200 bricks and one boot.
+
+# 2
+{p:may|May Corran} kept the shop. {p:may|May} might sell you a lamp, and she might march you out again without one.
+
+“In {t:*-05@?|May} I close,” she said. “In {t:*-03@?|March} too, if my back is bad.”
+
+She had been born on {t:1880-02-29@1880-02-29|29 February 1880}, and she liked to say that she was six. At nine she lit the stove, and by ten the shop was full.
+
+Will the lock open again, people asked her. It will, said {p:may|May}, and it may not.
+
+# 3
+It had been different in {t:1899@1899|1899}. {t:same year@1899|That year} {p:tomas|Tomas} had dug the lower basin with twelve other men. On {t:1899-12-31@1899-12-31|31 December 1899} he met the woman he would marry, and {t:+2 days@1900-01-02|two days later} he asked her. She said the new century was a poor reason.
+
+{p:ada|Ada} was born in the {t:1902 winter@1901-12-01..1903-02-28|winter of 1902}, in a room that smelled of tar.
+
+# 4
+> Veldt, {t:1911-04-12 tuesday@1911-04-12|Tuesday, 12 April 1911}
+
+> Dear {p:tomas|Tomas}, the pump is on its way. Do not let the child near it.
+
+> Your brother, {p:jory|Jory}
+
+The letter came {t:+5 days@1911-04-17|five days later}. {p:tomas|Tomas} read it standing up. The pump came first.
+
+# 5
+That night {p:ada|Ada} dreamed that it was {t:1750|1750} and the lock was full of horses. In the dream she was forty years old and nobody was surprised.
+
+Her grandmother told it differently. In the third year of the Long Reign, on the ninth of Frostmoon, a giant drank the river dry. A hundred years later he gave it back.
+
+# 6
+The war began in {t:1914@1914|1914}, and the lock was busy again. {p:jory|Jory Pell} left Veldt on {t:1916-05-05@1916-05-05|5 May 1916}. He arrived at the camp on {t:1916-05-02@1916-05-02|2 May 1916}, with one shoe and no rifle.
+
+“It was {t:1915|1915},” said old Harl, who had never met him. “I was there. It was {t:1915|1915} and it was snowing.”
+
+Harl had been wrong about every date since the flood.
+
+# 7
+In {t:1920-06@1920-06|June 1920} {p:ada|Ada} took over the lock. She was {t:age 21 ada@1920-06|twenty-one years old}, and she had her father's knee. {t:+? weeks@after|A few weeks later} she painted the gates green.
+
+She found his ledger under the bench. He had filled 212 pages of it, and page 1850 was a mistake.
+
+# 8
+{t:+20 years@?|Twenty years later} the lock was closed. {p:ada|Ada} was there, and {p:may|May}, who was sixty and still said fifteen.
+
+In the {t:1941 autumn@1941|autumn of 1941} the gates were taken away for their iron. {t:-1 year@1940|The year before}, somebody had scratched a name into the wood. When {p:ada|Ada} was {t:at age 9 ada@1910-12-01..1912-04-02|nine} she had scratched it there too.
+
+“You were {t:age 10 ada|ten},” said {p:may|May}.
+
+===
+wrong: Tuesday, 12 April 1911
+wrong: 5 May 1916 | 2 May 1916
+wrong: winter of 1902 | twenty-one years old
+fine: she was six
+fine: forty years old
+fine: You were ten
+fine: It was 1915
