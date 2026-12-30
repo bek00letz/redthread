@@ -45,7 +45,12 @@ struct Sorter {
         // A piece belongs to one event, the first that asks for it.
         var taken: Set<Int> = []
         for event in found {
-            let own = valid(event.pieces, part).subtracting(taken)
+            var own = valid(event.pieces, part)
+            // The model often copies the words well and gets the numbers wrong. Words can be checked, so they win.
+            if told.phrase(like: event.words, in: own) == nil, let found = told.phrase(like: event.words, in: Set(part), atLeast: 3) {
+                own = Set(part.filter { told.pieces[$0].overlaps(found) })
+            }
+            own.subtract(taken)
             guard let first = own.min() else {
                 dropped.append("event: \(event.words)")
                 continue

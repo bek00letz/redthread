@@ -69,7 +69,7 @@ public struct Told: Hashable, Sendable {
 
     /// The author's own phrase that comes closest to a title the model wrote. It is always one unbroken run of
     /// their words, so nothing can be turned around or left out in the middle. Nil if too little of it was said.
-    func phrase(like title: String, in allowed: Set<Int>) -> Range<String.Index>? {
+    func phrase(like title: String, in allowed: Set<Int>, atLeast least: Int = 2) -> Range<String.Index>? {
         let wanted = Self.words(in: title).map(\.plain).filter { $0.count > 2 }.prefix(Self.longestTitle)
         var best: (count: Int, run: ClosedRange<Int>)?
         for start in words.indices where allowed.contains(words[start].piece) {
@@ -83,7 +83,7 @@ public struct Told: Hashable, Sendable {
             }
             if count > best?.count ?? 0 || (count == best!.count && end - start < best!.run.count - 1) { best = (count, start...end) }
         }
-        guard let best, best.count >= 2, best.count * 2 >= wanted.count else { return nil }
+        guard let best, best.count >= least, best.count * 2 >= wanted.count else { return nil }
         var start = best.run.lowerBound
         // "Opens the letter" must not stand for "never opens the letter".
         while start > 0, Self.negations.contains(words[start - 1].plain) { start -= words[start - 1].plain == "t" && start > 1 ? 2 : 1 }
