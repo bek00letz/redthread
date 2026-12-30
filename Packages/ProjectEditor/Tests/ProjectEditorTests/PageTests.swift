@@ -1,0 +1,359 @@
+import AppKit
+import InventedText
+import ProjectModel
+import ProjectSession
+import Testing
+@testable import ProjectEditor
+
+@Suite("Writing on the page", .serialized) @MainActor
+struct PageTests {
+    @Test("Typing, Return and Delete reach the project as they happen")
+    func typing() throws {
+        let bench = try Bench()
+        bench.type("The tide")
+        bench.check()
+        #expect(bench.text == "The tide\n")
+        bench.page.insertNewline(nil)
+        bench.type("went out.")
+        bench.check()
+        #expect(bench.text == "The tide\nwent out.\n")
+        #expect(bench.current.blocks.count == 2)
+        bench.select(9)
+        bench.page.deleteBackward(nil)
+        bench.check()
+        #expect(bench.text == "The tidewent out.\n")
+        bench.page.deleteWordBackward(nil)
+        bench.page.deleteForward(nil)
+        bench.check()
+        #expect(bench.text == "The ent out.\n")
+    }
+
+    @Test("Nothing can stand after the last paragraph, or remove its end")
+    func lastBreak() throws {
+        let bench = try Bench()
+        bench.type("End")
+        bench.page.selectAll(nil)
+        #expect(bench.page.selectedRange() == NSRange(location: 0, length: 3))
+        bench.select(99)
+        #expect(bench.page.selectedRange() == NSRange(location: 3, length: 0))
+        bench.page.deleteForward(nil)
+        bench.check()
+        #expect(bench.text == "End\n")
+        bench.page.selectAll(nil)
+        bench.page.deleteBackward(nil)
+        bench.check()
+        #expect(bench.text == "\n")
+    }
+
+    @Test("Steady typing is one undo, moving the caret starts another, and undo puts the caret back")
+    func undo() throws {
+        let bench = try Bench()
+        for letter in "Salt and" { bench.type(String(letter)) }
+        #expect(bench.session.history.past.count == 1)
+        bench.select(4)
+        for letter in "ed" { bench.type(String(letter)) }
+        #expect(bench.session.history.past.count == 2)
+        bench.page.deleteBackward(nil)
+        bench.page.deleteBackward(nil)
+        #expect(bench.session.history.past.map(\.name) == ["Typing", "Typing", "Delete"])
+        #expect(bench.text == "Salt and\n")
+        bench.session.undo()
+        bench.check()
+        #expect(bench.text == "Salted and\n")
+        #expect(bench.page.selectedRange() == NSRange(location: 6, length: 0))
+        bench.session.undo()
+        bench.check()
+        #expect(bench.text == "Salt and\n")
+        bench.session.undo()
+        #expect(bench.text == "\n")
+        for _ in 0..<3 { bench.session.redo() }
+        bench.check()
+        #expect(bench.text == "Salt and\n")
+    }
+
+    @Test("Japanese is composed, changed and committed without the page and the project ever differing")
+    func composing() throws {
+        let bench = try Bench()
+        bench.type("港 ")
+        for step in ["f", "ふ", "ふn", "ふね", "船"] {
+            bench.compose(step)
+            bench.check(step)
+            #expect(bench.text == "港 \(step)\n")
+        }
+        #expect(bench.page.hasMarkedText())
+        bench.type("船")
+        #expect(!bench.page.hasMarkedText())
+        bench.check()
+        bench.type("が出た。")
+        bench.check()
+        #expect(bench.text == "港 船が出た。\n")
+        // The whole composition is one undo, not one for each step.
+        #expect(bench.session.history.past.count == 1)
+    }
+
+    @Test("Composing that is given up leaves nothing behind")
+    func abandoned() throws {
+        let bench = try Bench()
+        bench.type("Before after")
+        bench.select(7)
+        bench.compose("かき")
+        bench.compose("")
+        bench.check()
+        #expect(bench.text == "Before after\n")
+        bench.compose("か")
+        bench.page.unmarkText()
+        bench.check()
+        #expect(bench.text == "Before かafter\n")
+    }
+
+    @Test("An accent typed as two keys is one letter, exactly as it was typed")
+    func accents() throws {
+        let bench = try Bench()
+        bench.type("caf")
+        bench.compose("´")
+        bench.type("é")
+        bench.check()
+        #expect(bench.text.utf8.elementsEqual("café\n".utf8))
+        bench.type("e\u{301}")
+        bench.check()
+        #expect(bench.text.utf8.elementsEqual("cafée\u{301}\n".utf8))
+        bench.page.deleteBackward(nil)
+        bench.check()
+    }
+
+    @Test("Composing in the middle of italic text keeps the italics around it")
+    func composingInItalics() throws {
+        let bench = try Bench()
+        bench.type("one two three")
+        bench.select(4, 3)
+        bench.page.toggleItalic(nil)
+        bench.select(6)
+        bench.compose("ü")
+        bench.check()
+        bench.type("ü")
+        bench.check()
+        #expect(bench.current.blocks[0].inlines.map(\.plain) == ["one ", "twüo", " three"])
+    }
+
+    @Test("Bold and italic: on a selection, off again, and for what is typed next")
+    func styles() throws {
+        let bench = try Bench()
+        bench.type("The Marrow leaked")
+        bench.select(4, 6)
+        bench.page.toggleItalic(nil)
+        bench.check()
+        #expect(bench.editor.isOn(.emphasis))
+        #expect(!bench.editor.isOn(.strong))
+        #expect(bench.current.blocks[0].inlines == [
+            .text("The ", .none), .text("Marrow", Marks(styles: [.emphasis])), .text(" leaked", .none),
+        ])
+        bench.page.toggleItalic(nil)
+        #expect(bench.current.blocks[0].inlines == [.text("The Marrow leaked", .none)])
+        bench.select(17)
+        bench.page.toggleBold(nil)
+        #expect(bench.editor.isOn(.strong))
+        bench.type("!")
+        bench.type("!")
+        bench.page.toggleBold(nil)
+        bench.type("?")
+        bench.check()
+        #expect(bench.current.blocks[0].inlines == [
+            .text("The Marrow leaked", .none), .text("!!", Marks(styles: [.strong])), .text("?", .none),
+        ])
+        bench.session.undo()
+        bench.check()
+    }
+
+    @Test("Deleting across a scene break joins the scenes, and undo brings the second back as it was")
+    func acrossScenes() throws {
+        let project = try InventedText.novel()
+        let chapter = try #require(project.sections.values.first { $0.title == "The crossing" })
+        let bench = try Bench(project, section: chapter.id)
+        let start = try #require(chapter.position(of: chapter.scenes[1].blocks[0].id))
+        bench.select(start)
+        bench.page.deleteBackward(nil)
+        bench.check()
+        #expect(bench.current.scenes.count == 2)
+        #expect(bench.editor.sceneStarts.count == 1)
+        bench.session.undo()
+        bench.check()
+        #expect(bench.current == chapter)
+        #expect(bench.page.selectedRange().location == start)
+    }
+
+    @Test("A new scene begins at the caret, and the caret is in it")
+    func sceneBreak() throws {
+        let bench = try Bench()
+        bench.type("First.")
+        bench.editor.addSceneBreak()
+        bench.check()
+        #expect(bench.current.scenes.count == 2)
+        #expect(bench.page.selectedRange().location == 7)
+        bench.type("Second. Third.")
+        bench.check()
+        bench.select(15)
+        bench.editor.addSceneBreak()
+        bench.check()
+        #expect(bench.current.scenes.map(\.words) == ["First.", "Second. ", "Third."])
+        #expect(bench.editor.scene == bench.current.scenes[2].id)
+        bench.session.undo()
+        bench.check()
+        #expect(bench.current.scenes.map(\.words) == ["First.", "Second. Third."])
+    }
+
+    @Test("Cut and paste moves paragraphs with their identity; pasting again makes new ones")
+    func cutAndPaste() throws {
+        let project = try InventedText.novel()
+        let chapter = try #require(project.sections.values.first { $0.title == "The crossing" })
+        let bench = try Bench(project, section: chapter.id)
+        let second = chapter.scenes[0].blocks[1]
+        let start = try #require(chapter.position(of: second.id))
+        bench.select(start, second.length + 1)
+        bench.page.cut(nil)
+        bench.check()
+        #expect(bench.current.block(second.id) == nil)
+        bench.select(0)
+        #expect(bench.page.readSelection(from: .general))
+        bench.check()
+        #expect(bench.current.blocks[0] == second)
+        #expect(bench.page.readSelection(from: .general))
+        bench.check()
+        #expect(bench.current.blocks[1].plainText == second.plainText)
+        #expect(bench.current.blocks[1].id != second.id)
+        // Other apps get the words too.
+        #expect(NSPasteboard.general.string(forType: .string) == second.plainText + "\n")
+        #expect(NSPasteboard.general.data(forType: .rtf) != nil)
+    }
+
+    @Test("Rich text from another app brings its italics and bold, and none of its looks")
+    func foreignText() throws {
+        let bench = try Bench()
+        let text = NSMutableAttributedString(string: "Plain ", attributes: [.font: NSFont(name: "Helvetica", size: 40)!, .foregroundColor: NSColor.red])
+        text.append(NSAttributedString(string: "slanted", attributes: [.font: NSFont(name: "Helvetica-Oblique", size: 9)!]))
+        text.append(NSAttributedString(string: "\nnext", attributes: [.font: NSFont(name: "Helvetica-Bold", size: 9)!]))
+        bench.board.clearContents()
+        bench.board.setData(text.rtf(from: NSRange(location: 0, length: text.length))!, forType: .rtf)
+        #expect(bench.page.readSelection(from: bench.board))
+        bench.check()
+        #expect(bench.current.blocks.map(\.inlines) == [
+            [.text("Plain ", .none), .text("slanted", Marks(styles: [.emphasis]))], [.text("next", Marks(styles: [.strong]))],
+        ])
+        #expect(bench.page.selectedRange().location == 18)
+    }
+
+    @Test("Text copied for other apps shows where a scene ends")
+    func foreignCopy() throws {
+        let bench = try Bench()
+        bench.type("One.")
+        bench.editor.addSceneBreak()
+        bench.type("Two.")
+        bench.page.selectAll(nil)
+        bench.board.clearContents()
+        #expect(bench.page.writeSelection(to: bench.board, types: bench.page.writablePasteboardTypes))
+        #expect(bench.board.string(forType: .string) == "One.\n\nTwo.")
+    }
+
+    @Test("A title is typed above the text, and the chapter's number stays readable")
+    func title() throws {
+        let bench = try Bench()
+        bench.editor.nameOfSection = { _ in "Chapter 1" }
+        let field = bench.editor.titleView
+        bench.editor.focusTitle()
+        field.currentEditor()?.insertText("The crossing")
+        #expect(bench.current.title == "The crossing")
+        #expect(field.accessibilityLabel() == "Title of Chapter 1")
+        bench.session.undo()
+        #expect(bench.current.title == "")
+        #expect(field.stringValue == "")
+    }
+
+    @Test("Undo of something in another chapter goes there")
+    func undoElsewhere() throws {
+        let project = try InventedText.novel()
+        let chapters = project.outline[.body][0].children.map(\.section)
+        let bench = try Bench(project, section: chapters[0])
+        bench.type("Here. ")
+        bench.editor.show(chapters[1])
+        bench.check()
+        bench.session.undo()
+        #expect(bench.editor.section == chapters[0])
+        bench.check()
+        #expect(bench.session.project == project)
+    }
+
+    @Test("Undoing a new chapter leaves the page on one that exists")
+    func undoSection() throws {
+        let bench = try Bench()
+        let first = bench.editor.section
+        var added: SectionID?
+        try bench.session.change("New chapter") { project, ids in
+            added = try project.addSection(role: .chapter, ids: &ids)
+            return nil
+        }
+        bench.editor.show(try #require(added))
+        bench.type("Gone in a moment.")
+        bench.session.undo()
+        bench.session.undo()
+        #expect(bench.editor.section == first)
+        bench.check()
+    }
+
+    @Test("Coming back shows the same line in the same place, at any window size and text size")
+    func place() throws {
+        let project = try InventedText.long(chapters: 2, wordsPerChapter: 6000)
+        let bench = try Bench(project)
+        let id = bench.editor.section
+        bench.select(20_000, 5)
+        bench.page.scrollRangeToVisible(NSRange(location: 20_300, length: 0))
+        let place = bench.editor.place
+        let offset = bench.editor.scrollView.contentView.bounds.minY
+        #expect(offset > 1000)
+        bench.editor.show(project.outline.all[1])
+        #expect(bench.editor.scrollView.contentView.bounds.minY < 100)
+        bench.editor.show(id)
+        #expect(abs(bench.editor.scrollView.contentView.bounds.minY - offset) < 1)
+        #expect(bench.page.selectedRange() == NSRange(location: 20_000, length: 5))
+
+        // Another launch, with another window.
+        let later = try Bench(project, size: NSSize(width: 420, height: 500))
+        later.editor.show(id, at: place)
+        #expect(later.editor.place.top == place.top)
+        #expect(abs(later.editor.place.topDistance - place.topDistance) < 1)
+        let top = later.editor.place.top
+        later.editor.textSize = 26
+        later.window.layoutIfNeeded()
+        let word = later.current.position(of: try #require(top)) ?? 0
+        let now = later.current.position(of: try #require(later.editor.place.top)) ?? 0
+        // The line holds fewer letters now, but it still starts the view.
+        #expect(abs(now - word) < 120)
+        later.check()
+    }
+
+    @Test("Nothing is cut off or scrolls sideways, however narrow or wide the window is")
+    func widths() throws {
+        for width in [240.0, 420, 900, 2600] {
+            let bench = try Bench(try InventedText.novel(), size: NSSize(width: width, height: 500))
+            bench.editor.show(try #require(bench.session.project.sections.values.first { $0.title == "The crossing" }).id)
+            try bench.session.change("Title") { project, _ in
+                try project.updateSection(bench.editor.section) { $0.title = InventedText.longTitle }
+                return nil
+            }
+            bench.window.layoutIfNeeded()
+            let page = bench.page, title = bench.editor.titleView.frame
+            #expect(page.frame.width <= bench.editor.scrollView.contentSize.width + 0.5, "\(width)")
+            #expect(title.maxY <= page.topMargin, "\(width)")
+            #expect(title.minX >= 0 && title.maxX <= page.frame.width, "\(width)")
+            let column = page.textContainer!.size.width
+            #expect(page.sideMargin + column <= page.frame.width, "\(width)")
+            #expect(abs(page.frame.width - column - 2 * page.sideMargin) <= 1, "\(width)")
+        }
+    }
+}
+
+extension Inline {
+    var plain: String { if case .text(let text, _) = self { text.string } else { "\u{FFFC}" } }
+}
+
+extension ProjectScene {
+    var words: String { blocks.map(\.plainText).joined(separator: "\n") }
+}

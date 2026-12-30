@@ -226,8 +226,23 @@ extension Project {
 /// Undo keeps the project as it was, not instructions for getting back.
 /// Every identity, note and decision therefore returns exactly.
 public struct ProjectHistory: Sendable {
+    /// A selection in one section, so undo can show the author what it changed.
+    public struct Place: Hashable, Sendable {
+        public var section: SectionID
+        public var range: Range<Int>
+
+        public init(section: SectionID, range: Range<Int>) {
+            self.section = section
+            self.range = range
+        }
+    }
+
     public struct Step: Sendable {
         public let name: String
+        /// Where the author was before the change.
+        public let before: Place?
+        /// Where the change left them. It moves along while more is added to the same step.
+        public package(set) var after: Place?
         package let project: Project
     }
 
@@ -240,22 +255,29 @@ public struct ProjectHistory: Sendable {
     }
 
     /// Call with the project as it was before a change. A change to many places is one step.
-    public mutating func record(_ name: String, before project: Project) {
-        past.append(Step(name: name, project: project))
+    public mutating func record(_ name: String, before project: Project, at place: Place? = nil, after: Place? = nil) {
+        past.append(Step(name: name, before: place, after: after, project: project))
         if past.count > limit { past.removeFirst(past.count - limit) }
+        future.removeAll()
+    }
+
+    /// Adds a change to the latest step instead of making a new one, such as the next letter of a word.
+    public mutating func extendLatest(after place: Place?) {
+        guard !past.isEmpty else { return }
+        past[past.count - 1].after = place
         future.removeAll()
     }
 
     public mutating func undo(_ project: inout Project) -> Bool {
         guard let step = past.popLast() else { return false }
-        future.append(Step(name: step.name, project: project))
+        future.append(Step(name: step.name, before: step.before, after: step.after, project: project))
         project = step.project
         return true
     }
 
     public mutating func redo(_ project: inout Project) -> Bool {
         guard let step = future.popLast() else { return false }
-        past.append(Step(name: step.name, project: project))
+        past.append(Step(name: step.name, before: step.before, after: step.after, project: project))
         project = step.project
         return true
     }

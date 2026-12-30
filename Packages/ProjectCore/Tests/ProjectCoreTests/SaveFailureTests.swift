@@ -191,10 +191,37 @@ struct SaveCrashTests {
         throw CocoaError(.fileNoSuchFile)
     }
 
+    /// The sandboxed helper's own folder, where a save may leave the finished file on its way.
+    private static let safeFolder = Result { () -> URL in
+        let process = Process(), output = Pipe()
+        process.executableURL = try sandboxedHelper.get()
+        process.arguments = ["safe-folder"]
+        process.standardOutput = output
+        try process.run()
+        let path = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return URL(filePath: path, directoryHint: .isDirectory)
+    }
+
+    /// What the app does when a project's file is not at its address: looks for a save that was on its way.
+    /// Only the sandboxed way without an exchange ever needs it.
+    private static func bringBack(
+        _ setup: SaveFailureTests.Setup, _ way: String, _ confinement: Confinement, _ name: String
+    ) throws -> Bool {
+        guard confinement == .sandbox, way == "move" else { return false }
+        let folder = try safeFolder.get().deletingLastPathComponent().appending(path: name, directoryHint: .isDirectory)
+        defer { ProjectPackage.forgetInterruptedSave(of: setup.old.id, in: folder) }
+        if FileManager.default.fileExists(atPath: setup.file.path) { return false }
+        let copy = try #require(ProjectPackage.interruptedSave(of: setup.old.id, in: folder), "No complete file anywhere")
+        try FileManager.default.copyItem(at: copy, to: setup.file)
+        return true
+    }
+
     private static func process(
-        _ arguments: [String], files: [URL], in confinement: Confinement
+        _ arguments: [String], files: [URL], in confinement: Confinement, safeFolder name: String = "unused"
     ) throws -> Process {
         let process = Process()
+        process.environment = ProcessInfo.processInfo.environment.merging(["SAFE_FOLDER_NAME": name]) { _, new in new }
         switch confinement {
         case .none:
             process.executableURL = try helper()
@@ -224,15 +251,16 @@ struct SaveCrashTests {
         arguments: ["swap", "move"], Confinement.allCases
     )
     func killedAtEveryStep(_ way: String, _ confinement: Confinement) throws {
+        let name = "every-step-\(UUID().uuidString)"
         var deaths = 0
-        var sawOld = false, sawNew = false
+        var sawOld = false, sawNew = false, broughtBack = 0
         for step in 0..<500 {
             let setup = try SaveFailureTests.Setup()
             let new = setup.folder.file("New")
             var other = ProjectPackage(project: setup.new)
             try other.save(to: new)
 
-            let process = try Self.process(["at", "\(step)", way], files: [setup.file, new], in: confinement)
+            let process = try Self.process(["at", "\(step)", way], files: [setup.file, new], in: confinement, safeFolder: name)
             try process.run()
             process.waitUntilExit()
             if process.terminationReason == .exit {
@@ -242,6 +270,7 @@ struct SaveCrashTests {
             }
             #expect(process.terminationStatus == SIGKILL)
             deaths += 1
+            if try Self.bringBack(setup, way, confinement, name) { broughtBack += 1 }
             try setup.check(isNew: nil, "killed at step \(step)")
             var opened = try ProjectPackage.open(setup.file)
             if opened.project == setup.new { sawNew = true } else { sawOld = true }
@@ -253,6 +282,8 @@ struct SaveCrashTests {
         }
         #expect(deaths > 15)
         #expect(sawOld && sawNew)
+        // The one moment without a file at the address was really tried.
+        #expect(broughtBack == (confinement == .sandbox && way == "move" ? 1 : 0))
     }
 
     @Test(
@@ -266,9 +297,10 @@ struct SaveCrashTests {
         try first.save(to: old)
         try second.save(to: new)
         var random = RepeatableGenerator(seed: 12)
+        let name = "random-\(UUID().uuidString)"
         for round in 0..<60 {
             // Bookmarks again each time: they point at the file that is there now.
-            let process = try Self.process(["loop", way], files: [setup.file, new, old], in: confinement)
+            let process = try Self.process(["loop", way], files: [setup.file, new, old], in: confinement, safeFolder: name)
             let output = Pipe()
             process.standardOutput = output
             try process.run()
@@ -277,6 +309,7 @@ struct SaveCrashTests {
             kill(process.processIdentifier, SIGKILL)
             process.waitUntilExit()
             #expect(process.terminationReason == .uncaughtSignal, "round \(round)")
+            _ = try Self.bringBack(setup, way, confinement, name)
             try setup.check(isNew: nil, "round \(round)")
         }
     }

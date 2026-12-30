@@ -1,0 +1,349 @@
+import Foundation
+import ProjectFile
+import ProjectModel
+
+/// One open project. Every edit goes through here, so undo, the journal and saving never miss one.
+///
+/// It knows nothing about windows. A document tells it when to save; the views change the project with
+/// `change` and hear about every change, whoever made it.
+@MainActor
+public final class ProjectSession {
+    public typealias Place = ProjectHistory.Place
+
+    /// Something the author should know. The window decides how to say it.
+    public enum Trouble: Hashable, Sendable {
+        /// The latest writing is only in memory. Saving may still work.
+        case journalStopped
+    }
+
+    /// Edits that belong together in one undo, such as the letters of a sentence.
+    public struct Run: Hashable, Sendable {
+        public enum Kind: Hashable, Sendable { case typing, deleting, titling }
+
+        public var kind: Kind
+        public var section: SectionID
+        /// Where this edit began, and where the next one has to begin to belong to the same run.
+        public var start: Int
+        public var end: Int
+        /// The edit certainly continues the last one, as every step of composing a character does.
+        public var continues: Bool
+        /// The run may end just before this edit, because a word was finished.
+        public var isWordEnd: Bool
+
+        public init(
+            _ kind: Kind, in section: SectionID, from start: Int, to end: Int, continues: Bool = false,
+            isWordEnd: Bool = false
+        ) {
+            self.kind = kind
+            self.section = section
+            self.start = start
+            self.end = end
+            self.continues = continues
+            self.isWordEnd = isWordEnd
+        }
+    }
+
+    /// Told after every change, undo and redo.
+    public struct Change {
+        public enum Cause: Hashable, Sendable {
+            case edit
+            /// Undo, redo or a reload. The place is what the author should be shown.
+            case travel(Place?)
+        }
+
+        public let cause: Cause
+        public let previous: Project
+    }
+
+    public private(set) var package: ProjectPackage
+    public private(set) var history = ProjectHistory()
+    public let recovery: OpenedProject.Recovery
+    /// True until the author gives the project a name and place.
+    public private(set) var isUnnamed: Bool
+    public private(set) var trouble: Set<Trouble> = []
+    public let folders: WorkFolders
+    public let file: FileKeeper
+
+    /// What the window remembers. Changing it is cheap; it reaches the disk with the journal.
+    public var memory: WindowMemory {
+        didSet { if memory != oldValue { isMemoryUnsaved = true; schedule() } }
+    }
+
+    private var ids: IdentityMaker
+    private let journal: JournalKeeper
+    private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
+    private var troubleHandler: (() -> Void)?
+    /// The project as its file has it, or as it was when it was new and empty.
+    private var savedProject: Project?
+    private var recordedProject: Project
+    private var recordedState: String?
+    private var recording: Task<Void, Never>?
+    private var isMemoryUnsaved = false
+    private var pending: Task<Void, Never>?
+    private var isClosed = false
+    private var run: (run: Run, length: Int, time: ContinuousClock.Instant)?
+    private var group: (name: String, project: Project, place: Place?)?
+
+    /// The longest a change waits before it is written to the journal.
+    public static let journalDelay = Duration.milliseconds(500)
+    /// A pause this long ends a run of typing.
+    static let runPause = Duration.seconds(4)
+    /// After this many characters a run ends at the next space, so one undo never takes back a whole page.
+    static let runLength = 120
+
+    /// - Parameter recoveredName: what Undo calls going back to the last save after a crash.
+    public init(
+        _ opened: OpenedProject, recoveredName: String = "Recovered writing", ids: IdentityMaker = IdentityMaker()
+    ) {
+        package = opened.package
+        recovery = opened.recovery
+        isUnnamed = opened.isUnnamed
+        memory = opened.memory
+        folders = opened.folders
+        file = FileKeeper(safeFolder: opened.folders.arriving)
+        journal = JournalKeeper(opened.journal)
+        recordedProject = opened.package.project
+        recordedState = opened.package.savedState
+        self.ids = ids
+        savedProject = opened.isNew || opened.package.savedState != nil ? opened.package.project : nil
+        if case .broughtBack(let saved) = opened.recovery {
+            savedProject = saved
+            // Going back to the last save is an ordinary undo, so it can itself be undone.
+            history.record(recoveredName, before: saved)
+        }
+    }
+
+    public var project: Project { package.project }
+    public var isEditable: Bool { package.access == .editable }
+
+    /// Whether the file is behind what is here. A new project nobody wrote in has nothing to lose.
+    public var hasUnsavedChanges: Bool { savedProject != project }
+
+    // MARK: Hearing about changes
+
+    /// Calls back after every change for as long as the owner lives.
+    public func observe(_ owner: AnyObject, _ tell: @escaping (Change) -> Void) {
+        observers.append(({ [weak owner] in owner }, tell))
+    }
+
+    public func onTrouble(_ tell: @escaping () -> Void) { troubleHandler = tell }
+
+    private func tell(_ cause: Change.Cause, previous: Project) {
+        observers.removeAll { $0.owner() == nil }
+        let change = Change(cause: cause, previous: previous)
+        for observer in observers { observer.tell(change) }
+    }
+
+    // MARK: Editing
+
+    /// The one way to change the project. If the change throws, nothing happened.
+    /// - Parameters:
+    ///   - name: what Undo calls it, such as "Typing".
+    ///   - run: set for edits that join the one before.
+    ///   - place: the selection before the change. The closure returns the one after it.
+    @discardableResult
+    public func change(
+        _ name: String, run: Run? = nil, at place: Place? = nil,
+        _ body: (inout Project, inout IdentityMaker) throws -> Place?
+    ) throws -> Place? {
+        guard isEditable else { throw PackageError.readOnly }
+        let previous = project
+        var changed = previous
+        let after = try body(&changed, &ids)
+        guard changed != previous else { return after }
+        package.project = changed
+        if group == nil {
+            if let run, joins(run) {
+                history.extendLatest(after: after)
+            } else {
+                history.record(name, before: previous, at: place, after: after)
+                self.run = nil
+            }
+        }
+        if let run {
+            let length = (self.run?.length ?? 0) + abs(run.end - run.start)
+            self.run = (run, length, .now)
+        } else {
+            self.run = nil
+        }
+        schedule()
+        tell(.edit, previous: previous)
+        return after
+    }
+
+    private func joins(_ next: Run) -> Bool {
+        guard let last = run, last.run.kind == next.kind, last.run.section == next.section else { return false }
+        if next.continues { return true }
+        if last.length >= Self.runLength, next.isWordEnd { return false }
+        return last.run.end == next.start && last.time.duration(to: .now) < Self.runPause
+    }
+
+    /// The author moved away, so the next letter starts a new undo.
+    public func endRun() { run = nil }
+
+    /// Makes several changes one undo, such as dragging words from one place to another.
+    public func together<Result>(_ name: String, at place: Place? = nil, _ body: () throws -> Result) rethrows -> Result {
+        if group != nil { return try body() }
+        group = (name, project, place)
+        run = nil
+        defer {
+            if let group, group.project != project { history.record(group.name, before: group.project, at: group.place) }
+            group = nil
+            run = nil
+        }
+        return try body()
+    }
+
+    public var undoName: String? { history.past.last?.name }
+    public var redoName: String? { history.future.last?.name }
+
+    @discardableResult
+    public func undo() -> Bool { travel { history, project in
+        guard history.undo(&project) else { return nil }
+        return .some(history.future.last?.before)
+    } }
+
+    @discardableResult
+    public func redo() -> Bool { travel { history, project in
+        guard history.redo(&project) else { return nil }
+        return .some(history.past.last?.after)
+    } }
+
+    private func travel(_ move: (inout ProjectHistory, inout Project) -> Place??) -> Bool {
+        guard isEditable, group == nil else { return false }
+        let previous = project
+        var project = previous
+        guard let place = move(&history, &project) else { return false }
+        package.project = project
+        run = nil
+        schedule()
+        tell(.travel(place), previous: previous)
+        return true
+    }
+
+    /// The file was changed by something else and nothing here was unsaved, so this is now the project.
+    public func reload(_ opened: OpenedProject) async {
+        let previous = project
+        await opened.discardJournal()
+        file.forget()
+        package = opened.package
+        savedProject = package.project
+        history = ProjectHistory()
+        run = nil
+        recordedProject = package.project
+        recordedState = package.savedState
+        try? await journal.reset(to: package)
+        tell(.travel(nil), previous: previous)
+    }
+
+    // MARK: Safety
+
+    private func schedule() {
+        guard pending == nil, !isClosed else { return }
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: Self.journalDelay)
+            guard let self, !Task.isCancelled else { return }
+            pending = nil
+            await flush()
+        }
+    }
+
+    /// Writes everything that changed to the journal now. Returns when it is on disk.
+    public func flush() async {
+        let earlier = recording
+        // One after the other, each with what is newest by then, so an older state can never land last.
+        let task = Task {
+            await earlier?.value
+            await record()
+        }
+        recording = task
+        await task.value
+    }
+
+    private func record() async {
+        if isClosed { return }
+        if isMemoryUnsaved {
+            isMemoryUnsaved = false
+            // Losing this costs the author a scroll, not a word.
+            try? memory.write(to: folders.place(project.id))
+        }
+        let package = self.package
+        guard isEditable, recordedProject != package.project || recordedState != package.savedState else { return }
+        do {
+            if isUnnamed {
+                // The folder says that this journal belongs to a project without a file.
+                try FileManager.default.createDirectory(
+                    at: folders.draftFolder(project.id), withIntermediateDirectories: true
+                )
+            }
+            try await journal.record(package)
+            recordedProject = package.project
+            recordedState = package.savedState
+            settle(.journalStopped, isGone: true)
+        } catch {
+            settle(.journalStopped, isGone: false)
+        }
+    }
+
+    private func settle(_ kind: Trouble, isGone: Bool) {
+        let changed = isGone ? trouble.remove(kind) != nil : trouble.insert(kind).inserted
+        if changed { troubleHandler?() }
+    }
+
+    /// A copy to save in the background, already in the journal, so that a crash during the save finds its way back.
+    public func snapshot() async -> ProjectPackage {
+        await flush()
+        return package
+    }
+
+    /// Takes note of a save that is done. The author may have written on since the copy was made.
+    /// - Parameter isNamed: the file is where the author put it.
+    public func saved(_ saved: ProjectPackage, isNamed: Bool) {
+        package.adoptFile(of: saved)
+        savedProject = saved.project
+        // The journal now has to start from the new file, even if nothing is typed again.
+        schedule()
+        if isNamed, let url = saved.location { Task { [journal] in await journal.note(url) } }
+        if isNamed, isUnnamed {
+            isUnnamed = false
+            try? FileManager.default.removeItem(at: folders.draftFolder(project.id))
+        }
+    }
+
+    /// Saves a project that has no name yet among the app's own files, away from the main thread.
+    public func saveUnnamed() async throws {
+        guard isUnnamed, isEditable else { return }
+        let snapshot = await self.snapshot()
+        let url = folders.draftFile(project.id), file = self.file
+        let result = try await Task.detached(priority: .utility) {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            return try file.write(snapshot, to: url, isNewPlace: false)
+        }.value
+        // Given a name while this was being written: that file is the one that counts.
+        if isUnnamed, !isClosed { saved(result, isNamed: false) }
+    }
+
+    /// The project is no longer open.
+    /// - Parameter discarding: the author chose not to keep a project they never named.
+    public func close(discarding: Bool = false) async {
+        if isClosed { return }
+        pending?.cancel()
+        pending = nil
+        await flush()
+        isClosed = true
+        await journal.close(removing: discarding || !hasUnsavedChanges)
+        if isUnnamed, discarding || package.savedState == nil && !hasUnsavedChanges {
+            try? FileManager.default.removeItem(at: folders.draftFolder(project.id))
+            try? FileManager.default.removeItem(at: folders.place(project.id))
+        }
+    }
+}
+
+extension OpenedProject {
+    /// Gives up the journal claimed while opening, for a file that was already open.
+    func discardJournal() async {
+        await JournalKeeper(journal).close(removing: true)
+    }
+}

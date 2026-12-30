@@ -1,0 +1,49 @@
+import Foundation
+import ProjectModel
+
+/// Where the app keeps its own working files on this Mac. None of it is ever inside a project.
+public struct WorkFolders: Sendable, Hashable {
+    public let root: URL
+    /// The ending of a project's file name. It comes from the app's configuration.
+    public let fileExtension: String
+
+    public init(root: URL, fileExtension: String) {
+        self.root = root
+        self.fileExtension = fileExtension
+    }
+
+    /// Writing that was not saved before a crash.
+    var journals: URL { root.appending(path: "Journals", directoryHint: .isDirectory) }
+    /// Projects the author has not named yet. Each has a folder of its own.
+    var drafts: URL { root.appending(path: "Drafts", directoryHint: .isDirectory) }
+    /// Where the author was in each project.
+    var places: URL { root.appending(path: "Places", directoryHint: .isDirectory) }
+
+    /// Finished files on their way to a drive that cannot exchange two folders in one step.
+    var arriving: URL { root.appending(path: "Arriving", directoryHint: .isDirectory) }
+
+    func draftFolder(_ id: ProjectID) -> URL { drafts.appending(path: "\(id)", directoryHint: .isDirectory) }
+
+    func draftFile(_ id: ProjectID) -> URL {
+        draftFolder(id).appending(path: "Draft.\(fileExtension)", directoryHint: .isDirectory)
+    }
+
+    func place(_ id: ProjectID) -> URL { places.appending(path: "\(id).json") }
+
+    /// Clears away what an earlier launch left empty.
+    public func tidy() { JournalClaims.tidy(self) }
+
+    /// Every project that was never given a name and place, oldest first.
+    public func unnamedProjects() -> [ProjectID] {
+        let folders = (try? FileManager.default.contentsOfDirectory(
+            at: drafts, includingPropertiesForKeys: [.creationDateKey]
+        )) ?? []
+        return folders.compactMap { folder -> (ProjectID, Date)? in
+            guard let id = ProjectID(folder.lastPathComponent) else { return nil }
+            let created = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate
+            return (id, created ?? .distantPast)
+        }
+        .sorted { ($0.1, $0.0.description) < ($1.1, $1.0.description) }
+        .map(\.0)
+    }
+}

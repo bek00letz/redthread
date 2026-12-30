@@ -1,0 +1,62 @@
+import Foundation
+import ProjectFile
+import ProjectModel
+import Synchronization
+
+/// The only thing that writes a project's file. One save at a time, each from a copy of the project, so the
+/// author can write on meanwhile.
+public final class FileKeeper: Sendable {
+    /// The file as the last save left it. Nil until this session has saved.
+    private let latest = Mutex<ProjectPackage?>(nil)
+
+    private let safeFolder: URL
+
+    init(safeFolder: URL) { self.safeFolder = safeFolder }
+
+    /// Saves a copy of the project and returns it with the state its file is now in.
+    /// - Parameter isNewPlace: the author chose this address, and agreed to replace what was there.
+    public func write(_ snapshot: ProjectPackage, to url: URL, isNewPlace: Bool) throws -> ProjectPackage {
+        try latest.withLock { latest in
+            var package = snapshot
+            // A save that finished after this copy was made changed the file under it.
+            if let latest { package.adoptFile(of: latest) }
+            // The Finder may have moved or renamed the file. It is still the same one.
+            if !isNewPlace { package.moved(to: url) }
+            try package.save(to: url, options: SaveOptions(
+                replacesSomethingElse: isNewPlace, safeFolder: safeFolder
+            ))
+            latest = package
+            return package
+        }
+    }
+
+    func forget() { latest.withLock { $0 = nil } }
+}
+
+/// The only thing that writes the journal, away from the main thread and in order.
+actor JournalKeeper {
+    private var journal: RecoveryJournal
+    private var isClosed = false
+
+    init(_ journal: RecoveryJournal) { self.journal = journal }
+
+    func record(_ package: ProjectPackage) throws {
+        if !isClosed { try journal.record(package) }
+    }
+
+    func reset(to package: ProjectPackage) throws {
+        if !isClosed { try journal.reset(to: package) }
+    }
+
+    func note(_ url: URL) {
+        if !isClosed { JournalClaims.note(url, in: journal.folder) }
+    }
+
+    /// Ends the journal. It is only removed when everything in it is safe elsewhere or no longer wanted.
+    func close(removing: Bool) {
+        if isClosed { return }
+        isClosed = true
+        if removing { try? FileManager.default.removeItem(at: journal.folder) }
+        JournalClaims.release(journal.folder)
+    }
+}

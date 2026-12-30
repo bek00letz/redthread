@@ -22,11 +22,20 @@ func path(_ argument: String) throws -> String {
     return try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &isStale).path
 }
 
+/// The app's own folder. In a sandbox this is inside the container. Each test uses another one.
+let safeFolder = URL.applicationSupportDirectory.appending(
+    path: ProcessInfo.processInfo.environment["SAFE_FOLDER_NAME"] ?? "save-crash-helper", directoryHint: .isDirectory
+)
+
 func run(_ given: [String]) throws {
+    if given == ["safe-folder"] {
+        FileHandle.standardOutput.write(Data(safeFolder.path.utf8))
+        return
+    }
     guard given.count == 5 else { throw CocoaError(.featureUnsupported) }
     let arguments = try given.map(path)
     let stepNumber = Int(arguments[1])
-    var options = SaveOptions()
+    var options = SaveOptions(safeFolder: safeFolder)
     if arguments[0] == "at", let stepNumber {
         options.usesSwap = arguments[2] == "swap"
         var package = try ProjectPackage.open(URL(filePath: arguments[3], directoryHint: .isDirectory))

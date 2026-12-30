@@ -59,6 +59,15 @@ public enum SectionText {
         return result
     }
 
+    /// One paragraph with its line break, for a view that only redraws what changed.
+    public static func render(
+        _ block: TextBlock, in scene: SceneHeader?, appearance: Appearance = { _, _ in [:] }
+    ) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        append(block, scene: scene, to: result, appearance)
+        return result
+    }
+
     /// A fragment as text to insert. Its last line has no break after it.
     public static func render(
         _ fragment: Fragment, appearance: Appearance = { _, _ in [:] }

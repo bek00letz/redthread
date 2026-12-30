@@ -1,0 +1,69 @@
+name: App
+
+on:
+  pull_request:
+    paths: &paths
+      - "App/**"
+      - "Config/**"
+      - "Packages/ProjectCore/**"
+      - "Packages/ProjectSession/**"
+      - "Packages/ProjectEditor/**"
+      - ".github/workflows/app.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Chosen on purpose, so a new default on the runner cannot change the result.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  packages:
+    name: ${{ matrix.package }}
+    # The standard runner, free for public repositories. Never an -xlarge one: those cost money.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ProjectSession, ProjectEditor]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        run: swift test --package-path Packages/${{ matrix.package }}
+
+  speed:
+    name: Speed
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Measure an optimised build
+        env:
+          SPEED_REPORT: ${{ runner.temp }}/speed.md
+        run: |
+          status=0
+          swift test --package-path Packages/ProjectEditor --configuration release \
+            -Xswiftc -enable-testing --filter SpeedTests || status=$?
+          {
+            echo "### Speed"; echo
+            echo "$(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, $(($(sysctl -n hw.memsize) >> 30)) GB, macOS $(sw_vers -productVersion)"; echo
+            cat "$SPEED_REPORT"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $status
