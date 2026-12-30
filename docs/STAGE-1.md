@@ -24,6 +24,8 @@ Not in this stage: people and places, Board, Timeline, Pages, pictures, EPUB, mo
 
 No two lanes write to the same files. A goes first because B needs a window to live in. C can run beside both.
 
+A's first piece is **the first window**: open a project, see its chapters, type in one, and trust the save. It includes a plain editor, so the author can judge the window and typing speed can be measured. B takes the editor over from there.
+
 | Lane | Owns | Done when |
 |---|---|---|
 | **A. App and files** | App target, windows, library, sidebar, saving, versions, recovery | Killing the app while typing loses at most the last few seconds. Moved, missing, damaged and newer-version files are each explained. |

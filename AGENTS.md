@@ -1,4 +1,4 @@
-# Writing studio
+# Redthread
 
 Redthread is a native Mac app for writing books. It builds its own record of the story (people, places, dates, open questions) from what the author writes. The name may still change: keep it out of code, identifiers and file types except in the one configuration file.
 
