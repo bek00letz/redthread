@@ -87,7 +87,8 @@ jobs:
 
   service:
     name: Service and client (Swift, macOS)
-    runs-on: xcode-27
+    # A Namespace Mac, paid by the minute after the trial. GitHub's own `xcode-27` is the way back.
+    runs-on: namespace-profile-mac
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
