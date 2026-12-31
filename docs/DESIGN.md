@@ -98,6 +98,17 @@ Decided by the author from drawings: one page with the changes marked in it, and
 - Looking changes nothing. Leaving returns the author to the line they were on.
 - In a narrow window the list becomes a menu above the page.
 
+## Find and replace
+
+- **In the chapter,** a slim bar above the page. **In the whole project,** a list in the sidebar's place, so the page stays in view beside it. Done leads back to the chapters.
+- **The list** goes chapter by chapter in reading order. Each row is a sentence with the words heavy and underlined. A title, footnote or caption says that it is one.
+- **On the page** every place has a thin frame and the current one a strong frame. A selection has no frame, words of an older version have a line, and spelling has dots, so nobody has to tell colours apart. A footnote's number stands for its text, and a picture for its caption.
+- **Replacing is off until it is asked for,** in the same place. Every row then shows the sentence as it will be, with a mark to leave it out, and the button says how many. Words that will be gone are crossed out.
+- **A capital stays a capital,** unless Match case is on. The bar says in one line what each spelling becomes.
+- **Two options and no more:** Match case and Whole words, behind the magnifier and in Edit, Find.
+- Return in the list's field goes to the next place and never replaces.
+- "Looking…" comes only after half a second.
+
 ## Board cards
 
 Decided by the author: cards are coloured by kind, and both kinds and colours can be assigned.
