@@ -124,6 +124,13 @@ struct Plan {
         }
     }
 
+    /// The things a thread runs behind without being tied to them.
+    func passed(byThread index: Int) -> [Int] {
+        guard let route = routes[index] else { return [] }
+        let ends = [threads[index].from.thing, threads[index].to.thing], bounds = route.bounds.insetBy(dx: -1, dy: -1)
+        return frames.indices.filter { frames[$0].intersects(bounds) && !ends.contains(ids[$0]) && route.crosses(frames[$0]) }
+    }
+
     /// What is exactly there comes first. Then whatever has less than 44 points around it on the screen, however small it
     /// is drawn.
     func hit(_ place: CGPoint, _ camera: Camera) -> Hit {

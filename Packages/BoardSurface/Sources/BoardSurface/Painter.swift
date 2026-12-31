@@ -36,8 +36,9 @@ final class Painter {
             board.look.groundColor.setFill()
             context.fill(part)
         }
-        func threads(_ belongs: (BoardThread) -> Bool = { _ in true }) {
-            drawThreads(plan.threads(touching: near).filter { belongs(plan.threads[$0]) }, plan, camera, board, context, sheet.screen)
+        /// - Parameter lets: the things a thread makes room for. Not those that are somewhere else when the picture is used.
+        func threads(_ belongs: (BoardThread) -> Bool = { _ in true }, lets: (BoardID) -> Bool = { _ in true }) {
+            drawThreads(plan.threads(touching: near).filter { belongs(plan.threads[$0]) }, lets: lets, plan, camera, board, context, sheet.screen)
         }
         func things(_ belongs: (BoardID) -> Bool = { _ in true }) {
             drawThings(plan.things(touching: near).filter { belongs(plan.ids[$0]) }, plan, camera, board, context, sheet)
@@ -49,10 +50,10 @@ final class Painter {
             things()
         case .groundWithout(let ids):
             ground()
-            threads { !$0.isTied(to: ids) }
+            threads({ !$0.isTied(to: ids) }, lets: { !ids.contains($0) })
         case .threadsWithin(let ids):
             context.clear(part)
-            threads { $0.isTied(to: ids) && !$0.isCrossing(ids) }
+            threads({ $0.isTied(to: ids) && !$0.isCrossing(ids) }, lets: { ids.contains($0) })
         case .thingsWithout(let ids):
             context.clear(part)
             things { !ids.contains($0) }
@@ -73,7 +74,7 @@ final class Painter {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
         context.saveGState()
         context.scaleBy(x: sheet.screen, y: sheet.screen)
-        drawThreads(shown, plan, camera, board, context, sheet.screen)
+        drawThreads(shown, lets: { _ in true }, plan, camera, board, context, sheet.screen)
         context.restoreGState()
         NSGraphicsContext.current = before
     }
@@ -87,7 +88,9 @@ final class Painter {
 
     // MARK: Threads
 
-    func drawThreads(_ shown: [Int], _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ screen: CGFloat) {
+    func drawThreads(
+        _ shown: [Int], lets: (BoardID) -> Bool, _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ screen: CGFloat
+    ) {
         guard !shown.isEmpty else { return }
         let look = board.look, zoom = camera.zoom
         context.saveGState()
@@ -100,6 +103,11 @@ final class Painter {
             let thread = plan.threads[index], style = thread.style
             // Never thinner than can be seen.
             let width = max(style.width, 0.75 / zoom), color = look.color(style.color)
+            // From far away the gap can't be seen.
+            let passed = zoom > 0.3 ? plan.passed(byThread: index).filter { lets(plan.ids[$0]) } : []
+            context.saveGState()
+            if !passed.isEmpty { leaveOut(passed.map { plan.frames[$0] }, route.bounds, look, context) }
+            defer { context.restoreGState() }
             if board.picked.contains(thread.id) {
                 context.setLineCap(.round)
                 context.setLineDash(phase: 0, lengths: [])
@@ -132,6 +140,16 @@ final class Painter {
         }
         context.restoreGState()
         if zoom >= board.readable { for index in shown { drawLabel(index, plan, camera, look, screen) } }
+    }
+
+    /// A thread that only passes a card stops a little before it and goes on after it. So it is seen to be tied to nothing there.
+    private func leaveOut(_ frames: [CGRect], _ all: CGRect, _ look: BoardLook, _ context: CGContext) {
+        for frame in frames {
+            let gap = frame.insetBy(dx: -look.threadGap, dy: -look.threadGap), corner = min(look.corner, frame.height / 3, frame.width / 3) + look.threadGap
+            context.addRect(all.union(gap).insetBy(dx: -40, dy: -40))
+            context.addPath(CGPath(roundedRect: gap, cornerWidth: corner, cornerHeight: corner, transform: nil))
+            context.clip(using: .evenOdd)
+        }
     }
 
     func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {

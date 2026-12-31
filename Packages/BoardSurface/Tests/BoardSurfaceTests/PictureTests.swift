@@ -230,6 +230,10 @@ struct PictureTests {
             desk.board.picked = ["perrin"]
             _ = try picture(desk.board, appearance, name)
         }
+        // Threads that pass cards they aren't tied to.
+        let passing = Desk(Self.passing, size: CGSize(width: 900, height: 420))
+        passing.board.look = look
+        _ = try picture(passing.board, .aqua, "6-passing")
         // Large text, and a name that takes two lines.
         var contents = Self.pinned
         let place = contents.things.firstIndex { $0.id == "harbour" }!
@@ -256,6 +260,20 @@ struct PictureTests {
         large.board.look = look
         large.board.zoomToFit(nil)
         _ = try picture(large.board, .aqua, "4-everything")
+    }
+
+    static var passing: BoardContents {
+        let colors = PracticeBoard.Colors.own
+        func card(_ id: BoardID, _ name: String, _ kind: String, _ icon: String, _ color: NSColor, _ x: CGFloat, _ y: CGFloat) -> BoardThing {
+            BoardThing(id, frame: CGRect(origin: CGPoint(x: x, y: y), size: BoardCard.size), .card(BoardCard(name, detail: "Six scenes", kind: kind, icon: icon, color: color)))
+        }
+        return BoardContents(things: [
+            card("maren", "Maren Hallow", "Person", "person", colors.person, 0, 0), card("lamp", "Who left the lamp lit?", "Open question", "questionmark", colors.question, 280, 30),
+            card("harbour", "Stane Harbour", "Place", "mappin.and.ellipse", colors.place, 560, 20), card("perrin", "Perrin Quill", "Person", "person", colors.person, 330, 230),
+        ], threads: [
+            BoardThread("past", from: .thing("maren"), to: .thing("harbour")), BoardThread("tied", from: .thing("lamp"), to: .thing("perrin")),
+            BoardThread("also", from: .thing("maren"), to: .thing("perrin")),
+        ])
     }
 
     /// A few of everything a board can show. Invented.

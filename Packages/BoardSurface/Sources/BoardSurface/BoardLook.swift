@@ -17,6 +17,8 @@ public struct BoardLook {
     /// Around what is picked, in points of the view.
     var ring: CGFloat = 2.5
     var ringGap: CGFloat = 2
+    /// Between a card and a thread that only passes behind it, in points of the board.
+    var threadGap: CGFloat = 7
 
     func color(_ color: BoardThread.Style.Color) -> NSColor {
         switch color {

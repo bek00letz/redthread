@@ -10,6 +10,16 @@ private func isNear(_ a: CGFloat, _ b: CGFloat, _ most: CGFloat = 0.01) -> Bool 
 struct CameraTests {
     let camera = Camera(viewport: BoardViewport(center: CGPoint(x: 300, y: -120), zoom: 0.8), size: CGSize(width: 1000, height: 600))
 
+    @Test("A thread passes what lies on its way, and not its own ends or what is only near")
+    func passing() {
+        func thing(_ id: BoardID, _ x: CGFloat, _ y: CGFloat) -> (id: BoardID, frame: CGRect) { (id, CGRect(x: x, y: y, width: 100, height: 50)) }
+        let plan = Plan(things: [thing("one", 0, 0), thing("between", 200, 0), thing("near", 200, 60), thing("two", 400, 0)], threads: [
+            BoardThread("a", from: .thing("one"), to: .thing("two"), shape: .straight), BoardThread("b", from: .thing("one"), to: .thing("between"), shape: .straight),
+        ])
+        #expect(plan.passed(byThread: 0) == [1])
+        #expect(plan.passed(byThread: 1).isEmpty)
+    }
+
     @Test("A place in the view is the same place on the board, there and back")
     func thereAndBack() {
         for place in [CGPoint.zero, CGPoint(x: 1000, y: 600), CGPoint(x: 123, y: 456)] { #expect(isNear(camera.toView(camera.toBoard(place)), place)) }
