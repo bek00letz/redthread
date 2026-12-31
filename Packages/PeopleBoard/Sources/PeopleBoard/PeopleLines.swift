@@ -36,7 +36,7 @@ struct PeopleLines {
             let isPlain = children && line?.relation == .married && line?.isOpenQuestion == false && line?.ties.count == 1
             threads.append(BoardThread(
                 id, from: .thing(Self.id(left), side: from), to: .thing(Self.id(right), side: to), shape: shape, style: .family,
-                label: line.map { isPlain ? nil : $0.label } ?? nil, name: line?.sentences.joined(separator: ". ") ?? "Parents of the same child"
+                label: line.map { isPlain ? nil : $0.label } ?? nil, keepsWords: true, name: line?.sentences.joined(separator: ". ") ?? "Parents of the same child"
             ))
             lines[id] = line.map { [$0] } ?? shown.filter { $0.relation == .parent && self.isPair(pair, of: $0.two, parents) }
         }
@@ -51,7 +51,7 @@ struct PeopleLines {
                 let (_, side, shape) = Self.hang(from: middle, end)
                 threads.append(BoardThread(
                     id, from: .knot(in: Self.id(of: pair), between: Self.id(two[0]), Self.id(two[1])), to: .thing(Self.id(child), side: side), shape: shape, style: .family,
-                    label: both.first(where: \.isOpenQuestion)?.label, name: both.flatMap(\.sentences).uniqued().joined(separator: ". ")
+                    label: both.first(where: \.isOpenQuestion)?.label, keepsWords: true, name: both.flatMap(\.sentences).uniqued().joined(separator: ". ")
                 ))
                 lines[id] = both
             } else {
@@ -60,7 +60,7 @@ struct PeopleLines {
                 threads.append(BoardThread(
                     id, from: .thing(Self.id(line.one), side: from), to: .thing(Self.id(child), side: side), shape: shape, style: .family,
                     // Down and across it is clear who hangs from whom.
-                    label: line.isOpenQuestion || shape != .angled || line.ties.count > 1 ? line.label : nil, name: line.sentences.joined(separator: ". ")
+                    label: line.isOpenQuestion || shape != .angled || line.ties.count > 1 ? line.label : nil, keepsWords: true, name: line.sentences.joined(separator: ". ")
                 ))
                 lines[id] = [line]
             }
@@ -88,7 +88,7 @@ struct PeopleLines {
             if abs(a.midY - b.midY) < 1 { ends = (nil, nil, .straight) } else if abs(a.minX - b.minX) < 1 { ends = (.left, .left, .angled) }
             threads.append(BoardThread(
                 id, from: .thing(Self.id(line.one), side: ends.0), to: .thing(Self.id(line.two), side: ends.1), shape: ends.2, style: .family, label: line.label,
-                name: line.sentences.joined(separator: ". ")
+                keepsWords: true, name: line.sentences.joined(separator: ". ")
             ))
             lines[id] = [line]
         }
@@ -97,7 +97,7 @@ struct PeopleLines {
             let id = Self.id(of: line)
             threads.append(BoardThread(
                 id, from: .thing(Self.id(line.one)), to: .thing(Self.id(line.two)), shape: .curved, style: line.relation.isFamily ? .family : .tie, label: line.label,
-                name: line.sentences.joined(separator: ". ")
+                keepsWords: true, name: line.sentences.joined(separator: ". ")
             ))
             lines[id] = [line]
         }

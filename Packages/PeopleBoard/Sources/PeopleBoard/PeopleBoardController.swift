@@ -20,10 +20,14 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
     /// The author wants to go to these words.
     public var onGo: (Passage, SectionID) -> Void = { _, _ in }
 
-    private var people: [BoardID: PeopleCast.Person] = [:]
+    private(set) var people: [BoardID: PeopleCast.Person] = [:]
     private(set) var lines = PeopleLines([], [:])
     private var isShown = false
+    /// A tie the author has just added, until it is there.
+    var said: Tie?
     let panel = SmallPanel()
+    /// Tests look at the menu instead.
+    lazy var showMenu: (NSMenu, CGPoint) -> Void = { [weak self] menu, place in menu.popUp(positioning: nil, at: place, in: self?.board) }
 
     public init(_ desk: PeopleDesk) {
         self.desk = desk
@@ -85,7 +89,7 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         guard isShown else { return }
         panel.close()
         rememberPlace()
-        isShown = false
+        (isShown, said) = (false, nil)
     }
 
     /// Where the author looks and where everybody stands, for the next time.
@@ -124,6 +128,12 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         lines = PeopleLines(desk.cast.lines, desk.places)
         people = Dictionary(desk.cast.people.map { (PeopleLines.id($0.id), $0) }, uniquingKeysWith: { first, _ in first })
         show()
+        // What the author has just said two of them are is what they look at, wherever the two stand now.
+        guard let said, let line = lines.lines.first(where: { $0.value.contains { line in line.ties.contains { $0.isSame(as: said) } } })?.key else { return }
+        self.said = nil
+        board.picked = [line]
+        show()
+        board.reveal(line)
     }
 
     /// One person is picked: the others say how much they have in common with them.
@@ -134,9 +144,9 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         let asking = Set((reader.reading?.questions ?? []).isEmpty ? [] : reader.questions.flatMap { question in if case .family(let tie) = question.subject { [tie.one, tie.two] } else { [ItemID]() } })
         board.show(BoardContents(things: desk.cast.people.compactMap { person in
             guard let place = desk.places[person.id] else { return nil }
-            return BoardThing(PeopleLines.id(person.id), frame: CGRect(origin: place, size: BoardCard.size), .card(BoardCard(
+            return BoardThing(PeopleLines.id(person.id), frame: CGRect(origin: place, size: PeopleLayout.size), .card(BoardCard(
                 person.name, shortName: person.shortName, detail: detail(of: person, picked, isAsked: person.id.relative == nil && asking.contains(person.id.person)),
-                kind: person.look.kind, icon: person.look.icon, color: person.look.color,
+                kind: person.look.kind, showsKind: false, icon: person.look.icon, color: person.look.color,
                 ended: person.id.relative == nil && dead.contains(person.id.person) ? "Died" : nil, isOpenPlace: person.isOpen
             )))
         }, threads: lines.threads.filter(isSeen)))
@@ -194,20 +204,24 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         guard let reading = reader.reading, let lines = lines.lines[id], !lines.isEmpty else { return nil }
         let parts = lines.flatMap { line -> [TiePaper.Part] in
             let quotes = line.ties.isEmpty ? [line.quotes] : line.ties.map(\.quotes)
-            return zip(line.sentences, quotes).map { sentence, quotes in
-                TiePaper.Part(sentence: sentence, isAuthors: quotes.isEmpty, places: quotes.compactMap { quote in
+            return zip(line.sentences, quotes).enumerated().map { index, said in
+                let (sentence, quotes) = said, tie = line.ties.isEmpty ? nil : line.ties[index]
+                return TiePaper.Part(sentence: sentence, isAuthors: quotes.isEmpty, places: quotes.compactMap { quote in
                     let now = reader.place(of: quote)
                     guard let section = now.section, let words = now.passage, let sentence = reading.sentence(around: quote) else { return nil }
                     return TiePaper.Place(sentence: sentence, chapter: desk.chapter(section), passage: words, section: section)
-                })
+                }, no: session.isEditable ? tie.flatMap { answer($0, isTrue: false) } : nil)
             }
         }
         // A brother and a sister have one mother, and she is said once.
         var seen: Set<String> = []
-        return TiePaper(parts.filter { seen.insert($0.sentence).inserted }) { [weak self] place in
+        return TiePaper(parts.filter { seen.insert($0.sentence).inserted }, onGo: { [weak self] place in
             self?.panel.close()
             self?.onGo(place.passage, place.section)
-        }
+        }, onNo: { [weak self] answer in
+            self?.panel.close()
+            self?.say(answer)
+        })
     }
 
     public func board(_ board: BoardView, menuFor picked: Set<BoardID>, at place: CGPoint) -> NSMenu? {
@@ -220,7 +234,14 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
                         self?.attempt { try self?.reader.setDead(person.id.person, !isDead) }
                     }
                     item.state = isDead ? .on : .off
-                    menu.items += [.separator(), item]
+                    menu.items += [.separator()]
+                    if self.board(board, mayTie: id, to: nil), people.count > 1 {
+                        let tie = NSMenuItem.doing("Tie to somebody") { [weak self] in self?.board.startThread(nil) }
+                        tie.keyEquivalent = "t"
+                        tie.keyEquivalentModifierMask = []
+                        menu.items.append(tie)
+                    }
+                    menu.items.append(item)
                 }
             } else if lines.lines[id] != nil {
                 menu.items = [.doing("Show the words") { [weak self] in self?.openWords(of: id) }]

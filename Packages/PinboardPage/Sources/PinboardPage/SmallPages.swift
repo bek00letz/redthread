@@ -3,31 +3,42 @@ import ProjectEditor
 import ProjectModel
 
 /// One line to fill in, in a small panel. Return and a click anywhere else keep it, Escape doesn't.
-final class WordsField: NSViewController, SmallPanelContent, KeyboardKeeper, NSTextFieldDelegate {
-    private let heading: String, hint: String
+public final class WordsField: NSViewController, SmallPanelContent, KeyboardKeeper, NSTextFieldDelegate {
+    private let heading: String, hint: String, refuses: (String) -> String?
     private var done: ((String?) -> Void)?
-    let field = NSTextField()
+    public let field = NSTextField()
+    /// Why the words can't be kept as they are.
+    public let problem = NSTextField(wrappingLabelWithString: "")
 
-    /// - Parameter done: called once, with nil if nothing is to change.
-    init(_ heading: String, _ words: String, hint: String, _ done: @escaping (String?) -> Void) {
-        (self.heading, self.hint, self.done) = (heading, hint, done)
+    /// - Parameters:
+    ///   - refuses: says in a sentence what is wrong with the words, or nil. Then Return keeps the panel open.
+    ///   - done: called once, with nil if nothing is to change.
+    public init(_ heading: String, _ words: String, hint: String, refuses: @escaping (String) -> String? = { _ in nil }, _ done: @escaping (String?) -> Void) {
+        (self.heading, self.hint, self.refuses, self.done) = (heading, hint, refuses, done)
         super.init(nibName: nil, bundle: nil)
         field.stringValue = words
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
+    public required init?(coder: NSCoder) { nil }
 
-    override func loadView() {
-        let label = NSTextField(labelWithString: heading)
+    public override func loadView() {
+        let label = NSTextField(wrappingLabelWithString: heading)
         label.font = .preferredFont(forTextStyle: .headline)
+        label.isSelectable = false
+        label.preferredMaxLayoutWidth = 240
+        problem.font = .preferredFont(forTextStyle: .callout)
+        problem.textColor = .secondaryLabelColor
+        problem.isSelectable = false
+        problem.preferredMaxLayoutWidth = 240
+        problem.isHidden = true
         field.placeholderString = hint
         field.setAccessibilityLabel(heading)
         field.delegate = self
         field.lineBreakMode = .byTruncatingTail
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
-        let stack = NSStackView(views: [label, field])
+        let stack = NSStackView(views: [label, field, problem])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
@@ -36,24 +47,32 @@ final class WordsField: NSViewController, SmallPanelContent, KeyboardKeeper, NST
         view = stack
     }
 
-    func focus() { view.window?.makeFirstResponder(field) }
+    public func focus() { view.window?.makeFirstResponder(field) }
 
     private func finish(_ words: String?) {
         let done = self.done
         self.done = nil
-        done?(words?.trimmingCharacters(in: .whitespacesAndNewlines))
+        done?(words)
     }
 
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+    private var words: String { field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    public func controlTextDidChange(_ notification: Notification) { problem.isHidden = true }
+
+    public func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
         switch command {
-        case #selector(NSResponder.insertNewline(_:)): finish(field.stringValue)
+        case #selector(NSResponder.insertNewline(_:)):
+            guard let wrong = refuses(words) else { finish(words); break }
+            problem.stringValue = wrong
+            problem.isHidden = false
+            NSAccessibility.post(element: field, notification: .announcementRequested, userInfo: [.announcement: wrong, .priority: NSAccessibilityPriorityLevel.high.rawValue])
         case #selector(NSResponder.cancelOperation(_:)): finish(nil)
         default: return false
         }
         return true
     }
 
-    func panelIsGone() { finish(field.stringValue) }
+    public func panelIsGone() { finish(refuses(words) == nil ? words : nil) }
 }
 
 /// All the words of a clipping, to read and to copy.

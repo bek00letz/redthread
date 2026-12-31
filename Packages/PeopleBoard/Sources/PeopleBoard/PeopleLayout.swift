@@ -15,7 +15,8 @@ struct PeopleLayout {
         var relation: Relation
     }
 
-    static let size = BoardCard.size, across: CGFloat = 116, down: CGFloat = 30, apart: CGFloat = 80
+    /// Between two rows a word fits that found no room on its line.
+    static let size = BoardCard.sizeWithoutKind, across: CGFloat = 116, down: CGFloat = 42, apart: CGFloat = 80
     /// Between those without a tie, where no line has to pass.
     static let close: CGFloat = 24
 

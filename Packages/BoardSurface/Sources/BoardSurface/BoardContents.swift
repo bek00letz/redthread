@@ -64,7 +64,7 @@ public struct BoardThing: Identifiable {
     }
 }
 
-/// A card in the colour of its kind. The icon and the name of the kind are always on it, so nothing depends on colour.
+/// A card in the colour of its kind. The icon and the name of the kind are on it, so nothing depends on colour.
 public struct BoardCard: Equatable {
     public var name: String
     /// What to call them where the whole name has no room, such as a first name. Never made up: without one the name is cut off.
@@ -72,6 +72,8 @@ public struct BoardCard: Equatable {
     public var detail: String
     /// The name of the kind, such as "Person".
     public var kind: String
+    /// Whether the kind is written on it. Where all cards are of one kind it says nothing, and only VoiceOver says it.
+    public var showsKind: Bool
     /// The kind's SF Symbol. One this Mac doesn't have is shown as a plain mark.
     public var icon: String
     /// The colour of the kind as it was chosen. What it takes to read the words on it is worked out here.
@@ -82,12 +84,14 @@ public struct BoardCard: Equatable {
     public var isOpenPlace: Bool
 
     public init(
-        _ name: String, shortName: String? = nil, detail: String = "", kind: String, icon: String, color: NSColor, ended: String? = nil, isOpenPlace: Bool = false
+        _ name: String, shortName: String? = nil, detail: String = "", kind: String, showsKind: Bool = true, icon: String, color: NSColor, ended: String? = nil,
+        isOpenPlace: Bool = false
     ) {
         self.name = name
         self.shortName = shortName
         self.detail = detail
         self.kind = kind
+        self.showsKind = showsKind
         self.icon = icon
         self.color = color
         self.ended = ended
@@ -96,6 +100,8 @@ public struct BoardCard: Equatable {
 
     /// Room for all three lines.
     public static let size = CGSize(width: 184, height: 76)
+    /// Room for a card that doesn't say its kind, also with a name over two lines.
+    public static let sizeWithoutKind = CGSize(width: 184, height: 58)
 }
 
 /// Anything that isn't a card, such as a picture or a clipping. It is drawn once and kept until its version changes.
@@ -167,11 +173,15 @@ public struct BoardThread: Identifiable, Equatable {
     public var shape: Shape
     public var style: Style
     public var label: String?
+    /// The words are always there as a whole for as long as names can be read. Where they have no room on the line, they stand
+    /// above or below it. Otherwise they are cut off, and a loop stands for them where there is hardly any room.
+    public var keepsWords: Bool
     /// What VoiceOver says. Without it: the names at both ends, and the label.
     public var name: String?
 
     public init(
-        _ id: BoardID, from: End, to: End, shape: Shape = .curved, style: Style = .thread, label: String? = nil, name: String? = nil
+        _ id: BoardID, from: End, to: End, shape: Shape = .curved, style: Style = .thread, label: String? = nil, keepsWords: Bool = false,
+        name: String? = nil
     ) {
         self.id = id
         self.from = from
@@ -179,6 +189,7 @@ public struct BoardThread: Identifiable, Equatable {
         self.shape = shape
         self.style = style
         self.label = label
+        self.keepsWords = keepsWords
         self.name = name
     }
 }

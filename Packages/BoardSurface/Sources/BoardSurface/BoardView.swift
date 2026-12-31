@@ -146,7 +146,7 @@ public final class BoardView: NSView {
     }
 
     /// Threads whose words are said in full in front of everything, for as long as the author looks at them.
-    func isSaid(_ id: BoardID) -> Bool { saidThread == id && !picks.contains(id) || camera.zoom < readable && picks.contains(id) }
+    func isSaid(_ id: BoardID) -> Bool { saidThread == id && !picks.contains(id) || camera.zoom < readable && picks.contains(id) && plan.thread(id)?.keepsWords == false }
 
     /// How much room words on a thread need at actual size. Finding out takes a while, and they seldom change.
     private func widthOfWords(_ words: String) -> CGFloat {
@@ -194,7 +194,7 @@ public final class BoardView: NSView {
         }
         canvas.renew(plan.place(away, sized: isTelling ? nil : sizing), isMoving: true)
         canvas.renew(plan.settleWords(zoom: camera.zoom, moves: canMove), isMoving: true)
-        if !plan.curls.isEmpty { run() }
+        if !plan.isStill { run() }
         if !settling.isDone { canvas.renew(settling.fresh.compactMap(plan.room)) }
         placeWork()
         canvas.needsDisplay = true
@@ -244,7 +244,7 @@ public final class BoardView: NSView {
     func place(_ viewport: BoardViewport, keepsPlace: Bool = false, isGliding: Bool = false) {
         guard camera.size.width > 0, camera.size.height > 0 else { return }
         // A loop is as large as the zoom makes it, and doesn't wait for a spring.
-        if viewport.zoom != camera.zoom, !plan.curls.isEmpty { canvas.renew(plan.endCurls()) }
+        if viewport.zoom != camera.zoom, !plan.isStill { canvas.renew(plan.endCurls()) }
         camera.viewport = viewport
         if !isPinching, !isGliding { camera.viewport.zoom = limits.clamp(viewport.zoom) }
         extent = Camera.extent(of: plan.bounds, in: camera.size)
@@ -322,6 +322,8 @@ public final class BoardView: NSView {
     /// Where a thing or the middle of a thread is seen, in this view, for something that hangs from it.
     public func place(of id: BoardID) -> CGRect? {
         if let frame = plan.frame(of: id) { return camera.toView(frame) }
+        // Words beside their line are what the author clicked and reads.
+        if let words = plan.number(ofThread: id).flatMap({ plan.wholeWords($0, zoom: camera.zoom) }) { return camera.toView(words.rect) }
         guard let middle = plan.route(of: id)?.middle else { return nil }
         let there = camera.toView(middle)
         return CGRect(x: there.x - 1, y: there.y - 8, width: 2, height: 16)
@@ -378,7 +380,7 @@ public final class BoardView: NSView {
     var isZooming: Bool { isPinching && !isPinchPaused || glide.map { abs($0.to.zoom - camera.zoom) > 0.0001 } == true }
 
     /// Nothing moves, so there is time to draw ahead.
-    var isResting: Bool { !isZooming && glide == nil && settling.isDone && hand.isFree && nudge == nil && plan.curls.isEmpty }
+    var isResting: Bool { !isZooming && glide == nil && settling.isDone && hand.isFree && nudge == nil && plan.isStill }
 
     /// Everything that moves at this moment, if it all goes the same way.
     var together: (ids: Set<BoardID>, by: CGVector)? {
@@ -403,7 +405,7 @@ public final class BoardView: NSView {
     var canMove: Bool { movesInTests ?? (window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) }
 
     private var needsTime: Bool {
-        if glide != nil || !settling.isDone || canvas.isFading || !plan.curls.isEmpty { return true }
+        if glide != nil || !settling.isDone || canvas.isFading || !plan.isStill { return true }
         return hand.pullsAtEdges && EdgePull.speed(at: pointer, in: camera.size) != .zero
     }
 
@@ -440,7 +442,7 @@ public final class BoardView: NSView {
             placeThings()
             if settling.isDone { canvas.renew(fresh.compactMap(plan.room)) }
         }
-        if !plan.curls.isEmpty { canvas.renew(plan.advanceCurls(by: step), isMoving: true) }
+        if !plan.isStill { canvas.renew(plan.advanceCurls(by: step), isMoving: true) }
         let pull = hand.pullsAtEdges ? EdgePull.speed(at: pointer, in: camera.size) : .zero
         if pull != .zero {
             var viewport = camera.viewport

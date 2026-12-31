@@ -2,6 +2,7 @@ import AppKit
 import ProjectEditor
 import ProjectModel
 import ProjectSession
+import StoryReading
 
 /// What a line on the board says, in a sentence, with the words of the book that say so and the way to them.
 final class TiePaper: NSViewController, KeyboardKeeper {
@@ -17,17 +18,19 @@ final class TiePaper: NSViewController, KeyboardKeeper {
         /// No words of the book say it.
         let isAuthors: Bool
         let places: [Place]
+        /// What the author says with "That’s not right", as on the card. Nil where there is nothing to say no to.
+        var no: FamilyAnswer?
     }
 
-    static let width: CGFloat = 320, go = "Go to these words"
+    static let width: CGFloat = 320, go = "Go to these words", no = "That’s not right"
     /// As many as can be read at a glance. The card has all of them.
     private static let most = 3
     let parts: [Part]
-    private let onGo: (Place) -> Void
+    private let onGo: (Place) -> Void, onNo: (FamilyAnswer) -> Void
     private(set) var buttons: [QuietButton] = []
 
-    init(_ parts: [Part], onGo: @escaping (Place) -> Void) {
-        (self.parts, self.onGo) = (parts, onGo)
+    init(_ parts: [Part], onGo: @escaping (Place) -> Void, onNo: @escaping (FamilyAnswer) -> Void) {
+        (self.parts, self.onGo, self.onNo) = (parts, onGo, onNo)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -49,6 +52,16 @@ final class TiePaper: NSViewController, KeyboardKeeper {
             stack.addArrangedSubview(label)
         }
         func line(_ words: String, _ font: NSFont, _ color: NSColor) -> NSAttributedString { NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: color]) }
+        func button(_ words: String, _ spoken: String, after gap: CGFloat? = nil, _ press: @escaping () -> Void) {
+            let button = QuietButton(words)
+            button.onPress = press
+            button.setAccessibilityLabel(spoken)
+            buttons.append(button)
+            if let gap, let last = stack.arrangedSubviews.last { stack.setCustomSpacing(gap, after: last) }
+            stack.addArrangedSubview(button)
+            // Its words stand in line with the others. The frame it gets under the pointer reaches further.
+            button.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16 - QuietButton.edge).isActive = true
+        }
         let small = NSFont.preferredFont(forTextStyle: .callout), body = NSFont.preferredFont(forTextStyle: .body)
         for (index, part) in parts.enumerated() {
             add(line(part.sentence, NSFontManager.shared.convert(body, toHaveTrait: .boldFontMask), .labelColor), after: index == 0 ? nil : 18)
@@ -56,16 +69,12 @@ final class TiePaper: NSViewController, KeyboardKeeper {
             for (number, place) in part.places.prefix(Self.most).enumerated() {
                 add(Self.quote(place.sentence), after: number == 0 ? 8 : 14)
                 add(line(place.chapter, small, .secondaryLabelColor))
-                let button = QuietButton(Self.go)
-                button.onPress = { [onGo] in onGo(place) }
-                button.setAccessibilityLabel("\(Self.go), \(place.chapter)")
-                buttons.append(button)
-                stack.addArrangedSubview(button)
-                // Its words stand in line with the others. The frame it gets under the pointer reaches further.
-                button.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16 - QuietButton.edge).isActive = true
+                button(Self.go, "\(Self.go), \(place.chapter)") { [onGo] in onGo(place) }
             }
             let more = part.places.count - Self.most
             if more > 0 { add(line(more == 1 ? "And in 1 more place" : "And in \(more) more places", small, .secondaryLabelColor)) }
+            // After what the book says, which comes first.
+            if let no = part.no { button(Self.no, "\(Self.no): \(part.sentence)", after: part.places.isEmpty ? nil : 2) { [onNo] in onNo(no) } }
         }
         let size = CGSize(width: Self.width, height: stack.fittingSize.height), scroll = NSScrollView()
         stack.frame = CGRect(origin: .zero, size: size)

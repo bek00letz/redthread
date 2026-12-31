@@ -37,7 +37,7 @@ struct Plan {
     /// How much room the words of each thread need at actual size.
     private let widths: [CGFloat]
     /// How large words are, where 1 is the usual size.
-    var textSize: CGFloat
+    var textSize: CGFloat { didSet { if textSize != oldValue { whole = WholeWords() } } }
     /// From here on dashes and small gaps in a thread can be made out.
     static let fine: CGFloat = 0.3
     /// From here on words on the board can be read.
@@ -55,6 +55,12 @@ struct Plan {
     /// The words as they were seen when things last moved.
     private var said: [Int: Words] = [:]
     private var found = FoundLoops()
+    /// The words that are never cut off, and whether something moved since they found their places.
+    private var whole = WholeWords(), isWholeOld = true
+    /// Those of them that are on their way to another place, and how far off they are.
+    private(set) var slides: [Int: Slide] = [:]
+    /// Nothing on any thread is on its way.
+    var isStill: Bool { curls.isEmpty && slides.isEmpty }
 
     struct Words: Equatable {
         let middle: CGPoint, width: CGFloat
@@ -94,6 +100,11 @@ struct Plan {
         self.tied = tied
         routes = []
         routes = threads.map(route)
+        if let old, old.textSize == textSize {
+            let last = threads.map { old.threadNumber[$0.id] }
+            whole = old.whole.copy({ was in last.indices.reduce(into: [:]) { now, index in now[index] = last[index].flatMap { was[$0] } } }, homes: last.map { $0.flatMap(old.whole.home) })
+            for index in threads.indices { slides[index] = last[index].flatMap { old.slides[$0] } }
+        }
         guard let old, old.textSize == textSize else {
             for index in threads.indices where hasWords(index) {
                 unsettled.insert(index)
@@ -151,6 +162,7 @@ struct Plan {
         }
         away = there
         guard !moved.isEmpty else { return [] }
+        isWholeOld = true
         var parts = moved
         for index in changed {
             parts += line(index) + spots(index)
@@ -202,7 +214,7 @@ struct Plan {
     func room(ofThread index: Int) -> CGRect? {
         guard let route = routes[index] else { return nil }
         let thread = threads[index], around = thread.style.width + 8
-        let line = route.bounds.insetBy(dx: -around, dy: -around)
+        let line = whole.all(index).reduce(route.bounds.insetBy(dx: -around, dy: -around)) { $0.union($1.rect) }
         return roomForLabel(index, route).map(line.union) ?? line
     }
 
@@ -219,7 +231,58 @@ struct Plan {
 
     // MARK: Words on a thread, and the loop where they have no room
 
-    func hasWords(_ index: Int) -> Bool { threads[index].label?.isEmpty == false }
+    func hasWords(_ index: Int) -> Bool { !threads[index].keepsWords && threads[index].label?.isEmpty == false }
+
+    /// The words of a thread that never cuts them off, and where they are seen at this moment. Nil while the names of those it
+    /// ties can't be read either.
+    func wholeWords(_ index: Int, zoom: CGFloat) -> WholeWords.One? {
+        guard threads[index].keepsWords, var words = wholeWords(zoom)[index] else { return nil }
+        if let slide = slides[index] { words.middle = slide.place(words.middle) }
+        return words
+    }
+
+    private func wholeWords(_ zoom: CGFloat) -> [Int: WholeWords.One] {
+        if let known = whole.known(zoom) { return known }
+        let found = placeWholeWords(zoom)
+        whole.keep(found, zoom)
+        return found
+    }
+
+    private func placeWholeWords(_ zoom: CGFloat) -> [Int: WholeWords.One] {
+        guard threads.contains(where: \.keepsWords) else { return [:] }
+        func isRead(_ id: BoardID) -> Bool { frame(of: id).map { Detail(zoom: zoom, shown: CGSize(width: $0.width * zoom, height: $0.height * zoom), textSize: textSize) != .sign } ?? true }
+        var lines: [WholeWords.Line] = []
+        for (index, thread) in threads.enumerated() where thread.keepsWords {
+            guard let route = routes[index] else { continue }
+            let isSaid = thread.label?.isEmpty == false && (thread.from.things + thread.to.things).allSatisfy(isRead)
+            lines.append(.init(index: index, route: route, width: isSaid ? widths[index] : nil, isAside: thread.style.isDashed))
+        }
+        return WholeWords.places(for: lines, among: frames, zoom: zoom, textSize: textSize)
+    }
+
+    /// Finds their places again after something moved.
+    private mutating func settleWholeWords(_ zoom: CGFloat, moves: Bool) -> [CGRect] {
+        guard isWholeOld else { return [] }
+        isWholeOld = false
+        var parts: [CGRect] = []
+        let before = whole
+        whole = WholeWords()
+        // At every size that is still in some picture.
+        for size in before.zooms {
+            let old = before.known(size) ?? [:], new = placeWholeWords(size)
+            whole.keep(new, size)
+            for index in Set(old.keys).union(new.keys) where old[index] != new[index] {
+                parts += [old[index], new[index]].compactMap { $0?.rect }
+                guard moves, size == zoom, let from = old[index], let to = new[index], let was = before.home(index), let route = routes[index] else { continue }
+                // It goes along with its line, and only slides to where it stands differently on it.
+                let seen = slides[index]?.place(from.middle) ?? from.middle, away = CGVector(dx: seen.x + route.middle.x - was.x - to.middle.x, dy: seen.y + route.middle.y - was.y - to.middle.y)
+                if slides[index] != nil || hypot(away.dx, away.dy) * zoom > 6 { slides[index] = Slide(away, after: slides[index]) }
+            }
+        }
+        for index in slides.keys where !moves || whole.known(zoom)?[index] == nil { slides[index] = nil }
+        whole.stand(routes.map { $0?.middle })
+        return parts
+    }
 
     /// The free stretch between the things on both sides of a thread's middle. Nil where one lies on it.
     private func gap(_ index: Int) -> (low: CGFloat, high: CGFloat)? {
@@ -334,8 +397,8 @@ struct Plan {
     /// - Parameter moves: whether threads may take a moment to curl up and straighten.
     /// - Returns: every part of the board that looks different now.
     mutating func settleWords(zoom: CGFloat, moves: Bool) -> [CGRect] {
-        guard !unsettled.isEmpty else { return [] }
-        var parts: [CGRect] = []
+        var parts = settleWholeWords(zoom, moves: moves)
+        guard !unsettled.isEmpty else { return parts }
         let moves = moves && zoom >= readable, radius = Loop.radius(zoom: zoom, textSize: textSize), all = unsettled, other = rerouted
         (unsettled, rerouted) = ([], [])
         // A board that was shown before goes on from what it looked like then.
@@ -373,7 +436,9 @@ struct Plan {
 
     /// - Returns: every part of the board that looks different now.
     mutating func advanceCurls(by step: TimeInterval) -> [CGRect] {
-        var parts: [CGRect] = []
+        var parts = seenSliding()
+        for index in slides.keys { if slides[index]!.advance(by: step) { slides[index] = nil } }
+        parts += seenSliding()
         for (index, curl) in curls {
             parts += spots(index)
             var curl = curl
@@ -384,10 +449,15 @@ struct Plan {
         return parts
     }
 
+    /// Where words on their way are seen at this moment.
+    private func seenSliding() -> [CGRect] {
+        slides.flatMap { index, slide in whole.all(index).map { slide.place($0.rect) } }
+    }
+
     /// Everything on its way is there at once.
     mutating func endCurls() -> [CGRect] {
-        defer { curls = [:] }
-        return curls.keys.flatMap { index in spots(index) + spots(index, nil, stands[index].map { [($0.loop, Loop.radius(zoom: $0.zoom, textSize: textSize))] } ?? []) }
+        defer { (curls, slides) = ([:], [:]) }
+        return seenSliding() + whole.zooms.flatMap { zoom in slides.keys.compactMap { whole.known(zoom)?[$0]?.rect } } + curls.keys.flatMap { index in spots(index) + spots(index, nil, stands[index].map { [($0.loop, Loop.radius(zoom: $0.zoom, textSize: textSize))] } ?? []) }
     }
 
     /// The thread whose loop is under the pointer. It is easier to hit than it looks, but what lies there exactly comes first.
@@ -426,6 +496,7 @@ struct Plan {
     func frame(of id: BoardID) -> CGRect? { number[id].map { frames[$0] } }
     func home(of id: BoardID) -> CGRect? { number[id].map { homes[$0] } }
     func thread(_ id: BoardID) -> BoardThread? { threadNumber[id].map { threads[$0] } }
+    func number(ofThread id: BoardID) -> Int? { threadNumber[id] }
     func route(of id: BoardID) -> Route? { threadNumber[id].flatMap { routes[$0] } }
     func threads(at id: BoardID) -> [BoardID] { (tied[id] ?? []).filter { routes[$0] != nil }.map { threads[$0].id } }
 
@@ -440,7 +511,7 @@ struct Plan {
     func threads(touching rect: CGRect) -> [Int] {
         routes.indices.filter { index in
             guard let route = routes[index] else { return false }
-            return route.crosses(rect) || roomForLabel(index, route)?.intersects(rect) == true
+            return route.crosses(rect) || roomForLabel(index, route)?.intersects(rect) == true || whole.all(index).contains { $0.rect.intersects(rect) }
         }
     }
 
@@ -448,7 +519,7 @@ struct Plan {
     func threads(drawnIn rect: CGRect, zoom: CGFloat) -> [Int] {
         routes.indices.filter { index in
             guard let route = routes[index] else { return false }
-            if route.crosses(rect) { return true }
+            if route.crosses(rect) || wholeWords(index, zoom: zoom)?.rect.intersects(rect) == true { return true }
             guard roomForLabel(index, route)?.intersects(rect) == true else { return false }
             let loop = loop(index, zoom: zoom).map { [($0.loop, Loop.radius(zoom: zoom, textSize: textSize))] } ?? []
             let all = CGRect(origin: route.middle, size: .zero).insetBy(dx: -widths[index] * 0.85 - 24, dy: -48)
@@ -469,6 +540,8 @@ struct Plan {
         if let id = threadWithLoop(at: place, camera) { return .thread(id) }
         let there = camera.toBoard(place)
         if let index = frames.lastIndex(where: { $0.contains(there) }) { return .thing(ids[index]) }
+        // Beside its line a word is still the line's.
+        if let index = threads.indices.last(where: { wholeWords($0, zoom: camera.zoom)?.rect.contains(there) == true }) { return .thread(threads[index].id) }
         let room: CGFloat = 22, reach = room / camera.zoom
         var thread: (id: BoardID, far: CGFloat)?
         for index in threads(touching: CGRect(x: there.x, y: there.y, width: 0, height: 0).insetBy(dx: -reach, dy: -reach)) {

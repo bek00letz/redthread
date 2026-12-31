@@ -62,9 +62,14 @@ import Testing
         let paper = try #require(stage.page.paper(for: line.id))
         #expect(paper.parts.count == 2 && paper.parts.allSatisfy { $0.places.count == 1 })
         _ = paper.view
-        #expect(paper.buttons.count == 2)
-        paper.buttons[1].onPress()
+        #expect(paper.buttons.map(\.words) == ["Go to these words", "That’s not right", "Go to these words", "That’s not right"])
+        paper.buttons[2].onPress()
         #expect(stage.went.count == 1 && stage.went[0].quote.string.contains("cousin"))
+        // A no to one of them settles it.
+        paper.buttons[3].onPress()
+        try await stage.settle()
+        #expect(stage.board.contents.threads.map(\.id) == [line.id] && stage.board.contents.threads[0].label?.contains("?") == false, "\(stage.board.contents.threads.map(\.label))")
+        #expect(!stage.reader.questions.contains { if case .twoFacts = $0.subject { true } else { false } })
     }
 
     @Test func twoWithOneNameAreToldApart() async throws {
@@ -114,7 +119,7 @@ import Testing
         #expect(try stage.opened == [stage.id("Isolde"), stage.id("Isolde")])
         let before = stage.session.project
         let menu = try #require(stage.page.board(stage.board, menuFor: [stage.name("Isolde")], at: .zero))
-        #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) == ["Open the card", "Has died"])
+        #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) == ["Open the card", "Tie to somebody", "Has died"])
         #expect(stage.session.project == before)
     }
 

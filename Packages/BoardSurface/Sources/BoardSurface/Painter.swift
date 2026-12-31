@@ -42,9 +42,9 @@ final class Painter {
         }
         /// All the words of a picked thread, in front of everything.
         func labels(_ belongs: (BoardThread) -> Bool = { _ in true }) {
-            guard !board.picked.isEmpty, camera.zoom >= board.readable else { return }
+            guard !board.picked.isEmpty else { return }
             for index in plan.threads(drawnIn: near, zoom: camera.zoom) where board.picked.contains(plan.threads[index].id) && belongs(plan.threads[index]) {
-                drawAllWords(index, plan, camera, board.look, sheet.screen)
+                if camera.zoom >= board.readable || plan.threads[index].keepsWords { drawAllWords(index, plan, camera, board.look, sheet.screen) }
             }
         }
         func things(_ belongs: (BoardID) -> Bool = { _ in true }) {
@@ -158,8 +158,7 @@ final class Painter {
             }
         }
         context.restoreGState()
-        guard zoom >= board.readable else { return }
-        for index in shown {
+        for index in shown where zoom >= board.readable || plan.threads[index].keepsWords {
             if !board.picked.contains(plan.threads[index].id) {
                 drawLabel(index, plan, camera, look, screen)
             } else if saysAll {
@@ -171,6 +170,7 @@ final class Painter {
     /// The words of a thread as far as there is room for them. Where there is too little, a loop in the thread says that
     /// something is written there.
     private func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {
+        if plan.threads[index].keepsWords { return drawWholeWords(index, plan, camera, look, screen, isPicked: false) }
         guard let words = plan.words(index, zoom: camera.zoom) else { return }
         drawWords(index, plan, camera, look, screen, at: camera.toView(words.middle), width: words.width * camera.zoom, strength: words.strength)
     }
@@ -178,6 +178,7 @@ final class Painter {
     /// All the words of a thread, in front of everything and always large enough to read.
     /// - Parameter staysInView: for as long as the author looks at them, and never past the edge of the view.
     func drawAllWords(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat, staysInView: Bool = false) {
+        if plan.threads[index].keepsWords { return drawWholeWords(index, plan, camera, look, screen, isPicked: true) }
         guard let route = plan.routes[index] else { return }
         var place = camera.toView(route.middle)
         // Beside the loop, which stays to be seen.
@@ -188,14 +189,22 @@ final class Painter {
         drawWords(index, plan, camera, look, screen, at: place, width: nil, staysInView: staysInView)
     }
 
+    /// Words that are never cut off, where they found room.
+    private func drawWholeWords(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat, isPicked: Bool) {
+        guard let words = plan.wholeWords(index, zoom: camera.zoom) else { return }
+        drawWords(index, plan, camera, look, screen, at: camera.toView(words.middle), width: isPicked ? nil : .infinity, scale: words.scale)
+    }
+
     /// - Parameters:
     ///   - place: their middle, in the view.
     ///   - width: what there is room for. Nil for all of them, in front of the things.
+    ///   - scale: how large they are, if not as large as the board makes them.
     private func drawWords(
-        _ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat, at place: CGPoint, width: CGFloat?, strength: CGFloat = 1, staysInView: Bool = false
+        _ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat, at place: CGPoint, width: CGFloat?, scale: CGFloat? = nil, strength: CGFloat = 1,
+        staysInView: Bool = false
     ) {
         guard let label = plan.threads[index].label, !label.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
-        let zoom = width == nil ? max(camera.zoom, plan.textSize) : camera.zoom, style = NSMutableParagraphStyle()
+        let zoom = scale ?? (width == nil ? max(camera.zoom, plan.textSize) : camera.zoom), style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
         let text = NSAttributedString(string: label, attributes: [.font: Self.wordsFont(zoom), .foregroundColor: look.ink, .paragraphStyle: style])
         var size = text.size(), middle = onPixel(camera.toBoard(place), camera, screen)
