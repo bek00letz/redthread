@@ -78,10 +78,10 @@ struct PackageTests {
             blocks[0] = .object(block)
             object["opening"] = .array(blocks)
         }
-        try FileManager.default.createDirectory(at: path("board/pins"), withIntermediateDirectories: true)
-        try Data("anything".utf8).write(to: path("board/pins/one.bin"))
-        try Data("{\"cards\": 3}".utf8).write(to: path("board.json"))
-        try FileManager.default.createSymbolicLink(atPath: path("link").path, withDestinationPath: "board.json")
+        try FileManager.default.createDirectory(at: path("plans/late"), withIntermediateDirectories: true)
+        try Data("anything".utf8).write(to: path("plans/late/one.bin"))
+        try Data("{\"cards\": 3}".utf8).write(to: path("plans.json"))
+        try FileManager.default.createSymbolicLink(atPath: path("link").path, withDestinationPath: "plans.json")
         try FileManager.default.createDirectory(at: path("empty"), withIntermediateDirectories: true)
         try listAgain()
         let sectionBytes = try JSON(data: Data(contentsOf: path(section)))
@@ -97,9 +97,9 @@ struct PackageTests {
             #expect(object["future"] == extra, "\(name)")
         }
         #expect(try JSON(data: Data(contentsOf: path(section))) == sectionBytes)
-        #expect(try Data(contentsOf: path("board/pins/one.bin")) == Data("anything".utf8))
-        #expect(try Data(contentsOf: path("board.json")) == Data("{\"cards\": 3}".utf8))
-        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: path("link").path) == "board.json")
+        #expect(try Data(contentsOf: path("plans/late/one.bin")) == Data("anything".utf8))
+        #expect(try Data(contentsOf: path("plans.json")) == Data("{\"cards\": 3}".utf8))
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: path("link").path) == "plans.json")
         #expect(FileManager.default.fileExists(atPath: path("empty").path))
     }
 
@@ -317,12 +317,12 @@ struct PackageTests {
 
     @Test("An unknown file that something else changes while the project is open is carried as it is now")
     func unknownFileChanges() throws {
-        try Data("one".utf8).write(to: path("board.json"))
+        try Data("one".utf8).write(to: path("plans.json"))
         var opened = try ProjectPackage.open(file)
-        try Data("two, longer".utf8).write(to: path("board.json"))
+        try Data("two, longer".utf8).write(to: path("plans.json"))
         opened.project.title = "Changed"
         try opened.save()
-        #expect(try Data(contentsOf: path("board.json")) == Data("two, longer".utf8))
+        #expect(try Data(contentsOf: path("plans.json")) == Data("two, longer".utf8))
         #expect(try ProjectPackage.open(file).notices == [])
     }
 

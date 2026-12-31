@@ -83,7 +83,7 @@ extension Project {
 
     /// Another state of this project takes the place of `current`, such as with Undo. If that is from before the first
     /// pin, its board is empty and not away.
-    mutating func keepBoardPlace(of current: Project) {
+    package mutating func keepBoardPlace(of current: Project) {
         if board == nil, current.board != nil { board = Pinboard() }
     }
 }

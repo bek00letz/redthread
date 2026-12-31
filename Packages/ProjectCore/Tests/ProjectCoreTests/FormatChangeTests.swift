@@ -58,7 +58,7 @@ struct FormatChangeTests {
         package.project.title = "Changed"
         try package.save()
         var read = try ProjectPackage.open(file)
-        #expect(read.format == .current)
+        #expect(read.format == FormatVersion(major: 1, minor: 2), "There is no pinboard in it, so nothing needs a newer one")
         #expect(read.notices.map(\.kind) == [.missing])
         read.project.title = old.title
         #expect(read.project == old)
@@ -112,12 +112,13 @@ struct FormatChangeTests {
             var newer = try RandomSession(seed: seed, knowing: minor, with: start.project)
             #expect(older.project.decisions.allSatisfy { $0.comesBack == nil && !$0.isReal })
             if minor == 0 { #expect(older.project.decisions.allSatisfy { $0.names.isEmpty && $0.world == nil }) }
+            #expect(older.project.board == nil)
             for _ in 0..<40 {
                 try older.advance()
                 try newer.advance()
             }
             #expect(older.log == newer.log, "seed \(seed)")
-            let kept = try read(OlderProgram.reveal(ProjectParts.encode(older.project)))
+            let kept = try read(OlderProgram.reveal(ProjectParts.encode(older.project).merging(OlderProgram.unknownFiles(in: hidden)) { mine, _ in mine }))
             #expect(kept == newer.project, "seed \(seed)")
         }
     }
