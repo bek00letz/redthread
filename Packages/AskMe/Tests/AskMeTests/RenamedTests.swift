@@ -1,9 +1,9 @@
 import AppKit
-import PinboardPage
+@testable import PinboardPage
 import ProjectModel
 import ProjectSession
 import StoryCards
-import StoryReading
+@testable import StoryReading
 import Testing
 @testable import AskMe
 
@@ -60,7 +60,8 @@ struct RenamedTests {
         }
 
         var choices: [SubjectChoice] { [] }
-        func confirm(_ subject: Subject) throws { try reader.confirm(ItemID(subject.uuid), as: .person) }
+        /// A scene, where a hole is, needs nobody to confirm it.
+        func confirm(_ subject: Subject) throws { if subject.form == .item { try reader.confirm(ItemID(subject.uuid), as: .person) } }
         func open(_ subject: Subject) {}
     }
 

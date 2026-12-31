@@ -105,7 +105,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         view = scroll
         textSizeChanged()
         refresh()
-        session.observe(self) { [weak self] _ in self?.refresh() }
+        session.observe(self) { [weak self] in self?.refresh(after: $0.cause) }
         session.beforeChanges(self) { [weak self] in if self?.isTaking == false { self?.finishComposing() } }
     }
 
@@ -163,7 +163,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     private var note: ExactString? { jotting.flatMap(session.words) }
 
     /// Shows what the project has, if that is something else, for example after Undo.
-    private func refresh() {
+    private func refresh(after cause: ProjectSession.Change.Cause = .edit) {
         let note = self.note
         let canWrite = session.isEditable && note != nil
         if page.isEditable != canWrite { page.isEditable = canWrite }
@@ -173,11 +173,18 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         guard let note, note != shown, !isTaking else { return }
         finishComposing()
         let old = Array(shown.string.utf16), new = Array(note.string.utf16)
-        // The caret goes to the end of what is different, where the author looks for it.
+        // After Undo the caret goes to the end of what is different, where the author looks for it.
         let same = zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count
+        var caret = max(new.count - same, 0), isAuthorsPlace = false
+        // If the words changed from elsewhere, such as a new name everywhere, it stays between the letters it is between.
+        if cause == .edit {
+            let own = page.selectedRange().upperBound
+            if own >= old.count - same { (caret, isAuthorsPlace) = (new.count - (old.count - own), true) }
+            else if own <= zip(old, new).prefix(while: { $0 == $1 }).count { (caret, isAuthorsPlace) = (own, true) }
+        }
         fill(note)
-        page.setSelectedRange(NSRange(location: max(new.count - same, 0), length: 0))
-        page.scrollRangeToVisible(page.selectedRange())
+        page.setSelectedRange(NSRange(location: caret, length: 0))
+        if !isAuthorsPlace { page.scrollRangeToVisible(page.selectedRange()) }
     }
 
     private func fill(_ note: ExactString) {

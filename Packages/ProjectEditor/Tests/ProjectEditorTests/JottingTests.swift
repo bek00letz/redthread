@@ -97,6 +97,22 @@ struct JottingTests {
         #expect(note(0) == "She already knows.\nThe doo" && editor.page.string == note(0))
     }
 
+    @Test("When the words change from elsewhere the caret stays between the same letters, and Undo shows what is different")
+    func caret() throws {
+        type("Mara has a map")
+        func replace(_ words: String) throws { _ = try session.change("Rename everywhere") { project, _ in
+            try project.setNote(ExactString(words), of: scenes[0])
+            return nil
+        } }
+        try replace("Greta has a map")
+        #expect(editor.page.string == "Greta has a map" && editor.page.selectedRange() == NSRange(location: 15, length: 0))
+        session.undo()
+        #expect(editor.page.string == "Mara has a map" && editor.page.selectedRange().location < 5)
+        editor.page.setSelectedRange(NSRange(location: 0, length: 0))
+        try replace("Greta has a map")
+        #expect(editor.page.selectedRange().location == 0)
+    }
+
     @Test("Each scene has its own, and what was typed stays with the one it was typed for")
     func follows() {
         type("first")
