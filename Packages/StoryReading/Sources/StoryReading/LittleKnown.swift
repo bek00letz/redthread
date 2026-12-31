@@ -18,7 +18,7 @@ extension BookReader {
     static let often = (paragraphs: 4, scenes: 2)
 
     /// Whom the author could say more about, in the order of the list. Where the reading is in doubt, nobody is among them:
-    /// whether this is a person at all, or which of several with one name.
+    /// whether this is a person at all, which of several with one name, or whether what the book says is about them.
     public var littleKnown: [LittleKnown] {
         guard let reading else { return [] }
         let project = session.project, belongings = project.belongings, left = project.leftAlone(reading.record)
@@ -30,7 +30,8 @@ extension BookReader {
             if kind == .place, !reading.facts.isSomebodyThere(entity.id) { return nil }
             // One thing is next to nothing. What the author wrote down themselves is something, wherever they did.
             let ties = reading.record.containments.count { $0.inner == entity.id || $0.outer == entity.id }
-            guard reading.facts(about: entity.id).count + ties <= 1, project.item(entity.id)?.note.isEmpty ?? true, belongings.pins(of: .item(entity.id)).isEmpty else { return nil }
+            let mayBeTheirs = reading.facts.questions(about: .item(entity.id)).count
+            guard reading.facts(about: entity.id).count + mayBeTheirs + ties <= 1, project.item(entity.id)?.note.isEmpty ?? true, belongings.pins(of: .item(entity.id)).isEmpty else { return nil }
             for mention in entity.mentions {
                 let now = place(of: mention.passage)
                 if let passage = now.passage, let section = now.section {

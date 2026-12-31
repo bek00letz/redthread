@@ -27,9 +27,10 @@ final class AskMeTests: AppTestCase {
         choose("Section", "Add title page")
         assertComes(window.outlines.firstMatch.staticTexts["Title page"].firstMatch, "Its row in the sidebar")
         XCTAssertEqual(asked, before)
+        let written = book
         app.typeText(" with the rope")
         wait("The note goes on where it was") { self.note.value as? String == "The one with the rope" }
-        XCTAssertFalse(book.contains("rope"), "Nothing of it is in the book")
+        XCTAssertEqual(book, written, "Nothing of it is in the book")
     }
 
     func testAQuestionLeadsToItsWordsAndWaitsForTheAuthor() {

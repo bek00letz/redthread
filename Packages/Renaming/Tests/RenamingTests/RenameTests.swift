@@ -264,6 +264,22 @@ struct RenameTests {
         #expect(untouched.board == story.project.board)
     }
 
+    @Test("A label is the author's own word like a note, also with only a part of the name, and what speaks against it is asked")
+    func labels() async throws {
+        var story = try Story("Marta slept.", rename: names, only: settled)
+        let ids = ["Marta’s week", "Marta Vance, again", "Rosemary", "The Marta"].map { story.project.addLabel(name: ExactString($0), color: .palette("sky"), ids: &story.ids) }
+        let plan = await story.plan()
+        #expect(plan.ownNotes.map(\.place) == ids.prefix(2).map(TextPlace.labelName) && plan.ownNotes.map(\.new) == ["Edda’s", "Edda Holm"])
+        #expect(plan.look.map(\.place) == [.labelName(ids[3])])
+        func labels(after entries: [RenamePlan.Entry]) throws -> [String] {
+            var project = story.project
+            try plan.apply(entries, to: &project)
+            return project.labels.filter { ids.contains($0.id) }.map(\.name.string)
+        }
+        #expect(try labels(after: plan.sure + plan.ownNotes) == ["Edda’s week", "Edda Holm, again", "Rosemary", "The Marta"])
+        #expect(try labels(after: plan.sure + plan.ownNotes.dropFirst()) == ["Marta’s week", "Edda Holm, again", "Rosemary", "The Marta"])
+    }
+
     @Test("A plan for a text that has changed changes nothing")
     func changedProject() async throws {
         let story = try Story("Then Marta came.", rename: names, only: settled), plan = await story.plan()

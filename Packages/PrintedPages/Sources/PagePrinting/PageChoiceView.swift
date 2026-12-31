@@ -19,7 +19,7 @@ public final class PageChoiceView: NSView {
         }
     }
 
-    private let place: Place
+    private let place: Place, region: Locale
     private let kinds = NSPopUpButton(), sizes = NSPopUpButton()
     private let kindName = NSTextField(labelWithString: "Pages:"), sizeName = NSTextField(labelWithString: "Size:")
     private let words = NSTextField(wrappingLabelWithString: "")
@@ -28,8 +28,9 @@ public final class PageChoiceView: NSView {
     /// What was chosen for the other kind comes back with it.
     private var lastSizes: [PageKind: PaperSize] = [:]
 
-    public init(_ choice: PageChoice, _ place: Place) {
-        (self.choice, self.place) = (choice, place)
+    /// - Parameter region: decides which size is the usual one of a kind that wasn't chosen before.
+    public init(_ choice: PageChoice, _ place: Place, in region: Locale = .current) {
+        (self.choice, self.place, self.region) = (choice, place, region)
         super.init(frame: .zero)
         lastSizes[choice.kind] = choice.size
         kinds.addItems(withTitles: choice.script == nil ? PageChoice.kinds.map(PageChoice.name(of:)) : [choice.name])
@@ -69,7 +70,7 @@ public final class PageChoiceView: NSView {
     @objc private func choose(_ sender: NSPopUpButton) {
         let kind = choice.script == nil ? PageChoice.kinds[max(0, kinds.indexOfSelectedItem)] : choice.kind
         let size = sender === sizes && sizes.indexOfSelectedItem >= 0 ? PageChoice.sizes(for: kind)[sizes.indexOfSelectedItem] : lastSizes[kind]
-        let new = PageChoice(kind, size, script: choice.script)
+        let new = PageChoice(kind, size, script: choice.script, in: region)
         lastSizes[kind] = new.size
         guard new != choice else { return }
         choice = new
@@ -96,7 +97,7 @@ public final class PageChoiceView: NSView {
     /// As much as the longest words need, whichever kind is chosen. Nothing around it moves then.
     private func makeRoom() {
         let heights = PageChoice.kinds.map { kind in
-            words.stringValue = words(for: PageChoice(kind, script: choice.script))
+            words.stringValue = words(for: PageChoice(kind, script: choice.script, in: region))
             return words.sizeThatFits(NSSize(width: Self.width, height: .greatestFiniteMagnitude)).height
         }
         wordsHeight.constant = ceil(heights.max() ?? 0)
