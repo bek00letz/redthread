@@ -54,5 +54,10 @@ if let file = CommandLine.arguments.dropFirst().first {
         await score("\(novel.name), plain rules", [novel], nil, NameFinder())
         await score("\(novel.name), Apple's model", [novel], try Replay(novel.name), nil)
     }
+    let third = try PracticeStory.third(), last = try PracticePassage.passages(in: "third-passages").map(\.story)
+    await score("Third story, plain rules", [third], nil, NameFinder())
+    await score("Third story, Apple's model", [third], try Replay(third.name), nil)
+    await score("Passages, third, plain rules", last, nil, NameFinder())
+    await score("Passages, third, Apple's model", last, try Replay("third-passages"), nil)
     print(details.joined(separator: "\n"))
 }

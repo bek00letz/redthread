@@ -234,4 +234,17 @@ import Testing
         for name in ["Darcy", "Wickham", "Lydia", "Charlotte"] { #expect(one.record.entities.contains { $0.kind == .person && $0.names.contains { $0.text == name } }, "\(name)") }
         for word in ["Monday", "Christmas", "Nonsense", "Indeed", "Bennets", "Oh"] { #expect(one.record.one(word) == nil, "\(word)") }
     }
+
+    /// The marked texts, with the rules alone. More names may be found; more that are none, or of the wrong kind, may not.
+    /// `third-story.txt` and `third-passages.txt` are left out: they had one score, in docs/MEMORY.md.
+    @Test func theMarkedTextsHoldLittleThatIsNoName() async throws {
+        var score = NameScore()
+        for story in try [PracticeStory.second()] + PracticeStory.novels() + PracticePassage.all().map(\.story) {
+            score.add(story, await MemoryReader(suggester: nil, finder: Self.silent).read(story.project).record)
+        }
+        print("\(NameScore.head)\n\(score.line("Marked texts, rules without word data"))\n\(score.details.joined(separator: "\n"))")
+        #expect(score.people.right >= 125 && score.places.right >= 58)
+        #expect(score.people.wrongKind.count + score.places.wrongKind.count <= 3)
+        #expect(score.wrong.count + score.wrongAsked.count <= 7)
+    }
 }

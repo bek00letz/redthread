@@ -33,7 +33,7 @@ final class Recorder: NameSuggester {
 }
 
 let wanted = Set(CommandLine.arguments.dropFirst())
-let stories = try PracticeStory.all() + PracticeStory.novels(), files = ["passages"]
+let stories = try PracticeStory.all() + PracticeStory.novels() + [PracticeStory.third()], files = ["passages", "third-passages"]
 guard wanted.isSubset(of: stories.map(\.name) + files) else {
     print("Asks Apple's on-device model about the practice stories and keeps its answers for the tests. Takes a few minutes.")
     print("Name some of these to record only them: \((stories.map(\.name) + files).joined(separator: ", "))")

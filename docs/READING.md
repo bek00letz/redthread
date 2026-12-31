@@ -41,7 +41,7 @@ Plain rules without a model take seconds and show no progress.
 
 `reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. With anything but "ready" the plain search goes on alone and the text not read is in `gaps`.
 
-**Without a model nobody is found** except the people and places the author added or confirmed. Dates are found all the same.
+**Without a model plain rules look for names** and find fewer than a model does ([MEMORY.md](MEMORY.md#without-a-model)). That text stays in `gaps`, and a model reads it as soon as there is one. While a model is still reading, names from the rules stand in for the passages ahead of it, and go if the model leaves them out. Dates are found all the same.
 
 A model is a value of `ReadingModel`: something that names, something that sorts phrases, and its state. Another model is another value. `secondOpinion` is the place for the engine. Neither is built.
 
@@ -82,7 +82,7 @@ For the author to decide. All fit as decisions of new kinds, in a minor version.
 
 ## The file on this Mac
 
-One file for each project in `Readings`, with a version. It holds names, the identity each was given, one word for the kind of each phrase, and fingerprints of passages. No sentences. A damaged file, or one of another version or project, is read again from nothing.
+One file for each project in `Readings`, with a version. It holds names, words that look like one and how often each is used how, the identity each was given, one word for the kind of each phrase, and fingerprints of passages. No sentences. A damaged file, or one of another version or project, is read again from nothing.
 
 It goes when the project is thrown away, with a name or without. Taking a project off the library's list leaves it, like the caret's place, because that can be undone.
 
@@ -94,12 +94,13 @@ An invented book of 154,549 words in 40 chapters, optimised build, on an Apple s
 |---|--:|
 | Longest turn of the main thread, typing while it reads | 0.4 to 3.6 ms in seven runs |
 | The same, typing with no reading | 0.2 to 1.1 ms |
-| First reading without a model, nobody known yet | 4 s |
-| First reading with a model that takes no time | 12 s |
+| First reading without a model, names by plain rules | 6 s |
+| The same, longest turn of the main thread while typing | 0.3 ms |
+| First reading with a model that takes no time | 10 to 12 s |
 | Opening it again | 5 to 7 s |
 | From the last key to the new result, with all pauses | 8 s |
 | Memory | 113 to 144 MB |
-| File on this Mac | 1 MB |
+| File on this Mac | 1.5 MB |
 
 A turn lasts from the main thread waking up until it has nothing left to do. It leaves out how long macOS takes to wake it. Seen from another thread, with that included, single waits of 16 and 19 ms came up while reading, and of 8 ms with no reading at all.
 

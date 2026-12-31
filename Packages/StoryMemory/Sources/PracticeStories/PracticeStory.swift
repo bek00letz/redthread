@@ -38,9 +38,14 @@ public struct PracticeStory: Sendable {
         }
     }
 
-    public static func second() throws -> PracticeStory {
-        let text = try String(contentsOf: fixtures.appending(path: "second-story.txt"), encoding: .utf8)
-        return try PracticeStory(name: "second-story", chapters: ("\n" + text).components(separatedBy: "\n# ").dropFirst().map {
+    public static func second() throws -> PracticeStory { try marked("second-story") }
+
+    /// Kept for one score of the finder of names, taken once that was done.
+    public static func third() throws -> PracticeStory { try marked("third-story") }
+
+    private static func marked(_ name: String) throws -> PracticeStory {
+        let text = try String(contentsOf: fixtures.appending(path: "\(name).txt"), encoding: .utf8)
+        return try PracticeStory(name: name, chapters: ("\n" + text).components(separatedBy: "\n# ").dropFirst().map {
             $0.drop { $0 != "\n" }.trimmingCharacters(in: .newlines)
         })
     }
