@@ -60,6 +60,22 @@ What is inside a `.pages` file is Apple's own, described nowhere, and changes wi
 
 `App/Checks/pages-trial.sh` tries all of it with the real Pages and an invented document. It takes over the screen for a moment, so run it only when nobody minds.
 
+**Tried with the real Pages 14.5 on 31 December 2026,** with a short document of two chapters, once with Pages closed and once with that same document open in it:
+
+- Every sentence came across, and the document was unchanged.
+- Pages may write its copy where we ask for it. No copy was left behind.
+- macOS asked one question, whether the app may control Pages.
+- Pages never became the app in front. It was gone again where it had been closed, and kept its document where it had been open.
+
+**Still open:**
+
+- **Whether a window of Pages can be seen.** The author saw one, and it isn't known when. If it was the script making the document, nothing is wrong. But macOS promises less than it seems: `hides` has an app hide itself once, after it starts, and Apple says a hidden app may show itself again at any time. **If Pages is already open and not hidden, nothing in our code hides the window of our copy.** The script now watches for every window.
+- **Text boxes.** Pages wouldn't make one from a script. Someone has to make the document by hand and give it to the script.
+- **Comments and tracked changes,** for the same reason.
+- **A whole book:** how long it takes, and whether headings and footnotes come along.
+- **Pages from 2026 on** (`com.apple.Pages`).
+- **A document that is still in iCloud,** one with a password, and one from an old version.
+
 ## Pasting
 
 `PastedText` is what arrives by pasting or dropping: the text, the files of its pictures and what stayed behind. The editor asks for it, and [APP.md](APP.md#copying-and-pasting) says what it does with it.
@@ -103,6 +119,6 @@ If a file goes through another program in between, its bookmarks and styles may 
 
 **Really made by another program:** one file that LibreOffice saved, and files that macOS writes from TextEdit, a web page and rich text while the tests run.
 
-**Not checked yet:** no exported file was opened in Word itself, no file made by Word or Google Docs was read, and the real Pages was never asked. Try both with real ones before the first release.
+**Not checked yet:** no exported file was opened in Word itself, no file made by Word or Google Docs was read, and Pages has only been tried [with one small document](#pages-documents). Try both with real ones before the first release.
 
 macOS leaves the address of a link out of the Word files it writes, for example from TextEdit. There is nothing to bring in then, and nothing in the file to report it by.

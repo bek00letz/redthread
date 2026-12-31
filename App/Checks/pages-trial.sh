@@ -22,7 +22,8 @@ if codesign --display --entitlements - --xml "$app" 2>/dev/null | grep -q "tempo
   stop "This build was made for the window tests and may read every file, so it would prove nothing. Use a plain Debug build. Nothing was started."
 fi
 binary="$app/Contents/MacOS/$(about CFBundleExecutable)"
-folder="pages-trial"; work=$(mktemp -d); failures=0; process=""; watcher=""; box=""
+folder="pages-trial"; work=$(mktemp -d); failures=0; process=""; watchers=(); box=""
+here="$(cd "$(dirname "$0")" && pwd -P)"
 
 ids=("com.apple.Pages" "com.apple.iWork.Pages"); pages=""
 runs() { for id in "${ids[@]}"; do [[ -z "$(lsappinfo find "bundleid=$id")" ]] || return 0; done; return 1; }
@@ -43,8 +44,13 @@ if runs; then stop "Close Pages first. This must not touch anything that is open
 if [[ -n "$(copies)" ]]; then stop "This build is running already. Close it first."; fi
 
 register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+rest() {
+  local id
+  for id in ${watchers[@]+"${watchers[@]}"}; do kill "$id" 2>/dev/null || true; wait "$id" 2>/dev/null || true; done
+  watchers=()
+}
 clean() {
-  [[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true
+  rest
   [[ -z "$process" ]] || kill "$process" 2>/dev/null || true
   rm -rf "$work"
   # Otherwise the Finder would go on offering this build for Word and Pages documents.
@@ -61,6 +67,7 @@ document="$work/The Late Boat.pages"
 if [[ -n "$given" ]]; then
   cp -R "$given" "$document"
 else
+  echo "Pages makes the document first. It shows itself for that."
   # The dictionary has to be known before the script runs, so the identifier is written into it.
   box=$(osascript - "$document" <<SCRIPT
 on run {place}
@@ -86,18 +93,31 @@ SCRIPT
 fi
 before=$(print "$document")
 
+# Each window of Pages that came, when, and for how long.
+shown() {
+  awk '$1 == "seen" { if (!($2 in first)) { first[$2] = $3; size[$2] = $4 } last[$2] = $3 }
+    END { for (one in first) printf "       a window of %s came after %.1f seconds and was there for %.1f\n", size[one], first[one], last[one] - first[one] }' "$work/windows"
+}
+
 round() {
   echo "$1"
+  echo "  From here on, no new window of Pages should appear."
   : >"$work/front"
+  osascript -l JavaScript "$here/pages-windows.js" "${ids[@]}" >"$work/windows" 2>"$work/blind" &
+  watchers+=($!)
+  for _ in $(seq 40); do grep -q "^ready" "$work/windows" && break; sleep 0.25; done
+  grep -q "^ready" "$work/windows" || stop "The list of windows can't be read, so nobody could say whether Pages stays out of sight. $(cat "$work/blind")"
+  ( while true; do lsappinfo info -only bundleid "$(lsappinfo front)" >>"$work/front" || true; sleep 0.2; done ) &
+  watchers+=($!)
   open -n -a "$app" "$document" --args -RehearsalFolder "$folder" -RehearsalStart fresh -RehearsalPages real -OpeningWordFiles start-writing
   for _ in $(seq 60); do process=$(copies | tail -1); [[ -z "$process" ]] || break; sleep 0.5; done
   [[ -n "$process" ]] || stop "The app didn't start."
-  ( while true; do lsappinfo info -only bundleid "$(lsappinfo front)" >>"$work/front" || true; sleep 0.2; done ) &
-  watcher=$!
   read -r -p "  Answer what macOS asks. Press Return once the book is open, or once the app says why not. " _
-  kill "$watcher" 2>/dev/null || true; wait "$watcher" 2>/dev/null || true
-  watcher=""
+  check "The windows were watched all the time" 'kill -0 "${watchers[0]}" 2>/dev/null'
+  rest
   check "Pages never came to the front" '! grep -qi "com.apple.*pages" "$work/front"'
+  check "No new window of Pages appeared" '! grep -q "^seen" "$work/windows"'
+  shown
   check "The document is unchanged" '[[ "$(print "$document")" == "$before" ]]'
 }
 
