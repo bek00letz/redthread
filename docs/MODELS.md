@@ -1,6 +1,6 @@
 # The model connection
 
-A proposal for how the app connects to a language model. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built, and of step 3 everything that doesn't depend on which model answers. No model is asked for ties yet. The rest is not built, and the author hasn't decided on it yet. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
+How the app connects to a language model. Decided by the author on 31 December 2026. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built, and of step 3 everything that doesn't depend on which model answers. No model is asked for ties yet. Step 2 is being built. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
 
 **In short**
 
@@ -10,12 +10,13 @@ A proposal for how the app connects to a language model. Step 1 of [part 8](#8-o
 - Before the yes the app shows how much text it is, not an amount of money.
 - First to build: the door itself with Apple's model behind it, then online models with the author's own key, then family ties for the People board. Models on this Mac come later.
 
-**For the author to decide**
+**Decided by the author**
 
-1. **Does online reading start by itself, or with a button?** Recommended: a button. It keeps sending and cost in sight.
-2. **One yes per book and service, for all jobs?** Recommended: yes.
-3. **Amount of text, or money?** Recommended: text, with a link to the prices.
-4. **Sign the app with a certificate before the first key?** Recommended: yes. This Mac already has suitable ones from Apple, so there is no new fee. Whether to use one is still open.
+1. **Online reading starts with a button,** not by itself. It keeps sending and cost in sight.
+2. **One yes per book and service,** for all jobs.
+3. **The app shows the amount of text, not money,** with a link to the prices.
+4. **The app may be signed with a certificate** this Mac already has. That happens when a build is installed. Its name is never in the repository.
+5. **Online comes before models on this Mac.**
 
 Six pictures go with this, each light and dark: adding a model, the key, the yes, a model for each job, no credit left, and the quick change. They are drawn from real views off screen, with invented words, and kept outside the repository.
 
@@ -110,7 +111,7 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 
 ## 4. Cost
 
-**Show the amount of text, not money.** Recommended, because prices don't hold still: Google's Gemini 3.8 Flash doubles on 1 January 2027, the day after this was written. Anthropic, OpenAI and Google don't give prices in their lists of models, so an amount in the app would be typed in by us, and wrong sooner or later. OpenRouter does give them, and there it can be shown.
+**Show the amount of text, not money,** because prices don't hold still: Google's Gemini 3.8 Flash doubles on 1 January 2027, the day after this was written. Anthropic, OpenAI and Google don't give prices in their lists of models, so an amount in the app would be typed in by us, and wrong sooner or later. OpenRouter does give them, and there it can be shown.
 
 The question says how many words, roughly how many tokens, that the author pays the service, and links to its price page. Afterwards "What was sent" shows what was really used, which every service reports with its answer.
 
@@ -224,7 +225,7 @@ Online comes before local, because the author wants to choose among services, an
 
 **Costly to change later**
 
-| Decision | Recommended | Why it is costly |
+| Decision | Decided | Why it is costly |
 | --- | --- | --- |
 | What a yes covers | Book and service | A yes given for less can't be stretched to more |
 | Where the network is | Only in the helper | Hard to take back from the app once parts use it |
@@ -232,7 +233,7 @@ Online comes before local, because the author wants to choose among services, an
 | What the author decides | Apart from any model | It is in the book's file |
 | The passage apart from the instructions | From the first job | Else every job is rewritten |
 
-## Tried, not sure, and where the papers disagree
+## Tried, and not sure
 
 **Tried:** the size of Apple's model was read on this Mac. The pictures were drawn and looked at. No model was called, no key was used, and nothing was sent but requests for public pages.
 
@@ -245,9 +246,3 @@ Online comes before local, because the author wants to choose among services, an
 - Whether a local model at 8 billion parts is good enough in languages other than English.
 
 **Pages the rest rests on:** prices of [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing) and [Google](https://aistudio.google.com/docs/pricing); Ollama on [text length](https://docs.ollama.com/context-length) and its [online models](https://docs.ollama.com/cloud); LM Studio on [forms](https://lmstudio.ai/docs/developer/openai-compat/structured-output) and [other computers](https://lmstudio.ai/docs/lmlink); Apple on [the keychain](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains), [its cloud model](https://developer.apple.com/private-cloud-compute/) and [plugging in other models](https://developer.apple.com/videos/play/wwdc2026/339/).
-
-**Where the papers disagree**
-
-- docs/FLOW-REVIEW.md lets online reading start only with a button. The task for this proposal speaks of reading in the background. Here: a button starts it, and then it runs in the background.
-- docs/PRODUCT.md, AGENTS.md and docs/PLAN.md ask for consent for each book. The task leaves it open. Here it is for each book, and for each service as well, which is stricter.
-- docs/PLAN.md settles Go or Swift, and the task leaves it open. Here the plan holds.

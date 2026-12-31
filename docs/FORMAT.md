@@ -19,7 +19,7 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 | `versions/` | Named versions of the whole project. Chapters that did not change between versions share one copy. |
 | `damaged/` | Files that could not be read, set aside when the project needed their name |
 
-**Not inside:** anything the app can work out again by reading the text. Found facts belong in a cache on each Mac. Consent to use an online model also stays on the Mac.
+**Not inside:** anything the app can work out again by reading the text. Found facts belong in a cache on each Mac. The yes to an online service, for this book, also stays on the Mac.
 
 ## How text is stored
 
