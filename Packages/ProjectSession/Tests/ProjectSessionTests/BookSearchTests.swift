@@ -22,7 +22,12 @@ struct BookSearchTests {
 
     private func settle(_ what: String = "", _ isTrue: () -> Bool, _ place: SourceLocation = #_sourceLocation) async {
         let end = ContinuousClock.now + .seconds(10)
-        while !isTrue(), .now < end { try? await Task.sleep(for: .milliseconds(5)) }
+        var looks = 0
+        // Hundreds of tests share the main thread, so time alone can pass without a single look.
+        while !isTrue(), .now < end || looks < 500 {
+            looks += 1
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         #expect(isTrue(), "\(what)", sourceLocation: place)
     }
 
@@ -99,7 +104,7 @@ struct BookSearchTests {
         search.look(for: FindQuery("tide"))
         search.replace(with: "wave")
         await settle { search.plan?.count == 14 }
-        search.leaveOut([search.result.matches[0].id], true)
+        search.leaveOut([try #require(search.result.matches.first).id], true)
         #expect(try await search.replaceAll(undoName: { "Replace \($0)" }, keeping: "Before") == 13)
         #expect(UndoWords.title("Undo", session.undoName) == "Undo replace 13")
         await settle { search.result.matches.count == 1 }

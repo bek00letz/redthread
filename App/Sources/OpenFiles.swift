@@ -9,6 +9,8 @@ final class OpenFiles {
         var project: String
         var name: String
         var bookmark: Data
+        /// Tells two copies of one project apart. Nil in a list from before this was written down.
+        var path: String?
     }
 
     private let file: URL
@@ -20,24 +22,34 @@ final class OpenFiles {
     }
 
     /// Notes a file after opening it and after every save, because a save puts a new folder at the address.
-    func note(_ url: URL, project: String) {
+    /// - Parameter earlier: where it was when it was noted last, if it was moved or saved somewhere else.
+    func note(_ url: URL, project: String, earlier: URL?) {
         guard let bookmark = try? url.bookmarkData(
             options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil
         ) else { return }
-        let entry = Entry(project: project, name: url.deletingPathExtension().lastPathComponent, bookmark: bookmark)
-        if let index = all.firstIndex(where: { $0.project == project }) { all[index] = entry } else { all.append(entry) }
+        let entry = Entry(
+            project: project, name: url.deletingPathExtension().lastPathComponent, bookmark: bookmark, path: url.path
+        )
+        let known = all.firstIndex { $0.project == project && ($0.path == nil || $0.path == earlier?.path || $0.path == url.path) }
+        if let known { all[known] = entry } else { all.append(entry) }
         write()
     }
 
-    func forget(_ project: String) {
-        all.removeAll { $0.project == project }
+    func forget(_ entry: Entry) {
+        all.removeAll { $0 == entry }
+        write()
+    }
+
+    func forget(_ project: String, at url: URL?) {
+        all.removeAll { $0.project == project && ($0.path == nil || $0.path == url?.path) }
         write()
     }
 
     /// Puts the list in the order the windows had, the one in front last.
     func note(_ documents: [ProjectDocument]) {
-        let order = documents.compactMap { $0.session.map { "\($0.project.id)" } }
-        all.sort { (order.firstIndex(of: $0.project) ?? -1) < (order.firstIndex(of: $1.project) ?? -1) }
+        let order = documents.compactMap { $0.fileURL?.path }
+        func place(_ entry: Entry) -> Int { entry.path.flatMap(order.firstIndex(of:)) ?? -1 }
+        all.sort { place($0) < place($1) }
         write()
     }
 

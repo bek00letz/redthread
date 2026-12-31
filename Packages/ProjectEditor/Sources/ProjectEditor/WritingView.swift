@@ -46,6 +46,8 @@ protocol WritingViewOwner: AnyObject {
     /// - Returns: false if there is none.
     @discardableResult
     func openNote(at position: Int) -> Bool
+    /// A click on its number, which also closes it.
+    func pressNote(at position: Int) -> Bool
 }
 
 /// The page. It lets AppKit do what it is good at, which is typing, input methods, dictation, selection and
@@ -248,7 +250,7 @@ class WritingView: NSTextView {
         let point = convert(event.locationInWindow, from: nil)
         let isPlain = event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control])
         if isPlain, event.clickCount == 1, let (position, element) = element(at: point) {
-            if case .note = element.content, owner?.openNote(at: position) == true { return }
+            if case .note = element.content, owner?.pressNote(at: position) == true { return }
             // The first click selects it. From then on it can be dragged like selected words.
             let place = NSRange(location: position, length: 1)
             if selectedRange() != place {
@@ -511,6 +513,6 @@ final class SpokenElement: NSAccessibilityElement {
     override func accessibilityPerformPress() -> Bool {
         let page = page
         let position = place.position
-        return MainActor.assumeIsolated { page?.owner?.openNote(at: position) == true }
+        return MainActor.assumeIsolated { page?.owner?.pressNote(at: position) == true }
     }
 }

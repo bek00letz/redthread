@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 import ProjectModel
 import Renaming
 import StoryMemory
@@ -140,7 +141,40 @@ struct Story {
         return await MemoryReader(suggester: Namer(names: suggested + names)).read(project, answers: project.authorAnswers).record
     }
 
-    func plan() async -> RenamePlan { Renamer().plan(NewName(item, forms), in: project, record: await record()) }
+    /// With words whose kind the tests know, unless a test asks for another tagger.
+    func plan(_ renamer: Renamer = .withKnownWords) async -> RenamePlan { renamer.plan(NewName(item, forms), in: project, record: await record()) }
+}
+
+/// The words of the tests and their kinds, the same on every Mac. A word that isn't here is a verb, which raises no doubt.
+final class KnownWords: WordTagger {
+    private static let kinds: [NLTag: String] = [
+        .determiner: "the a an every no another his",
+        .noun: "day soup petals boy letter others model cinnamon hope sort god",
+        .adjective: "good last true young tired honest born small cold",
+        .adverb: "very truly again slowly then there",
+        .pronoun: "he she it they who him",
+        .preposition: "in at to of from by about on",
+        .conjunction: "and that because",
+        .number: "one two",
+        .placeName: "paris virginia sydney florence texas",
+    ]
+    private static let table = Dictionary(kinds.flatMap { kind, words in words.split(separator: " ").map { (String($0), kind) } }, uniquingKeysWith: { first, _ in first })
+
+    func tag(at position: Int, in text: String, _ scheme: NLTagScheme, language: String) -> NLTag? {
+        guard language == "en", let word = Words.read(text).first(where: { $0.range.contains(position) }) else { return nil }
+        let kind = Self.table[word.key.lowercased()]
+        if scheme == .nameType { return kind == .placeName ? kind : word.isCapitalised && kind == nil ? .personalName : .otherWord }
+        return kind == .placeName ? .noun : kind ?? (word.isCapitalised ? .noun : .verb)
+    }
+}
+
+/// A Mac without data for the language. This is all it says.
+final class NoWords: WordTagger {
+    func tag(at position: Int, in text: String, _ scheme: NLTagScheme, language: String) -> NLTag? { scheme == .nameType ? .other : .otherWord }
+}
+
+extension Renamer {
+    static let withKnownWords = Renamer(tagger: { KnownWords() })
 }
 
 struct Namer: NameSuggester {

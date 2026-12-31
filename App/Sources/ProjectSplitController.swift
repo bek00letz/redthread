@@ -103,7 +103,9 @@ final class ProjectSplitController: NSSplitViewController {
         words.name = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
         words.onOpen = { [weak self] in self?.open(.section($0), isClick: true) }
         words.onNewDay = { [weak self] in self?.showWords() }
-        sidebar.footer.onCount = { [weak self] in self?.showWordCount(nil) }
+        words.button = { [weak self] in self.flatMap { $0.isSidebarShown ? $0.sidebar.footer.count : nil } }
+        words.onceButtonIsThere = { [weak self] in self?.onceSidesAreThere($0) }
+        sidebar.footer.onCount = { [weak self] in self?.showWords(.counts, isButton: true) }
         bar.onAct = { [weak self] message in self?.onMessage(message) }
         bar.onPutAway = { [weak self] message in self?.onPutAway(message) }
         host.onAdd = { [weak self] in self?.newChapter(nil) }
@@ -182,6 +184,7 @@ final class ProjectSplitController: NSSplitViewController {
         let new = Set(widths.keys), leaving = shownSides.subtracting(new), coming = new.subtracting(shownSides)
         shownSides = new
         for side in leaving { keyboard?.leave(panel(side)) }
+        if leaving.contains(.sidebar) { words.close() }
         if coming.contains(.inspector) { followInInspector() }
         guard view.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             // Those that leave go first, so that the window never has to hold all of them.
@@ -306,18 +309,28 @@ final class ProjectSplitController: NSSplitViewController {
     /// Shows the project where the author left it. Called once the window has its size.
     func start() {
         fitSidebar()
-        let place = session.memory.place
-        let known = place.flatMap { SectionID($0.section) }.flatMap { session.project.sections[$0] == nil ? nil : $0 }
-        let section = known ?? firstToWrite
-        sidebar.show(contents, workingIn: section)
+        sidebar.show(contents, workingIn: rememberedPlace.flatMap { SectionID($0.section) } ?? firstToWrite)
         countWords()
-        guard let section else { return host.show(nil) }
-        makeEditor(section)
-        if known != nil, let place { editor?.show(section, at: place) } else { editor?.show(section, at: nil) }
-        restoreSecondPage()
-        if pages?.other == nil { fit.hideSecondPage() }
-        fitSidebar()
+        if session.project.sections.isEmpty { return host.show(nil) }
+        openPages()
         followCaret()
+    }
+
+    /// Nil if that chapter isn't there.
+    private var rememberedPlace: WritingPlace? {
+        guard let place = session.memory.place, let id = SectionID(place.section), session.project.sections[id] != nil else { return nil }
+        return place
+    }
+
+    /// One page or two, as the author left them. Also when all chapters were gone, and some are back.
+    private func openPages() {
+        let place = rememberedPlace
+        guard let section = place.flatMap({ SectionID($0.section) }) ?? firstToWrite else { return }
+        makeEditor(section)
+        editor?.show(section, at: place)
+        restoreSecondPage()
+        if pages?.other == nil { fit.hideSecondPage() } else { fit.showSecondPage() }
+        fitSidebar()
     }
 
     /// The first chapter of the body, or whatever there is.
@@ -385,8 +398,8 @@ final class ProjectSplitController: NSSplitViewController {
             fit.hideSecondPage()
             host.show(nil)
             followInInspector()
-        } else if editor == nil, let first = firstToWrite {
-            makeEditor(first)
+        } else if editor == nil {
+            openPages()
         }
     }
 

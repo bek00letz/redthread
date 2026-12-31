@@ -261,6 +261,20 @@ final class BesideTests: AppTestCase {
         wait("The author is on the page they were on") { self.words(self.right).contains("Here. And on. ") }
     }
 
+    /// The only chapter goes, and with it both pages. When it is back, so are they.
+    func testBothPagesComeBackWithTheirChapter() {
+        launch("beside gone", ["RehearsalSize": "1300x760"])
+        app.typeText("The only words.")
+        toggle()
+        assertComes(right, "The second page")
+        row("Chapter 1").rightClick()
+        app.menuItems["Delete"].firstMatch.click()
+        assertGoes(only, "The chapter")
+        app.typeKey("z", modifierFlags: .command)
+        assertComes(right, "The second page")
+        wait("Both show the chapter") { self.words(self.left).contains("The only words.") && self.words(self.left) == self.words(self.right) }
+    }
+
     // MARK: The same chapter twice
 
     /// Letters at random on both sides. Both pages have to agree at all times, and so does the file afterwards.

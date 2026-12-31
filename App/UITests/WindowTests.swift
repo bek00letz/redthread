@@ -109,6 +109,46 @@ final class WindowTests: AppTestCase {
         XCTAssertEqual(text, "Not named yet.\n")
     }
 
+    /// The app can't quit while a sheet is open. A project without a name still counts as unsaved after that.
+    func testAfterAQuitThatWasRefusedClosingStillAsks() {
+        launch("refused quit")
+        app.typeText("Not named yet.")
+        let sheet = app.windows.firstMatch.sheets.firstMatch
+        app.typeKey("s", modifierFlags: .command)
+        assertComes(sheet, "The save panel")
+        app.typeKey("q", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertNotEqual(app.state, .notRunning)
+        if sheet.exists { app.typeKey(.escape, modifierFlags: []) }
+        assertGoes(sheet, "The save panel")
+        XCTAssertEqual(text, "Not named yet.\n")
+        app.typeText(" And more.")
+        app.typeKey("w", modifierFlags: .command)
+        assertComes(sheet, "The question whether to keep it")
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(sheet, "The question")
+        XCTAssertEqual(text, "Not named yet. And more.\n")
+        // And quitting without a sheet asks nothing and loses nothing.
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 15))
+        launch("refused quit", fresh: false)
+        XCTAssertEqual(text, "Not named yet. And more.\n")
+    }
+
+    func testAProjectTheAuthorDeletesDoesNotComeBack() {
+        launch("deleting")
+        app.typeText("Not wanted.")
+        let window = app.windows.firstMatch, sheet = window.sheets.firstMatch
+        app.typeKey("w", modifierFlags: .command)
+        assertComes(sheet, "The question whether to keep it")
+        sheet.buttons["Delete"].firstMatch.click()
+        assertGoes(window, "The window")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 15))
+        launch("deleting", fresh: false)
+        XCTAssertFalse(text.contains("Not wanted."))
+    }
+
     func testKeyboardAlone() {
         launch("keyboard", ["RehearsalSample": "novel"])
         let first = text
@@ -416,6 +456,28 @@ final class WindowTests: AppTestCase {
         // A click anywhere else closes it too.
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.95)).click()
         wait("A click closes the note") { !note.exists }
+        XCTAssertEqual(text, before)
+    }
+
+    /// The number is the button of its note.
+    func testPressingANumberTwiceInQuickSuccession() {
+        openTheChart("footnote twice", "light")
+        let before = text, note = app.popovers.textViews.firstMatch
+        footnote(2).click()
+        assertComes(note, "The note")
+        footnote(2).click()
+        assertGoes(note, "The note")
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertFalse(note.exists, "The click that closed it opened it again")
+        footnote(2).click()
+        assertComes(note, "The note")
+        app.typeKey(.escape, modifierFlags: [])
+        footnote(2).click()
+        assertComes(note, "The note, right after Escape")
+        app.typeText(" Yet.")
+        wait("The keyboard is in the note") { note.value as? String == "By whom, nobody has ever said. Yet.\n" }
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(note, "The note")
         XCTAssertEqual(text, before)
     }
 

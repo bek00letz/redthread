@@ -7,19 +7,26 @@ import SwiftUI
 
 /// What opens from the word count: the counts of everything around the author with a target for each, and the writing
 /// history behind them. Both are looked at for a moment, so they share one popover, which goes when the author writes on.
-final class WordsPanel: NSObject, NSPopoverDelegate {
+final class WordsPanel: NSObject {
     enum Page { case counts, history }
 
     private let session: ProjectSession
-    private let popover = NSPopover()
+    private let panel = SmallPanel()
     private let model = WordsModel()
-    private let pages = WordsPages()
+    private var pages: WordsPages?
     private var history: HistoryListController?
-    private var page = Page.counts
+    /// What is open, or about to be. Nothing once the panel is on its way out.
+    private var page: Page?
     private var reading: Task<Void, Never>?
+    /// Opens it, as soon as there is something in it and a place for it.
+    private var opening: (() -> Void)?
     /// All the words there are, also those the history knows nothing about.
     private var total = 0
 
+    /// The word count in the sidebar, while it can be seen.
+    var button: () -> NSView? = { nil }
+    /// The sidebar may still be on its way.
+    var onceButtonIsThere: (@escaping () -> Void) -> Void = { $0() }
     /// What the sidebar calls a chapter.
     var name: (SectionID) -> String = { _ in "" }
     var onOpen: (SectionID) -> Void = { _ in }
@@ -29,8 +36,7 @@ final class WordsPanel: NSObject, NSPopoverDelegate {
     init(_ session: ProjectSession) {
         self.session = session
         super.init()
-        popover.behavior = .transient
-        popover.delegate = self
+        panel.onClose = { [weak self] in self?.closed() }
         model.onAim = { [weak session] target, words in
             guard let session, session.project.words(aimedAt: target) != words else { return }
             do { try session.setTarget(words, for: target) } catch { NSSound.beep() }
@@ -39,49 +45,73 @@ final class WordsPanel: NSObject, NSPopoverDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(dayChanged), name: .NSCalendarDayChanged, object: nil)
     }
 
-    func toggle(_ page: Page, from button: NSView) {
-        if popover.isShown { return page == self.page ? popover.performClose(nil) : show(page) }
-        show(page) { [weak self, weak button] in
-            guard let self, let button, button.window != nil else { return }
-            popover.contentViewController = pages
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: button.isFlipped ? .minY : .maxY)
-        }
+    var wasClosedByThisClick: Bool { panel.wasClosedByThisClick }
+
+    /// - Parameter isButton: its button opens and closes it, whatever it shows. A command asks for one of the pages.
+    func toggle(_ page: Page, isButton: Bool) {
+        if let now = self.page, isButton || now == page { close() } else { show(page) }
     }
 
-    /// - Parameter open: puts the popover on the screen, once there is something in it.
-    private func show(_ page: Page, _ open: (() -> Void)? = nil) {
+    func close() { if panel.isOpen { panel.close() } else { closed() } }
+
+    private func closed() {
         reading?.cancel()
+        opening = nil
+        history = nil
+        pages = nil
+        page = nil
+    }
+
+    private func show(_ page: Page) {
+        reading?.cancel()
+        self.page = page
         guard page == .history else {
+            history = nil
             // Made anew, so that nothing typed the last time is still there.
             let holder = NSHostingController(rootView: WordsView(model: model))
             holder.sizingOptions = .preferredContentSize
-            return turn(to: page, holder, holder.sizeThatFits(in: NSSize(width: 1000, height: 1000)), open)
+            return turn(to: holder, holder.sizeThatFits(in: NSSize(width: 1000, height: 1000)))
         }
         reading = Task { [weak self] in
-            guard let days = await self?.readHistory(), let self, !Task.isCancelled, open != nil || popover.isShown else { return }
+            guard let days = await self?.readHistory(), let self, !Task.isCancelled else { return }
             let list = HistoryListController()
             list.name = { [weak self] in self?.name($0) ?? "" }
             list.canOpen = { [weak self] in self?.session.project.sections[$0] != nil }
             list.onBack = { [weak self] in self?.show(.counts) }
             list.onOpen = { [weak self] section in
-                self?.popover.close()
+                self?.close()
                 self?.onOpen(section)
             }
             fill(list, days)
             history = list
-            turn(to: page, list, list.size, open)
+            turn(to: list, list.size)
         }
     }
 
-    private func turn(to page: Page, _ next: NSViewController, _ size: NSSize, _ open: (() -> Void)?) {
-        self.page = page
-        if page == .counts { history = nil }
-        popover.animates = open != nil || !Motion.isReduced
-        pages.show(next, size, isAnimated: open == nil && popover.isShown && !Motion.isReduced)
-        open?()
-        popover.animates = true
-        // The keyboard stays with what is shown. The counts choose by themselves when they open.
-        if let history { history.table.window?.makeFirstResponder(history.table) } else if open == nil { next.view.window?.makeFirstResponder(next.view) }
+    private func turn(to next: NSViewController, _ size: NSSize) {
+        guard let pages, panel.isOpen else {
+            opening = { [weak self] in self?.open(next, size) }
+            return onceButtonIsThere { [weak self] in
+                // Only what was asked for last, and nothing if it was closed again before it came.
+                let opening = self?.opening
+                self?.opening = nil
+                opening?()
+            }
+        }
+        panel.change(isAnimated: !Motion.isReduced) { pages.show(next, size, isAnimated: !Motion.isReduced) }
+        // The keyboard stays with what is shown.
+        next.view.window?.makeFirstResponder(history?.table ?? next.view)
+    }
+
+    private func open(_ first: NSViewController, _ size: NSSize) {
+        // The sidebar could be sent away again in the meantime.
+        guard let button = button(), button.window != nil else { return closed() }
+        let pages = WordsPages()
+        pages.show(first, size, isAnimated: false)
+        self.pages = pages
+        guard panel.open(pages, .beside(button.bounds, of: button, button.isFlipped ? .minY : .maxY)) else { return closed() }
+        // The counts choose by themselves who has the keyboard.
+        if let history { history.table.window?.makeFirstResponder(history.table) }
     }
 
     /// Years of days are put in order away from the main thread. It takes a moment too short to say so.
@@ -99,7 +129,7 @@ final class WordsPanel: NSObject, NSPopoverDelegate {
 
     /// Something was undone while the list is open, or a chapter has another name.
     private func refreshHistory() {
-        guard page == .history, popover.isShown else { return }
+        guard history != nil, panel.isOpen else { return }
         reading?.cancel()
         reading = Task { [weak self] in
             guard let days = await self?.readHistory(), let self, !Task.isCancelled, let history else { return }
@@ -110,13 +140,6 @@ final class WordsPanel: NSObject, NSPopoverDelegate {
     @objc private func dayChanged() {
         // It can be posted from any thread.
         DispatchQueue.main.async { [weak self] in self?.onNewDay() }
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        reading?.cancel()
-        history = nil
-        pages.clear()
-        popover.contentViewController = nil
     }
 
     /// - Parameter scene: the scene the author is in, if the sidebar lists it.

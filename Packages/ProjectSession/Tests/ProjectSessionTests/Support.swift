@@ -1,6 +1,6 @@
 import Foundation
 import InventedText
-import ProjectFile
+@testable import ProjectFile
 import ProjectModel
 import Testing
 @testable import ProjectSession
@@ -36,8 +36,54 @@ final class Desk {
     }
 
     /// Acts as if the app was gone: nothing is saved or tidied, and a new launch may use every journal.
-    @MainActor func crash(_ session: ProjectSession) async {
+    @MainActor func crash(_ session: ProjectSession) async { letGo() }
+
+    /// Ends every claim on a journal, as the end of the app does.
+    func letGo() {
         for name in journals { JournalClaims.release(folders.journals.appending(path: name, directoryHint: .isDirectory)) }
+    }
+
+    /// Turns every journal into one from before it was written down which files were read, and which file it is for.
+    func makeJournalsOld() throws {
+        for name in journals {
+            let folder = folders.journals.appending(path: name), file = folder.appending(path: "journal")
+            try? FileManager.default.removeItem(at: folder.appending(path: "file"))
+            var data = try Data(contentsOf: file), old = Data()
+            while let lineEnd = data.firstIndex(of: 0x0A) {
+                let count = Int(String(decoding: data[..<lineEnd], as: UTF8.self).split(separator: " ")[1]) ?? 0
+                var json = try JSON(data: Data(data[(lineEnd + 1)...].prefix(count)))
+                if case .object(var object) = json {
+                    object["read"] = nil
+                    json = .object(object)
+                }
+                let content = json.data
+                old += Data("\(sha256(content)) \(content.count)\n".utf8) + content
+                data = Data(data[(lineEnd + 1)...].dropFirst(count))
+            }
+            #expect(!String(decoding: old, as: UTF8.self).contains("\"sha256\""))
+            try old.write(to: file)
+        }
+    }
+
+    /// Every file under the desk that has these words in it.
+    func files(with words: String) -> [String] {
+        (FileManager.default.subpaths(atPath: url.path) ?? []).filter {
+            (try? Data(contentsOf: url.appending(path: $0))).map { String(decoding: $0, as: UTF8.self).contains(words) } ?? false
+        }
+    }
+
+    /// The text of every project without a name, as the next launch finds it.
+    @MainActor func unnamedText() -> String {
+        folders.unnamedProjects().compactMap { try? OpenedProject.openUnnamed($0, folders: folders) }
+            .map { ProjectSession($0).wholeText }.joined()
+    }
+
+    /// Something remembered of reading a project.
+    func noteReading(_ id: ProjectID) throws -> URL {
+        let url = folders.reading(id)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: url)
+        return url
     }
 
     var journals: [String] {
@@ -47,6 +93,11 @@ final class Desk {
 
 extension ProjectSession {
     var firstChapter: SectionID { project.outline[.body][0].section }
+
+    var wholeText: String { project.outline.all.map(text).joined() }
+
+    /// The sections with something in them, in order.
+    var chapters: [SectionID] { project.outline.all.filter { (project.sections[$0]?.length ?? 0) > 20 } }
 
     func text(_ id: SectionID) -> String { project.sections[id]?.plainText ?? "" }
 

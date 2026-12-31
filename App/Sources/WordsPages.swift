@@ -2,7 +2,7 @@ import AppKit
 import ProjectEditor
 
 /// Shows one page of a popover at a time. The popover takes the size of the page, and one page fades into the other.
-final class WordsPages: NSViewController {
+final class WordsPages: NSViewController, SmallPanelContent {
     private var current: NSViewController?
 
     override func loadView() { view = NSView() }
@@ -33,7 +33,7 @@ final class WordsPages: NSViewController {
         }
     }
 
-    func clear() {
+    func panelIsGone() {
         for child in children { child.leave() }
         current = nil
     }

@@ -1,16 +1,7 @@
 name: Engine
 
+# Only by hand. packages.yml does this now, all packages on one Mac. Kept until that has proven itself.
 on:
-  pull_request:
-    paths: &paths
-      - .github/workflows/engine.yml
-      - Config/Product.xcconfig
-      - Engine/**
-      - Packages/EngineClient/**
-      - THIRD-PARTY-NOTICES.md
-  push:
-    branches: [main]
-    paths: *paths
   workflow_dispatch:
 
 permissions:
