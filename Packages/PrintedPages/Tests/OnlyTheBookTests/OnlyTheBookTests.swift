@@ -102,6 +102,7 @@ import WordFiles
                 .fact, about: [.item(somebody)], passages: [book.project.passage(in: first, 0..<4)].compactMap(\.self), answer: own(),
                 names: [own()], in: world, conclusions: [own()], ids: &book.ids
             )
+            book.project.addDecision(.neverAsk, about: [.item(somebody)], answer: "tell-more", names: [own()], in: world, ids: &book.ids)
             book.project.extras["later"] = .string(own())
 
             // The pinboard.
@@ -117,6 +118,10 @@ import WordFiles
                     content, at: PinPlace(x: Double(number) * 100, y: 0), belongingTo: number.isMultiple(of: 2) ? [.item(somebody)] : [.scene(all[0])],
                     ids: &book.ids
                 ))
+            }
+            // What was jotted down for a question the author was asked: about somebody, and about a hole in a scene.
+            for subject in [Subject.item(somebody), .scene(all[0])] {
+                book.project.addPin(.note(own()), at: PinPlace(x: 0, y: 200), belongingTo: [subject], ids: &book.ids)
             }
             try book.project.tiePins(pins[0], pins[1], label: own(), ids: &book.ids)
         }
@@ -150,7 +155,7 @@ import WordFiles
 
     @Test func nothingElseComesOut() async throws {
         let sample = try Kept(), project = sample.book.project
-        #expect(project.problems() == [] && project.board?.pins.count == 9)
+        #expect(project.problems() == [] && project.board?.pins.count == 11)
         let folder = FileManager.default.temporaryDirectory.appending(path: "OnlyTheBook-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }

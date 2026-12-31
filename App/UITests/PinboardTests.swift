@@ -142,23 +142,6 @@ final class PinboardTests: AppTestCase {
         return expected == after ? String(before.prefix(start)) : nil
     }
 
-    /// The question about holes, which comes before a book is printed or exported.
-    private func answer(_ title: String) {
-        let button = window.sheets.firstMatch.buttons[title].firstMatch
-        assertComes(button, "The question")
-        button.click()
-    }
-
-    /// As far as the window that saves. Nothing is saved from here.
-    private func exportAndCancel(_ title: String) {
-        choose("File", "Export", title)
-        answer("Export anyway")
-        let sheet = window.sheets.firstMatch
-        assertComes(sheet.buttons["Export"].firstMatch, "The window that saves")
-        sheet.buttons["Cancel"].firstMatch.click()
-        assertGoes(sheet, "The window that saves")
-    }
-
     func testATitlePageComesWhileTheBoardStays() {
         launch("pinboard title page", whole)
         app.typeText("Begun. ")
@@ -256,7 +239,13 @@ final class PinboardTests: AppTestCase {
         case onThePage
     }
 
-    /// Goes every way into the board and the pages of the panel, and out again. After each comes one letter at once, as from
+    private var done: XCUIElement { window.buttons["Done"].firstMatch }
+    private func ask() {
+        choose("View", "Ask me something")
+        assertComes(window.staticTexts["AskMeQuestion"].firstMatch, "The question")
+    }
+
+    /// Goes every way into the board, the question and the pages of the panel, and out again. After each comes one letter at once, as from
     /// someone who doesn't look, and then the whole book is compared. A new way in or out belongs here.
     func testOneLetterAfterEveryWayInAndOut() {
         launch("pinboard ways", whole)
@@ -327,6 +316,23 @@ final class PinboardTests: AppTestCase {
             }),
             ("back once more", .whereTheyWrote, toggleBoard),
 
+            ("a question", .nowhere, { self.choose("View", "Ask me something") }),
+            ("In my head, beside the question", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
+            ("back to the question", .nowhere, escape),
+            ("back from the question, with Escape", .whereTheyWrote, escape),
+            ("back from a question, with Done", .whereTheyWrote, { self.ask(); self.done.click() }),
+            ("back from a question, from the menu", .whereTheyWrote, { self.ask(); self.choose("View", "Ask me something") }),
+            ("a question, from the board", .nowhere, { self.openBoard(); self.ask() }),
+            ("the book printed, from a question", .nowhere, {
+                self.app.typeKey("p", modifierFlags: .command)
+                self.answer("Print anyway")
+                self.assertComes(self.window.staticTexts.matching(NSPredicate(format: "value CONTAINS 'Printed '")).firstMatch, "The pages")
+                self.assertComes(self.done, "The question")
+            }),
+            ("the board, from a question", .nowhere, openBoard),
+            ("back from both", .whereTheyWrote, toggleBoard),
+            ("a chapter, from a question", .onThePage, { self.ask(); sidebar.staticTexts["The lamp"].firstMatch.click() }),
+
             ("the last places", .nowhere, { self.choose("View", "Where was I?") }),
             ("back from them", .whereTheyWrote, escape),
             ("the holes", .nowhere, { self.choose("View", "Holes") }),
@@ -334,6 +340,7 @@ final class PinboardTests: AppTestCase {
             ("In my head", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
             ("back from the note", .whereTheyWrote, escape),
             ("the panel goes while the keyboard is in it", .whereTheyWrote, { self.showPeople(); self.app.typeKey("i", modifierFlags: [.command, .option]) }),
+            ("a search, from a question", .nowhere, { self.ask(); self.app.typeKey("f", modifierFlags: .command) }),
             ("a search, from the board", .nowhere, { self.openBoard(); self.app.typeKey("f", modifierFlags: .command) }),
         ]
         for way in ways {

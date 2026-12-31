@@ -416,6 +416,14 @@ public final class ProjectSession {
     /// The letter just written pinned a new note. The next one goes on in it.
     func goOn(in pin: PinID) { if case .pinning(nil) = run?.run.kind { run?.run.kind = .pinning(pin) } }
 
+    /// The same after `together`, which ends what was being written.
+    func goOn(in pin: PinID, after first: Run) {
+        guard group == nil else { return }
+        var first = first
+        first.kind = .pinning(pin)
+        run = (first, abs(first.end - first.start), .now)
+    }
+
     private func joins(_ next: Run) -> Bool {
         guard let last = run, last.run.kind == next.kind, last.run.section == next.section else { return false }
         if next.continues { return true }

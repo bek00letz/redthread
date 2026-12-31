@@ -51,6 +51,7 @@ enum MainMenu {
             item(Pinboard.name, #selector(ProjectSplitController.togglePinboard(_:)), "b", [.command, .control]),
         ] + (hasHoles ? [item("Holes", #selector(ProjectSplitController.showHoles(_:)))] : []) + [
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),
+            item(Asking.name, #selector(ProjectSplitController.askMeSomething(_:))),
         ] + (rows.isEmpty ? [] : [.separator()] + rows) + [
             .separator(),
             item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),

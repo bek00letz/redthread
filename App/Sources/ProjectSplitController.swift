@@ -17,6 +17,7 @@ final class ProjectSplitController: NSSplitViewController {
     let inspector: InspectorController
     /// Stands in the page's place for a while.
     let pinboard: Pinboard
+    let asking: Asking
     let host = PageHost()
     /// Nil in a project without any chapter.
     private(set) var pages: PagesController?
@@ -52,6 +53,7 @@ final class ProjectSplitController: NSSplitViewController {
         words = WordsPanel(session)
         sidebar = SidebarController(folding: session.memory.folding)
         pinboard = Pinboard(session)
+        asking = Asking(pinboard.desk)
         inspector = InspectorController(session, model: Product.readingModel, desk: pinboard.desk)
         let known = UserDefaults.standard
         fit = WindowFit(
@@ -92,6 +94,7 @@ final class ProjectSplitController: NSSplitViewController {
         self.inspectorItem = inspectorItem
         prepareInspector()
         pinboard.prepare(self)
+        asking.prepare(self)
 
         sidebar.onOpen = { [weak self] item, isClick in self?.open(item, isClick: isClick) }
         sidebar.onFold = { [weak self] folding in self?.session.memory.folding = folding }
@@ -386,6 +389,7 @@ final class ProjectSplitController: NSSplitViewController {
             inspector.lastPlaces.textSize = size
             inspector.people.textSize = size
             pinboard.textSize = size
+            asking.textSize = size
             inspector.holes.textSize = size
         }
         fitSidebar()
@@ -464,7 +468,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     /// In the text or the title of a chapter, on either page.
     func isOnPage(_ view: NSView?) -> Bool {
-        guard let view, !pinboard.isOpen, let pages = pages?.viewIfLoaded else { return false }
+        guard let view, !isPageCovered, let pages = pages?.viewIfLoaded else { return false }
         return view.isDescendant(of: pages)
     }
 
@@ -535,7 +539,7 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        isPinboardCommandAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
+        isCoveredCommandAvailable(item) ?? isPinboardCommandAvailable(item) ?? isAskingAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
 }
 

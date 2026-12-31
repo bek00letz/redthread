@@ -128,6 +128,10 @@ struct PinFace {
         drawContent(inside)
         NSGraphicsContext.restoreGraphicsState()
         if let strip { Self.draw(strip, CGRect(x: rect.minX, y: inside.maxY, width: rect.width, height: Strip.height)) }
+        Self.drawEdge(rect)
+    }
+
+    static func drawEdge(_ rect: CGRect) {
         PinColor.edge.setStroke()
         NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12).stroke()
     }

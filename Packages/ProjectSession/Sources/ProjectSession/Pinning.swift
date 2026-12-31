@@ -24,14 +24,24 @@ extension ProjectSession {
     ///   - id: nil for a new note.
     ///   - place: where a new one lies.
     ///   - typed, continues, isWordEnd: as in `setNote`.
+    ///   - prepare: what has to be so before a new note can be there, such as that somebody it belongs to is in the book. It
+    ///     is undone with the note.
     /// - Returns: the note that is there now.
     @discardableResult
     public func writePin(
         _ id: PinID?, _ words: String, newAt place: PinPlace = PinPlace(x: 0, y: 0), belongingTo subjects: [Subject] = [], _ name: String = "Note",
-        typed: (start: Int, end: Int)? = nil, continues: Bool = false, isWordEnd: Bool = false
+        typed: (start: Int, end: Int)? = nil, continues: Bool = false, isWordEnd: Bool = false, after prepare: (() throws -> Void)? = nil
     ) throws -> PinID? {
         guard id != nil || !words.isEmpty else { return nil }
         let run = typed.map { Run(.pinning(id), in: nil, from: $0.start, to: $0.end, continues: continues, isWordEnd: isWordEnd) }
+        if id == nil, let prepare {
+            let pin = try together(name) {
+                try prepare()
+                return try writePin(nil, words, newAt: place, belongingTo: subjects, name, typed: typed, continues: continues, isWordEnd: isWordEnd)
+            }
+            if let pin, let run { goOn(in: pin, after: run) }
+            return pin
+        }
         var pin = id
         try change(name, run: run) { project, ids in
             if let id { try project.updatePin(id) { $0.shows = .note(ExactString(words)) } } else {

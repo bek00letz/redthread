@@ -282,6 +282,19 @@ Decided by the author. Their reason leads every later choice: "This is more like
 - **All notes are yellow, like post-its.** There is no colour to choose.
 - **Photos and PDFs can be made larger and smaller,** by a corner or with + and -. Their proportions always stay, and nothing snaps.
 
+## Ask me something
+
+The author's idea, for an evening when they feel they should write and have nothing to write. They ask, and get one question from their own book. What they jot down goes on the pinboard, and never into the book. It takes the place of the page while it is open, because it needs the quiet of one.
+
+- **Only when they ask.** One command in the View menu, below "Where was I?", without a shortcut. No button, no reminder, no count, no streaks, and never by itself.
+- **One question at a time, and only a question.** It never suggests an answer and never says why it asks. The author's words are never rephrased: they only get a capital, and no question mark of ours. The sentence it comes from stands below it, with an empty gap where the hole is, and a click goes there. Where the hole is all there is, it is the sentence before it. Coming back finds the same question and the note as it was.
+- **Two kinds for now:** an open hole, in the author's own words, and "Tell me more about Tobin" for a person who comes up often, or a place the story spends time in, while their card has next to nothing. Often is in more than one scene, so a guard who talks through a single one is left alone. So is a city that is only named, and anybody the reading is unsure about.
+- **What is jotted down is a yellow note** that belongs to that person or place, or to the scene of the hole. The hole stays open, because the jotting isn't the text.
+- **Another question comes without a word about the one before.** Never the same twice in a row, not always the first in the book, and what was asked lately waits until everything else was.
+- **"Don't ask about Tobin" holds for ever,** and is undone like any answer. A hole can only be passed over for now: the author made it.
+- **Closing it keeps what is half written.** Without a letter it leaves nothing behind.
+- **With nothing to ask it says so in one line,** and makes nothing up.
+
 ## The board surface
 
 Decided by the author, for the pinboard and all three boards.

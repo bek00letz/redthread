@@ -339,6 +339,25 @@ struct FactTests {
         #expect(reading.notFound(about: desk.id("the mill")) == [.light, .sound, .smell])
     }
 
+    @Test("The book spends time in a place when the story tells that somebody is there", arguments: [
+        ("Mara waited in the mill.", true), ("She sat at the mill until dark.", true), ("Tom went back to the mill.", true),
+        ("They reached the mill at noon.", true), ("Mara took the lamp and walked into the mill.", true), ("Mara left the mill.", true),
+        ("The mill was dark. Mara slept.", false), ("“I was in the mill,” said Mara.", false), ("Mara had an aunt in the mill.", false),
+        ("Tom was a baker in the mill.", false), ("Tom lived in the mill.", false), ("Mara read about the fire in the mill.", false),
+        ("Mara wrote to the mill.", false), ("She slept while the wheel in the mill turned.", false), ("She did not go to the mill.", false),
+        ("If Tom went to the mill, he would see.", false), ("Mara looked at the mill.", false), ("Did Mara go to the mill?", false),
+        ("Mara came from the mill.", false), ("Snow fell in the mill.", false),
+    ])
+    func somebodyIsThere(_ text: String, _ isThere: Bool) async throws {
+        let desk = try await Desk("Mara and Tom knew the mill. " + text)
+        #expect(await desk.read().isSomebodyThere(desk.id("the mill")) == isThere)
+    }
+
+    @Test func aSceneHeadingSaysWhereItIs() async throws {
+        let desk = try await Desk("INT. the mill - NIGHT\nMara sleeps.", kinds: [.sceneHeading, .action])
+        #expect(await desk.read().isSomebodyThere(desk.id("the mill")))
+    }
+
     // MARK: What else speaks of it
 
     @Test func everyPassageAboutAFactIsListed() async throws {
@@ -368,12 +387,16 @@ struct FactTests {
         var text = PracticeText(chapters: ("\n" + book).components(separatedBy: "\n# ").dropFirst().map {
             $0.drop { $0 != "\n" }.trimmingCharacters(in: .newlines)
         })
+        let there = ["Netherfield", "Longbourn", "Rosings", "Hunsford", "Meryton"], spokenOf = ["Brighton", "Newcastle", "Derbyshire", "Scarborough", "Ramsgate"]
         text.names = [
             ["Elizabeth Bennet", "Elizabeth", "Lizzy"], ["Mr. Darcy", "Darcy"], ["Jane"], ["Mr. Bingley", "Bingley"], ["Mr. Collins"], ["Mrs. Bennet"],
             ["Mr. Bennet"], ["Lydia"], ["Mr. Wickham", "Wickham"], ["Charlotte"], ["Miss Bingley"], ["Lady Catherine"],
-        ].map { ($0[0], .person, $0) }
-        let reading = await FactReader(sorter: nil).read(text.project, record: await text.record())
+        ].map { ($0[0], .person, $0) } + (there + spokenOf).map { ($0, .place, [$0]) }
+        let record = await text.record(), reading = await FactReader(sorter: nil).read(text.project, record: record)
         #expect(!reading.facts.isEmpty && reading.pairs.isEmpty)
+        // Where scenes take place, and towns that are only spoken of.
+        func isThere(_ name: String) throws -> Bool { reading.isSomebodyThere(try #require(record.entities.first { $0.names.contains { $0.text == name } }).id) }
+        #expect(try there.filter { try !isThere($0) } == [] && spokenOf.filter { try isThere($0) } == [])
         #expect(reading.facts.allSatisfy { $0.sentence.quote.string.contains($0.words.quote.string) })
     }
 }

@@ -151,6 +151,23 @@ class AppTestCase: XCTestCase {
         return "There are windows \(windows) and sheets \(sheets)"
     }
 
+    /// The question about holes, which comes before a book is printed or exported.
+    func answer(_ title: String) {
+        let button = app.windows.firstMatch.sheets.firstMatch.buttons[title].firstMatch
+        assertComes(button, "The question")
+        button.click()
+    }
+
+    /// As far as the window that saves. Nothing is saved from here.
+    func exportAndCancel(_ title: String) {
+        choose("File", "Export", title)
+        answer("Export anyway")
+        let sheet = app.windows.firstMatch.sheets.firstMatch
+        assertComes(sheet.buttons["Export"].firstMatch, "The window that saves")
+        sheet.buttons["Cancel"].firstMatch.click()
+        assertGoes(sheet, "The window that saves")
+    }
+
     func assertComes(_ element: XCUIElement, _ what: String, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(what) didn't come. \(whatIsThere)", line: line)
     }

@@ -25,12 +25,12 @@ extension ProjectSession {
     }
 
     /// Every letter is kept at once, and what is written in one go is one undo.
-    /// - Parameters: as in `setNote`.
+    /// - Parameters: as in `setNote`, and `prepare` as in `writePin`.
     /// - Returns: the note these words are in now. For a new one it is the one that was just pinned.
     @discardableResult
     public func write(
         _ words: String, in jotting: Jotting, _ name: String = "Note", typed: (start: Int, end: Int)? = nil, continues: Bool = false,
-        isWordEnd: Bool = false, at place: Place?
+        isWordEnd: Bool = false, at place: Place?, after prepare: (() throws -> Void)? = nil
     ) throws -> Jotting {
         switch jotting {
         case .head(let owner):
@@ -44,7 +44,7 @@ extension ProjectSession {
         case .pin(let id):
             try writePin(id, words, name, typed: typed, continues: continues, isWordEnd: isWordEnd)
         case .newPin(let at, let subjects):
-            if let pin = try writePin(nil, words, newAt: at, belongingTo: subjects, name, typed: typed, continues: continues, isWordEnd: isWordEnd) { return .pin(pin) }
+            if let pin = try writePin(nil, words, newAt: at, belongingTo: subjects, name, typed: typed, continues: continues, isWordEnd: isWordEnd, after: prepare) { return .pin(pin) }
         }
         return jotting
     }
