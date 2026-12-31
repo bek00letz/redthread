@@ -624,6 +624,8 @@ extension RandomSession {
     /// Every place these words are written, in the text, titles, notes, items and answers.
     private func places(of old: String) -> [Project.NameChange] {
         project.texts.compactMap { text in
+            // An older program sees no pinboard.
+            if minor < 3, case .pinnedNote = text.place { return nil }
             let words = text.text.string as NSString
             var parts: [Project.NameChange.Part] = [], from = 0
             while true {

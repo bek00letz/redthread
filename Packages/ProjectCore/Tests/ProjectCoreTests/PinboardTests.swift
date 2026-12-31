@@ -202,7 +202,11 @@ struct PinboardTests {
         project.addPin(.clipping("Mara", source: "Mara"), at: PinPlace(x: 0, y: 0), ids: &ids)
         var without = project
         without.board = nil
-        #expect(project.wordCount == without.wordCount && project.texts.map(\.text) == without.texts.map(\.text))
+        #expect(project.wordCount == without.wordCount)
+        // A rename offers the author's own note, apart from the book, and never somebody else's words.
+        let pinned = project.texts.filter { if case .pinnedNote = $0.place { true } else { false } }
+        #expect(pinned.map(\.text) == ["Mara Mara Mara"] && pinned.allSatisfy(\.place.isNote))
+        #expect(project.texts.filter { !pinned.contains($0) } == without.texts)
         #expect(!project.isUntouched)
     }
 
