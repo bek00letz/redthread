@@ -1,19 +1,7 @@
 name: Story time
 
+# Only by hand. packages.yml does this now, all packages on one Mac. Kept until that has proven itself.
 on:
-  pull_request:
-    paths: &paths
-      - "Packages/StoryTime/**"
-      - "Packages/StoryMemory/Package.swift"
-      - "Packages/StoryMemory/Sources/**"
-      - "Packages/ProjectCore/Package.swift"
-      - "Packages/ProjectCore/Sources/**"
-      - "Fixtures/Stories/**"
-      - "Engine/Fixtures/pride-and-prejudice.txt"
-      - ".github/workflows/dates.yml"
-  push:
-    branches: [main]
-    paths: *paths
   workflow_dispatch:
 
 permissions:

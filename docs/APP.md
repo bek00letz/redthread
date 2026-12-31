@@ -132,4 +132,6 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 
 ## Checks
 
-`.github/workflows/app.yml` tests the packages, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).
+`.github/workflows/packages.yml` tests every other package a change can affect, all on one Mac. `Tools/PackageChecks/choose.py` works out which, from the Package.swift files, so a new package needs no workflow of its own.
+
+`.github/workflows/app.yml` tests ProjectSession and ProjectEditor, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).

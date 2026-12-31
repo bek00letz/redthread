@@ -1,15 +1,7 @@
 name: Project core
 
+# Only by hand. packages.yml does this now, all packages on one Mac. Kept until that has proven itself.
 on:
-  pull_request:
-    paths:
-      - "Packages/ProjectCore/**"
-      - ".github/workflows/core.yml"
-  push:
-    branches: [main]
-    paths:
-      - "Packages/ProjectCore/**"
-      - ".github/workflows/core.yml"
   workflow_dispatch:
     inputs:
       first_seed:
