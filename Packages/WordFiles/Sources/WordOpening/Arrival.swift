@@ -9,6 +9,8 @@ public struct Arrival: Hashable, Sendable {
     /// The name of the Word file.
     public let file: String
     public let date: Date
+    /// "12 chapters, 48,210 words", as it was then. The book goes on from there, and this doesn't.
+    public let found: String
     public let report: WordReport
     /// Nil if they can't be read any more. The report still can.
     public let findings: Findings?
@@ -18,14 +20,16 @@ public struct Arrival: Hashable, Sendable {
     private struct Label: Codable {
         var file: String
         var date: Date
+        var found: String
         var report: WordReport
     }
 
     private static let reportName = "report.json", findingsName = "findings.json", putAwayName = "put-away"
 
-    init(file: String, date: Date, report: WordReport, findings: Findings?) {
+    init(file: String, date: Date, found: String, report: WordReport, findings: Findings?) {
         self.file = file
         self.date = date
+        self.found = found
         self.report = report
         self.findings = findings
     }
@@ -34,7 +38,7 @@ public struct Arrival: Hashable, Sendable {
     func write(to folders: WorkFolders, for project: ProjectID) throws {
         let folder = folders.arrival(project)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try JSONEncoder().encode(Label(file: file, date: date, report: report)).write(to: folder.appending(path: Self.reportName), options: .atomic)
+        try JSONEncoder().encode(Label(file: file, date: date, found: found, report: report)).write(to: folder.appending(path: Self.reportName), options: .atomic)
         if let findings { try JSONEncoder().encode(findings).write(to: folder.appending(path: Self.findingsName), options: .atomic) }
     }
 
@@ -44,14 +48,9 @@ public struct Arrival: Hashable, Sendable {
         guard let data = try? Data(contentsOf: folder.appending(path: reportName)),
               let label = try? JSONDecoder().decode(Label.self, from: data) else { return nil }
         let findings = (try? Data(contentsOf: folder.appending(path: findingsName))).flatMap { try? JSONDecoder().decode(Findings.self, from: $0) }
-        var arrival = Arrival(file: label.file, date: label.date, report: label.report, findings: findings)
+        var arrival = Arrival(file: label.file, date: label.date, found: label.found, report: label.report, findings: findings)
         arrival.isPutAway = FileManager.default.fileExists(atPath: folder.appending(path: putAwayName).path)
         return arrival
-    }
-
-    /// Whether there is one, without reading it.
-    public static func exists(for project: ProjectID, in folders: WorkFolders) -> Bool {
-        FileManager.default.fileExists(atPath: folders.arrival(project).appending(path: reportName).path)
     }
 
     public static func putAway(_ project: ProjectID, in folders: WorkFolders) {

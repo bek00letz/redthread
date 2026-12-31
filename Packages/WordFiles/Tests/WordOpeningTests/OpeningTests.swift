@@ -64,7 +64,7 @@ struct OpeningTests {
         #expect(again.project == book.project)
         // Thrown away by the author: then nothing of it stays on the Mac.
         await again.close(discarding: true)
-        #expect(desk.folders.unnamedProjects().isEmpty && !Arrival.exists(for: book.project.id, in: desk.folders))
+        #expect(desk.folders.unnamedProjects().isEmpty && Arrival.of(book.project.id, in: desk.folders) == nil)
     }
 
     @Test("the report outlives everything around it, with all its words")
@@ -74,7 +74,7 @@ struct OpeningTests {
         let arrival = try #require(Arrival.of(id, in: desk.folders))
         #expect(arrival.report == book.report && arrival.findings == book.findings && arrival.file == "The salt road")
         #expect(arrival.report.plainText.contains("Tide table for March") && arrival.report.plainText.contains("near “"))
-        #expect(arrival.words(for: book.project).hasSuffix("1 thing didn’t come across."))
+        #expect(arrival.words.hasSuffix("1 thing didn’t come across."))
         Arrival.putAway(id, in: desk.folders)
         #expect(Arrival.of(id, in: desk.folders)?.isPutAway == true)
         try Data("nonsense".utf8).write(to: desk.folders.arrival(id).appending(path: "findings.json"))
@@ -142,5 +142,16 @@ struct OpeningTests {
         }
         task.cancel()
         #expect(await task.value)
+    }
+
+    @Test("saving speaks up only about what nobody could expect to be missing")
+    func surprises() throws {
+        var project = try Books.read(Books.small).book().project
+        let first = try #require(project.outline[.body].first?.section)
+        try project.updateSection(first) { $0.note = "Private" }
+        let usual = try WordExport.make(from: project) { _ in Data() }
+        #expect(usual.report.count(.privateNotes) == 1 && usual.surprises(in: "Boat") == nil)
+        #expect(WordExport.neverIncluded.contains("Not placed"))
+        for sign in ["* * *", "***", "#", "⁂"] { #expect(WordStructure.isSign(sign), "It has to be understood when it is opened again") }
     }
 }

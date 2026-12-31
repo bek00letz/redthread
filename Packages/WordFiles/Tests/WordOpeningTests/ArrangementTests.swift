@@ -102,6 +102,26 @@ struct ArrangementTests {
         #expect(book.shape.map { $0[0] } == ["Part One", "Chapter 1", "Chapter 2", "Chapter 3"] && book.everyWord == words)
     }
 
+    @Test("what is offered is what can be done")
+    func offers() throws {
+        let book = try small()
+        func titles(_ rows: Arrangement.Row...) -> [String] { book.offers(for: rows).filter(\.isEnabled).map(\.title) }
+        #expect(titles(book.row("Chapter 1")) == ["Leave out"])
+        #expect(titles(book.row("Chapter 2")) == ["Join with chapter above", "Leave out"])
+        #expect(titles(book.row("By noon the harbor was empty.")) == ["Join with scene above", "Make it a chapter", "Leave out"])
+        #expect(titles(book.row("Chapter 1"), book.row("Chapter 2")) == ["Join into one", "Leave out"])
+        #expect(titles(book.row("Chapter 1"), book.row("Chapter 3")) == ["Leave out"])
+        let done = try book.perform(.leaveOut, on: [book.row("Chapter 2")])
+        #expect(done.words == "Chapter 2 left out" && done.row == book.row("Chapter 3"))
+        #expect(titles(book.row("Chapter 2")) == ["Put back"])
+        for command in Arrangement.Command.allCases {
+            for row in book.rows where book.offers(for: [row]).contains(where: { $0.command == command && $0.isEnabled }) {
+                _ = try book.perform(command, on: [row])
+                #expect(book.undo())
+            }
+        }
+    }
+
     @Test("several rows become one, and only neighbours can")
     func joinSeveral() throws {
         let book = try small()

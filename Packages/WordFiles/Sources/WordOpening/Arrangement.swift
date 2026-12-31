@@ -18,6 +18,8 @@ public final class Arrangement {
     public let session: ProjectSession
     public private(set) var contents: Contents
     private var findings: Findings
+    /// Without them the book can still be arranged. Only nobody knows any more why it was divided this way.
+    public let hasReasons: Bool
     /// Where rows were before they were left out, by the section or scene. Only ever added to, so undo needs nothing.
     private var origins: [UUID: Origin] = [:]
     private var watchers: [() -> Void] = []
@@ -33,6 +35,7 @@ public final class Arrangement {
     public init(_ project: Project, findings: Findings?, folders: WorkFolders, besides owner: ProjectSession? = nil) {
         base = project
         self.findings = findings ?? Findings()
+        hasReasons = findings != nil
         session = ProjectSession(trying: project, folders: folders, besides: owner)
         contents = Contents(project)
         session.observe(self) { [weak self] _ in
@@ -70,6 +73,7 @@ public final class Arrangement {
     /// Why it begins here, in one line.
     public func reason(for row: Row) -> String? {
         if isLeftOut(row) { return "Left out. It stays with the book, but isn’t part of it." }
+        guard hasReasons else { return nil }
         let mine = "You began it here"
         switch row {
         case .zone: return nil

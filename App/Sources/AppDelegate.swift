@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
+        // The first one made is the one the app uses.
+        _ = DocumentController()
         NSApp.mainMenu = MainMenu.make()
         #if DEBUG
         Rehearsal.prepare()
@@ -91,10 +93,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func openNewIfNothingIsOpen() {
-        if NSDocumentController.shared.documents.isEmpty, !isLibraryShown { newProject(nil) }
+        guard NSDocumentController.shared.documents.isEmpty, !isLibraryShown else { return }
+        // A Word file is on its way to become a book. An empty one beside it would only be in the way.
+        if WordOpener.shared.isBusy { return WordOpener.shared.afterwards { [weak self] in self?.openNewIfNothingIsOpen() } }
+        newProject(nil)
     }
 
     private var isLibraryShown: Bool { madeLibraryWindow?.window?.isVisible == true }
+
+    private lazy var settings = SettingsWindowController()
+    @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
 
     @objc func showLibrary(_ sender: Any?) { libraryWindow.show() }
 
@@ -158,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isQuitting = true
         let documents = NSDocumentController.shared.documents.compactMap { $0 as? ProjectDocument }
         openFiles.note(documentsBackToFront(documents))
+        WordOpener.shared.keepForQuitting()
         Task {
             var isSafe = true
             for document in documents {

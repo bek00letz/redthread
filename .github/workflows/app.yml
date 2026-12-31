@@ -8,6 +8,8 @@ on:
       - "Packages/ProjectCore/**"
       - "Packages/ProjectSession/**"
       - "Packages/ProjectEditor/**"
+      - "Packages/WordFiles/Package.swift"
+      - "Packages/WordFiles/Sources/**"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
@@ -119,6 +121,7 @@ jobs:
             -only-testing:AppUITests/WindowTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/LibraryTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/VersionTests/testPicturesWithMoreContrast \
+            -only-testing:AppUITests/WordTests/testPicturesWithMoreContrast \
             -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
       - name: Kill it while typing
         id: kill

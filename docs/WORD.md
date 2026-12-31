@@ -1,6 +1,6 @@
 # Word files
 
-Status: built and tested without an interface. The code is in `Packages/WordFiles`. Rules for the app are marked **App**.
+The code is in `Packages/WordFiles`: `WordFiles` reads and writes the files, `WordOpening` has everything about opening one that needs no window. The screens are described in [APP.md](APP.md#word-files). Rules for the app are marked **App**.
 
 ## Bringing one in
 
@@ -14,7 +14,7 @@ Three steps, so nothing exists before the author has seen it:
 
 One line for each kind of thing: left out, changed or kept. Each has a count, a sentence the app can show as it is, and where each one was. Words that could not come along are in the report.
 
-**App:** the words in the report exist nowhere else in the project. Let the author read and copy them, and keep the report until they are done with it.
+**App:** the words in the report exist nowhere else in the project. Let the author read and copy them, and keep the report until they are done with it. `Arrival` keeps it on this Mac, beside the project and not in its file.
 
 | Left out, with its words | Changed | Kept |
 |---|---|---|

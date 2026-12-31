@@ -38,7 +38,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     }
 
     @objc func showVersions(_ sender: Any?) {
-        guard versions == nil, let window else { return }
+        guard isWriting, let window else { return }
         split.editor?.finishTyping()
         split.rememberPlace()
         let versions = VersionsController(session, at: split.editor?.place)
@@ -56,15 +56,23 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     /// The writing was only out of sight, so it is on the same line as before.
     private func leaveVersions() {
-        guard versions != nil, let window else { return }
+        guard versions != nil else { return }
         versions = nil
+        showWriting()
+    }
+
+    /// Whether the page is there, and not something that stands in its place for a while.
+    var isWriting: Bool { versions == nil && lookOver == nil }
+
+    func showWriting() {
+        guard let window else { return }
         exchange(split, writingToolbar, in: window)
         window.subtitle = ""
         split.applyTextSize()
         split.focusText()
     }
 
-    private func exchange(_ content: NSViewController, _ toolbar: NSToolbar?, in window: NSWindow) {
+    func exchange(_ content: NSViewController, _ toolbar: NSToolbar?, in window: NSWindow) {
         let frame = window.frame
         content.view.frame = window.contentView?.frame ?? content.view.frame
         window.contentViewController = content
@@ -83,7 +91,9 @@ extension ProjectWindowController: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(saveVersion(_:)): session.isEditable
-        case #selector(showVersions(_:)): versions == nil
+        case #selector(showVersions(_:)): isWriting
+        case #selector(lookOverChapters(_:)): isWriting && arrival != nil
+        case #selector(exportWord(_:)): isWriting
         default: true
         }
     }

@@ -57,14 +57,16 @@ extension LibraryListController {
     // MARK: Adding and finding
 
     @objc func addProject(_ sender: Any?) {
-        let panel = panel("Add", "Choose projects for the list. Their files stay where they are.")
+        let panel = panel("Add", "Choose projects for the list. Their files stay where they are. A Word file becomes a new book.")
+        panel.allowedContentTypes += OpenableFiles.texts
         panel.allowsMultipleSelection = true
         choose(with: panel) { [weak self] in self?.add($0) }
     }
 
     func add(_ files: [URL]) {
+        for url in files where !OpenableFiles.isProject(url) { WordOpener.shared.open(url, from: view.window) }
         Task {
-            for url in files {
+            for url in files where OpenableFiles.isProject(url) {
                 do { mark(try await library.add(url)) } catch { explain(error, url.deletingPathExtension().lastPathComponent) }
             }
         }

@@ -84,7 +84,7 @@ public struct NewBook: Sendable {
         var package = ProjectPackage(project: project)
         let used = project.pictures
         for (name, data) in pictures where used.contains(name) { _ = try package.addPicture(data, fileExtension: name.fileExtension) }
-        let arrival = Arrival(file: file, date: now, report: report, findings: findings)
+        let arrival = Arrival(file: file, date: now, found: summary.title, report: report, findings: findings)
         // First, so the book is never there without the words that didn't come across.
         try arrival.write(to: folders, for: project.id)
         do {

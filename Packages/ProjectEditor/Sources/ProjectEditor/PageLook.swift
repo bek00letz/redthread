@@ -154,7 +154,7 @@ public final class PageLook {
     public init(size: CGFloat = PageLook.usualSize) { self.size = size }
 
     /// A serif in the system's own family, which reads like a book and not like a form.
-    static func font(_ size: CGFloat, weight: NSFont.Weight = .regular, italic: Bool = false) -> NSFont {
+    public static func font(_ size: CGFloat, weight: NSFont.Weight = .regular, italic: Bool = false) -> NSFont {
         let system = NSFont.systemFont(ofSize: size, weight: weight)
         var descriptor = system.fontDescriptor.withDesign(.serif) ?? system.fontDescriptor
         if italic { descriptor = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.italic)) }

@@ -56,6 +56,8 @@ enum MainMenu {
         let app = menu(Product.name, [
             item("About \(Product.name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
+            item("Settings…", #selector(AppDelegate.showSettings(_:)), ","),
+            .separator(),
             services,
             .separator(),
             item("Hide \(Product.name)", #selector(NSApplication.hide(_:)), "h"),
@@ -77,9 +79,11 @@ enum MainMenu {
             item("Save…", #selector(NSDocument.save(_:)), "s"),
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move to…", #selector(NSDocument.move(_:))),
+            menu("Export", [item("Word…", #selector(ProjectWindowController.exportWord(_:)), "e", [.command, .shift])]),
             .separator(),
             item("Save a version…", #selector(ProjectWindowController.saveVersion(_:)), "s", [.command, .option]),
             item("Older versions", #selector(ProjectWindowController.showVersions(_:)), "v", [.command, .control]),
+            item("Look over chapters and scenes", #selector(ProjectWindowController.lookOverChapters(_:))),
         ])
 
         let checker = #selector(NSText.checkSpelling(_:))

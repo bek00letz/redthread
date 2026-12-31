@@ -3,8 +3,8 @@ import Foundation
 /// Why a file could not be brought in, in words the app can show as they are.
 public enum WordFileError: Error, Hashable, Sendable {
     /// What a file turned out to be when it was not a Word document.
-    public enum OtherFormat: Hashable, Sendable {
-case olderWord, richText, pdf, openDocument, pages, googleDocs, scrivener, spreadsheetOrSlides, webPage, unknown
+    public enum OtherFormat: Hashable, Sendable, CaseIterable {
+        case olderWord, richText, pdf, openDocument, pages, googleDocs, scrivener, spreadsheetOrSlides, webPage, unknown
     }
 
     case unreadable

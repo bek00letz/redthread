@@ -15,7 +15,8 @@ public struct BookSummary: Hashable, Sendable {
     private let one: String
     private let many: String
 
-    public init(_ project: Project) {
+    /// - Parameter words: if they were counted already.
+    public init(_ project: Project, words: Int? = nil) {
         let usual = ProjectForm.named(project.form).usualSection.role
         let sections = project.outline.sections(in: .body).compactMap { project.sections[$0] }
         // One piece without a title is a text that nothing divides.
@@ -23,7 +24,7 @@ public struct BookSummary: Hashable, Sendable {
         chapters = isWhole ? 0 : sections.count { $0.header.role == usual }
         scenes = sections.reduce(0) { $0 + $1.scenes.count }
         isDividedIntoScenes = sections.contains { $0.scenes.count > 1 }
-        words = project.wordCount
+        self.words = words ?? project.wordCount
         one = SectionNames.name(of: usual).lowercased()
         many = Self.many(one)
         var counts: [(name: String, count: Int)] = []
@@ -92,17 +93,14 @@ extension WordReport.Item {
     /// Where it was: how the paragraph begins. Nil if that is not known, or if its own words say as much.
     public var near: String? { place.flatMap { $0.near.isEmpty || $0.near == text ? nil : $0.near } }
 
-    public var shown: String {
-        let words = text.replacingOccurrences(of: "\u{2028}", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return near.map { "\(words) (near “\($0)”)" } ?? words
-    }
+    public var nearWords: String? { near.map { "(near “\($0)”)" } }
+    public var words: String { text.replacingOccurrences(of: "\u{2028}", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines) }
+    public var shown: String { [words, nearWords].compactMap { $0 }.joined(separator: " ") }
 }
 
 extension Arrival {
     /// For the bar above the page.
-    public func words(for project: Project) -> String {
-        "\(Quoted.name(file)) is here: \(BookSummary(project).title). \(report.lossWords)"
-    }
+    public var words: String { "\(Quoted.name(file)) is here: \(found). \(report.lossWords)" }
 }
 
 extension WordFileError {

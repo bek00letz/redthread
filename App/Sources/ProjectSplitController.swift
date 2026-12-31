@@ -244,6 +244,14 @@ final class ProjectSplitController: NSSplitViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
+    /// Where the words the author was at are now, after a change that moved them.
+    func go(to place: ProjectSession.Place) {
+        guard let editor, let section = session.project.sections[place.section] else { return }
+        let caret = section.spot(at: min(place.range.lowerBound, section.length))
+        editor.show(place.section, at: WritingPlace(section: place.section, caret: caret, selected: place.range.count))
+        editor.focus()
+    }
+
     func rememberPlace() {
         remembering?.cancel()
         remembering = nil

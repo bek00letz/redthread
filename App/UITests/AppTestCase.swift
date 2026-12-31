@@ -12,7 +12,8 @@ class AppTestCase: XCTestCase {
 
     override func tearDown() async throws { app?.terminate() }
 
-    func launch(_ folder: String, fresh: Bool = true, _ more: [String: String] = [:]) {
+    /// - Parameter showsWindow: false if the app begins with a question instead.
+    func launch(_ folder: String, fresh: Bool = true, showsWindow: Bool = true, _ more: [String: String] = [:]) {
         app = XCUIApplication()
         // The bars most people see. The machine these checks run on has no trackpad, and shows them all the time.
         var values = ["RehearsalFolder": folder, "RehearsalSize": "1080x760", "AppleShowScrollBars": "WhenScrolling"]
@@ -20,7 +21,7 @@ class AppTestCase: XCTestCase {
         values.merge(more) { $1 }
         app.launchArguments = values.sorted { $0.key < $1.key }.flatMap { ["-\($0.key)", $0.value] }
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
+        if showsWindow { XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20)) }
     }
 
     var page: XCUIElement { app.windows.firstMatch.textViews.firstMatch }

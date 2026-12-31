@@ -12,7 +12,8 @@ struct Message: Equatable {
     }
 
     enum Action: Equatable {
-        case goBack, saveCopy, tryAgain, saveNow
+        case goBack, saveCopy, tryAgain, saveNow, lookOver
+        case showInFinder(URL)
 
         var title: String {
             switch self {
@@ -20,6 +21,8 @@ struct Message: Equatable {
             case .saveCopy: "Save a copy…"
             case .tryAgain: "Try again"
             case .saveNow: "Save…"
+            case .lookOver: "Look it over"
+            case .showInFinder: "Show in Finder"
             }
         }
     }
@@ -77,6 +80,17 @@ struct Message: Equatable {
             symbol: "checkmark.circle",
             text: name.isEmpty ? "The version is saved. It’s under Older versions." : "\(Quoted.name(name)) is saved. It’s under Older versions."
         )
+    }
+
+    /// Quiet, because nothing has to be done about it.
+    static func arrived(_ words: String) -> Message { Message(symbol: "doc.text", text: words, action: .lookOver) }
+
+    static let rearranged = Message(
+        symbol: "checkmark.circle", text: "The chapters and scenes are changed. The book as it was before is under Older versions."
+    )
+
+    static func exported(_ name: String, _ url: URL) -> Message {
+        Message(symbol: "checkmark.circle", text: "\(Quoted.name(name)) is saved as a Word file.", action: .showInFinder(url))
     }
 
     static let broughtBack = Message(
