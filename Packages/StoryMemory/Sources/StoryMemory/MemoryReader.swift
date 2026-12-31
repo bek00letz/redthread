@@ -1,7 +1,6 @@
 import Foundation
 import LanguageModels
 import ProjectModel
-import Synchronization
 
 public struct ReadingLimits: Hashable, Sendable {
     /// About how many words are asked about at once.
@@ -123,7 +122,7 @@ public struct MemoryReader: Sendable {
                         throw isUnavailable ? ModelProblem.unavailable : .notAsked
                     }
                     if suggester != nil { report.asked += 1 }
-                    answer = ReadingCache.Answer(passage: passage, asker: asker, suggestion: try await ask(left))
+                    answer = ReadingCache.Answer(passage: passage, asker: asker, suggestion: try await withDeadline(limits.timePerPiece) { try await ask(left) })
                     failures = 0
                 } catch {
                     let problem = ModelProblem(error)
@@ -201,11 +200,12 @@ public struct MemoryReader: Sendable {
         report.passedOver = passedOver.sorted()
     }
 
-    /// Asks about one passage. Keep the answer with `ReadingCache.keep`, and the next reading uses it.
+    /// Asks about one passage. Keep the answer with `ReadingCache.keep`, and the next reading uses it. Whoever calls this decides
+    /// how long it may take.
     public func ask(_ passage: OpenPassage) async throws(ModelProblem) -> Suggestion {
         guard let suggester else { throw .unavailable }
         do {
-            return try await withDeadline(limits.timePerPiece) { try await suggester.suggest(passage.request) }
+            return try await suggester.suggest(passage.request)
         } catch {
             throw ModelProblem(error)
         }
@@ -240,61 +240,5 @@ extension ReadingCache {
     /// Keeps what the model said about a passage.
     public mutating func keep(_ suggestion: Suggestion, about passage: OpenPassage) {
         answers[passage.key] = Answer(passage: passage.fingerprint, asker: passage.asker, suggestion: suggestion)
-    }
-}
-
-// MARK: - Deadline
-
-/// Waits for the work, but not longer than the limit, even if the work never looks at being cancelled.
-public func withDeadline<Value: Sendable>(
-    _ limit: Duration, _ work: @escaping @Sendable () async throws -> Value
-) async throws -> Value {
-    let race = Race<Value>()
-    let worker = Task {
-        do { race.finish(.success(try await work())) } catch { race.finish(.failure(error)) }
-    }
-    let clock = Task {
-        try await Task.sleep(for: limit)
-        race.finish(.failure(ModelProblem.tooSlow))
-    }
-    defer {
-        worker.cancel()
-        clock.cancel()
-    }
-    return try await withTaskCancellationHandler {
-        try await race.value()
-    } onCancel: {
-        race.finish(.failure(CancellationError()))
-    }
-}
-
-/// A result that several parties race to set. The first one wins.
-private final class Race<Value: Sendable>: Sendable {
-    private enum State {
-        case waiting(CheckedContinuation<Value, any Error>?)
-        case finished(Result<Value, any Error>)
-    }
-
-    private let state = Mutex<State>(.waiting(nil))
-
-    func finish(_ result: Result<Value, any Error>) {
-        let waiter = state.withLock { state -> CheckedContinuation<Value, any Error>? in
-            guard case .waiting(let waiter) = state else { return nil }
-            state = .finished(result)
-            return waiter
-        }
-        waiter?.resume(with: result)
-    }
-
-    /// Call once.
-    func value() async throws -> Value {
-        try await withCheckedThrowingContinuation { continuation in
-            let result = state.withLock { state -> Result<Value, any Error>? in
-                if case .finished(let result) = state { return result }
-                state = .waiting(continuation)
-                return nil
-            }
-            if let result { continuation.resume(with: result) }
-        }
     }
 }

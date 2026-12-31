@@ -146,7 +146,7 @@ actor ReadingWorker {
         self.file = file
         self.source = source
         memory = MemoryReader(suggester: model?.names, secondOpinion: secondOpinion, limits: pace.limits)
-        facts = FactReader(sorter: model?.phrases, ties: model?.ties, timePerPhrase: pace.timePerPhrase, timePerChapter: pace.timePerChapter)
+        facts = FactReader(sorter: model?.phrases, ties: model?.ties)
     }
 
     // MARK: Working out
@@ -317,7 +317,7 @@ actor ReadingWorker {
     /// waiting. Its answer is kept when it comes.
     private func land(_ question: Question, _ task: Task<Duration, any Error>) async -> Step {
         let result: Result<Duration, any Error>
-        do { result = try await withDeadline(.seconds(3_600)) { await task.result } } catch { return .stopped }
+        do { result = try await withDeadline(nil) { await task.result } } catch { return .stopped }
         flight = nil
         switch result {
         case .success(let time): return answered(question, time)
@@ -329,24 +329,44 @@ actor ReadingWorker {
     /// - Returns: how long it took.
     private func put(_ question: Question, _ access: ModelAccess) async throws -> Duration {
         // Other books and the author's own questions may be before it. Waiting is no part of how long an answer takes.
-        try await access.line.turn(.reading) {
+        let (answer, time) = try await access.line.turn(.reading, within: longest(question, access)) { [gate, memory, facts, askers] in
             guard gate.isOpen else { throw ModelProblem.notAsked }
-            let clock = ContinuousClock.now, askers = askers
+            let clock = ContinuousClock.now
             // It is asked again before each question that leaves, because one of these can be two.
-            try await Asking.$mayGo.withValue({ [gate] in gate.isOpen }) { try await Asking.$chapters.withValue([question.section.description]) {
-                switch question {
-                case .names(let passage):
-                    let answer = try await memory.ask(passage)
-                    keep { if $0.current.names ?? askers.names == askers.names { $0.memory.keep(answer, about: passage) } }
-                case .kind(let phrase):
-                    let answer = try await facts.ask(phrase)
-                    keep { if $0.facts.sorter == askers.phrases { $0.facts.keep(answer, about: phrase) } }
-                case .ties(let part):
-                    let answer = try await facts.ask(part)
-                    keep { $0.ties.keep(answer, about: part) }
-                }
-            } }
-            return clock.duration(to: .now)
+            let answer = try await Asking.$mayGo.withValue({ gate.isOpen }) {
+                try await Asking.$chapters.withValue([question.section.description]) { try await Self.answer(question, memory, facts, askers) }
+            }
+            return (answer, clock.duration(to: .now))
+        }
+        keep(answer)
+        return time
+    }
+
+    /// How long an answer may take. Whoever reaches a model that costs something knows how long it may think, and says so when it
+    /// is over. Given up here before that, it would be paid, thrown away and paid again.
+    private func longest(_ question: Question, _ access: ModelAccess) -> Duration? {
+        if access.waitsForAuthor { return nil }
+        return switch question {
+        case .names: pace.limits.timePerPiece
+        case .kind: pace.timePerPhrase
+        case .ties: pace.timePerChapter
+        }
+    }
+
+    /// - Returns: what keeps the answer.
+    private static func answer(
+        _ question: Question, _ memory: MemoryReader, _ facts: FactReader, _ askers: StoredReading.Askers
+    ) async throws -> @Sendable (inout StoredReading) -> Void {
+        switch question {
+        case .names(let passage):
+            let answer = try await memory.ask(passage)
+            return { if $0.current.names ?? askers.names == askers.names { $0.memory.keep(answer, about: passage) } }
+        case .kind(let phrase):
+            let answer = try await facts.ask(phrase)
+            return { if $0.facts.sorter == askers.phrases { $0.facts.keep(answer, about: phrase) } }
+        case .ties(let part):
+            let answer = try await facts.ask(part)
+            return { $0.ties.keep(answer, about: part) }
         }
     }
 
