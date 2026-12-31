@@ -95,7 +95,9 @@ final class ProjectSplitController: NSSplitViewController {
         words.name = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
         words.onOpen = { [weak self] in self?.open(.section($0), isClick: true) }
         words.onNewDay = { [weak self] in self?.showWords() }
-        sidebar.footer.onCount = { [weak self] in self?.showWordCount(nil) }
+        words.button = { [weak self] in self.flatMap { $0.isSidebarShown ? $0.sidebar.footer.count : nil } }
+        words.onceButtonIsThere = { [weak self] in self?.onceSidesAreThere($0) }
+        sidebar.footer.onCount = { [weak self] in self?.showWords(.counts, isButton: true) }
         bar.onAct = { [weak self] message in self?.onMessage(message) }
         bar.onPutAway = { [weak self] message in self?.onPutAway(message) }
         host.onAdd = { [weak self] in self?.newChapter(nil) }
@@ -149,6 +151,7 @@ final class ProjectSplitController: NSSplitViewController {
         let new = Set(widths.keys), leaving = shownSides.subtracting(new), coming = new.subtracting(shownSides)
         shownSides = new
         for side in leaving { keyboard?.leave(panel(side)) }
+        if leaving.contains(.sidebar) { words.close() }
         if coming.contains(.inspector) { followInInspector() }
         guard view.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             // Those that leave go first, so that the window never has to hold all of them.

@@ -72,6 +72,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     let pictures: PictureShelf?
     /// The footnote that is open.
     private(set) var note: NoteEditor?
+    /// The one before, for the click that may have closed it.
+    private var closedNote: (id: FootnoteID, panel: SmallPanel)?
     /// How many footnotes each section has. Counted again only for a section that changed.
     private var noteCounts: [SectionID: (section: ProjectSection, count: Int)] = [:]
 
@@ -798,12 +800,27 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         return count
     }
 
-    @discardableResult
-    func openNote(at position: Int) -> Bool {
+    private func note(at position: Int) -> (id: FootnoteID, number: Int)? {
         guard position < storage.length,
               let element = storage.attribute(.attachment, at: position, effectiveRange: nil) as? PageElement,
               case .note(let id, let number, _) = element.content
-        else { return false }
+        else { return nil }
+        return (id, number)
+    }
+
+    func pressNote(at position: Int) -> Bool {
+        guard let (id, _) = note(at: position) else { return false }
+        if let note, note.note == id, note.panel.isOpen {
+            note.close()
+            return true
+        }
+        if let closedNote, closedNote.id == id, closedNote.panel.wasClosedByThisClick { return true }
+        return openNote(at: position)
+    }
+
+    @discardableResult
+    func openNote(at position: Int) -> Bool {
+        guard let (id, number) = note(at: position) else { return false }
         finishTyping()
         note?.close()
         select(position..<(position + 1))
@@ -811,6 +828,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         editor.onClose = { [weak self, weak editor] byKey in
             guard let self, let editor, self.note === editor else { return }
             self.note = nil
+            closedNote = (id, editor.panel)
             // Back on the page, with the number still selected. A click has already chosen another place.
             if byKey { self.focus() }
         }

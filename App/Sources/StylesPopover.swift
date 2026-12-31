@@ -6,7 +6,7 @@ import ProjectSession
 /// The text styles, for everyone who does not know the signs or the shortcuts. Its rows are items of the menus, each
 /// looking the way it does on the page. The Aa button opens it, and so does a command, at the cursor. It never opens
 /// by itself.
-final class StylesController: NSObject, NSPopoverDelegate {
+final class StylesController: NSObject {
     enum Origin {
         case button(NSToolbarItem)
         /// Beside the selection, if there is one.
@@ -14,29 +14,31 @@ final class StylesController: NSObject, NSPopoverDelegate {
     }
 
     private let session: ProjectSession
-    private let popover = NSPopover()
-    private let list = StylesList()
+    private let panel = SmallPanel()
+    private var list: StylesList?
     private var editor: SectionEditor?
 
     init(_ session: ProjectSession) {
         self.session = session
         super.init()
-        let holder = NSViewController()
-        holder.view = list
-        popover.contentViewController = holder
-        // A click anywhere else puts it away.
-        popover.behavior = .transient
-        popover.delegate = self
-        list.onChoose = { [weak self] item, isLast in self?.choose(item, closes: isLast) }
-        list.onCancel = { [weak self] in self?.popover.performClose(nil) }
-        // A shortcut works while this is open, and undo does too: whatever would take it on the page takes it now.
-        list.findTaker = { [weak self] in self?.editor?.taker(of: $0) }
+        panel.onClose = { [weak self] in
+            self?.editor?.onNextMarks = {}
+            self?.editor = nil
+            self?.list = nil
+        }
         session.observe(self) { [weak self] _ in self?.update() }
     }
 
     func toggle(_ origin: Origin, for editor: SectionEditor) {
-        if popover.isShown { return popover.performClose(nil) }
+        if panel.isOpen { return panel.close() }
+        if case .button = origin, panel.wasClosedByThisClick { return }
         editor.finishTyping()
+        let list = StylesList()
+        list.onChoose = { [weak self] item, isLast in self?.choose(item, closes: isLast) }
+        list.onCancel = { [weak self] in self?.panel.close() }
+        // A shortcut works while this is open, and undo does too: whatever would take it on the page takes it now.
+        list.findTaker = { [weak self] in self?.editor?.taker(of: $0) }
+        self.list = list
         self.editor = editor
         editor.onNextMarks = { [weak self] in self?.update() }
         let form = ProjectForm.named(session.project.form)
@@ -48,13 +50,14 @@ final class StylesController: NSObject, NSPopoverDelegate {
             in: session.project.language(of: editor.section)
         )
         update()
-        popover.contentSize = list.fittingSize
+        let holder = NSViewController()
+        holder.view = list
         switch origin {
-        case .button(let item): popover.show(relativeTo: item)
+        case .button(let item): panel.open(holder, size: list.fittingSize, .below(item))
         case .cursor:
             let place = editor.showSelection()
             // Below the words, or above them where there is no room.
-            popover.show(relativeTo: place.rect, of: place.area, preferredEdge: .maxY)
+            panel.open(holder, size: list.fittingSize, .beside(place.rect, of: place.area, .maxY))
         }
         list.window?.makeKey()
         list.focusCurrent()
@@ -65,19 +68,14 @@ final class StylesController: NSObject, NSPopoverDelegate {
         editor?.choose(item)
         update()
         guard closes else { return }
-        popover.performClose(nil)
+        panel.close()
         // Back to the same words, wherever the keyboard was before.
         editor?.focus()
     }
 
     private func update() {
         guard let editor else { return }
-        list.update { editor.update($0) }
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        editor?.onNextMarks = {}
-        editor = nil
+        list?.update { editor.update($0) }
     }
 }
 

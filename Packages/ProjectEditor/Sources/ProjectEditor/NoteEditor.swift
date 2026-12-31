@@ -6,7 +6,7 @@ import ProjectText
 /// The words of one footnote, in a small popover at its number. They are written with the same view as the page, so
 /// typing, input methods, bold, languages and the clipboard work alike.
 @MainActor
-final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate, NSMenuItemValidation, WritingViewOwner {
+final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidation, WritingViewOwner {
     let note: FootnoteID
     private let session: ProjectSession
     private let section: SectionID
@@ -22,7 +22,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     let page: WritingView
     private let heading = NSTextField(labelWithString: "")
     private let scroll = NSScrollView()
-    private let popover = NSPopover()
+    let panel = SmallPanel()
     /// What the view shows.
     private var shown: [TextBlock] = []
     private var isShowing = false
@@ -104,23 +104,20 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         heading.stringValue = "Footnote \(number)"
         page.setAccessibilityLabel("Footnote \(number)")
         fill()
-        popover.contentViewController = self
-        popover.behavior = .transient
-        popover.delegate = self
-        fitHeight()
-        popover.show(relativeTo: place, of: area, preferredEdge: .maxY)
-        view.window?.makeKey()
-        view.window?.makeFirstResponder(page)
+        panel.onClose = { [weak self] in
+            guard let self else { return }
+            onClose(isLeftByKey)
+        }
+        panel.open(self, size: fittingSize, .beside(place, of: area, .maxY))
+        takeKeyboard()
         page.setSelectedRange(NSRange(location: max(0, storage.length - 1), length: 0))
     }
 
-    func close() { popover.performClose(nil) }
-    var isOpen: Bool { popover.isShown }
+    func close() { panel.close() }
 
-    func popoverDidClose(_ notification: Notification) {
-        onClose(isLeftByKey)
-        // It holds this controller, which holds it. Neither would ever go away, and VoiceOver would still find the note.
-        popover.contentViewController = nil
+    func takeKeyboard() {
+        view.window?.makeKey()
+        view.window?.makeFirstResponder(page)
     }
 
     override func cancelOperation(_ sender: Any?) {
@@ -152,12 +149,13 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         return session.isEditable && name != nil
     }
 
-    private func fitHeight() {
-        guard let container = page.textContainer else { return }
+    private func fitHeight() { panel.size = fittingSize }
+
+    private var fittingSize: NSSize {
+        guard let container = page.textContainer else { return view.frame.size }
         layout.ensureLayout(for: container)
         let words = min(max(layout.usedRect(for: container).height, look.size * 1.6), Self.highest).rounded(.up)
-        let size = NSSize(width: Self.width, height: words + heading.fittingSize.height + 30)
-        if popover.contentSize != size { popover.contentSize = size }
+        return NSSize(width: Self.width, height: words + heading.fittingSize.height + 30)
     }
 
     // MARK: The project and the page
@@ -341,6 +339,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     func leaveUpwards() {}
     func widthDidChange() {}
     func openNote(at position: Int) -> Bool { false }
+    func pressNote(at position: Int) -> Bool { false }
     var sceneStarts: [Int] { [] }
     var sceneGap: CGFloat { 0 }
     var letters: [Range<Int>] { [] }

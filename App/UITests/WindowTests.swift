@@ -419,6 +419,28 @@ final class WindowTests: AppTestCase {
         XCTAssertEqual(text, before)
     }
 
+    /// The number is the button of its note.
+    func testPressingANumberTwiceInQuickSuccession() {
+        openTheChart("footnote twice", "light")
+        let before = text, note = app.popovers.textViews.firstMatch
+        footnote(2).click()
+        assertComes(note, "The note")
+        footnote(2).click()
+        assertGoes(note, "The note")
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertFalse(note.exists, "The click that closed it opened it again")
+        footnote(2).click()
+        assertComes(note, "The note")
+        app.typeKey(.escape, modifierFlags: [])
+        footnote(2).click()
+        assertComes(note, "The note, right after Escape")
+        app.typeText(" Yet.")
+        wait("The keyboard is in the note") { note.value as? String == "By whom, nobody has ever said. Yet.\n" }
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(note, "The note")
+        XCTAssertEqual(text, before)
+    }
+
     func testPicturesOfFootnotesAndPictures() {
         for look in ["light", "dark"] {
             openTheChart("elements \(look)", look)

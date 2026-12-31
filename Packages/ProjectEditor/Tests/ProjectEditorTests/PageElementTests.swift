@@ -153,8 +153,11 @@ struct PageElementTests {
             closed = note
             bench.window.makeFirstResponder(nil)
             if isByKey { note.page.doCommand(by: #selector(NSResponder.cancelOperation(_:))) }
-            // AppKit says this once the popover has faded, which it only does on a screen.
-            note.popoverDidClose(Notification(name: NSPopover.didCloseNotification))
+            // AppKit only says these for a window on a screen.
+            let popover = try #require(note.panel.popover)
+            note.panel.popoverWillClose(Notification(name: NSPopover.willCloseNotification, object: popover))
+            #expect(bench.editor.note == nil)
+            note.panel.popoverDidClose(Notification(name: NSPopover.didCloseNotification, object: popover))
         }
         #expect(bench.editor.note == nil)
         #expect(closed == nil)
