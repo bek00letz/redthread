@@ -25,6 +25,8 @@ final class ProjectSplitController: NSSplitViewController {
     let bar = MessageBarController()
     /// Find and replace, in the bar above the page and in the sidebar's place.
     private(set) lazy var find = FindController(self)
+    /// Another name everywhere, in the same place.
+    private(set) lazy var renaming = RenameController(self)
     private var sidebarItem: NSSplitViewItem?
     var pageItem: NSSplitViewItem?
     private var inspectorItem: NSSplitViewItem?
@@ -297,10 +299,10 @@ final class ProjectSplitController: NSSplitViewController {
         fitSidebar()
     }
 
-    /// The list of a search is in the sidebar's place. When that goes, nobody could see or close the search any more.
+    /// The list of a search or of a new name is in the sidebar's place. When that goes, nobody could see or close it any more.
     func endHiddenSearch() {
         var next = fit
-        if find.list.parent != nil, next.fitted(in: view.bounds.width, page: pageRoom)[.sidebar] == nil { find.close() }
+        if find.list.parent != nil || renaming.isShown, next.fitted(in: view.bounds.width, page: pageRoom)[.sidebar] == nil { closeLists() }
     }
 
     /// Shows the sidebar for a search, which is no choice about the sidebar itself.
@@ -394,7 +396,7 @@ final class ProjectSplitController: NSSplitViewController {
             return isWriting ? section.scenes.map { ExactString("\($0.id)") } : [section.title] + section.scenes.map(\.title)
         }
         updating?.cancel()
-        if project.sections.isEmpty { find.close() }
+        if project.sections.isEmpty { closeLists() }
         // The rows, their names and the count stay as they are until the author rests or turns to the app. Only a row that
         // comes, goes or moves is there at once, because they did that on purpose.
         let isWriting = session.attention.state == .writing
@@ -490,7 +492,7 @@ final class ProjectSplitController: NSSplitViewController {
     func putAway() {
         session.attention.turned()
         editor?.finishTyping()
-        find.close()
+        closeLists()
         rememberPlace()
     }
 

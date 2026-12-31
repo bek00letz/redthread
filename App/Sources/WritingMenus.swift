@@ -194,12 +194,14 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     }
 
     /// For the menu of a right click on the page.
-    /// - Parameter canSetLoose: whether words are selected that can wait as a scene of their own.
-    static func pageItems(canSetLoose: Bool = false) -> [NSMenuItem] {
+    /// - Parameters:
+    ///   - canSetLoose: whether words are selected that can wait as a scene of their own.
+    ///   - name: whose name was clicked.
+    static func pageItems(canSetLoose: Bool = false, name: ItemID? = nil) -> [NSMenuItem] {
         let item = showStyles()
         // Shortcuts belong in the menu bar.
         item.keyEquivalent = ""
-        return (canSetLoose ? [setLoose()] : []) + [item]
+        return (name.map { [ProjectSplitController.renameEverywhereItem($0)] } ?? []) + (canSetLoose ? [setLoose()] : []) + [item]
     }
 
     /// Below the others, for a right click on a picture. Deleting it from the text is what the Delete key does.

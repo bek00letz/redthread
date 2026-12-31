@@ -16,7 +16,7 @@ final class RenameListController: NSViewController {
     let list = SteadyList<RenameList.Row>("Places with this name", height: 48)
     private let heading = PanelHeading("", lines: 2), field = NameField(), forms = NSStackView()
     private let nothing = NSTextField(wrappingLabelWithString: ""), remark = NSTextField(wrappingLabelWithString: "")
-    let rename = NSButton(title: "Change", target: nil, action: nil)
+    let rename = NSButton(title: "Change everywhere", target: nil, action: nil)
     private var formRows: [String: NameField] = [:]
     /// Where the words in the list begin.
     private static let margin: CGFloat = 22
@@ -43,6 +43,8 @@ final class RenameListController: NSViewController {
         list.name = { if case .place(let one) = $0 { one.sentence.words } else { nil } }
         list.onGo = { [weak self] row, _ in if case .place(let one) = row { self?.onGo(one) } }
         list.table.onEscape = { [weak self] in self?.onClose() }
+        list.table.onAnswer = { [weak self] in self?.answerChosen($0) ?? false }
+        list.menuItems = { [weak self] row in self?.menu(for: row) ?? [] }
         list.table.setAccessibilityIdentifier("RenameList")
         list.scroll.setContentHuggingPriority(.init(1), for: .vertical)
 
@@ -102,7 +104,8 @@ final class RenameListController: NSViewController {
 
     // MARK: Showing
 
-    func show(_ new: RenameList, _ draft: RenameDraft, isAnother: Bool) {
+    /// - Parameter remark: something to say in the place of the list's own words beside the button.
+    func show(_ new: RenameList, _ draft: RenameDraft, isAnother: Bool, remark words: String? = nil) {
         loadViewIfNeeded()
         (shown, self.draft) = (new, draft)
         heading.call(new.title)
@@ -111,8 +114,8 @@ final class RenameListController: NSViewController {
         show(new.forms)
         nothing.stringValue = new.nothing ?? ""
         nothing.isHidden = new.nothing == nil
-        remark.stringValue = new.remark ?? ""
-        remark.isHidden = new.remark == nil
+        remark.stringValue = words ?? new.remark ?? ""
+        remark.isHidden = remark.stringValue.isEmpty
         rename.title = new.button
         rename.isEnabled = new.canChange
         list.show(new.rows, isAnother: isAnother)
@@ -160,6 +163,10 @@ final class RenameListController: NSViewController {
             let cell = old as? AskingCell ?? AskingCell()
             cell.ask(one) { [weak self] isEvery in self?.change { $0.everyone[one.form] = isEvery } }
             return cell
+        case .taken(let one):
+            let cell = old as? AskingCell ?? AskingCell()
+            cell.ask(one) { [weak self] isSame in self?.change { $0.isSame[one.name] = isSame } }
+            return cell
         case .note(let words):
             let cell = old as? NoteCell ?? NoteCell()
             cell.show(words)
@@ -192,6 +199,22 @@ final class RenameListController: NSViewController {
     }
 
     private func answer(_ places: [RenameList.Place.ID], _ answer: RenameDraft.Answer) { change { for place in places { $0.answers[place] = answer } } }
+
+    /// Y and N answer the row the keyboard is at, and Space turns its answer round.
+    private func answerChosen(_ key: KeyTable.Answer) -> Bool {
+        guard case .place(let place) = list.chosen, place.canChange else { return false }
+        answer([place.id], key == .yes || key == .other && place.answer != .change ? .change : .keep)
+        return true
+    }
+
+    private func menu(for row: RenameList.Row) -> [NSMenuItem] {
+        guard case .place(let place) = row else { return [] }
+        let go = NSMenuItem.doing("Go to these words") { [weak self] in self?.onGo(place) }
+        if !place.canChange { return [go] }
+        return [go, .separator()] + [("Change here", RenameDraft.Answer.change), ("Keep here", .keep)].map { title, answer in
+            .doing(title, isChosen: place.answer == answer) { [weak self] in self?.answer([place.id], answer) }
+        }
+    }
 
     @objc private func leave() { onClose() }
     @objc private func doRename() { onRename() }
@@ -352,11 +375,20 @@ private final class AskingCell: NSTableCellView, ListCell {
     }
 
     func ask(_ one: RenameList.Everyone, onAnswer: @escaping (Bool) -> Void) {
+        ask(one.question, ["Yes", "Not always"], chosen: nil, one.places) { onAnswer($0 == 0) }
+    }
+
+    func ask(_ one: RenameList.Taken, onAnswer: @escaping (Bool) -> Void) {
+        ask(one.question, ["Yes", "No"], chosen: one.answer.map { $0 ? 0 : 1 }, "\(Quoted.name(one.name)) is a name in the book already") { onAnswer($0 == 0) }
+    }
+
+    private func ask(_ question: String, _ labels: [String], chosen: Int?, _ below: String, _ onAnswer: @escaping (Int) -> Void) {
         sentence = nil
         words.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize, weight: .medium)
-        words.stringValue = one.question
-        show(["Yes", "Not always"], chosen: nil, one.places) { onAnswer($0 == 0) }
-        answers.setAccessibilityLabel(one.question)
+        words.stringValue = question
+        words.toolTip = nil
+        show(labels, chosen: chosen, below, onAnswer)
+        answers.setAccessibilityLabel(question)
         dress()
     }
 

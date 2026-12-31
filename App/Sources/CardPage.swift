@@ -16,6 +16,12 @@ final class CardPage: NSViewController {
     /// To the page, to write there.
     var onLeave: () -> Void = {}
     var onCorrect: (StoryCard.Correction.Answer) -> Void = { _ in }
+    /// Another name for them, everywhere. Nil where nothing can be changed.
+    var onRename: ((ItemID) -> Void)?
+    /// Whether the card may ask something. Not while the author answers questions elsewhere: one thing at a time.
+    var isAsking = true {
+        didSet { if isAsking != oldValue, isViewLoaded, let card, !isGone { foot.show(isAsking ? card.question : nil, isAtOnce: false) } }
+    }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
     /// What can be done about an answer whose words are gone.
     var lostMenu: (LostWords) -> [NSMenuItem] = { _ in [] }
@@ -111,7 +117,7 @@ final class CardPage: NSViewController {
         more.isHidden = new.corrections.isEmpty
         list.show(new.rows, isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
-        foot.show(new.question, isAtOnce: isAnother)
+        foot.show(isAsking ? new.question : nil, isAtOnce: isAnother)
         if hadKeyboard, !foot.focus() { focus() }
     }
 
@@ -227,7 +233,10 @@ final class CardPage: NSViewController {
 
     @objc private func showAdding() { open(addingItems, from: add) }
     @objc private func showMore() {
-        open((card?.corrections ?? []).map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }, from: more)
+        guard let card else { return }
+        // Who has no name of their own has no corrections either.
+        let rename = onRename.map { rename in [NSMenuItem.doing("Rename everywhere…") { rename(card.id) }, .separator()] } ?? []
+        open(rename + card.corrections.map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }, from: more)
     }
 
     @objc private func goBack() { onBack() }

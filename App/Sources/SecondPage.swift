@@ -22,7 +22,10 @@ extension ProjectSplitController {
             if page === self.editor { self.authorMoved() } else { self.rememberSoon() }
         }
         page.onLeftBehind = { [weak self] in self?.sayLeftBehind($0) }
-        page.pageMenuItems = { [weak page] in WritingMenu.pageItems(canSetLoose: page?.canSetLoose ?? false) }
+        page.pageMenuItems = { [weak self, weak page] in
+            let name = page.flatMap { page in self?.inspector.people.reader?.name(at: page.selection) }
+            return WritingMenu.pageItems(canSetLoose: page?.canSetLoose ?? false, name: name)
+        }
         page.pictureMenuItems = { WritingMenu.pictureItems($0) }
         return page
     }

@@ -43,8 +43,14 @@ public struct RenameDraft: Hashable, Sendable {
         guard name.contains(where: { !$0.isWhitespace }), let entity = reading.entity(item) else { return nil }
         let new = newName(for: entity)
         // Also those they weren't asked about yet. The list holds back what is sure for nothing else.
-        let settled = new.forms.map(\.old).filter { isEvery($0) || everyone[$0] != false }
+        let settled = new.forms.map(\.old).filter { everyone[$0] != false }
         return renamer.plan(new, in: project, record: reading.record, settled: Set(settled))
+    }
+
+    /// Whether the same plan answers both. What they said about single places doesn't change it.
+    public func asksTheSame(as other: RenameDraft) -> Bool {
+        func refused(_ draft: RenameDraft) -> Set<String> { Set(draft.everyone.filter { !$0.value }.keys) }
+        return item == other.item && name == other.name && forms == other.forms && refused(self) == refused(other)
     }
 
     /// The author wrote on while the list was open. An answer holds where the sentence still reads the same.
@@ -117,6 +123,9 @@ public struct RenameList: Sendable {
     public struct Place: Hashable, Sendable, Identifiable {
         public var group: RenameDraft.Group
         public var id: RenamePlan.Entry.ID
+        public var section: SectionID?
+        /// How long the words are in the text as it is now.
+        public var length: Int
         public var sentence: FoundSentence
         /// "Title", where it isn't in the text.
         public var spot: String?
@@ -164,6 +173,9 @@ public struct RenameList: Sendable {
     /// Places that wait for an answer. They stay as they are.
     public private(set) var open = 0
     public let title: String
+    public let oldName: String
+    /// Empty as long as there is none.
+    public private(set) var newName = ""
     /// Said in the place of the list.
     public private(set) var nothing: String?
     /// Said beside the button.
@@ -183,6 +195,7 @@ public struct RenameList: Sendable {
     public init(_ draft: RenameDraft, _ plan: RenamePlan?, in reading: BookReading, project: Project, chapter: (SectionID) -> String) {
         let entity = reading.entity(draft.item), old = entity?.label ?? ""
         title = "Rename \(old)"
+        oldName = old
         (self.draft, self.plan, world) = (draft, plan, entity?.world)
         guard let entity, let plan else {
             nothing = "Type the new name. Every place is shown here before anything changes."
@@ -247,6 +260,7 @@ public struct RenameList: Sendable {
         }
 
         let new = plan.name.forms.first { $0.role == .full }?.new ?? ""
+        newName = new
         taken = others.first { $0.names.contains { $0.text == new } }
         if let taken, count + open + own.count > 0 {
             let thing = entity.kind == .known(.place) ? "place" : "person"
@@ -263,7 +277,7 @@ public struct RenameList: Sendable {
             }
             add(group, entries.compactMap { entry in
                 sentence(entry.place, entry.range).map {
-                    (entry.section, Place(group: group, id: entry.id, sentence: $0, spot: Self.spot(entry.place), reason: group == .look ? Self.reason(entry, old, in: reading) : nil, answer: answer(entry, group), canChange: entry.new != nil))
+                    (entry.section, Place(group: group, id: entry.id, section: entry.section, length: entry.range.count, sentence: $0, spot: Self.spot(entry.place), reason: group == .look ? Self.reason(entry, old, in: reading) : nil, answer: answer(entry, group), canChange: entry.new != nil))
                 }
             })
         }
@@ -271,7 +285,7 @@ public struct RenameList: Sendable {
         var met: Set<RenamePlan.Entry.ID> = []
         let near = plan.nearby.compactMap { one -> (section: SectionID?, place: Place)? in
             guard let place = one.place, let words = sentence(place, one.range), met.insert(.init(place: place, from: one.range.lowerBound)).inserted else { return nil }
-            return (one.section, Place(group: .nearby, id: .init(place: place, from: one.range.lowerBound), sentence: words, spot: Self.spot(place), reason: Self.words(one.kind), answer: nil, canChange: false))
+            return (one.section, Place(group: .nearby, id: .init(place: place, from: one.range.lowerBound), section: one.section, length: one.range.count, sentence: words, spot: Self.spot(place), reason: Self.words(one.kind), answer: nil, canChange: false))
         }
         let alike = plan.nearby.compactMap { one -> String? in
             guard case .similarName(let id) = one.kind, let other = reading.entity(id) else { return nil }
@@ -405,7 +419,7 @@ extension RenameList {
     /// Throws, and changes nothing, if the project is no longer the one the list was made for.
     public func apply(to project: inout Project, ids: inout IdentityMaker) throws {
         guard let plan, let world, canChange else { throw RenamePlan.Failure.projectChanged }
-        let isSomebodyElse = taken != nil && draft.isSame[plan.name.forms.first { $0.role == .full }?.new ?? ""] == false
+        let isSomebodyElse = taken != nil && draft.isSame[newName] == false
         try plan.apply(changes, to: &project) { project in
             guard isSomebodyElse, let taken else { return }
             // Two with one name from now on. Only while their names still differ is it known which of them is meant where.
@@ -424,7 +438,7 @@ extension RenameList {
     }
 
     /// What they are called afterwards and what they were called, so that their card is found again.
-    public var names: [String] { [plan?.name.forms.first { $0.role == .full }].compactMap { $0 }.flatMap { [$0.new, $0.old].compactMap { $0 } } }
+    public var names: [String] { [newName, oldName] }
 }
 
 extension ProjectSession {
