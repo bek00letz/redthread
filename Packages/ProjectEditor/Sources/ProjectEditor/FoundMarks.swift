@@ -102,7 +102,18 @@ extension SectionEditor {
         guard let current = session.project.sections[section] else { return }
         if case .sceneTitle(let scene) = match.text.kind { return reveal(scene) }
         if match.text.kind == .title { return bringIntoView(titleView.frame) }
-        guard let range = PagePlaces(current).range(of: match) else { return }
+        if let range = PagePlaces(current).range(of: match) { select(inView: range) }
+    }
+
+    /// Shows a place with its words selected, and moves the page only if it has to. The keyboard stays where it is.
+    public func look(at place: Place) {
+        finishTyping()
+        show(place.section)
+        guard section == place.section, !place.range.isEmpty, place.range.upperBound <= storage.length else { return }
+        select(inView: place.range)
+    }
+
+    private func select(inView range: Range<Int>) {
         page.setSelectedRange(NSRange(range))
         layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: min(storage.length, range.upperBound)))
         bringIntoView(page.frame(of: range.lowerBound).union(page.frame(of: range.upperBound - 1)))

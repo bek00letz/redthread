@@ -1,0 +1,185 @@
+import AppKit
+import ProjectEditor
+import ProjectModel
+import ProjectSession
+import StoryCards
+import StoryFacts
+import StoryReading
+
+/// People and places in the panel on the right: the list, or one card in its place.
+///
+/// Nothing here knows more than the reader. It turns the reading into a list and a card, and what the author says into
+/// answers, which are decisions in the project like any other. So undo and versions hold for them without more ado.
+final class PeopleController: NSViewController {
+    /// Nil in a project that can only be looked at.
+    private let reader: BookReader?
+    private let session: ProjectSession
+    let listPage = PeopleListPage(), cardPage = CardPage()
+    /// What a section is called in the sidebar.
+    var chapter: (SectionID) -> String = { _ in "" }
+    var onGo: (ProjectSession.Place, _ isDone: Bool) -> Void = { _, _ in }
+    var onLeave: () -> Void = {}
+    /// Before anything is kept, so that a letter being composed and the last words typed are in the book first.
+    var beforeKeeping: () -> Void = {}
+
+    /// Whether it can be seen. What nobody looks at is not worked out.
+    var isShown = false { didSet { if isShown, !oldValue { refresh() } } }
+    /// The card that is open, under the identity it was opened with.
+    private(set) var open: ItemID?
+    private var asked: BookQuestion.ID?
+    private var refreshing: DispatchWorkItem?
+    /// The first reading takes a moment. Nothing is said about it before it has taken a while.
+    private var isSlow = false
+
+    init(_ session: ProjectSession, model: ReadingModel?) {
+        self.session = session
+        reader = session.isEditable ? BookReader(session, model: model) : nil
+        super.init(nibName: nil, bundle: nil)
+        open = ItemID(session.memory.openCard)
+        reader?.observe(self) { [weak self] _ in self?.refreshSoon() }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func loadView() {
+        view = NSView()
+        for page in [listPage, cardPage] as [NSViewController] {
+            addChild(page)
+            page.view.frame = view.bounds
+            page.view.autoresizingMask = [.width, .height]
+            view.addSubview(page.view)
+        }
+        cardPage.view.isHidden = true
+        listPage.onOpen = { [weak self] entry in self?.openCard(entry.id) }
+        listPage.onLeave = { [weak self] in self?.onLeave() }
+        listPage.onButton = { [weak self] button in if button == .pause { self?.reader?.pause() } else { self?.reader?.resume() } }
+        cardPage.onBack = { [weak self] in self?.closeCard() }
+        cardPage.onOpen = { [weak self] id in self?.openCard(id) }
+        cardPage.onGo = { [weak self] place, isDone in self?.go(to: place, isDone) }
+        cardPage.onCorrect = { [weak self] answer in self?.correct(answer) }
+        cardPage.onAnswer = { [weak self] question, reply in self?.answer(question, reply) }
+        Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.isSlow = true
+                if self?.reader?.reading == nil { self?.refresh() }
+            }
+        }
+    }
+
+    var textSize = PageLook.usualSize {
+        didSet {
+            listPage.textSize = textSize
+            cardPage.textSize = textSize
+        }
+    }
+
+    func focus() { if cardPage.view.isHidden { listPage.focus() } else { cardPage.focus() } }
+
+    // MARK: Following the reading
+
+    /// While the author types, where words are changes with every letter. The list can wait until the hands rest.
+    private func refreshSoon() {
+        guard isShown, refreshing == nil else { return }
+        let work = DispatchWorkItem { [weak self] in self?.refresh() }
+        refreshing = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    func refresh() {
+        refreshing?.cancel()
+        refreshing = nil
+        guard isShown else { return }
+        loadViewIfNeeded()
+        let words = reader.map { ReadingWords($0.reading, $0.progress, isPaused: $0.isPaused, language: LanguageChoices.name) } ?? .onlyLooking
+        if reader == nil || reader?.reading != nil || isSlow { listPage.show(CastList(reader?.reading, words, chapter: chapter), words) }
+        if open != nil { showCard() }
+    }
+
+    private func showCard(isAnother: Bool = false) {
+        guard let open, let reader, let reading = reader.reading else { return }
+        guard let card = StoryCard(open, in: reading, questions: reader.questions(about: open), asked: asked, follow: reader.place, chapter: chapter) else {
+            // One that was open the last time and isn't there any more was nobody's wish just now.
+            if cardPage.view.isHidden { closeCard() } else { cardPage.showGone() }
+            return
+        }
+        asked = card.question?.id
+        cardPage.show(card, isAnother: isAnother || cardPage.view.isHidden)
+        turn(to: cardPage)
+    }
+
+    // MARK: The list and the card
+
+    func openCard(_ id: ItemID) {
+        let hadKeyboard = hasKeyboard
+        open = id
+        asked = nil
+        session.memory.openCard = "\(id)"
+        showCard(isAnother: true)
+        listPage.list.choose(reader?.reading.map { .entry($0.current(id)) })
+        if hadKeyboard { cardPage.focus() }
+    }
+
+    private func closeCard() {
+        let hadKeyboard = hasKeyboard
+        open = nil
+        session.memory.openCard = ""
+        turn(to: listPage)
+        if hadKeyboard { listPage.focus() }
+    }
+
+    private var hasKeyboard: Bool { (view.window?.firstResponder as? NSView)?.isDescendant(of: view) == true }
+
+    private func turn(to page: NSViewController) {
+        guard page.view.isHidden else { return }
+        for other in [listPage, cardPage] as [NSViewController] where other !== page { other.view.isHidden = true }
+        page.view.isHidden = false
+        page.view.fadeIn()
+    }
+
+    // MARK: What the author does
+
+    private func go(to place: StoryCard.Place, _ isDone: Bool) {
+        // They may have written since the card was made.
+        guard let reader, let passage = place.passage, let section = session.project.sections[place.section],
+              session.project.stillReads(passage), let range = PagePlaces(section).range(of: passage) else {
+            if isDone { NSSound.beep() }
+            return reader.map { _ in refresh() } ?? ()
+        }
+        onGo(.init(section: section.id, range: range), isDone)
+    }
+
+    private func answer(_ question: CardQuestion, _ reply: Reply) {
+        keep { try reader?.answer(question.question, reply) }
+    }
+
+    private func correct(_ answer: StoryCard.Correction.Answer) {
+        keep {
+            switch answer {
+            case .fact(let answer): try reader?.keep(answer)
+            case .who(let answer): try reader?.keep(answer)
+            }
+        }
+    }
+
+    private func keep(_ work: () throws -> Void) {
+        beforeKeeping()
+        do { try work() } catch AnswerProblem.wordsChanged {
+            cardPage.foot.sayWordsChanged()
+            NSSound.beep()
+        } catch { NSSound.beep() }
+        refresh()
+    }
+}
+
+extension NSView {
+    /// For a page that takes the place of another.
+    func fadeIn() {
+        guard window?.isVisible == true, !Motion.isReduced else { return alphaValue = 1 }
+        alphaValue = 0
+        NSAnimationContext.runAnimationGroup { context in
+            Motion.settle(context, 0.25)
+            animator().alphaValue = 1
+        }
+    }
+}

@@ -66,6 +66,8 @@ public struct BookReading: Sendable {
 
     public func entity(_ id: ItemID) -> StoryEntity? { record.entity(current(id)) }
     public func facts(about id: ItemID) -> [Fact] { facts.facts(about: .item(current(id))) }
+    /// The section words were in when they were read, also those of a footnote or a caption.
+    public func section(of passage: Passage) -> SectionID? { homes[passage.block] }
     /// Everything to ask on one card.
     public func questions(about id: ItemID) -> [BookQuestion] { questions.filter { $0.about.contains(current(id)) } }
 }

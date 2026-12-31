@@ -142,20 +142,6 @@ extension LastPlacesPage: NSTableViewDataSource, NSTableViewDelegate {
     func tableView(_ tableView: NSTableView, typeSelectStringFor column: NSTableColumn?, row: Int) -> String? { places[row].name.title }
 }
 
-/// A list that Return opens and Escape leaves.
-private final class KeyTable: NSTableView {
-    var onReturn: () -> Void = {}, onEscape: () -> Void = {}
-
-    override func keyDown(with event: NSEvent) {
-        switch event.specialKey {
-        case .carriageReturn, .enter, .newline: onReturn()
-        default: super.keyDown(with: event)
-        }
-    }
-
-    override func cancelOperation(_ sender: Any?) { onEscape() }
-}
-
 private final class LastPlaceCell: NSTableCellView, ListCell {
     private let name = RowWords(wrappingLabelWithString: ""), chapter = NSTextField(wrappingLabelWithString: "")
     private let words = NSTextField(wrappingLabelWithString: ""), note = NSTextField(wrappingLabelWithString: "")

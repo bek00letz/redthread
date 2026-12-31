@@ -4,6 +4,7 @@ import InventedText
 import ProjectFile
 import ProjectModel
 import ProjectSession
+import StoryReading
 import WordFiles
 import WordOpening
 import os
@@ -21,6 +22,9 @@ enum Rehearsal {
 
     /// How many seconds a side of the window takes to come, so that it can be looked at on its way.
     static var slowness: Double? { value("RehearsalSlowly").flatMap(Double.init) }
+
+    /// What helps with reading. Nobody, so that every Mac finds the same.
+    static var model: ReadingModel?
 
     /// "1080x760"
     static var windowSize: NSSize? {
@@ -122,6 +126,7 @@ enum Rehearsal {
         case "tides":
             let illustrated = try InventedText.tides()
             (project, pictures) = (illustrated.project, illustrated.pictures)
+        case "cast": project = try InventedText.cast()
         case "labels": project = try InventedText.labelled()
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()

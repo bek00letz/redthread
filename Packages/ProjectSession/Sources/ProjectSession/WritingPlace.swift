@@ -72,6 +72,10 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public var folding = Folding()
     /// The author opened the panel on the right. It is closed at first.
     public var isInspectorOpen = false
+    /// It shows the people and places, and not the note of the scene.
+    public var showsPeople = false
+    /// Whose card is open there. Empty for the list.
+    public var openCard = ""
     /// The scenes worked on lately, newest first.
     public internal(set) var recent: [WorkedOn] = []
     /// The author sent away the line about a long absence, which began on this day.

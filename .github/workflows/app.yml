@@ -130,6 +130,7 @@ jobs:
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
             -only-testing:AppUITests/WindowTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/InspectorTests/testPicturesWithMoreContrast \
+            -only-testing:AppUITests/PeopleTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/LibraryTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/VersionTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/FindTests/testPicturesWithMoreContrast \

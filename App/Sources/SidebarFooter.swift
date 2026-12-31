@@ -157,7 +157,7 @@ final class SidebarFooter: NSView {
 }
 
 /// Words or a symbol without a frame, until the pointer is there.
-final class FooterButton: NSButton {
+class FooterButton: NSButton {
     static let padding: CGFloat = 6
 
     init() {

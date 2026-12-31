@@ -1,0 +1,38 @@
+import Foundation
+import StoryFacts
+import StoryMemory
+
+/// What the cards say, in the one language the app speaks so far. Another language is another table like this one.
+enum CardWords {
+    static func title(_ kind: FoundKind) -> String {
+        switch kind {
+        case .known(.person): "Person"
+        case .known(.place): "Place"
+        case .unknown: "Person or place"
+        }
+    }
+
+    static func heading(_ kind: FoundKind) -> String {
+        switch kind {
+        case .known(.person): "People"
+        case .known(.place): "Places"
+        case .unknown: "Person or place?"
+        }
+    }
+
+    private static let kinds: [FactKind: String] = [
+        .looks: "Looks", .body: "Health", .work: "Work", .ties: "Family and friends", .belongings: "Belongings", .habits: "Habits",
+        .origin: "From", .home: "Lives", .whatItIs: "What it is", .inside: "Inside", .holds: "In it", .look: "Look", .light: "Light",
+        .sound: "Sound", .smell: "Smell",
+    ]
+
+    /// A kind that only a newer version knows is shown by its own name.
+    static func title(_ kind: FactKind) -> String { kinds[kind] ?? kind.name.string.prefix(1).uppercased() + kind.name.string.dropFirst() }
+
+    /// "look, light and smell"
+    static func list(_ words: [String], _ join: ListFormatStyle<StringStyle, [String]>.ListType = .and) -> String {
+        words.formatted(.list(type: join).locale(Locale(identifier: "en")))
+    }
+
+    static func quoted(_ words: String) -> String { "“\(words)”" }
+}

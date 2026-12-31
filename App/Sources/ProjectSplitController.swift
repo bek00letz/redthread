@@ -47,7 +47,7 @@ final class ProjectSplitController: NSSplitViewController {
         contents = Contents(session.project)
         words = WordsPanel(session)
         sidebar = SidebarController(folding: session.memory.folding)
-        inspector = InspectorController(session)
+        inspector = InspectorController(session, model: Product.readingModel)
         let known = UserDefaults.standard
         fit = WindowFit(
             sidebar: SidebarFit(
@@ -185,6 +185,7 @@ final class ProjectSplitController: NSSplitViewController {
         shownSides = new
         for side in leaving { keyboard?.leave(panel(side)) }
         if leaving.contains(.sidebar) { words.close() }
+        if leaving.contains(.inspector) { followInInspector() }
         if coming.contains(.inspector) { followInInspector() }
         guard view.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             // Those that leave go first, so that the window never has to hold all of them.
@@ -371,6 +372,7 @@ final class ProjectSplitController: NSSplitViewController {
             for page in pages?.pages ?? [] { page.textSize = size }
             inspector.jotting.textSize = size
             inspector.lastPlaces.textSize = size
+            inspector.people.textSize = size
         }
         fitSidebar()
     }

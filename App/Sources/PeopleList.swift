@@ -1,0 +1,75 @@
+import AppKit
+import ProjectEditor
+import StoryCards
+
+/// Everybody and everywhere the background reading found, next to the page. It grows by itself while the book is read.
+final class PeopleListPage: NSViewController {
+    var onOpen: (CastList.Entry) -> Void = { _ in }
+    var onLeave: () -> Void = {}
+    var onButton: (ReadingWords.Button) -> Void = { _ in }
+    var textSize = PageLook.usualSize { didSet { if textSize != oldValue { list.refill() } } }
+
+    let list = SteadyList<CastList.Row>("People and places", height: 46)
+    private let heading = PanelHeading("People and places"), button = FooterButton()
+    private var words: ReadingWords?
+
+    override func loadView() {
+        list.canChoose = { $0.entry != nil }
+        list.name = { $0.entry?.name }
+        list.onGo = { [weak self] row, isDone in if isDone, let entry = row.entry { self?.onOpen(entry) } }
+        list.cell = { [weak self] row, old in self?.cell(row, old) ?? NSView() }
+        list.table.onEscape = { [weak self] in self?.onLeave() }
+        list.table.setAccessibilityIdentifier("PeopleAndPlaces")
+        button.target = self
+        button.action = #selector(press)
+        button.isHidden = true
+        heading.say("")
+
+        view = NSView()
+        button.translatesAutoresizingMaskIntoConstraints = false
+        for part in [heading, button, list.scroll] as [NSView] { view.addSubview(part) }
+        NSLayoutConstraint.activate([
+            heading.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
+            heading.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: PanelHeading.margin),
+            heading.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: -4),
+            button.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: FooterButton.padding - PanelHeading.margin),
+            button.bottomAnchor.constraint(equalTo: heading.bottomAnchor, constant: 5),
+            list.scroll.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 4),
+            list.scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor), list.scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            list.scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+    }
+
+    func show(_ new: CastList, _ words: ReadingWords) {
+        loadViewIfNeeded()
+        self.words = words
+        list.show(new.rows)
+        heading.say(words.line, tip: words.line)
+        button.isHidden = words.button == nil
+        switch words.button {
+        case .pause: button.show("Pause")
+        case .goOn: button.show("Go on")
+        case nil: button.show("")
+        }
+        button.setAccessibilityLabel(words.button == .pause ? "Pause reading" : "Go on reading")
+    }
+
+    func focus() { if !list.focus() { view.window?.makeFirstResponder(list.table) } }
+
+    private func cell(_ row: CastList.Row, _ old: NSView?) -> NSView {
+        switch row {
+        case .entry(let entry):
+            let cell = old as? WordsCell ?? list.table.makeView(withIdentifier: WordsCell.id(.name, textSize), owner: nil) as? WordsCell
+                ?? WordsCell(.name, textSize)
+            cell.show(entry.name, entry.line, tip: entry.name) { [weak self] in self?.onOpen(entry) }
+            return cell
+        case .heading, .remark:
+            let cell = old as? RemarkCell ?? RemarkCell(isHeading: row.heading != nil)
+            if case .remark(let words) = row { cell.show(words) } else { cell.show(row.heading ?? "") }
+            return cell
+        }
+    }
+
+    @objc private func press() { if let button = words?.button { onButton(button) } }
+    override func cancelOperation(_ sender: Any?) { onLeave() }
+}

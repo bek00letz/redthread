@@ -13,6 +13,8 @@ struct RememberedFileTests {
         memory.leftShare = 0.4
         memory.folding.choose(.section(SectionID(UUID())), isOpen: false)
         memory.isInspectorOpen = true
+        memory.showsPeople = true
+        memory.openCard = "c"
         memory.recent = [WorkedOn(section: "s", scene: "c", spot: spot, day: "2031-04-02")]
         memory.absencePutAway = "2031-04-02"
         return memory
