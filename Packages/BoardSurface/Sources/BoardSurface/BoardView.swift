@@ -409,7 +409,11 @@ public final class BoardView: NSView {
     }
 
     /// The part of the board that is in sight and not covered.
-    public var visible: CGRect { camera.visibleFree(margins) }
+    public var visible: CGRect {
+        // Somebody may ask before AppKit has laid it out.
+        if camera.size != bounds.size { lookAround() }
+        return camera.visibleFree(margins)
+    }
 
     /// Where the pointer is on the board. Nil if it is elsewhere.
     public var pointed: CGPoint? {

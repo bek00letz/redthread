@@ -505,6 +505,49 @@ struct LookingTests {
 
 @Suite("Keyboard and VoiceOver") @MainActor
 struct KeyTests {
+    /// Notes what it is asked. A question it doesn't support would be kept by AppKit as an error.
+    private final class Listener: NSView {
+        var asked: Set<String> = []
+        override func isAccessibilityHidden() -> Bool { asked.insert("hidden"); return super.isAccessibilityHidden() }
+        override func isAccessibilityEnabled() -> Bool { asked.insert("enabled"); return super.isAccessibilityEnabled() }
+        override func isAccessibilityFocused() -> Bool { asked.insert("focused"); return super.isAccessibilityFocused() }
+        override func isAccessibilitySelected() -> Bool { asked.insert("selected"); return super.isAccessibilitySelected() }
+        override func accessibilityLabel() -> String? { asked.insert("label"); return super.accessibilityLabel() }
+        override func accessibilityTitle() -> String? { asked.insert("title"); return super.accessibilityTitle() }
+        override func accessibilityValue() -> Any? { asked.insert("value"); return super.accessibilityValue() }
+        override func accessibilityHelp() -> String? { asked.insert("help"); return super.accessibilityHelp() }
+        override func accessibilityIdentifier() -> String { asked.insert("identifier"); return super.accessibilityIdentifier() }
+        override func accessibilityWindow() -> Any? { asked.insert("window"); return super.accessibilityWindow() }
+    }
+
+    /// One question too many, and AppKit throws away the whole answer: nobody on the board for VoiceOver.
+    @Test("Whoever asks for what is on the board asks the views on it nothing more")
+    func quiet() {
+        let desk = Desk(), board = desk.board, work = Listener(), empty = Listener(), words = Listener(frame: CGRect(x: 0, y: 0, width: 90, height: 20))
+        for listener in [work, words] { listener.setAccessibilityElement(true) }
+        empty.setFrameSize(CGSize(width: 200, height: 40))
+        empty.addSubview(words)
+        func reset() { for listener in [work, empty, words] { listener.asked = [] } }
+        func heard() -> [Set<String>] { [work, empty, words].map(\.asked) }
+        reset()
+        _ = NSAccessibility.unignoredChildren(from: [work])
+        _ = NSAccessibility.unignoredChildren(from: [empty])
+        let needed = heard()
+
+        board.emptyView = empty
+        board.work(on: "bo", with: work)
+        reset()
+        let there = board.accessibilityChildren() ?? []
+        #expect(work.asked.isSubset(of: needed[0]), "\(work.asked)")
+        #expect(there.first as? NSView === work && there.count == 1 + desk.owner.contents.things.count + desk.owner.contents.threads.count)
+        _ = board.accessibilitySelectedChildren()
+        board.show(BoardContents())
+        reset()
+        let nobody = board.accessibilityChildren() ?? []
+        #expect(nobody.count == 1 && nobody.first as? NSView === words, "The words, and not what holds them")
+        for (asked, may) in zip(heard(), needed) { #expect(asked.isSubset(of: may), "\(asked.subtracting(may))") }
+    }
+
     @Test("Tab goes through everything row by row, and then on")
     func tabs() {
         let desk = Desk(), board = desk.board

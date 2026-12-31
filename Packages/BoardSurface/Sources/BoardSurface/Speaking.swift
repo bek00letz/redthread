@@ -168,11 +168,11 @@ extension BoardView {
     public override func accessibilityRole() -> NSAccessibility.Role? { .layoutArea }
     public override func accessibilityLabel() -> String? { super.accessibilityLabel() ?? "Board" }
 
+    /// Asks its views nothing of accessibility by itself, only whether they are drawn. A question one of them doesn't support stays
+    /// behind in AppKit as an error, and then the whole answer is thrown away. What only holds others together gives way to them.
     public override func accessibilityChildren() -> [Any]? {
-        var children: [Any] = spokenThings
-        if let workView { children.insert(workView, at: 0) }
-        if let emptyView, !emptyView.isHidden { children.append(emptyView) }
-        return children
+        func inside(_ view: NSView?) -> [Any] { view.map { $0.isHidden ? [] : NSAccessibility.unignoredChildren(from: [$0]) } ?? [] }
+        return inside(workView) + spokenThings + inside(emptyView)
     }
 
     public override func accessibilitySelectedChildren() -> [Any]? { picks.compactMap(spoken) }

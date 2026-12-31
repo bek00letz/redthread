@@ -138,6 +138,12 @@ struct SightTests {
         #expect(!hidden(board).contains("ada"))
     }
 
+    @Test("Whoever asks what is in sight before the board was laid out gets the truth")
+    func askedEarly() {
+        let board = BoardView(frame: CGRect(x: 0, y: 0, width: 900, height: 600))
+        #expect(board.visible.size == CGSize(width: 900, height: 600))
+    }
+
     @Test("A right click where nothing can be done opens no menu")
     func emptyMenu() {
         final class Nothing: BoardOwner { func board(_ board: BoardView, menuFor picked: Set<BoardID>, at place: CGPoint) -> NSMenu? { NSMenu() } }
