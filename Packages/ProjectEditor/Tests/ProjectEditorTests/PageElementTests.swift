@@ -190,6 +190,11 @@ struct PageElementTests {
         #expect(bench.editor.note == nil)
         #expect(closed == nil)
         #expect((bench.window.firstResponder === bench.page) == isByKey)
+        // Behind the number, so the next letter doesn't replace the footnote.
+        #expect(bench.page.selectedRange() == NSRange(location: try position("Footnote 2") + 1, length: 0))
+        let count = elements().count
+        bench.type("x")
+        #expect(elements().count == count)
     }
 
     @Test("A footnote takes several paragraphs, italic, and rich text from elsewhere")

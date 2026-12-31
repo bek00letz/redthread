@@ -10,6 +10,8 @@ final class CardPage: NSViewController {
     var onBack: () -> Void = {}
     /// - Parameter isDone: they chose it. Otherwise the arrow keys only passed over it.
     var onGo: (StoryCard.Place, _ isDone: Bool) -> Void = { _, _ in }
+    /// To change these words.
+    var onWrite: (StoryCard.Place) -> Void = { _ in }
     var onOpen: (ItemID) -> Void = { _ in }
     /// To the page, to write there.
     var onLeave: () -> Void = {}
@@ -62,10 +64,9 @@ final class CardPage: NSViewController {
         list.table.onEscape = { [weak self] in self?.onBack() }
         list.table.setAccessibilityIdentifier("Card")
         foot.onGo = { [weak self] quote in
-            self?.onGo(quote.place, true)
             // If the sentence was misread, that is said in its row.
             if let row = quote.row { self?.list.choose(row) }
-            if self?.card?.question?.asksToChange == true { self?.onLeave() }
+            if self?.card?.question?.asksToChange == true { self?.onWrite(quote.place) } else { self?.onGo(quote.place, true) }
         }
         foot.onAnswer = { [weak self] in self?.onAnswer($0, $1) }
 

@@ -30,6 +30,26 @@ public struct WritingPlace: Codable, Hashable, Sendable {
         self.top = top
         self.topDistance = topDistance
     }
+
+    /// The same place with nothing selected, so that the next letter replaces nothing. The caret stands where the selection
+    /// ended.
+    public func caretAlone(in project: Project) -> WritingPlace {
+        var place = self
+        place.selected = 0
+        if selected > 0, let section = SectionID(section).flatMap({ project.sections[$0] }), let start = section.position(of: caret) {
+            place.caret = section.spot(at: min(start + selected, max(start, section.length - 1)))
+        }
+        return place
+    }
+}
+
+extension Range<Int> {
+    /// Where these characters are after others were replaced, or nil if they were among them.
+    /// - Parameter growth: how many more there are now.
+    public func moved(byReplacing old: Range<Int>, growth: Int) -> Range<Int>? {
+        if lowerBound >= old.upperBound { return (lowerBound + growth)..<(upperBound + growth) }
+        return upperBound > old.lowerBound ? nil : self
+    }
 }
 
 extension ProjectSection {

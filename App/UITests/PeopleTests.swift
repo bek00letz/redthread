@@ -26,6 +26,8 @@ final class PeopleTests: AppTestCase {
 
     func testAFactLeadsToItsWordsAndTheCardStays() {
         launch("card", cast)
+        app.typeText("Begun. ")
+        wait("The author wrote") { self.text.contains("Begun. ") }
         open("Tobin")
         row("a baker", in: card).click()
         wait("Its chapter is on the page") { self.text.contains("a baker in Vell") }
@@ -37,7 +39,14 @@ final class PeopleTests: AppTestCase {
         assertComes(list, "The list")
         app.typeKey(.escape, modifierFlags: [])
         app.typeText("Then. ")
-        wait("The page has the keyboard") { self.text.contains("Then. ") }
+        // They only looked, so they go on where they wrote, and the words are as they were.
+        wait("The page has the keyboard") { self.text.contains("Begun. Then. ") }
+        showList()
+        assertComes(row("Tobin", in: list), "The list")
+        row("Tobin", in: list).click()
+        assertComes(card, "The card")
+        row("a baker", in: card).click()
+        wait("The words are still in the book") { self.text.contains("a baker in Vell") }
     }
 
     func testAnsweringIsAnUndo() {
