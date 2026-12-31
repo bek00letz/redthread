@@ -7,7 +7,7 @@ import AppKit
 /// - **The view moves:** the picture moves with it, and only the strip that came into sight is drawn.
 /// - **Something changes:** only that part is drawn.
 /// - **The zoom changes:** the picture is scaled, over a small one of the whole board for what it doesn't reach. When the
-///   zoom rests, a sharp one is drawn a little in every frame, and takes over when it is finished.
+///   zoom rests, a sharp one is drawn a little in every frame, and fades in when it is finished.
 /// - **Many things move together:** they are drawn once, and slide over the rest. See `Flock`.
 final class Canvas: NSView {
     weak var board: BoardView?
@@ -21,7 +21,12 @@ final class Canvas: NSView {
     private let wholePainter = Painter()
     private let flock = Flock()
     /// Where a frame is put together from several pictures.
-    private let stage = Picture()
+    private var stage = Picture()
+    /// What is shown was put together from several pictures, and what lies on top of what isn't exact.
+    private var isRough = false
+    /// What the sharp picture takes the place of, for a moment.
+    private var old: Picture?
+    private var fade: TimeInterval?
     /// What changed since, on the board. Nil is everything.
     private var changed: [CGRect]?
     private var isWaiting = false
@@ -53,6 +58,12 @@ final class Canvas: NSView {
         if whole.stale.count > 400 { whole.forget() }
         isWholeCurrent = false
         needsDisplay = true
+    }
+
+    /// The hand takes hold of these, or lets go. One or a few are lifted off the board, and many only move.
+    func lift(_ ids: Set<BoardID>) {
+        guard let board else { return }
+        if ids.count <= Flock.few { renew(ids.compactMap(board.plan.room)) } else { needsDisplay = true }
     }
 
     /// What things look like changed, and not only where they are.
@@ -89,10 +100,12 @@ final class Canvas: NSView {
             return bounds.fill()
         }
         let sheet = Sheet(screen: window?.backingScaleFactor ?? 2, space: window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!)
+        let camera = Picture.onWholePixels(board.camera, sheet.screen)
         painter.begin(board, effectiveAppearance)
-        frame(board, Picture.onWholePixels(board.camera, sheet.screen), sheet).show(in: context)
+        frame(board, camera, sheet).show(in: context)
+        if let old, let fade { old.show(in: context, for: camera, strength: Spring.remaining(after: fade)) }
         drawHelp(board, board.camera, look, sheet.screen)
-        guard board.isResting else { return }
+        guard board.isResting, !isFading else { return }
         quietWork(board, sheet)
         if !isFinished { again() }
     }
@@ -100,35 +113,64 @@ final class Canvas: NSView {
     /// The picture for this frame.
     private func frame(_ board: BoardView, _ camera: Camera, _ sheet: Sheet) -> Picture {
         if !board.isZooming, let moving = board.together, moving.ids.count > Flock.few {
-            next = nil
-            // It is drawn anew when they have arrived.
-            changed = nil
             flock.compose(moving.ids, moving.by, camera, sheet, painter, onto: stage)
-            return stage
+            (shown, stage) = (stage, shown)
+            (changed, next, isRough) = ([], nil, true)
+            endFade()
+            return shown
         }
-        let isSameZoom = shown.camera.map { $0.zoom == camera.zoom } ?? false
-        if shown.camera?.size == camera.size, !isSameZoom || next != nil {
+        let isOld = shown.camera.map { $0.size == camera.size && ($0.zoom != camera.zoom || next != nil || isRough) } ?? false
+        if isOld, board.isZooming || changed != nil {
+            if board.isZooming { next = nil }
+            endFade()
+            // What is there stays true while it is still used, at its own size.
+            if let changed, let there = shown.camera {
+                shown.ask(for: changed.map { view($0, there) })
+                shown.fill(within: nil) { painter.paint($0, there, sheet, into: $1) }
+            }
             if board.isZooming {
-                next = nil
+                if changed != nil { changed = [] }
                 return scaled(camera, sheet)
             }
-            // When something else happens already, there is no time to wait for the sharp one.
-            if changed?.isEmpty == true, board.hand.isFree {
-                let sharp = next ?? Picture()
-                next = sharp
-                sharp.move(to: camera, sheet)
-                guard sharp.fill(within: slice, { painter.paint($0, camera, sheet, into: $1) }) else { return scaled(camera, sheet) }
-                (shown, next) = (sharp, nil)
-                return shown
+            let sharp = next ?? Picture()
+            next = sharp
+            sharp.move(to: camera, sheet)
+            sharp.ask(for: (changed ?? []).map { view($0, camera) })
+            changed = []
+            guard sharp.fill(within: slice, { painter.paint($0, camera, sheet, into: $1) }) else {
+                if !board.isResting { again() }
+                return scaled(camera, sheet)
             }
-            next = nil
+            if !isRough, board.canMove {
+                // From exactly what was seen.
+                (old, fade) = (scaled(camera, sheet), 0)
+                stage = Picture()
+                board.run()
+            }
+            (shown, next, isRough) = (sharp, nil, false)
+            return shown
         }
+        if changed?.isEmpty != true { endFade() }
+        (next, isRough) = (nil, false)
         shown.move(to: camera, sheet)
         if let changed { shown.ask(for: changed.map { view($0, camera) }) } else { shown.askForAll() }
         changed = []
         shown.fill(within: nil) { painter.paint($0, camera, sheet, into: $1) }
         return shown
     }
+
+    // MARK: From blurred to sharp
+
+    var isFading: Bool { fade != nil }
+
+    func advance(by step: TimeInterval) {
+        guard let fade else { return }
+        self.fade = fade + step
+        if Spring.remaining(after: fade + step) == 0 { endFade() }
+        needsDisplay = true
+    }
+
+    func endFade() { (old, fade) = (nil, nil) }
 
     /// Where a part of the board is seen, with the rings and shadows around it.
     private func view(_ part: CGRect, _ camera: Camera) -> CGRect {

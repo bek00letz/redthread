@@ -74,7 +74,7 @@ struct Plan {
     }
 
     /// Where a thread is drawn, with its width and its label.
-    private func room(ofThread index: Int) -> CGRect? {
+    func room(ofThread index: Int) -> CGRect? {
         guard let route = routes[index] else { return nil }
         let thread = threads[index], around = thread.style.width + 8
         let line = route.bounds.insetBy(dx: -around, dy: -around)

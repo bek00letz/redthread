@@ -23,6 +23,8 @@ import PracticeBoard
 
         let board = BoardView(frame: CGRect(origin: .zero, size: size))
         board.movesInTests = false
+        let keeper = Keeper(contents)
+        board.owner = keeper
         board.layoutSubtreeIfNeeded()
         let canvas = Picture(size, scale)
         note("Showing 1,000 things and 1,500 threads, before drawing", (0..<9).map { _ in time { board.show(contents) } })
@@ -54,7 +56,7 @@ import PracticeBoard
         views(fit, "Everything")
 
         board.viewport = BoardViewport(center: CGPoint(x: 4_000, y: 2_300), zoom: 1)
-        canvas.draw(board)
+        repeat { canvas.draw(board) } while !board.canvas.isFinished
         let inTheMiddle = board.plan.nearest(to: CGPoint(x: 4_000, y: 2_300))!, start = board.camera.toView(board.plan.frame(of: inTheMiddle)!)
         board.press(CGPoint(x: start.midX, y: start.midY))
         note("Dragging one thing at actual size, with its threads", (1...60).map { step in
@@ -67,7 +69,9 @@ import PracticeBoard
 
         board.zoomToFit(nil)
         board.selectAll(nil)
-        canvas.draw(board)
+        var ahead: [Double] = []
+        repeat { ahead.append(time { canvas.draw(board) }) } while !board.canvas.isFinished
+        note("Picking all 1,000: \(ahead.count) frames", ahead)
         let one = board.camera.toView(board.plan.frame(of: inTheMiddle)!)
         board.press(CGPoint(x: one.midX, y: one.midY))
         note("Dragging all 1,000 at once, everything in sight", (1...60).map { step in
@@ -76,7 +80,10 @@ import PracticeBoard
                 canvas.draw(board)
             }
         })
-        board.letGo()
+        var after: [Double] = []
+        after.append(time { board.release(); canvas.draw(board) })
+        repeat { after.append(time { canvas.draw(board) }) } while !board.canvas.isFinished
+        note("Letting go of them: \(after.count) frames", after)
 
         func pinch(_ name: String, from start: CGFloat, to end: CGFloat) {
             let place = CGPoint(x: 700, y: 450)
@@ -91,10 +98,11 @@ import PracticeBoard
             })
             board.pinch(by: 0, at: place, .ends)
             var after: [Double] = []
-            repeat { after.append(time { canvas.draw(board) }) } while !board.canvas.isFinished
+            repeat { after.append(time { board.advance(by: 1.0 / 60); canvas.draw(board) }) } while !board.canvas.isFinished || board.canvas.isFading
             note("Afterwards, until all is sharp: \(after.count) frames", after)
         }
         board.picked = []
+        board.movesInTests = true
         pinch("everything to actual size", from: fit, to: 1)
         pinch("actual size to everything", from: 1, to: fit)
         note("Finding what is under the pointer", (0..<500).map { step in
@@ -121,5 +129,18 @@ import PracticeBoard
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
         board.canvas.draw(board.canvas.bounds)
         context.flush()
+    }
+}
+
+/// Does what it is asked, as an app would.
+@MainActor private final class Keeper: BoardOwner {
+    private var contents: BoardContents
+    init(_ contents: BoardContents) { self.contents = contents }
+
+    func board(_ board: BoardView, didMove move: BoardMove) {
+        for index in contents.things.indices where move.things.contains(contents.things[index].id) {
+            contents.things[index].frame = contents.things[index].frame.offsetBy(dx: move.by.dx, dy: move.by.dy)
+        }
+        board.show(contents)
     }
 }

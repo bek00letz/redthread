@@ -161,7 +161,7 @@ extension BoardView {
         guard ids.contains(id), let home = bounds(of: ids) else { return }
         hovered = nil
         hand = .moving(Hand.Moving(ids: ids, home: home, grip: grip, last: (press.place, time)))
-        canvas.renew(ids.compactMap(plan.room))
+        canvas.lift(ids)
         NSCursor.closedHand.set()
     }
 
@@ -236,12 +236,14 @@ extension BoardView {
         let before = seen, last = edition
         if by != .zero {
             // Still in the hand while the owner decides, so what it shows is compared with what is seen.
+            isTelling = true
             owner?.board(self, didMove: BoardMove(things: ids, by: by))
+            isTelling = false
         }
         hand = .free
         nudge = nil
         guides = []
-        canvas.renew(ids.compactMap(plan.room))
+        canvas.lift(ids)
         if edition == last {
             glideHome(from: before)
         } else {
@@ -256,7 +258,7 @@ extension BoardView {
     /// Escape, or the board goes away: nothing happened.
     func letGo() {
         let before = seen
-        canvas.renew(held.compactMap(plan.room))
+        canvas.lift(held)
         hand = .free
         nudge = nil
         guides = []

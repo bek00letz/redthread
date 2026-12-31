@@ -166,12 +166,12 @@ final class Picture {
     func lay(_ other: Picture, scaledTo camera: Camera) {
         guard let image = other.image, let pixels, let context, let old = other.camera, let sheet else { return }
         let scale = camera.zoom / old.zoom, there = camera.toView(old.visible)
-        // In pixels, and whole ones, so that none is only half covered.
+        // In pixels. Those at the edge that it covers for the most part belong to it.
         let place = CGRect(
             x: there.minX * sheet.screen, y: there.minY * sheet.screen, width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale
         )
-        let left = max(Int(place.minX.rounded(.up)), 0), right = min(Int(place.maxX.rounded(.down)), context.width)
-        let top = max(Int(place.minY.rounded(.up)), 0), bottom = min(Int(place.maxY.rounded(.down)), context.height)
+        let left = max(Int(place.minX.rounded()), 0), right = min(Int(place.maxX.rounded()), context.width)
+        let top = max(Int(place.minY.rounded()), 0), bottom = min(Int(place.maxY.rounded()), context.height)
         guard right > left, bottom > top else { return }
         let count = min(12, bottom - top), row = context.bytesPerRow, width = context.width
         let work = Band.Work(memory: pixels.start, space: sheet.space)
@@ -188,6 +188,16 @@ final class Picture {
     private enum Band {
         /// Every band writes to rows of its own.
         struct Work: @unchecked Sendable { let memory: UnsafeMutableRawPointer, space: CGColorSpace }
+    }
+
+    /// Where it belongs for another zoom, with what is there already showing through.
+    func show(in view: CGContext, for camera: Camera, strength: CGFloat) {
+        guard let image, let old = self.camera else { return }
+        view.saveGState()
+        view.interpolationQuality = .low
+        view.setAlpha(strength)
+        view.drawUpright(image, in: camera.toView(old.visible))
+        view.restoreGState()
     }
 
     func show(in view: CGContext) {

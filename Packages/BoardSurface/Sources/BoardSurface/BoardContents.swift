@@ -42,6 +42,16 @@ public struct BoardThing: Identifiable {
         self.isFixed = isFixed
     }
 
+    /// Whether it is drawn the same, wherever it is.
+    func looksLike(_ other: BoardThing) -> Bool {
+        guard frame.size == other.frame.size else { return false }
+        return switch (face, other.face) {
+        case (.card(let one), .card(let two)): one == two
+        case (.drawing(let one), .drawing(let two)): one.version == two.version && one.color == two.color && one.icon == two.icon
+        default: false
+        }
+    }
+
     /// What VoiceOver says, and what the pointer shows when the thing is too small to read.
     public var spokenName: String {
         switch face {

@@ -59,11 +59,10 @@ struct PictureTests {
         board.viewport = BoardViewport(center: CGPoint(x: 700, y: 500), zoom: 1)
         func same(_ what: String) throws {
             let size = board.bounds.size
-            let map = try #require(board.canvas.bitmapImageRepForCachingDisplay(in: board.canvas.bounds))
-            repeat { board.canvas.cacheDisplay(in: board.canvas.bounds, to: map) } while !board.canvas.isFinished
+            draw(board)
+            let map = try picture(of: board)
             board.canvas.renew()
-            let anew = try #require(board.canvas.bitmapImageRepForCachingDisplay(in: board.canvas.bounds))
-            board.canvas.cacheDisplay(in: board.canvas.bounds, to: anew)
+            let anew = try picture(of: board)
             let count = try differences(map, anew)
             if count > 0, let folder = ProcessInfo.processInfo.environment["BOARD_PICTURES"] {
                 for (name, map) in [("kept", map), ("anew", anew)] { try map.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "\(what)-\(name).png")) }
@@ -89,6 +88,73 @@ struct PictureTests {
         board.pinch(by: -0.2, at: CGPoint(x: 100, y: 100), .begins)
         board.pinch(by: 0, at: CGPoint(x: 100, y: 100), .ends)
         try same("Zoomed")
+        // Many at once are put together from pictures of their own, first ahead of time and then without any.
+        for isAhead in [true, false] {
+            let start = desk.middle(id)
+            if isAhead { draw(board) } else { board.canvas.renew() }
+            desk.drag(start, by: CGVector(dx: 60, dy: -33), releases: false)
+            board.viewport.center.x += 25
+            try same("Many in the hand, ahead \(isAhead)")
+            board.release()
+            try same("Many let go, ahead \(isAhead)")
+        }
+        board.selectAll(nil)
+        board.picked.remove(id)
+        let other = try #require(board.plan.ids.first { board.picked.contains($0) && board.plan.frame(of: $0).map(board.camera.visible.contains) == true })
+        desk.drag(desk.middle(other), by: CGVector(dx: -40, dy: 21), releases: false)
+        try same("All but one in the hand")
+        board.release()
+        try same("All but one let go")
+    }
+
+    @Test("While the zoom changes nothing is drawn anew, what is outside comes from the small picture, and then all is sharp")
+    func zooming() throws {
+        let contents = PracticeBoard.large(things: 80, threads: 120, .own), desk = Desk(contents, size: CGSize(width: 700, height: 500), moves: true), board = desk.board
+        board.viewport = BoardViewport(center: CGPoint(x: 700, y: 500), zoom: 1)
+        draw(board)
+        let place = CGPoint(x: 350, y: 250), sharp = try picture(of: board)
+        board.pinch(by: -0.00001, at: place, .begins)
+        // Hardly any different, so what is shown is what was there.
+        let begun = try differences(sharp, picture(of: board))
+        #expect(begun == 0, "\(begun)")
+        board.pinch(by: -0.5, at: place, .goesOn)
+        #expect(board.isZooming && !board.canvas.isFading)
+        let small = try picture(of: board)
+        #expect(try coloured(small, CGRect(x: 0, y: 0, width: 700, height: 100)) > 1_000, "The edge isn't empty")
+        board.pinch(by: 0, at: place, .ends)
+        draw(board)
+        // The sharp one is there, and nothing of it is seen yet: the change begins from what was shown.
+        #expect(board.canvas.isFading)
+        let first = try differences(small, picture(of: board))
+        #expect(first == 0, "\(first)")
+        for _ in 1...40 { board.advance(by: 1.0 / 60) }
+        #expect(!board.canvas.isFading)
+        let last = try picture(of: board)
+        board.canvas.renew()
+        #expect(try differences(last, picture(of: board)) == 0)
+    }
+
+    /// Until nothing is left to do.
+    private func draw(_ board: BoardView) { repeat { _ = try? picture(of: board) } while !board.canvas.isFinished }
+
+    /// One frame, as it is.
+    private func picture(of board: BoardView) throws -> NSBitmapImageRep {
+        let map = try #require(board.canvas.bitmapImageRepForCachingDisplay(in: board.canvas.bounds))
+        board.canvas.cacheDisplay(in: board.canvas.bounds, to: map)
+        return map
+    }
+
+    /// How many points of a part have a colour, and not only the ground.
+    private func coloured(_ map: NSBitmapImageRep, _ part: CGRect) throws -> Int {
+        let bytes = try #require(map.bitmapData), scale = map.pixelsWide / 700
+        var count = 0
+        for y in Int(part.minY) * scale..<Int(part.maxY) * scale {
+            for x in Int(part.minX) * scale..<Int(part.maxX) * scale {
+                let place = y * map.bytesPerRow + x * map.samplesPerPixel, values = (0..<3).map { Int(bytes[place + $0]) }
+                if values.max()! - values.min()! > 20 { count += 1 }
+            }
+        }
+        return count
     }
 
     @Test("Someone who has died is crossed out in red, and nobody else is")

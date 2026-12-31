@@ -108,7 +108,7 @@ extension BoardView {
         var by = nudge?.by ?? .zero
         by.dx += way.dx * step
         by.dy += way.dy * step
-        if nudge == nil { canvas.renew(ids.compactMap(plan.room)) }
+        if nudge == nil { canvas.lift(ids) }
         nudge = (ids, by)
         settling = Settling()
         placeThings()

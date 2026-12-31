@@ -62,6 +62,7 @@ public final class BoardView: NSView {
     private var rawZoom: CGFloat = 1
     /// How often the owner showed something, to know whether it did while it was told of a move.
     private(set) var edition = 0
+    var isTelling = false
     var speaking: [BoardID: SpokenThing] = [:]
     /// Where VoiceOver started a thread, and where Tab went through the threads from.
     var spokenThreadStart: BoardID?
@@ -102,9 +103,10 @@ public final class BoardView: NSView {
     public func show(_ new: BoardContents) {
         edition += 1
         let before = Dictionary(zip(plan.ids, plan.frames.map(\.origin)), uniquingKeysWith: { $1 }), wasEmpty = contents.things.isEmpty
+        let old = (contents: contents, plan: plan)
         contents = new
         plan = Plan(things: new.things.map { ($0.id, $0.frame) }, threads: new.threads)
-        canvas.renew()
+        if let parts = Self.parts(from: old.contents, old.plan, to: new, plan) { canvas.renew(parts) } else { canvas.renew() }
         let known = Set(plan.ids).union(new.threads.map(\.id))
         hand.keep(only: known)
         if let nudge, !nudge.ids.isSubset(of: known) { self.nudge = nil }
@@ -118,6 +120,19 @@ public final class BoardView: NSView {
         placeEmptyView()
         if hasLooked { place(glide?.now ?? camera.viewport, keepsPlace: true) } else { lookForTheFirstTime() }
         NSAccessibility.post(element: self, notification: .layoutChanged)
+    }
+
+    /// The parts of the board that look different, or nil when everything may.
+    private static func parts(from old: BoardContents, _ before: Plan, to new: BoardContents, _ after: Plan) -> [CGRect]? {
+        guard before.ids == after.ids, old.threads.map(\.id) == new.threads.map(\.id) else { return nil }
+        var parts: [CGRect] = []
+        for index in after.ids.indices where before.frames[index] != after.frames[index] || !old.things[index].looksLike(new.things[index]) {
+            parts += [before.frames[index], after.frames[index]]
+        }
+        for index in after.threads.indices where before.threads[index] != after.threads[index] || before.routes[index] != after.routes[index] {
+            parts += [before.room(ofThread: index), after.room(ofThread: index)].compactMap(\.self)
+        }
+        return parts
     }
 
     /// From where things are seen to where they belong. With Reduce Motion they are there at once.
@@ -137,8 +152,11 @@ public final class BoardView: NSView {
     /// Puts everything where it is seen now: at home, on its way there, or in the hand.
     func placeThings() {
         var away = settling.away
-        if case .moving(let move) = hand { for id in move.ids { away[id] = move.by } }
-        if let nudge { for id in nudge.ids { away[id] = nudge.by } }
+        // What the owner shows while it is told of a move has that move in it already.
+        if !isTelling {
+            if case .moving(let move) = hand { for id in move.ids { away[id] = move.by } }
+            if let nudge { for id in nudge.ids { away[id] = nudge.by } }
+        }
         canvas.renew(plan.place(away), isMoving: true)
         if !settling.isDone { canvas.renew(settling.fresh.compactMap(plan.room)) }
         placeWork()
@@ -318,7 +336,7 @@ public final class BoardView: NSView {
     var canMove: Bool { movesInTests ?? (window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) }
 
     private var needsTime: Bool {
-        if glide != nil || !settling.isDone { return true }
+        if glide != nil || !settling.isDone || canvas.isFading { return true }
         return hand.pullsAtEdges && EdgePull.speed(at: pointer, in: camera.size) != .zero
     }
 
@@ -343,6 +361,7 @@ public final class BoardView: NSView {
     }
 
     func advance(by step: TimeInterval) {
+        canvas.advance(by: step)
         if var glide {
             glide.advance(by: step)
             self.glide = glide.isDone ? nil : glide
@@ -440,6 +459,7 @@ public final class BoardView: NSView {
 
     /// Everything on its way is there at once.
     private func arrive() {
+        canvas.endFade()
         if let glide { self.glide = nil; place(glide.to) }
         canvas.renew(settling.fresh.compactMap(plan.room))
         settling = Settling()
