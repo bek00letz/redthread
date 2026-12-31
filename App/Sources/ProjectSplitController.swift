@@ -30,8 +30,6 @@ final class ProjectSplitController: NSSplitViewController {
     var isSidebarShown: Bool { shownSides.contains(.sidebar) }
     var isInspectorShown: Bool { shownSides.contains(.inspector) }
     private var areSidesMoving = false
-    /// Keeps the window as wide as it is.
-    private var heldWidth: NSLayoutConstraint?
     private var updating: DispatchWorkItem?
     private var remembering: DispatchWorkItem?
 
@@ -62,12 +60,12 @@ final class ProjectSplitController: NSSplitViewController {
         sidebarItem.minimumThickness = SidebarFit.least
         sidebarItem.maximumThickness = SidebarFit.most
         sidebarItem.canCollapseFromWindowResize = false
-        // By itself AppKit makes a narrow window wider by the whole sidebar, and leaves it so.
+        // By itself AppKit makes a narrow window wider by the whole panel, and leaves it so. The page makes room instead.
         sidebarItem.collapseBehavior = .useConstraints
         addSplitViewItem(sidebarItem)
         self.sidebarItem = sidebarItem
         let page = NSSplitViewItem(viewController: host)
-        // Less than half of the smallest window, because the sidebar has a margin besides its width. So asking for it
+        // Less than half of the smallest window, because a panel has a margin besides its width. So asking for one
         // there never makes the window grow.
         page.minimumThickness = SidebarFit.least - 20
         addSplitViewItem(page)
@@ -76,8 +74,7 @@ final class ProjectSplitController: NSSplitViewController {
         inspectorItem.minimumThickness = SidebarFit.least
         inspectorItem.maximumThickness = SidebarFit.most
         inspectorItem.canCollapseFromWindowResize = false
-        // It takes its room from the page. The window stays as wide as the author made it.
-        inspectorItem.collapseBehavior = .preferResizingSiblingsWithFixedSplitView
+        inspectorItem.collapseBehavior = .useConstraints
         inspectorItem.isCollapsed = true
         addSplitViewItem(inspectorItem)
         self.inspectorItem = inspectorItem
@@ -162,7 +159,10 @@ final class ProjectSplitController: NSSplitViewController {
         }
         areSidesMoving = true
         hold(coming, at: widths)
-        NSAnimationContext.runAnimationGroup { _ in
+        NSAnimationContext.runAnimationGroup { context in
+            #if DEBUG
+            if let slowness = Rehearsal.slowness { context.duration = slowness }
+            #endif
             for side in leaving { item(side)?.animator().isCollapsed = true }
             for side in coming { item(side)?.animator().isCollapsed = false }
         } completionHandler: { [weak self] in
@@ -174,30 +174,22 @@ final class ProjectSplitController: NSSplitViewController {
         }
     }
 
-    /// AppKit brings a panel back as wide as it last was, and lets the window grow for it. Here the page makes room, and
-    /// the window stays as the author made it.
+    /// AppKit brings a panel back as wide as it last was. There may be less room for it now.
     private func hold(_ sides: Set<WindowFit.Side>, at widths: [WindowFit.Side: Double]) {
         for side in sides { item(side)?.maximumThickness = widths[side] ?? SidebarFit.most }
-        let width = view.widthAnchor.constraint(equalToConstant: view.bounds.width)
-        // Whoever sets the size of the window in the meantime still wins.
-        width.priority = .init(999)
-        width.isActive = true
-        heldWidth = width
     }
 
     private func letGo(_ sides: Set<WindowFit.Side>) {
         for side in sides { item(side)?.maximumThickness = SidebarFit.most }
-        heldWidth?.isActive = false
-        heldWidth = nil
     }
 
     private func rememberSides() {
         let known = UserDefaults.standard
         known.set(fit.sidebar.width, forKey: Remembered.width)
-        known.set(fit.sidebar.isHidden, forKey: Remembered.isHidden)
+        known.set(fit.isHidden(.sidebar), forKey: Remembered.isHidden)
         known.set(fit.inspector.width, forKey: Remembered.inspectorWidth)
         // The sidebar is the same in every window. The inspector belongs to the one it was opened in.
-        session.memory.isInspectorOpen = !fit.inspector.isHidden
+        session.memory.isInspectorOpen = !fit.isHidden(.inspector)
     }
 
     override func splitViewDidResizeSubviews(_ notification: Notification) {
@@ -228,8 +220,29 @@ final class ProjectSplitController: NSSplitViewController {
             fit.show(side, in: view.bounds.width, page: pageRoom)
         }
         rememberSides()
+        endHiddenSearch()
         fitSidebar()
     }
+
+    /// The list of a search is in the sidebar's place. When that goes, nobody could see or close the search any more.
+    private func endHiddenSearch() {
+        var next = fit
+        if find.list.parent != nil, next.fitted(in: view.bounds.width, page: pageRoom)[.sidebar] == nil { find.close() }
+    }
+
+    /// Shows the sidebar for a search, which is no choice about the sidebar itself.
+    func lendSidebar() {
+        guard !isSidebarShown else { return }
+        fit.lend(.sidebar, in: view.bounds.width, page: pageRoom)
+        fitSidebar()
+    }
+
+    func giveSidebarBack() {
+        fit.giveBack(.sidebar)
+        fitSidebar()
+    }
+
+    func keepSidebar() { fit.keep(.sidebar) }
 
     override func toggleSidebar(_ sender: Any?) { toggle(.sidebar) }
 

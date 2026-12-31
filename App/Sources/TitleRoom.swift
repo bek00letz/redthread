@@ -11,7 +11,7 @@ final class TitleRoom {
     private weak var window: NSWindow?
     private let sides: [NSSplitViewItem]
     private struct Room: Equatable {
-        var window: CGFloat, sides: [CGFloat], buttons: Int
+        var toolbar: NSToolbar.Identifier, window: CGFloat, sides: [CGFloat], buttons: Int
         var page: CGFloat { window - sides.reduce(0, +) }
     }
     private var last: Room?
@@ -35,8 +35,11 @@ final class TitleRoom {
     func update() {
         guard let window, let toolbar = window.toolbar else { return }
         let buttons = toolbar.items.filter { $0.visibilityPriority == .high && !$0.isHidden }
+        // Something else can stand in the place of the page and its sides for a while, with a toolbar of its own.
+        let hasSides = toolbar.delegate?.toolbarDefaultItemIdentifiers?(toolbar).contains(.inspectorTrackingSeparator) == true
         let room = Room(
-            window: window.frame.width, sides: sides.map { $0.isCollapsed ? 0 : $0.viewController.view.frame.width }, buttons: buttons.count
+            toolbar: toolbar.identifier, window: window.frame.width,
+            sides: hasSides ? sides.map { $0.isCollapsed ? 0 : $0.viewController.view.frame.width } : [], buttons: buttons.count
         )
         if room == last { return }
         last = room
@@ -56,12 +59,13 @@ final class TitleRoom {
 
     private func fit(_ buttons: [NSToolbarItem], _ room: Room, _ toolbar: NSToolbar, in window: NSWindow) {
         func fits() -> Bool { Self.fits(buttons, toolbar, in: window) }
-        let isTooNarrow = tooNarrow.map { room.page <= $0.page && room.buttons >= $0.buttons } ?? false
-        keepOverPage(!isTooNarrow, toolbar)
+        let hasEdge = room.sides.count > 1
+        let isTooNarrow = hasEdge && tooNarrow.map { room.page <= $0.page && room.buttons >= $0.buttons } ?? false
+        if hasEdge { keepOverPage(!isTooNarrow, toolbar) }
         window.titleVisibility = .visible
         if fits() { return }
         window.titleVisibility = .hidden
-        if isTooNarrow || sides.count < 2 || fits() { return }
+        if isTooNarrow || !hasEdge || fits() { return }
         tooNarrow = (room.page, room.buttons)
         keepOverPage(false, toolbar)
     }
@@ -70,7 +74,7 @@ final class TitleRoom {
     /// buttons back, so it has to go.
     private func keepOverPage(_ isKept: Bool, _ toolbar: NSToolbar) {
         let edge = toolbar.items.firstIndex { $0.itemIdentifier == .inspectorTrackingSeparator }
-        guard sides.count > 1, isKept == (edge == nil) else { return }
+        guard isKept == (edge == nil) else { return }
         if let edge {
             // Together with the space after it, which keeps the last button at the end.
             for _ in 0..<2 { toolbar.removeItem(at: edge) }

@@ -56,9 +56,9 @@ public struct SidebarFit: Hashable, Sendable {
     /// What the author chose by dragging.
     public var width: Double
     /// The author hid it, so more room does not bring it back.
-    public private(set) var isHidden: Bool
+    public fileprivate(set) var isHidden: Bool
     /// The author asked for it although there is no room. This lasts until there is.
-    public private(set) var isShownAnyway = false
+    public fileprivate(set) var isShownAnyway = false
     /// What `isHidden` was before the author asked for it where there is no room.
     private var wasHidden = false
 
@@ -107,6 +107,11 @@ public struct WindowFit: Hashable, Sendable {
     public private(set) var sidebar: SidebarFit
     public private(set) var inspector: SidebarFit
     private var last = Side.inspector
+    /// A side that is there for something else for a moment, and how things were before.
+    private struct Lent: Hashable {
+        var side: Side, wasHidden: Bool, last: Side, wasOtherShownAnyway: Bool
+    }
+    private var lent: Lent?
 
     public init(sidebar: SidebarFit = SidebarFit(), inspector: SidebarFit = SidebarFit(width: SidebarFit.usualInspector, isHidden: true)) {
         self.sidebar = sidebar
@@ -125,7 +130,7 @@ public struct WindowFit: Hashable, Sendable {
             for side in Side.allCases { widths[side] = self[side].fitted(in: window, page: page) }
             return widths
         }
-        let other: Side = last == .sidebar ? .inspector : .sidebar
+        let other = Self.other(last)
         guard window - page >= SidebarFit.least * 2 else {
             self[other].giveWay()
             widths[last] = self[last].fitted(in: window, page: page)
@@ -138,9 +143,40 @@ public struct WindowFit: Hashable, Sendable {
     }
 
     public mutating func show(_ side: Side, in window: Double, page: Double) {
+        keep(side)
         last = side
         self[side].show(in: window, page: page)
     }
 
-    public mutating func hide(_ side: Side, in window: Double, page: Double) { self[side].hide(in: window, page: page) }
+    public mutating func hide(_ side: Side, in window: Double, page: Double) {
+        keep(side)
+        self[side].hide(in: window, page: page)
+    }
+
+    /// Shows a side because something needs its place, such as a search. The author said nothing about the side itself, so
+    /// `giveBack` leaves everything as it was.
+    public mutating func lend(_ side: Side, in window: Double, page: Double) {
+        let before = Lent(side: side, wasHidden: self[side].isHidden, last: last, wasOtherShownAnyway: self[Self.other(side)].isShownAnyway)
+        show(side, in: window, page: page)
+        lent = before
+    }
+
+    public mutating func giveBack(_ side: Side) {
+        guard let lent, lent.side == side else { return }
+        self.lent = nil
+        self[side].isHidden = lent.wasHidden
+        self[side].isShownAnyway = false
+        // The author asked for the other one in the meantime, so that is as they want it.
+        guard last == side else { return }
+        last = lent.last
+        self[Self.other(side)].isShownAnyway = lent.wasOtherShownAnyway
+    }
+
+    /// The author wants the side itself now, so it stays.
+    public mutating func keep(_ side: Side) { if lent?.side == side { lent = nil } }
+
+    /// What the author chose for a side, whoever has its place now.
+    public func isHidden(_ side: Side) -> Bool { lent?.side == side ? lent!.wasHidden : self[side].isHidden }
+
+    private static func other(_ side: Side) -> Side { side == .sidebar ? .inspector : .sidebar }
 }

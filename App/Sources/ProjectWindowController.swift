@@ -62,12 +62,7 @@ final class ProjectWindowController: NSWindowController {
         writingToolbar = toolbar
         placeWindow(window)
         split.onMessage = { [weak self] message in self?.act(message) }
-        split.onPutAway = { [weak self] message in
-            self?.putAway.append(message)
-            if message.action == .whereWasI { self?.session.putAwayAbsence() }
-            if message.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }
-            self?.refreshMessages()
-        }
+        split.onPutAway = { [weak self] message in self?.dismiss(message) }
         window.layoutIfNeeded()
         titleRoom = TitleRoom(window, sides: [split.splitViewItems[0], split.splitViewItems[2]], of: split.splitView)
         titleRoom?.update()
@@ -161,18 +156,27 @@ final class ProjectWindowController: NSWindowController {
         if isAbsenceKnown, session.absence == nil { refreshMessages() }
     }
 
+    private func dismiss(_ message: Message) {
+        putAway.append(message)
+        if message.action == .whereWasI { session.putAwayAbsence() }
+        if message.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }
+        refreshMessages()
+    }
+
     private func act(_ message: Message) {
         guard let document = document as? NSDocument else { return }
         switch message.action {
         case .goBack:
             // Going back is an undo, so Redo brings the writing here again.
             split.undoRecovery()
-            putAway.append(message)
-            refreshMessages()
+            dismiss(message)
         case .saveCopy: document.saveAs(nil)
         case .tryAgain, .saveNow: document.save(nil)
         case .lookOver: lookOverChapters(nil)
-        case .whereWasI: split.showLastPlaces(nil)
+        case .whereWasI:
+            // The panel says the same from here on.
+            dismiss(message)
+            split.showLastPlaces(nil)
         case .showInFinder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case nil: break
         }

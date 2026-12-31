@@ -17,6 +17,11 @@ final class InspectorTests: AppTestCase {
     private func toggle() { app.typeKey("i", modifierFlags: [.command, .option]) }
     private func writeNote() { app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }
 
+    private func showList() {
+        app.menuBars.menuBarItems["View"].click()
+        app.menuBars.menuItems["Where was I?"].firstMatch.click()
+    }
+
     // MARK: In my head
 
     func testANoteStaysWithItsScene() {
@@ -79,13 +84,13 @@ final class InspectorTests: AppTestCase {
         XCTAssertFalse(list.exists, "It opened by itself")
         ask.click()
         assertComes(list, "The last scenes")
+        assertGoes(bar, "The word about the last time, which has done its job")
         XCTAssertEqual(list.tableRows.count, 3)
         // Down and Return: looked at first, then written in.
         app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.return, modifierFlags: [])
         app.typeText(" Ten.")
         wait("The caret is where the author stopped") { self.text.contains("came to a different number. Ten.") }
-        assertGoes(bar, "The word about the last time")
         XCTAssertTrue(list.exists, "The author may want to see another one")
         list.tableRows.element(boundBy: 2).click()
         wait("Another chapter is there") { self.text.contains("who oiled them.") }
@@ -99,6 +104,8 @@ final class InspectorTests: AppTestCase {
         launch("away", fresh: false)
         assertComes(note, "The panel")
         XCTAssertFalse(bar.exists, "They have written since")
+        showList()
+        assertComes(list, "The last scenes, from the menu")
     }
 
     func testSendingTheWordAwayIsForGood() {
@@ -111,8 +118,7 @@ final class InspectorTests: AppTestCase {
         launch("away closed", fresh: false)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(bar.exists, "It came back for the same absence")
-        app.menuBars.menuBarItems["View"].click()
-        app.menuBars.menuItems["Where was I?"].firstMatch.click()
+        showList()
         assertComes(list, "The last scenes, from the menu")
         app.typeKey(.escape, modifierFlags: [])
         assertComes(note, "The note, after Escape")
@@ -122,8 +128,7 @@ final class InspectorTests: AppTestCase {
         launch("never", ["RehearsalSample": "novel"])
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(bar.exists)
-        app.menuBars.menuBarItems["View"].click()
-        app.menuBars.menuItems["Where was I?"].firstMatch.click()
+        showList()
         assertComes(window.staticTexts["Nothing here yet. The scenes you work on will show up here."].firstMatch, "What will be here")
         keep("where-was-i-empty")
     }
@@ -161,6 +166,107 @@ final class InspectorTests: AppTestCase {
         XCTAssertTrue(app.outlines.firstMatch.exists)
     }
 
+    /// The panel comes so slowly here that there is time for pictures of it on its way.
+    func testThePanelOnItsWayInTheSmallestWindow() {
+        launch("inspector moving", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalSlowly": "5"])
+        let width = window.frame.width
+        for direction in ["opening", "closing"] {
+            toggle()
+            let end = Date(timeIntervalSinceNow: 6)
+            var number = 0
+            while Date() < end {
+                number += 1
+                let picture = XCTAttachment(screenshot: window.screenshot())
+                picture.name = "inspector-\(direction)-\(number)"
+                picture.lifetime = .keepAlways
+                add(picture)
+                XCTAssertEqual(window.frame.width, width, accuracy: 1, "The window changed its width while the panel was \(direction)")
+                Thread.sleep(forTimeInterval: 0.4)
+            }
+            if direction == "opening" { assertComes(note, "The note") } else { assertGoes(note, "The note") }
+        }
+    }
+
+    // MARK: Together with a search
+
+    private var field: XCUIElement { window.searchFields["FindField"].firstMatch }
+    private var found: XCUIElement { window.tables["Found in the project"].firstMatch }
+    private func search(_ words: String, everywhere: Bool) {
+        app.typeKey("f", modifierFlags: everywhere ? [.command, .shift] : .command)
+        assertComes(field, "The search")
+        app.typeText(words)
+    }
+
+    func testASearchLeavesThePanelsAsTheyWere() {
+        launch("inspector search", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640"])
+        let width = window.frame.width
+        toggle()
+        assertComes(note, "The note")
+        // The list needs the room, and gives it back.
+        search("the", everywhere: true)
+        assertComes(found, "The list")
+        assertGoes(note, "The note")
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(note, "The note, once the search is over")
+        // The panel takes the room of the list. Nobody could see the search any more, so it ends.
+        search("the", everywhere: true)
+        assertComes(found, "The list")
+        toggle()
+        assertComes(note, "The note, asked for during the search")
+        assertGoes(found, "The list")
+        // The bar is over a page that is as narrow as it can be.
+        search("the", everywhere: false)
+        let done = window.buttons["Done"].firstMatch
+        assertComes(done, "The button that ends the search")
+        XCTAssertTrue(window.frame.contains(done.frame) && done.frame.maxX <= note.frame.minX, "\(done.frame) beside \(note.frame)")
+        XCTAssertEqual(window.frame.width, width, accuracy: 1, "The window grew")
+        keep("inspector-narrow-find")
+        // Escape in the note leads to the page and leaves the search alone.
+        writeNote()
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(field.exists)
+        app.typeText("Here. ")
+        wait("The page has the keyboard") { self.text.contains("Here. ") }
+    }
+
+    func testUndoTakesBackWhatTheAuthorDidLast() {
+        launch("inspector undo", ["RehearsalSample": "tides", "RehearsalLook": "light", "RehearsalSize": "1300x760"])
+        func undoTitle() -> String {
+            app.menuBars.menuBarItems["Edit"].click()
+            let title = app.menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Undo")).firstMatch.title
+            app.typeKey(.escape, modifierFlags: [])
+            return title
+        }
+        writeNote()
+        assertComes(note, "The note")
+        app.typeText("Low water")
+        wait("The note has it") { self.noteText == "Low water" }
+        XCTAssertEqual(undoTitle(), "Undo note")
+        // In a field, Undo is only about the field.
+        search("tide", everywhere: false)
+        app.typeKey("z", modifierFlags: .command)
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(noteText, "Low water", "Undo in the field changed the note")
+    }
+
+    func testOlderVersionsAndBackWithThePanelOpen() {
+        launch("inspector versions", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "760x640"])
+        toggle()
+        assertComes(note, "The note")
+        // The search is still on its way out when the page goes.
+        search("the", everywhere: true)
+        assertComes(found, "The list")
+        app.typeKey("v", modifierFlags: [.command, .control])
+        let done = window.toolbars.buttons["Done"].firstMatch
+        assertComes(done, "The older versions")
+        done.click()
+        assertComes(note, "The note, as it was before the search")
+        XCTAssertFalse(found.exists)
+        toggle()
+        assertGoes(note, "The note")
+        assertComes(app.outlines.firstMatch, "The sidebar, which has room again")
+    }
+
     // MARK: For everyone
 
     func testAccessibility() throws {
@@ -184,6 +290,7 @@ final class InspectorTests: AppTestCase {
     private func pictures(_ name: String, _ more: [String: String]) {
         launch("inspector \(name)", ["RehearsalSample": "away"].merging(more) { $1 })
         assertComes(bar, "The word about the last time")
+        keep("coming-back-\(name)")
         toggle()
         assertComes(note, "The note")
         keep("inspector-empty-\(name)")

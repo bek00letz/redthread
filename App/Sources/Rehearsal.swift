@@ -18,6 +18,9 @@ enum Rehearsal {
     static func note(_ line: String) { Logger(subsystem: "Rehearsal", category: "window").notice("\(line, privacy: .public)") }
 
     /// "1080x760"
+    /// How many seconds a side of the window takes to come, so that it can be looked at on its way.
+    static var slowness: Double? { value("RehearsalSlowly").flatMap(Double.init) }
+
     static var windowSize: NSSize? {
         guard let parts = value("RehearsalSize")?.split(separator: "x").compactMap({ Double($0) }), parts.count == 2 else { return nil }
         return NSSize(width: parts[0], height: parts[1])

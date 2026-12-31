@@ -18,7 +18,6 @@ final class FindController {
     private var arrivedAt: BookSearch.Place?
     /// The section whose words are marked.
     private var marked: SectionID?
-    private var openedSidebar = false
     private var telling: DispatchWorkItem?
 
     init(_ split: ProjectSplitController) {
@@ -69,7 +68,11 @@ final class FindController {
     }
 
     /// The rows of the sidebar are needed.
-    func uncoverSidebar() { if isListShown { close() } }
+    func uncoverSidebar() {
+        guard isListShown else { return }
+        split.keepSidebar()
+        close()
+    }
 
     func focus() { if isListShown { list.focus() } else { bar.focus() } }
 
@@ -86,19 +89,15 @@ final class FindController {
     private func hideBar() { split.pageItem?.topAlignedAccessoryViewControllers.removeAll { $0 === bar } }
 
     private func showList() {
-        if !split.isSidebarShown {
-            split.toggleSidebar(nil)
-            openedSidebar = true
-        }
+        split.lendSidebar()
         if list.parent == nil { split.sidebar.cover(with: list) }
     }
 
     private func hideList() {
         guard list.parent != nil else { return }
         split.sidebar.cover(with: nil)
-        // It came only for this.
-        if openedSidebar, split.isSidebarShown { split.toggleSidebar(nil) }
-        openedSidebar = false
+        // If it came only for this, it goes, and what made room for it is back.
+        split.giveSidebarBack()
     }
 
     // MARK: Showing

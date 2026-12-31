@@ -150,6 +150,38 @@ struct SidebarRulesTests {
         #expect(fit.fitted(in: 1600, page: 460).count == 2, "Sending it away there was not a wish for wide windows")
     }
 
+    @Test("A search that needed the sidebar's place leaves everything as it was", arguments: [380.0, 700, 1600])
+    func lent(window: Double) {
+        for isSidebarHidden in [false, true] {
+            var fit = WindowFit(sidebar: SidebarFit(isHidden: isSidebarHidden), inspector: SidebarFit(width: 270))
+            fit.show(.inspector, in: window, page: 460)
+            let before = fit.fitted(in: window, page: 460), wide = fit.fitted(in: 1600, page: 460)
+            fit.show(.inspector, in: window, page: 460)
+            #expect(before[.inspector] != nil)
+            guard before[.sidebar] == nil else { continue }
+            fit.lend(.sidebar, in: window, page: 460)
+            #expect(fit.fitted(in: window, page: 460)[.sidebar] != nil)
+            #expect(fit.isHidden(.sidebar) == isSidebarHidden, "It was no choice, so it isn't remembered as one")
+            fit.giveBack(.sidebar)
+            #expect(fit.fitted(in: window, page: 460) == before)
+            #expect(fit.fitted(in: 1600, page: 460) == wide)
+        }
+    }
+
+    @Test("What the author asks for during a search stays")
+    func askedForMeanwhile() {
+        var fit = WindowFit(sidebar: SidebarFit(isHidden: true))
+        fit.lend(.sidebar, in: 700, page: 460)
+        fit.show(.inspector, in: 700, page: 460)
+        fit.giveBack(.sidebar)
+        #expect(fit.fitted(in: 700, page: 460) == [.inspector: 240])
+        #expect(fit.fitted(in: 1600, page: 460) == [.inspector: 270], "The sidebar is hidden as before")
+        fit.lend(.sidebar, in: 1600, page: 460)
+        fit.keep(.sidebar)
+        fit.giveBack(.sidebar)
+        #expect(fit.fitted(in: 1600, page: 460).count == 2, "The rows were needed, so they stay")
+    }
+
     @Test("Opened for a moment in a narrow window, the panel is closed in a wide one as before")
     func onlyForAMoment() {
         var fit = WindowFit()

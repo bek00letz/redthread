@@ -15,6 +15,7 @@ final class FindBarController: NSSplitViewItemAccessoryViewController {
     private let line = ReplaceLine()
     private let replacing = NSStackView()
     private var statusWidth: NSLayoutConstraint?
+    private var finding: FoldingRow?
 
     override func loadView() {
         field.onLook = { [weak self] in self?.owner?.look($0) }
@@ -53,14 +54,14 @@ final class FindBarController: NSSplitViewItemAccessoryViewController {
             button.target = self
             button.action = action
         }
-        for view in [steps, replaceSwitch, done, one, all] as [NSView] {
-            view.setContentHuggingPriority(.required, for: .horizontal)
-            view.setContentCompressionResistancePriority(.required, for: .horizontal)
-        }
-        let finding = NSStackView(views: [field, status, steps, replaceSwitch, done])
-        finding.spacing = 8
-        let fields = NSStackView(views: [new, one, all])
-        fields.spacing = 8
+        for view in [steps, replaceSwitch, done, one, all] as [NSView] { view.setContentHuggingPriority(.required, for: .horizontal) }
+        status.setContentHuggingPriority(.init(1), for: .horizontal)
+        status.setContentCompressionResistancePriority(.init(200), for: .horizontal)
+        // Without the arrows, Return and the Edit menu go through what was found.
+        let finding = FoldingRow([field, status, steps, replaceSwitch, done], roomy: [(field, 110), (status, 72)], folding: [status, steps, replaceSwitch, done], spare: steps, spacing: 8)
+        self.finding = finding
+        finding.onFold = { [weak self] in self?.placeStatus() }
+        let fields = FoldingRow([new, one, all], roomy: [(new, 110)], folding: [one, all], spacing: 8)
 
         replacing.setViews([fields, line], in: .top)
         replacing.orientation = .vertical
@@ -95,6 +96,13 @@ final class FindBarController: NSSplitViewItemAccessoryViewController {
         let place = isWide ? search.placeOfCurrent : nil
         status.stringValue = [place, search.status].compactMap { $0 }.joined(separator: " · ")
         status.toolTip = search.status == "Nothing found" ? search.nothingFound(in: "this chapter") : search.placeOfCurrent
+    }
+
+    /// Below the field it begins where the field does, and leaves the end of the line to the buttons.
+    private func placeStatus() {
+        guard let finding else { return }
+        statusWidth?.isActive = !finding.isFolded
+        status.alignment = finding.isFolded ? .left : .right
     }
 
     func show(_ search: BookSearch, name: String) {
