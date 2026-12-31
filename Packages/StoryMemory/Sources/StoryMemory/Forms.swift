@@ -94,6 +94,7 @@ struct Forms: Sendable {
     let blocks: [ReadBlock]
     /// The paragraphs of this world.
     let indices: [Int]
+    private let world: WorldID
     private(set) var all: [Form] = []
     private(set) var setAside: [String] = []
     /// Words that this world also writes in lower case.
@@ -102,6 +103,7 @@ struct Forms: Sendable {
 
     init(blocks: [ReadBlock], world: WorldID) {
         self.blocks = blocks
+        self.world = world
         indices = blocks.indices.filter { blocks[$0].world == world }
         ordinaryWords = Set(indices.flatMap { blocks[$0].words.lazy.filter(\.isLowercase).map(\.key) })
     }
@@ -214,23 +216,23 @@ struct Forms: Sendable {
 
     /// Marks the names that stand right before a common noun. The Mac's own tagger tells "Rose petals" from
     /// "Rose slept". Where it cannot tell, the name counts as doubtful.
-    mutating func markNamesBeforeNouns() {
-        let tagger = NLTagger(tagSchemes: [.lexicalClass])
-        var current = -1
+    mutating func markNamesBeforeNouns(_ known: KnownClasses) {
+        var places: [(hit: Hit, form: Int, index: Int)] = []
         for form in all.indices {
-            for index in all[form].hits.indices {
-                let hit = all[form].hits[index], block = blocks[hit.block], next = hit.last + 1
-                guard block.isEnglish, next < block.words.count, block.words[next].isLowercase,
-                      block.words[next].continues(block.words[hit.last]) else { continue }
-                if current != hit.block {
-                    tagger.string = block.text
-                    tagger.setLanguage(.english, range: block.text.startIndex..<block.text.endIndex)
-                    current = hit.block
-                }
-                let place = String.Index(utf16Offset: block.words[next].range.lowerBound, in: block.text)
-                let tag = tagger.tag(at: place, unit: .word, scheme: .lexicalClass).0
-                all[form].hits[index].isBeforeNoun = [nil, .noun, .adjective, .otherWord].contains(tag)
+            for (index, hit) in all[form].hits.enumerated() {
+                let words = blocks[hit.block].words, next = hit.last + 1
+                guard blocks[hit.block].isEnglish, next < words.count, words[next].isLowercase, words[next].continues(words[hit.last]) else { continue }
+                places.append((hit, form, index))
             }
+        }
+        // Paragraph by paragraph, because a new text costs the tagger much more than a word.
+        places.sort { ($0.hit.block, $0.hit.first) < ($1.hit.block, $1.hit.first) }
+        let classes = known.classes(at: places.map { place in
+            let block = blocks[place.hit.block]
+            return (block.words[place.hit.last + 1].range.lowerBound, block.text)
+        }, in: world, language: "en")
+        for (place, tag) in zip(places, classes) {
+            all[place.form].hits[place.index].isBeforeNoun = [nil, .noun, .adjective, .otherWord].contains(tag)
         }
     }
 

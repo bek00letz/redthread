@@ -110,6 +110,8 @@ public struct ReadingCache: Codable, Hashable, Sendable {
     var answers: [String: Answer] = [:]
     /// Which identity each name was given, so it stays when names are added or lost.
     var identities: [String: UUID] = [:]
+    /// Which one each name was given first. Two that were taken for one and are two again get their own back.
+    var firstIdentities: [String: UUID] = [:]
 
     public init() {}
 

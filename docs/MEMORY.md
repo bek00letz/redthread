@@ -13,7 +13,9 @@ Status: finds people and places, without an interface. The code is in `Packages/
 
 `MemoryReader.read` takes a `Project`, the answers and the cache of the last reading. It returns a `StoryRecord`, a report and the next cache. It never fails: without a model it uses the project's own items, the answers and older suggestions, and the report lists what was not read.
 
-**App:** keep the cache on this Mac, never in the project. Show `report.unread` in plain words, and `report.unplacedAnswers` as answers to look at again.
+With `isAsking: false` it asks nothing and lists in `open` what is left, for whoever asks at their own pace. `Packages/StoryReading` does that for the app ([READING.md](READING.md)) and keeps the cache on this Mac.
+
+**App:** show `report.unread` in plain words, and `report.unplacedAnswers` as answers to look at again.
 
 ## What the three states mean
 
@@ -32,7 +34,7 @@ Status: finds people and places, without an interface. The code is in `Packages/
 - **A title never decides who someone is.** "Mrs. Lee" beside Ann Lee is a question.
 - **Two people may share a name.** `.mention(passage, is:)` with a new identity makes the second one.
 - **People in separate worlds are never joined.** Title pages, dedications, epigraphs, forewords, acknowledgements and notes are not read.
-- **Identities** come from the project's item, then the last reading, then the words themselves.
+- **Identities** come from the project's item, then the last reading, then the words themselves. Two that were one for a while each get their own back.
 
 **App:** put the best supported cases first and let the author settle many at once. When the author confirms someone, make a project item with the same identity, so it no longer depends on the cache.
 

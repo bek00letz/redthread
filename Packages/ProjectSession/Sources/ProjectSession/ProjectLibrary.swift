@@ -26,10 +26,10 @@ public final class ProjectLibrary {
     /// - Parameter trash: only tests replace it.
     public init(
         folders: WorkFolders,
-        trash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+        trash: (@Sendable (URL) throws -> Void)? = nil
     ) {
         self.folders = folders
-        self.trash = trash
+        self.trash = trash ?? { try folders.throwAway($0) }
         shelf = LibraryShelf(folders.library)
     }
 
@@ -307,29 +307,37 @@ public final class ProjectLibrary {
         }
         try result.get()
         await forget(file)
+        // A second copy of the same project still has a use for it.
+        if let project = ProjectID(entry.project), !entries.values.contains(where: { $0.project == entry.project }) {
+            try? FileManager.default.removeItem(at: folders.reading(project))
+        }
     }
 
     /// The newest writing may be only in the journal, so it goes into the file before the file goes to the Trash.
     private func trashUnnamed(_ id: ProjectID) async throws(LibraryFailure) {
         let result = await Background.run { [folders, trash] () -> Result<RecoveryJournal?, LibraryFailure> in
-            let draft = folders.draftFile(id)
-            if JournalClaims.isOpen(draft, id, in: folders) { return .failure(.isOpen) }
             guard folders.unnamedProjects().contains(id) else { return .failure(.notInTheList) }
             var claimed: RecoveryJournal?
             do {
                 guard let opened = try OpenedProject.openUnnamed(id, folders: folders) else { return .success(nil) }
                 claimed = opened.journal
-                if opened.package.access == .editable {
-                    try FileManager.default.createDirectory(at: folders.draftFolder(id), withIntermediateDirectories: true)
-                    _ = try FileKeeper(safeFolder: folders.arriving).write(opened.package, to: draft, isNewPlace: false)
+                let file = FileKeeper(safeFolder: folders.arriving)
+                if try OpenedProject.throwAway(opened.package, file, folders: folders, trash: trash) {
+                    return .success(opened.journal)
                 }
-                try trash(draft)
-                // A damaged draft could not take in what the journal holds, so that stays.
-                guard opened.package.access == .editable else {
-                    JournalClaims.release(opened.journal.folder)
+                JournalClaims.release(opened.journal.folder)
+                return .success(nil)
+            } catch OpeningFailure.isOpen {
+                return .failure(.isOpen)
+            } catch OpeningFailure.unreadable {
+                // Nothing of it can be shown, and still it is the author's. It goes to the Trash as it is.
+                do {
+                    for journal in JournalClaims.unnamed(id, in: folders) { try trash(journal) }
+                    folders.forgetUnnamed(id)
                     return .success(nil)
+                } catch {
+                    return .failure(.cannotTrash(String(describing: error)))
                 }
-                return .success(opened.journal)
             } catch {
                 if let claimed { JournalClaims.release(claimed.folder) }
                 return .failure(.cannotTrash(String(describing: error)))
@@ -337,7 +345,7 @@ public final class ProjectLibrary {
         }
         if let journal = try result.get() {
             await JournalKeeper(journal).close(removing: true)
-            for leftover in [folders.draftFolder(id), folders.place(id)] { try? FileManager.default.removeItem(at: leftover) }
+            folders.forgetUnnamed(id)
         }
         await lookAtUnnamed()
     }

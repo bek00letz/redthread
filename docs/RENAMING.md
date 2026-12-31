@@ -46,6 +46,8 @@ Listed, never changed: "a" before a vowel, a line about letters or spelling, a s
 
 A language is a value of `RenameLanguage`, not more code. English is the only one filled in. In Romanian, Russian, German and others where names take endings, nothing in the text is ever sure, and a changed form such as "Martei" is listed without new words. The same holds for a language the table doesn't have.
 
+The rules need the Mac's own word data to tell people from places, and a Mac may lack it for a language. The plan asks a few words with known answers first (`KnownWord` in `Packages/StoryMemory`, shared with everything else that asks about words). If one comes back wrong, nothing in the text is sure unless the author points at it, and the reason is `noWordData`. **App:** say it plainly: "This Mac can't tell people from places in this language yet."
+
 ## Scores
 
 The first story was used to make the rules. The second was written before the code and scored once the code was committed. The agent that wrote the code also wrote both stories and their marks, so this is a check, not proof. In both, the author has settled the first name; in the first story also the full name.

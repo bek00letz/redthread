@@ -200,6 +200,106 @@ struct PasteTests {
         }
     }
 
+    // MARK: What the project refuses
+
+    /// While the app looks whether everything is safe, nothing can be written.
+    private func refusing(_ bench: Bench) async -> [Departure.Book] {
+        let books = [Departure.Book(bench.session) { try await bench.session.saveUnnamed() }]
+        #expect(await Departure.prepare(books).isEmpty)
+        return books
+    }
+
+    /// Whatever AppKit still does after an edit has happened by then.
+    private func settle() async { for _ in 0..<3 { await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } } } }
+
+    enum Way: CaseIterable { case paste, plain, drop }
+
+    @Test("A paste the project refuses ends like a letter it refuses: nothing on the page, the caret where it was, and nothing said", arguments: Way.allCases)
+    func refusedOnThePage(_ way: Way) async throws {
+        let one = try illustrated(), sample = try InventedText.notesAndPictures().project, id = sample.outline.all[1]
+        let two = try Bench(sample, section: id, size: NSSize(width: 1300, height: 700), beside: id)
+        copyAll(one)
+        var said: [String] = []
+        two.editor.onLeftBehind = { said.append($0) }
+        two.select(5, 7)
+        let books = await refusing(two), before = two.session.project, undo = two.session.undoName
+        switch way {
+        case .paste: #expect(!two.page.readSelection(from: one.board))
+        case .plain: two.editor.pastePlain(from: one.board)
+        case .drop: #expect(!two.editor.dragged { two.page.readSelection(from: one.board) })
+        }
+        await settle()
+        #expect(two.session.project == before && two.session.undoName == undo && said.isEmpty)
+        #expect(two.page.selectedRange() == NSRange(location: 5, length: 7))
+        two.check("refused")
+        two.type("late")
+        await settle()
+        #expect(two.session.project == before && two.page.selectedRange() == NSRange(location: 5, length: 7))
+        two.check("refused letter")
+
+        Departure.stay(books)
+        #expect(two.page.readSelection(from: one.board))
+        two.check("taken")
+        #expect(said.count == 1 && two.session.project != before)
+    }
+
+    @Test("The same in a footnote, also in the middle of composing", arguments: Way.allCases, [false, true])
+    func refusedInANote(_ way: Way, isComposing: Bool) async throws {
+        let one = try illustrated(), two = try illustrated()
+        copyAll(one)
+        var said: [String] = []
+        two.editor.onLeftBehind = { said.append($0) }
+        #expect(two.editor.openNote(at: try #require(notePosition(two))))
+        let editor = try #require(two.editor.note), page = editor.page
+        page.setSelectedRange(NSRange(location: 3, length: isComposing ? 0 : 4))
+        if isComposing { page.setMarkedText("にほ", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0)) }
+        let books = await refusing(two), before = two.session.project
+        #expect(!page.hasMarkedText(), "finished before the app looks")
+        let caret = page.selectedRange()
+        func same(_ comment: String) {
+            #expect(two.session.project == before, "\(comment)")
+            #expect(page.selectedRange() == caret, "\(comment)")
+            let content = two.current.footnote(editor.note)?.note.content ?? []
+            #expect(page.string == content.map(\.plainText).joined(separator: "\n") + "\n", "\(comment)")
+            #expect(!page.hasMarkedText() && said.isEmpty, "\(comment)")
+        }
+        switch way {
+        case .paste: #expect(!page.readSelection(from: one.board))
+        case .plain: editor.pastePlain(from: one.board)
+        case .drop: #expect(!editor.dragged { page.readSelection(from: one.board) })
+        }
+        await settle()
+        same("refused")
+        page.insertText("late", replacementRange: NSRange(location: NSNotFound, length: 0))
+        await settle()
+        same("refused letter")
+        page.setMarkedText("ん", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        await settle()
+        same("refused composing")
+        Departure.stay(books)
+        #expect(page.readSelection(from: one.board))
+        #expect(said.count == 1 && two.session.project != before)
+        editor.close()
+    }
+
+    @Test("If one half of a move is refused, the other didn't happen either")
+    func halfAMove() throws {
+        struct Refused: Error {}
+        let bench = try Bench()
+        bench.type("The salt ferry")
+        bench.select(4, 4)
+        let before = bench.session.project, undo = bench.session.undoName
+        let isMoved = bench.editor.dragged {
+            bench.type("")
+            #expect(bench.text == "The  ferry\n")
+            #expect(throws: Refused.self) { try bench.session.change("Paste") { _, _ in throw Refused() } }
+            return true
+        }
+        #expect(!isMoved && bench.session.project == before && bench.session.undoName == undo)
+        bench.check()
+        #expect(bench.session.undo() && bench.text == "\n")
+    }
+
     // MARK: From other apps
 
     private struct Arrived {
@@ -225,6 +325,8 @@ struct PasteTests {
         (#"Before{\footnote\ftnalt AN {\b END} NOTE\par SECOND\par}."#, "Before‹AN END NOTE\nSECOND›.", ""),
         (#"Start\par\trowd\cellx3000\cellx6000 CELLONE\intbl\cell CELLTWO\intbl\cell\row\pard End"#, "Start\nCELLONE\nCELLTWO\nEnd", ""),
         (#"Text{\*\atnid AB}{\*\atnauthor Ann}\chatn{\*\annotation{\*\atnref 1}COMMENTWORDS} more"#, "Text more", "1 comment didn’t come across. It’s still in the original."),
+        // The one the window test pastes, a whole paragraph with its end.
+        (#"\pard The ferry came at noon{\super\chftn{\footnote\pard\plain {\super\chftn} Two hours late.}}, {\*\atrfstart 1}and nobody waved{\*\atrfend 1}{\*\atnid AB}{\*\atnauthor A reader}\chatn{\*\annotation{\*\atnref 1}Would they not?}.\par"#, "The ferry came at noon‹Two hours late.›, and nobody waved.\n", "1 comment didn’t come across. It’s still in the original."),
         (#"Seen {\v HIDDEN WORDS} seen"#, "Seen  seen", "1 hidden passage didn’t come across. It’s still in the original."),
         (#"Seen\v HIDDEN {\b WORDS}\v0  seen"#, "Seen seen", "1 hidden passage didn’t come across. It’s still in the original."),
         (#"Keep {\deleted GONEWORDS}rest"#, "Keep rest", "1 deleted passage didn’t come across. It’s still in the original."),
@@ -359,6 +461,67 @@ struct PasteTests {
             #expect(two.session.undoName == "Paste" && two.session.undo() && two.session.project == before)
             #expect(editor.page.string == "By whom, nobody has ever said.\n")
         }
+    }
+
+    private func notePosition(_ bench: Bench) -> Int? {
+        var position = 0
+        for block in bench.current.blocks {
+            for inline in block.inlines {
+                if case .footnote = inline { return position }
+                position += inline.length
+            }
+            position += 1
+        }
+        return nil
+    }
+
+    @Test("In its small panel a footnote grows with what is pasted, up to its limit, and then scrolls to the caret. No word is cut off", arguments: [NSScroller.Style.overlay, .legacy])
+    func inItsPanel(_ bars: NSScroller.Style) throws {
+        let one = try illustrated(), two = try illustrated()
+        copyAll(one)
+        #expect(two.editor.openNote(at: try #require(notePosition(two))))
+        let editor = try #require(two.editor.note), page = editor.page
+        defer { editor.close() }
+        func height() throws -> CGFloat {
+            page.layoutManager?.ensureLayout(for: try #require(page.textContainer))
+            return page.layoutManager?.usedRect(for: page.textContainer!).height ?? 0
+        }
+        try #require(page.enclosingScrollView).scrollerStyle = bars
+        /// What AppKit does with the panel in the app.
+        func settle() throws -> NSSize {
+            let size = editor.fit()
+            editor.view.setFrameSize(size)
+            editor.view.layoutSubtreeIfNeeded()
+            #expect(try #require(page.textContainer).size.width <= page.enclosingScrollView!.contentSize.width + 0.5, "words are cut off")
+            #expect(page.frame.width <= page.enclosingScrollView!.contentSize.width + 0.5)
+            return size
+        }
+        let small = try settle()
+        #expect(small.height < NoteEditor.highest)
+        #expect(page.readSelection(from: one.board))
+        let grown = try settle()
+        #expect(grown.width == small.width && grown.height > small.height)
+        // Pictures are no wider than the lines.
+        let inside = try #require(page.textContainer).size.width
+        var pictures = 0
+        editor.page.textStorage?.enumerateAttribute(.attachment, in: NSRange(location: 0, length: page.string.utf16.count)) { value, range, _ in
+            guard let layout = page.layoutManager, value != nil else { return }
+            let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            #expect(layout.boundingRect(forGlyphRange: glyphs, in: page.textContainer!).maxX <= inside + 1)
+            pictures += 1
+        }
+        #expect(pictures > 0)
+
+        one.board.clearContents()
+        one.board.setString((1...200).map { "Line \($0) of what the ferry carried that winter." }.joined(separator: "\n"), forType: .string)
+        #expect(page.readSelection(from: one.board))
+        let most = try settle()
+        #expect(try height() > NoteEditor.highest && most.height < NoteEditor.highest + 80)
+        page.scrollRangeToVisible(page.selectedRange())
+        let caret = page.layoutManager!.boundingRect(forGlyphRange: NSRange(location: max(0, page.selectedRange().location - 1), length: 1), in: page.textContainer!)
+        #expect(page.visibleRect.insetBy(dx: 0, dy: -8).contains(NSPoint(x: page.visibleRect.midX, y: caret.midY + page.textContainerOrigin.y)))
+        #expect(two.session.undo() && two.session.undo())
+        #expect(try settle() == small)
     }
 
     @Test("The titles and notes of whole scenes are named where they can't go, and come along where they can")

@@ -1,13 +1,7 @@
 name: Telling the app an idea
 
+# Only by hand. packages.yml does this now, all packages on one Mac. Kept until that has proven itself.
 on:
-  pull_request:
-    paths: &paths
-      - "Packages/IdeaReader/**"
-      - ".github/workflows/idea.yml"
-  push:
-    branches: [main]
-    paths: *paths
   workflow_dispatch:
 
 permissions:

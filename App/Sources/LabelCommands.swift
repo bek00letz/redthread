@@ -57,22 +57,21 @@ extension ProjectSplitController {
 
     // MARK: Words
 
-    @objc func showWordCount(_ sender: Any?) { showWords(.counts, sender) }
-    @objc func showWritingHistory(_ sender: Any?) { showWords(.history, sender) }
+    @objc func showWordCount(_ sender: Any?) { showWords(.counts) }
+    @objc func showWritingHistory(_ sender: Any?) { showWords(.history) }
 
-    private func showWords(_ page: WordsPanel.Page, _ sender: Any?) {
+    /// - Parameter isButton: the count in the sidebar was clicked, not a command chosen.
+    func showWords(_ page: WordsPanel.Page, isButton: Bool = false) {
+        if isButton, words.wasClosedByThisClick { return }
         editor?.finishTyping()
         // The count is at the bottom of the sidebar, below the list of a search.
         find.uncoverSidebar()
         if !isSidebarShown {
-            toggleSidebar(sender)
+            toggleSidebar(nil)
             view.layoutSubtreeIfNeeded()
         }
         showWords()
-        onceSidesAreThere { [weak self] in
-            // It could be sent away again in the meantime.
-            if let self, isSidebarShown { words.toggle(page, from: sidebar.footer.count) }
-        }
+        words.toggle(page, isButton: isButton)
     }
 
     /// Counts again what changed, away from the main thread.

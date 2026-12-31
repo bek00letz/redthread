@@ -62,6 +62,8 @@ public struct RenamePlan: Sendable {
         case mayBeAPossessive
         /// The rules don't know this language.
         case language(LanguageTag)
+        /// This Mac can't tell people from places in this language yet, so nothing is sure unless the author points at it.
+        case noWordData(LanguageTag)
         /// In this language names take endings, and only the author knows the new one. There are no new words.
         case mayHaveAnEnding
 

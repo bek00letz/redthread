@@ -33,6 +33,8 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     private var isChanging = false
     private var before = 0..<0
     private var typed = ""
+    /// Where the caret was before a letter that the project refused.
+    private var refused: Range<Int>?
 
 
     /// - Parameter margin: at the left and right of the words.
@@ -43,8 +45,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         super.init(nibName: nil, bundle: nil)
         page.words = { [weak self] board in
             guard let (words, leftBehind) = clipboard.plain(from: board) else { return nil }
-            if let leftBehind { self?.onLeftBehind(leftBehind) }
-            return words
+            return (words, { if let leftBehind, self?.refused == nil { self?.onLeftBehind(leftBehind) } })
         }
     }
 
@@ -83,7 +84,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         page.onCompose = { [weak self] in self?.take() }
         page.onDrag = { [weak self] body in
             guard let self else { return body() }
-            return session.together("Move text", at: place(), body)
+            return session.drag(at: place(), body)
         }
         scroll.documentView = page
         scroll.drawsBackground = false
@@ -196,7 +197,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         guard !isShowing, let owner else { return }
         let note = ExactString(page.string), caret = page.selectedRange().upperBound, wasComposing = isComposing
         isComposing = page.hasMarkedText()
-        guard note != shown else { return }
+        guard note != shown else { return putCaretBack() }
         shown = note
         isTaking = true
         defer { isTaking = false }
@@ -208,9 +209,23 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         } catch {
             // It can't be kept, so it must not look as if it were.
             NSSound.beep()
-            fill(self.note ?? "")
+            let caret = before
+            refused = caret
+            putCaretBack()
+            // AppKit is not done with the letter, and puts the caret behind it.
+            refused = caret
+            DispatchQueue.main.async { [weak self] in self?.putCaretBack() }
         }
         page.needsDisplay = true
+    }
+
+    private func putCaretBack() {
+        guard let refused else { return }
+        self.refused = nil
+        finishComposing()
+        fill(note ?? "")
+        let end = page.string.utf16.count, low = min(refused.lowerBound, end)
+        page.setSelectedRange(NSRange(location: low, length: min(refused.upperBound, end) - low))
     }
 
     public func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
@@ -231,8 +246,8 @@ final class JottingView: NSTextView {
     /// AppKit doesn't tell the delegate about a character that is still being composed.
     var onCompose: () -> Void = {}
     var onDrag: (() -> Bool) -> Bool = { $0() }
-    /// What there is to paste or to drop, as words.
-    var words: (NSPasteboard) -> String? = { $0.string(forType: .string) }
+    /// What there is to paste or to drop, as words, and what to do once they are here.
+    var words: (NSPasteboard) -> (words: String, done: () -> Void)? = { _ in nil }
     /// What Undo calls the change that is being made. Nil for typing.
     private(set) var command: String?
     var hint = "" {
@@ -263,13 +278,14 @@ final class JottingView: NSTextView {
     override func pasteAsPlainText(_ sender: Any?) { run("Paste") { super.pasteAsPlainText(sender) } }
     /// Pasting and dropping both end here.
     override func readSelection(from board: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
-        guard let words = words(board) else { return false }
+        guard let (words, done) = words(board) else { return false }
         insertText(words, replacementRange: selectedRange())
+        done()
         return true
     }
     override func cut(_ sender: Any?) { run("Cut") { super.cut(sender) } }
     override func performDragOperation(_ info: any NSDraggingInfo) -> Bool {
-        onDrag { run("Move text") { super.performDragOperation(info) } }
+        onDrag { run(ProjectSession.dragName) { super.performDragOperation(info) } }
     }
 
     override func draw(_ rect: NSRect) {

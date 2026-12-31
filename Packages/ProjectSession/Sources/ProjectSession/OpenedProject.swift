@@ -1,7 +1,8 @@
+import CryptoKit
+import Darwin
 import Foundation
 import ProjectFile
 import ProjectModel
-import Synchronization
 
 /// A project read from disk with everything its journal had to say, before anyone sees it.
 /// Reading can take a moment, so this can be made away from the main thread.
@@ -15,79 +16,185 @@ public struct OpenedProject: Sendable {
         case keptApart(ProjectID)
     }
 
+    /// Writing that this Mac still holds and could not bring back this time. It is kept, and tried again next time.
+    public enum Waiting: Hashable, Sendable {
+        /// The Mac could not read it.
+        case unreadable
+        /// It has to become a project of its own, and that could not be written. The disk may be full.
+        case noRoom
+        /// Part of it is damaged. What can be read was brought back, and the whole of it was set aside here.
+        case damaged(URL)
+    }
+
     let package: ProjectPackage
     let journal: RecoveryJournal
     public let recovery: Recovery
+    /// Writing that did not fit to the file, each now a project without a name.
+    public private(set) var setApart: [ProjectID] = []
+    public private(set) var waiting: Waiting?
     let memory: WindowMemory
     let folders: WorkFolders
     /// True until the author gives the project a name and place.
     let isUnnamed: Bool
     /// Made just now, so there is nothing in it to lose.
     var isNew = false
+    /// The journal could not be written yet, for example because the disk is full.
+    var isJournalBehind = false
 
-    /// Opens a project's file, in the order docs/FORMAT.md gives: the journal first, then recovery.
+    /// Opens a project's file, in the order docs/FORMAT.md gives: the journal first, then recovery. Nothing has to be
+    /// written for that, so it also works with a full disk.
     public static func open(_ url: URL, folders: WorkFolders) throws -> OpenedProject {
-        try open(url, folders: folders, isUnnamed: false)
+        try open(url, folders: folders, isUnnamed: false, takesOrphans: true)
     }
 
-    private static func open(_ url: URL, folders: WorkFolders, isUnnamed: Bool) throws -> OpenedProject {
+    private static func open(
+        _ url: URL, folders: WorkFolders, isUnnamed: Bool, takesOrphans: Bool
+    ) throws -> OpenedProject {
         var package = try ProjectPackage.open(url)
-        var journal = try JournalClaims.journal(for: package, in: folders)
-        var recovery = Recovery.nothing
-        if package.access == .editable {
+        let id = package.project.id
+        let found = JournalClaims.journals(for: id, at: isUnnamed ? nil : url, takesOrphans: takesOrphans, in: folders)
+        var recovery = Recovery.nothing, spent: [RecoveryJournal] = [], apart: [ProjectID] = []
+        var waiting: Waiting? = found.isUnreadable ? .unreadable : nil
+
+        func setApart(_ copy: ProjectPackage, from journal: RecoveryJournal) {
+            do {
+                apart.append(try Self.setApart(copy, folders: folders))
+                spent.append(journal)
+            } catch {
+                // It stays where it is, and is offered again.
+                waiting = .noRoom
+                JournalClaims.release(journal.folder)
+            }
+        }
+        for item in found.journals {
+            let journal = item.journal
             switch journal.recover(for: package) {
-            case .nothing: break
+            case .nothing:
+                // Otherwise it is all this Mac has of a file that is gone.
+                if item.isOwn || journal.isContained(in: package) { spent.append(journal) } else { JournalClaims.release(journal.folder) }
             case .unsavedChanges(let recovered):
+                var isFirst = true
+                if case .broughtBack = recovery { isFirst = false }
+                // Without a file there is no other copy it could belong to: it goes on from what was found.
+                guard item.isOwn || isUnnamed, isFirst else {
+                    // From another copy, or a second one for this file. It can only stand beside it.
+                    if let copy = journal.recoverWithoutFile(fallbackID: id) { setApart(copy, from: journal) }
+                    continue
+                }
                 recovery = .broughtBack(saved: package.project)
                 package = recovered
-            case .separateCopy(var copy):
-                // Safe on disk under its own name first. Only then may the journal be used for anything else.
-                var ids = IdentityMaker()
-                copy.project = copy.project.duplicated(ids: &ids)
-                let file = folders.draftFile(copy.project.id)
-                try FileManager.default.createDirectory(
-                    at: file.deletingLastPathComponent(), withIntermediateDirectories: true
-                )
-                try copy.save(to: file)
-                recovery = .keptApart(copy.project.id)
+                spent.insert(journal, at: 0)
+            case .separateCopy(let copy): setApart(copy, from: journal)
             }
-            try journal.reset(to: package)
+        }
+        if let first = apart.first, case .nothing = recovery { recovery = .keptApart(first) }
+
+        // Everything in these journals is in the project or a project of its own. One of them goes on, and the others
+        // go once that one has it all.
+        var journal = try package.access == .editable && !spent.isEmpty
+            ? spent.removeFirst() : JournalClaims.fresh(id, in: folders)
+        var isBehind = false
+        if isUnnamed { JournalClaims.unnote(journal.folder) }
+        if package.access == .editable {
+            do {
+                if !isUnnamed { try JournalClaims.note(url, in: journal.folder) }
+                try journal.reset(to: package)
+            } catch {
+                journal.takeUp()
+                isBehind = true
+            }
+        }
+        if let place = journal.setAside { waiting = .damaged(place) }
+        for var old in spent {
+            // One that can't be removed is found again, and then it is known to be in the file.
+            if !isBehind { try? old.remove() }
+            if let place = old.setAside { waiting = .damaged(place) }
+            JournalClaims.release(old.folder)
         }
         if !isUnnamed {
-            JournalClaims.note(url, in: journal.folder)
+            if package.access != .editable { try? JournalClaims.note(url, in: journal.folder) }
             // The file is here and complete, so a copy that was on its way is no longer needed.
-            ProjectPackage.forgetInterruptedSave(of: package.project.id, in: folders.arriving)
+            if !package.notices.contains(where: { $0.kind == .missing || $0.kind == .damaged }) {
+                ProjectPackage.forgetInterruptedSave(of: id, in: folders.arriving)
+            }
         }
-        let memory = WindowMemory.read(folders.place(package.project.id)) ?? WindowMemory()
-        return OpenedProject(
-            package: package, journal: journal, recovery: recovery, memory: memory, folders: folders,
-            isUnnamed: isUnnamed
+        var opened = OpenedProject(
+            package: package, journal: journal, recovery: recovery,
+            memory: WindowMemory.read(folders.place(id)) ?? WindowMemory(), folders: folders, isUnnamed: isUnnamed
         )
+        opened.setApart = apart
+        opened.waiting = waiting
+        opened.isJournalBehind = isBehind
+        return opened
     }
 
     /// Opens a project that was never given a name. Nil if nothing was ever written in it.
     public static func openUnnamed(_ id: ProjectID, folders: WorkFolders) throws -> OpenedProject? {
+        try openUnnamed(id, folders: folders, takesOrphans: false)
+    }
+
+    private static func openUnnamed(_ id: ProjectID, folders: WorkFolders, takesOrphans: Bool) throws -> OpenedProject? {
+        if JournalClaims.isOpen(folders.draftFile(id), id, in: folders) { throw OpeningFailure.isOpen }
         let file = folders.draftFile(id)
         if FileManager.default.fileExists(atPath: file.path) {
-            return try open(file, folders: folders, isUnnamed: true)
+            return try open(file, folders: folders, isUnnamed: true, takesOrphans: takesOrphans)
         }
         // The app was gone before the first save. The journal alone has it.
-        var journal = try JournalClaims.journal(named: id, in: folders)
-        guard let package = journal.recoverWithoutFile() else {
-            JournalClaims.release(journal.folder)
-            try? FileManager.default.removeItem(at: journal.folder)
-            try? FileManager.default.removeItem(at: folders.draftFolder(id))
+        let found = JournalClaims.journals(for: id, at: nil, takesOrphans: takesOrphans, in: folders)
+        var chosen: (journal: RecoveryJournal, package: ProjectPackage)?, others: [RecoveryJournal] = []
+        for journal in found.journals.map(\.journal) {
+            if chosen == nil, let package = journal.recoverWithoutFile(fallbackID: id) {
+                chosen = (journal, package)
+            } else {
+                others.append(journal)
+            }
+        }
+        guard case (var journal, let package)? = chosen else {
+            let isDamaged = others.contains { $0.isDamaged }
+            for journal in others {
+                if !journal.isDamaged { try? FileManager.default.removeItem(at: journal.folder) }
+                JournalClaims.release(journal.folder)
+            }
+            if isDamaged || found.isUnreadable { throw OpeningFailure.unreadable }
+            // Only a folder with nothing in it goes.
+            rmdir(folders.draftFolder(id).path)
             return nil
         }
-        try journal.reset(to: package)
-        return OpenedProject(
+        // Says that this journal belongs to a project without a file.
+        try? FileManager.default.createDirectory(at: folders.draftFolder(id), withIntermediateDirectories: true)
+        var apart: [ProjectID] = [], waiting: Waiting? = found.isUnreadable ? .unreadable : nil
+        for var other in others {
+            defer { JournalClaims.release(other.folder) }
+            guard let copy = other.recoverWithoutFile(fallbackID: id), copy.project != package.project else { continue }
+            do {
+                apart.append(try setApart(copy, folders: folders))
+                try other.remove()
+            } catch {
+                waiting = .noRoom
+            }
+        }
+        var isBehind = false
+        do {
+            JournalClaims.unnote(journal.folder)
+            try journal.reset(to: package)
+        } catch {
+            journal.takeUp()
+            isBehind = true
+        }
+        if let place = journal.setAside { waiting = .damaged(place) }
+        var opened = OpenedProject(
             package: package, journal: journal, recovery: .nothing,
             memory: WindowMemory.read(folders.place(id)) ?? WindowMemory(), folders: folders, isUnnamed: true
         )
+        opened.setApart = apart
+        opened.waiting = waiting
+        opened.isJournalBehind = isBehind
+        return opened
     }
 
     /// Brings back a project whose file is not where it was: from a save that was stopped on its way, or from
     /// the journal. It has no name until the author chooses a place for it. Nil if this Mac holds nothing of it.
+    /// Writing for a copy of the project whose file is still there stays with that copy.
     public static func openMissing(_ id: ProjectID, folders: WorkFolders) throws -> OpenedProject? {
         if let copy = ProjectPackage.interruptedSave(of: id, in: folders.arriving) {
             let file = folders.draftFile(id)
@@ -96,23 +203,63 @@ public struct OpenedProject: Sendable {
                 try FileManager.default.moveItem(at: copy, to: file)
             }
         }
-        return try openUnnamed(id, folders: folders)
+        do {
+            return try openUnnamed(id, folders: folders, takesOrphans: true)
+        } catch OpeningFailure.unreadable {
+            try? JournalClaims.giveUpFiles(of: id, in: folders)
+            throw OpeningFailure.unreadable
+        }
+    }
+
+    /// Makes a project of its own from writing that cannot go where it came from. When this returns, all of it is on
+    /// disk, and only then may the place it came from be used for anything else.
+    static func setApart(_ copy: ProjectPackage, folders: WorkFolders) throws -> ProjectID {
+        var copy = copy
+        // The same writing always becomes the same project, so being stopped halfway never makes two.
+        var ids = IdentityMaker(SameEveryTime(copy))
+        copy.project = copy.project.duplicated(ids: &ids)
+        let id = copy.project.id, file = folders.draftFile(id)
+        if (try? ProjectPackage.open(file))?.project == copy.project { return id }
+        while FileManager.default.fileExists(atPath: folders.draftFile(copy.project.id).path) {
+            copy.project = copy.project.duplicated(ids: &ids)
+        }
+        try keepNew(copy, folders: folders)
+        return copy.project.id
+    }
+
+    /// Saves a project that has no file yet among the app's own. If that fails, only what was made for it goes.
+    private static func keepNew(_ package: ProjectPackage, folders: WorkFolders) throws {
+        var package = package
+        let folder = folders.draftFolder(package.project.id), isNew = !FileManager.default.fileExists(atPath: folder.path)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try package.save(to: folders.draftFile(package.project.id))
+        } catch {
+            if isNew { try? FileManager.default.removeItem(at: folder) }
+            throw error
+        }
+    }
+
+    /// Puts a project without a name in the Trash, with the newest writing in it.
+    /// - Returns: whether everything of it went there. A damaged file can't take in what the journal holds.
+    static func throwAway(
+        _ package: ProjectPackage, _ file: FileKeeper, folders: WorkFolders, trash: (URL) throws -> Void
+    ) throws -> Bool {
+        let draft = folders.draftFile(package.project.id)
+        if package.access == .editable {
+            try FileManager.default.createDirectory(at: folders.draftFolder(package.project.id), withIntermediateDirectories: true)
+            _ = try file.write(package, to: draft, isNewPlace: false)
+        }
+        try trash(draft)
+        return package.access == .editable
     }
 
     /// A project that was just made from something else, such as a Word file. It is saved among the app's own files
     /// first, pictures and all, so from the moment the author sees it nothing of it can be lost.
     public static func keep(_ package: ProjectPackage, folders: WorkFolders) throws -> OpenedProject {
-        var package = package
-        let id = package.project.id, file = folders.draftFile(id)
-        do {
-            try FileManager.default.createDirectory(at: folders.draftFolder(id), withIntermediateDirectories: true)
-            try package.save(to: file)
-            guard let opened = try openUnnamed(id, folders: folders) else { throw PackageError.fileIsGone }
-            return opened
-        } catch {
-            try? FileManager.default.removeItem(at: folders.draftFolder(id))
-            throw error
-        }
+        try keepNew(package, folders: folders)
+        guard let opened = try openUnnamed(package.project.id, folders: folders) else { throw PackageError.fileIsGone }
+        return opened
     }
 
     /// A new project with one empty chapter, ready to type in. Nothing is on disk until something is written.
@@ -123,92 +270,37 @@ public struct OpenedProject: Sendable {
         try project.addSection(role: ProjectForm.named(form).bodyRoles.first ?? .chapter, ids: &ids)
         return OpenedProject(
             package: ProjectPackage(project: project),
-            journal: try JournalClaims.journal(named: project.id, in: folders),
+            journal: try JournalClaims.fresh(project.id, in: folders),
             recovery: .nothing, memory: WindowMemory(), folders: folders, isUnnamed: true, isNew: true
         )
     }
 }
 
-/// Which journal folders are in use. A copy made in the Finder has the same identity as its original, and
-/// both can be open at once, so two open projects must never write into one journal.
-enum JournalClaims {
-    /// By their whole address, because a name alone could stand in another working folder too.
-    private static let inUse = Mutex<Set<String>>([])
+/// Why a project that has no file of its own could not be opened. Nothing of it was changed.
+public enum OpeningFailure: Error, Hashable, Sendable {
+    /// It is open already, perhaps in another copy of the app.
+    case isOpen
+    /// Its text is on this Mac and cannot be read, for now or for good.
+    case unreadable
+}
 
-    private static func key(_ folder: URL) -> String { folder.standardizedFileURL.path }
-    private static func isFree(_ name: String, in folders: WorkFolders) -> Bool {
-        let address = key(folders.journals.appending(path: name, directoryHint: .isDirectory))
-        return inUse.withLock { !$0.contains(address) }
+/// Numbers that follow from what is in a project.
+private struct SameEveryTime: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(_ package: ProjectPackage) {
+        var hash = SHA256()
+        let project = package.project
+        hash.update(data: Data("\(project.id)\(project.title)".utf8))
+        for id in project.outline.all { hash.update(data: Data("\(id)\(project.sections[id]?.plainText ?? "")".utf8)) }
+        state = hash.finalize().prefix(8).reduce(0) { $0 << 8 | UInt64($1) }
     }
 
-    /// Removes empty journals, which a new project leaves behind if the app is gone before anything is written.
-    static func tidy(_ folders: WorkFolders) {
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: folders.journals.path)) ?? [] {
-            let folder = folders.journals.appending(path: name, directoryHint: .isDirectory)
-            let isEmpty = !FileManager.default.fileExists(atPath: folder.appending(path: "journal").path)
-            if isEmpty, isFree(name, in: folders) { try? FileManager.default.removeItem(at: folder) }
-        }
-    }
-
-    static func release(_ folder: URL) {
-        _ = inUse.withLock { $0.remove(key(folder)) }
-    }
-
-    static func journal(named id: ProjectID, in folders: WorkFolders) throws -> RecoveryJournal {
-        try claim(["\(id)"], in: folders)
-    }
-
-    /// The journal that belongs to this very file, or else a free one.
-    static func journal(for package: ProjectPackage, in folders: WorkFolders) throws -> RecoveryJournal {
-        let first = "\(package.project.id)"
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folders.journals.path)) ?? [])
-            .filter { $0 == first || $0.hasPrefix("\(first)-") }.sorted()
-        // Two copies can be exactly alike, and then only the address tells whose writing is whose.
-        let address = package.location?.standardizedFileURL.path
-        let free = names.filter { isFree($0, in: folders) }
-        let likely = free.filter { notedAddress(in: folders.journals.appending(path: $0)) == address }
-        let own = (likely + free).first { name in
-            guard let journal = try? RecoveryJournal(folder: folders.journals.appending(path: name)) else { return false }
-            if case .unsavedChanges = journal.recover(for: package) { return true }
-            return false
-        }
-        return try claim([own, first].compactMap { $0 } + (2...).lazy.prefix(50).map { "\(first)-\($0)" }, in: folders)
-    }
-
-    private static func noteFile(_ folder: URL) -> URL { folder.appending(path: "address") }
-
-    private static func notedAddress(in folder: URL) -> String? {
-        try? String(contentsOf: noteFile(folder), encoding: .utf8)
-    }
-
-    /// Remembers which file a journal is for. Only a hint: a file can be moved while the app is not running.
-    static func note(_ url: URL, in folder: URL) {
-        try? Data(url.standardizedFileURL.path.utf8).write(to: noteFile(folder), options: .atomic)
-    }
-
-    /// Whether a project's file, or one that has no file yet, is open in the app right now.
-    static func isOpen(_ url: URL, _ id: ProjectID?, in folders: WorkFolders) -> Bool {
-        let home = key(folders.journals) + "/"
-        let names = inUse.withLock { $0.filter { $0.hasPrefix(home) }.map { String($0.dropFirst(home.count)) } }
-        if let id { return names.contains("\(id)") }
-        let address = url.resolvingSymlinksInPath().path
-        return names.compactMap { notedAddress(in: folders.journals.appending(path: $0)) }
-            .contains { URL(filePath: $0).resolvingSymlinksInPath().path == address }
-    }
-
-    private static func claim(_ names: [String], in folders: WorkFolders) throws -> RecoveryJournal {
-        let choices = names.map { folders.journals.appending(path: $0, directoryHint: .isDirectory) }
-        let free = inUse.withLock { used -> URL? in
-            let free = choices.first { !used.contains(key($0)) }
-            if let free { used.insert(key(free)) }
-            return free
-        }
-        guard let folder = free else { throw CocoaError(.fileLocking) }
-        do {
-            return try RecoveryJournal(folder: folder)
-        } catch {
-            release(folder)
-            throw error
-        }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var mixed = state
+        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+        return mixed ^ (mixed >> 31)
     }
 }

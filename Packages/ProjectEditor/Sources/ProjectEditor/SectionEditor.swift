@@ -67,6 +67,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public var onNextMarks: () -> Void = {}
     /// Where the author was in the sections they left.
     private var visited: [SectionID: WritingPlace] = [:]
+    /// The chapter this page would show if it was there. It went while the page was only read, and may come back, by an
+    /// undo or when its file arrives.
+    private var missed: SectionID?
     /// What was cut and added since, when an older version is on the page. Only for a session that looks, which then
     /// has the section with both texts in place of its own, so footnotes, copying and all else are about what is seen.
     public private(set) var marks: MarkedSection?
@@ -87,6 +90,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     let pictures: PictureShelf?
     /// The footnote that is open.
     private(set) var note: NoteEditor?
+    /// The one before, for the click that may have closed it.
+    private var closedNote: (id: FootnoteID, panel: SmallPanel)?
     /// How many footnotes each section has. Counted again only for a section that changed.
     private var noteCounts: [SectionID: (section: ProjectSection, count: Int)] = [:]
 
@@ -470,6 +475,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         loadViewIfNeeded()
         finishTyping()
         held = nil
+        missed = nil
         if id != section || storage.length != new.length {
             if session.project.sections[section] != nil { visited[section] = self.place }
             session.endRun()
@@ -477,8 +483,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             section = id
             fill()
         }
-        let caret = place.flatMap { new.position(of: $0.caret) } ?? 0
-        select(caret..<(caret + (place?.selected ?? 0)))
+        // The chapter can have changed since the place was remembered. Without its paragraph, nothing is selected.
+        let known = place.flatMap { new.position(of: $0.caret) }, caret = known ?? 0
+        select(caret..<min(caret + (known == nil ? 0 : place?.selected ?? 0), max(caret, new.length - 1)))
         if let place, let top = place.top, let position = new.position(of: top) {
             scrollTo(position, distance: place.topDistance)
         } else if place != nil {
@@ -534,10 +541,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Where the author is now, to come back to.
     public var place: WritingPlace {
-        let selection = page.selectedRange()
         guard let current = session.project.sections[section] else {
             return WritingPlace(section: section, caret: .init(block: BlockID(UUID()), offset: 0))
         }
+        return place(in: current)
+    }
+
+    private func place(in current: ProjectSection) -> WritingPlace {
+        let selection = page.selectedRange()
         let top = topLine()
         return WritingPlace(
             section: section, caret: current.spot(at: selection.location), selected: selection.length,
@@ -607,11 +618,17 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     private func projectDidChange(_ change: ProjectSession.Change) {
         guard isViewLoaded else { return }
+        // Once the author writes on this page, it stays where they are.
+        if isWritten() { missed = nil }
+        if let missed, session.project.sections[missed] != nil { return show(missed, at: visited[missed]) }
         guard session.project.sections[section] != nil else {
+            let earlier = missed ?? (isWritten() ? nil : section)
+            if let old = change.previous.sections[section], storage.length == old.length { visited[section] = place(in: old) }
             // The section on the page is gone, for example because adding it was undone.
             var next = session.project.nearest(to: section, in: change.previous)
             if isWritten(), case .travel(let place?) = change.cause, session.project.sections[place.section] != nil { next = place.section }
             if let next { show(next, at: visited[next]) }
+            missed = earlier
             return
         }
         if case .travel(let place) = change.cause, isWritten() {
@@ -741,6 +758,24 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         if pending == nil { selectionBefore = Range(page.selectedRange()) }
     }
 
+    /// Where the caret was before a letter that the project refused.
+    private var refused: Range<Int>?
+
+    /// Nothing is being composed any more either. The input method would go on with letters that are not there.
+    private func putCaretBack() {
+        guard let refused else { return }
+        self.refused = nil
+        if page.hasMarkedText() {
+            // AppKit sets the same letters once more for this, which is no edit.
+            isShowing = true
+            page.finishComposing()
+            isShowing = false
+            fill()
+        }
+        let end = max(0, storage.length - 1)
+        select(min(refused.lowerBound, end)..<min(refused.upperBound, end))
+    }
+
     private func viewReplaced(_ range: NSRange, delta: Int) {
         let old = range.location..<(range.upperBound - delta)
         if foundMarks.follow(old, delta) { page.needsDisplay = true }
@@ -773,6 +808,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     func viewDidEdit() {
         guard let edit = pending else {
+            putCaretBack()
             // Composing can end without changing a letter. The looks left alone until now are put right.
             if isComposing, !page.hasMarkedText() {
                 isComposing = false
@@ -802,6 +838,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         } catch {
             // The project refused, so the page goes back to what the project has.
             fill()
+            refused = before
+            // AppKit is not done with the letter, and puts the caret behind it.
+            DispatchQueue.main.async { [weak self] in self?.putCaretBack() }
         }
         if !isComposing { nextMarks = nil }
     }
@@ -881,11 +920,16 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     /// Runs a command on the selection. The closure returns where the caret goes.
+    /// - Returns: false if the project refused. Then nothing changed, on the page neither, and the caret is where it was.
+    @discardableResult
     private func perform(
         _ name: String, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:], _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
-    ) {
+    ) -> Bool {
         finishTyping()
-        guard session.isEditable else { return NSSound.beep() }
+        guard session.isEditable else {
+            NSSound.beep()
+            return false
+        }
         let place = selection
         do {
             let after = try session.change(name, at: place, isWriting: isWriting, bringing: pictures) { project, ids in
@@ -896,8 +940,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             if let after { select(after.range) }
             showNextLetter()
             page.scrollRangeToVisible(page.selectedRange())
+            return true
         } catch {
             NSSound.beep()
+            return false
         }
     }
 
@@ -933,11 +979,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     func insertParagraphBreak() {
         if page.selectedRange().length == 1, openNote(at: page.selectedRange().location) { return }
         if let line = sceneBreakLine {
-            return perform("New scene") { project, ids, id, _ in
+            perform("New scene") { project, ids, id, _ in
                 try project.type("", replacing: line.part, in: id, ids: &ids)
                 try project.splitScene(at: line.part.lowerBound, in: id, ids: &ids)
                 return project.sections[id]?.position(of: line.block) ?? line.part.lowerBound
             }
+            return
         }
         perform("Typing", isWriting: true) { project, ids, id, range in
             if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
@@ -1045,12 +1092,27 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         return count
     }
 
-    @discardableResult
-    func openNote(at position: Int) -> Bool {
+    private func note(at position: Int) -> (id: FootnoteID, number: Int)? {
         guard position < storage.length,
               let element = storage.attribute(.attachment, at: position, effectiveRange: nil) as? PageElement,
               case .note(let id, let number, _) = element.content
-        else { return false }
+        else { return nil }
+        return (id, number)
+    }
+
+    func pressNote(at position: Int) -> Bool {
+        guard let (id, _) = note(at: position) else { return false }
+        if let note, note.note == id, note.panel.isOpen {
+            note.close()
+            return true
+        }
+        if let closedNote, closedNote.id == id, closedNote.panel.wasClosedByThisClick { return true }
+        return openNote(at: position)
+    }
+
+    @discardableResult
+    func openNote(at position: Int) -> Bool {
+        guard let (id, number) = note(at: position) else { return false }
         // The other page can be clicked or, with VoiceOver, pressed while the author writes in this window's first.
         if !isWritten() { focus() }
         finishTyping()
@@ -1061,6 +1123,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         editor.onClose = { [weak self, weak editor] byKey in
             guard let self, let editor, self.note === editor else { return }
             self.note = nil
+            closedNote = (id, editor.panel)
             // Back on the page, with the number still selected. A click has already chosen another place.
             if byKey { self.focus() }
         }
@@ -1117,35 +1180,35 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
         guard let text = clipboard.read(from: board) else { return false }
-        paste(text)
-        return true
+        return paste(text)
     }
 
     func pastePlain(from board: NSPasteboard) {
         guard let (text, leftBehind) = clipboard.plain(from: board) else { return NSSound.beep() }
-        if let leftBehind { onLeftBehind(leftBehind) }
         // Like typing, it takes on the style of what it lands in.
-        perform("Paste") { project, ids, id, range in
+        let isDone = perform("Paste") { project, ids, id, range in
             let length = project.sections[id]?.length ?? 0
             try project.type(text, replacing: range, in: id, ids: &ids)
             return range.upperBound + (project.sections[id]?.length ?? 0) - length
         }
+        if isDone, let leftBehind { onLeftBehind(leftBehind) }
     }
 
-    private func paste(_ text: PastedText) {
-        if let words = text.report.leftBehind { onLeftBehind(words) }
-        if text.isEmpty { return }
-        perform("Paste", bringing: text.pictures) { project, ids, id, range in
+    /// - Returns: false if the project refused. Then whoever dragged the words here still has them.
+    private func paste(_ text: PastedText) -> Bool {
+        let isDone = text.isEmpty || perform("Paste", bringing: text.pictures) { project, ids, id, range in
             let length = project.sections[id]?.length ?? 0
             try project.paste(text.fragment, replacing: range, in: id, ids: &ids)
             return range.upperBound + (project.sections[id]?.length ?? 0) - length
         }
+        if isDone, let words = text.report.leftBehind { onLeftBehind(words) }
+        return isDone
     }
 
     /// Dragging words is a paste and a deletion. The author sees one move, so it is one undo.
     func dragged(_ body: () -> Bool) -> Bool {
         finishTyping()
-        return session.together("Move text", at: selection, body)
+        return session.drag(at: selection, body)
     }
 
     // MARK: For the window's own use
@@ -1198,13 +1261,23 @@ extension SectionEditor: NSTextViewDelegate, NSTextStorageDelegate, NSTextFieldD
         let id = section
         // A title is one line, however it was pasted.
         let title = titleField.stringValue.split(whereSeparator: \.isNewline).joined(separator: " ")
-        let wasComposing = isComposingTitle
-        isComposingTitle = (titleField.currentEditor() as? NSTextView)?.hasMarkedText() == true
+        let wasComposing = isComposingTitle, editor = titleField.currentEditor() as? NSTextView
+        isComposingTitle = editor?.hasMarkedText() == true
         isTaking = true
         defer { isTaking = false }
-        _ = try? session.change("Title", run: .init(.titling, in: id, from: 0, to: 0, continues: wasComposing)) { project, _ in
-            try project.updateSection(id) { $0.title = ExactString(title) }
-            return nil
+        do {
+            try session.change("Title", run: .init(.titling, in: id, from: 0, to: 0, continues: wasComposing)) { project, _ in
+                try project.updateSection(id) { $0.title = ExactString(title) }
+                return nil
+            }
+        } catch {
+            // It can't be kept, so it must not look as if it were.
+            NSSound.beep()
+            isComposingTitle = false
+            let caret = editor?.selectedRange().upperBound, typed = titleField.stringValue.utf16.count
+            editor?.finishComposing()
+            updateTitle()
+            if let caret { editor?.setSelectedRange(NSRange(location: max(0, caret - max(0, typed - titleField.stringValue.utf16.count)), length: 0)) }
         }
         layOutPage()
     }

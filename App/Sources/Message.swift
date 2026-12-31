@@ -6,7 +6,7 @@ import ProjectSession
 struct Message: Equatable {
     /// Why a window opened that the author did not ask for.
     enum Note: Equatable {
-        /// Writing from this Mac, for a file that was changed elsewhere.
+        /// Writing from this Mac, for a file that was changed elsewhere or belongs to another copy.
         case keptApart(String)
         case fileMissing(String)
     }
@@ -48,16 +48,55 @@ struct Message: Equatable {
         action: .saveNow, isDismissable: false, isProblem: true
     )
 
+    /// Neither the file nor this Mac's own copy can be written. This is the only moment in which quitting would lose something.
+    static func nothingWorks(_ problem: MessageError) -> Message {
+        Message(
+            symbol: "exclamationmark.triangle",
+            text: "\(problem.title), and your latest writing can’t be kept on this Mac either. Free some space, or save a copy on another drive.",
+            action: .saveCopy, isDismissable: false, isProblem: true
+        )
+    }
+
+    static func inTrash(_ name: String) -> Message {
+        Message(
+            symbol: "trash", text: "\(Quoted.name(name)) is in the Trash. If you empty the Trash, it’s gone. Save a copy to keep it.",
+            action: .saveCopy
+        )
+    }
+
+    /// Writing from before that isn't here. It is still on this Mac.
+    static func waiting(_ waiting: OpenedProject.Waiting) -> Message {
+        switch waiting {
+        case .unreadable:
+            Message(
+                symbol: "exclamationmark.triangle",
+                text: "This Mac has unsaved writing for this project that can’t be read right now. It’s kept, and comes back when you open the project again."
+            )
+        case .noRoom:
+            Message(
+                symbol: "exclamationmark.triangle",
+                text: "This Mac has unsaved writing for this project, and no room to open it. Free some space, then open the project again."
+            )
+        case .damaged(let place):
+            Message(
+                symbol: "exclamationmark.triangle",
+                text: "Part of your unsaved writing is damaged. What could be read is here, and the damaged file is kept.",
+                action: .showInFinder(place)
+            )
+        }
+    }
+
     static func readOnly(_ reason: ProjectPackage.Access.Reason) -> Message {
         let text = switch reason {
         case .newerFormat:
             "This project was made with a newer version of \(Product.name). You can read it here. Update the app to write in it."
         case .unreadableManifest:
-            "Part of this file is damaged, so it’s open for reading only. Nothing in it has been changed."
+            "Part of this file is damaged, so it’s open for reading only. To write in it, save a copy. This file stays as it is."
         case .unreadableProject:
-            "The order of this project can’t be read. Its text is under Not placed. It’s open for reading only, and nothing has been changed."
+            "The order of this project can’t be read, so its text is under Not placed. To write in it, save a copy. This file stays as it is."
         }
-        return Message(symbol: "lock", text: text, isDismissable: false)
+        let canBeCopied = ProjectPackage.Access.readOnly(reason).canBeCopied
+        return Message(symbol: "lock", text: text, action: canBeCopied ? .saveCopy : nil, isDismissable: false)
     }
 
     static func note(_ note: Note) -> Message {
@@ -65,7 +104,7 @@ struct Message: Equatable {
         case .keptApart(let name):
             Message(
                 symbol: "doc.on.doc",
-                text: "“\(name)” was changed somewhere else, so your unsaved writing from this Mac is here, as a project of its own.",
+                text: "This is unsaved writing from this Mac that no longer fits \(name.isEmpty ? "its project" : Quoted.name(name)). It’s a project of its own now, so nothing is mixed up.",
                 action: .saveNow
             )
         case .fileMissing(let name):
@@ -143,6 +182,8 @@ nonisolated struct MessageError: LocalizedError, Equatable {
     var needsCopy = false
     /// The file is not at its address.
     var isMissing = false
+    /// Another running copy of the app has it.
+    var isOpenElsewhere = false
 
     var errorDescription: String? { title }
     var recoverySuggestion: String? { advice }
@@ -164,6 +205,19 @@ nonisolated struct MessageError: LocalizedError, Equatable {
         }
     }
 
+    /// For a project without a name.
+    init(openingUnnamed error: any Error) {
+        title = "This project can’t be opened"
+        switch error {
+        case OpeningFailure.isOpen:
+            advice = "It’s open in another copy of \(Product.name). Go on there, or close it there first."
+            isOpenElsewhere = true
+        case OpeningFailure.unreadable:
+            advice = "Its text is on this Mac but can’t be read right now. It stays in the library, so you can try again later."
+        default: advice = "Something went wrong while reading it. Nothing was changed, so you can try again."
+        }
+    }
+
     init(saving error: any Error, name: String) {
         title = "“\(name)” can’t be saved"
         switch error {
@@ -177,7 +231,7 @@ nonisolated struct MessageError: LocalizedError, Equatable {
         case CocoaError.fileWriteNoPermission, CocoaError.fileWriteVolumeReadOnly:
             advice = "You can’t write in that folder. Save a copy somewhere else."
             needsCopy = true
-        default: advice = "Your writing is safe on this Mac. Try again, or save a copy somewhere else."
+        default: advice = "Try again, or save a copy somewhere else."
         }
     }
 }

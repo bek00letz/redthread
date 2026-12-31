@@ -4,6 +4,7 @@
 |---|---|---|
 | `Packages/ProjectCore` | The project, its file, text to and from AppKit | Windows, sessions |
 | `Packages/ProjectSession` | One open project: every edit, undo, journal, saving in the background, recovery, versions, names in the sidebar. Also the library: which projects this Mac knows | Views |
+| `Packages/StoryReading` | Reading the open project in the background: when, what is known from it, the answers, the cache on this Mac. See [READING.md](READING.md) | Views |
 | `Packages/ProjectEditor` | The page for one section | Files, the sidebar |
 | `App` | Windows, sidebar, menus, messages, which projects are open | How text is changed or saved |
 
@@ -11,6 +12,7 @@
 
 - **Every change goes through `ProjectSession.change`.** That is what puts it in undo, the journal and the file. A view never keeps its own copy of the text; it hears of every change through `observe`.
 - **`KeyboardDesk` gives the keyboard back to where the author was writing,** when anything closes: a popover, a panel, a bar, or what stands in the page's place. That is the page, a title or a note, with the caret at the same letter. AppKit loses the keyboard when a field in a popover was done with typing, or when a view goes out of the window, and it selects all of a title it gives it back to. A view that goes calls `giveKeyboardBack`, and popovers need nothing. Something new to write in is a `PlaceToType` (`KeyboardTests`).
+- **`SmallPanel` is every popover:** the word count, the text styles, a footnote. One that fades out counts as closed, so a press on its button opens it again at once. Each opening has a popover of its own, because AppKit doesn't show a fading one again. The click that closes a panel doesn't open it again (`wasClosedByThisClick`). It hangs from an anchor nobody can hit, because AppKit eats a click on the view a popover hangs from. Don't ask `isShown`, and don't make an `NSPopover` anywhere else (`SmallPanelTests`).
 - **`UndoDesk` decides who answers Undo and Redo.** Both menu items end there. In a text field they belong to the typing in that field, and with nothing left nothing happens: the book could change out of sight. A change to the book made from inside the field takes its turn among the typing, and a replacement can be taken back from any field while it is the latest change. Everywhere else the one with the keyboard answers, and in a sheet or popover the project it hangs on.
 - **The editor's boundary is `SectionEditor`:** `show`, `place`, `reveal`, a few commands, and `onMove`. Everything behind it can be replaced.
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
@@ -41,6 +43,7 @@
 
 - **The second page is another `SectionEditor`.** `PagesController`, in the ProjectEditor package, holds the two and knows nothing of the window. `ProjectSplitController.editor` is always `writing`, the page with the keyboard or the one that had it last. Commands, the sidebar, find, the word count and the inspector ask only for that, and need to know nothing of a second one.
 - **The keyboard decides.** `KeyboardDesk` tells where it went. If that is on the other page, `turn(to:)` makes that one `writing`. Undo leads to the page that shows the chapter it happened in, and else takes the page with the keyboard there.
+- **When its chapter goes, the second page shows the nearest one,** and its own again once that is back, by an undo or because its file arrived. It doesn't once the author chose another chapter for it or writes there. If all chapters go and some come back, `openPages` puts both pages where they were.
 - **`WindowFit` gives the room,** as it does for the sides. Both pages have `comfortableWidth` or there is only one. Opening a second page lets the inspector go first, then the sidebar. A side asked for after that stays, and the second page waits (`newer`). What waits keeps its editor, so it comes back as it was.
 - **What is read or written stays where it is on screen.** `SectionEditor.keepingLine` holds one line through all steps of a change: that of the caret on the page being written on, the top one on the other. It is chosen anew only once somebody scrolls or goes elsewhere, so a window made narrower and wider again ends where it began.
 - **A change is laid into the other page letter by letter.** `ShownText.update` exchanges only what differs, so the caret and the held line stay on their words. Where nothing differs it does nothing, which is why a letter in one chapter costs the page with another nothing but its drawing.
@@ -95,7 +98,7 @@
 An accent, Japanese, Chinese or Korean is composed in steps, and macOS keeps the letter open until it is done.
 
 - **Every step is in the project at once,** on the page, in a title, in a footnote and in the note about a scene. So nothing hangs on how a view closes. For titles, `PageTitle` has a field editor of its own, because a field tells nobody about these steps.
-- **Whatever changes the project finishes the letter first.** `ProjectSession.beforeChanges` is the one place: edits, several edits together, Undo, Redo and another state of the file all pass it. No command has to remember. The view that is typed in does nothing there, so its own steps go on. A new view that is typed in registers there. Without it macOS closes the letter in the text and nobody tells the input method, which then goes on with words that are no longer its own.
+- **Whatever changes the project finishes the letter first.** `ProjectSession.beforeChanges` is the one place: edits, several edits together, Undo, Redo, another state of the file, and the check before closing or quitting all pass it. No command has to remember. The view that is typed in does nothing there, so its own steps go on. A new view that is typed in registers there. Without it macOS closes the letter in the text and nobody tells the input method, which then goes on with words that are no longer its own.
 
 ## Copying and pasting
 
@@ -188,7 +191,16 @@ Words never disappear without a word, however they arrive.
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and the scenes worked on last (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and the scenes worked on last (`Places`), the library's list (`Library`), what was found by reading each book (`Readings`), and which files were open (`Open.json`). Damaged journals are kept whole in `Set aside`. `WorkFolders.forgetUnnamed` is the one place that removes what is kept about a project without a name, so anything new kept about one is added there. Which of it may go, and when, is in [FORMAT.md](FORMAT.md#what-may-be-removed-and-when).
+
+## Closing and quitting
+
+- **Quitting asks nothing.** `Departure.prepare` makes every project safe, and `Departure.close` closes them only if all are. In between nothing can be written.
+- **AppKit would ask about projects without a name.** While it looks for something to ask, `ProjectDocument` says that nothing was edited (`ProjectApplication.isLookingForQuestions`). What it knows stays true, because AppKit can also decide not to quit, for example with a sheet open. Never clear the change count for this.
+- **What the project refuses isn't on the page either,** a letter, a paste or a drop, on the page, in a footnote or in a note about a scene. A move is a paste and a deletion: if one half is refused, `ProjectSession.drag` takes the other back. While the app looks whether everything is safe, nothing can be written, and the caret stays where it was. Letters being composed are in the project at once. They are finished before the app looks (`beforeChanges`), so they are saved like any other.
+- **Closing goes through `ProjectDocument.canClose`.** Only there is it known that the author was asked and chose "Delete". Any other way to close keeps the project.
+- **Whoever keeps files of their own about a project** tidies up in `ProjectSession.beforeClosing`. The author's words are safe by then, so closing waits a second at most and goes on without them.
+- **A message that offers a way out has to offer one that works then.** "Save a copy…" works with the file gone, changed, damaged or in the Trash.
 
 ## When something goes wrong
 
@@ -198,9 +210,15 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | File changed on another Mac while there is unsaved writing here | Two projects: the file, and the writing from here |
 | File moved or renamed | Nothing. It is followed. |
 | File gone | What this Mac still has, as a project without a name. If that is nothing, its row in the library, with "Find it…" |
+| File in the Trash while it is open | A bar that says so and offers a copy |
+| A chapter had not arrived from iCloud Drive | A bar that says a part can’t be read. It is taken in with the next save after it arrives |
+| Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
+| Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |
 | Saving fails | A bar that stays until it works, with one thing to do |
 
 ## Checks
 
-`.github/workflows/app.yml` tests the packages, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).
+`.github/workflows/packages.yml` tests every other package a change can affect, all on one Mac. `Tools/PackageChecks/choose.py` works out which, from the Package.swift files, so a new package needs no workflow of its own.
+
+`.github/workflows/app.yml` tests ProjectSession and ProjectEditor, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).

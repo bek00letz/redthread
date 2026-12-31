@@ -8,7 +8,7 @@ import WordFiles
 /// typing, input methods, bold, languages and the clipboard work alike. Every letter is handed to the project at once,
 /// also while a character is still being composed, so nothing depends on how the popover closes.
 @MainActor
-final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate, NSMenuItemValidation, WritingViewOwner {
+final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidation, WritingViewOwner {
     let note: FootnoteID
     private let session: ProjectSession
     private let section: SectionID
@@ -25,7 +25,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     let page: WritingView
     private let heading = NSTextField(labelWithString: "")
     private let scroll = NSScrollView()
-    private let popover = NSPopover()
+    let panel = SmallPanel()
     /// What the view shows.
     private var shown: [TextBlock] = []
     private var isShowing = false
@@ -33,10 +33,14 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     private var isComposing = false
     /// This view is the one that changes the project, so what is being composed here goes on.
     private var isTaking = false
+    /// Where the caret was before a letter that the project refused.
+    private var refused: Range<Int>?
     /// Cutting, pasting or moving, while the view does it.
     private var command: String?
 
-    private static let width: CGFloat = 340, margin: CGFloat = 14, highest: CGFloat = 260
+    private static let width: CGFloat = 340, margin: CGFloat = 14
+    /// From here on the words scroll.
+    static let highest: CGFloat = 260
 
     init(_ note: FootnoteID, in section: SectionID, _ session: ProjectSession, _ clipboard: Clipboard, _ pictures: PictureShelf?) {
         self.note = note
@@ -111,23 +115,20 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         heading.stringValue = "Footnote \(number)"
         page.setAccessibilityLabel("Footnote \(number)")
         fill()
-        popover.contentViewController = self
-        popover.behavior = .transient
-        popover.delegate = self
-        fitHeight()
-        popover.show(relativeTo: place, of: area, preferredEdge: .maxY)
-        view.window?.makeKey()
-        view.window?.makeFirstResponder(page)
+        panel.onClose = { [weak self] in
+            guard let self else { return }
+            onClose(isLeftByKey)
+        }
+        panel.open(self, size: fit(), .beside(place, of: area, .maxY))
+        takeKeyboard()
         page.setSelectedRange(NSRange(location: max(0, storage.length - 1), length: 0))
     }
 
-    func close() { popover.performClose(nil) }
-    var isOpen: Bool { popover.isShown }
+    func close() { panel.close() }
 
-    func popoverDidClose(_ notification: Notification) {
-        onClose(isLeftByKey)
-        // It holds this controller, which holds it. Neither would ever go away, and VoiceOver would still find the note.
-        popover.contentViewController = nil
+    func takeKeyboard() {
+        view.window?.makeKey()
+        view.window?.makeFirstResponder(page)
     }
 
     override func cancelOperation(_ sender: Any?) {
@@ -159,12 +160,27 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         return session.isEditable && name != nil
     }
 
-    private func fitHeight() {
-        guard let container = page.textContainer else { return }
-        layout.ensureLayout(for: container)
-        let words = min(max(layout.usedRect(for: container).height, look.size * 1.6), Self.highest).rounded(.up)
-        let size = NSSize(width: Self.width, height: words + heading.fittingSize.height + 30)
-        if popover.contentSize != size { popover.contentSize = size }
+    private func fitHeight() { panel.size = fit() }
+
+    /// Gives the words their width, and says how large the panel has to be for them. Where the Mac shows scroll bars all the
+    /// time, long words make room for theirs. It goes again once they fit beside it, so nothing flickers in between.
+    func fit() -> NSSize {
+        guard let container = page.textContainer else { return view.frame.size }
+        func height() -> CGFloat {
+            layout.ensureLayout(for: container)
+            return layout.usedRect(for: container).height
+        }
+        var words = height()
+        let isLong = words > Self.highest
+        let bar = isLong && scroll.scrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        let width = Self.width - Self.margin * 2 - bar
+        if container.size.width != width {
+            container.size.width = width
+            page.setFrameSize(NSSize(width: width, height: page.frame.height))
+            words = height()
+        }
+        let room = isLong ? Self.highest : min(max(words, look.size * 1.6), Self.highest).rounded(.up)
+        return NSSize(width: Self.width, height: room + heading.fittingSize.height + 30)
     }
 
     // MARK: The project and the page
@@ -246,9 +262,24 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
             // The input method still marks what it is working on.
             if !isComposing { dress() }
         } catch {
-            fill()
+            // It can't be kept, so it must not look as if it were.
+            NSSound.beep()
+            let caret = before
+            refused = caret
+            putCaretBack()
+            // AppKit is not done with the letter, and puts the caret behind it.
+            refused = caret
+            DispatchQueue.main.async { [weak self] in self?.putCaretBack() }
         }
         fitHeight()
+    }
+
+    private func putCaretBack() {
+        guard let refused else { return }
+        self.refused = nil
+        fill()
+        let end = max(0, storage.length - 1), low = min(refused.lowerBound, end)
+        page.setSelectedRange(NSRange(location: low, length: min(refused.upperBound, end) - low))
     }
 
     /// Gives every letter the looks that belong to it. The words are already there.
@@ -274,6 +305,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         if isShowing { return }
         guard storage.string != shown.reduce(into: "", { $0 += $1.plainText + "\n" }) else {
             // The last step of composing can leave the words as they are, and only take its marks off.
+            putCaretBack()
             if isComposing, !page.hasMarkedText() {
                 isComposing = false
                 dress()
@@ -291,35 +323,39 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     }
 
     func dragged(_ body: () -> Bool) -> Bool {
-        session.together("Move text", at: place) { run("Move text", body) }
+        session.drag(at: place) { run(ProjectSession.dragName, body) }
     }
 
     func insertParagraphBreak() { page.insertText("\n", replacementRange: page.selectedRange()) }
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
         guard let text = clipboard.read(from: board)?.withoutScenes else { return false }
-        if let words = text.report.leftBehind { onLeftBehind(words) }
         finishComposing()
-        guard !text.isEmpty, let range = Range(page.selectedRange()) else { return true }
-        do {
-            let end = storage.length - range.upperBound
-            try session.change(command ?? "Paste", at: place, bringing: text.pictures) { [self] project, ids in
-                try project.paste(text.fragment, replacing: range, inNote: note, of: section, ids: &ids)
-                return place
+        guard let range = Range(page.selectedRange()) else { return false }
+        if !text.isEmpty {
+            do {
+                let end = storage.length - range.upperBound
+                try session.change(command ?? "Paste", at: place, bringing: text.pictures) { [self] project, ids in
+                    try project.paste(text.fragment, replacing: range, inNote: note, of: section, ids: &ids)
+                    return place
+                }
+                // The project told this view already, so the words are here.
+                page.setSelectedRange(NSRange(location: max(0, storage.length - end), length: 0))
+                page.scrollRangeToVisible(page.selectedRange())
+            } catch {
+                // Nothing happened, and whoever dragged the words here still has them.
+                NSSound.beep()
+                return false
             }
-            // The project told this view already, so the words are here.
-            page.setSelectedRange(NSRange(location: max(0, storage.length - end), length: 0))
-            page.scrollRangeToVisible(page.selectedRange())
-        } catch {
-            NSSound.beep()
         }
+        if let words = text.report.leftBehind { onLeftBehind(words) }
         return true
     }
 
     func pastePlain(from board: NSPasteboard) {
         guard let (text, leftBehind) = clipboard.plain(from: board) else { return NSSound.beep() }
-        if let leftBehind { onLeftBehind(leftBehind) }
         run("Paste") { page.insertText(text, replacementRange: page.selectedRange()) }
+        if refused == nil, let leftBehind { onLeftBehind(leftBehind) }
     }
 
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
@@ -385,6 +421,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     var areLinesWaiting: Bool { false }
     var isDrawnLater: Bool { false }
     func openNote(at position: Int) -> Bool { false }
+    func pressNote(at position: Int) -> Bool { false }
     var sceneStarts: [Int] { [] }
     var sceneGap: CGFloat { 0 }
     var letters: [Range<Int>] { [] }
