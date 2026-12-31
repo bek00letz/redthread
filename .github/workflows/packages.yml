@@ -46,6 +46,11 @@ jobs:
           fetch-depth: 2
       - name: Test the rule
         run: python3 Tools/PackageChecks/test_choose.py
+      - name: No test or tool shows a window or uses the clipboard of whoever runs it
+        if: ${{ !cancelled() }}
+        run: |
+          python3 Tools/PackageChecks/test_off_screen.py
+          python3 Tools/PackageChecks/off_screen.py
       - name: Choose
         id: choose
         run: |

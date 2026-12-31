@@ -37,13 +37,32 @@ public struct CalendarDay: Hashable, Sendable, Comparable, CustomStringConvertib
         }.joined(separator: "-")
     }
 
-    /// So many days on, whatever the clocks do in between.
-    public func adding(days: Int) -> CalendarDay {
+    /// The middle of the day in Greenwich, which is the same day in every calendar computation done there.
+    private var noon: Date {
+        Self.greenwich.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? .distantPast
+    }
+
+    private static let greenwich: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        guard let start = calendar.date(from: DateComponents(year: year, month: month, day: day)),
-              let end = calendar.date(byAdding: .day, value: days, to: start) else { return self }
-        return CalendarDay(end, in: .gmt)
+        return calendar
+    }()
+
+    /// How many days it was before another. Negative if it came after it.
+    public func days(until other: CalendarDay) -> Int {
+        Self.greenwich.dateComponents([.day], from: noon, to: other.noon).day ?? 0
+    }
+
+    /// A moment on this day in a place, for writing the date the way people there do.
+    public func date(in timeZone: TimeZone) -> Date {
+        var calendar = Self.greenwich
+        calendar.timeZone = timeZone
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? noon
+    }
+
+    /// So many days on, whatever the clocks do in between.
+    public func adding(days: Int) -> CalendarDay {
+        Self.greenwich.date(byAdding: .day, value: days, to: noon).map { CalendarDay($0, in: .gmt) } ?? self
     }
 
     public static func < (left: CalendarDay, right: CalendarDay) -> Bool {
@@ -56,7 +75,7 @@ public struct WrittenWords: Hashable, Sendable {
     public let day: CalendarDay
     public let sections: [SectionID: WordChange]
 
-    package init(day: CalendarDay, sections: [SectionID: WordChange]) {
+    public init(day: CalendarDay, sections: [SectionID: WordChange]) {
         self.day = day
         self.sections = sections
     }
@@ -105,6 +124,15 @@ public struct WritingHistory: Hashable, Sendable {
         Set(years.values.flatMap { $0.sections.values.flatMap(\.days.keys) }).sorted()
     }
 
+    /// The day something was last written in each section, also in those that are gone.
+    public var lastDays: [SectionID: CalendarDay] {
+        years.values.reduce(into: [:]) { result, year in
+            for (id, section) in year.sections {
+                if let day = section.days.keys.max(), result[id].map({ $0 < day }) ?? true { result[id] = day }
+            }
+        }
+    }
+
     /// Every section something was written in, also those that are gone. `Project.home(of:)` tells where a
     /// joined one is now.
     public var sections: Set<SectionID> { Set(years.values.flatMap(\.sections.keys)) }
@@ -123,10 +151,45 @@ public struct WritingHistory: Hashable, Sendable {
         return total
     }
 
+    /// Everything at once: for each day, what was written in which section. Asking for one day after the other would
+    /// go through all the years each time.
+    public var byDay: [CalendarDay: [SectionID: WordChange]] {
+        var found: [CalendarDay: [SectionID: WordChange]] = [:]
+        for year in years.values {
+            for (id, section) in year.sections {
+                for (day, entry) in section.days where entry.words != WordChange() { found[day, default: [:]][id] = entry.words }
+            }
+        }
+        return found
+    }
+
     public mutating func count(_ written: WrittenWords) { apply(written, 1) }
 
     /// Undoes `count`, on the day it was counted.
     public mutating func takeBack(_ written: WrittenWords) { apply(written, -1) }
+
+    /// Adds a year from another state of the same project. Where both counted the same day in the same section, one
+    /// went on from the other, so the larger count has both.
+    package mutating func takeIn(_ other: Year, of number: Int) {
+        guard var year = years[number] else { return years[number] = other }
+        for (id, section) in other.sections {
+            guard var here = year.sections[id] else {
+                year.sections[id] = section
+                continue
+            }
+            for (day, entry) in section.days {
+                guard var words = here.days[day] else {
+                    here.days[day] = entry
+                    continue
+                }
+                words.words.added = max(words.words.added, entry.words.added)
+                words.words.removed = max(words.words.removed, entry.words.removed)
+                here.days[day] = words
+            }
+            year.sections[id] = here
+        }
+        years[number] = year
+    }
 
     /// Far more than anyone writes in a day. It keeps a damaged number from doing harm.
     package static let most = 1_000_000_000

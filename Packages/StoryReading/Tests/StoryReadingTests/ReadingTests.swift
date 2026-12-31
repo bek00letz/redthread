@@ -305,16 +305,15 @@ struct ReadingTests {
 
     @Test func goesOnWhereItStopped() async throws {
         let full = PracticeSuggester(), expected = try await readingFromNothing(book, full)
-        // Some launches end before anything is worked out, others well after. How long that takes depends on the Mac.
-        let clock = ContinuousClock.now
-        _ = try await readingFromNothing(book, nil)
-        let most = clock.duration(to: .now) * 4
+        // Counted in questions and not in seconds, because how long they take depends on what else the Mac is doing. Some
+        // launches end before the first one.
         var dice = Dice(5), asked = 0, launches = 0, reading: BookReading?
         while reading == nil {
             launches += 1
             let session = try desk.open(book), suggester = PracticeSuggester(.slow(.milliseconds(15)))
-            let reader = BookReader(session, suggester)
-            try await Task.sleep(for: most * Double.random(in: 0...1, using: &dice))
+            let reader = BookReader(session, suggester), enough = Int.random(in: 0...full.asked / 3, using: &dice)
+            if enough == 0 { try await Task.sleep(for: .milliseconds(Int.random(in: 0...60, using: &dice))) }
+            try await wait { suggester.asked >= enough || reader.isAtRest }
             // Sometimes it closes, and sometimes the power fails.
             if Bool.random(using: &dice) { await session.close() } else { await reader.stop() }
             asked += suggester.asked

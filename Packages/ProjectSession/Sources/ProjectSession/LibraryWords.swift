@@ -33,13 +33,13 @@ extension LibraryProject {
     /// One project of the list in words. Every state has its own, so no trouble goes unsaid.
     public struct Words: Hashable, Sendable {
         public struct Note: Hashable, Sendable {
-            public enum Kind: Hashable, Sendable { case place, cloud, readOnly, unnamed, problem }
+            public enum Kind: Hashable, Sendable { case place, cloud, readOnly, unnamed, kept, problem }
             public let kind: Kind
             public let text: String
         }
 
         /// The one thing that helps, offered in the row itself.
-        public enum Remedy: Hashable, Sendable { case find, tryAgain }
+        public enum Remedy: Hashable, Sendable { case find, tryAgain, openCopy }
 
         public let title: String
         /// Where the author was. Nil when that is not known.
@@ -56,6 +56,7 @@ extension LibraryProject {
         if let words { facts.append(words == 0 ? "No words yet" : words == 1 ? "1 word" : "\(words.formatted()) words") }
         if let date = lastWorkedOn { facts.append(Self.words(for: date, now: now)) }
         if let note = stateNote(app) { notes.append(note) }
+        if let note = unsavedNote { notes.append(note) }
         if let folder, !isMissing {
             if let movedFrom {
                 let name = movedFrom.deletingPathExtension().lastPathComponent, before = movedFrom.deletingLastPathComponent()
@@ -80,7 +81,9 @@ extension LibraryProject {
     private var folder: String? { url?.deletingLastPathComponent().lastPathComponent }
 
     private var remedy: Words.Remedy? {
-        switch state {
+        if opensCopy { return .openCopy }
+        if isOnlyWriting { return .tryAgain }
+        return switch state {
         case .missing: .find
         case .notReadable: .tryAgain
         case .notCheckedYet, .here, .unnamed, .notDownloaded, .newer, .damaged: nil
@@ -102,6 +105,19 @@ extension LibraryProject {
         case .missing(let missing): .init(kind: .problem, text: Self.words(for: missing, at: url))
         case .notReadable: .init(kind: .problem, text: "It can’t be read right now. Its drive may be busy.")
         }
+    }
+
+    private var unsavedNote: Words.Note? {
+        guard let unsaved else { return nil }
+        let what = unsaved.isNews ? "This Mac has unsaved writing for it" : "This Mac still has it as it was last saved"
+        if !unsaved.isReadable {
+            return .init(kind: .problem, text: "\(what), but that can’t be read right now. It’s kept.")
+        }
+        if opensCopy {
+            if isOnlyWriting, state == .here { return .init(kind: .kept, text: "\(what). Open its file to get it, or open a copy.") }
+            return .init(kind: .kept, text: "\(what). You can open that as a copy.")
+        }
+        return .init(kind: .kept, text: "\(what). It comes back when you open it.")
     }
 
     static func words(for missing: Missing, at url: URL?) -> String {
@@ -146,6 +162,8 @@ extension LibraryFailure {
         case .notReadable: Explanation("\(name) can’t be read right now", "Its drive may be busy, or it’s being saved. Try again in a moment.")
         case .cannotTrash: Explanation("\(name) can’t be moved to the Trash", "The file is still where it was. You can try again in the Finder.")
         case .isAnother(let other): Explanation("That’s another project", "The file you chose is \(Quoted.name(other)), not \(name). Nothing was changed.")
+        case .cannotCopy:
+            Explanation("\(name) can’t be copied", "The disk may be full. Free some space, then try again. The writing is still kept.")
         case .cannotDownload: Explanation("\(name) can’t be downloaded", "Check the internet connection, then try again. The file is still in iCloud.")
         }
     }

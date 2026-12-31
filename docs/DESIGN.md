@@ -46,6 +46,32 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 - Later the help with wording lives here too: "Another word", "Another way to say this".
 - Pointing at a button shows its name and shortcut. In a narrow window the buttons stay, and the title gives way.
 
+## In my head, and Where was I?
+
+The coordinator's brief; the arrangement is a proposal the author can overrule.
+
+- **The inspector is the panel at the right,** in the colour of the sidebar. ⌥⌘I or its button shows it. For now it has one thing: "In my head", with the name of the scene below, and one free text.
+- **It can't be taken for the book.** The page is paper with the book's letters. The note is on the tint, in the letters of the Mac, a little smaller. Empty, it says "What you picture here. It stays out of the book."
+- ⌥⌘→ goes into the note, as ⌥⌘← goes to the sidebar. Escape goes back to the page. Opening the panel leaves the cursor where it is.
+- **The sidebar has no sign for a scene with a note.** A row already has a label and the sign for not written. One more on some rows would make the others look unfinished, and a note is not a task. It shows as soon as the author is in the scene.
+- **After a week away, one line above the page** says when they last wrote, with the button "Where was I?". It says a date and not how long that is, and it never opens anything by itself. It slides away with the first letter or once its button is pressed, because the panel says the same from then on. The View menu brings the list back at any time. The words being read stay where they are.
+- **"Where was I?" takes the place of the note** and lists three scenes at most: the name, the author's last sentences in the book's letters, and their note in the Mac's. A click goes there to write. The arrow keys only look, and Return goes there to write. "In my head" at the top, or Escape, leads back.
+- No summary, praise, counts or streaks.
+- **In a narrow window** the sidebar and the inspector take turns, and the page keeps its room for as long as it can. At 380 points the panel takes half. The find bar then has the field on a line of its own and smaller buttons below it, without the arrows: Return and the Edit menu go on to the next one.
+
+## Two pages side by side
+
+The coordinator's brief; the details are proposals the author can overrule.
+
+- **To read one chapter while writing another.** Both are real pages with one undo, and the same chapter can stand on both sides. Words written on one side show on the other at once, and the lines being read there stay where they are.
+- **Opening:** "Open beside" in the menu of a row, a click on a row with Option, a row dropped on the right half of the page, or ⌃⌘P in the View menu, which brings back the last second page. In the list, ⌥Return. There is no button for it in the toolbar.
+- **Dropping can't be taken for moving.** A chapter moves only inside the list, where a line shows its new place. Over the page, the half it would open in is tinted and says "Open beside". The left half does nothing.
+- **Opening leaves the cursor where it is.** A click on the other page, or ⌥⌘P, goes there.
+- **A thin line in the accent colour under the strip of a page says that it has the keyboard.** The strip names the chapter once its title is scrolled away. The other page has only a hairline there.
+- **Each page has its own close button, always in the same place,** and it closes that page. If the author was in it, they go on in the other one, where they last were. ⌃⌘P closes the page without the keyboard, so whoever writes stays where they are.
+- **Only where both have a comfortable width.** The sidebar and the inspector make room. If that isn't enough, one sentence says so, and the page is there as soon as the window is wide enough. In a narrower window ⌥⌘P changes from one to the other.
+- **The line between them** can be dragged as far as both keep their width. A double-click makes them equal.
+
 ## Labels and word count
 
 Decided by the author from drawings.
@@ -53,7 +79,17 @@ Decided by the author from drawings.
 - **A label is a small upright coloured mark in front of the scene's name** in the sidebar. The name keeps its full width, and names line up whether or not a scene has a label.
 - Colour is never the only sign: pointing at the mark shows the label's name, VoiceOver reads it, and the list can be filtered by it.
 - Names and colours are the author's, chosen the same way as for board kinds.
-- **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. No progress bar and no celebration.
+- **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. The whole line is the button, so it stays under the pointer when the words change. No progress bar and no celebration.
+
+## The writing history
+
+How much was written each day and where in the book. Off to the side, for the author only.
+
+- **It is behind "Today" in the word count,** and "Writing history" in the View menu opens it directly. Both share one small panel: it is looked at for a moment and goes when the author writes on. A window of its own would have to be put away, and with two books open nobody would know whose it is. The price is that it can't stay open beside the page.
+- **A list of days, newest first, by month.** Each day has two columns of numbers, written and deleted. A click opens the day to its chapters, and a click on a chapter goes there. What was deleted since is one line, "No longer in the book".
+- **Nothing is judged.** The two numbers stand side by side in the same colour. There is no minus and no sum, so a day of revising is a day like any other. Days without writing are not there. No streaks, averages, charts, praise or missed targets.
+- **The panel keeps its size while it is open,** as wide as the longest date in the author's language.
+- An empty list says why in one sentence. In a book from a Word file it says that those words came from elsewhere.
 
 ## The library
 
@@ -66,7 +102,7 @@ Decided by the author from drawings: a list, read from top to bottom.
 - **A missing file keeps its row,** with "Find it…". It never disappears by itself.
 - Taking a book off the list never touches its file.
 
-## Opening a Word file
+## Opening a Word or Pages document
 
 Decided by the author: it depends on the day. Someone in the mood to write wants to dive in, someone moving over from another app wants to look it over first. So the app asks.
 
@@ -75,7 +111,8 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 - **Start writing** opens the book at once. A bar above the page says what was found and what didn't come across, with a button that opens the same view for looking it over. So a quick choice is never a wrong one.
 - **"Don't ask again" can be undone** in the app's settings.
 - If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
-- The Word file is never changed. The list of what didn't come across can be read and copied.
+- **A Pages document opens in the same way.** Pages has to be on the Mac: it makes a Word copy out of sight, and the author allows that once. Pages never comes to the front by itself, and one that was open stays as it was.
+- The Word or Pages document is never changed. The list of what didn't come across can be read and copied.
 - **At first only the marks in the file count:** headings, chapter names, new pages, signs such as `***`, rare blank lines. Nothing has read the story yet. Once the memory has, it can offer places that might begin a new scene, such as a jump in time or a change of place. It offers them only in the view for looking over, with the reason, and never splits anything itself.
 
 **Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.
@@ -97,6 +134,19 @@ Decided by the author from drawings: one page with the changes marked in it, and
 - What is there now is saved as a version first, and bringing something back is one undo.
 - Looking changes nothing. Leaving returns the author to the line they were on.
 - In a narrow window the list becomes a menu above the page.
+
+## Find and replace
+
+- **In the chapter,** a slim bar above the page. **In the whole project,** a list in the sidebar's place, so the page stays in view beside it. Done leads back to the chapters.
+- **The list** goes chapter by chapter in reading order. Each row is a sentence with the words heavy and underlined. A title, footnote or caption says that it is one.
+- **On the page** every place has a thin frame and the current one a strong frame. A selection has no frame, words of an older version have a line, and spelling has dots, so nobody has to tell colours apart. A footnote's number stands for its text, and a picture for its caption.
+- **Replacing is off until it is asked for,** in the same place. Every row then shows the sentence as it will be, with a mark to leave it out, and the button says how many.
+- **An empty field decides nothing.** The sentences stay as they are and the button is off. “Remove the words”, under the field, takes them out instead: then the rows cross them out and the buttons say “Remove”. Typing new words ends that.
+- **A capital stays a capital,** unless Match case is on. The bar says in one line what each spelling becomes.
+- **Two options and no more:** Match case and Whole words, behind the magnifier and in Edit, Find.
+- Return in the list's field goes to the next place and never replaces.
+- **Undo while typing in a field is about the field.** Right after replacing it takes the replacement back, wherever the cursor is. The menu says which: “Undo typing”, “Undo replace 13”.
+- "Looking…" comes only after half a second.
 
 ## Board cards
 
@@ -135,3 +185,7 @@ Decided by the author. One Board entry in the sidebar, with a switch at the top.
 ## App icon
 
 Chosen by the author. The master is `Design/icon.svg`: a page, three notes hanging over its edges, and red thread that dips only slightly between them. Every other version is made from it. Keep the positions of the notes and the tension of the thread.
+
+## Open points
+
+- **Should Find look in the notes too?** It doesn't, because there was no place where a note could be shown. Now there is, in "In my head". Still to decide: whether what was found there is listed apart from the book, and whether replacing may touch notes at all.

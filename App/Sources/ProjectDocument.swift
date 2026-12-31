@@ -15,6 +15,9 @@ final class ProjectDocument: NSDocument {
     /// What `read` found, until the window or a reload takes it. Read on the main thread, because AppKit makes a
     /// document wherever it reads it. Even a long book takes less time than two frames.
     private nonisolated let arrived = Mutex<OpenedProject?>(nil)
+    /// The same for a project that is open already. Its journal is in use, so only the file is read.
+    private nonisolated let fresh = Mutex<ProjectPackage?>(nil)
+    private nonisolated let isOpen = Atomic(false)
     /// A copy on its way to the file. AppKit writes them one after the other, in the order they were handed over.
     private nonisolated struct Leaving {
         let number: Int
@@ -26,8 +29,10 @@ final class ProjectDocument: NSDocument {
     /// What came of each, until its save ends. The error is the one `FileKeeper` threw.
     private nonisolated let written = Mutex<[Int: Result<ProjectPackage, any Error>]>([:])
     private var saves = 0
+    private var isSavingCopy = false
     /// Telling the library, which has to be done before the app quits.
     private var noting: Task<Void, Never>?
+    private var notedURL: URL?
 
     private var window: ProjectWindowController? { windowControllers.first as? ProjectWindowController }
 
@@ -45,7 +50,7 @@ final class ProjectDocument: NSDocument {
         to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType
     ) -> Bool { true }
 
-    /// A book made from a Word file has its title before it has a file.
+    /// A book made from a file has its title before it has a file.
     override var displayName: String! {
         get {
             guard fileURL == nil, let title = session?.project.title.string, !title.isEmpty else { return super.displayName }
@@ -58,8 +63,13 @@ final class ProjectDocument: NSDocument {
 
     override nonisolated func read(from url: URL, ofType typeName: String) throws {
         do {
-            let opened = try OpenedProject.open(url, folders: Product.folders)
-            arrived.withLock { $0 = opened }
+            if isOpen.load(ordering: .relaxed) {
+                let package = try ProjectPackage.open(url)
+                fresh.withLock { $0 = package }
+            } else {
+                let opened = try OpenedProject.open(url, folders: Product.folders)
+                arrived.withLock { $0 = opened }
+            }
         } catch {
             throw MessageError(opening: error, name: url.deletingPathExtension().lastPathComponent)
         }
@@ -69,8 +79,12 @@ final class ProjectDocument: NSDocument {
         self.note = note
         let session = ProjectSession(opened)
         self.session = session
+        isOpen.store(true, ordering: .relaxed)
         session.observe(self) { [weak self] _ in self?.refreshEdited() }
-        session.onTrouble { [weak self] in self?.window?.refreshMessages() }
+        session.onTrouble { [weak self] in
+            self?.refreshEdited()
+            self?.window?.refreshMessages()
+        }
         session.saveFile = { [weak self] copy in
             guard let self else { throw PackageError.fileIsGone }
             try await save(exactly: copy)
@@ -82,23 +96,38 @@ final class ProjectDocument: NSDocument {
         if session == nil, let opened = arrived.withLock({ opened in defer { opened = nil }; return opened }) {
             adopt(opened)
             noteOpenFile(opened: .now)
-            if case .keptApart(let id) = opened.recovery, let copy = try? OpenedProject.openUnnamed(id, folders: Product.folders) {
-                // After this window, so the writing that needs a decision is in front.
-                let name = displayName ?? ""
-                DispatchQueue.main.async { AppDelegate.shared?.show(copy, note: .keptApart(name)) }
-            }
+            AppDelegate.shared?.showApart(opened.setApart, from: displayName ?? "")
         }
         guard let session else { return }
         addWindowController(ProjectWindowController(session, note: note))
     }
 
-    /// The file was changed by something else, and nothing here was waiting to be saved.
+    /// The file was changed by something else. If nothing here waits to be saved, this is simply how the project is now.
+    /// Otherwise the author has just chosen the file, and what is here is kept in it as a version first.
     override func revert(toContentsOf url: URL, ofType typeName: String) throws {
+        guard let session else { return try super.revert(toContentsOf: url, ofType: typeName) }
+        if session.hasUnsavedChanges { return try goBack(to: url, session) }
         try super.revert(toContentsOf: url, ofType: typeName)
-        guard let session, let opened = arrived.withLock({ opened in defer { opened = nil }; return opened }) else { return }
+        // Nothing can be typed between the question above and this.
+        guard let package = fresh.withLock({ fresh in defer { fresh = nil }; return fresh }) else { return }
+        session.reload(package)
+        noteOpenFile()
+        refreshEdited()
+        window?.refreshMessages()
+    }
+
+    private func goBack(to url: URL, _ session: ProjectSession) throws {
+        let name = url.deletingPathExtension().lastPathComponent, package: ProjectPackage
+        do { package = try ProjectPackage.open(url) } catch { throw MessageError(opening: error, name: name) }
+        // AppKit compares this before it saves. It is the file as it was just read.
+        fileModificationDate = try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
         Task {
-            await session.reload(opened)
-            noteOpenFile()
+            do throws(VersionFailure) {
+                try await session.goBack(to: package, keeping: "Before going back to the file")
+                window?.saveEnded(nil)
+            } catch {
+                if let window = windowForSheet { error.words(.bringingBack(nil), app: Product.name).show(on: window) }
+            }
             refreshEdited()
         }
     }
@@ -112,6 +141,7 @@ final class ProjectDocument: NSDocument {
                 guard let session, !session.isUnnamed, self.fileURL == fileURL else { return }
                 session.fileMoved(to: fileURL)
                 noteOpenFile()
+                window?.refreshMessages()
             }
         }
     }
@@ -119,18 +149,19 @@ final class ProjectDocument: NSDocument {
     /// - Parameter opened: set when the author chose to work on this file just now.
     private func noteOpenFile(opened: Date? = nil) {
         guard let session, let fileURL, let app = AppDelegate.shared else { return }
-        let earlier = noting, project = session.project.id
+        let earlier = noting, project = session.project.id, notedURL = notedURL
+        self.notedURL = fileURL
         noting = Task {
             await earlier?.value
             await app.library.note(fileURL, project: project, opened: opened)
         }
-        if !app.isQuitting { app.openFiles.note(fileURL, project: "\(project)") }
+        if !app.isQuitting { app.openFiles.note(fileURL, project: "\(project)", earlier: notedURL) }
     }
 
     /// The title says whether there is something to save, and AppKit decides from it when to save and what to ask.
-    private func refreshEdited() {
+    func refreshEdited() {
         guard let session, AppDelegate.shared?.isQuitting != true else { return }
-        let isEdited = session.isUnnamed ? !session.isBlank : session.hasUnsavedChanges
+        let isEdited = session.isUnnamed ? !session.isBlank : session.needsSaving
         if isEdited {
             // Told each time, because every change has to be saved, not only the first.
             updateChangeCount(.changeDone)
@@ -139,7 +170,30 @@ final class ProjectDocument: NSDocument {
         }
     }
 
+    // While AppKit looks for something to ask before quitting. See `ProjectApplication`.
+    override var isDocumentEdited: Bool { !ProjectApplication.isLookingForQuestions && super.isDocumentEdited }
+    override var hasUnautosavedChanges: Bool { !ProjectApplication.isLookingForQuestions && super.hasUnautosavedChanges }
+
     // MARK: Saving
+
+    /// For when the file can't take what is here. A copy goes beside it, under a name that says so.
+    func saveCopy() {
+        isSavingCopy = true
+        if session?.isEditable == false {
+            // The damaged file stays as it is, and the copy opens in a window of its own.
+            runModalSavePanel(for: .saveToOperation, delegate: nil, didSave: nil, contextInfo: nil)
+        } else {
+            saveAs(nil)
+        }
+    }
+
+    override func prepareSavePanel(_ savePanel: NSSavePanel) -> Bool {
+        if isSavingCopy, let name = fileURL?.deletingPathExtension().lastPathComponent {
+            savePanel.nameFieldStringValue = "\(name) copy"
+        }
+        isSavingCopy = false
+        return super.prepareSavePanel(savePanel)
+    }
 
     override func save(
         to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType,
@@ -180,13 +234,17 @@ final class ProjectDocument: NSDocument {
         guard let session else { return then(CocoaError(.fileWriteUnknown), nil) }
         saves += 1
         let number = saves
-        leaving.withLock { $0.append(Leaving(number: number, copy: copy, keeper: session.file)) }
+        leaving.withLock { $0.append(Leaving(number: number, copy: copy, keeper: operation == .saveToOperation ? session.fileForCopy() : session.file)) }
         super.save(to: url, ofType: typeName, for: operation) { [self] error in
             // Still there if AppKit gave up before writing.
             leaving.withLock { $0.removeAll { $0.number == number } }
             let result = written.withLock { $0.removeValue(forKey: number) }
             var original: (any Error)?
             switch result {
+            case .success? where error == nil && operation == .saveToOperation:
+                NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+                    if let error { NSApp.presentError(error) }
+                }
             case .success(let saved)? where error == nil:
                 self.session?.saved(saved, isNamed: true)
                 noteOpenFile(opened: operation == .saveAsOperation ? .now : nil)
@@ -231,6 +289,8 @@ final class ProjectDocument: NSDocument {
             do {
                 try await session.saveUnnamed()
                 updateChangeCount(.changeAutosaved)
+                // Written on meanwhile, so there is something to save again.
+                if session.hasUnsavedChanges { updateChangeCount(.changeDone) }
                 window?.saveEnded(nil)
                 completionHandler(nil)
             } catch {
@@ -243,36 +303,80 @@ final class ProjectDocument: NSDocument {
 
     // MARK: Closing
 
-    /// - Returns: false if some writing is only in memory and would be lost.
-    func finishForQuitting() async -> Bool {
-        guard let session else { return true }
+    /// How this project is saved before the app quits. Its journal is enough if that fails.
+    var book: Departure.Book? {
+        guard let session else { return nil }
         window?.rememberPlace()
-        await session.flush()
-        do {
-            if session.isUnnamed {
-                if !session.isBlank { try await session.saveUnnamed() }
-            } else if session.hasUnsavedChanges, let fileURL, let fileType {
-                try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
-                    save(to: fileURL, ofType: fileType, for: .autosaveInPlaceOperation) { error in
-                        if let error { done.resume(throwing: error) } else { done.resume() }
-                    }
+        return Departure.Book(session) { [self] in
+            if session.isUnnamed { return try await session.saveUnnamed() }
+            guard let fileURL, let fileType else { throw PackageError.fileIsGone }
+            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+                save(to: fileURL, ofType: fileType, for: .autosaveInPlaceOperation) { error in
+                    if let error { done.resume(throwing: error) } else { done.resume() }
                 }
             }
-        } catch {
-            // The journal has everything, and brings it back at the next launch.
-            if !session.trouble.isEmpty { return false }
         }
-        await noting?.value
-        await session.close(discarding: session.isUnnamed && session.isBlank)
-        return true
+    }
+
+    func finishNoting() async { await noting?.value }
+
+    /// Whoever asked whether the window may close, until they have the answer.
+    private struct Asking {
+        let delegate: NSObject
+        let answer: Selector
+        let context: UnsafeMutableRawPointer?
+        /// The author was asked whether to keep a project without a name.
+        let isQuestion: Bool
+    }
+
+    private var asking: [Asking] = []
+    /// They said no.
+    private var isUnwanted = false
+
+    /// AppKit asks the author, saves, and says what came of it. Only then is it known whether closing would lose
+    /// anything, and only then is "Delete" really what they chose.
+    override func canClose(withDelegate delegate: Any, shouldClose: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        refreshEdited()
+        guard let delegate = delegate as? NSObject, let shouldClose, let session else {
+            return super.canClose(withDelegate: delegate, shouldClose: shouldClose, contextInfo: contextInfo)
+        }
+        asking.append(Asking(
+            delegate: delegate, answer: shouldClose, context: contextInfo, isQuestion: session.isUnnamed && isDocumentEdited
+        ))
+        super.canClose(withDelegate: self, shouldClose: #selector(document(_:shouldClose:contextInfo:)), contextInfo: nil)
+    }
+
+    @objc private func document(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        guard !asking.isEmpty else { return }
+        let asked = asking.removeFirst()
+        guard shouldClose, let session else { return answer(asked, shouldClose) }
+        // With a name by now, they chose to save it.
+        let isUnwanted = asked.isQuestion && session.isUnnamed
+        Task {
+            let mayClose = await Departure.mayClose(session, isUnwanted: isUnwanted)
+            self.isUnwanted = isUnwanted
+            answer(asked, mayClose)
+            self.isUnwanted = false
+            if !mayClose { window?.refreshMessages() }
+        }
+    }
+
+    private func answer(_ asked: Asking, _ shouldClose: Bool) {
+        typealias Answer = @convention(c) (NSObject, Selector, NSDocument, Bool, UnsafeMutableRawPointer?) -> Void
+        let answer = unsafeBitCast(asked.delegate.method(for: asked.answer), to: Answer.self)
+        answer(asked.delegate, asked.answer, self, shouldClose, asked.context)
     }
 
     override func close() {
         super.close()
-        guard let session, AppDelegate.shared?.isQuitting != true else { return }
-        AppDelegate.shared?.openFiles.forget("\(session.project.id)")
+        guard let session, let app = AppDelegate.shared, !app.isQuitting else { return }
+        app.openFiles.forget("\(session.project.id)", at: notedURL)
         self.session = nil
-        // Without a name, closing means the author was asked and chose not to keep it, or never wrote in it.
-        Task { await session.close(discarding: session.isUnnamed) }
+        // Only what the author said they don't want goes to the Trash. Everything else is there again next time.
+        let isUnwanted = isUnwanted
+        app.isClosing(Task {
+            // Its file is gone, so what was not saved is a project without a name now.
+            if await session.close(discarding: isUnwanted) != nil { await app.library.refresh() }
+        })
     }
 }

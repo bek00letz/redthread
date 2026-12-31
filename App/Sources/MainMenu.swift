@@ -30,11 +30,21 @@ enum MainMenu {
         return holder
     }
 
+    static func sidebar() -> NSMenuItem { item("Show sidebar", #selector(ProjectSplitController.showOrHideSidebar(_:)), "s", [.command, .control]) }
+    static func inspector() -> NSMenuItem { item("Show inspector", #selector(NSSplitViewController.toggleInspector(_:)), "i", [.command, .option]) }
+    /// Also what the bar's button says.
+    static let lastPlaces = "Where was I?"
+
     /// - Parameter rows: the choices of what the sidebar lists.
     static func view(rows: [NSMenuItem]) -> [NSMenuItem] {
         [
-            item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+            sidebar(),
+            inspector(),
+            item("Open second page", #selector(ProjectSplitController.toggleSecondPage(_:)), "p", [.command, .control]),
+            item("Go to other page", #selector(ProjectSplitController.goToOtherPage(_:)), "p", [.command, .option]),
             item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
+            item("Writing history", #selector(ProjectSplitController.showWritingHistory(_:))),
+            item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),
         ] + [.separator()] + rows + [
             .separator(),
             item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
@@ -87,9 +97,7 @@ enum MainMenu {
         ])
 
         let checker = #selector(NSText.checkSpelling(_:))
-        let edit = menu("Edit", [
-            item("Undo", #selector(ProjectSplitController.undo(_:)), "z"),
-            item("Redo", #selector(ProjectSplitController.redo(_:)), "z", [.command, .shift]),
+        let edit = menu("Edit", UndoDesk.shared.menuItems() + [
             .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
@@ -98,6 +106,7 @@ enum MainMenu {
             item("Delete", #selector(NSText.delete(_:))),
             item("Select all", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
+            menu("Find", FindController.menuItems()),
             menu("Spelling and grammar", [
                 item("Show spelling and grammar", #selector(NSText.showGuessPanel(_:)), ":"),
                 item("Check document now", checker, ";"),

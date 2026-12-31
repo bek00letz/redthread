@@ -269,7 +269,9 @@ public struct ProjectHistory: Sendable {
         }
     }
 
-    public struct Step: Sendable {
+    public struct Step: Identifiable, Sendable {
+        /// Stays the same when the step is undone and redone, so it can be told whether it is still the latest.
+        public let id: UUID
         public let name: String
         /// Where the author was before the change.
         public let before: Place?
@@ -293,7 +295,7 @@ public struct ProjectHistory: Sendable {
 
     /// Call with the project as it was before a change. A change to many places is one step.
     public mutating func record(_ name: String, before project: Project, at place: Place? = nil, after: Place? = nil) {
-        past.append(Step(name: name, before: place, after: after, project: project))
+        past.append(Step(id: UUID(), name: name, before: place, after: after, project: project))
         if past.count > limit { past.removeFirst(past.count - limit) }
         future.removeAll()
     }
@@ -308,6 +310,19 @@ public struct ProjectHistory: Sendable {
     /// Drops the latest step, when what was added to it has undone it.
     public mutating func forgetLatest() {
         if !past.isEmpty { past.removeLast() }
+    }
+
+    /// Something of the project that could not be read before is there now, such as a chapter that had not arrived.
+    /// It was part of the book all along, so every earlier and later state gets it too. Otherwise an undo would take
+    /// it out again, and the next save would delete it.
+    public mutating func takeIn(_ change: (inout Project) -> Void) {
+        func changed(_ step: Step) -> Step {
+            var project = step.project
+            change(&project)
+            return step.holding(project)
+        }
+        past = past.map(changed)
+        future = future.map(changed)
     }
 
     /// Counts the latest step as writing. Call it after `record`, and again after every `extendLatest`:
@@ -352,6 +367,6 @@ public struct ProjectHistory: Sendable {
 
 extension ProjectHistory.Step {
     fileprivate func holding(_ project: Project) -> ProjectHistory.Step {
-        ProjectHistory.Step(name: name, before: before, after: after, written: written, project: project)
+        ProjectHistory.Step(id: id, name: name, before: before, after: after, written: written, project: project)
     }
 }

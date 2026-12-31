@@ -1,4 +1,5 @@
 import Foundation
+import ProjectFile
 import ProjectModel
 
 /// Where the app keeps its own working files on this Mac. None of it is ever inside a project.
@@ -7,9 +8,32 @@ public struct WorkFolders: Sendable, Hashable {
     /// The ending of a project's file name. It comes from the app's configuration.
     public let fileExtension: String
 
-    public init(root: URL, fileExtension: String) {
+    /// Where a project goes that the author throws away.
+    public let trash: Trash
+
+    public enum Trash: Hashable, Sendable {
+        /// The one in the Dock, where the author can take it out again.
+        case system
+        case folder(URL)
+    }
+
+    /// - Parameter trash: the app says `system`. Without it nothing leaves the working folder.
+    public init(root: URL, fileExtension: String, trash: Trash? = nil) {
         self.root = root
         self.fileExtension = fileExtension
+        self.trash = trash ?? .folder(root.appending(path: "Thrown away", directoryHint: .isDirectory))
+    }
+
+    /// Journals that are damaged, whole, until the author has no more use for them.
+    var setAside: URL { root.appending(path: "Set aside", directoryHint: .isDirectory) }
+
+    @Sendable func throwAway(_ url: URL) throws {
+        switch trash {
+        case .system: try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        case .folder(let folder):
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: url, to: folder.appending(path: "\(UUID().uuidString) \(url.lastPathComponent)"))
+        }
     }
 
     /// Writing that was not saved before a crash.
@@ -47,8 +71,58 @@ public struct WorkFolders: Sendable, Hashable {
 
     func place(_ id: ProjectID) -> URL { places.appending(path: "\(id).json") }
 
-    /// Clears away what an earlier launch left empty.
-    public func tidy() { JournalClaims.tidy(self) }
+    /// Removes everything this Mac keeps about a project without a name, once its text is in the Trash, in a file of
+    /// its own, or there never was any.
+    func forgetUnnamed(_ id: ProjectID) {
+        for leftover in [draftFolder(id), place(id), arrival(id), reading(id)] { try? FileManager.default.removeItem(at: leftover) }
+    }
+
+    /// Clears away what an earlier launch left empty, or was stopped from clearing away.
+    public func tidy() {
+        JournalClaims.tidy(self)
+        for id in unnamedProjects() {
+            let addresses = (named(id).map { [$0.file] } ?? []) + JournalClaims.addresses(of: id, in: self)
+            for file in addresses { forgetNamedDraft(id, nowAt: file) }
+        }
+    }
+
+    // MARK: A draft that was given a name
+
+    /// Says in the folder of a draft that it has a file of its own by now. It comes before the draft goes, so if the app
+    /// is stopped in between it is known that the draft is only left over.
+    /// - Parameter state: which state of the draft that is. If the author writes on in it, it is a project again.
+    func noteNamed(_ id: ProjectID, at url: URL, state: String?) {
+        guard FileManager.default.fileExists(atPath: draftFolder(id).path) else { return }
+        try? Data("\(state ?? "")\n\(url.standardizedFileURL.path)".utf8).write(to: namedFile(id), options: .atomic)
+    }
+
+    private func namedFile(_ id: ProjectID) -> URL { draftFolder(id).appending(path: "named") }
+
+    private func named(_ id: ProjectID) -> (state: String, file: URL)? {
+        guard let note = try? String(contentsOf: namedFile(id), encoding: .utf8), let end = note.firstIndex(of: "\n") else { return nil }
+        return (String(note[..<end]), URL(filePath: String(note[note.index(after: end)...]), directoryHint: .isDirectory))
+    }
+
+    /// Removes the draft of a project that has a file by now. Without a note that says so, only one that has nothing the
+    /// file doesn't have.
+    func forgetNamedDraft(_ id: ProjectID, nowAt file: URL) {
+        guard FileManager.default.fileExists(atPath: draftFolder(id).path), !JournalClaims.isUnnamedInUse(id, in: self),
+              let there = try? ProjectPackage.open(file), there.project.id == id, there.access == .editable
+        else { return }
+        let draft = try? ProjectPackage.open(draftFile(id)), note = named(id)
+        // One that can't be read is not one that isn't there.
+        if draft == nil, FileManager.default.fileExists(atPath: draftFile(id).path) { return }
+        if note?.file.path != file.standardizedFileURL.path || note?.state != draft?.savedState ?? "" {
+            guard JournalClaims.unnamed(id, in: self).isEmpty, let draft, draft.project == there.project,
+                  Set(draft.versions().versions.map(\.id)).isSubset(of: there.versions().versions.map(\.id))
+            else { return }
+        }
+        try? FileManager.default.removeItem(at: draftFolder(id))
+    }
+
+    /// Projects whose file is gone while this Mac still holds writing that never reached it, with the name the file had.
+    /// `OpenedProject.openMissing` brings them back.
+    public func strandedProjects() -> [(id: ProjectID, name: String)] { JournalClaims.stranded(in: self) }
 
     /// Every project that was never given a name and place, oldest first.
     public func unnamedProjects() -> [ProjectID] {

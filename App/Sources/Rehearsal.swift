@@ -4,6 +4,8 @@ import InventedText
 import ProjectFile
 import ProjectModel
 import ProjectSession
+import WordFiles
+import WordOpening
 import os
 
 /// Lets tests start the app with invented text and in a chosen look, away from the real projects.
@@ -17,28 +19,62 @@ enum Rehearsal {
     /// Something a check can read when it fails. It never holds any of the text.
     static func note(_ line: String) { Logger(subsystem: "Rehearsal", category: "window").notice("\(line, privacy: .public)") }
 
+    /// How many seconds a side of the window takes to come, so that it can be looked at on its way.
+    static var slowness: Double? { value("RehearsalSlowly").flatMap(Double.init) }
+
     /// "1080x760"
     static var windowSize: NSSize? {
         guard let parts = value("RehearsalSize")?.split(separator: "x").compactMap({ Double($0) }), parts.count == 2 else { return nil }
         return NSSize(width: parts[0], height: parts[1])
     }
 
+    /// What stands in for Pages, so that no rehearsal starts the real one. Only App/Checks/pages-trial.sh asks for that.
+    static var pages: (any PagesApp)? {
+        let way = value("RehearsalPages")
+        return folderName == nil || way == "real" ? nil : PretendPages(way: way)
+    }
+
+    /// Hands over any document as if it were a Word file already, which is what the checks put in it.
+    private nonisolated struct PretendPages: PagesApp {
+        /// "missing", "refused", "silent", or nothing for one that does what it is asked.
+        let way: String?
+
+        func find() async -> URL? { way == "missing" ? nil : URL(filePath: "/") }
+        func start(_ app: URL) async throws -> Bool { false }
+        func needsPermission() async throws -> Bool { if way == "refused" { throw PagesFailure.notAllowed } else { false } }
+        func askPermission() async throws {}
+        func open(_ file: URL) async throws { if way == "silent" { try await Task.sleep(for: .seconds(600)) } }
+        func words(of file: URL) async -> OriginalWords { OriginalWords(boxes: ["A lamp in every window."]) }
+        func export(_ file: URL, to target: URL) async throws { try Data(contentsOf: file).write(to: target) }
+        func close(_ file: URL) async {}
+        func quitIfUnused() async {}
+        @MainActor func show() { Rehearsal.note("Pages would come to the front") }
+    }
+
     static func prepare() {
+        // Before anything clears them away.
+        if value("RehearsalTask") == "report" { say("copies \((try? FileManager.default.contentsOfDirectory(atPath: WordOpener.copies.path).count) ?? 0)") }
         if value("RehearsalStart") == "fresh", folderName != nil {
             try? FileManager.default.removeItem(at: Product.folders.root)
+            // What was chosen in an earlier rehearsal as well, such as a hidden sidebar. This is a first launch.
+            if let name = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: name) }
         }
+        // What the Mac's other apps look for is none of a rehearsal's business, and the other way round.
+        FindController.board = NSPasteboard(name: .init("Rehearsal"))
+        FindController.board.clearContents()
         let appearance: NSAppearance.Name? = switch value("RehearsalLook") {
         case "light": .aqua
         case "dark": .darkAqua
         default: nil
         }
-        // Control, Option, Command and a digit make the window that many hundred points wide.
+        // Control, Option, Command and a digit make the window that many hundred points wide. 0 stands for 1300, which holds
+        // the sidebar and two pages.
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.isSuperset(of: [.control, .option, .command]),
                   let digit = event.charactersIgnoringModifiers.flatMap({ Double($0) }), let window = event.window
             else { return event }
             var frame = window.frame
-            frame.size.width = max(window.minSize.width, digit * 100)
+            frame.size.width = max(window.minSize.width, digit == 0 ? 1300 : digit * 100)
             window.setFrame(frame, display: true)
             return nil
         }
@@ -83,6 +119,9 @@ enum Rehearsal {
         case "notes and pictures":
             let illustrated = try InventedText.notesAndPictures()
             (project, pictures) = (illustrated.project, illustrated.pictures)
+        case "tides":
+            let illustrated = try InventedText.tides()
+            (project, pictures) = (illustrated.project, illustrated.pictures)
         case "labels": project = try InventedText.labelled()
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()
@@ -92,9 +131,32 @@ enum Rehearsal {
                 try project.updateSection(id) { $0.title = InventedText.longTitle }
             }
         }
-        var package = sample == "versions" ? try InventedText.novelWithVersions() : ProjectPackage(project: project)
+        var package = switch sample {
+        case "versions": try InventedText.novelWithVersions()
+        case "history", "long history": try InventedText.novelWithHistory()
+        default: ProjectPackage(project: project)
+        }
+        if sample == "long history" { package.writing = InventedText.longHistory(in: package.project) }
         for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
         let url = try file(package, named: value("RehearsalName") ?? "The Salt Ferry", in: Product.folders.root)
+        if sample == "away" { return leave(url) }
+        show(url)
+    }
+
+    /// Somebody wrote in it with this app, on this Mac, and has not been back since.
+    private static func leave(_ url: URL) {
+        Task {
+            do {
+                let session = ProjectSession(try OpenedProject.open(url, folders: Product.folders))
+                try InventedText.workAndLeave(session)
+                session.saved(try session.file.write(await session.snapshot(), to: url, isNewPlace: false), isNamed: true)
+                await session.close()
+            } catch { fatalError("The sample can't be made: \(error)") }
+            show(url)
+        }
+    }
+
+    private static func show(_ url: URL) {
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
             if let error { fatalError("\(error)") }
         }
@@ -158,6 +220,9 @@ enum Rehearsal {
             say("named \(document.fileURL != nil)")
             say("text " + project.outline.all.compactMap { project.sections[$0]?.plainText }
                 .joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            if let arrival = Arrival.of(project.id, in: Product.folders) {
+                say("report " + arrival.report.plainText.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            }
         }
         say("done")
         exit(0)

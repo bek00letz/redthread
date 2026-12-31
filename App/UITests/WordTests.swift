@@ -41,6 +41,23 @@ final class WordTests: AppTestCase {
         wait("One undo brings the scenes back, and the words stay") { self.words.contains("Once, ") }
     }
 
+    /// Leaving the look at the chapters puts the author back where they wrote. See also `KeyboardTests`.
+    func testWritingGoesOnAfterLookingOver() {
+        open("word keyboard", "start-writing")
+        app.buttons["Start writing"].firstMatch.click()
+        wait("The text is there") { self.words.contains("Orla carried the lamp") }
+        window.textViews.firstMatch.click()
+        app.typeKey(.upArrow, modifierFlags: .command)
+        app.typeText("Once ")
+        for (letter, leave) in [("a", { self.app.typeKey(.escape, modifierFlags: []) }), ("b", { self.window.toolbars.buttons["Cancel"].firstMatch.click() })] {
+            choose("File", "Look over chapters and scenes")
+            assertComes(rows, "The chapters and scenes")
+            leave()
+            app.typeText(letter)
+            wait("The letter is there") { self.words.contains("Once \(letter == "a" ? "a" : "ab")") }
+        }
+    }
+
     func testLookingItOverFirstWithTheKeyboard() {
         open("word look")
         assertComes(app.buttons["Look it over first"].firstMatch, "The question")
@@ -76,6 +93,47 @@ final class WordTests: AppTestCase {
         app.typeKey(",", modifierFlags: .command)
         assertComes(app.radioButtons["Look it over first"].firstMatch, "The settings")
         keep("settings")
+    }
+
+    /// `Rehearsal` stands in for Pages in all of these. The real one is never started here.
+    func testAPagesDocumentOpensLikeAWordFile() {
+        open("pages start", "ask", ["RehearsalName": "The Late Boat.pages"])
+        let start = app.buttons["Start writing"].firstMatch
+        assertComes(start, "The question")
+        keepScreen("pages-question")
+        start.click()
+        assertComes(text("3 things didn’t come across"), "The bar above the page")
+        wait("The text is there") { self.words.contains("Orla carried the lamp") }
+        window.buttons["Look it over"].firstMatch.click()
+        assertComes(rows, "The chapters and scenes")
+        window.radioButtons["What didn’t come across"].firstMatch.click()
+        let list = window.textViews["LookOverReport"].firstMatch
+        wait("What Pages left out is there") { (list.value as? String)?.contains("A lamp in every window.") == true }
+        assertComes(text("The Pages document itself is unchanged"), "The note below the list")
+        keep("pages-left-out")
+    }
+
+    func testPagesThatMayNotBeAskedSaysWhereToAllowIt() {
+        open("pages refused", "ask", ["RehearsalName": "The Late Boat.pages", "RehearsalPages": "refused"])
+        assertComes(app.buttons["Open System Settings"].firstMatch, "The way to the settings")
+        XCTAssertTrue(app.staticTexts["“The Late Boat” can’t be opened"].exists)
+        keepScreen("pages-refused")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    func testAMacWithoutPagesSaysWhatToDo() {
+        open("pages missing", "ask", ["RehearsalName": "The Late Boat.pages", "RehearsalPages": "missing"])
+        assertComes(app.staticTexts["“The Late Boat” can’t be opened"].firstMatch, "The explanation")
+        XCTAssertFalse(app.buttons["Open System Settings"].exists)
+        keepScreen("pages-missing")
+    }
+
+    func testPagesThatDoesNotAnswerCanBeShownOrLeft() {
+        open("pages silent", "ask", ["RehearsalName": "The Late Boat.pages", "RehearsalPages": "silent"])
+        XCTAssertTrue(app.buttons["Show Pages"].firstMatch.waitForExistence(timeout: 40), "It offers to look at Pages")
+        keepScreen("pages-silent")
+        app.typeKey(.escape, modifierFlags: [])
+        wait("The window goes, and the app is usable") { !self.app.buttons["Show Pages"].exists }
     }
 
     func testPictures() { for look in ["light", "dark"] { pictures(look, "word-\(look)") } }

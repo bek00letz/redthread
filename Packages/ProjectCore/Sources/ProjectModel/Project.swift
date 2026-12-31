@@ -98,6 +98,24 @@ public struct Project: Hashable, Sendable, Identifiable {
         return problems
     }
 
+    /// Whether nobody has put anything into it: it is a new project with at most one empty section, whatever its form
+    /// and language. A note, a title, a label or a target is something, also without a word of text.
+    public var isUntouched: Bool {
+        guard sections.count <= 1, Set(outline.all) == Set(sections.keys), outline.extras == JSONObject(),
+              sections.values.allSatisfy({ $0.length <= 1 })
+        else { return false }
+        var new = Project(id: id, language: language, form: form)
+        new.outline = outline
+        for (key, section) in sections {
+            let header = SectionHeader(id: key, role: section.header.role)
+            new.sections[key] = ProjectSection(
+                header: header, opening: section.opening.map { TextBlock(id: $0.id) },
+                scenes: section.scenes.map { ProjectScene(id: $0.id, blocks: $0.blocks.map { TextBlock(id: $0.id) }) }
+            )
+        }
+        return self == new
+    }
+
     /// A separate project with the same content, such as "Save a copy as a new project".
     /// Identities inside stay as they are; only the project's own differs, so consent and caches start fresh.
     public func duplicated(ids: inout IdentityMaker) -> Project {

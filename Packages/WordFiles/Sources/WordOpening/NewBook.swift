@@ -4,7 +4,7 @@ import ProjectModel
 import ProjectSession
 import WordFiles
 
-/// A Word file that was read, before the author decided anything. Reading takes a moment, so all of this can be made
+/// A file that was read, before the author decided anything. Reading takes a moment, so all of this can be made
 /// away from the main thread. The file is only ever read.
 public struct ReadFile: Sendable {
     /// "Do blank lines separate scenes?", with a place from the text to decide by.
@@ -20,6 +20,7 @@ public struct ReadFile: Sendable {
     public let name: String
     /// Only where the file doesn't make it certain.
     public let question: Question?
+    public let source: BookSource
     private let manuscript: WordManuscript
     private let structure: WordStructure
 
@@ -27,8 +28,26 @@ public struct ReadFile: Sendable {
         self.init(try WordManuscript.read(from: file), name: file.deletingPathExtension().lastPathComponent)
     }
 
-    public init(_ manuscript: WordManuscript, name: String) {
+    /// What Pages made of a document, compared with what it says is in it.
+    /// - Parameter name: that of the Pages document.
+    public init(_ copy: PagesDesk.Copy, name: String) throws {
+        do {
+            var manuscript = try WordManuscript.read(copy.word)
+            try manuscript.check(against: copy.original)
+            self.init(manuscript, name: name, source: .pages)
+        } catch WordFileError.passwordProtected {
+            // Pages puts the password of a document on its copies too.
+            throw PagesFailure.locked
+        } catch WordFileError.tooLarge {
+            throw PagesFailure.tooLarge
+        } catch is WordFileError {
+            throw PagesFailure.badCopy
+        }
+    }
+
+    public init(_ manuscript: WordManuscript, name: String, source: BookSource = .word) {
         self.name = name
+        self.source = source
         self.manuscript = manuscript
         structure = manuscript.structure()
         question = structure.asksAboutBlankLines ? Self.question(structure, manuscript.paragraphs) : nil
@@ -57,18 +76,19 @@ public struct ReadFile: Sendable {
             divided, title: manuscript.ownTitle ?? name, author: manuscript.isExported ? nil : "", ids: &ids
         )
         let findings = Findings(divided, made, in: manuscript, keepsBlanks: structure.asksAboutBlankLines && structure.answerNo == .keep)
-        return NewBook(project: made.project, pictures: made.pictures, report: made.report, findings: findings, file: name)
+        return NewBook(project: made.project, pictures: made.pictures, report: made.report, findings: findings, file: name, source: source)
     }
 }
 
-/// A book made from a Word file, not yet kept anywhere.
+/// A book made from a file, not yet kept anywhere.
 public struct NewBook: Sendable {
     public private(set) var project: Project
     public let pictures: [AssetName: Data]
     public let report: WordReport
     public let findings: Findings
-    /// The name of the Word file.
+    /// The name of the file it came from.
     public let file: String
+    public let source: BookSource
 
     public var summary: BookSummary { BookSummary(project) }
 
@@ -84,7 +104,7 @@ public struct NewBook: Sendable {
         var package = ProjectPackage(project: project)
         let used = project.pictures
         for (name, data) in pictures where used.contains(name) { _ = try package.addPicture(data, fileExtension: name.fileExtension) }
-        let arrival = Arrival(file: file, date: now, found: summary.title, report: report, findings: findings)
+        let arrival = Arrival(file: file, date: now, found: summary.title, report: report, findings: findings, source: source)
         // First, so the book is never there without the words that didn't come across.
         try arrival.write(to: folders, for: project.id)
         do {

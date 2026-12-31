@@ -83,7 +83,7 @@ import Testing
 
     private static let failures: [VersionFailure] = [
         .readOnly, .fileIsGone, .driveIsAway, .changedElsewhere, .diskIsFull, .notAllowed, .keptChanging, .notSaved("NSCocoaErrorDomain 512"),
-        .damaged([]), .damaged([SectionID(UUID())]), .damaged([SectionID(UUID()), SectionID(UUID())]), .noSuchSection,
+        .damaged([]), .damaged([SectionID(UUID())]), .damaged([SectionID(UUID()), SectionID(UUID())]), .noSuchSection, .textChanged,
     ]
 
     @Test func everyFailureHasItsOwnWords() {

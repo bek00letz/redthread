@@ -29,6 +29,7 @@ extension ProjectSplitController {
     @objc func showEveryRow(_ sender: Any?) { show(only: nil) }
 
     func show(only id: LabelID?) {
+        find.uncoverSidebar()
         // Letters just typed can still be waiting to be listed.
         contents.update(session.project)
         sidebar.show(contents, only: session.project.labels.first { $0.id == id })
@@ -56,14 +57,21 @@ extension ProjectSplitController {
 
     // MARK: Words
 
-    @objc func showWordCount(_ sender: Any?) {
+    @objc func showWordCount(_ sender: Any?) { showWords(.counts) }
+    @objc func showWritingHistory(_ sender: Any?) { showWords(.history) }
+
+    /// - Parameter isButton: the count in the sidebar was clicked, not a command chosen.
+    func showWords(_ page: WordsPanel.Page, isButton: Bool = false) {
+        if isButton, words.wasClosedByThisClick { return }
         editor?.finishTyping()
+        // The count is at the bottom of the sidebar, below the list of a search.
+        find.uncoverSidebar()
         if !isSidebarShown {
-            toggleSidebar(sender)
+            toggleSidebar(nil)
             view.layoutSubtreeIfNeeded()
         }
         showWords()
-        words.toggle(from: sidebar.footer.count)
+        words.toggle(page, isButton: isButton)
     }
 
     /// Counts again what changed, away from the main thread.

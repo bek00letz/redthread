@@ -3,13 +3,15 @@ import ProjectEditor
 import WordFiles
 import WordOpening
 
-/// What didn't come across, to read and to copy. Its words exist nowhere else but here and in the Word file.
+/// What didn't come across, to read and to copy. Its words exist nowhere else but here and in the file it came from.
 final class LookOverReport: NSViewController {
     private let report: WordReport
+    private let source: BookSource
     let text = NSTextView()
 
-    init(_ report: WordReport) {
+    init(_ report: WordReport, from source: BookSource) {
         self.report = report
+        self.source = source
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -29,14 +31,14 @@ final class LookOverReport: NSViewController {
         text.autoresizingMask = .width
         text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         text.textContainer?.widthTracksTextView = true
-        text.textStorage?.setAttributedString(Self.shown(report))
+        text.textStorage?.setAttributedString(Self.shown(report, from: source))
         text.setAccessibilityLabel("What didn’t come across")
         text.setAccessibilityIdentifier("LookOverReport")
         scroll.documentView = text
         let copy = NSButton(title: "Copy all", target: self, action: #selector(copyAll)), line = NSBox(), back = NSView()
         line.boxType = .separator
         copy.isHidden = report.chapters.isEmpty
-        let note = NSTextField(wrappingLabelWithString: "The Word file itself is unchanged. This list stays with the book, on this Mac.")
+        let note = NSTextField(wrappingLabelWithString: source.reportNote)
         note.font = .preferredFont(forTextStyle: .callout)
         note.textColor = RowLook.quiet
         note.isSelectable = false
@@ -59,7 +61,7 @@ final class LookOverReport: NSViewController {
         view = back
     }
 
-    private static func shown(_ report: WordReport) -> NSAttributedString {
+    private static func shown(_ report: WordReport, from source: BookSource) -> NSAttributedString {
         let all = NSMutableAttributedString()
         func add(_ words: String, _ font: NSFont, _ color: NSColor = .labelColor, indent: CGFloat = 0, before: CGFloat = 0) {
             let style = NSMutableParagraphStyle()
@@ -71,8 +73,8 @@ final class LookOverReport: NSViewController {
             all.append(NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style]))
         }
         if report.chapters.isEmpty {
-            add("Everything in it came across.", .preferredFont(forTextStyle: .title3))
-            add("There is nothing you need to look at.", .preferredFont(forTextStyle: .body), RowLook.quiet)
+            add(source.nothingLost, .preferredFont(forTextStyle: .title3))
+            add(source.nothingToLookAt, .preferredFont(forTextStyle: .body), RowLook.quiet)
         }
         for chapter in report.chapters {
             let title = NSFont.preferredFont(forTextStyle: .title3)

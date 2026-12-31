@@ -1,12 +1,37 @@
 import Foundation
+import Synchronization
 
 /// Work that may wait for a slow drive. It has threads of its own, so a drive that hangs never holds up the rest of
 /// the app, least of all the main thread.
 enum Background {
     private static let queue = DispatchQueue(label: "files", qos: .userInitiated, attributes: .concurrent)
 
+    /// - Returns: nil if it takes longer than the limit. It goes on then, and nobody waits for it.
+    static func run<Value: Sendable>(for limit: DispatchTimeInterval, _ body: @escaping @Sendable () -> Value) async -> Value? {
+        await withCheckedContinuation { (done: CheckedContinuation<Value?, Never>) in
+            let answer = Answer(done)
+            queue.async { answer.give(body()) }
+            queue.asyncAfter(deadline: .now() + limit) { answer.give(nil) }
+        }
+    }
+
     static func run<Value: Sendable>(_ body: @escaping @Sendable () -> Value) async -> Value {
         await withCheckedContinuation { done in queue.async { done.resume(returning: body()) } }
+    }
+}
+
+/// The first answer counts.
+private final class Answer<Value: Sendable>: Sendable {
+    private let waiting: Mutex<CheckedContinuation<Value, Never>?>
+
+    init(_ waiting: CheckedContinuation<Value, Never>) { self.waiting = Mutex(waiting) }
+
+    func give(_ value: Value) {
+        let first = waiting.withLock { waiting in
+            defer { waiting = nil }
+            return waiting
+        }
+        first?.resume(returning: value)
     }
 }
 
@@ -21,7 +46,10 @@ enum Drive {
     static func isAway(_ url: URL) -> Bool {
         let root = root(of: url.path)
         let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil) ?? []
-        return root != "/" && !mounted.contains { $0.path == root }
+        if root == "/" || mounted.contains(where: { $0.path == root }) { return false }
+        // The name can be written another way: some drives keep theirs in capitals. What is at the address decides.
+        var here = stat(), around = stat()
+        return stat(root, &here) != 0 || stat("/Volumes", &around) != 0 || here.st_dev == around.st_dev
     }
 
     static func isFull(_ error: any Error) -> Bool {

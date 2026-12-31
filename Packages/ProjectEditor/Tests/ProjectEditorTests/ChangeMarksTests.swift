@@ -9,8 +9,7 @@ import Testing
 @Suite("An older version on the page", .serialized) @MainActor
 struct ChangeMarksTests {
     private func window(_ editor: SectionEditor) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = NSWindow.forTest(NSSize(width: 760, height: 300))
         window.contentViewController = editor
         window.setContentSize(NSSize(width: 760, height: 300))
         window.layoutIfNeeded()
@@ -128,9 +127,7 @@ struct ChangeMarksTests {
         guard case .picture(let picture)? = elements(editor).map(\.element.content).first(where: { $0.label.hasPrefix("Picture, A small") })
         else { return #expect(Bool(false), "The picture is on the page") }
         _ = shelf.state(of: picture.asset)
-        for _ in 0..<200 where shelf.size(of: picture.asset) == nil && !shelf.isUnreadable(picture.asset) {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        try await wait(for: "the picture") { shelf.size(of: picture.asset) != nil || shelf.isUnreadable(picture.asset) }
         #expect(shelf.size(of: picture.asset) == NSSize(width: 1200, height: 640))
         await owner.close()
     }

@@ -8,6 +8,8 @@ extension VersionFailure {
         case saving, looking
         /// A chapter by its name, or nil for the whole project.
         case bringingBack(String?)
+        /// Words that were found.
+        case replacing, removing
         /// The chapters and scenes, as they were arranged on a copy.
         case arranging
     }
@@ -19,6 +21,8 @@ extension VersionFailure {
         case .looking: "The versions can’t be shown"
         case .bringingBack(let name?): "\(Quoted.name(name)) wasn’t brought back"
         case .bringingBack(nil): "The version wasn’t brought back"
+        case .replacing: "The words weren’t replaced"
+        case .removing: "The words weren’t removed"
         case .arranging: "The chapters and scenes weren’t changed"
         }
         // Bringing back starts with a version of what is there now. That is usually what failed.
@@ -26,17 +30,19 @@ extension VersionFailure {
         case .saving: "Your writing is safe in \(app)."
         case .looking: "Nothing is lost. Your writing is still here."
         case .bringingBack: "Nothing was changed."
+        case .replacing, .removing: "Nothing was changed."
         case .arranging: "Your book is as it was."
         }
         let advice = switch self {
-        case .readOnly: "This project can only be read here. Save a copy of it to change something."
+        case .readOnly: "This project can only be read here. The bar above the page says why."
         case .fileIsGone: "The project’s file isn’t where it was. Put it back, or save the project again, and try once more."
         case .driveIsAway: "The drive with the project isn’t connected. Connect it and try again."
-        case .changedElsewhere: "Another Mac or app changed the file in the meantime. Save the project first, then try again."
+        case .changedElsewhere: "Another Mac or app changed the file in the meantime. Save a copy of the project first, then try again."
         case .diskIsFull: "The disk is full. Make some room and try again."
         case .notAllowed: "The Mac doesn’t allow changes to the file. Check in the Finder that it isn’t locked."
         case .keptChanging where attempt == .arranging: "The text changed in the meantime. Look it over again to change them."
         case .keptChanging: "The text kept changing while it was being saved. Pause for a moment, then try again."
+        case .textChanged: "The text changed in the meantime. Look at what is found now, then try again."
         case .notSaved: "The file couldn’t be written. Try again in a moment, or save the project somewhere else."
         case .damaged(let parts):
             parts.count == 1
@@ -59,6 +65,7 @@ extension SavedVersion {
         case .author: "Saved version"
         case .beforeRestore: "Before bringing something back"
         case .beforeChange: "Before a large change"
+        case .replaced: "What was in the file before"
         default: "Version"
         }
     }

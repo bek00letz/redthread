@@ -299,7 +299,7 @@ final class LibraryEmptyView: NSStackView {
         icon.image = NSImage(systemSymbolName: "books.vertical", accessibilityDescription: nil)
         icon.symbolConfiguration = .init(pointSize: 40, weight: .light)
         icon.contentTintColor = .tertiaryLabelColor
-        icon.setAccessibilityElement(false)
+        icon.isSpoken = false
         let title = NSTextField(labelWithString: "No projects yet")
         title.font = .preferredFont(forTextStyle: .title2)
         let text = NSTextField(wrappingLabelWithString: "What you write shows up here, and so does every project you open.")

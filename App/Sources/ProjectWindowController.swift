@@ -11,7 +11,7 @@ final class ProjectWindowController: NSWindowController {
     /// Set while the author looks back at older versions.
     var versions: VersionsController?
     let versionsToolbar = VersionsToolbar()
-    /// Set while the author looks over the chapters and scenes of a book that came from a Word file.
+    /// Set while the author looks over the chapters and scenes of a book that came from a file.
     var lookOver: LookOverController?
     var lookOverToolbar: LookOverToolbar?
     /// What is remembered of that file, if there was one.
@@ -25,6 +25,8 @@ final class ProjectWindowController: NSWindowController {
     private(set) var titleRoom: TitleRoom?
     private var saveProblem: MessageError?
     private var putAway: [Message] = []
+    /// The author has been away for a while and hasn't written since.
+    private var isAbsenceKnown = false
     private let note: Message.Note?
 
     init(_ session: ProjectSession, note: Message.Note?) {
@@ -45,6 +47,8 @@ final class ProjectWindowController: NSWindowController {
             // While looking back the rows are out of sight, so nothing may move them.
             if versions == nil { split.stepRow(step) } else { NSSound.beep() }
         }
+        window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
+        window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
         window.minSize = NSSize(width: 380, height: 320)
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed
@@ -60,15 +64,11 @@ final class ProjectWindowController: NSWindowController {
         writingToolbar = toolbar
         placeWindow(window)
         split.onMessage = { [weak self] message in self?.act(message) }
-        split.onPutAway = { [weak self] message in
-            self?.putAway.append(message)
-            if message.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }
-            self?.refreshMessages()
-        }
+        split.onPutAway = { [weak self] message in self?.dismiss(message) }
         window.layoutIfNeeded()
-        titleRoom = TitleRoom(window, sidebar: split.splitViewItems[0], of: split.splitView)
+        titleRoom = TitleRoom(window, sides: [split.splitViewItems[0], split.splitViewItems[2]], of: split.splitView)
         titleRoom?.update()
-        session.observe(self) { [weak self] _ in self?.updateButtons() }
+        session.observe(self) { [weak self] _ in self?.projectDidChange() }
         split.start()
         refreshMessages()
     }
@@ -138,28 +138,61 @@ final class ProjectWindowController: NSWindowController {
     /// One message at a time, the most important first.
     func refreshMessages() {
         var messages: [Message] = []
-        if let saveProblem { messages.append(.saveFailed(saveProblem)) }
-        if session.trouble.contains(.journalStopped) { messages.append(.journalStopped) }
+        let isStopped = session.trouble.contains(.journalStopped)
+        if let saveProblem { messages.append(isStopped ? .nothingWorks(saveProblem) : .saveFailed(saveProblem)) }
+        if isStopped { messages.append(.journalStopped) }
+        if session.isInTrash { messages.append(.inTrash(session.package.location?.deletingPathExtension().lastPathComponent ?? "")) }
         if case .readOnly(let reason) = session.package.access { messages.append(.readOnly(reason)) }
         if let passing { messages.append(passing) }
         if let note { messages.append(.note(note)) }
+        for waiting in session.waiting { messages.append(.waiting(waiting)) }
         if case .broughtBack = session.recovery { messages.append(.broughtBack) }
         if let notice = Message.notices(session.package.notices) { messages.append(notice) }
+        let absence = session.absence
+        isAbsenceKnown = absence != nil
+        if let absence { messages.append(.absence(since: DayWords(today: session.clock.today).name(of: absence))) }
         if let arrival, !arrival.isPutAway { messages.append(.arrived(arrival.words)) }
         split.show(messages.first { !putAway.contains($0) })
     }
 
+    private func projectDidChange() {
+        updateButtons()
+        // As soon as the author writes, they know where they are.
+        if isAbsenceKnown, session.absence == nil { refreshMessages() }
+    }
+
+    private func dismiss(_ message: Message) {
+        putAway.append(message)
+        if message.action == .whereWasI { session.putAwayAbsence() }
+        if message.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }
+        refreshMessages()
+    }
+
     private func act(_ message: Message) {
-        guard let document = document as? NSDocument else { return }
+        guard let document = document as? ProjectDocument else { return }
         switch message.action {
         case .goBack:
             // Going back is an undo, so Redo brings the writing here again.
             split.undoRecovery()
-            putAway.append(message)
-            refreshMessages()
-        case .saveCopy: document.saveAs(nil)
+            dismiss(message)
+        case .saveCopy: document.saveCopy()
         case .tryAgain, .saveNow: document.save(nil)
         case .lookOver: lookOverChapters(nil)
+        case .whereWasI:
+            // The panel says the same from here on.
+            dismiss(message)
+            split.showLastPlaces(nil)
+        case .openCopy(let writing):
+            Task {
+                do {
+                    guard let app = AppDelegate.shared else { return }
+                    try app.openUnnamed(try await app.library.copyUnsaved(writing), note: .copyOfUnsaved(writing.name))
+                    dismiss(message)
+                } catch {
+                    guard let window, let failure = error as? LibraryFailure else { return AppDelegate.shared?.present(error) ?? () }
+                    failure.words(about: writing.name, app: Product.name).show(on: window)
+                }
+            }
         case .showInFinder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case nil: break
         }
@@ -179,16 +212,20 @@ extension ProjectWindowController: NSWindowDelegate {
         split.fitSidebar()
     }
     func windowDidMove(_ notification: Notification) { window?.saveFrame(usingName: "Project") }
+    /// A Mac can stay awake with the project open for longer than the author stays away.
+    func windowDidBecomeKey(_ notification: Notification) { if !isAbsenceKnown, session.absence != nil { refreshMessages() } }
     func windowDidResignKey(_ notification: Notification) { rememberPlace() }
     func windowWillClose(_ notification: Notification) { rememberPlace() }
 }
 
 extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations {
     private static let styles = NSToolbarItem.Identifier("Styles"), scene = NSToolbarItem.Identifier("Scene")
-    private static let add = NSToolbarItem.Identifier("Add")
+    /// Not the system's, which can't be given another command and is switched off while a popover is open.
+    private static let sidebar = NSToolbarItem.Identifier("Sidebar")
+    private static let add = NSToolbarItem.Identifier("Add"), inspector = NSToolbarItem.Identifier("Inspector")
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.styles, Self.scene, .space, Self.add]
+        [Self.sidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.styles, Self.scene, .space, Self.add, .inspectorTrackingSeparator, .flexibleSpace, Self.inspector]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -200,6 +237,9 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
         willBeInsertedIntoToolbar isInserted: Bool
     ) -> NSToolbarItem? {
         switch identifier {
+        case Self.sidebar:
+            let command = MainMenu.sidebar()
+            return button(identifier, "Sidebar", "sidebar.leading", MainMenu.tip(command, "Show or hide the sidebar"), command.action)
         case Self.styles:
             return button(identifier, "Text styles", "textformat", MainMenu.tip(WritingMenu.showStyles(), "Text styles"), #selector(showStyles(_:)))
         case Self.scene:
@@ -207,6 +247,9 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
             let item = button(identifier, command.title, WritingMenu.sceneSymbol, MainMenu.tip(command), command.action)
             item.isHidden = !usesScenes
             return item
+        case Self.inspector:
+            let command = MainMenu.inspector()
+            return button(identifier, "Inspector", "sidebar.trailing", MainMenu.tip(command, "Show or hide the inspector"), command.action)
         case Self.add: break
         default: return nil
         }

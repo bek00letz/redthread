@@ -38,13 +38,14 @@ final class LookOverController: NSViewController {
     private var shown: Arrangement.Row?
     private var lastIndex = 0
 
-    init(_ arrangement: Arrangement, report: WordReport?, showing pane: Pane = .rows) {
+    init(_ arrangement: Arrangement, report: WordReport?, from source: BookSource, showing pane: Pane = .rows) {
         self.arrangement = arrangement
         self.report = report
         self.pane = report == nil ? .rows : pane
         list = LookOverList(arrangement)
-        words = LookOverReport(report ?? WordReport())
+        words = LookOverReport(report ?? WordReport(), from: source)
         super.init(nibName: nil, bundle: nil)
+        UndoDesk.shared.follow(arrangement.session) { [weak self] in self?.viewIfLoaded?.window }
     }
 
     @available(*, unavailable)
@@ -416,10 +417,10 @@ extension LookOverController: NSMenuItemValidation, NSToolbarItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(undo(_:)):
-            item.title = arrangement.undoName.map { "Undo \($0)" } ?? "Undo"
+            item.title = UndoWords.title("Undo", arrangement.undoName)
             return arrangement.undoName != nil && !isBusy
         case #selector(redo(_:)):
-            item.title = arrangement.redoName.map { "Redo \($0)" } ?? "Redo"
+            item.title = UndoWords.title("Redo", arrangement.redoName)
             return arrangement.redoName != nil && !isBusy
         case #selector(newScene(_:)): return pane == .rows && text.chosen?.canBeginScene == true
         case #selector(addSection(_:)): return pane == .rows && text.chosen?.canBeginChapter == true

@@ -24,6 +24,20 @@ extension Rehearsal {
         return true
     }
 
+    /// Writing that never reached its file, and a file that can't be opened: it is in a Trash of its own.
+    private static func leaveUnsaved(_ url: URL, in shelf: URL) async throws {
+        let session = ProjectSession(try OpenedProject.open(url, folders: Product.folders))
+        guard let chapter = session.project.outline[.body].first?.section else { return }
+        try session.change("Typing") { project, ids in
+            try project.type("Only on this Mac. ", replacing: 0..<0, in: chapter, ids: &ids)
+            return nil
+        }
+        await session.close(isQuitting: true)
+        let trash = shelf.appending(path: ".Trash", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: url, to: trash.appending(path: url.lastPathComponent))
+    }
+
     /// Real files in the app's own folder.
     private static func makeFiles(_ kind: String, _ app: AppDelegate) async throws {
         let shelf = Product.folders.root.appending(path: "Books", directoryHint: .isDirectory)
@@ -31,9 +45,10 @@ extension Rehearsal {
         for project in [try InventedText.long(chapters: 1, wordsPerChapter: 300), try InventedText.novel()] {
             let url = try file(ProjectPackage(project: project), named: project.title.string, in: shelf)
             try await app.library.add(url)
-            if kind == "lost and open" { app.openFiles.note(url, project: "\(project.id)") }
+            if kind == "lost and open" { app.openFiles.note(url, project: "\(project.id)", earlier: nil) }
             urls.append(url)
         }
+        if kind == "unsaved" { try await leaveUnsaved(urls[1], in: shelf) }
         guard kind.hasPrefix("lost") else { return app.newProject(nil) }
         // Moved, it would be followed. Copied and deleted, only the author knows where it is.
         let lost = kind == "lost and open" ? urls : [urls[1]]

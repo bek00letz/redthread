@@ -123,15 +123,15 @@ private struct WordWriter {
 
     /// False if there was nothing in it to write.
     private mutating func write(_ section: ProjectSection, _ zone: OutlineZone, depth: Int) -> Bool {
-        let header = section.header
+        let header = section.header, note = section.headNote
         let language = header.language ?? project.language
-        let written = section.scenes.filter { !$0.isUnwritten || (options.includesPrivateNotes && !$0.note.isEmpty) }
+        let written = section.scenes.filter { !$0.isUnwritten || (options.includesPrivateNotes && !$0.headNote.isEmpty) }
         report.add(.unwrittenScenes, count: section.scenes.count - written.count)
         // A single empty paragraph only holds the place of text to come.
         let opening = section.opening.count == 1 && section.opening[0].length == 0 ? [] : section.opening
-        let hasNote = options.includesPrivateNotes && !header.note.isEmpty
+        let hasNote = options.includesPrivateNotes && !note.isEmpty
         if !options.includesPrivateNotes {
-            report.add(.privateNotes, count: (header.note.isEmpty ? 0 : 1) + section.scenes.count { !$0.note.isEmpty })
+            report.add(.privateNotes, count: (note.isEmpty ? 0 : 1) + section.scenes.count { !$0.headNote.isEmpty })
         }
         guard !header.title.isEmpty || !opening.isEmpty || !written.isEmpty || hasNote else {
             report.add(.emptySections)
@@ -153,7 +153,7 @@ private struct WordWriter {
         }
         if hasNote {
             paragraph(
-                plain: header.note.string, style: StyleName.identifier(StyleName.privateNote), marks: marks,
+                plain: note.string, style: StyleName.identifier(StyleName.privateNote), marks: marks,
                 startsPage: startsPage, language: language
             )
             marks = []
@@ -184,9 +184,9 @@ private struct WordWriter {
                     report.add(.sceneTitles)
                 }
             }
-            if options.includesPrivateNotes, !scene.note.isEmpty {
+            if options.includesPrivateNotes, !scene.headNote.isEmpty {
                 paragraph(
-                    plain: scene.note.string, style: StyleName.identifier(StyleName.privateNote), marks: marks,
+                    plain: scene.headNote.string, style: StyleName.identifier(StyleName.privateNote), marks: marks,
                     startsPage: startsPage, language: language
                 )
                 marks = []

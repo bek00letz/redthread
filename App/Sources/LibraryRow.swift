@@ -120,10 +120,18 @@ final class LibraryCell: NSTableCellView, ListCell {
         }
         self.canStop = canStop
         buttonLine?.isHidden = words.remedy == nil && !canStop
-        button.title = canStop ? "Stop" : words.remedy == .tryAgain ? "Try again" : "Find it…"
+        button.title = canStop ? "Stop" : words.remedy.map(Self.title) ?? ""
         button.setAccessibilityLabel("\(button.title) \(words.title)")
         cover.show(project.project, isMissing: project.isMissing)
         dressColors()
+    }
+
+    private static func title(_ remedy: LibraryProject.Words.Remedy) -> String {
+        switch remedy {
+        case .find: "Find it…"
+        case .tryAgain: "Try again"
+        case .openCopy: "Open a copy"
+        }
     }
 
     /// Only between the facts may a line end, never inside a date.
@@ -216,7 +224,7 @@ private final class NoteView: NSStackView {
         text.setContentHuggingPriority(.init(1), for: .horizontal)
         sign.setContentHuggingPriority(.required, for: .horizontal)
         sign.setContentCompressionResistancePriority(.required, for: .horizontal)
-        sign.setAccessibilityElement(false)
+        sign.isSpoken = false
     }
 
     @available(*, unavailable)
@@ -230,6 +238,7 @@ private final class NoteView: NSStackView {
         case .cloud: "icloud.and.arrow.down"
         case .readOnly: "lock"
         case .unnamed: "pencil.line"
+        case .kept: "clock.arrow.circlepath"
         case .problem: "exclamationmark.triangle"
         }
         sign.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)

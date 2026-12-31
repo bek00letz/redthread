@@ -68,13 +68,14 @@ extension BookReader {
 
 struct TookTooLong: Error {}
 
-/// Waits for something to become true.
-@MainActor func wait(_ most: Duration = .seconds(60), until isTrue: () -> Bool) async throws {
-    let end = ContinuousClock.now + most
-    while !isTrue() {
-        guard ContinuousClock.now < end else { throw TookTooLong() }
+/// Waits for something to become true. It counts how often it looked and not how long it took, because on a busy Mac
+/// seconds pass without a single look.
+@MainActor func wait(until isTrue: () -> Bool) async throws {
+    for _ in 0..<12_000 {
+        if isTrue() { return }
         try await Task.sleep(for: .milliseconds(5))
     }
+    throw TookTooLong()
 }
 
 /// A reading of this project from nothing, by a Mac that never saw it.

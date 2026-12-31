@@ -14,6 +14,8 @@ public enum VersionFailure: Error, Hashable, Sendable {
     case notAllowed
     /// The author kept writing while the version was being saved, so it never held what was there.
     case keptChanging
+    /// The words that were to change read otherwise by now.
+    case textChanged
     case notSaved(String)
     /// Parts of the version are damaged. Bringing it back whole would lose what is in them.
     case damaged([SectionID])
@@ -29,6 +31,10 @@ public enum VersionFailure: Error, Hashable, Sendable {
     public init(_ error: any Error, file: URL? = nil) {
         if let failure = error as? VersionFailure {
             self = failure
+            return
+        }
+        if error as? EditError == .textChanged {
+            self = .textChanged
             return
         }
         switch error as? PackageError {
@@ -120,6 +126,7 @@ extension ProjectSession {
     ) async throws -> ProjectVersion {
         for _ in 0..<3 {
             let kept = try await keepVersion(version, reason, .now)
+            finishComposing()
             // Written while the version was being saved? Then it lacks those words, and another one is needed.
             guard kept.project == project else { continue }
             endRun()
@@ -177,7 +184,7 @@ extension ProjectSession {
     @discardableResult
     public func restore(_ old: VersionContents, undoName: String, keeping: String) async throws -> ProjectVersion? {
         guard old.isWhole else { throw VersionFailure.damaged(old.damaged) }
-        return try await goBack(undoName, keeping) { project, _ in project.goBack(to: old.project) }
+        return try await goBack(undoName, keeping) { project, _ in project.goBack(to: old.project, asIn: old.version) }
     }
 
     /// Brings one section back and leaves everything else as it is. `Project.restoreSection` says how.

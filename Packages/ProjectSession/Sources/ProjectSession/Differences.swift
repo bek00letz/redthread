@@ -111,7 +111,7 @@ public struct ProjectDifference: Hashable, Sendable {
             Dictionary(section.scenes.filter { shared.contains($0.id) }.map { ($0.id, value($0.header.record)) }) { first, _ in first }
         }
         func notes(_ section: ProjectSection) -> [ExactString] {
-            [section.header.note] + section.scenes.flatMap { [$0.title, $0.note] }
+            [section.headNote] + section.scenes.flatMap { [$0.title, $0.headNote] }
         }
         if notes(old) != notes(new) { changes.insert(.notes) }
         if old.header.labels != new.header.labels || scenes(old, \.labels) != scenes(new, \.labels) { changes.insert(.label) }

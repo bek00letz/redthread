@@ -79,11 +79,19 @@ class Reading(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.read(text)
 
+    def app_paths(self):
+        return (choose.ROOT / ".github/workflows/app.yml").read_text().split("workflow_dispatch")[0]
+
     def test_this_repository(self):
         uses = choose.manifests(choose.ROOT)
         self.assertLessEqual(choose.WITH_THE_APP, uses.keys())
         self.assertIn("Packages/ProjectCore", uses["Packages/ProjectSession"])
         self.assertIn("Packages/EngineClient", uses[choose.SERVICE])
+        # The page reads the clipboard with the package for Word files. The page is tested with the app.
+        self.assertIn("Packages/WordFiles", uses["Packages/ProjectEditor"])
+        for package in choose.WITH_THE_APP:
+            for used in [package, *uses[package]]:
+                self.assertRegex(self.app_paths(), rf'"{used}/(\*\*|Sources/\*\*)"', f"app.yml has to run for {used}")
         # What run.py knows about single packages is about packages that are here.
         self.assertLessEqual(run.SPECIAL.keys() | run.SCORES.keys(), uses.keys())
 

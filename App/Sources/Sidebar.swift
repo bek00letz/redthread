@@ -22,6 +22,8 @@ final class SidebarController: NSViewController {
 
     /// A row was chosen, with a click or by moving there with the keyboard.
     var onOpen: (ContentsItem.ID, _ isClick: Bool) -> Void = { _, _ in }
+    /// The author wants a row on the second page.
+    var onOpenBeside: (ContentsItem.ID) -> Void = { _ in }
     /// The author opened or closed a row.
     var onFold: (Folding) -> Void = { _ in }
     /// Return, Tab or Escape: back to the text.
@@ -35,7 +37,7 @@ final class SidebarController: NSViewController {
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }
-    /// The same moves for VoiceOver, which can't drag.
+    /// What VoiceOver offers for a row: opening it beside, and the same moves, because it can't drag.
     var spokenMoves: (ContentsItem.ID) -> [NSAccessibilityCustomAction] = { _ in [] }
 
     struct Naming {
@@ -144,6 +146,31 @@ final class SidebarController: NSViewController {
         ]
         NSLayoutConstraint.activate(rules)
         view = back
+    }
+
+    /// Puts something else in the place of the list for a while, or takes it away again. The list stays as it was.
+    func cover(with other: NSViewController?) {
+        for child in children {
+            child.view.removeFromSuperview()
+            child.removeFromParent()
+        }
+        if let other {
+            addChild(other)
+            other.view.frame = view.bounds
+            other.view.autoresizingMask = [.width, .height]
+            view.addSubview(other.view)
+        }
+        // Hidden, so that neither the keyboard nor VoiceOver finds what can't be seen.
+        for part in [scroll, footer] as [NSView] { part.isHidden = other != nil }
+        nothing.alphaValue = other == nil ? 1 : 0
+        guard animates else { return }
+        for shown in other.map({ [$0.view] }) ?? [scroll, footer] {
+            shown.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { context in
+                Motion.settle(context, 0.22)
+                shown.animator().alphaValue = 1
+            }
+        }
     }
 
     /// Below the toolbar, with a little air above the first heading, and down to the footer.
@@ -423,6 +450,11 @@ final class SidebarScrollView: NSScrollView {
 
 final class SidebarOutline: NSOutlineView {
     var onLeave: () -> Void = {}
+    /// Option and Return: the chosen row goes on the second page.
+    var onLeaveBeside: () -> Void = {}
+    /// Whether Option and a click on this row open it on the second page.
+    var canOpenBeside: (Int) -> Bool = { _ in false }
+    var onOpenBeside: (Int) -> Void = { _ in }
     var onDelete: () -> Void = {}
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
@@ -491,6 +523,26 @@ final class SidebarOutline: NSOutlineView {
     /// further in, there is room for the mark of a label beside the arrow.
     func start(ofLevel level: Int) -> CGFloat { 33 + CGFloat(max(0, level - 1)) * indentationPerLevel }
 
+    /// With Option, a click is about the second page. The list keeps out of it: nothing is chosen in it, and the keyboard
+    /// stays where the author writes.
+    override func mouseDown(with event: NSEvent) {
+        guard let index = rowToOpenBeside(event) else { return super.mouseDown(with: event) }
+        if event.clickCount == 1 { onOpenBeside(index) }
+    }
+
+    /// AppKit gives the keyboard to what was clicked before it tells of the click. In `mouseDown` it is too late to say no.
+    override var acceptsFirstResponder: Bool {
+        if let event = NSApp.currentEvent, rowToOpenBeside(event) != nil { return false }
+        return super.acceptsFirstResponder
+    }
+
+    private func rowToOpenBeside(_ event: NSEvent) -> Int? {
+        guard event.type == .leftMouseDown, event.window === window,
+              event.modifierFlags.intersection([.command, .control, .option, .shift]) == .option else { return nil }
+        let index = row(at: convert(event.locationInWindow, from: nil))
+        return index >= 0 && canOpenBeside(index) ? index : nil
+    }
+
     override func resignFirstResponder() -> Bool {
         let isResigning = super.resignFirstResponder()
         if isResigning { onRest() }
@@ -499,6 +551,7 @@ final class SidebarOutline: NSOutlineView {
 
     override func keyDown(with event: NSEvent) {
         switch event.charactersIgnoringModifiers {
+        case "\r" where event.modifierFlags.contains(.option), "\u{3}" where event.modifierFlags.contains(.option): onLeaveBeside()
         case "\r", "\t", "\u{1B}", "\u{3}": onLeave()
         case "\u{7F}", "\u{F728}": onDelete()
         default: super.keyDown(with: event)

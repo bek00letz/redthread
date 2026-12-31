@@ -194,6 +194,13 @@ public struct ProjectSection: Hashable, Sendable, Identifiable {
         return true
     }
 
+    /// Changes what is said about a scene and about those joined into it.
+    package mutating func changeSceneHeader(_ id: SceneID, _ change: (inout SceneHeader) -> Void) {
+        guard let index = scenes.firstIndex(where: { $0.id == id }) else { return }
+        change(&scenes[index].header)
+        scenes[index].header.record.id = id
+    }
+
     package mutating func changeLabels(_ change: (inout [LabelID]) -> Void) {
         change(&header.labels)
         for index in header.absorbedScenes.indices { change(&header.absorbedScenes[index].labels) }

@@ -6,7 +6,18 @@ final class XMLNode {
     let name: String
     let attributes: [String: String]
     fileprivate(set) var children: [XMLNode] = []
-    fileprivate(set) var text = ""
+    /// The words as the file has them.
+    fileprivate var written = ""
+    /// Somebody asked for the words. What nobody asked for ends up in the report, see `Leftovers`.
+    private(set) var isRead = false
+
+    var text: String {
+        isRead = true
+        return written
+    }
+
+    /// The words, without counting as having read them.
+    var peeked: String { written }
 
     init(name: String, attributes: [String: String]) {
         self.name = name
@@ -33,6 +44,20 @@ final class XMLNode {
             found += child.all(name, except: except)
         }
         return found
+    }
+
+    /// The same without those that are inside another one.
+    func outermost(_ name: String, except: Set<String> = []) -> [XMLNode] {
+        children.filter { !except.contains($0.name) }.flatMap { $0.name == name ? [$0] : $0.outermost(name, except: except) }
+    }
+
+    /// A plain paragraph, for words the file keeps somewhere else.
+    static func paragraph(_ words: String) -> XMLNode {
+        let text = XMLNode(name: "w:t", attributes: [:]), run = XMLNode(name: "w:r", attributes: [:]), all = XMLNode(name: "w:p", attributes: [:])
+        text.written = words
+        run.children = [text]
+        all.children = [run]
+        return all
     }
 }
 
@@ -61,6 +86,22 @@ final class XMLReader: NSObject, XMLParserDelegate {
         _ data: Data, limits: ReadingLimits, streaming name: String? = nil, onChild: ((XMLNode) throws -> Void)? = nil
     ) throws -> XMLNode {
         let reader = XMLReader(limits: limits, streamed: name, onChild: onChild)
+        // A part can lead to another one while it is being read, and macOS reads only one at a time on a thread.
+        if Thread.current.threadDictionary[isReadingKey] == nil {
+            Thread.current.threadDictionary[isReadingKey] = true
+            defer { Thread.current.threadDictionary[isReadingKey] = nil }
+            return try reader.parse(data)
+        }
+        return try onThreadOfItsOwn {
+            Thread.current.threadDictionary[isReadingKey] = true
+            return try reader.parse(data)
+        }
+    }
+
+    private static let isReadingKey = "WordFiles.isReading"
+
+    private func parse(_ data: Data) throws -> XMLNode {
+        let reader = self
         let parser = XMLParser(data: data)
         parser.shouldProcessNamespaces = false
         parser.shouldResolveExternalEntities = false
@@ -97,7 +138,7 @@ final class XMLReader: NSObject, XMLParserDelegate {
         guard let parent = open.last else { return }
         if open.count == streamDepth, let onChild {
             do {
-                try Task.checkCancellation()
+                try stopIfCancelled()
                 try autoreleasepool { try onChild(node) }
             } catch {
                 stop(parser, error)
@@ -113,8 +154,8 @@ final class XMLReader: NSObject, XMLParserDelegate {
     func parser(_ parser: XMLParser, foundCharacters string: String) {
         guard failure == nil, let node = open.last else { return }
         // Between elements there is only layout of the file itself.
-        if !XMLReader.holdsText.contains(node.name), node.text.isEmpty, string.allSatisfy(\.isWhitespace) { return }
-        node.text += string
+        if !XMLReader.holdsText.contains(node.name), node.written.isEmpty, string.allSatisfy(\.isWhitespace) { return }
+        node.written += string
     }
 
     func parser(_ parser: XMLParser, foundCDATA block: Data) {
@@ -241,4 +282,50 @@ enum XMLText {
         }
         return String(result)
     }
+}
+
+/// Does something on a thread that has as much room as the main one, and waits for it. Deep files are read by functions
+/// that call themselves, and the threads work is usually done on have only a sixteenth of that.
+func onThreadOfItsOwn<Result>(_ body: () throws -> Result) throws -> Result {
+    let work = Work<Result>(), done = DispatchSemaphore(value: 0)
+    // Whoever waits here can still be told to stop.
+    let isStopped = Thread.current.threadDictionary[isStoppedKey] as? IsStopped
+    withUnsafeCurrentTask { task in
+        nonisolated(unsafe) let task = task
+        let asked = isStopped ?? IsStopped { task?.isCancelled ?? false }
+        withoutActuallyEscaping(body) { body in
+            work.body = body
+            let thread = Thread {
+                Thread.current.threadDictionary[isStoppedKey] = asked
+                work.result = work.body.map { body in Swift.Result { try body() } }
+                work.body = nil
+                done.signal()
+            }
+            thread.stackSize = 8 << 20
+            thread.qualityOfService = Thread.current.qualityOfService
+            thread.start()
+            done.wait()
+        }
+    }
+    guard let result = work.result else { throw WordFileError.damaged }
+    return try result.get()
+}
+
+/// `Task.checkCancellation()`, also on a thread of its own.
+func stopIfCancelled() throws {
+    try Task.checkCancellation()
+    if (Thread.current.threadDictionary[isStoppedKey] as? IsStopped)?.ask() == true { throw CancellationError() }
+}
+
+private let isStoppedKey = "WordFiles.isStopped"
+
+private final class IsStopped: Sendable {
+    let ask: @Sendable () -> Bool
+    init(_ ask: @escaping @Sendable () -> Bool) { self.ask = ask }
+}
+
+/// The thread may outlive the wait for a moment, so it hands the work back before it says that it is done.
+private final class Work<Result>: @unchecked Sendable {
+    var body: (() throws -> Result)?
+    var result: Swift.Result<Result, any Error>?
 }

@@ -8,6 +8,9 @@ import Synchronization
 public final class FileKeeper: Sendable {
     /// The file as the last save left it. Nil until this session has saved.
     private let latest = Mutex<ProjectPackage?>(nil)
+    /// While the author goes back to the file, each copy says itself which state of the file it goes on from. One that
+    /// knows an older state, such as an autosave of what the author is leaving, must not go over the newer.
+    private let isGoingBack = Mutex(false)
 
     private let safeFolder: URL
 
@@ -19,7 +22,7 @@ public final class FileKeeper: Sendable {
         try latest.withLock { latest in
             var package = snapshot
             // A save that finished after this copy was made changed the file under it.
-            if let latest { package.adoptFile(of: latest) }
+            if let latest, !isGoingBack.withLock({ $0 }) { package.adoptFile(of: latest) }
             // The Finder may have moved or renamed the file. It is still the same one.
             if !isNewPlace { package.moved(to: url) }
             try package.save(to: url, options: SaveOptions(
@@ -31,6 +34,16 @@ public final class FileKeeper: Sendable {
     }
 
     func forget() { latest.withLock { $0 = nil } }
+
+    func goBack(_ isGoingBack: Bool) {
+        latest.withLock { latest in
+            self.isGoingBack.withLock { $0 = isGoingBack }
+            latest = nil
+        }
+    }
+
+    /// The Finder moved or renamed the file. A copy that is saved now takes its versions from there.
+    func moved(to url: URL) { latest.withLock { $0?.moved(to: url) } }
 }
 
 /// The only thing that writes the journal, away from the main thread and in order.
@@ -41,24 +54,22 @@ actor JournalKeeper {
 
     init(_ journal: RecoveryJournal?) { self.journal = journal }
 
-    func record(_ package: ProjectPackage) throws {
-        if !isClosed { try journal?.record(package) }
-    }
-
-    func reset(to package: ProjectPackage) throws {
-        if !isClosed { try journal?.reset(to: package) }
-    }
-
-    func note(_ url: URL) {
-        if !isClosed, let journal { JournalClaims.note(url, in: journal.folder) }
+    /// - Parameter url: the project's file. Nil if it has no name yet.
+    func record(_ package: ProjectPackage, for url: URL?) throws {
+        if isClosed { return }
+        // It has to say whose writing it is before there is any in it.
+        if let journal, let url, !JournalClaims.isNoted(url, in: journal.folder) { try JournalClaims.note(url, in: journal.folder) }
+        try journal?.record(package)
+        if let journal { JournalClaims.secure(journal.folder) }
     }
 
     /// Ends the journal. It is only removed when everything in it is safe elsewhere or no longer wanted.
-    func close(removing: Bool) {
+    /// - Parameter isLastCopy: the project's file is gone, so nothing else has what is in here.
+    func close(removing: Bool, isLastCopy: Bool = false) {
         if isClosed { return }
         isClosed = true
         guard let journal else { return }
-        if removing { try? FileManager.default.removeItem(at: journal.folder) }
+        if removing { try? self.journal?.remove() } else if isLastCopy { JournalClaims.noteLastCopy(in: journal.folder) }
         JournalClaims.release(journal.folder)
     }
 }
