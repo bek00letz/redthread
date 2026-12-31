@@ -197,6 +197,7 @@ struct Composer {
         var found: [Found] = [], numbers: [(place: Int, note: Int)] = []
         let text = compose(block, language, look, quotation, pictures: &found, numbers: &numbers) { $0.notesBefore += 1; return "\($0.notesBefore)" }
 
+        if look.staysWithLast, !rules.startsPiece { isHeld = true }
         space(place.above)
         let before = rows.count, wasHeld = isHeld
         let isOnlyPictures = !found.isEmpty && !block.pieces(nil).contains(where: \.hasLetters)

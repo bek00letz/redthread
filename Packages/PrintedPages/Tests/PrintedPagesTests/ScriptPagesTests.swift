@@ -137,6 +137,14 @@ import Testing
         }
     }
 
+    /// "CUT TO:" ends a scene, so it is never the first thing on a page.
+    @Test func aTransitionStaysWithItsScene() throws {
+        for count in 20..<30 {
+            let book = try PrintedPages(try script(.screenplay, [(0..<count).map { (.action, "Line \($0).") } + [(.transition, "cut to:")], [(.sceneHeading, "int. x")]]), design: .screenplay(.a4))
+            for page in book.pages { #expect(book.lines(page).first?.hasPrefix("CUT") == false, "\(count)") }
+        }
+    }
+
     /// The app has no words of its own there yet.
     @Test func inOtherLanguagesTheNameAloneGoesOn() throws {
         var dice = Dice(4)

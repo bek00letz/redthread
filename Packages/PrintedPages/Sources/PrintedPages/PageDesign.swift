@@ -51,6 +51,8 @@ public struct PageDesign: Hashable, Sendable {
         public var before = 0.0, after = 0.0
         /// Never the last thing on a page.
         public var staysWithNext = false
+        /// Never the first thing on a page, because it ends what is above it.
+        public var staysWithLast = false
         /// Below one of these there is no room above it.
         public var joins: Set<BlockKind> = []
 
@@ -178,7 +180,7 @@ public struct PageDesign: Hashable, Sendable {
                 .cue: Look { $0.edge = .ragged; $0.insets = .init(158.4, 0); $0.before = 1; $0.staysWithNext = true },
                 .parenthetical: Look { $0.edge = .ragged; $0.insets = .init(115.2, 144); $0.staysWithNext = true; $0.joins = [.cue, .dialogue] },
                 .dialogue: Look { $0.edge = .ragged; $0.insets = .init(72, 108); $0.after = 1; $0.joins = [.cue, .parenthetical] },
-                .transition: Look { $0.edge = .opposite; $0.before = 1; $0.after = 1 },
+                .transition: Look { $0.edge = .opposite; $0.before = 1; $0.after = 1; $0.staysWithLast = true },
             ]) { $1 }
         }
     }
@@ -196,7 +198,7 @@ public struct PageDesign: Hashable, Sendable {
                 .cue: Look { $0.edge = .centred; $0.before = 1; $0.staysWithNext = true },
                 .parenthetical: Look { $0.edge = .centred; $0.staysWithNext = true; $0.joins = [.cue, .dialogue] },
                 .dialogue: Look { $0.edge = .ragged; $0.after = 1; $0.joins = [.cue, .parenthetical] },
-                .transition: Look { $0.edge = .opposite; $0.before = 1; $0.after = 1 },
+                .transition: Look { $0.edge = .opposite; $0.before = 1; $0.after = 1; $0.staysWithLast = true },
             ]) { $1 }
         }
     }
