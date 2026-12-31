@@ -40,7 +40,7 @@ public actor BookFinder {
             }
             if result.matches.count > start {
                 result.chapters.append(.init(
-                    id: id, name: Self.name(of: section, names[id] ?? "", project.outline.zone(of: id)), notesBefore: notes,
+                    id: id, name: Self.name(of: section, names[id] ?? "", in: project), notesBefore: notes,
                     matches: start..<result.matches.count
                 ))
             }
@@ -68,14 +68,11 @@ public actor BookFinder {
         return texts
     }
 
-    private static func name(of section: ProjectSection, _ name: String, _ zone: OutlineZone?) -> String {
-        let title = SectionNames.line(section.title.string)
-        if zone == .unplaced {
-            let aside = SectionNames.name(of: .unplaced)
-            let own = title.isEmpty ? section.looseScene.map { SectionNames.line($0.title.string) } ?? "" : title
-            return own.isEmpty ? aside : "\(aside) · \(own)"
-        }
-        return title.isEmpty ? name : "\(name) · \(title)"
+    private static func name(of section: ProjectSection, _ name: String, in project: Project) -> String {
+        guard project.outline.zone(of: section.id) == .unplaced else { return SectionNames.full(name, section.id, in: project) }
+        let title = SectionNames.line(section.title.string), aside = SectionNames.name(of: .unplaced)
+        let own = title.isEmpty ? section.looseScene.map { SectionNames.line($0.title.string) } ?? "" : title
+        return own.isEmpty ? aside : "\(aside) · \(own)"
     }
 }
 

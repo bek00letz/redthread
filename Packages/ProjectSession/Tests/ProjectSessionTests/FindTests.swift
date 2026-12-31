@@ -137,6 +137,18 @@ struct FindTests {
 
     // MARK: Where it was found
 
+    @Test func saysTheNumberOfAChapterOnce() async throws {
+        var project = try InventedText.tides().project, ids = IdentityMaker(InventedText.Dice(5))
+        let chapters = project.outline[.body].map(\.section)
+        try project.updateSection(chapters[0]) { $0.title = "Chapter 1: The lamp" }
+        let aside = try project.addSection(role: .chapter, title: "Chapter 9: The tide", in: .unplaced, ids: &ids)
+        let result = try #require(await BookFinder().find(FindQuery("tide"), in: project))
+        let names = Dictionary(uniqueKeysWithValues: result.chapters.map { ($0.id, $0.name) })
+        #expect(names[chapters[0]] == "Chapter 1: The lamp")
+        #expect(names[chapters[1]] == "Chapter 2 · High tide")
+        #expect(names[aside] == "Not placed · Chapter 9: The tide")
+    }
+
     @Test func saysWhereEverythingIs() async throws {
         let project = try InventedText.tides().project, result = try #require(await BookFinder().find(FindQuery("tide"), in: project))
         #expect(result.chapters.map(\.name) == [
