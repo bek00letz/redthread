@@ -32,6 +32,13 @@ public struct WorkFolders: Sendable, Hashable {
     /// when the author throws an unnamed project away.
     public func arrival(_ id: ProjectID) -> URL { arrivals.appending(path: "\(id)", directoryHint: .isDirectory) }
 
+    /// What was found by reading each project, so it need not be read again.
+    var readings: URL { root.appending(path: "Readings", directoryHint: .isDirectory) }
+
+    /// What this Mac remembers of reading a project. Losing it costs time and nothing else. It holds names from the
+    /// text, so it goes when the author throws the project away, with a name or without.
+    public func reading(_ id: ProjectID) -> URL { readings.appending(path: "\(id).json") }
+
     func draftFolder(_ id: ProjectID) -> URL { drafts.appending(path: "\(id)", directoryHint: .isDirectory) }
 
     func draftFile(_ id: ProjectID) -> URL {

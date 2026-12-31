@@ -102,6 +102,7 @@ public final class ProjectSession {
     private let journal: JournalKeeper
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var troubleHandler: (() -> Void)?
+    private var closers: [(owner: () -> AnyObject?, finish: () async -> Void)] = []
     /// The project as its file has it, or as it was when it was new and empty.
     private var savedProject: Project?
     private var recordedProject: Project
@@ -213,6 +214,11 @@ public final class ProjectSession {
     /// Calls back after every change for as long as the owner lives.
     public func observe(_ owner: AnyObject, _ tell: @escaping (Change) -> Void) {
         observers.append(({ [weak owner] in owner }, tell))
+    }
+
+    /// For those who keep files of their own about the project. Closing waits for them, so they have to be quick.
+    public func beforeClosing(_ owner: AnyObject, _ finish: @escaping () async -> Void) {
+        closers.append(({ [weak owner] in owner }, finish))
     }
 
     public func onTrouble(_ tell: @escaping () -> Void) { troubleHandler = tell }
@@ -453,12 +459,15 @@ public final class ProjectSession {
         pending = nil
         await flush()
         isClosed = true
+        for closer in closers where closer.owner() != nil { await closer.finish() }
+        closers = []
         await journal.close(removing: discarding || !hasUnsavedChanges)
         // The words in there are the author's too, and they chose not to keep them.
         if isUnnamed, discarding { try? FileManager.default.removeItem(at: folders.arrival(project.id)) }
         if isUnnamed, discarding || package.savedState == nil && !hasUnsavedChanges {
             try? FileManager.default.removeItem(at: folders.draftFolder(project.id))
             try? FileManager.default.removeItem(at: folders.place(project.id))
+            try? FileManager.default.removeItem(at: folders.reading(project.id))
         }
     }
 }
