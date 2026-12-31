@@ -21,6 +21,37 @@ struct CardTests {
         return (session, reader)
     }
 
+    @Test("Somebody who comes up often without anything being said about them can be asked about, until the author says something or doesn't want to")
+    func littleKnown() async throws {
+        var ids = IdentityMaker(), project = Project(id: ids.make(), title: "Boats")
+        let section = try project.addSection(role: .chapter, title: "One", ids: &ids), header = try #require(project.sections[section]?.header)
+        let lines = [
+            "“You are late,” said Marek.", "The door was open, and Marek did not look up.", "In the evening Marek counted the boats.",
+            "“Not tonight,” said Marek.", "“Then when?” said Greta.",
+        ]
+        try project.setSection(ProjectSection(header: header, scenes: [ProjectScene(id: ids.make(), blocks: lines.map { TextBlock(id: ids.make(), text: ExactString($0)) })]))
+        let session = try desk.open(project), reader = BookReader(session, nil)
+        #expect(reader.littleKnown.isEmpty, "Nothing was read yet")
+        try await wait { reader.isAtRest }
+        let marek = try #require(reader.littleKnown.first)
+        #expect(reader.littleKnown.map(\.name) == ["Marek"] && marek.passage.quote == "Marek" && marek.section == section, "Greta is there once")
+
+        try reader.leaveAlone(marek.id)
+        #expect(reader.littleKnown.isEmpty && session.project.decisions.map(\.kind) == [.neverAsk] && session.project.item(marek.id) == nil)
+        try await wait { reader.isAtRest }
+        #expect(reader.littleKnown.isEmpty && reader.lostAnswers.isEmpty && list(session, reader).rows.contains { $0.entry?.name == "Marek" }, "They are only not asked about")
+        session.undo()
+        #expect(reader.littleKnown.map(\.name) == ["Marek"])
+
+        try reader.confirm(marek.id, as: .person)
+        #expect(reader.littleKnown.count == 1)
+        try session.addPin(.note("He can’t swim."), at: PinPlace(x: 0, y: 0), belongingTo: [.item(marek.id)])
+        #expect(reader.littleKnown.isEmpty, "The author said something")
+        // In the invented book everybody has something on their card, or comes up too seldom.
+        let (_, other) = try await open()
+        #expect(!other.littleKnown.contains { ["Tobin", "Ilse Brandt"].contains($0.name) })
+    }
+
     private func chapter(_ session: ProjectSession) -> (SectionID) -> String {
         { Contents(session.project).fullName(of: $0, in: session.project) }
     }

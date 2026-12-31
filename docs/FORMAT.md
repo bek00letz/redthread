@@ -172,7 +172,7 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 
 - **`misread` and `still-fits` were names without a meaning in 1.1,** and nothing wrote them.
 - **Somebody the project has no item for** is known by identity and by name. `names` holds what they are called and `world` where, for `fact`, `not-about`, `born` and `mention`. The name counts when the identity is gone, for example after a rename or on another Mac.
-- **`later` and `never-ask` say what was asked:** `answer` is the kind of decision that would settle it, such as `same-thing` or `fact`. A question about names holds the names, one about words the passages. [READING.md](READING.md#never-asked-twice) says when it still counts.
+- **`later` and `never-ask` say what was asked:** `answer` is the kind of decision that would settle it, such as `same-thing` or `fact`. A question about names holds the names, one about words the passages. `tell-more` is no kind of its own: it says that the author doesn't want to be asked to say more about the subject, who may not be in the project yet. [READING.md](READING.md#never-asked-twice) says when it still counts.
 - **`comesBack` is a plain day** like those in the writing history (`2031-04-02`), on the author's calendar when they answered. Changing time zone moves nothing.
 - A day that can't be read stays in the file as it is, and the question stays away.
 - `Packages/StoryReading` turns these into its own types and back, in one file.

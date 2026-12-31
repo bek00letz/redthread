@@ -38,6 +38,37 @@ struct PinboardTests {
         #expect(session.history.past.count == 9)
     }
 
+    @Test("Whoever a new note belongs to comes into the book with its first letter, and the rest of the word is the same undo")
+    func writingForSomebodyNew() throws {
+        let (session, _) = try open(), id = ItemID(UUID())
+        var pin: PinID?
+        for length in 1...7 {
+            pin = try session.writePin(pin, String("The oil".prefix(length)), newAt: origin, belongingTo: [.item(id)], typed: (length - 1, length)) {
+                try session.change("Add person") { project, _ in
+                    try project.addItem("Marek", id: id, foundAs: .person)
+                    return nil
+                }
+            }
+        }
+        let note = try #require(session.project.board?.pins.first)
+        #expect(session.project.belongings.owners(of: note) == [.item(id)] && note.shows == .note("The oil") && session.history.past.map(\.name) == ["Note"])
+        session.undo()
+        #expect(session.project.item(id) == nil && session.project.board?.pins == [])
+        session.redo()
+        #expect(session.project.item(id) != nil && session.project.board?.pin(note.id)?.shows == .note("The oil"))
+        // If somebody can't come into the book, there is no note either.
+        #expect(throws: EditError.self) { try session.writePin(nil, "A", newAt: origin) { throw EditError.noSuchItem } }
+        #expect(session.project.board?.pins.count == 1)
+    }
+
+    @Test("What was asked last is at the end, once, and only the last ones are kept")
+    func asked() {
+        var memory = WindowMemory()
+        for number in 0..<250 { memory.wasAsked("\(number)") }
+        memory.wasAsked("100")
+        #expect(memory.asked.count == 200 && memory.asked.last == "100" && memory.asked.filter { $0 == "100" }.count == 1 && memory.asked.first == "50")
+    }
+
     @Test("A new note is pinned with its first letter, and what is written in one go is one undo")
     func writing() throws {
         let (session, _) = try open(), chapter = Subject.section(session.firstChapter), place = PinPlace(x: 40, y: 60)

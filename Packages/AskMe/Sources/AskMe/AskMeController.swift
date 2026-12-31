@@ -21,8 +21,9 @@ public final class AskMeController: NSViewController {
     private var session: ProjectSession { desk.session }
     private var dice: any RandomNumberGenerator
     public private(set) var question: OwnQuestion?
-    /// They went to look something up. The same question waits for them.
-    private var isLookingUp = false
+    private var source: (any QuestionSource)?
+    /// They went to look something up. The same question waits for them, with the note they began.
+    private var left: (pin: PinID?, Void)?
     private var isShown = false
 
     let column = AskMeColumn()
@@ -71,9 +72,16 @@ public final class AskMeController: NSViewController {
     func appear() {
         guard !isShown else { return }
         isShown = true
+        defer { left = nil }
         // Whoever comes back from looking something up goes on with it, unless it isn't open any more.
-        if isLookingUp, let question, let now = sources.lazy.flatMap({ $0.questions() }).first(where: { $0.id == question.id }) { show(now) } else { next(after: nil) }
-        isLookingUp = false
+        guard let left, let question else { return next(after: nil) }
+        let all = sources.map { $0.questions() }, pin = left.pin.flatMap { session.words(of: .pin($0)) == nil ? nil : $0 }
+        if let now = all.joined().first(where: { $0.id == question.id }) {
+            show(now, among: all, goingOnIn: pin)
+        } else if question.who != nil, pin != nil {
+            // Nobody asks about them any more, because there is this note.
+            show(question, among: all, goingOnIn: pin)
+        } else { next(after: nil) }
     }
 
     func disappear() {
@@ -96,12 +104,13 @@ public final class AskMeController: NSViewController {
     // MARK: Asking
 
     private func next(after current: OwnQuestion?) {
-        let next = NextQuestion.choose(among: sources.map { $0.questions() }, asked: session.memory.asked, current: current?.id, &dice)
-        show(next)
+        let all = sources.map { $0.questions() }, next = NextQuestion.choose(among: all, asked: session.memory.asked, current: current?.id, &dice)
+        source = next.flatMap { next in all.firstIndex { $0.contains { $0.id == next.id } } }.map { sources[$0] }
+        show(next, among: all)
         if let next { session.memory.wasAsked(next.id) }
     }
 
-    private func show(_ new: OwnQuestion?) {
+    private func show(_ new: OwnQuestion?, among all: [[OwnQuestion]], goingOnIn pin: PinID? = nil) {
         note.end()
         question = new
         guard let new else { return column.show(nil, place: "", mayAskAnother: false) }
@@ -109,9 +118,9 @@ public final class AskMeController: NSViewController {
         let sentence = project.sections[new.section]?.passage(in: new.raisedBy.block, 0..<Int.max).map { FoundSentence(around: new.raisedBy.range, in: $0.quote) }
         column.show(
             (new.words, sentence, new.who), place: Contents(project).fullName(of: new.section, in: project),
-            mayAskAnother: sources.contains { $0.questions().contains { $0.id != new.id } }
+            mayAskAnother: all.joined().contains { $0.id != new.id }
         )
-        note.begin(for: new.about, spoken: "Your note. \(new.words)")
+        note.begin(for: new.about, spoken: "Your note. \(new.words)", goingOnIn: pin)
     }
 
     /// Without a word about the one before. What was written about it stays.
@@ -125,7 +134,7 @@ public final class AskMeController: NSViewController {
     }
 
     func neverAgain() {
-        guard let question, question.who != nil, let source = sources.first(where: { $0.questions().contains { $0.id == question.id } }) else { return NSSound.beep() }
+        guard let question, question.who != nil, let source else { return NSSound.beep() }
         note.end()
         do { try source.neverAgain(question) } catch { return NSSound.beep() }
         next(after: question)
@@ -134,7 +143,7 @@ public final class AskMeController: NSViewController {
 
     private func look() {
         guard let question else { return }
-        isLookingUp = true
+        left = (note.pin, ())
         onGo(question.raisedBy, question.section)
     }
 

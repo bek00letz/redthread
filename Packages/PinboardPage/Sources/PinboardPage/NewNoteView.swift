@@ -34,13 +34,16 @@ public final class NewNoteView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// - Parameter name: what this is, for someone who can't see it.
-    public func begin(for subject: Subject, spoken name: String) {
+    /// - Parameters:
+    ///   - name: what this is, for someone who can't see it.
+    ///   - pin: the note that was begun here before, if it is still there.
+    public func begin(for subject: Subject, spoken name: String, goingOnIn pin: PinID? = nil) {
         end()
         (self.subject, self.name) = (subject, name)
         paper.strip = PinFace.Strip([desk.look(of: subject)].compactMap(\.self))
         paper.editor.beforeNew = { [weak desk] in try desk?.guide?.confirm(subject) }
-        showNew()
+        self.pin = pin
+        if let pin { paper.editor.show(.pin(pin), spoken: name) } else { showNew() }
     }
 
     private func showNew() {

@@ -43,9 +43,11 @@ public final class HoleQuestions: QuestionSource {
         let project = session.project, contents = Contents(project)
         return project.holes.compactMap { hole in
             guard let section = project.sections[hole.section], let words = section.passage(in: hole.block, hole.range) else { return nil }
-            // Not by its number in the paragraph, which changes when one before it is filled.
+            // Not by its number in the paragraph, which changes when one before it is filled. The words themselves have no
+            // business in what this Mac remembers, so they only leave a number behind.
+            let mark = hole.words.utf8.reduce(UInt64(0xCBF2_9CE4_8422_2325)) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
             return OwnQuestion(
-                id: "hole \(hole.block) \(hole.words)", hole.words, raisedBy: words, in: hole.section,
+                id: "hole \(hole.block) \(String(mark, radix: 36))", hole.words, raisedBy: words, in: hole.section,
                 about: contents.subject(of: section.owner(of: hole.block), in: project)
             )
         }

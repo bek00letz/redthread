@@ -263,6 +263,19 @@ Decided by the author. Their reason leads every later choice: "This is more like
 - **All notes are yellow, like post-its.** There is no colour to choose.
 - **Photos and PDFs can be made larger and smaller,** by a corner or with + and -. Their proportions always stay, and nothing snaps.
 
+## Ask me something
+
+The author's idea, for an evening when they feel they should write and have nothing to write. They ask, and get one question from their own book. What they jot down goes on the pinboard, and never into the book. Not yet in the app: where it opens is still theirs to decide.
+
+- **Only when they ask.** One command in a menu. No button, no reminder, no count, no streaks, and never by itself.
+- **One question at a time, and only a question.** It never suggests an answer and never says why it asks. The sentence it comes from may stand below it, and a click goes there. Coming back finds the same question and the note as it was.
+- **Two kinds for now:** an open hole, in the author's own words, and "Tell me more about Tobin" for a person or place that comes up often while their card has next to nothing. Nobody who is there only once, and nobody the reading is unsure about.
+- **What is jotted down is a yellow note** that belongs to that person or place, or to the scene of the hole. The hole stays open, because the jotting isn't the text.
+- **Another question comes without a word about the one before.** Never the same twice in a row, not always the first in the book, and what was asked lately waits until everything else was.
+- **"Don't ask about Tobin" holds for ever,** and is undone like any answer. A hole can only be passed over for now: the author made it.
+- **Closing it keeps what is half written.** Without a letter it leaves nothing behind.
+- **With nothing to ask it says so in one line,** and makes nothing up.
+
 ## The board surface
 
 Decided by the author, for the pinboard and all three boards.
