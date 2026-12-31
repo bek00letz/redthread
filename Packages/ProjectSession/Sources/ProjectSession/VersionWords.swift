@@ -63,6 +63,7 @@ extension VersionFailure {
                     : "\(parts.count) chapters of this version can’t be read, and they would be lost. You can bring back the others one by one."
         case .noSuchSection: "It isn’t in this version, or it can’t be read there."
         case .pictures(let doubt): doubt.advice
+        case .cancelled: "It was stopped before anything changed."
         }
         return Explanation(title, "\(calm) \(advice)")
     }

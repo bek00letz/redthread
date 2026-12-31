@@ -201,7 +201,7 @@ Words never disappear without a word, however they arrive.
 
 ## Versions
 
-- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
+- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing. It is asked for in a task, and whoever closes the list or presses Escape before the change is made cancels that task: nothing changes, and a save that is under way ends without a version. Only one that was in the file by then stays.
 - **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need. Copies are written in the order they were handed over (`ProjectDocument.leaving`), and each save hears only about its own.
 
 - **An older version is drawn by the page itself.** `ProjectSession(lookingAt:)` has no file and no journal and refuses every change, so `SectionEditor` shows it like any chapter. There is no second renderer.

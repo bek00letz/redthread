@@ -14,7 +14,10 @@ final class RenameController {
     private var draft: RenameDraft?
     /// What the list shows, and the project it was worked out for.
     private var shown: (list: RenameList, draft: RenameDraft, project: Project)?
-    private var isWorking = false, isWanted = false, isChanging = false
+    private var isWorking = false, isWanted = false
+    /// The change that is being made. Whoever closes the list or opens it for somebody else before that takes it back.
+    private var changing: Task<Void, Never>?
+    private var isChanging: Bool { changing != nil }
     /// They pressed the button, and it waits for the list to catch up.
     private var isPressed = false
     private var waiting: DispatchWorkItem?
@@ -43,6 +46,7 @@ final class RenameController {
         session.attention.turned()
         split.find.close()
         if draft?.item == entity.id, isShown { return focus() }
+        takeBack()
         let new = RenameDraft(entity.id)
         (draft, shown, isPressed) = (new, nil, false)
         split.lendSidebar()
@@ -58,6 +62,7 @@ final class RenameController {
     func close() {
         guard isShown else { return }
         waiting?.cancel()
+        takeBack()
         (draft, shown, isPressed) = (nil, nil, false)
         // Before it goes, so that the next letter is already where they wrote.
         if split.keyboard?.isIn(list.view) == true { split.editor?.comeBack() }
@@ -65,6 +70,13 @@ final class RenameController {
         split.sidebar.cover(with: nil)
         split.giveSidebarBack()
         people.isAsking = true
+    }
+
+    private func takeBack() {
+        guard let changing else { return }
+        changing.cancel()
+        self.changing = nil
+        if let item = shown?.draft.item { people.follow(item, names: []) }
     }
 
     /// The rows of the sidebar are needed.
@@ -163,29 +175,31 @@ final class RenameController {
 
     private func rename() {
         guard let shown, shown.list.canChange, !isChanging else { return }
-        isChanging = true
         // Their place on the page goes along with the words around it.
         split.editor?.comeBack()
         let new = shown.list, item = shown.draft.item
         // Before the change: the next reading may be there before the file is saved, and the card has to know the new name by then.
         people.follow(item, names: new.names)
-        Task {
-            var problem: (any Error)?
-            do { try await session.rename(new, undoName: "Rename everywhere", keeping: "Before renaming \(Quoted.name(new.oldName))") } catch { problem = error }
-            isChanging = false
-            if problem != nil { people.follow(item, names: []) }
+        changing = Task {
+            var problem: VersionFailure?
+            do { try await session.rename(new, undoName: "Rename everywhere", keeping: "Before renaming \(Quoted.name(new.oldName))") } catch { problem = VersionFailure(error) }
+            // Otherwise the list is closed, or somebody else's by now.
+            let isOurs = !Task.isCancelled
+            if isOurs { changing = nil }
+            if isOurs || problem == nil { people.follow(item, names: problem == nil ? new.names : []) }
             switch problem {
             case nil:
                 split.asking.renamed(item, to: new.newName, new.wordChanges)
-                close()
+                if isOurs { close() }
                 UndoDesk.shared.offer(session)
                 (split.view.window?.windowController as? ProjectWindowController)?.say(.renamed(new.oldName, new.newName, new.count))
+            case _? where !isOurs: break
             case _? where !isCurrent:
                 // They wrote on while the version was being saved. The list shows what is new, if anything is.
                 isPressed = true
                 workSoon(after: 0)
             case let failure?:
-                if let window = split.view.window { VersionFailure(failure).words(.renaming, app: Product.name).show(on: window) }
+                if let window = split.view.window { failure.words(.renaming, app: Product.name).show(on: window) }
             }
         }
     }

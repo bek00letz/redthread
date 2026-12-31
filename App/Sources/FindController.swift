@@ -21,6 +21,8 @@ final class FindController {
     /// The page they are marked on.
     private weak var markedPage: SectionEditor?
     private var telling: DispatchWorkItem?
+    /// The words that are being replaced. Whoever closes the search before that takes it back.
+    private var replacing: Task<Void, Never>?
 
     init(_ split: ProjectSplitController) {
         self.split = split
@@ -65,6 +67,7 @@ final class FindController {
         let hadKeyboard = [bar.view, list.view].contains { isIn($0) }
         hideBar()
         hideList()
+        replacing?.cancel()
         search.close()
         arrivedAt = nil
         guard hadKeyboard, let editor = split.editor else { return }
@@ -189,16 +192,17 @@ final class FindController {
     }
 
     func replaceAll() {
+        guard !search.isAtWork else { return }
         split.editor?.finishTyping()
         let verb = search.verb, isRemoving = search.isRemoving
-        Task {
+        replacing = Task {
             do throws(VersionFailure) {
                 let count = try await search.replaceAll(undoName: { "\(verb) \($0.formatted())" }, keeping: search.versionName)
                 guard count > 0 else { return }
                 UndoDesk.shared.offer(split.session)
                 (split.view.window?.windowController as? ProjectWindowController)?.say(.replaced(count, isRemoved: isRemoving))
             } catch {
-                explain(error)
+                if error != .cancelled { explain(error) }
             }
         }
     }

@@ -30,6 +30,8 @@ final class VersionsController: NSViewController {
     private var names: Contents
     private var work: Task<Void, Never>?
     private(set) var isBusy = false
+    /// What is being brought back. Escape takes it back until then.
+    private var changing: Task<Void, Never>?
 
     var onLeave: (SectionID?) -> Void = { _ in }
 
@@ -118,7 +120,10 @@ final class VersionsController: NSViewController {
         addChild(host)
         addChild(list)
         let back = VersionsBackView(frame: NSRect(x: 0, y: 0, width: 1080, height: 760))
-        back.onCancel = { [weak self] in self?.leave(nil) }
+        back.onCancel = { [weak self] in
+            self?.changing?.cancel()
+            self?.leave(nil)
+        }
         for view in [header, line, host.view, side, list.view] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             back.addSubview(view)
@@ -432,7 +437,7 @@ final class VersionsController: NSViewController {
         guard !isBusy else { return }
         isBusy = true
         refreshHeader()
-        Task {
+        changing = Task {
             do {
                 let kept = try await body()
                 isBusy = false
@@ -443,7 +448,8 @@ final class VersionsController: NSViewController {
             } catch {
                 isBusy = false
                 refreshHeader()
-                explain(VersionFailure(error).words(attempt, app: Product.name))
+                let failure = VersionFailure(error)
+                if failure != .cancelled { explain(failure.words(attempt, app: Product.name)) }
             }
         }
     }
