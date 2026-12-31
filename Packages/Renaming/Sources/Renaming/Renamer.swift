@@ -9,14 +9,18 @@ import StoryMemory
 /// it another name. Whatever is left over is put to the author, or left alone with the reason.
 public struct Renamer: Sendable {
     private let languages: [String: RenameLanguage]
+    private let tagger: @Sendable () -> any WordTagger
 
-    public init(languages: [RenameLanguage] = [.english] + RenameLanguage.withEndings) {
+    public init(
+        languages: [RenameLanguage] = [.english] + RenameLanguage.withEndings, tagger: @escaping @Sendable () -> any WordTagger = { MacTagger() }
+    ) {
+        self.tagger = tagger
         self.languages = Dictionary(languages.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
     }
 
     /// - Parameter record: the memory's latest reading. Without one nobody is known, and little is sure.
     public func plan(_ name: NewName, in project: Project, record: StoryRecord) -> RenamePlan {
-        var search = Search(name, project, record, languages)
+        var search = Search(name, project, record, languages, tagger())
         var plan = RenamePlan(name: name, project: project)
         for text in project.texts {
             for (group, entry) in search.entries(in: text) {
@@ -82,11 +86,13 @@ struct Search {
     private let blocks: [BlockID: TextBlock]
     private let ownCards: Set<ItemID>
     let verses: Set<BlockID>
-    private let tagger = NLTagger(tagSchemes: [.lexicalClass, .nameType])
+    private let tagger: any WordTagger
+    private var wordData: [String: Bool] = [:]
     private var dates: [LanguageTag: Set<String>] = [:]
     private var wellKnownPlaces: [String: Bool] = [:]
 
-    init(_ name: NewName, _ project: Project, _ record: StoryRecord, _ languages: [String: RenameLanguage]) {
+    init(_ name: NewName, _ project: Project, _ record: StoryRecord, _ languages: [String: RenameLanguage], _ tagger: any WordTagger) {
+        self.tagger = tagger
         self.name = name
         self.project = project
         self.record = record
@@ -355,7 +361,7 @@ struct Search {
     /// Doubts about who is meant, which end when the author points at the words.
     private func isAboutWhom(_ reason: RenamePlan.Reason) -> Bool {
         switch reason {
-        case .sharedWith, .partOfAnotherName, .mayBeAnother, .mayBeAPlace, .mayBeAPerson, .mayBeASaying, .afterArticle, .afterTitle, .afterInitial, .mayBeAThing, .beforeANoun, .besideAName, .inItalics, .inQuotes, .memory: true
+        case .sharedWith, .partOfAnotherName, .mayBeAnother, .mayBeAPlace, .mayBeAPerson, .mayBeASaying, .afterArticle, .afterTitle, .afterInitial, .mayBeAThing, .beforeANoun, .besideAName, .inItalics, .inQuotes, .noWordData, .memory: true
         default: false
         }
     }
@@ -400,6 +406,7 @@ struct Search {
         let plain = text.text.string, first = words[hit.words.lowerBound], last = words[hit.words.upperBound - 1]
         var result: [RenamePlan.Reason] = []
         if language == nil || language!.namesTakeEndings { result.append(.language(text.language)) }
+        if let language, !language.namesTakeEndings, !hasWordData(language) { result.append(.noWordData(text.language)) }
         if hit.isAcrossALine { result.append(.acrossALine) }
         if hit.isJoinedOtherwise || hit.letters == .mixed { result.append(.writtenDifferently) }
         let before = hit.words.lowerBound > 0 ? words[hit.words.lowerBound - 1] : nil
@@ -532,14 +539,19 @@ struct Search {
         return [nil, .noun, .adjective, .otherWord].contains(tagged(word, plain, .lexicalClass, "en"))
     }
 
-    /// What the Mac's own tagger makes of a word. Its `tagHypotheses` would say how sure it is, but crashes far into
-    /// a long paragraph on macOS 27.
     private func tagged(_ word: Word, _ plain: String, _ scheme: NLTagScheme, _ language: String) -> NLTag? {
-        if tagger.string != plain {
-            tagger.string = plain
-            tagger.setLanguage(NLLanguage(language), range: plain.startIndex..<plain.endIndex)
+        tagger.tag(at: word.range.lowerBound, in: plain, scheme, language: language)
+    }
+
+    /// Whether the tagger knows this language. Without that a place is taken for a person and nothing says so.
+    private mutating func hasWordData(_ language: RenameLanguage) -> Bool {
+        if let known = wordData[language.code] { return known }
+        let result = !language.knownAnswers.isEmpty && language.knownAnswers.allSatisfy { answer in
+            let scheme: NLTagScheme = [.personalName, .placeName, .organizationName].contains(answer.tag) ? .nameType : .lexicalClass
+            return Words.read(answer.sentence).first { $0.key == answer.word }.map { tagged($0, answer.sentence, scheme, language.code) } == answer.tag
         }
-        return tagger.tag(at: String.Index(utf16Offset: word.range.lowerBound, in: plain), unit: .word, scheme: scheme).0
+        wordData[language.code] = result
+        return result
     }
 
     /// Bold or italic that is only for the name, or that changes inside one of its words.

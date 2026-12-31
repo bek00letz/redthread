@@ -3,11 +3,11 @@ import ProjectModel
 import Renaming
 import Testing
 
-/// Scores the rules against the practice stories. One thing is a test and not only a score: no wrong change is sure.
+/// Scores the rules against the practice stories, with the Mac's own tagger as in the app. One thing is a test and not only a score: no wrong change is sure.
 struct ScoreTests {
     @Test("No wrong change is ever sure", .serialized, arguments: ["first-story", "second-story"])
     func score(_ name: String) async throws {
-        let story = try Story.named(name), plan = await story.plan()
+        let story = try Story.named(name), plan = await story.plan(Renamer())
         func entry(_ mark: Story.Mark, in list: [RenamePlan.Entry]) -> RenamePlan.Entry? {
             list.first { $0.place == mark.place && $0.range.overlaps(mark.range) }
         }
