@@ -569,16 +569,20 @@ struct NothingLostTests {
     func helperThatNeverReturns() async throws {
         let url = try desk.save(InventedText.novel(), as: "Novel")
         let named = try desk.open(url), unnamed = try desk.new(), unwanted = try desk.new()
-        let helper = NSObject(), limit = Duration.milliseconds(200), all = [named, unnamed, unwanted]
+        var tides = try InventedText.tides().project, ids = IdentityMaker()
+        tides = tides.duplicated(ids: &ids)
+        let trashed = try desk.open(try desk.save(tides, as: "Tides"))
+        let helper = NSObject(), limit = Duration.milliseconds(200), all = [named, unnamed, unwanted, trashed]
         var asked = 0, late: [CheckedContinuation<Void, Never>] = []
         try named.type(" INJOURNAL")
         try unnamed.type("INDRAFT")
         try unwanted.type("INTRASH")
+        try trashed.type("INJOURNALTOO")
         for session in all {
             session.closingLimit = limit
             session.beforeClosing(helper) { [desk] in
                 asked += 1
-                #expect(!desk.files(with: session === named ? "INJOURNAL" : session === unnamed ? "INDRAFT" : "INTRASH").isEmpty)
+                #expect(!desk.files(with: session === named ? "INJOURNAL" : session === unnamed ? "INDRAFT" : session === trashed ? "INJOURNALTOO" : "INTRASH").isEmpty)
                 // Not even being cancelled makes it return.
                 await withCheckedContinuation { late.append($0) }
                 _ = try? desk.noteReading(session.project.id)
@@ -589,17 +593,22 @@ struct NothingLostTests {
         // Nobody has let the helpers go yet, so these only return because they don't wait for them.
         await Departure.close([Departure.Book(named) {}, Departure.Book(unnamed) {}])
         await unwanted.close(discarding: true)
-        while asked < 6 { await Task.yield() }
-        #expect(late.count == 3)
+        await trashed.close()
+        while asked < 8 { await Task.yield() }
+        #expect(late.count == 4)
+        // This book has a name, and goes to the Trash from the library.
+        let library = ProjectLibrary(folders: desk.folders), file = desk.file("Tides")
+        try await library.moveToTrash(library.add(file), at: file)
         #expect(try desk.open(url).wholeText.contains("INJOURNAL"))
         #expect(desk.unnamedText() == "INDRAFT\n")
 
         // It comes back after all. What it writes about a book that was thrown away doesn't stay.
         for one in late { one.resume() }
         let reading = { [desk] (session: ProjectSession) in FileManager.default.fileExists(atPath: desk.folders.reading(session.project.id).path) }
-        for _ in 0..<500 where !reading(named) || reading(unwanted) { try await Task.sleep(for: .milliseconds(20)) }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(reading(named) && !reading(unwanted))
+        try await wait(for: "what was read of a book that is still there") { reading(named) && reading(unnamed) }
+        try await wait(for: "the others to go") { !reading(unwanted) && !reading(trashed) }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(reading(named) && reading(unnamed) && !reading(unwanted) && !reading(trashed))
     }
 
     @Test("Closing without having asked keeps a project without a name")

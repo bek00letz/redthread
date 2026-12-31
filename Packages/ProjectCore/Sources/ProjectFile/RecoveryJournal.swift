@@ -32,6 +32,9 @@ public struct RecoveryJournal: Sendable {
         /// The fingerprints of the project's files as they were read, in a record that begins a journal. Nil in the
         /// others, and in those from before this was written down.
         var read: [String: String]?
+        /// The fingerprints of parts the author did not write in: each stands in for one that the file could not give.
+        /// In the same records as `read`.
+        var standIns: [String: String]?
 
         var json: JSON {
             var fields = FieldWriter()
@@ -42,19 +45,36 @@ public struct RecoveryJournal: Sendable {
                 part.set("content", parts[path] ?? nil)
                 return part.finish(JSONObject())
             }))
-            fields.set("read", read.map { read in .array(read.keys.sorted().map { path in
-                var file = FieldWriter()
-                file.set("path", .string(ExactString(path)))
-                file.set("sha256", read[path].map { .string(ExactString($0)) })
-                return file.finish(JSONObject())
-            }) })
+            fields.set("read", read.map(Self.list))
+            if let standIns, !standIns.isEmpty { fields.set("standIns", Self.list(standIns)) }
             return fields.finish(JSONObject())
         }
 
-        init(base: String?, parts: [String: JSON?], read: [String: String]? = nil) {
+        private static func list(_ files: [String: String]) -> JSON {
+            .array(files.keys.sorted().map { path in
+                var file = FieldWriter()
+                file.set("path", .string(ExactString(path)))
+                file.set("sha256", files[path].map { .string(ExactString($0)) })
+                return file.finish(JSONObject())
+            })
+        }
+
+        private static func files(_ list: JSON?, _ place: String) throws -> [String: String]? {
+            guard let list else { return nil }
+            guard case .array(let list) = list else { throw FormatError(place: place, reason: "expected a list") }
+            var files: [String: String] = [:]
+            for value in list {
+                var file = try FieldReader(value, place: place)
+                files[try file.requiredText("path").string] = try file.requiredText("sha256").string
+            }
+            return files
+        }
+
+        init(base: String?, parts: [String: JSON?], read: [String: String]? = nil, standIns: [String: String]? = nil) {
             self.base = base
             self.parts = parts
             self.read = read
+            self.standIns = standIns
         }
 
         init(json: JSON) throws {
@@ -66,16 +86,8 @@ public struct RecoveryJournal: Sendable {
                 let path = try part.requiredText("path").string
                 parts.updateValue(part.value("content"), forKey: path)
             }
-            if let files = fields.value("read") {
-                guard case .array(let files) = files else {
-                    throw FormatError(place: "journal.read", reason: "expected a list")
-                }
-                read = [:]
-                for value in files {
-                    var file = try FieldReader(value, place: "journal.read")
-                    read?[try file.requiredText("path").string] = try file.requiredText("sha256").string
-                }
-            }
+            read = try Self.files(fields.value("read"), "journal.read")
+            standIns = try Self.files(fields.value("standIns"), "journal.standIns")
         }
     }
 
@@ -103,6 +115,8 @@ public struct RecoveryJournal: Sendable {
     public private(set) var holdsEarlierWork = false
     /// The files of the project as they were read when this journal began. Nil if it doesn't say.
     private var read: [String: String]?
+    /// The parts in it that stood in for one of the file when it began, as they were then.
+    private var standIns: [String: String] = [:]
     /// Every part of the project as last recorded. Nil means it was deleted.
     private var merged: [String: JSON?] = [:]
     /// Length of the file up to its last complete record.
@@ -139,10 +153,12 @@ public struct RecoveryJournal: Sendable {
             if record.base != base {
                 merged = [:]
                 read = nil
+                standIns = [:]
             }
             base = record.base
             merged.merge(record.parts) { _, new in new }
             read = record.read ?? read
+            standIns = record.standIns ?? standIns
         }
         holdsEarlierWork = !merged.isEmpty
     }
@@ -159,7 +175,7 @@ public struct RecoveryJournal: Sendable {
         for path in read.keys where parts[path] == nil && PartPath.historyYear(from: path) == nil {
             parts.updateValue(nil, forKey: path)
         }
-        try replaceAll(with: parts, base: package.savedState, read: read)
+        try replaceAll(with: parts, base: package.savedState, read: read, standIns: package.standInState)
         last = package.project
         lastWriting = package.writing
         holdsEarlierWork = false
@@ -212,7 +228,10 @@ public struct RecoveryJournal: Sendable {
     public mutating func record(_ package: ProjectPackage) throws {
         // Writing on would push out what the author has not been offered yet.
         if holdsEarlierWork { throw JournalError.holdsEarlierWork }
-        guard let last, base == package.savedState else { return try reset(to: package) }
+        // Another chapter can have arrived without any change to the manifest.
+        guard let last, base == package.savedState, read == package.readState, standIns == package.standInState else {
+            return try reset(to: package)
+        }
         let project = package.project
         var changed: [String: JSON?] = [:]
         for (id, section) in project.sections where last.sections[id] != section {
@@ -243,7 +262,7 @@ public struct RecoveryJournal: Sendable {
         if isFull || !isIntact {
             // Also when something else removed or shortened the file: adding to it would leave a hole.
             let known = read
-            try replaceAll(with: whole.filter { $0.value != nil || known?[$0.key] != nil }, base: base, read: known)
+            try replaceAll(with: whole.filter { $0.value != nil || known?[$0.key] != nil }, base: base, read: known, standIns: standIns)
             // One long project must not be folded again on every keystroke.
             if isFull { foldingSize = max(foldingSize, length * 2) }
         } else {
@@ -254,9 +273,11 @@ public struct RecoveryJournal: Sendable {
         lastWriting = package.writing
     }
 
-    private mutating func replaceAll(with parts: [String: JSON?], base: String?, read: [String: String]?) throws {
+    private mutating func replaceAll(
+        with parts: [String: JSON?], base: String?, read: [String: String]?, standIns: [String: String]
+    ) throws {
         try makeFolder()
-        let record = Self.encode(Record(base: base, parts: parts, read: read))
+        let record = Self.encode(Record(base: base, parts: parts, read: read, standIns: standIns))
         let new = folder.appending(path: "journal.new")
         try? FileManager.default.removeItem(at: new)
         try Disk.write(record, to: new)
@@ -266,6 +287,7 @@ public struct RecoveryJournal: Sendable {
         merged = parts
         self.base = base
         self.read = read
+        self.standIns = standIns
     }
 
     private func writePictures(_ package: ProjectPackage) throws {
@@ -297,6 +319,24 @@ public struct RecoveryJournal: Sendable {
         length += record.count
     }
 
+    /// Gives a project back what stood in for the parts its file still can't give. That is not unsaved writing, only what
+    /// this Mac last had of them. It comes before `recover`.
+    public func fillGaps(in package: inout ProjectPackage) {
+        guard holdsEarlierWork else { return }
+        package.fillGaps { path in
+            guard let mark = standIns[path] else { return nil }
+            // As it was at the beginning. What the author wrote in it since is for `recover`.
+            for record in found { if let part = record.parts[path] ?? nil, sha256(part.data) == mark { return part } }
+            return nil
+        }
+    }
+
+    /// Whether a part of the journal is as it was when it began to stand in for one of the file.
+    private func isStandIn(_ path: String, _ part: JSON?) -> Bool {
+        guard let mark = standIns[path], let part else { return false }
+        return sha256(part.data) == mark
+    }
+
     /// What to do with the journal now that a file was opened. Changes nothing on disk.
     ///
     /// The two are only put together if every file the journal knows is as it was in one of the journal's own states:
@@ -309,7 +349,7 @@ public struct RecoveryJournal: Sendable {
         }
         // Of a damaged file the journal may hold a whole one, also without anything new in it.
         let isRescue = package.access != .editable && package.access.canBeCopied
-        guard hasNews || isRescue, var copy = recoverWithoutFile(fallbackID: package.project.id) else { return .nothing }
+        guard hasNews(besides: package.openGaps) || isRescue, var copy = recoverWithoutFile(fallbackID: package.project.id) else { return .nothing }
         if copy.project == package.project { return .nothing }
         for id in copy.project.outline.all where copy.project.sections[id] == nil && merged[PartPath.section(id)] == nil {
             guard let section = package.project.sections[id] else { continue }
@@ -324,7 +364,9 @@ public struct RecoveryJournal: Sendable {
 
     /// Whether a project's file has everything that is in the journal, so the journal can be used for something else.
     public func isContained(in package: ProjectPackage) -> Bool {
-        !holdsEarlierWork || putTogether(with: package)?.project == package.project
+        !holdsEarlierWork || putTogether(with: package)?.project == package.project && standIns.keys.allSatisfy { path in
+            merged[path].flatMap { $0 } == ProjectPackage.part(path, of: package.project, package.writing)
+        }
     }
 
     /// The project with everything from the journal. Nil if the file was changed since by something else.
@@ -333,7 +375,10 @@ public struct RecoveryJournal: Sendable {
         guard isLater(than: disk) else { return nil }
         var parts = ProjectParts.encode(package.project)
         for (path, part) in merged where PartPath.historyYear(from: path) == nil {
-            if isOnlyAGap(path, part, in: disk) { continue }
+            // The file says better what this part is, if it can.
+            if isOnlyAGap(path, part, in: disk) || isStandIn(path, part) { continue }
+            // It came after the author wrote in what stood in for it. There are two of it now.
+            if standIns[path] != nil, disk.fingerprints[path] != nil, !hasSaved(path, disk) { return nil }
             parts[path] = part
         }
         let (project, notices) = ProjectParts.decode(parts.mapValues { .success($0) }, fallbackID: package.project.id)
@@ -346,6 +391,11 @@ public struct RecoveryJournal: Sendable {
         recovered.writing = writing(besides: package.writing)
         recovered.restoreUnsavedPictures(storedPictures())
         return recovered
+    }
+
+    /// Whether a file is one that was saved from this journal.
+    private func hasSaved(_ path: String, _ disk: DiskState) -> Bool {
+        found.contains { record in record.parts[path].map { disk.agrees(path, with: $0) } ?? false }
     }
 
     /// The files of a project as they were found.
@@ -361,7 +411,7 @@ public struct RecoveryJournal: Sendable {
             parts = ProjectParts.encode(package.project)
             fingerprints = package.readState
             listed = package.filesListed
-            waiting = Set(package.notices.filter { $0.kind == .missing || $0.kind == .damaged }.map(\.path))
+            waiting = Set(package.notices.filter { [.missing, .damaged, .stillOnItsWay].contains($0.kind) }.map(\.path))
                 .union(package.unreadableFiles)
             savedState = package.savedState
         }
@@ -396,7 +446,7 @@ public struct RecoveryJournal: Sendable {
         var wrong = Set((known ?? [:]).filter { isText($0.key) && !disk.agrees($0.key, withFingerprint: $0.value) }.keys)
         for record in found {
             for (path, part) in record.parts where isText(path) {
-                if isOnlyAGap(path, part, in: disk) || disk.agrees(path, with: part) {
+                if isOnlyAGap(path, part, in: disk) || isStandIn(path, part) || disk.agrees(path, with: part) {
                     wrong.remove(path)
                 } else {
                     wrong.insert(path)
@@ -416,10 +466,15 @@ public struct RecoveryJournal: Sendable {
     }
 
     /// Whether the journal holds anything that was not in the file when it began.
-    public var hasNews: Bool {
+    public var hasNews: Bool { hasNews(besides: Set(standIns.keys)) }
+
+    /// - Parameter gaps: the parts that only the journal has. The author didn't write in what stands in for the others,
+    ///   and by now they arrived, or were deleted elsewhere.
+    private func hasNews(besides gaps: Set<String>) -> Bool {
         guard let read else { return true }
         return merged.contains { path, part in
-            PartPath.historyYear(from: path) == nil && part.map { sha256($0.data) } != read[path]
+            if PartPath.historyYear(from: path) != nil || part.map({ sha256($0.data) }) == read[path] { return false }
+            return !isStandIn(path, part) || gaps.contains(path)
         }
     }
 

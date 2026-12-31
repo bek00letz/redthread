@@ -68,6 +68,7 @@ public struct OpenedProject: Sendable {
         }
         for item in found.journals {
             let journal = item.journal
+            if item.isOwn { journal.fillGaps(in: &package) }
             switch journal.recover(for: package) {
             case .nothing:
                 // Otherwise it is all this Mac has of a file that is gone.
@@ -114,7 +115,7 @@ public struct OpenedProject: Sendable {
         if !isUnnamed {
             if package.access != .editable { try? JournalClaims.note(url, in: journal.folder) }
             // The file is here and complete, so a copy that was on its way is no longer needed.
-            if !package.notices.contains(where: { $0.kind == .missing || $0.kind == .damaged }) {
+            if !package.notices.contains(where: { [.missing, .damaged, .stillOnItsWay].contains($0.kind) }) {
                 ProjectPackage.forgetInterruptedSave(of: id, in: folders.arriving)
             }
         }

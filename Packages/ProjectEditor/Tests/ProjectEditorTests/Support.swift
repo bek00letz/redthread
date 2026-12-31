@@ -129,3 +129,15 @@ extension NSAttributedString {
         return true
     }
 }
+
+/// Waits for something that happens by itself, and says so if it never does. It counts how often it looked and not how
+/// long it took: hundreds of tests share the main thread, and on a busy Mac seconds pass without a single look.
+@MainActor func wait(
+    for what: String, _ place: SourceLocation = #_sourceLocation, until isTrue: () throws -> Bool
+) async throws {
+    for _ in 0..<10_000 {
+        if try isTrue() { return }
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    try #require(try isTrue(), "\(what)", sourceLocation: place)
+}

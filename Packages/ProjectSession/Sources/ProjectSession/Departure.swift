@@ -24,7 +24,7 @@ public enum Departure {
         for book in books {
             // The journal first, because it is quick and enough.
             await book.session.flush()
-            if book.session.hasUnsavedChanges, !(book.session.isUnnamed && book.session.isBlank) { try? await book.save() }
+            if book.session.needsSaving, !(book.session.isUnnamed && book.session.isBlank) { try? await book.save() }
             await book.session.flush()
         }
         let unsafe = books.map(\.session).filter { !$0.isSafe }

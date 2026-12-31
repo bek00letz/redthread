@@ -246,7 +246,23 @@ package enum ProjectParts {
         }
 
         notices += replaceRepeatedIdentities(&project)
+        notices += nameWhatIsMissing(&project)
+        var assigned: Set<Subject> = []
+        project.kindAssignments.removeAll { assignment in
+            if assigned.insert(assignment.subject).inserted { return false }
+            notices.append(Notice(.assignedTwice, PartPath.decisions, detail: "\(assignment.subject)"))
+            return true
+        }
+        for item in project.items where project.hasContainerLoop(item.id) {
+            if let index = project.items.firstIndex(where: { $0.id == item.id }) { project.items[index].within = nil }
+            notices.append(Notice(.containsItself, PartPath.story, detail: item.id.description))
+        }
+        return notices
+    }
 
+    /// Worlds and kinds that a part mentions and the project does not have.
+    fileprivate static func nameWhatIsMissing(_ project: inout Project) -> [Notice] {
+        var notices: [Notice] = []
         let worlds = Set(project.worlds.map(\.id))
         var lost: [WorldID] = project.outline.all.compactMap { project.sections[$0]?.header.world }
         lost += project.items.map(\.world)
@@ -258,16 +274,6 @@ package enum ProjectParts {
         for kind in kinds where project.kind(kind) == nil {
             project.kinds.append(CardKind(id: kind, name: "", icon: "", color: .unknown(.null)))
             notices.append(Notice(.missingKind, PartPath.project, detail: kind.description))
-        }
-        var assigned: Set<Subject> = []
-        project.kindAssignments.removeAll { assignment in
-            if assigned.insert(assignment.subject).inserted { return false }
-            notices.append(Notice(.assignedTwice, PartPath.decisions, detail: "\(assignment.subject)"))
-            return true
-        }
-        for item in project.items where project.hasContainerLoop(item.id) {
-            if let index = project.items.firstIndex(where: { $0.id == item.id }) { project.items[index].within = nil }
-            notices.append(Notice(.containsItself, PartPath.story, detail: item.id.description))
         }
         return notices
     }
@@ -320,29 +326,68 @@ package enum ProjectParts {
 
 extension Project {
     /// Adds a section that was part of the book all along and could not be read until now. It goes where the outline
-    /// has it, or else under Not placed. One that is here already stays as it is.
-    package mutating func takeIn(_ section: ProjectSection) {
-        guard sections[section.id] == nil else { return }
+    /// has it, or else under Not placed. One that is here already stays as it is, unless it is the one it replaces.
+    package mutating func takeIn(_ section: ProjectSection, insteadOf standIn: ProjectSection? = nil) {
+        guard sections[section.id] == standIn else { return }
         sections[section.id] = section
         if !outline.all.contains(section.id) { outline[.unplaced].append(OutlineNode(section.id)) }
         _ = ProjectParts.replaceRepeatedIdentities(&self)
+        _ = ProjectParts.nameWhatIsMissing(&self)
+    }
+
+    /// Shows a section as it was, because the one that belongs here can't be read yet. Words can have moved between
+    /// chapters since, so whatever it shares with the others keeps its identity there and gets a new one here.
+    package mutating func standIn(_ section: ProjectSection) {
+        guard sections[section.id] == nil else { return }
+        var ids = IdentityMaker(RepeatableGenerator(seed: id.uuid))
+        let used = Set(collectIdentities()).subtracting([section.id.uuid])
+        takeIn(ProjectParts.yielding(section, to: used, &ids))
     }
 }
 
 extension ProjectParts {
+    /// The section with new identities for all that are used elsewhere. Nothing in it is dropped.
+    fileprivate static func yielding(
+        _ section: ProjectSection, to used: Set<UUID>, _ ids: inout IdentityMaker
+    ) -> ProjectSection {
+        if used.isDisjoint(with: section.identities) { return section }
+        var claims = IdentityClaims(used: used)
+        var copy = withoutRecords(section).claimed(&claims, &ids)
+        copy.header.absorbedScenes = section.header.absorbedScenes
+        copy.header.absorbedSections = section.header.absorbedSections
+        for index in copy.header.absorbedScenes.indices {
+            copy.header.absorbedScenes[index].id = claims.keepOrReplace(copy.header.absorbedScenes[index].id, &ids)
+        }
+        for index in copy.header.absorbedSections.indices {
+            copy.header.absorbedSections[index].id = claims.keepOrReplace(copy.header.absorbedSections[index].id, &ids)
+        }
+        var scenes = copy.scenes
+        for (index, scene) in section.scenes.enumerated() {
+            scenes[index].header.absorbed = scene.header.absorbed
+            for record in scenes[index].header.absorbed.indices {
+                scenes[index].header.absorbed[record].id = claims.keepOrReplace(scenes[index].header.absorbed[record].id, &ids)
+            }
+        }
+        copy.setContent(opening: copy.opening, scenes: scenes)
+        return copy
+    }
+
+    /// Without the scenes and sections that were joined to it.
+    private static func withoutRecords(_ section: ProjectSection) -> ProjectSection {
+        var bare = section
+        bare.header.absorbedScenes = []
+        bare.header.absorbedSections = []
+        bare.setContent(opening: section.opening, scenes: section.scenes.map { scene in
+            ProjectScene(header: SceneHeader(record: scene.header.record), blocks: scene.blocks)
+        })
+        return bare
+    }
+
     /// A scene can be both present and recorded as joined, if files from two different saves were mixed.
     /// The present one keeps the identity. The record keeps its title and note under a new one.
     private static func separateRecords(_ project: inout Project, _ ids: inout IdentityMaker) {
         var used: Set<UUID> = []
-        for section in project.sections.values {
-            var bare = section
-            bare.header.absorbedScenes = []
-            bare.header.absorbedSections = []
-            bare.setContent(opening: section.opening, scenes: section.scenes.map { scene in
-                ProjectScene(header: SceneHeader(record: scene.header.record), blocks: scene.blocks)
-            })
-            used.formUnion(bare.identities)
-        }
+        for section in project.sections.values { used.formUnion(withoutRecords(section).identities) }
         var claims = IdentityClaims(used: used)
         for id in project.outline.all {
             guard var section = project.sections[id] else { continue }
@@ -374,6 +419,8 @@ public struct Notice: Hashable, Sendable, CustomStringConvertible {
         case missing
         /// There, but unreadable. Its bytes are kept.
         case damaged
+        /// Listed by the project and not readable yet. What was open here stands in for it.
+        case stillOnItsWay
         /// Readable, but not what was last saved.
         case changedOutside
         /// Text no outline mentions. It was put under Not placed.

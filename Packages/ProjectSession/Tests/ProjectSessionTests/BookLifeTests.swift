@@ -72,7 +72,7 @@ private final class BookLife {
 
     func step() async throws {
         let book = Int.random(in: 0..<files.count, using: &dice), url = files[book]
-        switch Int.random(in: 0..<24, using: &dice) {
+        switch Int.random(in: 0..<27, using: &dice) {
         case 0..<6:
             guard let session = open[book], session.isEditable, let chapter = session.chapters.randomElement(using: &dice) else { return }
             let new = word(book)
@@ -132,6 +132,11 @@ private final class BookLife {
             }
             unblock()
             wrote(book, "no room")
+        case 21, 22, 23:
+            // The document notices that the file changed, however much of it is there.
+            guard let session = open[book], let fresh = try? ProjectPackage.open(url) else { return }
+            let isShown = session.reload(fresh)
+            wrote(book, "read again \(isShown), \(session.package.notices.count { $0.kind == .stillOnItsWay }) on their way")
         default:
             if open[book] == nil { openBook(book) }
         }

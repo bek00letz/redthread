@@ -137,8 +137,8 @@ struct PagesTests {
         bench.select(20)
         bench.type("lantern ")
         #expect(other.areLinesWaiting)
-        try await Task.sleep(for: .milliseconds(600))
-        #expect(!other.areLinesWaiting && abs(height(of: 9008, on: other) - 100) < 1)
+        try await wait(for: "the lines") { !other.areLinesWaiting }
+        #expect(abs(height(of: 9008, on: other) - 100) < 1)
     }
 
     @Test("Scrolled all the way down, the last lines of a short chapter are still there", arguments: [320, 420, 700, 1200], [17, 26])

@@ -309,7 +309,7 @@ public final class ProjectLibrary {
         await forget(file)
         // A second copy of the same project still has a use for it.
         if let project = ProjectID(entry.project), !entries.values.contains(where: { $0.project == entry.project }) {
-            try? FileManager.default.removeItem(at: folders.reading(project))
+            Readings.forget(project, in: folders)
         }
     }
 
@@ -347,6 +347,7 @@ public final class ProjectLibrary {
             await JournalKeeper(journal).close(removing: true)
             folders.forgetUnnamed(id)
         }
+        if !folders.unnamedProjects().contains(id) { Readings.forget(id, in: folders) }
         await lookAtUnnamed()
     }
 

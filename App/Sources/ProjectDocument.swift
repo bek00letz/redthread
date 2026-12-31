@@ -81,7 +81,10 @@ final class ProjectDocument: NSDocument {
         self.session = session
         isOpen.store(true, ordering: .relaxed)
         session.observe(self) { [weak self] _ in self?.refreshEdited() }
-        session.onTrouble { [weak self] in self?.window?.refreshMessages() }
+        session.onTrouble { [weak self] in
+            self?.refreshEdited()
+            self?.window?.refreshMessages()
+        }
         session.saveFile = { [weak self] copy in
             guard let self else { throw PackageError.fileIsGone }
             try await save(exactly: copy)
@@ -158,7 +161,7 @@ final class ProjectDocument: NSDocument {
     /// The title says whether there is something to save, and AppKit decides from it when to save and what to ask.
     func refreshEdited() {
         guard let session, AppDelegate.shared?.isQuitting != true else { return }
-        let isEdited = session.isUnnamed ? !session.isBlank : session.hasUnsavedChanges
+        let isEdited = session.isUnnamed ? !session.isBlank : session.needsSaving
         if isEdited {
             // Told each time, because every change has to be saved, not only the first.
             updateChangeCount(.changeDone)

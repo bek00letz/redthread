@@ -161,6 +161,12 @@ struct Message: Equatable {
             let parts = lost == 1 ? "One part of this project" : "\(lost) parts of this project"
             return Message(symbol: "exclamationmark.triangle", text: "\(parts) can’t be read. The rest is here, and what can’t be read is kept in the file.")
         }
+        let late = count([.stillOnItsWay])
+        if late > 0 {
+            return Message(symbol: "clock", text: late == 1
+                ? "One part of this project hasn’t arrived yet. Until it’s here, you see it as this Mac last had it."
+                : "\(late) parts of this project haven’t arrived yet. Until they’re here, you see them as this Mac last had them.")
+        }
         if count([.notInOutline]) > 0 {
             return Message(symbol: "tray", text: "Some text had lost its place in the project. It’s under Not placed.")
         }

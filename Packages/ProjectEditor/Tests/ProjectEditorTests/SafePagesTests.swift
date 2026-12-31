@@ -148,6 +148,46 @@ struct SafePagesTests {
         bench.check()
     }
 
+    /// Whether the author's own chapter is the late one, or the one beside it.
+    enum Late: CaseIterable { case own, beside }
+
+    @Test("A chapter the changed file can't give yet stays on its page with the caret in it, and the one from the file follows", arguments: Pages.allCases, Late.allCases)
+    func lateChapter(_ pages: Pages, _ late: Late) async throws {
+        let bench = try await bench(pages), session = bench.session, own = bench.editor.section
+        let all = session.project.outline.all.filter { (session.project.sections[$0]?.length ?? 0) > 60 }
+        let id = late == .own ? own : try #require(all.first { $0 != own }), writing = late == .own ? all.first { $0 != own }! : own
+        for isSaved in [false, true] {
+            let whole = try changedOutside(bench) { try $0.type("LATE\(isSaved) ", replacing: 0..<0, in: id, ids: &$1) }
+            let url = try #require(whole.location), file = url.appending(path: "sections/\(id).json"), waiting = url.appendingPathExtension("late")
+            let before = try #require(bench.session.project.sections[id]?.plainText), shown = [bench.editor, bench.pages.other].compactMap { $0?.section }
+            try FileManager.default.moveItem(at: file, to: waiting)
+            bench.select(7)
+            #expect(session.reload(try ProjectPackage.open(url)))
+            bench.check("read without it")
+            #expect(bench.session.project.sections[id]?.plainText == before && !session.hasUnsavedChanges)
+            #expect([bench.editor, bench.pages.other].compactMap { $0?.section } == shown)
+            #expect(bench.page.selectedRange() == NSRange(location: 7, length: 0))
+            if isSaved {
+                try session.change("Typing") { project, ids in
+                    try project.type("Meanwhile. ", replacing: 0..<0, in: writing, ids: &ids)
+                    return nil
+                }
+                try await session.saveUnnamed()
+                bench.check("saved without it")
+                #expect(bench.session.project.sections[id]?.plainText == before)
+                try? FileManager.default.removeItem(at: file)
+            }
+            try FileManager.default.moveItem(at: waiting, to: file)
+            #expect(session.reload(try ProjectPackage.open(url)))
+            bench.check("arrived")
+            #expect(bench.session.project.sections[id]?.plainText == "LATE\(isSaved) " + before && session.package.notices.isEmpty)
+            #expect([bench.editor, bench.pages.other].compactMap { $0?.section } == shown)
+            bench.type("on ")
+            bench.check("going on")
+            try await session.saveUnnamed()
+        }
+    }
+
     @Test("When a chapter goes and comes back, the page beside shows it again, and the author's own page stays", arguments: [false, true])
     func comingBack(isSame: Bool) async throws {
         let bench = try await bench(isSame ? .sameLeft : .left), session = bench.session

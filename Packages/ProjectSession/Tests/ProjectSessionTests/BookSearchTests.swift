@@ -21,14 +21,7 @@ struct BookSearchTests {
     }
 
     private func settle(_ what: String = "", _ isTrue: () -> Bool, _ place: SourceLocation = #_sourceLocation) async {
-        let end = ContinuousClock.now + .seconds(10)
-        var looks = 0
-        // Hundreds of tests share the main thread, so time alone can pass without a single look.
-        while !isTrue(), .now < end || looks < 500 {
-            looks += 1
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        #expect(isTrue(), "\(what)", sourceLocation: place)
+        try? await wait(for: what, place, until: isTrue)
     }
 
     private func at(_ position: Int) -> BookSearch.Place { .init(section: crossing, range: position..<position) }

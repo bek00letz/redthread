@@ -37,6 +37,10 @@ public enum PackageError: Error, Hashable, Sendable {
 /// | Not as it was read | The save is refused, because someone else changed it |
 /// | Never read, and readable by now | It is taken into the project (`takeIn`) |
 /// | Never read, and still not readable | It is carried along untouched |
+///
+/// While the project is open, its file can be replaced by one whose parts arrive one by one. For a part that such a
+/// file has and can't give yet, what was open here stands in (`keepOpenParts`). The part from the file takes its place
+/// as soon as it can be read, also after a save, unless the author wrote in it meanwhile: then the save is refused.
 public struct ProjectPackage: Sendable {
     public enum Access: Hashable, Sendable {
         case editable
@@ -82,7 +86,11 @@ public struct ProjectPackage: Sendable {
     /// so they go on being reported until they are back.
     private var absent: Set<String> = []
     /// Parts that could be read only after the project was opened, and are in it since.
-    private var late: [String: JSON] = [:]
+    private var late: [String: Arrival] = [:]
+    /// The fingerprints of parts that the file announced and could not give.
+    private var awaited: [String: String] = [:]
+    /// What was open here and stands in for a part of the file that could not be read.
+    private var standIns: [String: StandIn] = [:]
     private var manifestExtras = JSONObject()
     /// Tells one saved state from another. Nil until the project is first saved.
     public private(set) var savedState: String?
@@ -99,6 +107,23 @@ public struct ProjectPackage: Sendable {
         var parts = ProjectParts.encode(project).merging(ProjectParts.encode(writing)) { part, _ in part }
         for path in absent where !Self.holdsAnything(in: path, of: project) { parts[path] = nil }
         return parts
+    }
+
+    private struct StandIn {
+        /// As it was when it took that place. As long as it is the same, the author did not write in it.
+        let part: JSON
+        let fingerprint: String
+
+        init(_ part: JSON) {
+            self.part = part
+            fingerprint = sha256(part.data)
+        }
+    }
+
+    private struct Arrival {
+        let part: JSON
+        /// What it took the place of.
+        let standIn: JSON?
     }
 
     private static func holdsAnything(in path: String, of project: Project) -> Bool {
@@ -119,6 +144,10 @@ public struct ProjectPackage: Sendable {
     package var filesOnDisk: [String: String] { entries.mapValues(\.fingerprint) }
     package var filesListed: [String: String] { listed.mapValues(\.fingerprint) }
     package var unreadableFiles: Set<String> { damaged }
+    /// The fingerprints of the parts that stand in for one of the file and are not in the file themselves.
+    package var standInState: [String: String] {
+        standIns.filter { !owned.contains($0.key) }.mapValues(\.fingerprint)
+    }
 
     package init(project: Project, notices: [Notice]) {
         self.init(project: project)
@@ -218,6 +247,8 @@ extension ProjectPackage {
         package.entries = entries
         package.listed = manifest?.files ?? [:]
         package.absent = Set([PartPath.story, PartPath.decisions]).subtracting(parts.keys)
+        package.awaited = package.listed.filter { ProjectParts.isPart($0.key) && !package.owned.contains($0.key) }
+            .mapValues(\.fingerprint)
         package.manifestExtras = manifest?.extras ?? JSONObject()
         package.savedState = savedState
         for name in package.missingPictures().sorted(by: { $0.description < $1.description })
@@ -237,13 +268,15 @@ extension ProjectPackage {
         absent = []
         owned = []
         damaged = []
+        awaited = [:]
+        standIns = [:]
     }
 
     /// Takes over the file of a copy of this package that was saved in the background, while writing went on
     /// here. The project stays as it is now, and gets the parts that only became readable with that save. Pictures
     /// and versions added since are still waiting to be saved.
     public mutating func adoptFile(of saved: ProjectPackage) {
-        let missed = saved.late.filter { !owned.contains($0.key) }
+        let missed = saved.late.filter { late[$0.key]?.part != $0.value.part }
         location = saved.location
         savedState = saved.savedState
         format = saved.format
@@ -254,9 +287,12 @@ extension ProjectPackage {
         entries = saved.entries
         listed = saved.listed
         absent = saved.absent
+        awaited = saved.awaited
+        standIns = saved.standIns
         manifestExtras = saved.manifestExtras
         late.merge(saved.late) { _, new in new }
-        for (path, part) in missed.sorted(by: { $0.key < $1.key }) where takeIn(part, from: path) == .differs {
+        for (path, new) in missed.sorted(by: { $0.key < $1.key })
+        where takeIn(new.part, from: path, insteadOf: new.standIn) == .differs {
             // Something else came to stand there meanwhile. The one from the file is in the version with that file.
             var ids = IdentityMaker()
             keepVersion(of: saved.project, named: "", reason: .replaced, at: .now, ids: &ids)
@@ -270,8 +306,8 @@ extension ProjectPackage {
 
     /// Adds them to a state of the project from before they could be read, such as one that Undo goes back to.
     public func addLateParts(_ wanted: Set<String>, to project: inout Project) {
-        for (path, part) in late.sorted(by: { $0.key < $1.key }) where wanted.contains(path) {
-            _ = Self.takeIn(part, from: path, to: &project)
+        for (path, new) in late.sorted(by: { $0.key < $1.key }) where wanted.contains(path) {
+            _ = Self.takeIn(new.part, from: path, insteadOf: new.standIn, to: &project)
         }
     }
 
@@ -283,6 +319,88 @@ extension ProjectPackage {
     /// Tells the package its file was moved or renamed while open.
     public mutating func moved(to url: URL) {
         if location != nil { location = url }
+    }
+}
+
+// MARK: - A file whose parts are still arriving
+
+extension ProjectPackage {
+    /// Parts that belong to this file and that it could not give: they are on their way, or damaged. A part that
+    /// nothing in the file mentions is not one of them. It was deleted.
+    private var gaps: Set<String> {
+        let sections = project.outline.all.filter { project.sections[$0] == nil }.map(PartPath.section)
+        return Set(listed.keys).union(damaged).filter { ProjectParts.isPart($0) && !owned.contains($0) }
+            .union(absent).union(sections)
+    }
+
+    /// The gaps that nothing stands in for.
+    package var openGaps: Set<String> { gaps.subtracting(standIns.keys) }
+
+    /// Whether this can be shown in place of the same project that is open here. A file without its list of parts or
+    /// its order can't say which chapters there are. One from a newer version can't be written in, so what stood in for
+    /// its missing parts could never be saved.
+    public func canReplace(_ open: ProjectPackage) -> Bool {
+        guard open.access == .editable else { return true }
+        return switch access {
+        case .editable: true
+        case .readOnly(.newerFormat): gaps.isEmpty
+        case .readOnly: false
+        }
+    }
+
+    /// Keeps what is open here of every part this file has and can't give yet. A part it doesn't mention stays away.
+    public mutating func keepOpenParts(of open: ProjectPackage) {
+        guard open.project.id == project.id else { return }
+        fillGaps { Self.part($0, of: open.project, open.writing) }
+        for path in standIns.keys where awaited[path] == nil { awaited[path] = open.awaited[path] }
+        // Saved here before it arrived, so the list of files doesn't know it. Still nobody but this app changed it.
+        notices.removeAll { notice in
+            notice.kind == .changedOutside && open.awaited[notice.path].map { $0 == entries[notice.path]?.fingerprint } == true
+        }
+    }
+
+    /// Whether anything here is not in the file although the author changed nothing: it stands in for a part of it.
+    public var holdsPartsNotInFile: Bool {
+        standIns.keys.contains { !owned.contains($0) && Self.part($0, of: project, writing) != nil }
+    }
+
+    package mutating func fillGaps(from part: (String) -> JSON?) {
+        guard access == .editable else { return }
+        var filled: [String] = []
+        for path in openGaps.sorted() {
+            guard let part = part(path) else { continue }
+            if let id = PartPath.section(from: path) {
+                guard let section = try? ProjectSection(json: part, place: path), section.id == id else { continue }
+                project.standIn(section)
+            } else {
+                guard takeIn(part, from: path) == .taken else { continue }
+            }
+            filled.append(path)
+        }
+        for path in filled {
+            standIns[path] = Self.part(path, of: project, writing).map(StandIn.init)
+            notices.removeAll { $0.path == path && [.missing, .damaged, .changedOutside].contains($0.kind) }
+            notices.append(Notice(.stillOnItsWay, path))
+        }
+    }
+
+    /// One part as it is in the project. Nil if there is nothing in it.
+    package static func part(_ path: String, of project: Project, _ writing: WritingHistory) -> JSON? {
+        if let id = PartPath.section(from: path) { return project.sections[id]?.json }
+        if let year = PartPath.historyYear(from: path) { return writing.years[year]?.json }
+        guard path == PartPath.story || path == PartPath.decisions, holdsAnything(in: path, of: project) else { return nil }
+        return path == PartPath.story ? ProjectParts.storyPart(project) : ProjectParts.decisionsPart(project)
+    }
+
+    /// Whether the author has not touched what stands in for this part.
+    private func isStandIn(_ path: String) -> Bool {
+        standIns[path].map { $0.part == Self.part(path, of: project, writing) } ?? false
+    }
+
+    /// Whether this is the part that the file announced, come after what stood in for it was saved.
+    private func hasArrived(_ path: String, _ data: Data) -> Bool {
+        guard let fingerprint = awaited[path], isStandIn(path) else { return false }
+        return sha256(data) == fingerprint
     }
 }
 
@@ -549,11 +667,15 @@ extension ProjectPackage {
         new.owned = Set(parts.keys)
         new.damaged = stillDamaged
         new.absent.subtract(parts.keys)
+        new.notices.removeAll { $0.kind == .stillOnItsWay && parts[$0.path] != nil }
         new.entries = written
         new.listed = written
         new.newAssets = [:]
         new.newVersionFiles = [:]
         if !isInPlace {
+            // What is still on its way goes to the other file.
+            new.awaited = [:]
+            new.standIns = [:]
             let missing = new.missingPictures().map(PartPath.asset)
             new.notices.removeAll { missing.contains($0.path) || [PartPath.manifest, PartPath.project].contains($0.path) }
             new.notices += missing.sorted().map { Notice(.missing, $0) }
@@ -569,7 +691,8 @@ extension ProjectPackage {
         guard (try? listing.data(PartPath.manifest)).map(sha256) == savedState else { throw PackageError.changedOnDisk }
         for path in owned {
             let data = try? listing.data(path)
-            if data.map(sha256) != entries[path]?.fingerprint { throw PackageError.changedOnDisk }
+            if data.map(sha256) == entries[path]?.fingerprint { continue }
+            guard let data, hasArrived(path, data) else { throw PackageError.changedOnDisk }
         }
         return listing
     }
@@ -591,11 +714,14 @@ extension ProjectPackage {
 
     /// Looks at every part that was never read, or could not be, and takes in what can be read by now.
     private mutating func takeInArrivals(from source: Source, isInPlace: Bool) throws {
-        for path in source.listing.files where ProjectParts.isPart(path) && !owned.contains(path) {
+        for path in source.listing.files where ProjectParts.isPart(path) && (!owned.contains(path) || standIns[path] != nil) {
             let data = try? source.listing.data(path)
-            if !source.isAsRead {
+            if owned.contains(path) {
+                guard let data, sha256(data) != entries[path]?.fingerprint, hasArrived(path, data) else { continue }
+            } else if !source.isAsRead {
                 // Somebody else's state of the project. Of that only a chapter this one is waiting for is wanted.
-                guard let id = PartPath.section(from: path), project.sections[id] == nil, project.outline.all.contains(id)
+                guard let id = PartPath.section(from: path), project.outline.all.contains(id),
+                      project.sections[id] == nil || isStandIn(path)
                 else { continue }
             }
             entries[path] = data.map { Manifest.Entry(bytes: $0.count, fingerprint: sha256($0)) }
@@ -604,9 +730,13 @@ extension ProjectPackage {
             case .taken:
                 owned.insert(path)
                 damaged.remove(path)
-                late[path] = part
-                notices.removeAll { $0.path == path && ($0.kind == .missing || $0.kind == .damaged) }
-            case .unreadable: damaged.insert(path)
+                late[path] = part.map { Arrival(part: $0, standIn: standIns[path]?.part) }
+                standIns[path] = nil
+                awaited[path] = nil
+                notices.removeAll { $0.path == path && [.missing, .damaged, .stillOnItsWay].contains($0.kind) }
+            case .unreadable:
+                if owned.contains(path) { throw PackageError.changedOnDisk }
+                damaged.insert(path)
             case .differs:
                 // There are two of it now. In place that is for the author to settle, and a copy sets it aside.
                 if isInPlace { throw PackageError.changedOnDisk }
@@ -622,24 +752,34 @@ extension ProjectPackage {
         }
     }
 
-    /// Puts a part into the project that was not in it. What is there already always stays.
+    /// Puts a part into the project that was not in it. What is there already always stays, unless it only stood in.
     private mutating func takeIn(_ part: JSON, from path: String) -> TakenIn {
-        guard let year = PartPath.historyYear(from: path) else { return Self.takeIn(part, from: path, to: &project) }
+        takeIn(part, from: path, insteadOf: standIns[path]?.part)
+    }
+
+    private mutating func takeIn(_ part: JSON, from path: String, insteadOf standIn: JSON?) -> TakenIn {
+        guard let year = PartPath.historyYear(from: path) else {
+            return Self.takeIn(part, from: path, insteadOf: standIn, to: &project)
+        }
         guard let read = try? WritingHistory.Year(json: part, year: year, place: path) else { return .unreadable }
         writing.takeIn(read, of: year)
         return .taken
     }
 
-    private static func takeIn(_ part: JSON, from path: String, to project: inout Project) -> TakenIn {
+    private static func takeIn(
+        _ part: JSON, from path: String, insteadOf standIn: JSON?, to project: inout Project
+    ) -> TakenIn {
         if let id = PartPath.section(from: path) {
             guard let section = try? ProjectSection(json: part, place: path), section.id == id else { return .unreadable }
-            if let here = project.sections[id] { return here == section ? .taken : .differs }
-            project.takeIn(section)
+            let here = project.sections[id]
+            if here == section { return .taken }
+            if let here, here.json != standIn { return .differs }
+            project.takeIn(section, insteadOf: here)
             return .taken
         }
         guard path == PartPath.story || path == PartPath.decisions else { return .unreadable }
         var parts = ProjectParts.encode(project)
-        let isHeld = holdsAnything(in: path, of: project) && parts[path] != part
+        let isHeld = holdsAnything(in: path, of: project) && parts[path] != part && parts[path] != standIn
         parts[path] = part
         let (read, notices) = ProjectParts.decode(parts.mapValues { .success($0) }, fallbackID: project.id)
         if notices.contains(where: { $0.kind == .damaged }) { return .unreadable }

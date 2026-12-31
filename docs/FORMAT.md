@@ -160,6 +160,16 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 3. Open that package as if for the first time and compare it with the project.
 4. Check the old file once more, then exchange the two in one step.
 
+**A changed file whose parts arrive one by one.** Another Mac saved the project that is open here, and its files are not all there yet. Two things look alike and never are:
+
+   | The new file… | What is open here |
+   |---|---|
+   | mentions a part, in its list or in the order of the project, and can't give it yet | stays, marked as standing in (`keepOpenParts`) |
+   | doesn't mention a part | goes. It was deleted on the other Mac |
+   | has no readable list or order | stays altogether. Such a file can't say what was deleted |
+
+   What stands in is no unsaved writing, so it is no reason to save and asks nothing. The journal has it until the file does. When the part arrives, it takes that place: with the next look at the file, with the next save, and also when a save was in between, which writes the open words into the file. If the author wrote in it meanwhile there are two of it, and the save is refused as for any changed file.
+
 **Saving at another place** needs nothing of the old file. It is the way out when that file is gone or was changed, so it takes along what is still there. If another state of the same project is at the new place, that state is kept as a version.
 
 In the same moment as the exchange, the file that was replaced is checked again. If another Mac or app saved it a moment earlier, it goes back and nothing is lost.
@@ -182,6 +192,7 @@ Before a change that touches much of the project, a named version is saved first
 
 **The journal** is a separate folder on this Mac, outside the project. Its first record holds the whole project and the fingerprints of the files that were read; every later one holds the full text of what changed. It can bring the project back even if the file is gone.
 
+- **`standIns`** in the first record names the parts that only stood in for one of the file, with their fingerprints. The file's own takes their place as soon as it can be read. A journal without that list has none.
 - **A chapter the journal says nothing about had not arrived.** Only one it says was deleted is taken out.
 - **A record cut short by a crash is ignored,** and the others count. Any other damage costs only the records it is in, and the whole journal is copied to `Set aside` before its place is used again.
 - **A journal that can't be read is not an empty one.** It is left where it is and tried again next time.
@@ -211,7 +222,7 @@ Four rules, each in one place that everything goes through:
 | Save, autosave | The file as it was read | Read back and compared before the exchange. Parts changed elsewhere stop it |
 | Save as, "Save a copy…" | What is at the new place, if the author agreed | Another state of the same project there is kept as a version |
 | Give a project a name | Its draft | The new file was read back and is the one in use |
-| The file changed while the project is open | What is in the window | Only if nothing is unsaved. Otherwise the author chooses |
+| The file changed while the project is open | What is in the window | Only if nothing is unsaved. Otherwise the author chooses. A part the file has and can't give yet stays as it is in the window |
 | Go back to the last save | What is in the window | It is kept as a version first. Without one nothing changes |
 | Bring back a version, replace everywhere | Text | A version first |
 | Close a project with a name | Its journal | Everything is in the file. If the file is gone, the unsaved project becomes one without a name first |

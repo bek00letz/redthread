@@ -128,9 +128,7 @@ struct ChangeMarksTests {
         guard case .picture(let picture)? = elements(editor).map(\.element.content).first(where: { $0.label.hasPrefix("Picture, A small") })
         else { return #expect(Bool(false), "The picture is on the page") }
         _ = shelf.state(of: picture.asset)
-        for _ in 0..<200 where shelf.size(of: picture.asset) == nil && !shelf.isUnreadable(picture.asset) {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        try await wait(for: "the picture") { shelf.size(of: picture.asset) != nil || shelf.isUnreadable(picture.asset) }
         #expect(shelf.size(of: picture.asset) == NSSize(width: 1200, height: 640))
         await owner.close()
     }

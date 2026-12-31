@@ -129,11 +129,10 @@ struct SafetyTests {
         let session = try desk.new()
         let id = session.project.id
         try session.type("Nobody told it to save.")
-        let deadline = ContinuousClock.now + .seconds(10)
         var found: Project?
-        while found?.sections.isEmpty ?? true, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(100))
+        try await wait(for: "the journal") {
             found = try RecoveryJournal(folder: desk.folders.journals.appending(path: "\(id)")).recoverWithoutFile()?.project
+            return found?.sections.isEmpty == false
         }
         #expect(found == session.project)
     }

@@ -194,6 +194,7 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | File gone | What this Mac still has, as a project without a name. If that is nothing, its row in the library, with "Find it…" |
 | File in the Trash while it is open | A bar that says so and offers a copy |
 | A chapter had not arrived from iCloud Drive | A bar that says a part can’t be read. It is taken in with the next save after it arrives |
+| A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so. The new one follows by itself |
 | Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
 | Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |

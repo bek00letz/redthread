@@ -76,17 +76,21 @@ struct FactTests {
     }
 
     /// A model that hangs, and never looks at being cancelled, doesn't hold up the reading.
-    @Test(.timeLimit(.minutes(1))) func aModelThatNeverAnswersIsLeftAlone() async throws {
-        struct Hanging: PhraseSorter {
+    @Test(.timeLimit(.minutes(5))) func aModelThatNeverAnswersIsLeftAlone() async throws {
+        final class Hanging: PhraseSorter {
             let fingerprint = "hanging"
+            let waiting = Mutex<[CheckedContinuation<Void, Never>]>([])
             func sort(_ question: PhraseQuestion) async throws -> String {
-                await withCheckedContinuation { continuation in DispatchQueue.global().asyncAfter(deadline: .now() + 20) { continuation.resume() } }
+                await withCheckedContinuation { continuation in waiting.withLock { $0.append(continuation) } }
                 return "work"
             }
         }
-        let desk = try await Desk("Mara had a plan. Tom had green eyes."), start = ContinuousClock.now
-        let reading = await FactReader(sorter: Hanging(), timePerPhrase: .milliseconds(50)).read(desk.text.project, record: desk.record)
-        #expect(ContinuousClock.now - start < .seconds(10))
+        let desk = try await Desk("Mara had a plan. Tom had green eyes."), sorter = Hanging()
+        let reading = await FactReader(sorter: sorter, timePerPhrase: .milliseconds(50)).read(desk.text.project, record: desk.record)
+        // It is back, and the model has still not answered.
+        let waiting = sorter.waiting.withLock { $0 }
+        #expect(waiting.count == 1)
+        for one in waiting { one.resume() }
         #expect(reading.report.problems == [.tooSlow] && reading.report.unsorted.count == 1 && desk.about("Tom", reading) == ["looks: green eyes"])
     }
 

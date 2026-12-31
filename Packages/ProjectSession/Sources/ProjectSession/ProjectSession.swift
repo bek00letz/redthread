@@ -157,6 +157,7 @@ public final class ProjectSession {
             history.record(recoveredName, before: saved)
         }
         if opened.isJournalBehind { trouble = [.journalStopped] }
+        Readings.isWanted(opened.package.project.id, in: opened.folders)
     }
 
     /// Something to look at on the page, drawn by the same code as writing. Nothing of it reaches the disk, and
@@ -223,6 +224,14 @@ public final class ProjectSession {
 
     /// Whether the file is behind what is here. A new project nobody wrote in has nothing to lose.
     public var hasUnsavedChanges: Bool { savedProject != project }
+
+    /// Whether the file has everything that is here. Parts can be missing in it that the author did not change: they
+    /// stand in for some that are still on their way (`ProjectPackage.keepOpenParts`). The journal has those, so they are
+    /// no reason to save, which could get in the way of what is coming.
+    private var isAllInFile: Bool { !hasUnsavedChanges && !package.holdsPartsNotInFile }
+
+    /// Whether to save before this is closed. If the journal can't be written, only the file is left for everything.
+    public var needsSaving: Bool { hasUnsavedChanges || !isAllInFile && trouble.contains(.journalStopped) }
 
     // MARK: Hearing about changes
 
@@ -361,10 +370,11 @@ public final class ProjectSession {
 
     /// The file was changed by something else, and this is how it is now. Nothing waits in here, so there is no moment
     /// in which a letter could be typed and lost.
-    /// - Returns: false if there is unsaved writing. Then nothing happened, because the author has to say what they want.
+    /// - Returns: false if nothing happened. Either there is unsaved writing, and the author has to say what they want, or
+    ///   the new file has not arrived far enough to say what is in it. Until it has, no save goes over it.
     @discardableResult
     public func reload(_ fresh: ProjectPackage) -> Bool {
-        if hasUnsavedChanges { return false }
+        if hasUnsavedChanges || !fresh.canReplace(package) { return false }
         show(fresh)
         return true
     }
@@ -393,10 +403,11 @@ public final class ProjectSession {
     }
 
     private func show(_ fresh: ProjectPackage) {
-        let previous = project
+        let previous = project, open = package
         file.forget()
         package = fresh
-        savedProject = fresh.project
+        package.keepOpenParts(of: open)
+        savedProject = project
         history = ProjectHistory()
         run = nil
         // The journal begins again from this file.
@@ -467,7 +478,7 @@ public final class ProjectSession {
 
     /// Whether everything here would survive if the app were gone now: it is in the file or in the journal.
     public var isSafe: Bool {
-        !isEditable || !hasUnsavedChanges || recordedProject == project && !trouble.contains(.journalStopped)
+        !isEditable || isAllInFile || recordedProject == project && !trouble.contains(.journalStopped)
             || isUnnamed && isBlank
     }
 
@@ -554,14 +565,14 @@ public final class ProjectSession {
         await flush()
         isClosed = true
         if isUnnamed { return await closeUnnamed(discarding) }
-        if hasUnsavedChanges, !isQuitting, let url = package.location, JournalClaims.isGone(url.path) {
+        if !isAllInFile, !isQuitting, let url = package.location, JournalClaims.isGone(url.path) {
             let apart = await Task.detached { [package, folders] in try? OpenedProject.setApart(package, folders: folders) }.value
             await finishClosers()
             await journal.close(removing: apart != nil)
             return apart
         }
         await finishClosers()
-        await journal.close(removing: !hasUnsavedChanges)
+        await journal.close(removing: isAllInFile)
         return nil
     }
 
@@ -573,27 +584,21 @@ public final class ProjectSession {
                 (try? OpenedProject.throwAway(package, file, folders: folders, trash: folders.throwAway)) ?? false
             }.value
         }
-        let late = await finishClosers()
-        await journal.close(removing: isOver || package.savedState != nil && !hasUnsavedChanges)
+        await finishClosers()
+        await journal.close(removing: isOver || package.savedState != nil && isAllInFile)
         if isOver {
             folders.forgetUnnamed(project.id)
-            // One that comes after the limit may write its file again, with names from a book that was thrown away.
-            if let late { Task { [folders, id = project.id] in
-                await late.value
-                try? FileManager.default.removeItem(at: folders.reading(id))
-            } }
+            Readings.forget(project.id, in: folders)
         }
         return nil
     }
 
     /// Nothing the author wrote depends on what happens here.
-    /// - Returns: what is still going on, if the time was up.
-    @discardableResult
-    private func finishClosers() async -> Task<Void, Never>? {
+    private func finishClosers() async {
         // Side by side, so one that hangs takes no time from the others.
         let finishing = closers.filter { $0.owner() != nil }.map { closer in Task { await closer.finish() } }
         closers = []
-        if finishing.isEmpty { return nil }
+        if finishing.isEmpty { return }
         let all = Task { for one in finishing { await one.value } }
         let limit = closingLimit
         let isInTime = await withCheckedContinuation { (answer: CheckedContinuation<Bool, Never>) in
@@ -613,8 +618,8 @@ public final class ProjectSession {
                 clock.cancel()
             }
         }
-        if isInTime { return nil }
+        if isInTime { return }
         for one in finishing { one.cancel() }
-        return all
+        Readings.note(late: all, for: project.id, in: folders)
     }
 }

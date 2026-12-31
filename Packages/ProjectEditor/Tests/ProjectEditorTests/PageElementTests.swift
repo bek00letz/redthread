@@ -31,8 +31,7 @@ struct PageElementTests {
 
     /// Waits for a picture that is read away from the main thread.
     private func until(_ isReady: () -> Bool) async throws {
-        for _ in 0..<200 where !isReady() { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(isReady())
+        try await wait(for: "the picture", until: isReady)
     }
 
     @Test("Each stand-in on the page can be seen and is spoken, and footnotes are counted through the book")
