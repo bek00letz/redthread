@@ -105,7 +105,9 @@ struct Grouping {
             let name = core(form)[0]
             let byFirst = candidates(for: form) { $0.core.count > 1 && $0.core.first == name }
             let bySurname = candidates(for: form) { $0.core.count > 1 && $0.core.last == name }
-            if byFirst.count == 1, bySurname.isEmpty {
+            // "Colonel Fitzwilliam" is somebody else than Mr. Fitzwilliam Darcy, or at least a question.
+            let isFamilys = forms.all[form].titles.last.map(LanguageRules.familyTitles.contains) ?? false
+            if byFirst.count == 1, bySurname.isEmpty, !isFamilys {
                 attach(form, to: byFirst[0], Judgement(.likely, [.withTitle, .firstName]))
             } else if byFirst.isEmpty, bySurname.count == 1, isClaimed(form, bySurname[0]) {
                 attach(form, to: bySurname[0], Judgement(.likely, [.withTitle, .surname]))

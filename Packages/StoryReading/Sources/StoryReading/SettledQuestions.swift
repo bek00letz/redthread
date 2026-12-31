@@ -129,6 +129,20 @@ struct SettledQuestions {
         return fact.candidates.isEmpty ? nil : fact
     }
 
+    /// "Which of these?" without those the author said it isn't. Nil if nobody is left.
+    func withoutRefused(_ question: MemoryQuestion) -> MemoryQuestion? {
+        guard case .which(let one, let options) = question.subject else { return question }
+        let left = options.filter { option in
+            !settled.contains { settled in
+                settled.kind == .sameThing && settled.decision.comesBack == nil
+                    && ([[one, option], [option, one]].contains { isCalled($0, settled.decision.names, question.world, settled) })
+            }
+        }
+        if left.count == options.count { return question }
+        guard let first = left.first else { return nil }
+        return MemoryQuestion(left.count == 1 ? .same(one, first) : .which(one, left), in: question.world, question.reasons, evidence: question.evidence)
+    }
+
     private func isAbout(_ one: Settled, _ asked: AskedQuestion) -> Bool {
         // What is no date can't fail to match one either.
         if one.decision.kind == .notADate, asked.kind == .stillFits { return asked.passages.contains { covers(one.words, $0) } }
@@ -149,6 +163,8 @@ struct SettledQuestions {
         case .fact, .countedFrom:
             return one.words.first.map { covers([$0], asked.passages[0]) } ?? false
         case .sameThing:
+            // "Don't ask who Miss Bennet is" holds also when only one is left whom she may be.
+            if one.decision.kind == .neverAsk, one.decision.names.count == 1, let first = asked.who.first, isCalled([first], one.decision.names, asked.world, one) { return true }
             return isCalled(asked.who, one.decision.names, asked.world, one) || isCalled(asked.who, one.decision.names.reversed(), asked.world, one)
         default:
             return isCalled(asked.who, one.decision.names, asked.world, one)

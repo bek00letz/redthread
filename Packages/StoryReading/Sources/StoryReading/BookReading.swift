@@ -81,7 +81,11 @@ extension BookReading {
         model: ModelState, after previous: BookReading?
     ) {
         self.project = project
-        self.record = memory.record
+        var record = memory.record
+        // The memory goes by the names alone. The facts know more about whom they may mean.
+        let settled = SettledQuestions(project, record)
+        record.questions = facts.whoIsWho.compactMap(settled.withoutRefused)
+        self.record = record
         spellings = memory.record.spellings
         self.timeline = timeline
         self.facts = facts
@@ -104,9 +108,8 @@ extension BookReading {
             }
         }
         self.homes = homes
-        let settled = SettledQuestions(project, memory.record)
         let all = BookQuestion.askingWhoFirst(
-            BookQuestion.all(memory.record, facts.questions.compactMap(settled.withoutRefused), facts.pairs, timeline), memory.record, settled.left
+            BookQuestion.all(record, facts.questions.compactMap(settled.withoutRefused), facts.pairs, timeline), record, settled.left
         )
         putOff = settled.putOff(among: all)
         questions = all.enumerated().sorted { one, two in

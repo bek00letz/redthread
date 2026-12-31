@@ -28,6 +28,8 @@ public struct FactReading: Sendable {
     public internal(set) var questions: [Fact] = []
     /// Two that don't seem to fit.
     public internal(set) var pairs: [Pair] = []
+    /// What the memory asks, narrowed to what the book leaves open, and who else may be one person.
+    public internal(set) var whoIsWho: [MemoryQuestion] = []
     public internal(set) var report = FactReport()
     /// What is still to be asked, each question once, in reading order.
     public internal(set) var open: [OpenPhrase] = []
@@ -177,6 +179,7 @@ public struct FactReader: Sendable {
         let merged = Self.joined(found)
         reading.facts = merged.filter { $0.owner != nil }
         reading.questions = merged.filter { $0.owner == nil }
+        reading.whoIsWho = WhoIsWho(record, reading.pages, reading.finders.first?.people, ties: merged.filter { $0.kind == .ties }).questions()
         reading.pairs = Clashes(facts: found, finders: reading.finders).pairs(besides: answers, and: read.pairs)
         return reading
     }

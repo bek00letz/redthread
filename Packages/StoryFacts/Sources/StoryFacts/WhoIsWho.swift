@@ -1,0 +1,236 @@
+import ProjectModel
+import StoryMemory
+
+/// Which cards may be one person, as questions and never as an answer.
+///
+/// The memory goes by how names are written, so it asks whether "Mr. Marsh" is Ann Marsh, and never whether "Lizzy" is
+/// Elizabeth. Here the book itself has a say as well: whom it calls "she", and whom it names side by side as two people.
+/// A question whose answer anybody can see is worse than none, so in doubt nothing is asked.
+struct WhoIsWho {
+    /// What is known about how somebody is called.
+    private struct Person {
+        var entity: StoryEntity
+        var names: [PersonName]
+        var pronoun: String?
+
+        var id: ItemID { entity.id }
+        /// "Miss Bennet" has none, and of "Lucas" nobody knows.
+        var firsts: Set<String> { Set(names.compactMap(\.first)) }
+        var families: Set<String> { Set(names.compactMap(\.family)) }
+        var bare: Set<String> { Set(names.compactMap(\.only)) }
+        var titles: Set<String> { Set(names.flatMap(\.titles)) }
+        /// Never without the rank, except by the bare name, and nobody calls Lady Catherine that.
+        var hasRank: Bool { let known = names.filter { $0.only == nil }; return !known.isEmpty && known.allSatisfy(\.hasRank) }
+        var isFull: Bool { names.contains { $0.first != nil && $0.family != nil } }
+    }
+
+    private struct Two: Hashable {
+        var both: Set<ItemID>
+        init(_ one: ItemID, _ two: ItemID) { both = [one, two] }
+    }
+
+    private let record: StoryRecord
+    private var people: [ItemID: Person] = [:]
+    /// Named side by side: "Jane and Elizabeth". Nobody is that with themselves.
+    private var sideBySide: Set<Two> = []
+    /// The kin somebody has: "father", "mother".
+    private var kin: [ItemID: Set<String>] = [:]
+    /// In how many sentences both are named.
+    private var together: [Two: Int] = [:]
+
+    init(_ record: StoryRecord, _ pages: [Page], _ shown: People?, ties: [Fact]) {
+        self.record = record
+        let known = shown?.pronouns ?? [:]
+        var votes: [ItemID: [String: Int]] = [:]
+        for page in pages {
+            for sentence in Dictionary(grouping: page.tokens.indices, by: { page.tokens[$0].stretch }).values {
+                let named = sentence.filter { page.tokens[$0].person != nil }
+                guard let first = named.first else { continue }
+                let items = Set(named.map { page.tokens[$0].person!.item })
+                if items.count == 1, page.kind != .letter, !page.stretches[page.tokens[first].stretch].isQuoted {
+                    let groups = Set(sentence.filter { $0 > first }.compactMap { page.value("possessive", $0) ?? page.value("object", $0) }.filter { ["he", "she"].contains($0) })
+                    if groups.count == 1 { votes[items.first!, default: [:]][groups.first!, default: 0] += 1 }
+                }
+                var seen: Set<Two> = []
+                for (index, one) in named.enumerated() {
+                    for two in named[(index + 1)...] where page.tokens[one].person!.item != page.tokens[two].person!.item {
+                        let pair = Two(page.tokens[one].person!.item, page.tokens[two].person!.item), between = one + 1..<two
+                        // "Elizabeth, called Lizzy by all of them"
+                        if between.contains(where: { page.has("called", $0) }) { continue }
+                        seen.insert(pair)
+                        if between.count < 3, between.allSatisfy({ page.has("and", $0) || page.has("preposition", $0) }), !between.isEmpty { sideBySide.insert(pair) }
+                    }
+                }
+                for pair in seen { together[pair, default: 0] += 1 }
+            }
+        }
+        let byBlock = Dictionary(pages.map { ($0.block, $0) }, uniquingKeysWith: { first, _ in first })
+        for tie in ties {
+            guard case .item(let owner)? = tie.owner, let page = byBlock[tie.words.block] else { continue }
+            for index in page.tokens.indices where page.tokens[index].range.overlaps(tie.words.range) {
+                if let word = page.value("kin", index) { kin[owner, default: []].insert(word) }
+            }
+            // "Mrs. Vance is my mother," said Marta. Nobody is their own.
+            for token in page.tokens where token.range.overlaps(tie.sentence.range) {
+                if let other = token.person?.item, other != owner { sideBySide.insert(Two(owner, other)) }
+            }
+        }
+        for entity in record.entities where entity.isNamed && entity.kind != .known(.place) {
+            let names = entity.names.compactMap { PersonName($0.text) }
+            // Nobody knows yet whether Kitty is somebody. That Kitty is short for Catherine says a lot.
+            if entity.kind == .unknown, !names.contains(where: { !LanguageRules.fullNames(behind: $0.only ?? "").isEmpty }) { continue }
+            let seen = (votes[entity.id] ?? [:]).max { $0.value < $1.value }.flatMap { most in
+                votes[entity.id]!.allSatisfy { $0.key == most.key || $0.value * 4 <= most.value } ? most.key : nil
+            }
+            // A title says it best, then the book, and only then what the name is known for.
+            let pronoun = known[entity.id] ?? seen ?? names.lazy.compactMap { ($0.first ?? $0.only).flatMap(LanguageRules.pronoun(ofFirstName:)) }.first
+            people[entity.id] = Person(entity: entity, names: names, pronoun: pronoun)
+        }
+    }
+
+    // MARK: Asking
+
+    /// Everything the memory asks, with what this knows better in place of its own.
+    func questions() -> [MemoryQuestion] {
+        // Nothing but the way the names are written speaks for these. What a model said or another alphabet shows is something else.
+        let judged = record.questions.filter { question in
+            let ids: [ItemID] = switch question.subject {
+            case .same(let one, let two): [one, two]
+            case .which(let one, let options): [one] + options
+            case .kind, .shared, .meant, .inside: []
+            }
+            return !ids.isEmpty && ids.allSatisfy { people[$0] != nil } && question.reasons.allSatisfy([.withTitle, .surname, .severalShareThisName].contains)
+        }
+        var asked: [(one: ItemID, options: [ItemID], world: WorldID, reasons: [Reason])] = judged.map { question in
+            switch question.subject {
+            case .same(let one, let two): (one, narrowed(one, [two]), question.world, question.reasons)
+            case .which(let one, let options): (one, narrowed(one, options), question.world, question.reasons)
+            case .kind(let one), .shared(let one, _), .meant(let one, _), .inside(let one, _): (one, [], question.world, question.reasons)
+            }
+        }
+        // Where there is a Miss Marsh, whoever may be her is hardly Mrs. Marsh as well.
+        let unmarried = Set(asked.filter { people[$0.one]!.titles.contains("miss") }.flatMap(\.options))
+        for index in asked.indices where people[asked[index].one]!.firsts.isEmpty && !people[asked[index].one]!.titles.isDisjoint(with: ["mrs", "lady"]) {
+            asked[index].options.removeAll(where: unmarried.contains)
+        }
+        // What a model said or the names themselves say has been asked already.
+        let others = Set(record.questions.compactMap { if case .same(let one, let two) = $0.subject { Two(one, two) } else { nil } })
+        for (one, options, world) in shortForms(besides: Set(asked.filter { !$0.options.isEmpty }.map(\.one)), others) { asked.append((one, options, world, [.shortForm])) }
+        for (one, two, world) in sameButForCapitals() { asked.append((one, [two], world, [.sameSpelling])) }
+
+        // Two who may be one are one choice, and whether they are is asked by itself.
+        var partner: [ItemID: ItemID] = [:]
+        for question in asked where question.options.count == 1 { partner[question.one] = question.options[0] }
+        func main(_ id: ItemID) -> ItemID {
+            var id = id, steps = 0
+            while let next = partner[id], steps < partner.count { (id, steps) = (next, steps + 1) }
+            return id
+        }
+        // Whoever may be Catherine is somebody, and if not, it is asked then.
+        let somebody = Set(asked.filter { $0.reasons == [.shortForm] }.map(\.one))
+        let replaced = Set(judged.map(\.id) + record.questions.filter { if case .kind(let one) = $0.subject { somebody.contains(one) } else { false } }.map(\.id))
+        return record.questions.filter { !replaced.contains($0.id) } + asked.compactMap { one, options, world, reasons in
+            var options = options.count == 1 ? options : options.map(main).enumerated().reduce(into: []) { kept, next in
+                if next.element != one, !kept.contains(next.element), !areTwo(one, next.element) { kept.append(next.element) }
+            }
+            // Beside somebody the book is full of, a name written once or twice is no guess.
+            let most = options.compactMap { people[$0]?.entity.mentions.count }.max() ?? 0
+            options.removeAll { people[$0]!.entity.mentions.count * 20 < most }
+            // One place where nobody knows whom "John" means can be asked about there.
+            let isPassing = reasons.contains(.severalShareThisName) && people[one]!.entity.mentions.count < 2
+            guard !isPassing, !options.isEmpty, options.count < 4 else { return nil }
+            let evidence = options.count == 1 ? near(one, options[0]) : ([one] + options).compactMap { people[$0]!.entity.mentions.first?.passage }
+            return MemoryQuestion(options.count == 1 ? .same(one, options[0]) : .which(one, options), in: world, reasons, evidence: evidence)
+        }
+    }
+
+    /// Where both are named in one scene, or else where each comes first.
+    private func near(_ one: ItemID, _ two: ItemID) -> [Passage] {
+        let first = people[one]!.entity.mentions, second = people[two]!.entity.mentions
+        let scenes = Set(second.map(\.spot.scene)), shared = first.first { scenes.contains($0.spot.scene) }?.spot.scene
+        return [first, second].compactMap { mentions in (mentions.first { $0.spot.scene == shared } ?? mentions.first)?.passage }
+    }
+
+    // MARK: Who may be who
+
+    /// Those of some whom somebody may be.
+    private func narrowed(_ id: ItemID, _ options: [ItemID]) -> [ItemID] {
+        let one = people[id]!
+        let possible = options.filter { mayBeOne(one, people[$0]!) }
+        // "Sir William" is Sir William Lucas, before he is any other William.
+        let alike = possible.filter { other in
+            one.names.contains { name in people[other]!.names.contains { !name.titles.isEmpty && $0.titles == name.titles && $0.first == name.first && $0.first != nil } }
+        }
+        if !alike.isEmpty { return alike }
+        // Whoever the bare name was found to mean wherever only one of them appears.
+        let called = possible.filter { !people[$0]!.bare.isDisjoint(with: one.bare) }
+        return one.bare.isEmpty || called.isEmpty ? possible : called
+    }
+
+    private func mayBeOne(_ one: Person, _ two: Person) -> Bool {
+        // The text says that there are two of that name, and which is which is asked by itself.
+        if let shared = record.sharedName(of: one.id), shared.all.contains(two.id) { return false }
+        if let first = one.pronoun, let second = two.pronoun, first != second { return false }
+        // Spoken of by a rank or not. Without any title it may be left out, but not by everybody.
+        if two.hasRank, !one.hasRank { return false }
+        if one.hasRank, !two.hasRank, !two.titles.isEmpty { return false }
+        // Whoever marries has another name.
+        let titles = [one.titles, two.titles]
+        if titles.contains(where: { $0.contains("miss") }), titles.contains(where: { $0.contains("mrs") }) { return false }
+        if !one.firsts.isEmpty, !two.firsts.isEmpty, !one.firsts.contains(where: { first in two.firsts.contains { Self.fits(first, $0) } }) { return false }
+        // "Mr. Tom" is Tom Marsh, and "Colonel Tom" is not Mr. Tom Marsh.
+        if !one.families.isEmpty, !two.families.isEmpty, one.families.isDisjoint(with: two.families) {
+            guard !one.families.isDisjoint(with: two.firsts), two.titles.isEmpty || !two.titles.isDisjoint(with: one.titles) else { return false }
+        }
+        return !isParent(one, of: two) && !isParent(two, of: one) && !areTwo(one.id, two.id)
+    }
+
+    /// Where Samir Haddad has a father in the book, Mr. Haddad is most likely him.
+    private func isParent(_ one: Person, of two: Person) -> Bool {
+        guard one.firsts.isEmpty, one.bare.isEmpty, !two.firsts.isEmpty, let kin = kin[two.id] else { return false }
+        return one.titles.contains("mr") && kin.contains("father") || one.titles.contains("mrs") && kin.contains("mother")
+    }
+
+    /// Whether the book shows them as two people. Somebody is called two things in one sentence now and then, but not again and again.
+    private func areTwo(_ one: ItemID, _ two: ItemID) -> Bool { sideBySide.contains(Two(one, two)) || together[Two(one, two), default: 0] > 4 }
+
+    private static func fits(_ one: String, _ two: String) -> Bool {
+        one == two || LanguageRules.areKnownForms(one, two) || min(one.count, two.count) == 1 && one.first == two.first
+    }
+
+    /// "Lizzy" and "Elizabeth", where nothing speaks against it: another family name, another pronoun, or one sentence with both.
+    private func shortForms(besides asked: Set<ItemID>, _ pairs: Set<Two>) -> [(ItemID, [ItemID], WorldID)] {
+        /// Only names that may be first names.
+        func called(_ person: Person) -> Set<String> { person.firsts.union(person.bare) }
+        let all = record.entities.compactMap { people[$0.id] }
+        var found: [(ItemID, [ItemID], WorldID)] = [], done: Set<Two> = []
+        for one in all where !asked.contains(one.id) {
+            let short = called(one)
+            let others = all.filter { other in
+                other.id != one.id && other.entity.world == one.entity.world && !other.hasRank && !one.hasRank
+                    && short.isDisjoint(with: called(other)) && short.contains { name in called(other).contains { LanguageRules.areKnownForms(name, $0) } }
+                    && mayBeOne(one, other) && together[Two(one.id, other.id)] == nil && !pairs.contains(Two(one.id, other.id))
+            }
+            // The full name is asked about before another short one, and a short one never the other way round.
+            let full = others.filter { other in short.contains { !LanguageRules.fullNames(behind: $0).isDisjoint(with: called(other)) } }
+            let isShort = short.contains { !LanguageRules.fullNames(behind: $0).isEmpty }
+            guard isShort else { continue }
+            let options = (full.isEmpty ? others.max { $0.entity.mentions.count < $1.entity.mentions.count }.map { [$0] } ?? [] : full).map(\.id)
+            guard !options.isEmpty, options.count > 1 || done.insert(Two(one.id, options[0])).inserted else { continue }
+            found.append((one.id, options, one.entity.world))
+        }
+        return found
+    }
+
+    /// "Miss de Bourgh" and "Miss De Bourgh".
+    private func sameButForCapitals() -> [(ItemID, ItemID, WorldID)] {
+        let all = record.entities.compactMap { people[$0.id] }
+        return all.indices.flatMap { index in
+            all[..<index].compactMap { other in
+                let one = all[index]
+                guard one.entity.world == other.entity.world, !Set(one.names.filter { $0.only == nil }).isDisjoint(with: other.names), mayBeOne(one, other) else { return nil }
+                return (one.id, other.id, one.entity.world)
+            }
+        }
+    }
+}
