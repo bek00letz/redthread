@@ -53,7 +53,8 @@ Mr. Simpson: Mr. Simpson
 Miss Godby: Miss Godby
 Miss Sparks: Miss Sparks
 Martha Sharpe: Martha Sharpe
-Richard: Richard, Cousin Richard, Richardson
+Richard: Richard, Cousin Richard
+Mrs. Richardson: Mrs. Richardson, Richardson
 Mrs. Clarke: Mrs. Clarke
 Mrs. Taylor: Mrs. Taylor
 Mrs. Burgess: Mrs. Burgess

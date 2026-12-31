@@ -118,6 +118,10 @@ One file for each project in `Readings`, with a version. It holds names, words t
 
 It goes when the project is thrown away, with a name or without. Taking a project off the library's list leaves it, like the caret's place, because that can be undone.
 
+## Who is who in a whole novel
+
+`Tools/WhoIsWho/run.py novel.txt` lets the app read a novel with the rules alone and compares what it would ask with the right answers in `Tools/WhoIsWho/answers`. It takes a file as Project Gutenberg gives it. The answers are written from knowledge of the novel before anybody has seen what the app says of it, and are not changed to suit it. *Pride and Prejudice* gives 20 right and 0 wrong, and 6 and 0 for family, but the rules were made with it.
+
 ## Measured
 
 An invented book of 154,549 words in 40 chapters, optimised build, on an Apple silicon Mac. Every run on GitHub shows its own table (`swift run -c release TryReading measure`).
