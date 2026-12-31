@@ -47,6 +47,17 @@ enum Rehearsal {
 
     /// - Returns: true if this launch does not open the usual projects.
     static func start() -> Bool {
+        if startLibrary() { return true }
+        if let file = value("RehearsalFile"), let data = Data(base64Encoded: file) {
+            // Opened like any file, by its address.
+            let url = Product.folders.root.appending(path: value("RehearsalName") ?? "The Late Boat.docx")
+            do {
+                try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
+                try data.write(to: url)
+            } catch { fatalError("The file can't be made: \(error)") }
+            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+            return true
+        }
         if let sample = value("RehearsalSample") {
             do { try open(sample) } catch { fatalError("The sample can't be made: \(error)") }
             return true
@@ -60,14 +71,19 @@ enum Rehearsal {
     }
 
     private static func open(_ sample: String) throws {
-        var project: Project
+        var project: Project, pictures: [Data] = []
         switch sample {
         case "long": project = try InventedText.long(chapters: 6, wordsPerChapter: 20_000)
         case "no chapters":
             var ids = IdentityMaker()
             project = Project(id: ids.make())
         case "styles": project = try InventedText.styles()
+        case "play": project = try InventedText.play()
         case "quotes": project = try InventedText.quotes()
+        case "notes and pictures":
+            let illustrated = try InventedText.notesAndPictures()
+            (project, pictures) = (illustrated.project, illustrated.pictures)
+        case "labels": project = try InventedText.labelled()
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()
         default:
@@ -76,16 +92,23 @@ enum Rehearsal {
                 try project.updateSection(id) { $0.title = InventedText.longTitle }
             }
         }
-        let url = Product.folders.root.appending(path: "The Salt Ferry.\(Product.fileExtension)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
-        var package = ProjectPackage(project: project)
-        try package.save(to: url)
-        var file = url, values = URLResourceValues()
-        values.hasHiddenExtension = true
-        try file.setResourceValues(values)
+        var package = sample == "versions" ? try InventedText.novelWithVersions() : ProjectPackage(project: project)
+        for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
+        let url = try file(package, named: value("RehearsalName") ?? "The Salt Ferry", in: Product.folders.root)
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
             if let error { fatalError("\(error)") }
         }
+    }
+
+    /// A real file, as the save panel leaves it, with its extension hidden.
+    static func file(_ package: ProjectPackage, named name: String, in folder: URL) throws -> URL {
+        var url = folder.appending(path: "\(name).\(Product.fileExtension)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var package = package, values = URLResourceValues()
+        try package.save(to: url)
+        values.hasHiddenExtension = true
+        try url.setResourceValues(values)
+        return url
     }
 
     private static func section(_ title: ExactString, in project: Project) -> SectionID? {

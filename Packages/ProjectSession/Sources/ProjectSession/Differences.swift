@@ -28,6 +28,8 @@ public struct ProjectDifference: Hashable, Sendable {
         public struct Label: Hashable, Sendable {
             public let name: String
             public let title: String
+            /// Both in one line, with nothing said twice.
+            public let full: String
         }
 
         public let id: SectionID
@@ -60,7 +62,11 @@ public struct ProjectDifference: Hashable, Sendable {
 
         let names = (old: SectionNames.all(in: old), new: SectionNames.all(in: new))
         func label(_ id: SectionID, _ project: Project, _ names: [SectionID: String]) -> Section.Label {
-            Section.Label(name: names[id] ?? "", title: SectionNames.line(project.sections[id]?.title.string ?? ""))
+            let name = names[id] ?? ""
+            return Section.Label(
+                name: name, title: SectionNames.line(project.sections[id]?.title.string ?? ""),
+                full: SectionNames.full(name, id, in: project)
+            )
         }
         let moved = Self.moved(from: old.outline, to: new.outline)
         let before = old.outline.all, after = new.outline.all
@@ -95,17 +101,18 @@ public struct ProjectDifference: Hashable, Sendable {
         var changes: Set<Section.Change> = []
         if old.title != new.title { changes.insert(.renamed) }
         if !TextDifference(from: old, to: new).isEmpty { changes.insert(.text) }
-        // A scene that was added or taken away is a change to the text. Only the ones in both can have another label.
+        // A scene that was added or taken away is a change to the text. Only the ones in both can have another label
+        // or target.
         let shared = Set(old.scenes.map(\.id)).intersection(new.scenes.map(\.id))
-        func scenes(_ section: ProjectSection) -> [SceneID: [LabelID]] {
-            Dictionary(section.scenes.filter { shared.contains($0.id) }.map { ($0.id, $0.header.record.labels) }) { first, _ in first }
+        func scenes<Value>(_ section: ProjectSection, _ value: (SceneRecord) -> Value) -> [SceneID: Value] {
+            Dictionary(section.scenes.filter { shared.contains($0.id) }.map { ($0.id, value($0.header.record)) }) { first, _ in first }
         }
         func notes(_ section: ProjectSection) -> [ExactString] {
             [section.header.note] + section.scenes.flatMap { [$0.title, $0.note] }
         }
         if notes(old) != notes(new) { changes.insert(.notes) }
-        if old.header.labels != new.header.labels || scenes(old) != scenes(new) { changes.insert(.label) }
-        if old.header.wordTarget != new.header.wordTarget { changes.insert(.target) }
+        if old.header.labels != new.header.labels || scenes(old, \.labels) != scenes(new, \.labels) { changes.insert(.label) }
+        if old.header.wordTarget != new.header.wordTarget || scenes(old, \.wordTarget) != scenes(new, \.wordTarget) { changes.insert(.target) }
         return changes.isEmpty ? [.details] : changes
     }
 
@@ -135,7 +142,7 @@ public struct ProjectDifference: Hashable, Sendable {
     }
 
     /// The newer order, with everything that is gone after whatever it used to follow.
-    private static func merged(_ before: [SectionID], _ after: [SectionID]) -> [SectionID] {
+    static func merged(_ before: [SectionID], _ after: [SectionID]) -> [SectionID] {
         let isThere = Set(after)
         var gone: [SectionID?: [SectionID]] = [:], last: SectionID?
         for id in before {

@@ -1,6 +1,6 @@
 # Word files
 
-Status: built and tested without an interface. The code is in `Packages/WordFiles`. Rules for the app are marked **App**.
+The code is in `Packages/WordFiles`: `WordFiles` reads and writes the files, `WordOpening` has everything about opening one that needs no window. The screens are described in [APP.md](APP.md#word-files). Rules for the app are marked **App**.
 
 ## Bringing one in
 
@@ -14,7 +14,7 @@ Three steps, so nothing exists before the author has seen it:
 
 One line for each kind of thing: left out, changed or kept. Each has a count, a sentence the app can show as it is, and where each one was. Words that could not come along are in the report.
 
-**App:** the words in the report exist nowhere else in the project. Let the author read and copy them, and keep the report until they are done with it.
+**App:** the words in the report exist nowhere else in the project. Let the author read and copy them, and keep the report until they are done with it. `Arrival` keeps it on this Mac, beside the project and not in its file.
 
 | Left out, with its words | Changed | Kept |
 |---|---|---|
@@ -69,6 +69,8 @@ If a file goes through another program in between, its bookmarks and styles may 
 - **Nothing lost in silence:** 2,400 tangled files in which every word is different. Each word must turn up in the project or in the report.
 - **Other readers:** 61 exported files are opened by Microsoft's validator for the format, by LibreOffice and by the reader in macOS. The last two must find every paragraph in order.
 - **Hostile files:** cut off, locked, changed at random, over-compressed, nested without end, or pointing at the network or outside the archive.
+
+**Really made by another program:** one file that LibreOffice saved, and files that macOS writes from TextEdit, a web page and rich text while the tests run.
 
 **Not checked yet:** no exported file was opened in Word itself, and no file made by Word, Pages or Google Docs was read. Try both with real ones before the first release.
 

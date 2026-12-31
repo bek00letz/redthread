@@ -1,5 +1,6 @@
 import AppKit
 import ProjectModel
+import ProjectSession
 
 /// The app's own colours, from docs/DESIGN.md.
 public enum PageColor {
@@ -86,6 +87,48 @@ public final class PageLook {
         ])
     }
 
+    /// The name of an element, looking the way the element does on the page.
+    public struct Sample {
+        public let text: NSAttributedString
+        /// Set in from the edge, as on the page but never by more than fits in a list.
+        public let indent: CGFloat
+        /// A letter has a line down its side.
+        public let hasEdge: Bool
+    }
+
+    public func sample(of element: ProjectForm.TextElement, in language: LanguageTag) -> Sample {
+        let block = TextBlock(header: BlockHeader(id: BlockID(UUID()), kind: element.kind, level: element.level), inlines: [
+            .text(ExactString(element.title), .none),
+        ])
+        let looks = attributes(block.header, .none, startsScene: false)
+        let marks = QuotationMarks.around([block], in: language).first ?? nil
+        return Sample(
+            text: NSAttributedString(string: (marks?.before ?? "") + element.title + (marks?.after ?? ""), attributes: [
+                .font: looks[.font] ?? Self.font(size),
+            ]),
+            indent: min((looks[.paragraphStyle] as? NSParagraphStyle)?.firstLineHeadIndent ?? 0, size),
+            hasEdge: element.kind == .letter
+        )
+    }
+
+    /// Something on the page that is not a letter, with everything it needs to be drawn and spoken.
+    func element(_ inline: Inline, number: Int, mark: MarkedSection.Mark? = nil, in header: BlockHeader) -> [NSAttributedString.Key: Any] {
+        let style = attributes(header, .none, startsScene: false)[.paragraphStyle] as? NSParagraphStyle
+        let inset = max(style?.headIndent ?? 0, style?.firstLineHeadIndent ?? 0) + abs(min(style?.tailIndent ?? 0, 0))
+        let looks = PageElement.Looks(size: size, inset: inset, mark: mark)
+        switch inline {
+        case .text: return [:]
+        case .footnote(let note):
+            let words = note.content.words
+            return [
+                .attachment: PageElement(.note(id: note.id, number: number, words: words), looks),
+                .cursor: NSCursor.pointingHand, .toolTip: words.isEmpty ? "Footnote \(number)" : words,
+            ]
+        case .picture(let picture): return [.attachment: PageElement(.picture(picture), looks)]
+        case .unknown: return [.attachment: PageElement(.unknown, looks)]
+        }
+    }
+
     private var markWidths: [String: CGFloat] = [:]
 
     func width(ofQuoteMark words: String) -> CGFloat {
@@ -112,7 +155,7 @@ public final class PageLook {
     public init(size: CGFloat = PageLook.usualSize) { self.size = size }
 
     /// A serif in the system's own family, which reads like a book and not like a form.
-    static func font(_ size: CGFloat, weight: NSFont.Weight = .regular, italic: Bool = false) -> NSFont {
+    public static func font(_ size: CGFloat, weight: NSFont.Weight = .regular, italic: Bool = false) -> NSFont {
         let system = NSFont.systemFont(ofSize: size, weight: weight)
         var descriptor = system.fontDescriptor.withDesign(.serif) ?? system.fontDescriptor
         if italic { descriptor = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.italic)) }

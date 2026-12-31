@@ -99,6 +99,22 @@ public struct OpenedProject: Sendable {
         return try openUnnamed(id, folders: folders)
     }
 
+    /// A project that was just made from something else, such as a Word file. It is saved among the app's own files
+    /// first, pictures and all, so from the moment the author sees it nothing of it can be lost.
+    public static func keep(_ package: ProjectPackage, folders: WorkFolders) throws -> OpenedProject {
+        var package = package
+        let id = package.project.id, file = folders.draftFile(id)
+        do {
+            try FileManager.default.createDirectory(at: folders.draftFolder(id), withIntermediateDirectories: true)
+            try package.save(to: file)
+            guard let opened = try openUnnamed(id, folders: folders) else { throw PackageError.fileIsGone }
+            return opened
+        } catch {
+            try? FileManager.default.removeItem(at: folders.draftFolder(id))
+            throw error
+        }
+    }
+
     /// A new project with one empty chapter, ready to type in. Nothing is on disk until something is written.
     public static func new(
         folders: WorkFolders, form: FormID = .novel, language: LanguageTag, ids: inout IdentityMaker

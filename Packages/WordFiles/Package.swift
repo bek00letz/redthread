@@ -6,13 +6,24 @@ let package = Package(
     platforms: [.macOS(.v26)],
     products: [
         .library(name: "WordFiles", targets: ["WordFiles"]),
+        .library(name: "WordOpening", targets: ["WordOpening"]),
     ],
     dependencies: [
         .package(path: "../ProjectCore"),
+        .package(path: "../ProjectSession"),
     ],
     targets: [
         // Word files in and out. No interface, no network, nothing beyond what macOS brings.
         .target(name: "WordFiles", dependencies: [.product(name: "ProjectCore", package: "ProjectCore")]),
+        // What the author sees and decides on the way in and out: what was found, looking it over, and what is kept
+        // about it. No interface code.
+        .target(name: "WordOpening", dependencies: [
+            "WordFiles", .product(name: "ProjectCore", package: "ProjectCore"), .product(name: "ProjectSession", package: "ProjectSession"),
+        ]),
+        .testTarget(
+            name: "WordOpeningTests",
+            dependencies: ["WordOpening", "WordFiles", .product(name: "ProjectSession", package: "ProjectSession")]
+        ),
         .testTarget(
             name: "WordFilesTests",
             dependencies: ["WordFiles", .product(name: "ProjectCore", package: "ProjectCore")],

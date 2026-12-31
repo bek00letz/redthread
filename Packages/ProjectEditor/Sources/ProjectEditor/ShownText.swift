@@ -1,5 +1,6 @@
 import AppKit
 import ProjectModel
+import ProjectSession
 import ProjectText
 
 /// What the text view currently holds, paragraph by paragraph.
@@ -16,6 +17,10 @@ struct ShownText {
         /// The last line of a poem, which has a gap below it.
         var endsVerse = false
         var quotation: QuotationMarks?
+        /// The numbers of its footnotes.
+        var noteNumbers: [Int] = []
+        /// What was cut and added in it, while an older version is looked at.
+        var changes: Changes?
 
         var isRightToLeft: Bool { Direction.startsRightToLeft(block.plainText.unicodeScalars) }
 
@@ -24,6 +29,13 @@ struct ShownText {
             guard let quotation, quotation.end < block.length else { return false }
             return block.plainText.reversed().prefix { $0 == "\u{FFFC}" || $0.isWhitespace }.contains("\u{FFFC}")
         }
+    }
+
+    private struct Changes: Equatable {
+        /// For every footnote, picture and unknown element, in order.
+        var elements: [MarkedSection.Mark?] = []
+        /// Where a cut and an added stretch meet, counted from the start of the paragraph.
+        var joints: [Int] = []
     }
 
     /// A mark the app puts at a quote. It is drawn beside the words and never among them, so it cannot be
@@ -55,21 +67,48 @@ struct ShownText {
     private(set) var drawn = Drawn()
     private(set) var length = 0
 
-    private static func paragraphs(of section: ProjectSection, _ language: LanguageTag) -> [Paragraph] {
-        var result: [Paragraph] = []
+    private static func paragraphs(of section: ProjectSection, _ language: LanguageTag, _ notesBefore: Int, _ changes: MarkedSection?) -> [Paragraph] {
+        var result: [Paragraph] = [], notes = notesBefore
         func add(_ blocks: [TextBlock], _ scene: SceneHeader?) {
             let marks = QuotationMarks.around(blocks, in: language)
             for (index, block) in blocks.enumerated() {
                 let startsScene = scene != nil && index == 0 && !result.isEmpty
-                result.append(Paragraph(block: block, scene: scene, startsScene: startsScene, quotation: marks[index]))
+                let count = block.inlines.count { if case .footnote = $0 { true } else { false } }
+                result.append(Paragraph(
+                    block: block, scene: scene, startsScene: startsScene, quotation: marks[index],
+                    noteNumbers: Array((notes + 1)..<(notes + 1 + count))
+                ))
+                notes += count
             }
         }
         add(section.opening, nil)
         for scene in section.scenes { add(scene.blocks, scene.header) }
+        if let changes { mark(&result, changes) }
         for index in result.indices where result[index].block.kind == .verse {
             result[index].endsVerse = index + 1 == result.count || result[index + 1].block.kind != .verse
         }
         return result
+    }
+
+    private static func mark(_ paragraphs: inout [Paragraph], _ changes: MarkedSection) {
+        var position = 0, numbers = changes.noteNumbers[...], joints = changes.joints[...]
+        for index in paragraphs.indices {
+            let block = paragraphs[index].block, end = position + block.length, count = paragraphs[index].noteNumbers.count
+            paragraphs[index].noteNumbers = Array(numbers.prefix(count))
+            numbers = numbers.dropFirst(count)
+            var own = Changes(), place = position
+            for inline in block.inlines {
+                if inline.isElement { own.elements.append(changes.mark(at: place)) }
+                place += inline.length
+            }
+            while let joint = joints.first, joint <= end {
+                // Between two paragraphs there is a new line already.
+                if joint > position { own.joints.append(joint - position) }
+                joints = joints.dropFirst()
+            }
+            if !own.joints.isEmpty || own.elements.contains(where: { $0 != nil }) { paragraphs[index].changes = own }
+            position = end + 1
+        }
     }
 
     private static func render(_ paragraphs: some Sequence<Paragraph>, _ look: PageLook) -> NSMutableAttributedString {
@@ -79,24 +118,47 @@ struct ShownText {
             text.append(SectionText.render(paragraph.block, in: paragraph.scene) { header, marks in
                 look.attributes(header, marks, startsScene: paragraph.startsScene, endsVerse: paragraph.endsVerse, isRightToLeft: isRightToLeft)
             })
+            showElements(of: paragraph.block, in: text, at: start, numbers: paragraph.noteNumbers, marks: paragraph.changes?.elements ?? [], look)
             if let marks = paragraph.quotation, let after = marks.after, paragraph.hasNotesAfterQuotation {
                 // The numbers of the notes follow the closing mark, so there has to be room for it before them.
                 // AppKit adds it on the right of a letter, whichever way the text runs.
                 let last = (text.string as NSString).rangeOfComposedCharacterSequence(at: start + marks.end - (isRightToLeft ? 0 : 1))
                 text.addAttribute(.kern, value: look.width(ofQuoteMark: after), range: last)
             }
+            for joint in paragraph.changes?.joints ?? [] { ChangeLook.part(text, at: start + joint, look) }
         }
         return text
     }
 
+    /// Footnotes, pictures and what a newer version made get something to be seen by.
+    static func showElements(of block: TextBlock, in text: NSMutableAttributedString, at start: Int, numbers: [Int] = [], marks: [MarkedSection.Mark?] = [], _ look: PageLook) {
+        var position = start, numbers = numbers[...], marks = marks[...]
+        for inline in block.inlines {
+            if inline.isElement {
+                var number = 0
+                if case .footnote = inline { number = numbers.popFirst() ?? 0 }
+                text.addAttributes(
+                    look.element(inline, number: number, mark: marks.popFirst() ?? nil, in: block.header), range: NSRange(location: position, length: 1)
+                )
+            }
+            position += inline.length
+        }
+    }
+
     /// A section exactly as it looks when it is opened.
-    static func render(_ section: ProjectSection, _ language: LanguageTag, _ look: PageLook) -> NSAttributedString {
-        render(paragraphs(of: section, language), look)
+    static func render(_ section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int, changes: MarkedSection? = nil) -> NSAttributedString {
+        render(paragraphs(of: section, language, notesBefore, changes), look)
     }
 
     /// Shows a section from nothing.
-    mutating func fill(_ storage: NSTextStorage, with section: ProjectSection, _ language: LanguageTag, _ look: PageLook) {
-        paragraphs = Self.paragraphs(of: section, language)
+    /// - Parameters:
+    ///   - notesBefore: how many footnotes the book has before this section.
+    ///   - changes: what was cut and added in it, while an older version is looked at.
+    mutating func fill(
+        _ storage: NSTextStorage, with section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int,
+        changes: MarkedSection? = nil
+    ) {
+        paragraphs = Self.paragraphs(of: section, language, notesBefore, changes)
         lengths = paragraphs.map { $0.block.length + 1 }
         unfinished = []
         storage.setAttributedString(Self.render(paragraphs, look))
@@ -137,10 +199,10 @@ struct ShownText {
     ///     break is deleted, for example, the page keeps one paragraph's break and the project may keep the other's.
     ///   - composing: a character that is still being composed. Its looks belong to the input method.
     mutating func update(
-        _ storage: NSTextStorage, to section: ProjectSection, _ language: LanguageTag, _ look: PageLook, touched: Range<Int>?,
-        composing: NSRange?
+        _ storage: NSTextStorage, to section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int,
+        changes: MarkedSection? = nil, touched: Range<Int>?, composing: NSRange?
     ) {
-        let new = Self.paragraphs(of: section, language)
+        let new = Self.paragraphs(of: section, language, notesBefore, changes)
         let settled = composing == nil ? unfinished : []
         func isSame(_ old: Paragraph, _ new: Paragraph) -> Bool { old == new && !settled.contains(new.block.id) }
         let (firstTouched, lastTouched) = paragraphs(touching: touched)

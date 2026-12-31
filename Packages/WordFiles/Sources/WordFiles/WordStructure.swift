@@ -4,7 +4,7 @@ import ProjectModel
 /// How a manuscript could be divided into chapters and scenes. A proposal: every place has its reasons, and the
 /// author can change any of them before a project is made.
 public struct WordStructure: Hashable, Sendable {
-    public enum Reason: Hashable, Sendable {
+    public enum Reason: Hashable, Sendable, Codable {
         /// The paragraph has a heading style. The name is the one the author sees in Word.
         case heading(style: String, level: Int)
         /// The words themselves say so, such as "Chapter 4" or "Prologue".
@@ -117,6 +117,14 @@ public struct WordStructure: Hashable, Sendable {
     public var sectionCount: Int { places.count { $0.choice.isSection } }
     /// Breaks between scenes. A chapter with one of them has two scenes.
     public var sceneBreakCount: Int { places.count { $0.choice == .scene } }
+}
+
+extension WordStructure {
+    /// What a line would begin if it is a title by its words alone, such as "Chapter 4" or "Prologue".
+    public static func role(ofLine line: String) -> SectionRole? { Wording.role(of: line) }
+
+    /// A line that only separates scenes, such as `***`. It has no words to keep.
+    public static func isSign(_ line: String) -> Bool { Ornament.isOne(line.trimmingCharacters(in: .whitespaces)) }
 }
 
 // MARK: - Finding it
@@ -472,69 +480,16 @@ enum Ornament {
 enum Wording {
     static let aroundTheBook: Set<SectionRole> = [.dedication, .epigraph, .foreword, .acknowledgements, .notes, .titlePage]
 
-    private static let numbered: [String: SectionRole] = {
-        var words: [String: SectionRole] = [:]
-        for word in ["chapter", "capitolul", "capitol", "kapitel", "chapitre", "capítulo", "capitulo", "capitolo", "глава",
-                     "розділ", "rozdział", "kapitola", "hoofdstuk", "kapittel", "luku", "fejezet", "bölüm", "κεφάλαιο", "פרק", "فصل", "الفصل"] {
-            words[word] = .chapter
-        }
-        for word in ["part", "partea", "teil", "partie", "parte", "часть", "частина", "część", "část", "deel", "del", "osa", "rész",
-                     "kısım", "μέρος", "חלק", "جزء", "الجزء", "book", "cartea", "buch", "livre", "libro", "livro", "книга"] {
-            words[word] = .part
-        }
-        return words
-    }()
-
-    private static let named: [String: SectionRole] = {
-        var words: [String: SectionRole] = [:]
-        let all: [(SectionRole, [String])] = [
-            (.prologue, ["prologue", "prolog", "prólogo", "prologo", "пролог", "πρόλογος", "proloog", "פרולוג"]),
-            (.epilogue, ["epilogue", "epilog", "épilogue", "epílogo", "epilogo", "эпилог", "епілог", "επίλογος", "epiloog", "אפילוג"]),
-            (.dedication, ["dedication", "dedicație", "widmung", "dédicace", "dedicatoria", "dedica", "посвящение", "dedykacja"]),
-            (.epigraph, ["epigraph", "epigraf", "épigraphe", "epígrafe", "эпиграф"]),
-            (.foreword, ["foreword", "preface", "introduction", "prefață", "introducere", "vorwort", "einleitung", "préface",
-                         "avant-propos", "prefacio", "prefazione", "предисловие", "przedmowa", "voorwoord"]),
-            (.acknowledgements, ["acknowledgements", "acknowledgments", "mulțumiri", "danksagung", "remerciements",
-                                 "agradecimientos", "agradecimentos", "ringraziamenti", "благодарности", "podziękowania", "dankwoord"]),
-            (.notes, ["notes", "note", "anmerkungen", "notas", "примечания"]),
-        ]
-        for (role, names) in all { for name in names { words[name] = role } }
-        return words
-    }()
-
+    /// What a line that stands alone names, if it names a part of a book.
     static func role(of line: String) -> SectionRole? {
-        let text = line.replacingOccurrences(of: "\u{2028}", with: " ").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let text = line.replacingOccurrences(of: "\u{2028}", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= 80 else { return nil }
-        if text.hasPrefix("第") {
-            // Chinese and Japanese put the number in the middle.
-            for (sign, role) in [("章", SectionRole.chapter), ("回", .chapter), ("部", .part), ("卷", .part)] {
-                if let place = text.firstIndex(of: Character(sign)), text.distance(from: text.startIndex, to: place) <= 6 { return role }
-            }
-            return nil
-        }
-        let words = text.split { $0.isWhitespace || $0 == ":" || $0 == "." }.map(String.init)
-        guard let first = words.first else { return nil }
-        if let role = named[text.trimmingCharacters(in: .punctuationCharacters)] { return role }
-        if let role = named[first], [.prologue, .epilogue].contains(role), text.dropFirst(first.count).first == ":" { return role }
-        guard let role = numbered[first], words.count >= 2 else { return nil }
-        if isNumber(words[1]) { return role }
+        if let role = HeadingWords.role(named: text) { return role }
         // "Chapter Twenty-One" and "Part Two: The Ledger", but not "Part of him wanted to stay."
-        let name = text.prefix { !":.–—".contains($0) }
-        guard name.split(whereSeparator: \.isWhitespace).count == 2 else { return nil }
-        let hasTitle = name.count < text.count && name.count + 1 < text.count
-        let isWhole = text.last?.isLetter == true
-        return numberWords.contains(words[1]) || (role == .chapter && (hasTitle || isWhole)) ? role : nil
-    }
-
-    private static let numberWords: Set<String> = [
-        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "întâi", "întâia", "doua", "treia",
-        "eins", "zwei", "drei", "un", "une", "deux", "trois", "première", "deuxième", "uno", "dos", "tres", "primera", "segunda",
-        "первая", "вторая", "третья", "перша", "друга",
-    ]
-
-    private static func isNumber(_ word: String) -> Bool {
-        let plain = word.trimmingCharacters(in: .punctuationCharacters)
-        guard !plain.isEmpty else { return false }
-        return plain.allSatisfy(\.isNumber) || plain.allSatisfy { "ivxlcdm".contains($0) }
+        if let found = HeadingWords.numbered(text), found.isInFigures || found.isSetApart { return found.role }
+        // A number this Mac cannot read, in a language nobody has named yet: "Capitolul Treisprezece: Sarea".
+        let name = text.prefix { !":.–—".contains($0) }, words = name.split(whereSeparator: \.isWhitespace)
+        guard words.count == 2, HeadingWords.role(counting: String(words[0])) == .chapter else { return nil }
+        return name.count + 1 < text.count || text.last?.isLetter == true ? .chapter : nil
     }
 }

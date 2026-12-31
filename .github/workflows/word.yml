@@ -6,6 +6,8 @@ on:
       - "Packages/WordFiles/**"
       - "Packages/ProjectCore/Package.swift"
       - "Packages/ProjectCore/Sources/**"
+      - "Packages/ProjectSession/Package.swift"
+      - "Packages/ProjectSession/Sources/**"
       - ".github/workflows/word.yml"
   push:
     branches: [main]

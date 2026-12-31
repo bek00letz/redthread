@@ -22,6 +22,11 @@ public struct WordManuscript: Sendable {
     public let title: String?
     /// Whoever the file names as its author. Often only the name of the person who owned the Mac, so ask.
     public let author: String?
+    /// The title as it stands in the text itself, or as a file made here states it. What other files say about
+    /// themselves is often left over from another document, so `title` may be nothing the author knows.
+    public let ownTitle: String?
+    /// It was made by an export from here, so what it says about itself is true.
+    public var isExported: Bool { isOurs }
     /// The language most of it is written in.
     public let language: LanguageTag
     public let report: WordReport
@@ -36,8 +41,15 @@ public struct WordManuscript: Sendable {
         guard let facts = try? file.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey]) else {
             throw WordFileError.unreadable
         }
+        // These say nothing inside that would tell what they are.
+        switch file.pathExtension.lowercased() {
+        case "gdoc": throw WordFileError.notWord(.googleDocs)
+        case "scriv" where facts.isDirectory == true: throw WordFileError.notWord(.scrivener)
         // Older Pages documents are folders.
-        if facts.isDirectory == true { throw WordFileError.notWord(file.pathExtension == "pages" ? .pages : .unknown) }
+        case "pages" where facts.isDirectory == true: throw WordFileError.notWord(.pages)
+        case "rtfd" where facts.isDirectory == true: throw WordFileError.notWord(.richText)
+        default: if facts.isDirectory == true { throw WordFileError.notWord(.unknown) }
+        }
         if (facts.fileSize ?? 0) > ReadingLimits.standard.fileBytes { throw WordFileError.tooLarge }
         guard let data = try? Data(contentsOf: file) else { throw WordFileError.unreadable }
         return try read(data)
@@ -67,6 +79,8 @@ public struct WordManuscript: Sendable {
         )
         if let language, !language.isEmpty { reader.setBookLanguage(LanguageTag(name: ExactString(language))) }
         let root = try archive.xml(main, streaming: "w:body") { node in
+            // The author may have thought better of a very long file.
+            try Task.checkCancellation()
             try reader.readBlock(node, into: reader.body, links: links)
         }
         guard let root, root.name == "w:document" else { throw WordFileError.damaged }
@@ -95,6 +109,7 @@ public struct WordManuscript: Sendable {
 
         let shown = drafts.first { $0.role == .title && !$0.isBlank && !$0.marks.contains(.titles) }?.block.plain
         title = isOurs ? stated("dc:title") : shown ?? stated("dc:title")
+        ownTitle = isOurs ? stated("dc:title") : shown
         let main = WordManuscript.mainLanguage(
             reader.body.paragraphs, stated: styles.isOurs ? stated("dc:language") : nil, usual: styles.defaults.language
         )

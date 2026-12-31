@@ -20,6 +20,10 @@ public final class ProjectSession {
     public struct Run: Hashable, Sendable {
         public enum Kind: Hashable, Sendable {
             case typing, deleting, titling
+            /// The colour of a label, while the author tries one after the other.
+            case coloring(LabelID)
+            /// The words of a footnote.
+            case noting(FootnoteID)
             /// One row of the sidebar goes up or down step by step.
             case moving(Moved)
         }
@@ -69,6 +73,13 @@ public final class ProjectSession {
     public private(set) var package: ProjectPackage
     public private(set) var history = ProjectHistory()
     public let recovery: OpenedProject.Recovery
+    /// Only shows something, such as an older version. It has no file and no journal, and nothing can be written in it.
+    public let isOnlyLooking: Bool
+    /// A copy to try things on, with an undo of its own. Nothing of it is kept until it is adopted.
+    public let isTrial: Bool
+    /// What was given to look at, without marks.
+    private var looked: Project?
+    private let owner: ProjectSession?
     /// True until the author gives the project a name and place.
     public private(set) var isUnnamed: Bool
     public private(set) var trouble: Set<Trouble> = []
@@ -83,6 +94,9 @@ public final class ProjectSession {
     /// Set by the document, so that AppKit knows of every save. It writes exactly this copy to the project's file,
     /// tells the session through `saved`, and throws what `FileKeeper` threw. Without it the session writes itself.
     public var saveFile: ((ProjectPackage) async throws -> Void)?
+
+    /// Which day it is where the author is. Tests bring their own.
+    public var clock = WritingClock()
 
     private var ids: IdentityMaker
     private let journal: JournalKeeper
@@ -111,6 +125,9 @@ public final class ProjectSession {
         _ opened: OpenedProject, recoveredName: String = "Recovered writing", ids: IdentityMaker = IdentityMaker()
     ) {
         package = opened.package
+        isOnlyLooking = false
+        isTrial = false
+        owner = nil
         recovery = opened.recovery
         isUnnamed = opened.isUnnamed
         memory = opened.memory
@@ -128,8 +145,65 @@ public final class ProjectSession {
         }
     }
 
+    /// Something to look at on the page, drawn by the same code as writing. Nothing of it reaches the disk, and
+    /// nothing of it is counted as written.
+    /// - Parameter owner: the session of the open project. Older versions share their pictures with it.
+    public convenience init(lookingAt project: Project, folders: WorkFolders, besides owner: ProjectSession? = nil) {
+        self.init(outOfFile: project, folders: folders, besides: owner, isTrial: false)
+    }
+
+    /// A copy to rearrange before anything is decided: every command and undo work as always, and nothing of it
+    /// reaches the disk or the open project. `adopt` takes over what came of it.
+    public convenience init(trying project: Project, folders: WorkFolders, besides owner: ProjectSession? = nil) {
+        self.init(outOfFile: project, folders: folders, besides: owner, isTrial: true)
+    }
+
+    private init(outOfFile project: Project, folders: WorkFolders, besides owner: ProjectSession?, isTrial: Bool) {
+        self.owner = owner
+        looked = project
+        package = ProjectPackage(project: project)
+        isOnlyLooking = !isTrial
+        self.isTrial = isTrial
+        recovery = .nothing
+        isUnnamed = true
+        memory = WindowMemory()
+        self.folders = folders
+        file = FileKeeper(safeFolder: folders.arriving)
+        journal = JournalKeeper(nil)
+        recordedProject = project
+        ids = IdentityMaker()
+        savedProject = project
+        isClosed = true
+    }
+
+    /// Shows something else in the same place. Only for a session that looks.
+    public func look(at project: Project) {
+        looked = project
+        show(project)
+    }
+
+    /// Whether this is what it looks at, with or without the changes in it.
+    public func isLooking(at project: Project) -> Bool { looked == project }
+
+    /// Shows a section with both texts in it in place of its own, or its own again.
+    public func look(atBoth marked: MarkedSection?) {
+        guard var project = looked else { return }
+        if let marked { try? project.setSection(marked.section) }
+        show(project)
+    }
+
+    private func show(_ project: Project) {
+        guard isOnlyLooking, project != self.project else { return }
+        let previous = self.project
+        package.project = project
+        tell(.edit, previous: previous)
+    }
+
+    /// Where the files of the pictures are, as they are now.
+    public var packageOfPictures: ProjectPackage { owner?.package ?? package }
+
     public var project: Project { package.project }
-    public var isEditable: Bool { package.access == .editable }
+    public var isEditable: Bool { !isOnlyLooking && package.access == .editable }
 
     /// Whether the file is behind what is here. A new project nobody wrote in has nothing to lose.
     public var hasUnsavedChanges: Bool { savedProject != project }
@@ -156,9 +230,11 @@ public final class ProjectSession {
     ///   - name: what Undo calls it, such as "Typing".
     ///   - run: set for edits that join the one before.
     ///   - place: the selection before the change. The closure returns the one after it.
+    ///   - isWriting: words were typed, dictated or deleted in the text, so they count for the day. Nothing else does
+    ///     (docs/FORMAT.md, "Writing history"), so whoever says nothing is not counted.
     @discardableResult
     public func change(
-        _ name: String, run: Run? = nil, at place: Place? = nil,
+        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false,
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
         guard isEditable else { throw PackageError.readOnly }
@@ -182,6 +258,7 @@ public final class ProjectSession {
                 history.record(name, before: previous, at: place, after: after)
                 self.run = nil
             }
+            if isWriting { history.countLatest(in: &package.writing, now: changed, on: clock.today) }
         }
         if let run {
             let length = (self.run?.length ?? 0) + abs(run.end - run.start)
@@ -208,7 +285,7 @@ public final class ProjectSession {
         run = nil
     }
 
-    /// Makes several changes one undo, such as dragging words from one place to another.
+    /// Makes several changes one undo, such as dragging words from one place to another. That is never writing.
     public func together<Result>(_ name: String, at place: Place? = nil, _ body: () throws -> Result) rethrows -> Result {
         if group != nil { return try body() }
         group = (name, project, place)
@@ -225,22 +302,22 @@ public final class ProjectSession {
     public var redoName: String? { history.future.last?.name }
 
     @discardableResult
-    public func undo() -> Bool { travel { history, project in
-        guard history.undo(&project) else { return nil }
+    public func undo() -> Bool { travel { history, project, writing in
+        guard history.undo(&project, writing: &writing) else { return nil }
         return .some(history.future.last?.before)
     } }
 
     @discardableResult
-    public func redo() -> Bool { travel { history, project in
-        guard history.redo(&project) else { return nil }
+    public func redo() -> Bool { travel { history, project, writing in
+        guard history.redo(&project, writing: &writing) else { return nil }
         return .some(history.past.last?.after)
     } }
 
-    private func travel(_ move: (inout ProjectHistory, inout Project) -> Place??) -> Bool {
+    private func travel(_ move: (inout ProjectHistory, inout Project, inout WritingHistory) -> Place??) -> Bool {
         guard isEditable, group == nil else { return false }
         let previous = project
         var project = previous
-        guard let place = move(&history, &project) else { return false }
+        guard let place = move(&history, &project, &package.writing) else { return false }
         package.project = project
         run = nil
         schedule()
@@ -377,6 +454,8 @@ public final class ProjectSession {
         await flush()
         isClosed = true
         await journal.close(removing: discarding || !hasUnsavedChanges)
+        // The words in there are the author's too, and they chose not to keep them.
+        if isUnnamed, discarding { try? FileManager.default.removeItem(at: folders.arrival(project.id)) }
         if isUnnamed, discarding || package.savedState == nil && !hasUnsavedChanges {
             try? FileManager.default.removeItem(at: folders.draftFolder(project.id))
             try? FileManager.default.removeItem(at: folders.place(project.id))

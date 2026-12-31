@@ -48,9 +48,11 @@ extension ProjectSplitController {
     // MARK: Rows of the sidebar
 
     /// What a command is about: the row its menu was opened on, or the one the author is at.
-    private func target(_ sender: Any?) -> ContentsItem? {
-        guard let id = (sender as? NSMenuItem)?.representedObject as? ContentsItem.ID else { return sidebar.chosen }
-        return contents.item(id)
+    func target(_ sender: Any?) -> ContentsItem? {
+        let carried = (sender as? NSMenuItem)?.representedObject
+        if let id = carried as? ContentsItem.ID ?? (carried as? RowLabel)?.row { return contents.item(id) }
+        // A list of only some rows may leave out the one the author is at.
+        return sidebar.chosen ?? sidebar.marked.flatMap { contents.item(.section($0.section)) }
     }
 
     func moves(_ id: ContentsItem.ID) -> Moves? { session.isEditable ? Moves(id, in: session.project, contents) : nil }
@@ -58,6 +60,7 @@ extension ProjectSplitController {
     @objc func renameRow(_ sender: Any?) {
         guard let item = target(sender), session.canChange(item.id) else { return NSSound.beep() }
         if !isSidebarShown { toggleSidebar(sender) }
+        if !sidebar.isListed(item.id) { show(only: nil) }
         sidebar.beginNaming(item.id)
     }
 
@@ -65,7 +68,7 @@ extension ProjectSplitController {
 
     /// Moves the marked row one step. It works in the list and while writing, so the list has to be seen.
     func stepRow(_ step: RowStep) {
-        if sidebar.naming != nil { return NSSound.beep() }
+        if sidebar.naming != nil || sidebar.filter != nil { return NSSound.beep() }
         if !isSidebarShown { toggleSidebar(nil) }
         // Letters just typed can still be waiting to be listed.
         editor?.finishTyping()
@@ -75,7 +78,7 @@ extension ProjectSplitController {
 
     /// The moves of a row for someone who can't drag it, in words.
     func spokenMoves(_ id: ContentsItem.ID) -> [NSAccessibilityCustomAction] {
-        guard let moves = moves(id) else { return [] }
+        guard sidebar.filter == nil, let moves = moves(id) else { return [] }
         func action(_ name: String, _ slot: Slot?, isStep: Bool) -> NSAccessibilityCustomAction? {
             guard let slot else { return nil }
             return NSAccessibilityCustomAction(name: name) { [weak self] in
@@ -180,6 +183,10 @@ extension ProjectSplitController {
             return session.isEditable || offer.flatMap(session.project.existing) != nil
         case #selector(renameRow(_:)): return about("Rename")
         case #selector(deleteRow(_:)): return about("Delete")
+        case #selector(setRowLabel(_:)), #selector(showOnly(_:)), #selector(showEveryRow(_:)):
+            return menuItem.map(isLabelAvailable)
+        case #selector(editLabels(_:)): return session.isEditable
+        case #selector(showWordCount(_:)): return true
         case #selector(showPreviousChapter(_:)): return neighbour(-1) != nil
         case #selector(showNextChapter(_:)): return neighbour(1) != nil
         default: return nil

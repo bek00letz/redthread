@@ -76,6 +76,59 @@ public struct LanguageChoices: Equatable {
 }
 
 extension SectionEditor {
+    // MARK: Menu items, shown elsewhere
+
+    /// Brings the state of a menu item up to date, as opening its menu would while the author is on the page.
+    /// - Returns: whether it can be chosen now.
+    public func update(_ item: NSMenuItem) -> Bool {
+        switch taker(of: item) {
+        case let taker as any NSMenuItemValidation: taker.validateMenuItem(item)
+        case let taker as any NSUserInterfaceValidations: taker.validateUserInterfaceItem(item)
+        case let taker: taker != nil
+        }
+    }
+
+    /// Does what a menu item does while the author is on the page.
+    public func choose(_ item: NSMenuItem) {
+        if let action = item.action, let taker = taker(of: item) { NSApp.sendAction(action, to: taker, from: item) }
+    }
+
+    /// The page, or whatever is around it that knows the command.
+    public func taker(of action: Selector) -> NSResponder? {
+        sequence(first: page as NSResponder, next: \.nextResponder).first { $0.responds(to: action) }
+    }
+
+    private func taker(of item: NSMenuItem) -> NSResponder? { item.action.flatMap(taker) }
+
+    /// Brings the selection into view and says where it is, or where the caret is. In the coordinates of `area`.
+    public func showSelection() -> (rect: NSRect, area: NSView) {
+        let range = page.selectedRange(), visible = { self.page.visibleRect }
+        page.scrollRangeToVisible(range)
+        guard range.length > 0, let layout = page.layoutManager, let container = page.textContainer else {
+            let caret = page.firstRect(forCharacterRange: range, actualRange: nil)
+            guard let window = page.window else { return (visible(), page) }
+            var place = page.convert(window.convertFromScreen(caret), from: nil)
+            // A caret has no width, and a popover takes a place without one for the whole page.
+            place.size.width = max(1, place.width)
+            return (place, page)
+        }
+        let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil), origin = page.textContainerOrigin
+        let whole = layout.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: origin.x, dy: origin.y)
+        // A long selection may reach out of the window on both sides.
+        let seen = whole.intersection(visible())
+        return (seen.isEmpty ? visible() : seen, page)
+    }
+
+    /// Adds the app's own items to the menu a right click opens, below Cut, Copy and Paste.
+    public func textView(_ view: NSTextView, menu: NSMenu, for event: NSEvent, at index: Int) -> NSMenu? {
+        let items = pageMenuItems()
+        guard !items.isEmpty else { return menu }
+        let paste = menu.items.lastIndex { $0.action == #selector(NSText.paste(_:)) || $0.action == #selector(NSTextView.pasteAsPlainText(_:)) }
+        let start = paste.map { $0 + 1 } ?? menu.items.count
+        for (offset, item) in ([.separator()] + items).enumerated() { menu.insertItem(item, at: start + offset) }
+        return menu
+    }
+
     // MARK: Elements
 
     /// Makes the paragraphs of the selection a heading, a quote, verse and so on.

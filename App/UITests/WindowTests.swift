@@ -3,40 +3,7 @@ import XCTest
 
 /// The real, sandboxed app, used the way a person does. Every word is invented.
 @MainActor
-final class WindowTests: XCTestCase {
-    private var app: XCUIApplication!
-
-    override func setUp() async throws {
-        continueAfterFailure = false
-    }
-
-    override func tearDown() async throws { app?.terminate() }
-
-    private func launch(_ folder: String, fresh: Bool = true, _ more: [String: String] = [:]) {
-        app = XCUIApplication()
-        // The bars most people see. The machine these checks run on has no trackpad, and shows them all the time.
-        var values = ["RehearsalFolder": folder, "RehearsalSize": "1080x760", "AppleShowScrollBars": "WhenScrolling"]
-        if fresh { values["RehearsalStart"] = "fresh" }
-        values.merge(more) { $1 }
-        app.launchArguments = values.sorted { $0.key < $1.key }.flatMap { ["-\($0.key)", $0.value] }
-        app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
-    }
-
-    private var page: XCUIElement { app.windows.firstMatch.textViews.firstMatch }
-    private var text: String { page.value as? String ?? "" }
-
-    private func keep(_ name: String) {
-        // Nothing under the pointer shows its tip or its highlight.
-        pointElsewhere()
-        // Animations have ended and the caret is where it stays.
-        Thread.sleep(forTimeInterval: 0.8)
-        let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
-    }
-
+final class WindowTests: AppTestCase {
     // MARK: Journeys
 
     func testFirstLaunchIsReadyToTypeAndEverythingIsBackAfterQuitting() {
@@ -127,6 +94,7 @@ final class WindowTests: XCTestCase {
         // Into the sidebar, down to another row, and back to the text there.
         app.typeKey(.leftArrow, modifierFlags: [.command, .option])
         keep("sidebar-with-the-keyboard")
+        assertReadable("The crossing", "with the keyboard")
         for _ in 1...4 { app.typeKey(.downArrow, modifierFlags: []) }
         XCTAssertFalse(text.contains("Typed. "))
         app.typeKey(.return, modifierFlags: [])
@@ -188,18 +156,17 @@ final class WindowTests: XCTestCase {
         app.terminate()
         launch("styles contrast", ["RehearsalSample": "styles", "RehearsalLook": "light", "RehearsalSize": "1000x1000"])
         keep("contrast-styles")
+        app.terminate()
+        launch("labels contrast", ["RehearsalSample": "labels", "RehearsalLook": "light"])
+        keep("contrast-labels")
     }
 
     // MARK: Sections and styles
 
     private func row(_ title: String) -> XCUIElement { sidebar.staticTexts[title].firstMatch }
 
-    /// The whole screen, because an open menu is a window of its own.
-    private func keepScreen(_ name: String) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
+    private func assertReadable(_ title: String, _ when: String, line: UInt = #line) {
+        assertReadable(row(title), "\(title), \(when),", line: line)
     }
 
     private func choose(_ menu: String, _ item: String) {
@@ -209,8 +176,7 @@ final class WindowTests: XCTestCase {
 
     func testSectionMenuPutsThingsWhereTheyBelong() {
         launch("sections", ["RehearsalSample": "novel", "RehearsalLook": "light"])
-        let plus = app.windows.firstMatch.toolbars.descendants(matching: .any)
-            .matching(NSPredicate(format: "label IN %@ OR title == 'Add'", ["Add", "Add a section"])).firstMatch
+        let plus = addButton
         XCTAssertTrue(plus.waitForExistence(timeout: 5), app.windows.firstMatch.toolbars.firstMatch.debugDescription)
         plus.click()
         Thread.sleep(forTimeInterval: 0.6)
@@ -262,6 +228,359 @@ final class WindowTests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         app.typeText("\rAfter.")
         XCTAssertEqual(text, "First.\nSecond.\nAfter.\n")
+    }
+
+    // MARK: Buttons for writing
+
+    private func button(_ label: String) -> XCUIElement {
+        app.windows.firstMatch.toolbars.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+    private var addButton: XCUIElement {
+        app.windows.firstMatch.toolbars.descendants(matching: .any)
+            .matching(NSPredicate(format: "label IN %@ OR title == 'Add'", ["Add", "Add a section"])).firstMatch
+    }
+    private var styles: XCUIElement { app.popovers.firstMatch }
+    private func style(_ title: String) -> XCUIElement { styles.radioButtons[title].firstMatch }
+    private func isMarked(_ element: XCUIElement) -> Bool { (element.value as? NSNumber)?.intValue == 1 || element.value as? String == "1" }
+
+    private func openStyles() {
+        button("Text styles").click()
+        wait("The styles are open") { self.styles.exists && self.styles.radioButtons.count > 0 }
+    }
+
+    /// The one place in these tests that knows the shortcut.
+    private func callStyles() { app.typeKey("/", modifierFlags: .command) }
+    private var newSceneRow: XCUIElement { styles.buttons["New scene"].firstMatch }
+
+    func testStylesBehindTheButton() {
+        launch("buttons", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        let before = text
+        app.typeKey(.upArrow, modifierFlags: .command)
+        app.typeKey(.rightArrow, modifierFlags: [.shift, .option])
+        openStyles()
+        // The same styles as in the Format menu, in the same order.
+        let shown = styles.radioButtons.allElementsBoundByIndex.map(\.label)
+        let offered = app.menuBars.menuBarItems["Format"].menuItems.allElementsBoundByIndex.map(\.title)
+        XCTAssertEqual(offered.filter(shown.contains), shown)
+        XCTAssertEqual(shown.first, "Body text")
+        XCTAssertFalse(newSceneRow.exists, "It has a button of its own beside this one")
+        XCTAssertTrue(isMarked(style("Body text")), style("Body text").debugDescription)
+        style("Quote").click()
+        wait("Choosing closes them") { !self.styles.exists }
+        // The word is still selected and the page has the keyboard, so typing replaces it.
+        app.typeText("Typed")
+        XCTAssertEqual(text, "Typed" + before.drop { !$0.isWhitespace })
+        openStyles()
+        XCTAssertTrue(isMarked(style("Quote")), style("Quote").debugDescription)
+        XCTAssertFalse(isMarked(style("Body text")))
+        app.typeKey(.escape, modifierFlags: [])
+        wait("Escape closes them") { !self.styles.exists }
+    }
+
+    func testStylesWithTheKeyboard() {
+        launch("button keys")
+        app.typeText("One.")
+        callStyles()
+        wait("The styles are open") { self.style("Body text").exists }
+        // From body text one down to the heading.
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        wait("Choosing closes them") { !self.styles.exists }
+        app.typeText(" Two.")
+        XCTAssertEqual(text, "One. Two.\n")
+        callStyles()
+        wait("The heading is marked") { self.isMarked(self.style("Heading")) }
+        // Bold stays open, because italic may be wanted as well.
+        app.typeKey("b", modifierFlags: .command)
+        wait("Bold is marked") { self.isMarked(self.styles.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bold'")).firstMatch) }
+        keepScreen("text-styles-bold")
+        callStyles()
+        wait("The shortcut closes them") { !self.styles.exists }
+        app.typeText(" Three.")
+        XCTAssertEqual(text, "One. Two. Three.\n")
+    }
+
+    func testStylesAtTheCursor() {
+        launch("cursor", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        let before = text
+        app.typeKey(.upArrow, modifierFlags: .command)
+        callStyles()
+        wait("They open at the cursor") { self.newSceneRow.exists }
+        XCTAssertLessThan(styles.frame.minY, page.frame.midY)
+        // Up from the first style leads to bold, and escape leaves everything as it was.
+        app.typeKey(.upArrow, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        wait("Escape closes them") { !self.styles.exists }
+        XCTAssertEqual(text, before)
+        app.typeText("Here. ")
+        XCTAssertEqual(text, "Here. " + before)
+        // To the last row with the keyboard.
+        callStyles()
+        wait("They open at the cursor") { self.newSceneRow.exists }
+        for _ in 0..<12 { app.typeKey(.downArrow, modifierFlags: []) }
+        app.typeKey(.return, modifierFlags: [])
+        wait("Choosing closes them") { !self.styles.exists }
+        app.typeText("There. ")
+        XCTAssertEqual(text, "Here. \nThere. " + before)
+    }
+
+    func testStylesFromARightClick() {
+        launch("right click", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).rightClick()
+        let item = app.menuItems.matching(NSPredicate(format: "title == 'Show text styles'")).allElementsBoundByIndex
+            .first { $0.frame.width > 0 && $0.isHittable }
+        XCTAssertNotNil(item)
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("right-click-menu")
+        item?.click()
+        wait("The styles are open") { self.newSceneRow.exists }
+    }
+
+    func testPicturesOfStylesAtTheCursor() {
+        for look in ["light", "dark"] {
+            launch("cursor \(look)", ["RehearsalSample": "novel", "RehearsalLook": look])
+            for _ in 0..<4 { app.typeKey(.downArrow, modifierFlags: []) }
+            callStyles()
+            wait("They are open") { self.newSceneRow.exists }
+            Thread.sleep(forTimeInterval: 0.6)
+            keepScreen("text-styles-at-the-cursor-\(look)")
+            app.terminate()
+        }
+        // Words at the lower right, where there is no room below them in the window.
+        launch("cursor edge", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "700x420"])
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.9)).doubleClick()
+        callStyles()
+        wait("They are open") { self.newSceneRow.exists }
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("text-styles-beside-a-selection-at-the-edge")
+        XCTAssertTrue(XCUIScreen.main.screenshot().image.size.height > styles.frame.maxY)
+    }
+
+    // MARK: Footnotes and pictures
+
+    private func openTheChart(_ folder: String, _ look: String) {
+        launch(folder, ["RehearsalSample": "notes and pictures", "RehearsalLook": look, "RehearsalSize": "1080x1000"])
+        row("The chart").click()
+        wait("The chapter is open") { self.text.hasPrefix("The chart had been drawn") }
+    }
+
+    private func footnote(_ number: Int) -> XCUIElement {
+        app.windows.firstMatch.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Footnote \(number)")).firstMatch
+    }
+
+    func testAFootnoteOpensAndTakesWords() {
+        openTheChart("footnote", "light")
+        let before = text
+        XCTAssertTrue(footnote(2).exists)
+        footnote(2).click()
+        let note = app.popovers.textViews.firstMatch
+        wait("The note is open") { note.exists }
+        app.typeText(" Yet.")
+        XCTAssertEqual(note.value as? String, "By whom, nobody has ever said. Yet.\n")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(note.value as? String, "By whom, nobody has ever said.\n")
+        app.typeKey(.escape, modifierFlags: [])
+        wait("The note is closed") { !note.exists }
+        XCTAssertEqual(text, before)
+        // The number is still selected, and Return opens it again.
+        app.typeKey(.return, modifierFlags: [])
+        wait("The note is open again") { note.exists }
+        XCTAssertEqual(text, before)
+        // A click anywhere else closes it too.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.95)).click()
+        wait("A click closes the note") { !note.exists }
+        XCTAssertEqual(text, before)
+    }
+
+    func testPicturesOfFootnotesAndPictures() {
+        for look in ["light", "dark"] {
+            openTheChart("elements \(look)", look)
+            wait("The picture has its description") {
+                self.app.windows.firstMatch.images.matching(NSPredicate(format: "label CONTAINS %@", "A small boat")).firstMatch.exists
+            }
+            Thread.sleep(forTimeInterval: 1)
+            keepScreen("notes-and-pictures-\(look)")
+            assertReadable("The chart", "after a click, \(look)")
+            footnote(2).click()
+            wait("The note is open") { self.app.popovers.textViews.firstMatch.exists }
+            Thread.sleep(forTimeInterval: 0.6)
+            keepScreen("footnote-open-\(look)")
+            assertReadable("The chart", "while a footnote is open, \(look)")
+            assertReadable("The ledger", "beside the chosen row, \(look)")
+            app.terminate()
+        }
+    }
+
+    // MARK: Labels and word counts
+
+    /// Chooses from the menu that is open. The menu bar has items of the same name, without a size while it is closed.
+    private func choose(inOpenMenu title: String) {
+        let items = app.menuItems.matching(NSPredicate(format: "title == %@", title))
+        wait("\(title) is in the menu") { items.allElementsBoundByIndex.contains { $0.frame.width > 0 && $0.isHittable } }
+        items.allElementsBoundByIndex.first { $0.frame.width > 0 && $0.isHittable }?.click()
+    }
+
+    private func isLabelled(_ title: String, _ label: String) -> Bool { row(title).exists && row(title).label.hasSuffix(", label \(label)") }
+    private var wordCount: XCUIElement { app.windows.firstMatch.buttons["WordCount"].firstMatch }
+    private var labelFilter: XCUIElement { app.windows.firstMatch.buttons["LabelFilter"].firstMatch }
+    private var endFilter: XCUIElement { app.windows.firstMatch.buttons["EndFilter"].firstMatch }
+
+    func testLabelsFromTheMenus() {
+        launch("labels", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        row("A letter under the chair").rightClick()
+        Thread.sleep(forTimeInterval: 0.5)
+        keepScreen("labels-in-the-menu-of-a-row")
+        choose(inOpenMenu: "Needs work")
+        wait("The row has it") { self.isLabelled("A letter under the chair", "Needs work") }
+        // The menu bar is about the row the author is at.
+        row("Three bells for the door").click()
+        Thread.sleep(forTimeInterval: 0.4)
+        choose("Section", "Done")
+        wait("This one too") { self.isLabelled("Three bells for the door", "Done") }
+        app.typeKey("z", modifierFlags: .command)
+        wait("Undone") { self.row("Three bells for the door").label.hasSuffix("Three bells for the door") }
+        XCTAssertTrue(isLabelled("A letter under the chair", "Needs work"))
+    }
+
+    func testShowingOnlyOneLabel() {
+        launch("filter", ["RehearsalSample": "labels", "RehearsalLook": "light"])
+        XCTAssertTrue(row("High water").exists)
+        XCTAssertFalse(endFilter.exists)
+        labelFilter.click()
+        choose(inOpenMenu: "Only “Needs work”")
+        wait("The others are gone") { !self.row("High water").exists && !self.row("A letter under the chair").exists }
+        XCTAssertTrue(row("The lamp house, before").exists && row("Cut: the auction").exists)
+        // Nothing can be moved to a place that can't be seen.
+        let before = row("Cut: the auction").frame.minY
+        drag("Cut: the auction", below: "Low water", holding: 0.5)
+        app.typeKey(.upArrow, modifierFlags: [.command, .control])
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertEqual(row("Cut: the auction").frame.minY, before, accuracy: 1)
+        keep("only-one-label")
+        endFilter.click()
+        wait("Everything is back") { self.row("High water").exists && self.row("Dedication").exists && !self.endFilter.exists }
+    }
+
+    func testTheWordCountFollowsAndTakesATarget() {
+        launch("counting")
+        app.typeText("One two three.")
+        wait("The words are counted") { self.wordCount.label == "3 words in this chapter" }
+        wordCount.click()
+        let target = app.popovers.textFields["Target for this chapter"].firstMatch
+        wait("The counts are open") { target.exists }
+        XCTAssertTrue(app.popovers.staticTexts["3 written"].exists)
+        target.click()
+        target.typeText("2000\r")
+        wait("The target is there") { self.wordCount.label == "3 of 2,000 words in this chapter" }
+        Thread.sleep(forTimeInterval: 0.4)
+        keepScreen("word-count-open")
+        target.click()
+        target.typeKey("a", modifierFlags: .command)
+        target.typeKey(.delete, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        wait("It is gone") { self.wordCount.label == "3 words in this chapter" }
+        app.typeKey(.escape, modifierFlags: [])
+        wait("The counts are closed") { !target.exists }
+        app.typeText(" Four.")
+        wait("It goes on counting") { self.wordCount.label == "4 words in this chapter" }
+        XCTAssertEqual(text, "One two three. Four.\n")
+    }
+
+    func testEditingLabels() {
+        launch("label editor", ["RehearsalSample": "labels", "RehearsalLook": "light"])
+        choose("Section", "Edit labels…")
+        let sheet = app.windows.firstMatch.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.buttons["New label"].firstMatch.click()
+        Thread.sleep(forTimeInterval: 0.5)
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("Too long")
+        sheet.buttons["Rose"].firstMatch.click()
+        Thread.sleep(forTimeInterval: 0.4)
+        keepScreen("editing-labels")
+        sheet.buttons["Done"].firstMatch.click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        row("A letter under the chair").rightClick()
+        choose(inOpenMenu: "Too long")
+        wait("The new label is there") { self.isLabelled("A letter under the chair", "Too long") }
+    }
+
+    func testPicturesOfLabels() {
+        for look in ["light", "dark"] {
+            launch("labels \(look)", ["RehearsalSample": "labels", "RehearsalLook": look])
+            wait("The words are counted") { self.wordCount.label.hasSuffix("in this chapter") }
+            keep("labels-\(look)")
+            wordCount.click()
+            wait("The counts are open") { self.app.popovers.textFields.firstMatch.exists }
+            Thread.sleep(forTimeInterval: 0.6)
+            keepScreen("word-count-\(look)")
+            app.typeKey(.escape, modifierFlags: [])
+            labelFilter.click()
+            Thread.sleep(forTimeInterval: 0.4)
+            keepScreen("label-filter-\(look)")
+            app.typeKey(.escape, modifierFlags: [])
+            choose("Section", "Edit labels…")
+            Thread.sleep(forTimeInterval: 0.8)
+            keepScreen("label-editor-\(look)")
+            app.terminate()
+        }
+    }
+
+    func testNewSceneButton() {
+        launch("scene button")
+        app.typeText("First.\rSecond.")
+        button("New scene").click()
+        app.typeText("Third.")
+        XCTAssertEqual(text, "First.\nSecond.\nThird.\n")
+        wait("Two scenes are listed") { self.row("First.").exists && self.row("Third.").exists }
+        app.typeKey("z", modifierFlags: .command)
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(text, "First.\nSecond.\n")
+    }
+
+    func testPicturesOfTheStylesButton() {
+        for look in ["light", "dark"] {
+            launch("open styles \(look)", ["RehearsalSample": "novel", "RehearsalLook": look])
+            openStyles()
+            Thread.sleep(forTimeInterval: 0.6)
+            keepScreen("text-styles-open-\(look)")
+            app.terminate()
+        }
+        launch("open styles play", ["RehearsalSample": "play", "RehearsalLook": "light"])
+        openStyles()
+        XCTAssertTrue(style("Dialogue").exists)
+        XCTAssertFalse(style("Quote").exists)
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreen("text-styles-open-play")
+    }
+
+    /// The title gives way. The buttons stay, whole and inside the window.
+    func testButtonsStayInANarrowWindow() {
+        let long = "The long and winding account of the ferry that crossed the salt water twice a day"
+        for (name, picture) in [("The Salt Ferry", "narrow-short-book-title"), (long, "narrow-long-book-title")] {
+            launch("narrow buttons", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalName": name])
+            let window = app.windows.firstMatch.frame
+            var last = window.minX
+            for (label, button) in [("Text styles", button("Text styles")), ("New scene", button("New scene")), ("Add", addButton)] {
+                XCTAssertTrue(button.exists, "\(label) is not in the toolbar beside \(name)")
+                guard button.exists else { continue }
+                let frame = button.frame
+                XCTAssertTrue(frame.width > 20 && window.contains(frame) && frame.minX >= last, "\(label) \(frame) in \(window)")
+                last = frame.maxX
+            }
+            keep(picture)
+            if name == long {
+                openStyles()
+                Thread.sleep(forTimeInterval: 0.6)
+                keepScreen("text-styles-open-narrow")
+                app.typeKey(.escape, modifierFlags: [])
+            }
+            // With room again the title is back. See Rehearsal for these keys.
+            app.typeKey("9", modifierFlags: [.control, .option, .command])
+            wait("The title is back") { self.app.windows.firstMatch.staticTexts.allElementsBoundByIndex.contains { $0.value as? String == name } }
+            app.terminate()
+        }
     }
 
     func testNamingAndDeletingInTheSidebar() {
@@ -440,6 +759,10 @@ final class WindowTests: XCTestCase {
         wait("It is below days the window did not reach") {
             isSeen(1) && (28...60).contains { isSeen($0) && self.row("Day \($0)").frame.minY < self.row("Day 1").frame.minY }
         }
+        // And back, held over the toolbar, beside its button.
+        let top = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 170, dy: 30))
+        drag("Day 1", to: top, holding: 3)
+        wait("It is the first again") { isSeen(1) && isSeen(2) && self.row("Day 1").frame.minY < self.row("Day 2").frame.minY }
     }
 
     /// Only for the picture, taken while the row is held.
@@ -469,17 +792,6 @@ final class WindowTests: XCTestCase {
     }
 
     private var sidebar: XCUIElement { app.outlines.firstMatch }
-
-    /// Moves the pointer off the sidebar and off everything that would react to it.
-    private func pointElsewhere() {
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.02)).hover()
-    }
-
-    private func wait(_ what: String, _ isTrue: () -> Bool, line: UInt = #line) {
-        let end = Date().addingTimeInterval(8)
-        while !isTrue(), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
-        XCTAssertTrue(isTrue(), what, line: line)
-    }
 
     /// The page needs its room first. The sidebar goes and comes back by itself, unless the author decides.
     func testSidebarMakesRoomForThePage() {

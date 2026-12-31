@@ -53,7 +53,8 @@ struct BrokenFileTests {
 
     @Test("every error says what is wrong and what to do")
     func messages() {
-        for error in [WordFileError.unreadable, .empty, .notWord(.olderWord), .notWord(.pages), .notWord(.unknown), .passwordProtected, .cutOff, .damaged, .tooLarge] {
+        let others = WordFileError.OtherFormat.allCases.map(WordFileError.notWord)
+        for error in others + [.unreadable, .empty, .passwordProtected, .cutOff, .damaged, .tooLarge] {
             for text in [error.message, error.suggestion] { #expect(text.hasSuffix(".") && !text.contains("!") && text.count > 15) }
         }
     }

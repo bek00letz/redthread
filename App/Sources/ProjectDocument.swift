@@ -15,9 +15,19 @@ final class ProjectDocument: NSDocument {
     /// What `read` found, until the window or a reload takes it. Read on the main thread, because AppKit makes a
     /// document wherever it reads it. Even a long book takes less time than two frames.
     private nonisolated let arrived = Mutex<OpenedProject?>(nil)
-    /// The copy being saved, and what came of it.
-    private nonisolated let leaving = Mutex<(copy: ProjectPackage, keeper: FileKeeper)?>(nil)
-    private nonisolated let written = Mutex<ProjectPackage?>(nil)
+    /// A copy on its way to the file. AppKit writes them one after the other, in the order they were handed over.
+    private nonisolated struct Leaving {
+        let number: Int
+        let copy: ProjectPackage
+        let keeper: FileKeeper
+    }
+
+    private nonisolated let leaving = Mutex<[Leaving]>([])
+    /// What came of each, until its save ends. The error is the one `FileKeeper` threw.
+    private nonisolated let written = Mutex<[Int: Result<ProjectPackage, any Error>]>([:])
+    private var saves = 0
+    /// Telling the library, which has to be done before the app quits.
+    private var noting: Task<Void, Never>?
 
     private var window: ProjectWindowController? { windowControllers.first as? ProjectWindowController }
 
@@ -34,6 +44,15 @@ final class ProjectDocument: NSDocument {
     override nonisolated func canAsynchronouslyWrite(
         to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType
     ) -> Bool { true }
+
+    /// A book made from a Word file has its title before it has a file.
+    override var displayName: String! {
+        get {
+            guard fileURL == nil, let title = session?.project.title.string, !title.isEmpty else { return super.displayName }
+            return title
+        }
+        set { super.displayName = newValue }
+    }
 
     // MARK: Opening
 
@@ -52,13 +71,17 @@ final class ProjectDocument: NSDocument {
         self.session = session
         session.observe(self) { [weak self] _ in self?.refreshEdited() }
         session.onTrouble { [weak self] in self?.window?.refreshMessages() }
+        session.saveFile = { [weak self] copy in
+            guard let self else { throw PackageError.fileIsGone }
+            try await save(exactly: copy)
+        }
         refreshEdited()
     }
 
     override func makeWindowControllers() {
         if session == nil, let opened = arrived.withLock({ opened in defer { opened = nil }; return opened }) {
             adopt(opened)
-            noteOpenFile()
+            noteOpenFile(opened: .now)
             if case .keptApart(let id) = opened.recovery, let copy = try? OpenedProject.openUnnamed(id, folders: Product.folders) {
                 // After this window, so the writing that needs a decision is in front.
                 let name = displayName ?? ""
@@ -75,13 +98,33 @@ final class ProjectDocument: NSDocument {
         guard let session, let opened = arrived.withLock({ opened in defer { opened = nil }; return opened }) else { return }
         Task {
             await session.reload(opened)
+            noteOpenFile()
             refreshEdited()
         }
     }
 
-    private func noteOpenFile() {
-        guard let session, let fileURL, AppDelegate.shared?.isQuitting != true else { return }
-        AppDelegate.shared?.openFiles.note(fileURL, project: "\(session.project.id)")
+    /// The Finder, or the title of the window, moved or renamed the file. AppKit may say so while it is saving, and
+    /// then the save has the last word.
+    override nonisolated var fileURL: URL? {
+        didSet {
+            guard let fileURL, fileURL != oldValue else { return }
+            Task { @MainActor in
+                guard let session, !session.isUnnamed, self.fileURL == fileURL else { return }
+                session.fileMoved(to: fileURL)
+                noteOpenFile()
+            }
+        }
+    }
+
+    /// - Parameter opened: set when the author chose to work on this file just now.
+    private func noteOpenFile(opened: Date? = nil) {
+        guard let session, let fileURL, let app = AppDelegate.shared else { return }
+        let earlier = noting, project = session.project.id
+        noting = Task {
+            await earlier?.value
+            await app.library.note(fileURL, project: project, opened: opened)
+        }
+        if !app.isQuitting { app.openFiles.note(fileURL, project: "\(project)") }
     }
 
     /// The title says whether there is something to save, and AppKit decides from it when to save and what to ask.
@@ -105,25 +148,53 @@ final class ProjectDocument: NSDocument {
         guard let session else { return completionHandler(CocoaError(.fileWriteUnknown)) }
         Task {
             // The journal first. A crash in the middle of the save then finds its way back.
-            let copy = await session.snapshot()
-            leaving.withLock { $0 = (copy, session.file) }
-            finishSaving(to: url, ofType: typeName, for: operation, completionHandler: completionHandler)
+            write(await session.snapshot(), to: url, ofType: typeName, for: operation) { [self] error, _ in
+                window?.saveEnded(error)
+                // An autosave that fails says so in the window, where the author is. A sheet would interrupt a sentence.
+                completionHandler(error)
+            }
         }
     }
 
-    private func finishSaving(
-        to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType,
-        completionHandler: @escaping ((any Error)?) -> Void
-    ) {
-        super.save(to: url, ofType: typeName, for: operation) { [self] error in
-            if error == nil, let saved = written.withLock({ saved in defer { saved = nil }; return saved }) {
-                session?.saved(saved, isNamed: true)
-                noteOpenFile()
-                refreshEdited()
+    /// For the session, when a version has to be in the file. AppKit knows of this save like of any other. What goes
+    /// wrong is thrown as it was, because whoever asked for the version says it in their own words.
+    private func save(exactly copy: ProjectPackage) async throws {
+        guard let fileURL, let fileType else { throw PackageError.fileIsGone }
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            performActivity(withSynchronousWaiting: false) { [self] finished in
+                write(copy, to: fileURL, ofType: fileType, for: .autosaveInPlaceOperation) { [self] error, original in
+                    finished()
+                    if let error { return done.resume(throwing: original ?? error) }
+                    window?.saveEnded(nil)
+                    done.resume()
+                }
             }
-            window?.saveEnded(error)
-            // An autosave that fails says so in the window, where the author is. A sheet would interrupt a sentence.
-            completionHandler(error)
+        }
+    }
+
+    /// - Parameter then: told what AppKit says went wrong, and the original error.
+    private func write(
+        _ copy: ProjectPackage, to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType,
+        then: @escaping ((any Error)?, (any Error)?) -> Void
+    ) {
+        guard let session else { return then(CocoaError(.fileWriteUnknown), nil) }
+        saves += 1
+        let number = saves
+        leaving.withLock { $0.append(Leaving(number: number, copy: copy, keeper: session.file)) }
+        super.save(to: url, ofType: typeName, for: operation) { [self] error in
+            // Still there if AppKit gave up before writing.
+            leaving.withLock { $0.removeAll { $0.number == number } }
+            let result = written.withLock { $0.removeValue(forKey: number) }
+            var original: (any Error)?
+            switch result {
+            case .success(let saved)? where error == nil:
+                self.session?.saved(saved, isNamed: true)
+                noteOpenFile(opened: operation == .saveAsOperation ? .now : nil)
+                refreshEdited()
+            case .failure(let problem)?: original = problem
+            default: break
+            }
+            then(error, original)
         }
     }
 
@@ -131,7 +202,7 @@ final class ProjectDocument: NSDocument {
     override nonisolated func writeSafely(
         to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType
     ) throws {
-        guard let leaving = leaving.withLock({ $0 }) else { throw CocoaError(.fileWriteUnknown) }
+        guard let leaving = leaving.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else { throw CocoaError(.fileWriteUnknown) }
         unblockUserInteraction()
         let isNewPlace = operation == .saveAsOperation || operation == .saveToOperation
         do {
@@ -142,8 +213,9 @@ final class ProjectDocument: NSDocument {
                 values.hasHiddenExtension = fileNameExtensionWasHiddenInLastRunSavePanel
                 try? place.setResourceValues(values)
             }
-            written.withLock { $0 = saved }
+            written.withLock { $0[leaving.number] = .success(saved) }
         } catch {
+            written.withLock { $0[leaving.number] = .failure(error) }
             throw MessageError(saving: error, name: url.deletingPathExtension().lastPathComponent)
         }
     }
@@ -190,6 +262,7 @@ final class ProjectDocument: NSDocument {
             // The journal has everything, and brings it back at the next launch.
             if !session.trouble.isEmpty { return false }
         }
+        await noting?.value
         await session.close(discarding: session.isUnnamed && session.isBlank)
         return true
     }

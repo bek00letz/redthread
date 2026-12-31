@@ -31,6 +31,40 @@
 - **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and its line stays where it is on screen.
 - **Deleting asks nothing.** Undo says what comes back. Deleting a part leaves its chapters.
 
+## Buttons
+
+- **Everything that can be typed as a sign has a button.** Aa opens the text styles (`StylesController`), New scene is a button of its own, + adds sections.
+- **The styles behind Aa are items of the Format menu,** made by the same functions in `WritingMenu`, and the page answers for their state as it does for the menu. How each looks comes from `PageLook.sample`.
+- **The same panel opens at the cursor,** by its command or from the menu of a right click, with New scene in it. `StylesController.toggle` takes where to open it, and nothing else differs. It never opens by itself.
+- **Its shortcut is not decided.** Only `WritingMenu.showStyles` knows it.
+- **No button takes words away.** With words selected, New scene begins with them.
+- **What a button says when pointed at comes from its menu item** (`MainMenu.tip`), so a changed shortcut is changed in one place.
+- **In a narrow window the title gives way,** not the buttons. AppKit would do the opposite, so `TitleRoom` tries the
+  title at each width and hides it if a button would have to go.
+
+## Footnotes and pictures
+
+- **Each is one character in the text,** U+FFFC, and `PageElement` is what is seen of it. So selecting, deleting, copying and undo need no rules of their own.
+- **A chapter's number is not said twice.** Titles such as “Chapter 1: The lamp”, “IV” or “Prologue” say which part they are, so the small line above them stays empty; its place is kept and nothing moves. `HeadingWords` in ProjectModel decides, for the page as for finding chapters in a Word file, and `SectionNames.beside` and `full` are the only way to put a name next to a title. The title itself is never changed, and where the two numbers differ only the author's shows.
+- **A footnote's number is counted, never saved,** through the whole book in reading order. `SectionEditor` keeps the count of each section.
+- **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
+- **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
+- **VoiceOver finds each beside the text** as a `SpokenElement`.
+
+## Labels
+
+- **A row's label comes with it in `ContentsItem`.** The mark stands in room no title uses, so names line up.
+- **`KindColor.mark` in ProjectEditor makes every colour a mark that can be seen,** on whatever it stands on. The pastels, the author's own colours and one from a newer version all go through it. `Pastel` is the one list of colours to choose from, for board kinds too.
+- **One level of menu:** each label is an item of a row's menu and of the Section menu. The names and colours are edited in `LabelEditor`.
+- **Showing only one label is a way of looking,** so it is never saved. Every row in it is open, and what the author opened or closed before comes back afterwards. Nothing can be moved meanwhile, because a place between two rows would not say what is hidden there.
+
+## Counting words
+
+- **`WordCounter` counts away from the main thread,** once the hands rest, and reads only the paragraphs that changed.
+- **`WordLine` has the words** at the bottom of the sidebar. What the author is in is called by its own name, in every form: this chapter, this act, the prologue.
+- **A change has to say that it is writing** (`isWriting`), or it isn't counted for the day. FORMAT.md says what counts: typing, dictating and deleting. `WhatCountsTests` and `WritingDayTests` pin it.
+- **The day comes from `ProjectSession.clock`,** so tests can cross midnight and time zones.
+
 ## Quotes
 
 - **`QuotationMarks` in ProjectCore is the one answer to which marks go where.** The page and Word files use it, and printing will. The marks of each language come from the system; how they go over several paragraphs is in `QuotationStyle`.
@@ -43,15 +77,45 @@
 - **Looking changes nothing.** No journal is claimed, no file repaired, nothing downloaded.
 - **An entry is a file, not a project.** Two files can be the same project; both show, with where they are.
 - **It is told about every open and every save** (`note`), because a save puts a new folder at the address. That is also how it knows whether the file was last worked on here.
+- **Its words are in `LibraryProject.words` and `LibraryFailure.words`,** next to the states they describe, so a new state cannot be shown without any. `InventedText.everyLibraryState` has one of each, for tests and pictures.
+- **`LibraryListController` shows them, `LibraryCommands` acts on them.** The menu of a row and VoiceOver offer the same list, `offers`. Only "Move to the Trash" touches a file, and only that asks first. Taking off the list can be undone.
+- **A file only in iCloud is fetched before it is opened** (`download`), because AppKit reads a document on the main thread.
+- **"Find it" goes through `find`,** which refuses any project but the missing one.
+- The window goes away once a project is open. It comes with ⇧⌘L, from the Dock, and by itself when the app has nothing else to show.
+
+## Word files
+
+- **Every file is opened in one place,** `DocumentController`, whether it comes from the menu, the Dock, the Finder or the library. A project becomes a document. Anything else goes to `WordOpener`, one file at a time, and is only ever read.
+- **Files from other writing apps can be chosen too,** so the app can say how to get a Word file out of them. In grey they would say nothing. `WordFileError` has the words, with a menu path only where it is certain.
+- **Looking over works on a copy** (`Arrangement`), before the book exists and after the author has written in it. Every step is one of the project's own changes on the text as it is, so words written since simply go along. Nothing is worked out again from the file.
+- **On an open book the copy is taken over by `ProjectSession.adopt`:** a version first, one undo, nothing counted as written. If the book changed in the meantime it refuses and says so.
+- **`Arrangement.offers` is the one list of what can be done with a row.** The buttons, the keyboard and VoiceOver all use it.
+- **Joining and splitting never cost a word.** A title that came from the file goes back into the text as a heading when there is no place for it, and blank lines come back. A test joins, splits and moves at random and compares every word.
+- **What came with the file is kept in `Arrivals`,** by project: the report, and why each chapter and scene begins where it does. It is written before the book is. The report is a file of its own, so damage to the rest can't cost its words. It stays after the bar is put away, and goes only with a book that is thrown away before it has a name.
+- **Quitting while looking over** keeps a new book as it is arranged then. On an open book, what was arranged and not yet taken over is dropped.
+- **Private things are off at every export,** whatever was chosen the last time.
 
 ## Versions
 
 - **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
-- **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need.
+- **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need. Copies are written in the order they were handed over (`ProjectDocument.leaving`), and each save hears only about its own.
+
+- **An older version is drawn by the page itself.** `ProjectSession(lookingAt:)` has no file and no journal and refuses every change, so `SectionEditor` shows it like any chapter. There is no second renderer.
+- **`MarkedSection` is one chapter with both texts in it.** It is an ordinary section plus the ranges that were cut and added, only to look at. Only `look(atBoth:)` puts it into a project, the one that is looked at, so footnotes and copying are about what is on the page. Never put it into the author's.
+- **Pictures of an older version come from the open project's file** (`packageOfPictures`), read-only like everything else there. What is no letter gets its own mark (`ChangeLook.draw`), because the looks of text mean nothing to it.
+- **Looking is not writing.** A session that looks has a writing history of its own that stays empty, and bringing something back is a `largeChange`, which never counts. The word count belongs to the writing and goes out of sight with it; a version says its own number of words beside its name.
+- **The marks are drawn** (`ChangeMarks`), so nothing that is copied carries them. Where a cut and an added stretch meet there is room, made with spacing and never with a character, so every position stays true. Colour is never the only sign, and VoiceOver hears "cut" and "added".
+- **`ListRowView` draws the chosen row** in the library and in the list of versions, with the colours of `RowLook`, like the sidebar. A list with the system's own selection would put white words on lavender.
+- **`ToolbarButton.make` makes every button in a toolbar.** A button that only shows its words has no name for VoiceOver. It takes a name, a tip, an action and whether it is the main button.
+- **What lies over a list stays out of drags.** Don't register it for any type, and AppKit gives the drag to the list behind it. Don't pass dragging messages on: a list doesn't answer all of them, and the app would stop. AppKit scrolls only where nothing lies over the list, so the list scrolls itself beyond that (`SidebarOutline.scrollPastTheEdge`).
+- **`VersionFailure(error)` turns any error into words about versions.** Don't cast to it yourself: that made the compiler crash in Release.
+- **Footnotes on a marked page are numbered by `MarkedSection`.** One that is still there has the number it has now, a cut one keeps its old number, crossed out.
+- **Looking back stands in the window in place of the writing** (`VersionsController`). The writing keeps its page behind it, which is why leaving returns to the same line.
+- **Every failure and every kind of change has its words in `VersionWords`.** A new one does not compile without them.
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
 
 ## When something goes wrong
 
@@ -60,7 +124,7 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | Crash or power cut | The same line, with everything up to about a second before. A bar offers the last save. |
 | File changed on another Mac while there is unsaved writing here | Two projects: the file, and the writing from here |
 | File moved or renamed | Nothing. It is followed. |
-| File gone | What this Mac still has, as a project without a name |
+| File gone | What this Mac still has, as a project without a name. If that is nothing, its row in the library, with "Find it…" |
 | Newer format, or a damaged file | Opened for reading, with the reason |
 | Saving fails | A bar that stays until it works, with one thing to do |
 

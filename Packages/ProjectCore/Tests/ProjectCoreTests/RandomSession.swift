@@ -563,6 +563,7 @@ extension RandomSession {
             note("target")
             let target: Int? = pick([nil, 0, -5, 1200])
             try project.updateSection(section.id) { $0.wordTarget = target }
+            if let scene = section.scenes.first { try project.updateScene(scene.id) { $0.wordTarget = target } }
             project.wordTarget = pick([nil, 80_000])
             project.dayTarget = pick([nil, 500])
         case 6, 7:

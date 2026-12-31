@@ -205,11 +205,3 @@ extension ContentsItem {
         return title == name ? short : "“\(short)”"
     }
 }
-
-extension ProjectSection {
-    /// The one scene of a section that is only there to hold it, because the scene has no home yet.
-    var looseScene: ProjectScene? {
-        let isBlank = opening.allSatisfy { $0.length == 0 }
-        return header.role == .loose && scenes.count == 1 && isBlank && header.note.isEmpty ? scenes[0] : nil
-    }
-}

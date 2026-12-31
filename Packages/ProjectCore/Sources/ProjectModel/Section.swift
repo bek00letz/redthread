@@ -34,16 +34,19 @@ public struct SceneRecord: Hashable, Sendable {
     public var note: ExactString
     /// At most one for now. Changed with `Project.setLabel`.
     public package(set) var labels: [LabelID]
+    /// How long the author wants it to be. Nil, the usual, means no target.
+    public var wordTarget: Int? { didSet { wordTarget = wordTarget.flatMap(wordTargetOrNone) } }
     public var extras: JSONObject
 
     public init(
         id: SceneID, title: ExactString = "", note: ExactString = "", labels: [LabelID] = [],
-        extras: JSONObject = JSONObject()
+        wordTarget: Int? = nil, extras: JSONObject = JSONObject()
     ) {
         self.id = id
         self.title = title
         self.note = note
         self.labels = labels
+        self.wordTarget = wordTarget.flatMap(wordTargetOrNone)
         self.extras = extras
     }
 }
@@ -224,6 +227,7 @@ extension SceneRecord: Storable {
         title = try fields.text("title") ?? ""
         note = try fields.text("note") ?? ""
         labels = try fields.identities("labels")
+        wordTarget = try fields.integer("wordTarget").flatMap(wordTargetOrNone)
         extras = fields.rest
     }
 
@@ -233,6 +237,7 @@ extension SceneRecord: Storable {
         fields.set("title", text: title)
         fields.set("note", text: note)
         fields.set("labels", labels)
+        fields.set("wordTarget", wordTarget.map(JSON.integer))
         return fields.finish(extras)
     }
 }
@@ -266,9 +271,12 @@ extension ProjectScene: Storable {
         let title = try fields.text("title") ?? ""
         let note = try fields.text("note") ?? ""
         let labels: [LabelID] = try fields.identities("labels")
+        let wordTarget = try fields.integer("wordTarget")
         let absorbed: [SceneRecord] = try fields.list("joined")
         let blocks: [TextBlock] = try fields.list("blocks")
-        let record = SceneRecord(id: id, title: title, note: note, labels: labels, extras: fields.rest)
+        let record = SceneRecord(
+            id: id, title: title, note: note, labels: labels, wordTarget: wordTarget, extras: fields.rest
+        )
         self.init(header: SceneHeader(record: record, absorbed: absorbed), blocks: blocks)
     }
 
@@ -278,6 +286,7 @@ extension ProjectScene: Storable {
         fields.set("title", text: title)
         fields.set("note", text: note)
         fields.set("labels", header.record.labels)
+        fields.set("wordTarget", header.record.wordTarget.map(JSON.integer))
         fields.set("joined", header.absorbed)
         fields.set("blocks", blocks)
         return fields.finish(header.record.extras)

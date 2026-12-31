@@ -35,27 +35,29 @@ public final class FileKeeper: Sendable {
 
 /// The only thing that writes the journal, away from the main thread and in order.
 actor JournalKeeper {
-    private var journal: RecoveryJournal
+    /// Nil for a project that is only looked at, which has nothing to lose.
+    private var journal: RecoveryJournal?
     private var isClosed = false
 
-    init(_ journal: RecoveryJournal) { self.journal = journal }
+    init(_ journal: RecoveryJournal?) { self.journal = journal }
 
     func record(_ package: ProjectPackage) throws {
-        if !isClosed { try journal.record(package) }
+        if !isClosed { try journal?.record(package) }
     }
 
     func reset(to package: ProjectPackage) throws {
-        if !isClosed { try journal.reset(to: package) }
+        if !isClosed { try journal?.reset(to: package) }
     }
 
     func note(_ url: URL) {
-        if !isClosed { JournalClaims.note(url, in: journal.folder) }
+        if !isClosed, let journal { JournalClaims.note(url, in: journal.folder) }
     }
 
     /// Ends the journal. It is only removed when everything in it is safe elsewhere or no longer wanted.
     func close(removing: Bool) {
         if isClosed { return }
         isClosed = true
+        guard let journal else { return }
         if removing { try? FileManager.default.removeItem(at: journal.folder) }
         JournalClaims.release(journal.folder)
     }

@@ -8,11 +8,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Someone opened a file to start the app. That project belongs in front.
     private var wasAskedToOpen = false
     let openFiles = OpenFiles(folder: Product.folders.root)
+    let library = ProjectLibrary(folders: Product.folders)
+    /// Made when it is first asked for.
+    private var madeLibraryWindow: LibraryWindowController?
+    var libraryWindow: LibraryWindowController {
+        if let madeLibraryWindow { return madeLibraryWindow }
+        let made = LibraryWindowController(library)
+        madeLibraryWindow = made
+        return made
+    }
 
     static var shared: AppDelegate? { NSApp.delegate as? AppDelegate }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
+        // The first one made is the one the app uses.
+        _ = DocumentController()
         NSApp.mainMenu = MainMenu.make()
         #if DEBUG
         Rehearsal.prepare()
@@ -30,26 +41,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Opening
 
     /// Brings back every project as it was. The first launch, and any with nothing to bring back, starts a new one.
-    private func reopen() {
+    func reopen() {
         for id in Product.folders.unnamedProjects() { openUnnamed(id) }
         let files = openFiles.all
         guard !files.isEmpty else { return openNewIfNothingIsOpen() }
         let controller = NSDocumentController.shared, inFront = wasAskedToOpen ? controller.currentDocument : nil
         var remaining = files.count
+        func done() {
+            remaining -= 1
+            guard remaining == 0 else { return }
+            openNewIfNothingIsOpen()
+            inFront?.showWindows()
+        }
         // The last one in the list was in front, so it is opened last.
         for entry in files {
             openFiles.open(entry) { [self] problem in
-                if let problem { handleMissing(entry, problem) }
-                remaining -= 1
-                if remaining == 0 {
-                    openNewIfNothingIsOpen()
-                    inFront?.showWindows()
+                guard let problem else { return done() }
+                Task {
+                    // Only the list, so this is quick. The missing file can then be shown in it.
+                    await library.load()
+                    handleMissing(entry, problem)
+                    done()
                 }
             }
         }
     }
 
-    private func openUnnamed(_ id: ProjectID) {
+    /// Brings one to the front that has no name, opening it first if it isn't.
+    func openUnnamed(_ id: ProjectID) {
+        let open = NSDocumentController.shared.documents.first { ($0 as? ProjectDocument)?.session?.project.id == id }
+        if let open { return open.showWindows() }
         do {
             if let opened = try OpenedProject.openUnnamed(id, folders: Product.folders) { show(opened) }
         } catch {
@@ -62,6 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isMissing = (problem as? MessageError)?.isMissing == true
         if isMissing, let id = ProjectID(entry.project), let opened = try? OpenedProject.openMissing(id, folders: Product.folders) {
             show(opened, note: .fileMissing(entry.name))
+        } else if isMissing, let row = library.projects.first(where: { $0.project.map { "\($0)" } == entry.project }) {
+            // Its row says what became of it, and offers to find it.
+            libraryWindow.show(pointingAt: row.id)
         } else {
             present(problem)
         }
@@ -69,7 +93,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func openNewIfNothingIsOpen() {
-        if NSDocumentController.shared.documents.isEmpty { newProject(nil) }
+        guard NSDocumentController.shared.documents.isEmpty, !isLibraryShown else { return }
+        // A Word file is on its way to become a book. An empty one beside it would only be in the way.
+        if WordOpener.shared.isBusy { return WordOpener.shared.afterwards { [weak self] in self?.openNewIfNothingIsOpen() } }
+        newProject(nil)
+    }
+
+    private var isLibraryShown: Bool { madeLibraryWindow?.window?.isVisible == true }
+
+    private lazy var settings = SettingsWindowController()
+    @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
+
+    @objc func showLibrary(_ sender: Any?) { libraryWindow.show() }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "New project", action: #selector(newProject(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "Library", action: #selector(showLibrary(_:)), keyEquivalent: "")
+        return menu
     }
 
     @objc func newProject(_ sender: Any?) {
@@ -109,8 +150,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows, NSDocumentController.shared.documents.isEmpty { newProject(nil) }
-        return true
+        guard !hasVisibleWindows, NSDocumentController.shared.documents.isEmpty else { return true }
+        // Everything was closed, so this is the moment to choose. With nothing to choose from, a new project it is.
+        Task {
+            await library.load()
+            if library.projects.isEmpty { newProject(nil) } else { libraryWindow.show() }
+        }
+        return false
     }
 
     // MARK: Quitting
@@ -120,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isQuitting = true
         let documents = NSDocumentController.shared.documents.compactMap { $0 as? ProjectDocument }
         openFiles.note(documentsBackToFront(documents))
+        WordOpener.shared.keepForQuitting()
         Task {
             var isSafe = true
             for document in documents {
@@ -150,6 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for document in NSDocumentController.shared.documents {
                 for case let window as ProjectWindowController in document.windowControllers { window.applyTextSize() }
             }
+            madeLibraryWindow?.applyTextSize()
         }
     }
 

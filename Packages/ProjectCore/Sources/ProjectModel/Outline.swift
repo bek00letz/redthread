@@ -12,7 +12,7 @@ public struct OutlineNode: Hashable, Sendable {
         self.extras = extras
     }
 
-    package var all: [SectionID] { [section] + children.flatMap(\.all) }
+    public var all: [SectionID] { [section] + children.flatMap(\.all) }
 }
 
 public enum OutlineZone: String, CaseIterable, Hashable, Sendable {

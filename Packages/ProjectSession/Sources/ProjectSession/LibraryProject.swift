@@ -73,6 +73,25 @@ public struct LibraryProject: Hashable, Sendable, Identifiable {
 
     /// What the list is sorted by, latest first. Opening a book only to look at it is not working on it.
     public var lastWorkedOn: Date? { changed ?? opened }
+
+    package init(
+        id: ID, project: ProjectID?, title: String, author: String, form: FormID?, words: Int?, changed: Date?,
+        lastSection: String?, opened: Date?, url: URL?, movedFrom: URL?, state: State, hasTwin: Bool = false
+    ) {
+        self.id = id
+        self.project = project
+        self.title = title
+        self.author = author
+        self.form = form
+        self.words = words
+        self.changed = changed
+        self.lastSection = lastSection
+        self.opened = opened
+        self.url = url
+        self.movedFrom = movedFrom
+        self.state = state
+        self.hasTwin = hasTwin
+    }
 }
 
 /// Why something asked of the library did not happen. No file was touched.
@@ -87,6 +106,9 @@ public enum LibraryFailure: Error, Hashable, Sendable {
     case notAProject
     case notReadable
     case cannotTrash(String)
+    /// The file the author showed holds another project, called this.
+    case isAnother(String)
+    case cannotDownload(String)
 }
 
 /// What the library keeps about one file: how to find it again, and what it was when last seen.

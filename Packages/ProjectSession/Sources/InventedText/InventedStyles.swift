@@ -63,6 +63,21 @@ extension InventedText {
         return project
     }
 
+    /// The beginning of a play, which has other styles than a novel.
+    public static func play() throws -> Project {
+        var ids = IdentityMaker(Dice(15))
+        var project = Project(id: ids.make(), title: "The Salt Ferry", form: .stagePlay)
+        let id = try project.addSection(role: .act, ids: &ids)
+        guard let header = project.sections[id]?.header else { return project }
+        let lines: [(BlockKind, ExactString)] = [
+            (.sceneHeading, "The deck of a ferry. Fog."), (.stageDirection, "Ansgar stands at the rail."),
+            (.cue, "Woman"), (.dialogue, "You’ll want to sit."), (.cue, "Ansgar"), (.dialogue, "I always stand."),
+        ]
+        let blocks = lines.map { TextBlock(id: ids.make(), kind: $0.0, text: $0.1) }
+        try project.setSection(ProjectSection(header: header, scenes: [ProjectScene(id: ids.make(), blocks: blocks)]))
+        return project
+    }
+
     /// More chapters than any window can list.
     public static func manyChapters() throws -> Project {
         var ids = IdentityMaker(Dice(13)), dice = Dice(14)

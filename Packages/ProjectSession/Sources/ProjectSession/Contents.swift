@@ -20,10 +20,14 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
     public var title: String
     /// What a section is, such as "Chapter 3". Read aloud before its title, and shown when it has none.
     public var name: String
+    /// The name where it is said beside the title. Nil when the title says it already, or is nothing but the name.
+    public var nameBeside: String?
     /// The title is the author's own, not something that stands in for one.
     public var hasOwnTitle: Bool
     /// A scene that is planned but not written.
     public var isUnwritten: Bool
+    /// The author's mark in front of it.
+    public var label: SceneLabel?
     public var children: [ContentsItem]
 
     /// Not placed with nothing in it. `Contents` never lists it; it is there while something can be dropped on it.
@@ -33,12 +37,16 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
         let name = SectionNames.name(of: zone)
         return ContentsItem(id: .zone(zone), title: name, name: name, hasOwnTitle: false, isUnwritten: false, children: children)
     }
+
+    /// What VoiceOver calls the field its title is typed in.
+    public var titleFieldName: String { SectionNames.titleField(name, isSaid: hasOwnTitle && nameBeside == nil) }
 }
 
 public struct Contents: Hashable, Sendable {
     public private(set) var zones: [ContentsItem] = []
     private var names: [SectionID: String] = [:]
     private var known: [SectionID: (section: ProjectSection, scenes: [ContentsItem])] = [:]
+    private var labels: [SceneLabel] = []
 
     public static func == (left: Contents, right: Contents) -> Bool { left.zones == right.zones }
     public func hash(into hasher: inout Hasher) { hasher.combine(zones) }
@@ -48,7 +56,9 @@ public struct Contents: Hashable, Sendable {
     /// Brings the list up to date. Sections that did not change are not read again.
     public mutating func update(_ project: Project) {
         names = SectionNames.all(in: project)
-        known = known.filter { project.sections[$0.key] != nil }
+        // A label's name and colour are the project's, so a change to them reaches every scene.
+        known = project.labels == labels ? known.filter { project.sections[$0.key] != nil } : [:]
+        labels = project.labels
         var zones: [ContentsItem] = []
         for zone in OutlineZone.allCases {
             let nodes = project.outline[zone]
@@ -69,6 +79,7 @@ public struct Contents: Hashable, Sendable {
                 // Its file could not be read. The place is kept, and the author is told.
                 return ContentsItem(
                     id: .section(node.section), title: "Can’t be read", name: names[node.section] ?? "",
+                    nameBeside: names[node.section],
                     hasOwnTitle: false, isUnwritten: false, children: children
                 )
             }
@@ -81,28 +92,40 @@ public struct Contents: Hashable, Sendable {
                 if title.isEmpty { title = SectionNames.firstWords(of: scene) }
                 return ContentsItem(
                     id: .section(section.id), title: title.isEmpty ? "Empty scene" : title, name: "Scene",
-                    hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, children: children
+                    nameBeside: "Scene", hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, label: label(scene.header.record.labels),
+                    children: children
                 )
             }
             return ContentsItem(
                 id: .section(section.id), title: title.isEmpty ? name : title, name: name,
-                hasOwnTitle: hasOwnTitle, isUnwritten: false, children: scenes(of: section) + children
+                nameBeside: SectionNames.beside(name, section.id, in: project), hasOwnTitle: hasOwnTitle, isUnwritten: false, label: label(section.header.labels),
+                children: scenes(of: section) + children
             )
         }
+    }
+
+    /// The one that shows. A label the project does not know, from a half-synced file, is passed over.
+    private func label(_ worn: [LabelID]) -> SceneLabel? {
+        worn.lazy.compactMap { id in labels.first { $0.id == id } }.first
     }
 
     private mutating func scenes(of section: ProjectSection) -> [ContentsItem] {
         if let known = known[section.id], known.section == section { return known.scenes }
         var items: [ContentsItem] = []
-        // One scene without a title is the chapter itself. Listing it would only repeat the row above.
-        if section.scenes.count > 1 || section.scenes.contains(where: { !$0.title.isEmpty }) {
+        // One scene without a title is the chapter itself. Listing it would only repeat the row above, unless it has
+        // a label of its own, which would otherwise be there and never show.
+        let own = label(section.header.labels)?.id
+        if section.scenes.count > 1 || section.scenes.contains(where: {
+            let worn = label($0.header.record.labels)?.id
+            return !$0.title.isEmpty || worn != nil && worn != own
+        }) {
             items = section.scenes.enumerated().map { index, scene in
                 let title = SectionNames.line(scene.title.string)
                 let words = title.isEmpty ? SectionNames.firstWords(of: scene) : title
                 return ContentsItem(
                     id: .scene(scene.id, in: section.id), title: words.isEmpty ? "Empty scene" : words,
-                    name: "Scene \(index + 1)", hasOwnTitle: !title.isEmpty, isUnwritten: scene.isUnwritten,
-                    children: []
+                    name: "Scene \(index + 1)", nameBeside: "Scene \(index + 1)", hasOwnTitle: !title.isEmpty, isUnwritten: scene.isUnwritten,
+                    label: label(scene.header.record.labels), children: []
                 )
             }
         }
@@ -124,6 +147,8 @@ public enum SectionNames {
 
     /// Roles that are counted when there can be many of them.
     private static let counted: Set<SectionRole> = [.part, .chapter, .story, .essay, .poem, .script, .act, .spread]
+
+    static func isCounted(_ role: SectionRole) -> Bool { counted.contains(role) }
 
     public static func name(of role: SectionRole) -> String {
         if role == .loose { return "Untitled" }
@@ -154,6 +179,30 @@ public enum SectionNames {
             visit(project.outline[zone])
         }
         return names
+    }
+
+    /// The name as it stands beside a section's title, or nil where it does not.
+    ///
+    /// Most books come with titles such as "Chapter 1: The lamp". A second "Chapter 1" above that looks like a mistake,
+    /// and where the two numbers differ, the author's is the right one. Only what is shown depends on this.
+    public static func beside(_ name: String, _ id: SectionID, in project: Project) -> String? {
+        guard !name.isEmpty, let section = project.sections[id] else { return nil }
+        let title = line(section.title.string)
+        if title.isEmpty || HeadingWords.isSaid(in: title, as: section.header.role, language: project.language(of: id)) { return nil }
+        return name
+    }
+
+    /// A section in a list of chapters: "Chapter 3 · The ledger", or only the half that says it all.
+    public static func full(_ name: String, _ id: SectionID, in project: Project) -> String {
+        let title = line(project.sections[id]?.title.string ?? "")
+        if title.isEmpty { return name }
+        return beside(name, id, in: project).map { "\($0) · \(title)" } ?? title
+    }
+
+    /// What VoiceOver calls the field a title is typed in.
+    /// - Parameter isSaid: the title in it says the number itself, and may give another one.
+    public static func titleField(_ name: String, isSaid: Bool) -> String {
+        isSaid || name.isEmpty ? "Title" : "Title of \(name)"
     }
 
     /// Text on one line, for a title that may hold breaks.
