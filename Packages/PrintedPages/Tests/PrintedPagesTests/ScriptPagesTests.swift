@@ -119,6 +119,36 @@ import Testing
         #expect(parted > 10)
     }
 
+    /// The whole script read from its pages, one after the other, as somebody at a table reads it.
+    @Test(arguments: [0, 1]) func everyWordIsOnThePagesInItsOrder(_ form: Int) throws {
+        let (id, design) = Self.forms[form], rules = ProjectForm.named(id)
+        var parted = 0
+        for seed in 20..<32 {
+            let project = try long(id, seed: UInt64(seed), lines: 60)
+            for size in [PageDesign.Size.a4, .letter] {
+                let book = try PrintedPages(project, design: design(size)), section = try #require(project.outline.all.first.flatMap { project.sections[$0] })
+                var read: [String] = []
+                for (index, page) in book.pages.enumerated() {
+                    var lines = page.lines.map { (block: book.texts[$0.text].block, words: book.texts[$0.text].words($0.range)) }
+                    if index > 0, book.lines(book.pages[index - 1]).last == "(MORE)" {
+                        #expect(lines.removeFirst().words.hasSuffix(" (CONT’D)"))
+                        parted += 1
+                    }
+                    if lines.last?.words == "(MORE)" { lines.removeLast() }
+                    // What is left without a paragraph is the name of an act or a scene.
+                    for line in lines where line.block == nil { #expect(id == .stagePlay && (line.words == "Act 1" || line.words.hasPrefix("Scene ")), "seed \(seed): \(line.words)") }
+                    read += lines.filter { $0.block != nil }.flatMap { $0.words.split(whereSeparator: \.isWhitespace).map(String.init) }
+                }
+                let written = section.blocks.flatMap { block in
+                    let words = rules.shown(block.kind) == .inCapitals ? block.plainText.uppercased() : block.kind == .parenthetical ? "(\(block.plainText))" : block.plainText
+                    return words.split(whereSeparator: \.isWhitespace).map(String.init)
+                }
+                #expect(read == written, "seed \(seed)")
+            }
+        }
+        #expect(parted > 8)
+    }
+
     private func name(before line: SetLine, in book: PrintedPages, _ blocks: [BlockID: TextBlock], _ project: Project) -> String {
         let all = project.sections.values.flatMap(\.blocks), index = all.firstIndex { $0.id == book.texts[line.text].block } ?? 0
         return all[..<index].last { $0.kind == .cue }.map { $0.plainText.uppercased() } ?? "?"
