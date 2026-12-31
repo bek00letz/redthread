@@ -138,6 +138,33 @@ struct RenameListTests {
         await session.close()
     }
 
+    /// A menu can be open, or a card be on its way, while the book is read again. Whoever is meant there is still the same one.
+    @Test func anIdentityFromBeforeLeadsToThemAfterTheNextReading() async throws {
+        let (session, reader) = try await open()
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        draft.everyone["Ilse"] = true
+        for place in places(list(draft, session, reader), .look) { draft.answers[place.id] = .change }
+        let list = list(draft, session, reader), before = draft.item
+        func name(_ id: ItemID) -> String? { reader.reading?.entity(id)?.label }
+        try reader.expect(#require(list.newNames))
+        try await session.rename(list, undoName: "Rename", keeping: "Before")
+        #expect(!reader.isCurrent && name(before) == "Vera Lind")
+        try await wait { reader.isCurrent && reader.isAtRest }
+        let after = try #require(reader.reading?.record.entities.first { $0.label == "Vera Lind" }).id
+        #expect(after != before && name(before) == "Vera Lind")
+        #expect(self.list(RenameDraft(before), session, reader).title == "Rename Vera Lind")
+        // Still so after one more reading, and in the other direction after an undo.
+        let last = try #require(session.project.outline.all.last)
+        try session.type("Then. ", replacing: 0..<0, in: last)
+        try await wait { reader.isCurrent && reader.isAtRest }
+        #expect(name(before) == "Vera Lind")
+        #expect(session.undo() && session.undo())
+        #expect(name(after) == "Ilse Brandt")
+        try await wait { reader.isCurrent && reader.isAtRest }
+        #expect(name(after) == "Ilse Brandt" && name(before) == "Ilse Brandt")
+        await session.close()
+    }
+
     /// Without a card of their own, somebody is known by their names. One that is left behind must not take the rest along.
     @Test func whoKeepsAPartOfTheOldNameIsSomebodyElse() async throws {
         let (session, reader) = try await open()

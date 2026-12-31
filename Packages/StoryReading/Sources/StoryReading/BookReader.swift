@@ -117,7 +117,7 @@ public final class BookReader {
     private func projectChanged(_ previous: Project) {
         follower = nil
         let project = session.project
-        if names.follow(project) { reading = read.map(names.naming) }
+        if names.follow(project) { reading = read.map { names.naming($0) } }
         if !project.readsTheSame(as: previous) {
             start(after: pace.pause)
         } else if !project.saysTheSame(as: previous) {
@@ -185,7 +185,7 @@ public final class BookReader {
     }
 
     private func show(_ new: BookReading) {
-        names.wasRead()
+        let new = names.read(new)
         (read, reading) = (new, new)
         follower = nil
         // The new reading knows the answers by itself. One that is still asked was not enough.

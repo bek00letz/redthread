@@ -49,7 +49,7 @@ public struct BookReading: Sendable {
     /// The decision that put a question off, whether or not its day has come.
     let putOff: [BookQuestion.ID: DecisionID]
     /// Which identity those have now who were found to be somebody else.
-    let successors: [ItemID: ItemID]
+    var successors: [ItemID: ItemID]
     /// Who is whose family. An answer goes by names, and somebody can have another one before the next reading.
     var families: [(one: ItemID, two: ItemID, answer: FamilyAnswer)]
     /// The section of every paragraph, also of those in footnotes and captions.
