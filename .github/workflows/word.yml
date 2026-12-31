@@ -31,8 +31,9 @@ concurrency:
 jobs:
   test:
     name: ${{ matrix.name }}
-    # A Namespace Mac, paid by the minute after the trial. GitHub's own `xcode-27` is the way back.
-    runs-on: namespace-profile-mac
+    # GitHub's own standard Mac, free for public repositories. It is slower than the Namespace Mac, but small
+    # tests start within seconds instead of queueing behind the app's long ones.
+    runs-on: xcode-27
     timeout-minutes: 30
     strategy:
       fail-fast: false
