@@ -22,11 +22,12 @@ public struct Clipboard {
 
     /// - Parameters:
     ///   - project: the book the words are from. `comesFrom` asks for it.
+    ///   - form: what that is. Other apps get a script as the page shows it.
     ///   - pictures: the file of a picture, so that it can go to another book, also after this one is closed. Any app can read
     ///     what lies on the clipboard, so its hidden details stay here (`CopiedPictures`). That one was
     ///     removed for good goes along too, because only this book knows it.
     func write(
-        _ fragment: Fragment, of project: ProjectID, as type: NSPasteboard.PasteboardType, to board: NSPasteboard,
+        _ fragment: Fragment, of project: ProjectID, in form: FormID = .novel, as type: NSPasteboard.PasteboardType, to board: NSPasteboard,
         pictures: (AssetName) throws -> Data
     ) -> Bool {
         switch type {
@@ -48,9 +49,9 @@ public struct Clipboard {
             ]
             guard let data = try? PropertyListSerialization.data(fromPropertyList: parcel, format: .binary, options: 0) else { return false }
             return board.setData(data, forType: type)
-        case .string: return board.setString(Self.foreign(fragment).string, forType: type)
+        case .string: return board.setString(Self.foreign(fragment, in: form).string, forType: type)
         case .rtf:
-            let text = Self.foreign(fragment)
+            let text = Self.foreign(fragment, in: form)
             guard let data = text.rtf(from: NSRange(location: 0, length: text.length)) else { return false }
             return board.setData(data, forType: type)
         default: return false
@@ -124,11 +125,15 @@ public struct Clipboard {
 
     /// For other apps: ordinary fonts they have too, and an empty line where a new scene begins. Notes and the captions of
     /// pictures stand in brackets, because no kind of text that every app takes can hold them.
-    static func foreign(_ fragment: Fragment) -> NSAttributedString {
-        let result = NSMutableAttributedString()
+    /// The capitals and brackets of a script come along, because there they are nobody's to add.
+    static func foreign(_ fragment: Fragment, in form: FormID) -> NSAttributedString {
+        let result = NSMutableAttributedString(), form = ProjectForm.named(form)
         for (index, line) in fragment.lines.enumerated() {
             if index > 0 { result.append(NSAttributedString(string: line.start == nil ? "\n" : "\n\n")) }
-            for inline in line.inlines.withNotesInBrackets {
+            // A part of an aside is no aside.
+            let isShown = line.header.map { line.isWhole || form.shown($0.kind) == .inCapitals } ?? false
+            let inlines = isShown ? line.header.map { form.shown(TextBlock(header: $0, inlines: line.inlines), language: fragment.language) } : nil
+            for inline in (inlines ?? line.inlines).withNotesInBrackets {
                 var words = [inline].plainWords, marks = Marks.none
                 if case .text(let text, let own) = inline { (words, marks) = (text.string, own) }
                 if words.isEmpty { continue }

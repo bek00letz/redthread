@@ -12,6 +12,12 @@ public struct QuotationMarks: Hashable, Sendable {
     /// Where the words end, in UTF-16 units: before the footnotes and spaces that close the paragraph.
     public var end: Int
 
+    public init(before: String?, after: String?, end: Int) {
+        self.before = before
+        self.after = after
+        self.end = end
+    }
+
     /// - Parameters:
     ///   - blocks: paragraphs that follow each other on the page. Neighbouring quotes are one quotation.
     ///   - language: that of the text around them.

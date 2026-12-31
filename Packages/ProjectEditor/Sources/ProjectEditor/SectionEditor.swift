@@ -107,7 +107,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         self.session = session
         self.section = section
         self.clipboard = clipboard
-        look = PageLook(size: textSize)
+        look = PageLook(size: textSize, form: session.project.form)
         pictures = PictureShelf { [weak session] in
             guard let package = session?.packageOfPictures else { return { _ in throw CocoaError(.fileNoSuchFile) } }
             return { try package.picture($0) }
@@ -120,6 +120,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         storage.addLayoutManager(layout)
         page = WritingView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
         super.init(nibName: nil, bundle: nil)
+        showsCapitals()
     }
 
     @available(*, unavailable)
@@ -627,7 +628,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             finishTyping()
             let selection = page.selectedRange()
             keepingLine {
-                look = PageLook(size: newValue)
+                look = PageLook(size: newValue, form: look.form.id)
                 dress()
                 fill()
                 page.setSelectedRange(selection)
@@ -638,13 +639,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Begins a new scene at the caret. What follows the caret becomes the new scene's text. Selected words stay, and
     /// begin the new scene.
     public func addSceneBreak() {
-        perform("New scene") { project, ids, id, range in
-            let scene = try project.splitScene(at: range.lowerBound, in: id, ids: &ids)
-            guard let section = project.sections[id] else { return range.lowerBound }
-            // At the start of a scene's text the new, empty scene is the one above.
-            let block = section.scenes.first { $0.id == scene }?.blocks.first?.id
-            return block.flatMap(section.position(of:)) ?? range.lowerBound
-        }
+        // At the start of a scene's text the new, empty scene is the one above.
+        perform("New scene") { project, ids, id, range in try project.beginScene(at: range.lowerBound, in: id, ids: &ids) }
     }
 
     /// Whether something is selected that can wait as a scene of its own.
@@ -680,6 +676,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard isViewLoaded else { return }
         // Once the author writes on this page, it stays where they are.
         if isWritten() { missed = nil }
+        if !isTaking { forgetOffer() }
+        followForm()
         if let missed, session.project.sections[missed] != nil { return show(missed, at: visited[missed]) }
         guard session.project.sections[section] != nil else {
             if let home, SectionID(home.section).map({ session.project.sections[$0] != nil }) == true { return comeBack() }
@@ -910,6 +908,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             DispatchQueue.main.async { [weak self] in self?.putCaretBack() }
         }
         if !isComposing { nextMarks = nil }
+        isOffering = !isComposing
+        updateOffer()
     }
 
     /// Hands one replaced range to the project.
@@ -1018,6 +1018,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             nextMarks = nil
             if let after { select(after.range) }
             showNextLetter()
+            isOffering = isWriting
+            updateOffer()
             page.scrollRangeToVisible(page.selectedRange())
             return true
         } catch {
@@ -1061,6 +1063,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         if let line = sceneBreakLine {
             perform("New scene") { project, ids, id, _ in
                 try project.type("", replacing: line.part, in: id, ids: &ids)
+                if ProjectForm.named(project.form).isScript { return try project.beginScene(at: line.part.lowerBound, in: id, ids: &ids) }
                 try project.splitScene(at: line.part.lowerBound, in: id, ids: &ids)
                 return project.sections[id]?.position(of: line.block) ?? line.part.lowerBound
             }
@@ -1068,8 +1071,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
         perform("Typing", isWriting: true) { project, ids, id, range in
             if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
-            try project.splitBlock(at: range.lowerBound, in: id, ids: &ids)
-            return range.lowerBound + 1
+            return try project.splitBlock(at: range.lowerBound, in: id, ids: &ids)
         }
     }
 
@@ -1088,6 +1090,85 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private static let sceneBreak = "***"
 
     func leaveUpwards() { focusTitle() }
+
+    // MARK: Scripts
+
+    /// The Tab key. In an empty line of a script it leads to the other likely thing, and it takes what is offered.
+    /// - Returns: false if it is an ordinary Tab here.
+    func pressTab() -> Bool {
+        if takeOffer() { return true }
+        let place = selection
+        guard session.isEditable, place.range.isEmpty, session.project.kindByTab(at: place.range.lowerBound, in: place.section) != nil else { return false }
+        return perform("Typing", isWriting: true) { project, ids, id, range in
+            _ = try project.turnLine(at: range.lowerBound, in: id, ids: &ids)
+            return range.lowerBound
+        }
+    }
+
+    /// The page shows the closing bracket of an aside already. Somebody who types it means that one.
+    func isShownAlready(_ text: String) -> Bool {
+        let range = page.selectedRange()
+        return session.project.isClosingShown(text, at: range.location..<range.upperBound, in: section)
+    }
+
+    /// A letter was typed, and AppKit is done with it. "int." at the start of a line makes it a heading, in a step of its
+    /// own, so that Undo leaves what was typed.
+    func viewDidType() {
+        let caret = page.selectedRange()
+        guard look.form.isScript, caret.length == 0, let sign = session.project.sign(before: caret.location, in: section),
+              let element = look.form.element(sign.becomes) else { return }
+        perform(element.title, isWriting: true) { project, ids, id, range in try project.follow(sign, before: range.lowerBound, in: id, ids: &ids) }
+    }
+
+    /// What could come next, in grey behind the caret. Only while the author types there: whoever clicks into a line or
+    /// only reads it sees nothing.
+    private(set) var offered: ShownOffer? { didSet { if offered != oldValue { offerChanged(oldValue) } } }
+    private var isOffering = false
+    private var offers = ScriptOffers()
+
+    private func updateOffer() {
+        let caret = page.selectedRange()
+        guard isOffering, look.form.isScript, session.isEditable, caret.length == 0, !page.hasMarkedText(), pending == nil,
+              let offer = offers.offer(at: caret.location, in: section, of: session.project)
+        else { return offered = nil }
+        offered = ShownOffer(offer: offer, position: caret.location)
+    }
+
+    func forgetOffer() {
+        isOffering = false
+        offered = nil
+    }
+
+    private func offerChanged(_ old: ShownOffer?) {
+        for shown in [old, offered] { if let shown { page.setNeedsDisplay(page.strip(of: shown), avoidAdditionalLayout: false) } }
+        guard let offered, offered.offer.words != old?.offer.words, NSWorkspace.shared.isVoiceOverEnabled, let window = page.window else { return }
+        // It waits for what VoiceOver is saying about the letter that was typed.
+        NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
+            .announcement: "\(offered.offer.words.trimmingCharacters(in: .whitespaces)), Tab to take", .priority: NSAccessibilityPriorityLevel.low.rawValue,
+        ])
+    }
+
+    @discardableResult
+    func takeOffer() -> Bool {
+        guard let offered, page.selectedRange() == NSRange(location: offered.position, length: 0) else { return false }
+        return perform("Typing", isWriting: true) { project, ids, id, _ in try project.take(offered.offer, in: id, ids: &ids) }
+    }
+
+    /// The project is another kind of thing now, so the same words look otherwise.
+    private func followForm() {
+        guard session.project.form != look.form.id, session.project.sections[section] != nil else { return }
+        let selection = page.selectedRange()
+        look = PageLook(size: look.size, form: session.project.form)
+        showsCapitals()
+        keepingLine {
+            fill()
+            page.setSelectedRange(selection)
+        }
+        showNextLetter()
+    }
+
+    /// Only a script has any. Elsewhere nobody asks about every letter.
+    private func showsCapitals() { layout.delegate = look.form.isScript ? CapitalShapes.shared : nil }
 
     // MARK: Styles
 
@@ -1247,7 +1328,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard range.length > 0,
               let fragment = try? session.project.copy(range.location..<range.upperBound, in: section)
         else { return false }
-        return clipboard.write(fragment, of: session.project.id, as: type, to: board, pictures: picture)
+        return clipboard.write(fragment, of: session.project.id, in: session.project.form, as: type, to: board, pictures: picture)
     }
 
     private func picture(_ name: AssetName) throws -> Data { try session.packageOfPictures.picture(name) }
@@ -1257,7 +1338,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         perform("Cut") { project, ids, id, range in
             let fragment = try project.cut(range, in: id, ids: &ids)
             board.clearContents()
-            for type in clipboard.written where !clipboard.write(fragment, of: project.id, as: type, to: board, pictures: picture) {
+            for type in clipboard.written where !clipboard.write(fragment, of: project.id, in: project.form, as: type, to: board, pictures: picture) {
                 throw CocoaError(.fileWriteUnknown)
             }
             return range.lowerBound
@@ -1344,7 +1425,9 @@ extension SectionEditor: NSTextViewDelegate, NSTextStorageDelegate, NSTextFieldD
             expected = nil
             nextMarks = nil
             session.endRun()
+            isOffering = false
         }
+        updateOffer()
         onMove()
     }
 

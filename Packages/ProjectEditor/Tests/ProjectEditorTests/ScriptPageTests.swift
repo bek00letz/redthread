@@ -1,0 +1,247 @@
+import AppKit
+import InventedText
+import ProjectModel
+import ProjectSession
+import Testing
+@testable import ProjectEditor
+
+/// The page of a screenplay or a play, used the way a hand does.
+@MainActor
+@Suite("Writing a script on the page")
+struct ScriptPageTests {
+    private func bench(_ form: FormID = .screenplay, _ lines: [(BlockKind, ExactString)] = []) throws -> Bench {
+        var ids = IdentityMaker(InventedText.Dice(5)), project = Project(id: ids.make(), title: "The Salt Ferry", form: form)
+        let id = try project.addSection(role: ProjectForm.named(form).bodyRoles[0], ids: &ids)
+        if !lines.isEmpty, let header = project.sections[id]?.header {
+            var made: [TextBlock] = []
+            for line in lines { made.append(TextBlock(id: ids.make(), kind: line.0, text: line.1)) }
+            try project.setSection(ProjectSection(header: header, scenes: [ProjectScene(id: ids.make(), blocks: made)]))
+        }
+        return try Bench(project, section: id)
+    }
+
+    /// "⏎" is Return and "⇥" is Tab. Everything else is typed letter by letter.
+    private func press(_ keys: String, _ bench: Bench) {
+        for key in keys {
+            switch key {
+            case "⏎": bench.page.insertNewline(nil)
+            case "⇥": bench.page.insertTab(nil)
+            default: bench.type(String(key))
+            }
+            bench.check(keys)
+        }
+    }
+
+    private func lines(_ bench: Bench) -> [String] { bench.current.blocks.map { "\($0.kind) \($0.plainText)".trimmingCharacters(in: .whitespaces) } }
+    private func atEnd(_ bench: Bench) { bench.select(bench.editor.storage.length - 1) }
+
+    /// The letters whose shapes are drawn, read back from the font.
+    private func shapes(_ bench: Bench, line: Int) throws -> String {
+        let current = bench.current, start = try #require(current.position(of: current.blocks[line].id)), length = current.blocks[line].length
+        let text = bench.editor.storage.string as NSString
+        return (start..<start + length).map { place -> String in
+            let own = text.substring(with: NSRange(location: place, length: 1)), glyph = bench.editor.layout.cgGlyph(at: bench.editor.layout.glyphIndexForCharacter(at: place))
+            guard let font = bench.editor.storage.attribute(.font, at: place, effectiveRange: nil) as? NSFont else { return "?" }
+            for letter in [own, own.uppercased()] {
+                var units = Array(letter.utf16), glyphs = [CGGlyph](repeating: 0, count: units.count)
+                if CTFontGetGlyphsForCharacters(font, &units, &glyphs, units.count), glyphs[0] == glyph { return letter }
+            }
+            return "?"
+        }.joined()
+    }
+
+    @Test("A scene from the first key to the last, with a name taken by Tab")
+    func scene() throws {
+        let bench = try bench()
+        press("int. ferry - night⏎Fog.⏎⇥Ansgar⏎⇥quietly)⏎Stand.⏎Ilse⏎No.⏎", bench)
+        #expect(bench.editor.offered?.offer.rest == "Ansgar")
+        press("⇥⏎Then sit.⏎⏎They wait.", bench)
+        #expect(lines(bench) == [
+            "scene-heading int. ferry - night", "action Fog.", "cue Ansgar", "parenthetical quietly", "dialogue Stand.", "cue Ilse", "dialogue No.",
+            "cue Ansgar", "dialogue Then sit.", "action They wait.",
+        ])
+        #expect(try shapes(bench, line: 2) == "ANSGAR" && shapes(bench, line: 1) == "Fog.")
+        #expect(bench.editor.quoteMarks.map(\.words) == ["(", ")"])
+        #expect(!bench.text.contains("ANSGAR") && !bench.text.contains("(") && !bench.text.contains("\t"))
+    }
+
+    @Test("Capitals follow what a line is, there and back, and the words never change")
+    func capitals() throws {
+        let bench = try bench(.screenplay, [(.action, "Ilse"), (.action, "Straße, ganz groß.")])
+        let form = ProjectForm.named(.screenplay), words = bench.text
+        bench.select(0)
+        bench.editor.setElement(try #require(form.element(.cue)))
+        #expect(try shapes(bench, line: 0) == "ILSE")
+        #expect(lines(bench) == ["cue Ilse", "dialogue Straße, ganz groß."])
+        bench.editor.setElement(try #require(form.element(.action)))
+        #expect(try shapes(bench, line: 0) == "Ilse")
+        #expect(lines(bench) == ["action Ilse", "action Straße, ganz groß."])
+        bench.select(6)
+        bench.editor.setElement(try #require(form.element(.transition)))
+        #expect(try shapes(bench, line: 1) == "STRAßE, GANZ GROß.")
+        #expect(bench.text == words)
+        bench.session.undo()
+        bench.session.undo()
+        #expect(lines(bench) == ["cue Ilse", "dialogue Straße, ganz groß."])
+        bench.check()
+    }
+
+    @Test("A sign is a step of its own, so Undo leaves the letters")
+    func signs() throws {
+        let bench = try bench(.screenplay, [(.action, "")])
+        press("int.", bench)
+        #expect(lines(bench) == ["scene-heading int."])
+        bench.session.undo()
+        #expect(lines(bench) == ["action int."])
+        press(" is short.", bench)
+        #expect(lines(bench) == ["action int. is short."])
+        press("⏎⇥Ilse⏎(to him) ", bench)
+        #expect(lines(bench).last == "parenthetical to him")
+        #expect(bench.editor.quoteMarks.count == 2)
+    }
+
+    @Test("Tab types a tab wherever it did, and always in a book")
+    func ordinaryTab() throws {
+        for (form, kind, words) in [(FormID.novel, BlockKind.paragraph, ""), (.novel, .cue, ""), (.novel, .paragraph, "Fog."), (.screenplay, .action, "Fog."), (.screenplay, .sceneHeading, "")] {
+            let bench = try bench(form, [(kind, ExactString(words))])
+            atEnd(bench)
+            press("⇥", bench)
+            #expect(bench.text == words + "\t\n" && bench.current.blocks[0].kind == kind, "\(form) \(kind)")
+        }
+    }
+
+    @Test("Control-Tab leaves the page, also from a line where Tab means something")
+    func leaving() throws {
+        let bench = try bench(.screenplay, [(.action, "")])
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .control, timestamp: 0, windowNumber: bench.window.windowNumber, context: nil,
+            characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48
+        ))
+        #expect(bench.window.firstResponder === bench.page)
+        bench.page.interpretKeyEvents([event])
+        #expect(lines(bench) == ["action"])
+        #expect(bench.window.firstResponder !== bench.page)
+    }
+
+    @Test("Return leaves what was typed, a click takes what is offered, and one Undo gives it back")
+    func offers() throws {
+        let talk: [(BlockKind, ExactString)] = [(.cue, "Ansgar"), (.dialogue, "Stand."), (.cue, "Ilse"), (.dialogue, "No."), (.cue, "")]
+        let bench = try bench(.screenplay, talk)
+        atEnd(bench)
+        // Whoever only clicks there sees nothing.
+        #expect(bench.editor.offered == nil)
+        press("an", bench)
+        let shown = try #require(bench.editor.offered)
+        #expect(shown.offer.rest == "sgar")
+        let place = try #require(bench.page.place(of: shown))
+        #expect(place.words.string == "SGAR" && place.keycap != nil)
+        #expect(bench.page.isOffer(at: NSPoint(x: place.text.midX, y: place.text.midY)) && !bench.page.isOffer(at: NSPoint(x: place.text.minX - 30, y: place.text.midY)))
+        #expect(bench.editor.takeOffer())
+        #expect(lines(bench).last == "cue Ansgar")
+        #expect(bench.editor.offered == nil)
+        bench.session.undo()
+        #expect(lines(bench).last == "cue an")
+        #expect(bench.editor.offered == nil)
+        press("d⏎", bench)
+        #expect(lines(bench).suffix(2) == ["cue and", "dialogue"])
+        // Moving away takes it off the page, and coming back doesn't bring it.
+        press("Yes.⏎A", bench)
+        #expect(bench.editor.offered != nil)
+        bench.select(2)
+        #expect(bench.editor.offered == nil)
+        atEnd(bench)
+        #expect(bench.editor.offered == nil)
+    }
+
+    @Test("While a letter is being composed there is no sign and no offer, and Tab belongs to the input method")
+    func composing() throws {
+        let bench = try bench(.screenplay, [(.cue, "Émile"), (.dialogue, "Oui."), (.cue, "Ilse"), (.dialogue, "No."), (.cue, "")])
+        atEnd(bench)
+        bench.compose("´")
+        #expect(bench.editor.offered == nil)
+        bench.compose("É")
+        #expect(bench.editor.offered == nil && bench.page.hasMarkedText())
+        bench.type("É")
+        #expect(lines(bench).last == "cue É")
+        #expect(bench.editor.offered?.offer.rest == "mile")
+        bench.check()
+        press("⇥", bench)
+        #expect(lines(bench).last == "cue Émile")
+        let empty = try self.bench(.screenplay, [(.action, "")])
+        empty.compose("int.")
+        #expect(empty.current.blocks[0].kind == .action)
+        empty.page.unmarkText()
+        #expect(lines(empty) == ["action int."])
+        empty.check()
+    }
+
+    @Test("New scene and three stars begin with a heading")
+    func newScene() throws {
+        let bench = try bench(.screenplay, [(.sceneHeading, "int. ferry"), (.action, "Fog.")])
+        atEnd(bench)
+        bench.editor.addSceneBreak()
+        press("ext. shore⏎***⏎", bench)
+        #expect(lines(bench) == ["scene-heading int. ferry", "action Fog.", "scene-heading ext. shore", "scene-heading"])
+        #expect(bench.current.scenes.count == 3)
+    }
+
+    @Test("Another kind of project shows the same words otherwise, and Undo takes it back")
+    func changingForm() throws {
+        let bench = try bench(.novel, [(.cue, "Ansgar"), (.parenthetical, "quietly"), (.dialogue, "Stand.")])
+        let words = bench.text
+        #expect(try shapes(bench, line: 0) == "Ansgar" && bench.editor.quoteMarks.isEmpty)
+        try bench.session.change("Screenplay") { project, ids in try project.setForm(.screenplay, ids: &ids); return nil }
+        #expect(try shapes(bench, line: 0) == "ANSGAR" && bench.editor.quoteMarks.count == 2)
+        bench.check()
+        bench.session.undo()
+        #expect(try shapes(bench, line: 0) == "Ansgar" && bench.editor.quoteMarks.isEmpty && bench.text == words)
+        bench.check()
+    }
+
+    @Test("Other apps get what the page shows, and this one gets the words")
+    func copying() throws {
+        let bench = try bench(.screenplay, [(.sceneHeading, "int. ferry"), (.cue, "Ansgar"), (.parenthetical, "quietly"), (.dialogue, "Stand.")])
+        bench.select(0, bench.editor.storage.length - 1)
+        for type in bench.editor.clipboard.written { #expect(bench.editor.write(type, to: bench.board)) }
+        #expect(bench.board.string(forType: .string) == "INT. FERRY\nANSGAR\n(quietly)\nStand.")
+        let own = try #require(bench.editor.clipboard.plain(from: bench.board))
+        #expect(own.words == "int. ferry\nAnsgar\nquietly\nStand.")
+        // A piece of an aside is only words, and a piece of a name looks as it does on the page.
+        for (place, length, expected) in [(18, 4, "quie"), (11, 4, "ANSG")] {
+            bench.board.clearContents()
+            bench.select(place, length)
+            #expect(bench.editor.write(.string, to: bench.board))
+            #expect(bench.board.string(forType: .string) == expected)
+        }
+    }
+
+    @Test("VoiceOver hears what a line is, and the name as a name")
+    func spoken() throws {
+        let bench = try bench(.screenplay, [(.sceneHeading, "int. ferry"), (.action, "Fog."), (.cue, "Ansgar"), (.dialogue, "Stand.")])
+        let all = NSRange(location: 0, length: bench.editor.storage.length), text = try #require(bench.page.accessibilityAttributedString(for: all))
+        #expect(text.string == bench.text)
+        func word(_ place: Int) -> String? {
+            let notes = text.attribute(.accessibilityAnnotationTextAttribute, at: place, effectiveRange: nil) as? [[NSAccessibility.AnnotationAttributeKey: Any]]
+            return notes?.first?[.label] as? String
+        }
+        #expect([0, 11, 16, 23].map(word) == ["scene heading", nil, "name", "line"])
+        let book = try self.bench(.novel, [(.cue, "Ansgar")])
+        let plain = try #require(book.page.accessibilityAttributedString(for: NSRange(location: 0, length: 7)))
+        #expect(plain.attribute(.accessibilityAnnotationTextAttribute, at: 0, effectiveRange: nil) == nil)
+    }
+
+    @Test("A name with a hole in it is marked like any other")
+    func holes() throws {
+        let bench = try bench(.screenplay, [(.cue, "[who?]"), (.parenthetical, "[quietly]"), (.parenthetical, "to [whom?]")])
+        #expect(bench.editor.holes == [0..<6, 20..<27])
+        #expect(try shapes(bench, line: 0) == "[WHO?]")
+    }
+
+    @Test("Each element is called what somebody calls it who has never seen a script")
+    func names() {
+        #expect(ProjectForm.named(.screenplay).elements.map(\.title) == ["Scene heading", "Action", "Name", "Line", "Aside", "Transition", "Body text"])
+        #expect(ProjectForm.named(.stagePlay).elements.map(\.title) == ["Setting", "Stage direction", "Name", "Line", "Aside", "Heading", "Body text"])
+        let look = PageLook(size: 15, form: .screenplay), form = ProjectForm.named(.screenplay)
+        #expect(form.elements.map { look.sample(of: $0, in: "en").text.string } == ["SCENE HEADING", "Action", "NAME", "Line", "(Aside)", "TRANSITION", "Body text"])
+    }
+}

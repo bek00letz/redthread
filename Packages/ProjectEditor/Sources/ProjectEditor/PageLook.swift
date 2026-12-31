@@ -57,6 +57,8 @@ public final class PageLook {
     public static let usualSize: CGFloat = 17
 
     public let size: CGFloat
+    /// What the project is. In a script names stand in capitals and asides in brackets.
+    public let form: ProjectForm
     /// About seventy letters, the width of a line in a well set book.
     public var columnWidth: CGFloat { (size * 36).rounded() }
     /// The least width in which writing is still comfortable: lines of about forty-five letters, and the margins.
@@ -77,13 +79,19 @@ public final class PageLook {
     var indent: CGFloat { (size * 1.6).rounded() }
     private var quoteSize: CGFloat { (size * 0.94).rounded() }
 
-    /// The marks of a quote in the letters of its words.
-    func quoteMark(_ words: String, isRightToLeft: Bool) -> NSAttributedString {
+    /// How far an aside is set in, from both sides.
+    private var asideIndent: CGFloat { indent * 3 }
+    /// The edges between which a mark stands that the page puts around words.
+    func inset(ofMarkAround kind: BlockKind) -> CGFloat { kind == .parenthetical ? asideIndent : indent }
+
+    /// The marks of a quote, or the brackets of an aside, in the letters of its words.
+    func quoteMark(_ words: String, around kind: BlockKind = .quote, isRightToLeft: Bool) -> NSAttributedString {
         let style = NSMutableParagraphStyle()
         // Pointed marks turn around with the direction of the text.
         style.baseWritingDirection = isRightToLeft ? .rightToLeft : .leftToRight
         return NSAttributedString(string: words, attributes: [
-            .font: Self.font(quoteSize), .foregroundColor: PageColor.text, .paragraphStyle: style.copy(),
+            .font: kind == .parenthetical ? Self.font(size, italic: true) : Self.font(quoteSize),
+            .foregroundColor: PageColor.text, .paragraphStyle: style.copy(),
         ])
     }
 
@@ -102,8 +110,9 @@ public final class PageLook {
         ])
         let looks = attributes(block.header, .none, startsScene: false)
         let marks = QuotationMarks.around([block], in: language).first ?? nil
+        let title = form.shown(block, language: language).plainWords
         return Sample(
-            text: NSAttributedString(string: (marks?.before ?? "") + element.title + (marks?.after ?? ""), attributes: [
+            text: NSAttributedString(string: (marks?.before ?? "") + title + (marks?.after ?? ""), attributes: [
                 .font: looks[.font] ?? Self.font(size),
             ]),
             indent: min((looks[.paragraphStyle] as? NSParagraphStyle)?.firstLineHeadIndent ?? 0, size),
@@ -129,13 +138,15 @@ public final class PageLook {
         }
     }
 
-    private var markWidths: [String: CGFloat] = [:]
+    private struct MarkKey: Hashable { var words: String, kind: BlockKind }
+    private var markWidths: [MarkKey: CGFloat] = [:]
 
-    func width(ofQuoteMark words: String) -> CGFloat {
-        if let known = markWidths[words] { return known }
-        let line = CTLineCreateWithAttributedString(quoteMark(words, isRightToLeft: false))
+    func width(ofQuoteMark words: String, around kind: BlockKind = .quote) -> CGFloat {
+        let key = MarkKey(words: words, kind: kind)
+        if let known = markWidths[key] { return known }
+        let line = CTLineCreateWithAttributedString(quoteMark(words, around: kind, isRightToLeft: false))
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
-        markWidths[words] = width
+        markWidths[key] = width
         return width
     }
 
@@ -152,7 +163,10 @@ public final class PageLook {
 
     private var known: [Key: [NSAttributedString.Key: Any]] = [:]
 
-    public init(size: CGFloat = PageLook.usualSize) { self.size = size }
+    public init(size: CGFloat = PageLook.usualSize, form: FormID = .novel) {
+        self.size = size
+        self.form = ProjectForm.named(form)
+    }
 
     /// A serif in the system's own family, which reads like a book and not like a form.
     public static func font(_ size: CGFloat, weight: NSFont.Weight = .regular, italic: Bool = false) -> NSFont {
@@ -224,9 +238,9 @@ public final class PageLook {
         case .parenthetical:
             isItalic = true
             style.paragraphSpacing = 0
-            style.firstLineHeadIndent = indent * 3
-            style.headIndent = indent * 3
-            style.tailIndent = -indent * 3
+            style.firstLineHeadIndent = asideIndent
+            style.headIndent = asideIndent
+            style.tailIndent = -asideIndent
         case .transition: style.alignment = .right
         case .stageDirection: isItalic = true
         default: break
