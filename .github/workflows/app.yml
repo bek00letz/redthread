@@ -106,7 +106,7 @@ jobs:
           grep -qa 'NetworkTransport' "$app"/Contents/XPCServices/*.xpc/Contents/MacOS/*
           plutil -p "$app/Contents/Info.plist"
           # Test material stays out.
-          if grep -rqa -e 'Marrow' -e 'RehearsalFolder' "$app"; then echo "Test material is in the app"; exit 1; fi
+          if grep -rqa -e 'Marrow' -e 'RehearsalFolder' -e 'An invented service answers' "$app"; then echo "Test material is in the app"; exit 1; fi
 
   window:
     name: Use the app
@@ -120,6 +120,9 @@ jobs:
         run: |
           xcodebuild build-for-testing -project App/App.xcodeproj -scheme App \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
+      # The other job looks for these words in what people get. Finding none there means something only if they are here.
+      - name: The invented service is in the build for tests
+        run: grep -rqa 'An invented service answers' "$RUNNER_TEMP"/build/Build/Products/Debug/*.app/Contents/MacOS
       - name: Make room on the desktop
         run: swift App/Checks/bigger-screen.swift
       - name: Use the app like a person
@@ -164,6 +167,19 @@ jobs:
             -only-testing:AppUITests/HistoryTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/BesideTests/testPicturesWithMoreContrast \
             -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
+      - name: Use the pages about models with the keyboard alone
+        id: keyboard
+        if: ${{ !cancelled() && !inputs.only }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          defaults write -g AppleKeyboardUIMode -int 2
+          trap 'defaults delete -g AppleKeyboardUIMode' EXIT
+          xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
+            -only-testing:AppUITests/ModelTests/testWithTheKeyboardAlone -resultBundlePath "$RUNNER_TEMP/keyboard.xcresult" | tee "$RUNNER_TEMP/keyboard.txt"
+          # Skipped is not passed.
+          grep -qE "testWithTheKeyboardAlone.* passed" "$RUNNER_TEMP/keyboard.txt"
       - name: Kill it while typing
         id: kill
         if: ${{ !cancelled() && !inputs.only }}
@@ -177,7 +193,7 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          for run in window contrast; do
+          for run in window contrast keyboard; do
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$run.xcresult" --output-path "$RUNNER_TEMP/raw-$run" || continue
             jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$RUNNER_TEMP/raw-$run/manifest.json" |
               while IFS=$'\t' read -r file name; do
@@ -204,5 +220,6 @@ jobs:
       - name: Say how it went
         if: always()
         run: |
-          echo "Using the app: ${{ steps.window.outcome }}. More contrast: ${{ steps.contrast.outcome }}. Killing it: ${{ steps.kill.outcome }}."
-          [[ "${{ steps.window.outcome }}" == success && "${{ steps.kill.outcome }}" == "${{ inputs.only && 'skipped' || 'success' }}" ]]
+          echo "Using the app: ${{ steps.window.outcome }}. More contrast: ${{ steps.contrast.outcome }}. The keyboard alone: ${{ steps.keyboard.outcome }}. Killing it: ${{ steps.kill.outcome }}."
+          rest="${{ inputs.only && 'skipped' || 'success' }}"
+          [[ "${{ steps.window.outcome }}" == success && "${{ steps.keyboard.outcome }}" == "$rest" && "${{ steps.kill.outcome }}" == "$rest" ]]
