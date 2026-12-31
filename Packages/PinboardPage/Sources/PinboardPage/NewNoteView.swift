@@ -25,7 +25,10 @@ public final class NewNoteView: NSView {
         paper.editor.hint = hint
         paper.editor.onLeave = { [weak self] in self?.onLeave() }
         paper.editor.onLeftBehind = { [weak self] in self?.onProblem($0) }
-        paper.editor.onNew = { [weak self] in if case .pin(let pin) = $0 { (self?.pin, self?.undone) = (pin, nil) } }
+        paper.editor.onNew = { [weak self] in
+            guard let self, case .pin(let pin) = $0 else { return }
+            (self.pin, undone) = (pin, nil)
+        }
         paper.autoresizingMask = [.width, .height]
         addSubview(paper)
         desk.session.observe(self) { [weak self] _ in self?.follow() }

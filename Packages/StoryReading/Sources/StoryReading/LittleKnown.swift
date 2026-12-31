@@ -2,7 +2,7 @@ import ProjectModel
 import StoryFacts
 import StoryMemory
 
-/// A person or place the book speaks of often and says next to nothing about.
+/// A person the book speaks of often, or a place it spends time in, while it says next to nothing about them.
 public struct LittleKnown: Hashable, Sendable {
     public let id: ItemID
     public let name: String
@@ -13,8 +13,9 @@ public struct LittleKnown: Hashable, Sendable {
 }
 
 extension BookReader {
-    /// In this many paragraphs somebody has to be named before anybody wonders about them.
-    static let often = 4
+    /// In this many paragraphs somebody has to be named before anybody wonders about them, and in this many scenes. A guard who
+    /// talks through a single one hasn't come up often.
+    static let often = (paragraphs: 4, scenes: 2)
 
     /// Whom the author could say more about, in the order of the list. Where the reading is in doubt, nobody is among them:
     /// whether this is a person at all, or which of several with one name.
@@ -23,7 +24,10 @@ extension BookReader {
         let project = session.project, belongings = project.belongings, left = project.leftAlone(reading.record)
         return reading.order.compactMap(reading.entity).compactMap { entity in
             guard entity.isNamed, case .known(let kind) = entity.kind, entity.kindJudgement.certainty != .question, !left.contains(entity.id),
-                  reading.record.sharedName(of: entity.id) == nil, Set(entity.mentions.map(\.passage.block)).count >= Self.often else { return nil }
+                  reading.record.sharedName(of: entity.id) == nil, Set(entity.mentions.map(\.passage.block)).count >= Self.often.paragraphs,
+                  Set(entity.mentions.map(\.spot.scene)).count >= Self.often.scenes else { return nil }
+            // A city that is only named is no place the book spends time in.
+            if kind == .place, !reading.facts.isSomebodyThere(entity.id) { return nil }
             // One thing is next to nothing. What the author wrote down themselves is something, wherever they did.
             let ties = reading.record.containments.count { $0.inner == entity.id || $0.outer == entity.id }
             guard reading.facts(about: entity.id).count + ties <= 1, project.item(entity.id)?.note.isEmpty ?? true, belongings.pins(of: .item(entity.id)).isEmpty else { return nil }

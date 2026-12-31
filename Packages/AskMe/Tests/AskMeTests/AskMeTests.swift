@@ -136,7 +136,9 @@ struct AskMeTests {
         let before = evening.session.project.sections
         for letter in "Tar, and wet dog" { try evening.jot(String(letter)) }
         let note = try #require(evening.pins.first)
-        #expect(evening.pins.count == 1 && note.shows == .note("Tar, and wet dog") && evening.session.project.belongings.owners(of: note) == [try #require(evening.page.question).about])
+        #expect(evening.pins.count == 1 && note.shows == .note("Tar, and wet dog"))
+        let scene = try #require(evening.page.question).about
+        #expect(evening.session.project.belongings.owners(of: note) == [scene])
         #expect(evening.session.project.sections == before && evening.session.project.holes.count == 1 && evening.undos == ["Note"])
         // Half written, and kept.
         evening.page.disappear()

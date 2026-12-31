@@ -9,13 +9,15 @@ final class AskMeColumn: NSView {
     var note: NSView? { didSet { oldValue?.removeFromSuperview(); if let note { addSubview(note, positioned: .below, relativeTo: another) } } }
     var scale: CGFloat = 1 { didSet { if scale != oldValue { dress() } } }
     private var isAsking = false
+    /// Of the question.
+    private var font = NSFont.systemFont(ofSize: 28)
 
     static let widest: CGFloat = 560
 
     init() {
         super.init(frame: .zero)
-        question.maximumNumberOfLines = 6
         question.cell?.truncatesLastVisibleLine = true
+        question.allowsExpansionToolTips = true
         question.setAccessibilitySubrole(.init(rawValue: "AXHeading"))
         question.setAccessibilityIdentifier("AskMeQuestion")
         nothing.alignment = .center
@@ -67,8 +69,9 @@ final class AskMeColumn: NSView {
     private func dress() {
         // The words of the author can be of any length. What is long is set smaller, so that the note keeps its place.
         let size = question.stringValue.count > 90 ? 20 : 28.0
+        font = .systemFont(ofSize: (size * scale).rounded(), weight: .semibold)
         question.attributedStringValue = NSAttributedString(string: question.stringValue, attributes: [
-            .font: NSFont.systemFont(ofSize: (size * scale).rounded(), weight: .semibold), .kern: -0.3, .foregroundColor: NSColor.labelColor,
+            .font: font, .kern: -0.3, .foregroundColor: NSColor.labelColor,
         ])
         nothing.font = .systemFont(ofSize: (17 * scale).rounded())
         place.scale = scale
@@ -92,8 +95,11 @@ final class AskMeColumn: NSView {
             done.frame = NSRect(x: (room.midX - end / 2).rounded(), y: top + tall + 20, width: end, height: height)
             return
         }
-        let words = high(question), from = place.height(for: width), least: CGFloat = 88
-        let others = words + 12 + from + 24 + 12 + foot
+        let from = place.height(for: width), least: CGFloat = 88, besides = 12 + from + 24 + 12 + foot
+        // In a low window a long question shows fewer lines, and never pushes the note or the way out past the edge.
+        let lines = min(max(Int((room.height - besides - least - 32) / NSLayoutManager().defaultLineHeight(for: font)), 1), 6)
+        if question.maximumNumberOfLines != lines { question.maximumNumberOfLines = lines }
+        let words = high(question), others = words + besides
         // It gives way first where the window is low, and so does the air above.
         let paper = min(max(room.height - others - 48, least), (190 * scale).rounded())
         let top = room.minY + max(((room.height - others - paper) * 0.38).rounded(), 16)
