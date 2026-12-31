@@ -145,11 +145,6 @@ public enum SectionNames {
         }
     }
 
-    /// Roles that are counted when there can be many of them.
-    private static let counted: Set<SectionRole> = [.part, .chapter, .story, .essay, .poem, .script, .act, .spread]
-
-    static func isCounted(_ role: SectionRole) -> Bool { counted.contains(role) }
-
     public static func name(of role: SectionRole) -> String {
         if role == .loose { return "Untitled" }
         // "title-page" reads "Title page". A role from a newer version is shown by its own name.
@@ -157,28 +152,12 @@ public enum SectionNames {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    /// Chapters are counted through the whole body, across parts, the way books number them.
     static func all(in project: Project) -> [SectionID: String] {
-        var names: [SectionID: String] = [:]
-        for zone in OutlineZone.allCases {
-            var counts: [SectionRole: Int] = [:]
-            func visit(_ nodes: [OutlineNode]) {
-                for node in nodes {
-                    if let role = project.sections[node.section]?.header.role {
-                        let name = Self.name(of: role)
-                        if zone != .unplaced, counted.contains(role) {
-                            counts[role, default: 0] += 1
-                            names[node.section] = "\(name) \(counts[role] ?? 1)"
-                        } else {
-                            names[node.section] = name
-                        }
-                    }
-                    visit(node.children)
-                }
-            }
-            visit(project.outline[zone])
+        let numbers = project.sectionNumbers
+        return project.sections.reduce(into: [:]) { names, entry in
+            let name = name(of: entry.value.header.role)
+            names[entry.key] = numbers[entry.key].map { "\(name) \($0)" } ?? name
         }
-        return names
     }
 
     /// The name as it stands beside a section's title, or nil where it does not.

@@ -37,11 +37,12 @@ struct RandomEditTests {
         if Self.onlySeed == nil {
             // Proof that the sessions really did all of this.
             for step in [
-                "type", "delete", "cut", "copy", "paste", "element", "mark", "kind of paragraph", "split scene",
+                "type", "delete", "cut", "set loose", "copy", "paste", "element", "mark", "kind of paragraph", "split scene",
                 "join scene", "move scene", "describe scene", "duplicate scene", "add section", "split section",
                 "join section", "move section", "duplicate section", "delete section", "describe section", "add item",
                 "join items", "nest item", "add kind", "change kind", "remove kind", "assign kind", "decide", "undo", "redo",
                 "add label", "change label", "remove label", "label", "target", "answer", "rename",
+                "pin", "move pins", "change pin", "unpin", "tie pins", "untie pins", "give pin", "take pin", "pins to the front",
             ] {
                 #expect(counts[step, default: 0] > 10, "“\(step)” hardly ran")
             }
@@ -59,6 +60,7 @@ struct RandomEditTests {
             package.project = session.project
             package.writing = session.writing
             for data in session.pictures { _ = try package.addPicture(data, fileExtension: "png") }
+            for data in session.pages { _ = try package.addPicture(data, fileExtension: "pdf") }
             try package.save(to: file)
             let opened = try ProjectPackage.open(file)
             guard opened.project == session.project else { throw session.failure("save \(half + 1) opened differently") }

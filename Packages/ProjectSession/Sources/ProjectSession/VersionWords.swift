@@ -10,6 +10,8 @@ extension VersionFailure {
         case bringingBack(String?)
         /// Words that were found.
         case replacing, removing
+        /// Somebody or somewhere, everywhere.
+        case renaming
         /// The chapters and scenes, as they were arranged on a copy.
         case arranging
         /// Pictures that only the file still has.
@@ -26,6 +28,7 @@ extension VersionFailure {
         case .bringingBack(let name?): "\(Quoted.name(name)) wasn’t brought back"
         case .bringingBack(nil): "The version wasn’t brought back"
         case .replacing: "The words weren’t replaced"
+        case .renaming: "The name wasn’t changed"
         case .removing: "The words weren’t removed"
         case .arranging: "The chapters and scenes weren’t changed"
         case .lookingAtPictures: "The pictures in the file can’t be looked at"
@@ -38,7 +41,7 @@ extension VersionFailure {
         case .saving: "Your writing is safe in \(app)."
         case .looking: "Nothing is lost. Your writing is still here."
         case .bringingBack: "Nothing was changed."
-        case .replacing, .removing, .lookingAtPictures, .removingPictures, .keeping: "Nothing was changed."
+        case .replacing, .renaming, .removing, .lookingAtPictures, .removingPictures, .keeping: "Nothing was changed."
         case .arranging: "Your book is as it was."
         }
         let advice = switch self {
@@ -143,6 +146,7 @@ extension ProjectDifference {
             case .form: "the kind of book"
             case .labels: "the list of labels"
             case .targets: "the word targets"
+            case .pages: "the pages for printing"
             case .story: "the notes about the story"
             case .other: "other details"
             }
@@ -152,7 +156,7 @@ extension ProjectDifference {
 }
 
 extension ProjectDifference.Detail {
-    static let allInOrder: [Self] = [.title, .author, .form, .language, .labels, .targets, .story, .other]
+    static let allInOrder: [Self] = [.title, .author, .form, .language, .labels, .targets, .pages, .story, .other]
 }
 
 extension MarkedSection.Mark {

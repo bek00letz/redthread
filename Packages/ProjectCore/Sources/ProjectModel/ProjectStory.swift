@@ -133,18 +133,26 @@ extension Project {
 
     /// A passage for the words now at a range inside one paragraph, also one in a footnote or caption.
     public func passage(in block: BlockID, _ range: Range<Int>) -> Passage? {
-        for section in sections.values {
-            guard let found = section.blocks.lazy.compactMap({ $0.paragraph(block) }).first else { continue }
-            let low = found.aligned(min(range.lowerBound, found.length))
-            let high = max(low, found.aligned(min(range.upperBound, found.length)))
-            return Passage(block: block, range: low..<high, quote: found.words(low..<high))
-        }
-        return nil
+        sections.values.lazy.compactMap { $0.passage(in: block, range) }.first
     }
 
     /// Whether the words a decision was about are still there, unchanged.
     public func stillReads(_ passage: Passage) -> Bool {
         self.passage(in: passage.block, passage.range)?.quote == passage.quote
+    }
+}
+
+extension ProjectSection {
+    /// The same for whoever knows which section it is in. Nil if it isn't there.
+    public func passage(in block: BlockID, _ range: Range<Int>) -> Passage? {
+        guard let found = blocks.lazy.compactMap({ $0.paragraph(block) }).first else { return nil }
+        let low = found.aligned(min(range.lowerBound, found.length)), high = max(low, found.aligned(min(range.upperBound, found.length)))
+        return Passage(block: block, range: low..<high, quote: found.words(low..<high))
+    }
+
+    /// The scene a paragraph is in, also one in a footnote or caption, or the section itself for what comes before the first.
+    public func owner(of block: BlockID) -> NoteOwner {
+        scenes.first { $0.blocks.contains { $0.paragraph(block) != nil } }.map { .scene($0.id) } ?? .section(id)
     }
 }
 
@@ -282,7 +290,11 @@ public struct ProjectHistory: Sendable {
         package let project: Project
 
         /// Whether undoing this step from that project changes nothing.
-        public func changesNothing(in other: Project) -> Bool { project == other }
+        public func changesNothing(in other: Project) -> Bool {
+            var project = project
+            project.keepBoardPlace(of: other)
+            return project == other
+        }
     }
 
     public private(set) var past: [Step] = []
@@ -356,7 +368,9 @@ public struct ProjectHistory: Sendable {
         guard let step = past.popLast() else { return false }
         if let written = step.written { writing.takeBack(written) }
         future.append(step.holding(project))
+        let current = project
         project = step.project
+        project.keepBoardPlace(of: current)
         return true
     }
 
@@ -365,7 +379,9 @@ public struct ProjectHistory: Sendable {
         guard let step = future.popLast() else { return false }
         if let written = step.written { writing.count(written) }
         past.append(step.holding(project))
+        let current = project
         project = step.project
+        project.keepBoardPlace(of: current)
         return true
     }
 }

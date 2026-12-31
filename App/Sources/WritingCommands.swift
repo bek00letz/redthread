@@ -19,6 +19,7 @@ extension ProjectSplitController {
     @objc func addSection(_ sender: Any?) {
         guard let offer = (sender as? NSMenuItem)?.representedObject as? ProjectForm.Offer else { return }
         guard let there = session.project.existing(offer) else { return add(offer) }
+        showPage()
         rememberPlace()
         editor?.show(there)
         editor?.focus()
@@ -27,11 +28,16 @@ extension ProjectSplitController {
     @objc func newChapter(_ sender: Any?) { add(ProjectForm.named(session.project.form).usualSection) }
 
     private func add(_ offer: ProjectForm.Offer) {
+        // A title page makes itself from the title and the author, so there is nothing to write yet. Whatever stands in
+        // the page's place stays there, and the author sees it come in the sidebar.
+        let staysCovered = isPageCovered && offer.role == .titlePage
+        if !staysCovered { showPage() }
         editor?.finishTyping()
         rememberPlace()
         do {
             let new = try session.add(offer, from: editor?.section, at: editor?.selection)
             if editor == nil { makeEditor(new) }
+            if staysCovered { return }
             editor?.show(new)
             // A part is mostly its name. Everything else is its text.
             if offer.place == .around { editor?.focusTitle() } else { editor?.focus() }
@@ -43,6 +49,22 @@ extension ProjectSplitController {
     @objc func newScene(_ sender: Any?) {
         editor?.addSceneBreak()
         editor?.focus()
+    }
+
+    /// The selected words wait under Not placed. The author stays on their page.
+    @objc func setAsLooseScene(_ sender: Any?) {
+        guard let editor, editor.canSetLoose else { return NSSound.beep() }
+        showLoose(editor.setLoose())
+        editor.focus()
+    }
+
+    func showLoose(_ holders: [SectionID]) {
+        guard let last = holders.last else { return }
+        sidebar.reveal(.section(last))
+        // The rows show where the words went. Someone who can't see them is told.
+        NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: "Moved to \(SectionNames.name(of: .unplaced))", .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+        ])
     }
 
     // MARK: Rows of the sidebar
@@ -59,7 +81,7 @@ extension ProjectSplitController {
 
     @objc func renameRow(_ sender: Any?) {
         guard let item = target(sender), session.canChange(item.id) else { return NSSound.beep() }
-        find.uncoverSidebar()
+        uncoverSidebar()
         if !isSidebarShown { toggleSidebar(sender) }
         if !sidebar.isListed(item.id) { show(only: nil) }
         sidebar.beginNaming(item.id)
@@ -70,7 +92,7 @@ extension ProjectSplitController {
     /// Moves the marked row one step. It works in the list and while writing, so the list has to be seen.
     func stepRow(_ step: RowStep) {
         if sidebar.naming != nil || sidebar.filter != nil { return NSSound.beep() }
-        find.uncoverSidebar()
+        uncoverSidebar()
         if !isSidebarShown { toggleSidebar(nil) }
         // Letters just typed can still be waiting to be listed.
         editor?.finishTyping()
@@ -143,7 +165,7 @@ extension ProjectSplitController {
 
     @objc func goToSidebar(_ sender: Any?) {
         if !isSidebarShown { toggleSidebar(sender) }
-        if find.isListShown { find.focus() } else { sidebar.focus() }
+        if find.isListShown { find.focus() } else if renaming.isShown { renaming.focus() } else { sidebar.focus() }
     }
 
     @objc func showPreviousChapter(_ sender: Any?) { step(-1) }
@@ -157,6 +179,7 @@ extension ProjectSplitController {
 
     private func step(_ change: Int) {
         guard let next = neighbour(change) else { return }
+        showPage()
         editor?.show(next)
         editor?.focus()
     }
@@ -180,6 +203,7 @@ extension ProjectSplitController {
         case #selector(redo(_:)): return title("Redo", session.redoName)
         case #selector(newChapter(_:)): return session.isEditable
         case #selector(newScene(_:)): return session.isEditable && editor != nil
+        case #selector(setAsLooseScene(_:)): return editor?.canSetLoose == true
         case #selector(addSection(_:)):
             let offer = menuItem?.representedObject as? ProjectForm.Offer
             return session.isEditable || offer.flatMap(session.project.existing) != nil
@@ -188,7 +212,7 @@ extension ProjectSplitController {
         case #selector(setRowLabel(_:)), #selector(showOnly(_:)), #selector(showEveryRow(_:)):
             return menuItem.map(isLabelAvailable)
         case #selector(editLabels(_:)): return session.isEditable
-        case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)), #selector(showLastPlaces(_:)), #selector(showPeople(_:)): return true
+        case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)), #selector(showLastPlaces(_:)), #selector(showPeople(_:)), #selector(showHoles(_:)): return true
         case #selector(showOrHideSidebar(_:)):
             menuItem?.title = isSidebarShown ? "Hide sidebar" : "Show sidebar"
             return true
@@ -239,12 +263,14 @@ final class ProjectWindow: NSWindow {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        // No letter is lost, whatever closed a moment ago.
+        // No letter is lost or written out of sight, whatever closed a moment ago.
         if event.type == .keyDown { keyboard?.neverNobodys() }
         super.sendEvent(event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // Paste and Cut come here first.
+        keyboard?.neverNobodys()
         if super.performKeyEquivalent(with: event) { return true }
         guard let step = RowStep(event) else { return false }
         onStep(step)

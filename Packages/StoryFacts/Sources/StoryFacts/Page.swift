@@ -66,7 +66,7 @@ struct Page: Sendable {
         guard let stretches = time.stretches(of: source.block, language: source.tag, isAside: source.isAside, names: names.map(\.range)) else { return nil }
         self.stretches = stretches
         var at = 0
-        for word in Words.read(text) {
+        for word in Words.read(source.block.textToRead) {
             if let name = names.first(where: { $0.range.overlaps(word.range) }) {
                 if tokens.last?.name == name {
                     tokens[tokens.count - 1].range = tokens[tokens.count - 1].range.lowerBound..<word.range.upperBound

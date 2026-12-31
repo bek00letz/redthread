@@ -17,6 +17,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         var existing: Set<SectionRole> = []
         var labels: [SceneLabel] = []
         var usesLabels = false
+        var hasHoles = false
     }
 
     private let kind: Kind
@@ -40,6 +41,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             new.labels = project.labels
             new.usesLabels = split?.usesLabels ?? false
         }
+        if kind == .view { new.hasHoles = split?.inspector.hasHoles ?? false }
         if kind == .adding || kind == .section, let project { new.existing = Set(form.offers.filter { project.existing($0) != nil }.map(\.role)) }
         if new == source { return }
         source = new
@@ -49,7 +51,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         case .adding: adding(form, new.existing)
         case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels, areUsed: new.usesLabels) + [.separator()] + moving
         case .format: looks(form)
-        case .view: MainMenu.view(rows: new.usesLabels ? Self.shownRows(new.labels) : [])
+        case .view: MainMenu.view(rows: new.usesLabels ? Self.shownRows(new.labels) : [], hasHoles: new.hasHoles)
         }
         // A button that opens a menu takes the first item put into it for its own title, and hides it.
         menu.items.first?.isHidden = false
@@ -70,7 +72,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
                 let isUsual = offer == form.usualSection
                 items.append(item(offer, isUsual: isUsual, exists: existing.contains(offer.role)))
                 if isUsual, form.usesScenes, kind == .section {
-                    items.append(Self.newScene())
+                    items += [Self.newScene(), Self.setLoose()]
                 }
             }
         }
@@ -94,6 +96,10 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         MainMenu.item("New scene", #selector(ProjectSplitController.newScene(_:)), "n", [.command, .option])
     }
 
+    static func setLoose() -> NSMenuItem {
+        MainMenu.item("Set as loose scene", #selector(ProjectSplitController.setAsLooseScene(_:)))
+    }
+
     // MARK: Rows
 
     /// Moving is not among them: rows are dragged, or go step by step with the keyboard (`RowStep`).
@@ -108,7 +114,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             MainMenu.item("Delete", #selector(ProjectSplitController.deleteRow(_:))),
         ]
         // The page the author is at is open already, so only a row has this.
-        let beside = row == nil ? [] : [openBeside(), .separator()]
+        let beside = row == nil ? [] : [openBeside(), Pinboard.showRow(), .separator()]
         for item in beside + items { item.representedObject = row }
         let choices = rowLabels(for: row, labels)
         if areUsed { return beside + items + [.separator(), .sectionHeader(title: "Label")] + choices }
@@ -188,11 +194,14 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     }
 
     /// For the menu of a right click on the page.
-    static func pageItems() -> [NSMenuItem] {
+    /// - Parameters:
+    ///   - canSetLoose: whether words are selected that can wait as a scene of their own.
+    ///   - name: whose name was clicked.
+    static func pageItems(canSetLoose: Bool = false, name: ItemID? = nil) -> [NSMenuItem] {
         let item = showStyles()
         // Shortcuts belong in the menu bar.
         item.keyEquivalent = ""
-        return [item]
+        return (name.map { [ProjectSplitController.renameEverywhereItem($0)] } ?? []) + (canSetLoose ? [setLoose()] : []) + [item]
     }
 
     /// Below the others, for a right click on a picture. Deleting it from the text is what the Delete key does.

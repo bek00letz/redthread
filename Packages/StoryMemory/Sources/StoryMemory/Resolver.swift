@@ -14,16 +14,19 @@ struct Resolver {
         var unplaced: [AuthorAnswer]
     }
 
-    private let project: Project
-    private let blocks: [ReadBlock]
+    let project: Project
+    let blocks: [ReadBlock]
     private let answers: [AuthorAnswer]
     private let oldIdentities: [String: UUID]
     private let classes: KnownClasses
-    private var record = StoryRecord()
+    var record = StoryRecord()
     private var identities: [String: UUID] = [:]
     private var firstIdentities: [String: UUID]
     private var taken: Set<ItemID> = []
     private var setAside: [String] = []
+    private var signs: [ItemID: SharedSigns] = [:]
+    /// Where the author said who is meant, in the text as it is now.
+    private(set) var settledHere: Set<Passage> = []
     /// What plain rules read as a longer name and a model as a shorter one, by the longer: "Left Munich" and "Munich".
     private var shortened: [String: String] = [:]
 
@@ -73,8 +76,8 @@ struct Resolver {
             if entity.kindJudgement.certainty == .question {
                 questions.append(question(.kind(id), world, entity.kindJudgement.reasons, [entity]))
             }
-            if group.links.contains(where: { grouping.marked.contains($0.form) }) {
-                questions.append(question(.shared(id), world, [.severalShareThisName], [entity]))
+            if entity.kind != .known(.place), !group.isUndecided {
+                signs[id] = sharedSigns(group, forms, rules, others: grouping.marked)
             }
         }
         for item in rules.items where taken.insert(item.id).inserted {
@@ -134,7 +137,10 @@ struct Resolver {
             if parts.contains(form.words[0]) { return false }
             return allDates.contains(form.words[0].lowercased()) || (forms.isOrdinaryWord(form) && forms.onlyStartsSentences(form))
         }.map(\.key))
-        if !junk.isEmpty {
+        // "There were two Toms" names Tom, and nobody called Toms.
+        let plurals = Set(forms.all.filter(forms.isOnlyCounted).map(\.key))
+        if !junk.isEmpty || !plurals.isEmpty {
+            let junk = junk.union(plurals)
             setAside += junk.sorted()
             forms.remove { junk.contains($0.key) }
             forms.search()
@@ -191,13 +197,16 @@ struct Resolver {
             } else if grouping.marked.contains(form) {
                 judgement = judgement.lowered(to: .likely, because: .severalShareThisName)
             }
-            if let (limit, reason) = forms.doubt(about: hit, of: known, dates: grouping.dates(hit)) {
+            let mark = group.kind == .known(.place) ? nil : forms.mark(hit), side = mark?.strength == .relation ? nil : mark?.side
+            if let (limit, reason) = forms.doubt(about: hit, of: known, dates: grouping.dates(hit)), side == nil || reason != .partOfALongerName && reason != .mayBeSomethingElse {
                 judgement = judgement.lowered(to: limit, because: reason)
             }
             if kind.certainty == .question, let reason = kind.reasons.last {
                 judgement = judgement.lowered(to: .question, because: reason)
             }
-            return Mention(section: blocks[hit.block].section, passage: forms.passage(hit), judgement: judgement)
+            var mention = Mention(section: blocks[hit.block].section, passage: forms.passage(hit), judgement: judgement)
+            (mention.spot, mention.side) = (spot(of: mention.passage, in: hit.block), side)
+            return mention
         }
         let names = group.links.map { link in
             // As it is first written in the text, so "Dr. Lee" keeps its full stop.
@@ -255,7 +264,7 @@ struct Resolver {
 
     // MARK: Identities
 
-    private static func name(_ key: String, _ world: WorldID) -> String { "\(world)\n\(key)" }
+    static func name(_ key: String, _ world: WorldID) -> String { "\(world)\n\(key)" }
 
     /// An identity comes from the project's item, then from the last reading, then from the words themselves.
     private mutating func identify(_ groups: [Group], _ forms: Forms, _ rules: AuthorRules, _ world: WorldID) -> [ItemID?] {
@@ -310,7 +319,7 @@ struct Resolver {
         return ids
     }
 
-    private mutating func newIdentity(_ keys: [String], preferred: ItemID?) -> ItemID {
+    mutating func newIdentity(_ keys: [String], preferred: ItemID?) -> ItemID {
         let known = [oldIdentities[keys[0]], firstIdentities[keys[0]]].compactMap { $0.map { ItemID($0) } }.first { !taken.contains($0) }
         var id = preferred ?? known ?? ReadingCache.identity(keys[0])
         var salt = 0
@@ -326,14 +335,16 @@ struct Resolver {
 
     // MARK: Questions
 
-    private func question(
+    func question(
         _ subject: MemoryQuestion.Subject, _ world: WorldID, _ reasons: [Reason], _ about: [StoryEntity], _ evidence: [Passage] = []
     ) -> MemoryQuestion {
         let id = switch subject {
         case .same(let one, let two): "same \([one, two].map(\.description).sorted().joined(separator: " "))"
         case .which(let one, let options): "which \(one) \(options.map(\.description).sorted().joined(separator: " "))"
         case .kind(let one): "kind \(one)"
-        case .shared(let one): "shared \(one)"
+        case .shared(let one, _): MemoryQuestion(isOne: one, in: world, evidence: []).id
+        // One for each scene, for which its first open place stands.
+        case .meant: "meant \(evidence.first.map { "\($0.block) \($0.quote)" } ?? "")"
         case .inside(let inner, let outer): "inside \(inner) \(outer)"
         }
         return MemoryQuestion(
@@ -352,14 +363,16 @@ struct Resolver {
             AuthorAnswer(decision).flatMap { answer in record.meant(by: decision, in: project).map { (answer, $0) } }
         }, uniquingKeysWith: { $1 })
         let order = Dictionary(uniqueKeysWithValues: blocks.enumerated().map { ($0.element.id, $0.offset) })
+        var moved: [ItemID: [Mention: ItemID]] = [:]
         for answer in answers {
             guard case .mention(let passage, let id) = answer else { continue }
             guard let block = order[passage.block].map({ blocks[$0] }), let range = Self.find(passage, in: block.text) else {
                 unplaced.append(answer)
                 continue
             }
-            assign(Passage(block: block.id, range: range, quote: passage.quote), in: block, to: called[answer] ?? id, order)
+            assign(Passage(block: block.id, range: range, quote: passage.quote), in: block, to: called[answer] ?? id, order, &moved)
         }
+        tellApart(signs, moved: moved)
         let items = Set(project.items.map(\.id))
         record.entities.removeAll { $0.mentions.isEmpty && !items.contains($0.id) }
         let known = Set(record.entities.map(\.id))
@@ -367,7 +380,7 @@ struct Resolver {
             switch question.subject {
             case .same(let one, let two), .inside(let one, let two): !known.isSuperset(of: [one, two])
             case .which(let one, let options): !known.isSuperset(of: options + [one])
-            case .kind(let one), .shared(let one): !known.contains(one)
+            case .kind(let one), .shared(let one, _), .meant(let one, _): !known.contains(one)
             }
         }
         // Names that are gone keep their identity, in case they come back.
@@ -385,29 +398,24 @@ struct Resolver {
         return text.onlyPlace(of: quote)
     }
 
-    private mutating func assign(_ passage: Passage, in block: ReadBlock, to id: ItemID, _ order: [BlockID: Int]) {
+    private mutating func assign(_ passage: Passage, in block: ReadBlock, to id: ItemID, _ order: [BlockID: Int], _ moved: inout [ItemID: [Mention: ItemID]]) {
         func overlaps(_ mention: Mention) -> Bool {
             mention.passage.block == passage.block && mention.passage.range.overlaps(passage.range)
         }
         // An item the author joined to another leads to the one that remains.
         let id = project.item(id)?.id ?? id
         // Whoever else has this name says what it names. Where nobody does, the author hasn't said it either.
-        var kind = FoundKind.unknown
+        var kind = FoundKind.unknown, side: Side?
         for index in record.entities.indices {
-            guard record.entities[index].mentions.contains(where: overlaps) else { continue }
-            kind = record.entities[index].kind
+            guard let old = record.entities[index].mentions.first(where: overlaps) else { continue }
+            (kind, side) = (record.entities[index].kind, old.side)
             record.entities[index].mentions.removeAll(where: overlaps)
-            guard record.entities[index].id != id else { continue }
-            // Someone else has this name too, so the other mentions of it are less sure than they seemed.
-            for other in record.entities[index].mentions.indices {
-                let mention = record.entities[index].mentions[other]
-                guard mention.passage.quote == passage.quote, mention.judgement != .author else { continue }
-                record.entities[index].mentions[other].judgement = mention.judgement.lowered(
-                    to: mention.section == block.section ? .question : .likely, because: .severalShareThisName
-                )
-            }
+            // Someone else has this name too.
+            if record.entities[index].id != id { moved[record.entities[index].id, default: [:]][old] = id }
         }
-        let mention = Mention(section: block.section, passage: passage, judgement: .author)
+        var mention = Mention(section: block.section, passage: passage, judgement: .author)
+        (mention.spot, mention.side) = (spot(of: passage, in: order[block.id] ?? 0), side)
+        settledHere.insert(passage)
         let name = FoundName(passage.quote.string, .author)
         if let index = record.entities.firstIndex(where: { $0.id == id }) {
             record.entities[index].mentions.append(mention)

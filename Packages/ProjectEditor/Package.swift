@@ -6,6 +6,8 @@ let package = Package(
     platforms: [.macOS(.v26)],
     products: [
         .library(name: "ProjectEditor", targets: ["ProjectEditor"]),
+        // For the tests of whoever shows something beside the page.
+        .library(name: "OffScreen", targets: ["OffScreen"]),
     ],
     dependencies: [.package(path: "../ProjectCore"), .package(path: "../ProjectSession"), .package(path: "../WordFiles")],
     targets: [

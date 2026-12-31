@@ -58,7 +58,8 @@ public struct RowLook {
     private static let resting = color("SidebarResting", 0xD5CEEC, dark: 0x686376, darkContrast: 0x4C485A)
 
     private static func color(_ name: String, _ light: UInt32, dark: UInt32, darkContrast: UInt32? = nil) -> NSColor {
-        NSColor(name: name) { appearance in
+        // Whoever draws asks for it, on any thread.
+        NSColor(name: name) { @Sendable appearance in
             guard appearance.isDark else { return NSColor(hex: light) }
             return NSColor(hex: appearance.isHighContrast ? darkContrast ?? dark : dark)
         }

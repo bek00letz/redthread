@@ -21,6 +21,59 @@ struct CardTests {
         return (session, reader)
     }
 
+    @Test("Somebody who comes up often without anything being said about them can be asked about, until the author says something or doesn't want to")
+    func littleKnown() async throws {
+        var ids = IdentityMaker(), project = Project(id: ids.make(), title: "Boats")
+        let section = try project.addSection(role: .chapter, title: "One", ids: &ids), header = try #require(project.sections[section]?.header)
+        let scenes = [[
+            "“You are late,” said Marek.", "The door was open, and Marek did not look up.", "In the evening Marek counted the boats.",
+            "“Papers,” said Jorrit.", "“These are old,” said Jorrit.", "“They are not,” said Greta.", "“Go on, then,” said Jorrit.", "“Quickly,” said Jorrit.",
+            "Marek went to Larkhouse in the rain.", "A ship from Ostrey came in.",
+        ], [
+            "“Not tonight,” said Marek.", "“Then when?” said Greta.", "The wind stood in Larkhouse.", "Nobody had lit the lamp in Larkhouse.", "Larkhouse was cold.",
+            "“They say it rains in Ostrey,” said Greta.", "The letter came from Ostrey.", "The oil from Ostrey was dear.",
+        ]]
+        try project.setSection(ProjectSection(header: header, scenes: scenes.map { ProjectScene(id: ids.make(), blocks: $0.map { TextBlock(id: ids.make(), text: ExactString($0)) }) }))
+        let session = try desk.open(project), reader = BookReader(session, nil)
+        func names() -> [String] { reader.littleKnown.map(\.name) }
+        #expect(names().isEmpty, "Nothing was read yet")
+        try await wait { reader.isAtRest }
+        // Greta comes up too seldom, Jorrit in one scene only, and nobody in the story is ever in Ostrey.
+        #expect(names() == ["Marek", "Larkhouse"])
+        let marek = try #require(reader.littleKnown.first)
+        #expect(marek.passage.quote == "Marek" && marek.section == section)
+
+        try reader.leaveAlone(marek.id)
+        #expect(names() == ["Larkhouse"] && session.project.decisions.map(\.kind) == [.neverAsk] && session.project.item(marek.id) == nil)
+        try await wait { reader.isAtRest }
+        #expect(names() == ["Larkhouse"] && reader.lostAnswers.isEmpty && list(session, reader).rows.contains { $0.entry?.name == "Marek" }, "They are only not asked about")
+        session.undo()
+        #expect(names() == ["Marek", "Larkhouse"])
+
+        try reader.confirm(marek.id, as: .person)
+        #expect(names().contains("Marek"))
+        try session.addPin(.note("He can’t swim."), at: PinPlace(x: 0, y: 0), belongingTo: [.item(marek.id)])
+        #expect(names() == ["Larkhouse"], "The author said something")
+        // In the invented book everybody has something on their card, or comes up too seldom. Only one place is left.
+        let (_, other) = try await open()
+        #expect(other.littleKnown.map(\.name) == ["Vell"])
+    }
+
+    @Test("Nobody is asked about while the book says things that may be about them")
+    func whatMayBeTheirsIsSomething() async throws {
+        let (session, reader) = try await open()
+        let section = try #require(session.project.outline.sections(in: .body).first { session.project.sections[$0]?.plainText.contains("Ilse Brandt kept") ?? false })
+        let start = try #require(session.project.sections[section]?.plainText.onlyPlace(of: "Ilse Brandt kept")).lowerBound
+        // With a gull before her, "She had grey eyes" is a question.
+        try session.type("Begun A gull. ", replacing: start..<start, in: section)
+        try await wait { reader.isAtRest && reader.isCurrent }
+        let ilse = try #require(reader.reading?.record.entities.first { $0.label == "Ilse Brandt" })
+        #expect(reader.reading?.facts(about: ilse.id).count == 1)
+        #expect(reader.littleKnown.map(\.name) == ["Vell"])
+        try reader.leaveAlone(#require(reader.littleKnown.first).id)
+        #expect(reader.littleKnown.isEmpty)
+    }
+
     private func chapter(_ session: ProjectSession) -> (SectionID) -> String {
         { Contents(session.project).fullName(of: $0, in: session.project) }
     }
@@ -339,8 +392,17 @@ struct CardTests {
 
     @Test func aContradictionShowsBothSentences() async throws {
         let (session, reader) = try await open(), tobin = try id("Tobin", reader)
+        var visit = CardVisit()
+        /// As the window shows it, with the author in the first chapter.
+        func ask() -> CardQuestion? {
+            guard let card = card(tobin, session, reader, visit: visit, at: session.project.outline.all[0]) else { return nil }
+            visit.show(card)
+            return card.question
+        }
+        visit.open()
         // His red hair is only a question at first. Once it is his, the two don't fit.
         let red = try #require(card(tobin, session, reader)?.question)
+        #expect(ask() == red)
         #expect(red.words == "Is this about Tobin?" && red.quotes[0].sentence.words == "red hair")
         try reader.answer(red.question, red.answers[0].reply)
         #expect(card(tobin, session, reader)?.question?.id != red.id)
@@ -348,6 +410,10 @@ struct CardTests {
         let now = try #require(card(tobin, session, reader))
         #expect(facts(now).first { $0.text == "red hair" }?.line == "You said so · Chapter 1 · The lamp")
         let pair = try #require(now.question)
+        #expect(ask() == nil, "Nothing new comes under the pointer")
+        visit.open()
+        // Also when the other one is only said in a later chapter.
+        #expect(ask() == pair)
         #expect(pair.quotes.map(\.sentence.words) == ["red hair", "black hair"] && pair.answers.map(\.title) == ["Both are right"])
         // Writing it right is an answer too.
         let passage = try #require(pair.quotes[1].place.passage), section = pair.quotes[1].place.section

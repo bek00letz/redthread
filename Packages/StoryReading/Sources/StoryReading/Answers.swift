@@ -60,7 +60,13 @@ extension BookReader {
             case (.which(let one, let options), _): return try options.map { try tie(one, $0) { .different($0, $1, in: $2) } }
             case (.kind(let one), .kind(let kind)): return [.memory(.kind(try name(one), kind, in: world))]
             case (.kind(let one), _): return [.memory(.notAName(try name(one), in: world))]
-            case (.shared(let one), _): return [.memory(.onlyOne(try name(one), in: world))]
+            case (.shared, .several): throw AnswerProblem.notAnAnswer
+            case (.shared(let one, _), _): return [.memory(.onlyOne(try name(one), in: world))]
+            case (.meant(_, _), .one(let who)):
+                // The others are found by the words the author points at, because the name is not only theirs.
+                let first = reading.record.sharedName(of: who)?.first
+                return try question.passages.map { .memory(.mention(try now($0), is: who), called: first == who ? try name(who) : nil) }
+            case (.meant, _): throw AnswerProblem.notAnAnswer
             case (.inside(let inner, let outer), _):
                 return [try tie(inner, outer) { reply == .yes ? .inside($0, $1, in: $2) : .notInside($0, $1, in: $2) }]
             }
@@ -151,33 +157,14 @@ extension BookReader {
         return name
     }
 
-    /// These mentions mean somebody else with the same name. They get a card of their own.
-    /// - Returns: the identity of the new one.
-    @discardableResult
-    public func separate(_ mentions: [Passage]) throws -> ItemID {
-        let passages = try mentions.map(now)
-        var new: ItemID?
-        try session.change(Self.undoName) { project, ids in
-            let id: ItemID = ids.make()
-            for passage in passages { project.keep(.mention(passage, is: id), ids: &ids) }
-            new = id
-            return nil
-        }
-        return new!
-    }
-
     /// Makes an item of the project out of somebody the reading found, under the same identity, so that notes can be
     /// kept with it and it no longer depends on this Mac. Only names the author has confirmed come along.
     /// - Parameter kind: what the author says it is. What was found may be unknown, or wrong.
     public func confirm(_ id: ItemID, as kind: EntityKind) throws {
         guard let entity = reading?.entity(id) else { throw AnswerProblem.wordsChanged }
         guard session.project.item(entity.id) == nil else { return }
-        let (name, finding): (String, Finding) = switch kind { case .person: ("Add person", .person); case .place: ("Add place", .place) }
-        try session.change(name) { project, _ in
-            try project.addItem(ExactString(entity.label), id: entity.id, foundAs: finding, in: entity.world)
-            try project.updateItem(entity.id) { item in
-                item.otherNames = entity.names.dropFirst().filter { $0.judgement.certainty == .certain }.map { .init(ExactString($0.text)) }
-            }
+        try session.change(kind == .person ? "Add person" : "Add place") { project, _ in
+            try project.addItem(entity, as: kind)
             return nil
         }
     }
@@ -193,7 +180,7 @@ extension BookReader {
     static let undoName = "Answer"
 
     /// The words of a reading as they are in the text by now.
-    private func now(_ passage: Passage) throws -> Passage {
+    func now(_ passage: Passage) throws -> Passage {
         guard let found = place(of: passage).passage else { throw AnswerProblem.wordsChanged }
         return found
     }
@@ -219,5 +206,15 @@ extension BookReader {
             return nil
         }
         return made
+    }
+}
+
+extension Project {
+    /// Somebody the reading found is an item from now on, under the same identity.
+    mutating func addItem(_ entity: StoryEntity, as kind: EntityKind) throws {
+        try addItem(ExactString(entity.label), id: entity.id, foundAs: kind == .person ? .person : .place, in: entity.world)
+        try updateItem(entity.id) { item in
+            item.otherNames = entity.names.dropFirst().filter { $0.judgement.certainty == .certain }.map { .init(ExactString($0.text)) }
+        }
     }
 }

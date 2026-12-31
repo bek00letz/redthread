@@ -22,7 +22,10 @@ extension ProjectSplitController {
             if page === self.editor { self.authorMoved() } else { self.rememberSoon() }
         }
         page.onLeftBehind = { [weak self] in self?.sayLeftBehind($0) }
-        page.pageMenuItems = { WritingMenu.pageItems() }
+        page.pageMenuItems = { [weak self, weak page] in
+            let name = page.flatMap { page in self?.inspector.people.reader?.name(at: page.selection) }
+            return WritingMenu.pageItems(canSetLoose: page?.canSetLoose ?? false, name: name)
+        }
         page.pictureMenuItems = { WritingMenu.pictureItems($0) }
         return page
     }
@@ -63,6 +66,7 @@ extension ProjectSplitController {
     /// - Parameter page: the one it was dropped on.
     func openBeside(_ row: ContentsItem.ID, on page: SectionEditor? = nil) {
         guard let pages, let editor, let section = row.section, session.project.sections[section] != nil else { return NSSound.beep() }
+        showPage()
         let target = page ?? pages.other ?? addSecondPage(section)
         if target.section != section || target.view.window == nil {
             target.show(section, at: target.lastPlace(in: section) ?? editor.lastPlace(in: section))
@@ -90,6 +94,7 @@ extension ProjectSplitController {
 
     /// The one that was closed last, or else the same chapter once more, at the same words.
     private func openLastSecondPage() {
+        showPage()
         guard let pages, let editor else { return NSSound.beep() }
         if pages.other == nil { restoreSecondPage(evenIfClosed: true) }
         if pages.other == nil { addSecondPage(editor.section).show(editor.section, at: editor.place) }
@@ -139,11 +144,16 @@ extension ProjectSplitController {
         openBeside(row)
     }
 
-    @objc func toggleSecondPage(_ sender: Any?) { if pages?.isOtherShown == true { closeSecondPage() } else { openLastSecondPage() } }
+    @objc func toggleSecondPage(_ sender: Any?) {
+        // With the pages out of sight, the author wants to see them.
+        if isPageCovered, pages?.isOtherShown == true { return leaveCover() }
+        if pages?.isOtherShown == true { closeSecondPage() } else { openLastSecondPage() }
+    }
 
     /// With room for only one page, the other takes its place.
     @objc func goToOtherPage(_ sender: Any?) {
         guard let pages, let other = pages.other else { return NSSound.beep() }
+        showPage()
         pages.turn(to: other)
         enter(other)
     }
@@ -183,6 +193,12 @@ extension ProjectSplitController {
                 return self != nil
             }
         }
-        return [beside] + spokenMoves(id)
+        let pin = NSAccessibilityCustomAction(name: Pinboard.showTitle) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.pinboard.show(id)
+                return self != nil
+            }
+        }
+        return [beside] + (session.isEditable ? [pin] : []) + spokenMoves(id)
     }
 }

@@ -34,11 +34,21 @@ class LeavableTable: NSTableView {
 /// And one that Return opens.
 final class KeyTable: LeavableTable {
     var onReturn: () -> Void = {}, onEscape: () -> Void = {}
+    /// Whether a digit did something with the chosen row.
+    var onDigit: (Int) -> Bool = { _ in false }
+    /// Y, N, or Space for the other of the two.
+    enum Answer { case yes, no, other }
+    /// Whether the chosen row could be answered.
+    var onAnswer: (Answer) -> Bool = { _ in false }
 
     override func keyDown(with event: NSEvent) {
         switch event.specialKey {
         case .carriageReturn, .enter, .newline: onReturn()
-        default: super.keyDown(with: event)
+        default:
+            let isPlain = event.modifierFlags.isDisjoint(with: [.command, .option, .control])
+            if isPlain, let digit = event.charactersIgnoringModifiers.flatMap({ Int($0) }), onDigit(digit) { return }
+            if isPlain, let answer = ["y": Answer.yes, "n": .no, " ": .other][event.charactersIgnoringModifiers?.lowercased() ?? ""], onAnswer(answer) { return }
+            super.keyDown(with: event)
         }
     }
 

@@ -19,6 +19,10 @@ final class ProjectWindowController: NSWindowController {
     /// What is remembered of that file, if there was one.
     let arrival: Arrival?
     private(set) var writingToolbar: NSToolbar?
+    /// Pages that are being printed or saved.
+    var pageWork: PageWork?
+    /// What there is to say about them.
+    var pageMessage: Message?
     /// Said once, for a moment.
     private var passing: Message?
     /// What the + button opens.
@@ -54,8 +58,13 @@ final class ProjectWindowController: NSWindowController {
             // While looking back the rows are out of sight, so nothing may move them.
             if versions == nil { split.stepRow(step) } else { NSSound.beep() }
         }
-        window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
-        window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
+        window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.placeForKeyboard }
+        window.keyboard?.onMove = { [weak split] in
+            #if DEBUG
+            Rehearsal.note("keyboard in \(type(of: $0)) \($0.accessibilityIdentifier())\($0.isHiddenOrHasHiddenAncestor ? ", out of sight" : "")")
+            #endif
+            split?.keyboardMoved(to: $0, from: $1)
+        }
         alone = PageAlone(window, split) { [weak self] in self?.queue.shown.map { $0.kind != .news } ?? false }
         watch.isUnseen = { [weak alone] in alone?.isUnseen($0) ?? false }
         #if DEBUG
@@ -83,6 +92,10 @@ final class ProjectWindowController: NSWindowController {
         titleRoom = TitleRoom(window, sides: [split.splitViewItems[0], split.splitViewItems[2]], of: split.splitView)
         titleRoom?.update()
         session.observe(self) { [weak self] _ in self?.projectDidChange() }
+        #if DEBUG
+        Rehearsal.tell(session.project, to: window)
+        session.observe(self) { [weak self] _ in if let self { Rehearsal.tell(self.session.project, to: self.window) } }
+        #endif
         split.start()
         refreshMessages()
     }
@@ -144,6 +157,12 @@ final class ProjectWindowController: NSWindowController {
         refreshMessages()
     }
 
+    /// Something that stays until it is over or put away, and is news again each time.
+    func renew(_ message: Message?) {
+        if let message { queue.renew(message) }
+        refreshMessages()
+    }
+
     private func show(_ message: Message?) {
         // Words at risk are never faded, and bring everything back at once.
         if let message, message.kind != .news { alone?.comeBack() }
@@ -169,6 +188,7 @@ final class ProjectWindowController: NSWindowController {
         if isStopped { messages.append(.journalStopped) }
         if session.isInTrash { messages.append(.inTrash(session.package.location?.deletingPathExtension().lastPathComponent ?? "")) }
         if case .readOnly(let reason) = session.package.access { messages.append(.readOnly(reason)) }
+        if let pageMessage { messages.append(pageMessage) }
         if let passing { messages.append(passing) }
         if let note { messages.append(.note(note)) }
         for waiting in session.waiting { messages.append(.waiting(waiting)) }
@@ -225,6 +245,7 @@ final class ProjectWindowController: NSWindowController {
                     failure.words(about: writing.name, app: Product.name).show(on: window)
                 }
             }
+        case .stopPages: stopPages(nil)
         case .showInFinder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case nil: break
         }
@@ -312,7 +333,7 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
 
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
-        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): isWriting && split.editor != nil && session.isEditable
+        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): isWriting && split.editor != nil && !split.isPageCovered && session.isEditable
         default: true
         }
     }

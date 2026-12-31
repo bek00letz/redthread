@@ -18,12 +18,14 @@ extension ProjectSplitController {
             self?.followInInspector()
             self?.keyboard?.neverNobodys()
         }
+        prepareHoles()
         let people = inspector.people
         people.chapter = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
         people.beforeKeeping = { [weak self] in self?.editor?.finishTyping() }
         people.place = { [weak self] in self?.editor?.section }
         people.onLeave = { [weak self] in self?.focusText() }
         people.onLook = { [weak self] in self?.look(at: $0) }
+        people.onRename = { [weak self] in self?.renaming.open($0) }
         people.onWrite = { [weak self] in self?.write(after: $0) }
         people.cardPage.selectedWords = { [weak self] in self?.selectedWords }
     }
@@ -34,7 +36,8 @@ extension ProjectSplitController {
         inspector.people.authorMoved()
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
-        inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) })
+        let chapter = editor.map { Subject.section($0.section) }
+        inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) }, [owner.map { pinboard.subject(of: $0) }, chapter].compactMap(\.self))
         if inspector.isShowingLastPlaces { inspector.lastPlaces.keep { session.project.section(of: $0.id) != nil } }
     }
 
@@ -92,15 +95,18 @@ extension ProjectSplitController {
 
     /// Shows the words something on a card comes from. The keyboard stays in the card, because the author often looks at
     /// one after the other. After a click on a button it can still be on the page, whose caret is somewhere else.
-    private func look(at place: ProjectSession.Place) {
+    /// - Parameter list: the list that led there, if it isn't the card.
+    func look(at place: ProjectSession.Place, from list: NSView? = nil) {
         rememberPlace()
-        if isOnPage(view.window?.firstResponder as? NSView) { inspector.people.focus() }
+        showPage()
+        if isOnPage(view.window?.firstResponder as? NSView) { if let list { view.window?.makeFirstResponder(list) } else { inspector.people.focus() } }
         editor?.look(at: place)
     }
 
     /// The author wants to change these words.
-    private func write(after place: ProjectSession.Place) {
+    func write(after place: ProjectSession.Place) {
         rememberPlace()
+        showPage()
         editor?.write(after: place)
         focusTextFromList()
     }

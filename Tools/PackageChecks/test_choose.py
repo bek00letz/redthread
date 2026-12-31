@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run with: python3 Tools/PackageChecks/test_choose.py"""
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +54,10 @@ class Choosing(unittest.TestCase):
         self.check(["App/Sources/A.swift", "docs/APP.md", "README.md", "Config/Other.xcconfig", ".github/workflows/app.yml", "Tools/Other/main.swift"], [])
         self.check([], [])
 
+    def test_older_builds_take_turns_with_one_package(self):
+        uses = {"Packages/ProjectCore": set(), "Packages/Other": {"Packages/ProjectCore"}}
+        self.assertEqual(choose.affected(uses, ["Tools/OlderBuild/builds.txt"]), (["Packages/ProjectCore"], False))
+
     def test_used_ones_come_first(self):
         order = choose.in_order(USES)
         for folder, uses in USES.items():
@@ -91,7 +96,9 @@ class Reading(unittest.TestCase):
         self.assertIn("Packages/WordFiles", uses["Packages/ProjectEditor"])
         for package in choose.WITH_THE_APP:
             for used in [package, *uses[package]]:
-                self.assertRegex(self.app_paths(), rf'"{used}/(\*\*|Sources/\*\*)"', f"app.yml has to run for {used}")
+                # A star stands for any one folder, as GitHub reads it.
+                named = rf'"(?:{re.escape(used)}|Packages/\*)/(\*\*|Sources/\*\*)"'
+                self.assertRegex(self.app_paths(), named, f"app.yml has to run for {used}")
         # What run.py knows about single packages is about packages that are here.
         self.assertLessEqual(run.SPECIAL.keys() | run.SCORES.keys(), uses.keys())
 

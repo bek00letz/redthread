@@ -30,7 +30,9 @@ struct AskedQuestion {
             // Asked about the one, whoever the others are.
             case .which(let one, _): (kind, who) = (.sameThing, [one])
             case .kind(let one): (kind, who) = (.isA, [one])
-            case .shared(let one): (kind, who) = (.onlyOne, [one])
+            case .shared(let one, _): (kind, who) = (.onlyOne, [one])
+            // About this one place, like "her father".
+            case .meant(let one, _): (kind, who, passages) = (.mention, [one], asked.evidence)
             case .inside(let inner, let outer): (kind, who) = (.inside, [inner, outer])
             }
             names = who.map { record.entity($0)?.label ?? "" }

@@ -8,6 +8,8 @@
 	<true/>
 	<key>com.apple.security.files.bookmarks.app-scope</key>
 	<true/>
+	<key>com.apple.security.print</key>
+	<true/>
 	<!-- Pages, before and since 2026, and nothing else. It makes a Word copy of a document the author opens. -->
 	<key>com.apple.security.automation.apple-events</key>
 	<true/>

@@ -47,6 +47,7 @@ import Testing
         ("One two three.", "One three."), ("Wait", "Wait, please."), ("", "Something."), ("Something.", ""),
         ("Он ушёл домой.", "Он пришёл домой."), ("潮が引いた。舟は赤い。", "潮が引いた。舟は青い。"), ("👩‍👩‍👧 went out", "👩‍👩‍👦 went out"),
         ("Nothing alike at all here", "Quite another sentence instead"),
+        ("She met [her aunt's name] there.", "She met Ilse there."), ("She met Ilse there.", "She met [her aunt's name] there."),
     ]) func bothTextsAreInIt(old: String, new: String) {
         let page = marked([old, "The end."], [new, "The end."])
         func plain(_ text: String) -> String { text.split(separator: "\n").joined(separator: "\n") }
@@ -58,6 +59,17 @@ import Testing
         let page = marked(["The tide went out before anyone woke.", "Nobody said a word."], ["It rained.", "The market opened late that day, as always."])
         #expect(page.isMostlyRewritten)
         #expect(!marked(["The same words."], ["The same words."]).hasMarks)
+    }
+
+    @Test func bracketsSaidToBeNoHoleAreNoChange() throws {
+        var project = Project(id: ProjectID(UUID())), ids = IdentityMaker()
+        let chapter = try project.addSection(role: .chapter, ids: &ids)
+        try project.type("He wrote [sic] on it.", replacing: 0..<0, in: chapter, ids: &ids)
+        let before = project.sections[chapter]
+        try project.setHole(false, at: 9, in: chapter)
+        #expect(project.sections[chapter] != before)
+        let page = try #require(MarkedSection(from: before, to: project.sections[chapter]))
+        #expect(!page.hasMarks && page.section.plainText == "He wrote [sic] on it.\n" && page.section.holes.isEmpty)
     }
 
     @Test func aMovedParagraphNeverSharesAnIdentityWithItself() {

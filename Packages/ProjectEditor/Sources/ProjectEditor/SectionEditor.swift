@@ -233,7 +233,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         // With a title of its own, the chapter's number moves to the small line above. Its place is always there, so
         // nothing moves when the title says the number itself and the line stays empty.
         let beside = SectionNames.beside(name, section, in: session.project)
-        nameLabel.stringValue = beside ?? ""
+        // The line is what the printed book says there. VoiceOver goes on saying what the sidebar calls the chapter.
+        let role = session.project.sections[section]?.header.role
+        nameLabel.stringValue = title.isEmpty ? "" : role?.lineAboveTitle(
+            title, number: session.project.sectionNumbers[section], language: session.project.language(of: section)
+        ) ?? ""
         func spoken(_ words: String) -> String { side.isEmpty ? words : "\(words), \(side)" }
         titleField.setAccessibilityLabel(spoken(SectionNames.titleField(name, isSaid: !title.isEmpty && beside == nil)))
         let fullName = title.isEmpty ? name : [beside, title].compactMap(\.self).joined(separator: ", ")
@@ -643,6 +647,33 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
     }
 
+    /// Whether something is selected that can wait as a scene of its own.
+    public var canSetLoose: Bool { session.isEditable && session.project.canSetLoose(selection.range, in: section) }
+
+    /// Takes the selected words out of the page. They wait as a scene under Not placed, and the caret stands where they were.
+    /// - Returns: the sections that hold the new scenes, one for each scene the words came from.
+    @discardableResult
+    public func setLoose() -> [SectionID] {
+        var holders: [SectionID] = []
+        perform("Set as loose scene") { project, ids, id, range in
+            let result = try project.setLoose(range, in: id, ids: &ids)
+            holders = result.holders
+            return result.caret
+        }
+        return holders
+    }
+
+    /// Whether these are the words that are selected here, on their way somewhere.
+    public func isSource(of drag: any NSDraggingInfo) -> Bool { drag.draggingSource as? NSView === page }
+
+    /// The same for words that are let go of outside the page.
+    public func setDraggedLoose() -> [SectionID] {
+        let holders = setLoose()
+        // AppKit would delete what is selected once more, as for words that were moved to another app.
+        page.isDragDone = true
+        return holders
+    }
+
     // MARK: The project changed
 
     private func projectDidChange(_ change: ProjectSession.Change) {
@@ -767,6 +798,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         isShowing = false
         showMarks()
         if shown.drawn != marks, !isWaiting { page.needsDisplay = true }
+        if shown.drawn.holes.count > marks.holes.count { page.forgetMarks(in: shown.drawn.holes.map { NSRange($0) }) }
         let oldTitle = titleField.stringValue, oldName = nameLabel.stringValue
         updateTitle()
         if titleField.stringValue != oldTitle || nameLabel.stringValue != oldName {
@@ -1083,7 +1115,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let isAtStart = position == 0 || text.character(at: position - 1) == 0x0A
         let index = isAtStart ? position : position - 1
         guard index < storage.length else { return .none }
-        return (storage.attribute(.textMarks, at: index, effectiveRange: nil) as? AttributeBox<Marks>)?.value ?? .none
+        var marks = (storage.attribute(.textMarks, at: index, effectiveRange: nil) as? AttributeBox<Marks>)?.value ?? .none
+        // That says something about one bracket, and nothing about what is typed beside it.
+        marks.styles = marks.styles.filter(\.isLook)
+        return marks
     }
 
     /// The language marked for what is typed next, or nil for that of the paragraph.
@@ -1268,6 +1303,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var takesElements: Bool { true }
     var sceneStarts: [Int] { shown.drawn.sceneStarts }
     var letters: [Range<Int>] { shown.drawn.letters }
+    var holes: [Range<Int>] { shown.drawn.holes }
+    var ordinaryBrackets: [Range<Int>] { session.project.sections[section]?.blocks.onPage(\.ordinaryBrackets) ?? [] }
+    func setHole(_ isHole: Bool, at position: Int) {
+        changeLooks(isHole ? "This is a hole" : "Not a hole") { project, id, _ in try project.setHole(isHole, at: position, in: id) }
+    }
     /// The marks, while the section they belong to is on the page.
     var shownMarks: MarkedSection? { marks?.section.id == section ? marks : nil }
     /// The language of the text around everything that names none of its own.

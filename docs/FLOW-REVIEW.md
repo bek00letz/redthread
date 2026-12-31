@@ -98,10 +98,10 @@ Both can be left and resumed. An unfinished one waits in Loose ends.
 ### 4. Renaming a character
 Example: Ilse becomes Edda.
 1. Choose "Rename everywhere" from the name in the text or on the card.
-2. Type the new name. The app lists each *form* once: Ilse, Ilse's, Ilsie, Ильза. One answer covers every use of that form.
-3. "Sure" is folded up but can be opened. "To check" shows each sentence with Change, Keep, or a box for the author's own wording.
-4. Press "Change 149". One undo reverses it all.
-5. Anything unanswered stays unchanged and waits in Loose ends.
+2. Type the new name. The app lists each *form* once. One question, "Is “Ilse” always Ilse Brandt?", covers every plain use of it.
+3. "Sure" is folded up but can be opened. "To check" shows each sentence with Change and Keep.
+4. Press "Change everywhere". One undo reverses it all.
+5. Anything unanswered stays as it is, and the line above the button says how many.
 
 - **If Edda already exists:** ask whether they are the same person before going on.
 - **Puns:** the app can flag likely ones but can't promise to catch them all. Say so, and keep the full list readable.

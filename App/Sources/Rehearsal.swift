@@ -20,11 +20,24 @@ enum Rehearsal {
     /// Something a check can read when it fails. It never holds any of the text.
     static func note(_ line: String) { Logger(subsystem: "Rehearsal", category: "window").notice("\(line, privacy: .public)") }
 
+    /// All the words of the book as the name of its window, for a test that wants to know that no letter went astray. A page
+    /// shows only one chapter. The text is invented, and nobody else asks for this.
+    static func tell(_ project: Project, to window: NSWindow?) {
+        guard value("RehearsalBook") != nil else { return }
+        window?.setAccessibilityIdentifier(project.outline.all.compactMap { project.sections[$0] }.map { "\($0.title)\n\($0.plainText)" }.joined(separator: "\n\n"))
+    }
+
     /// How many seconds a side of the window takes to come, so that it can be looked at on its way.
     static var slowness: Double? { value("RehearsalSlowly").flatMap(Double.init) }
 
     /// What helps with reading. Nobody, so that every Mac finds the same.
     static var model: ReadingModel?
+
+    /// Where printed pages go instead of a printer.
+    static var printedPages: URL? { folderName == nil ? nil : Product.folders.root.appending(path: "Printed.pdf") }
+    static func printed(_ file: URL) -> Message {
+        Message(kind: .news, symbol: "printer", text: "Printed \(CGPDFDocument(file as CFURL)?.numberOfPages ?? 0) pages")
+    }
 
     /// "1080x760"
     static var windowSize: NSSize? {

@@ -1,0 +1,54 @@
+{
+ "pins": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "at": {
+    "x": 10,
+    "y": 20
+   },
+   "shows": {
+    "type": "note",
+    "text": "first"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "at": {
+    "x": 10,
+    "y": 20
+   },
+   "shows": {
+    "type": "note",
+    "text": "second"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "at": {
+    "x": 20,
+    "y": 20
+   },
+   "shows": {
+    "type": "note",
+    "text": "third"
+   }
+  }
+ ],
+ "threads": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02"
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a14",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02"
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a14",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01"
+  }
+ ]
+}

@@ -96,6 +96,8 @@ public struct ProjectPackage: Sendable {
     /// The pictures that were taken out for good, as the manifest has them.
     private(set) var removedPictures: Set<AssetName> = []
     private var newVersionFiles: [String: Data] = [:]
+    /// What the versions kept here need of the format, even if the book itself needs less.
+    private var least = FormatVersion.withoutNews
     /// Files that were read into the project. Once read, the project decides whether they stay.
     private var owned: Set<String> = []
     private(set) var damaged: Set<String> = []
@@ -112,7 +114,9 @@ public struct ProjectPackage: Sendable {
     private(set) var standIns: [String: StandIn] = [:]
     /// Parts of which the author said that what is here counts, with the fingerprint of the one that was announced then.
     public private(set) var passedOver: [String: String] = [:]
-    /// Those of them that came after all, and are in the project now.
+    /// What landed on one of them since. The very same file can land once more, on whatever was written after it.
+    public private(set) var landed: [String: String] = [:]
+    /// The parts of which something landed in place of what the author had, and is in the project now.
     public private(set) var cameAfterAll: [String: String] = [:]
     /// The fingerprint of what was here last in place of each of those, as far as this Mac knows.
     private var keptMarks: [String: String] = [:]
@@ -129,7 +133,7 @@ public struct ProjectPackage: Sendable {
         self.project = project
         access = .editable
         notices = []
-        format = .current
+        format = .withoutNews
     }
 
     /// Everything saving and the journal write for the author, as files.
@@ -167,6 +171,7 @@ public struct ProjectPackage: Sendable {
         return switch path {
         case PartPath.story: ProjectParts.storyPart(project) != ProjectParts.storyPart(empty)
         case PartPath.decisions: ProjectParts.decisionsPart(project) != ProjectParts.decisionsPart(empty)
+        case PartPath.board: project.board?.isEmpty == false
         default: true
         }
     }
@@ -287,7 +292,7 @@ extension ProjectPackage {
         package.writing = history.writing
         package.access = access
         package.notices = notices
-        package.format = manifest?.format ?? .current
+        package.format = manifest?.format ?? .withoutNews
         package.location = url
         package.owned = Set(parts.keys).subtracting(damaged)
         package.damaged = damaged.union(damagedPictures)
@@ -317,6 +322,7 @@ extension ProjectPackage {
         damaged = []
         standIns = [:]
         passedOver = [:]
+        landed = [:]
         keptMarks = [:]
         hasReadAll = false
     }
@@ -341,6 +347,7 @@ extension ProjectPackage {
         // What the author decided here is still to be saved.
         passedOver = saved.passedOver.merging(passedOver) { _, mine in mine }
             .filter { listed[$0.key]?.fingerprint != $0.value || entries[$0.key] != listed[$0.key] }
+        landed.merge(saved.landed) { _, new in new }
         cameAfterAll.merge(saved.cameAfterAll) { _, new in new }
         noteKept(saved.keptMarks)
         manifestExtras = saved.manifestExtras
@@ -389,7 +396,8 @@ extension Project {
     /// words for it, and one made without the story says nothing of it. Such a part stays as it is now. What the
     /// version doesn't mention at all wasn't in the project then, and goes.
     public mutating func goBack(to old: Project, asIn version: ProjectVersion) {
-        let mine = ProjectParts.encode(self), id = self.id
+        let mine = ProjectParts.encode(self), id = self.id, board = old.board ?? self.board
+        // The board is the same, and `goBack(to:)` has the rule for it.
         let gaps = old.outline.all.filter { old.sections[$0] == nil }.map(PartPath.section)
             + [PartPath.story, PartPath.decisions].filter { version.parts[$0] == nil }
         let kept = mine.filter { gaps.contains($0.key) }
@@ -398,6 +406,7 @@ extension Project {
             ProjectParts.encode(old).merging(kept) { _, now in now }.mapValues { .success($0) }, fallbackID: id
         ).project
         self.id = id
+        self.board = board
     }
 }
 
@@ -450,9 +459,14 @@ extension ProjectPackage {
         guard open.project.id == project.id else { return }
         fillGaps { Self.part($0, of: open.project, open.writing) }
         cameAfterAll = open.cameAfterAll
-        noteKept(open.keptMarks)
-        noteKept(open.marksOfKept)
+        keptMarks = open.keptMarks
+        landed = open.landed
         passOver(open.passedOver)
+        let mine = Dictionary(open.keptParts.map { ($0.path, $0.mark) }) { _, new in new }
+        for path in open.watched {
+            guard case .part(let mark) = standing(path), mark != open.entries[path]?.fingerprint, mark != mine[path] else { continue }
+            noteLanding(of: mark, on: path, wasDecided: open.passedOver[path] != nil, insteadOf: mine[path])
+        }
         settle(knowing: open.readState)
         if let state = open.wholeState { settle(knowingWhole: state) }
         takeRemovals(open.removedPictures.union(open.removedElsewhere))
@@ -530,6 +544,7 @@ extension ProjectPackage {
         for (path, expected) in parts {
             if entries[path]?.fingerprint == expected {
                 cameAfterAll[path] = expected
+                landed[path] = expected
                 if listed[path]?.fingerprint == expected { passedOver[path] = nil } else { makeOrdinary(path) }
             } else if announced(path) == expected, isAnythingHere(path) {
                 makeOrdinary(path)
@@ -540,24 +555,75 @@ extension ProjectPackage {
         }
     }
 
-    /// Whether a later state of this file has a part that was passed over here, and what is here instead is nowhere in it.
+    /// Whether a later state of this file has something else in place of a part the author decided about, and what this Mac
+    /// wrote there is nowhere in it. What it is doesn't matter: the one that was announced, a still newer one, or nothing.
     public func wouldBeLost(in fresh: ProjectPackage) -> Bool {
-        passedOver.contains { path, expected in
-            guard fresh.entries[path]?.fingerprint == expected, let mine = entries[path], mine.fingerprint != expected else { return false }
-            return fresh.entries[ProjectVersion.storedCopy(mine.fingerprint)] == nil
+        guard fresh.access == .editable else { return false }
+        return watched.contains { path in
+            guard let mine = ownMark(path), !fresh.holds(mine) else { return false }
+            return switch fresh.standing(path) {
+            case .part(let mark): mark != mine
+            case .deleted: true
+            case .onItsWay: false
+            }
         }
+    }
+
+    // MARK: What lands on a part the author decided about
+
+    /// The parts on which something this Mac hasn't seen can land without asking.
+    var watched: Set<String> {
+        Set(passedOver.keys).union(landed.keys).filter { PartPath.historyYear(from: $0) == nil }
+    }
+
+    /// What the file has of a part.
+    enum Standing: Equatable {
+        case part(String)
+        /// Missing or damaged. The rest of it can still arrive.
+        case onItsWay
+        /// Nothing in the file mentions it.
+        case deleted
+    }
+
+    func standing(_ path: String) -> Standing {
+        if owned.contains(path), let entry = entries[path] { return .part(entry.fingerprint) }
+        return gaps.contains(path) ? .onItsWay : .deleted
+    }
+
+    /// The fingerprint of a part in the file, if it is this Mac's and not what landed there.
+    public func ownMark(_ path: String) -> String? {
+        entries[path].flatMap { $0.fingerprint == landed[path] ? nil : $0.fingerprint }
+    }
+
+    /// Something landed. As long as the author's decision stands, more can. After it, only the same file again: anything else
+    /// is an ordinary change from another Mac.
+    /// - Parameter mine: the fingerprint of what this Mac had there. Nil if it was nothing of its own.
+    mutating func noteLanding(of mark: String, on path: String, wasDecided: Bool, insteadOf mine: String?) {
+        landed[path] = wasDecided || landed[path] == mark ? mark : nil
+        guard let mine else { return }
+        cameAfterAll[path] = mark
+        keptMarks[path] = mine
+    }
+
+    /// Goes by what this Mac remembers of the file: the author's decisions, and what landed since.
+    public mutating func passOver(_ parts: [String: String], landed: [String: String]) {
+        self.landed = landed
+        passOver(parts)
+    }
+
+    /// Takes over what is known of landings from the same file, opened a moment before.
+    public mutating func takeLandings(from other: ProjectPackage) {
+        (landed, cameAfterAll, keptMarks) = (other.landed, other.cameAfterAll, other.keptMarks)
     }
 
     /// Whether what the author kept, with everything they wrote in it since, can be found among the versions, for each part
     /// that came after all. If this Mac doesn't know what it was last, that can't be said.
     public var hasKeptVersions: Bool {
-        let kept = versions().versions.filter { $0.reason == .replaced }
+        let kept = versions().versions
         return cameAfterAll.keys.allSatisfy { path in keptMarks[path].map { mark in kept.contains { $0.parts[path] == mark } } ?? false }
     }
 
-    mutating func noteKept(_ marks: [String: String]) { keptMarks.merge(marks) { _, new in new } }
-
-    private var marksOfKept: [String: String] { Dictionary(keptParts.map { ($0.path, $0.mark) }) { _, new in new } }
+    private mutating func noteKept(_ marks: [String: String]) { keptMarks.merge(marks) { _, new in new } }
 
     func fingerprint(of path: String) -> String? { entries[path]?.fingerprint }
 
@@ -618,8 +684,13 @@ extension ProjectPackage {
         if let id = PartPath.section(from: path) { return project.sections[id]?.json }
         if let year = PartPath.historyYear(from: path) { return writing.years[year]?.json }
         if path == PartPath.project { return ProjectParts.projectPart(project) }
-        guard path == PartPath.story || path == PartPath.decisions, holdsAnything(in: path, of: project) else { return nil }
-        return path == PartPath.story ? ProjectParts.storyPart(project) : ProjectParts.decisionsPart(project)
+        guard holdsAnything(in: path, of: project) else { return nil }
+        return switch path {
+        case PartPath.story: ProjectParts.storyPart(project)
+        case PartPath.decisions: ProjectParts.decisionsPart(project)
+        case PartPath.board: project.board?.json
+        default: nil
+        }
     }
 
     /// One part as it would be written down now, also if there is nothing in it. A deleted section is nothing at all.
@@ -628,6 +699,7 @@ extension ProjectPackage {
         case PartPath.project: ProjectParts.projectPart(project)
         case PartPath.story: ProjectParts.storyPart(project)
         case PartPath.decisions: ProjectParts.decisionsPart(project)
+        case PartPath.board: project.board?.json ?? .null
         default: Self.part(path, of: project, writing) ?? .null
         }
     }
@@ -824,7 +896,8 @@ extension ProjectPackage {
             if !new.leaving.isDisjoint(with: new.project.pictures) { throw PictureDoubt.isShown }
         }
         if isInPlace {
-            if !passedOver.isEmpty { new.noteKept(marksOfKept) }
+            // Of one that came already, what it took the place of is known.
+            if !passedOver.isEmpty { for kept in keptParts where cameAfterAll[kept.path] == nil { new.keptMarks[kept.path] = kept.mark } }
             new.passOver(new.passedOver)
         }
         let left = try isInPlace ? new.partsToLeave() : []
@@ -941,7 +1014,7 @@ extension ProjectPackage {
             written[path] = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
             try step(.wrote(path))
         }
-        let newFormat = max(format, .current)
+        let newFormat = max(format, new.least, .needed(for: new.project, in: contents.keys))
         // What was announced and not read stays announced, or nobody could tell any more that it is still to come.
         // The same goes for a version, which may show a picture that nothing else does.
         let announced = new.listed.filter { path, _ in
@@ -1121,7 +1194,7 @@ extension ProjectPackage {
             project.takeIn(section, insteadOf: here)
             return .taken
         }
-        guard [PartPath.project, PartPath.story, PartPath.decisions].contains(path) else { return .unreadable }
+        guard [PartPath.project, PartPath.story, PartPath.decisions, PartPath.board].contains(path) else { return .unreadable }
         var parts = ProjectParts.encode(project)
         let isHeld = holdsAnything(in: path, of: project) && parts[path] != part && parts[path] != standIn
         parts[path] = part
@@ -1133,6 +1206,8 @@ extension ProjectPackage {
             project = read
         } else if path == PartPath.story {
             (project.items, project.storyExtras) = (read.items, read.storyExtras)
+        } else if path == PartPath.board {
+            project.board = read.board
         } else {
             project.kindAssignments = read.kindAssignments
             (project.decisions, project.decisionsExtras) = (read.decisions, read.decisionsExtras)
@@ -1394,10 +1469,10 @@ extension ProjectPackage {
 }
 
 extension Project {
-    /// Every picture the text shows.
+    /// The file of every picture the book shows, in the text and on the pinboard, where a PDF counts as one.
     public var pictures: Set<AssetName> {
         WholeBook.onRead?()
-        return sections.values.reduce(into: []) { $0.formUnion($1.assets) }
+        return sections.values.reduce(into: board?.assets ?? []) { $0.formUnion($1.assets) }
     }
 }
 
@@ -1503,7 +1578,9 @@ extension ProjectPackage {
         of project: Project, with replaced: [String: Data] = [:], named name: ExactString, reason: ProjectVersion.Reason, at date: Date, ids: inout IdentityMaker
     ) -> ProjectVersion {
         var parts: [String: String] = [:]
-        for (path, data) in ProjectParts.encode(project).mapValues(\.data).merging(replaced, uniquingKeysWith: { $1 }) {
+        let parted = ProjectParts.encode(project).mapValues(\.data).merging(replaced, uniquingKeysWith: { $1 })
+        least = max(least, .needed(for: project, in: parted.keys))
+        for (path, data) in parted {
             let mark = sha256(data)
             parts[path] = mark
             let copy = ProjectVersion.storedCopy(mark)

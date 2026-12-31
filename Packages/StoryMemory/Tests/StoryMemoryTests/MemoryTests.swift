@@ -91,7 +91,7 @@ import Testing
         let record = await read(project, FakeModel(people: ["Ann Lee"]))
         let ann = try #require(record.one("Ann Lee"))
         #expect(record.certainty(of: "Ann", in: ann) == .likely)
-        #expect(record.questions.contains { $0.subject == .shared(ann.id) })
+        #expect(record.questions.contains { $0.subject == .shared(ann.id, 2) })
     }
 
     @Test func titlesDoNotDecideWhoSomeoneIs() async throws {

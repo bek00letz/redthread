@@ -5,8 +5,9 @@ Status: agreed in outline. The name is Redthread. It lives in `Config/Product.xc
 ## Architecture
 
 - **The Mac app owns the book:** editing, saving, versions, rename, dates, models and keys.
-- **Draftline's engine is an assistant.** It gets text and returns findings, spelling issues and exports. It gets no file paths, keys or network, and runs in its own process so a crash there cannot take the editor down.
+- **Draftline's engine is an assistant.** It gets text and returns findings and spelling issues. It gets no file paths, keys or network, and runs in its own process so a crash there cannot take the editor down.
 - **The book is our own document format**, with permanent identities for scenes, people and places. `.draftline` is import and export only.
+- **Everything that leaves the app is made in the app:** Word files, printing, PDF and EPUB. The engine's own exports have no footnotes, no pictures inside chapters and no languages. Paper, PDF and the Pages view share one layout, in `Packages/PrintedPages`.
 - **Models sit behind one protocol**, with fakes in tests, because Apple's model is not expected to run on GitHub's machines.
 
 ## Stages

@@ -197,9 +197,9 @@ struct RenameTests {
         #expect(plan.sure.compactMap(\.passage) == [Passage(block: one, range: 0..<5, quote: "Marta")])
     }
 
-    @Test("Without the author's answers nothing in the text is sure")
+    @Test("Without the author's answers only the whole name is sure")
     func onlyTheAuthor() async throws {
-        #expect(try await sure("Marta Vance sat. Marta slept.", only: "").isEmpty)
+        #expect(try await sure("Marta Vance sat. Marta slept.", people: "Marta Vance; Marta = Marta Vance", only: "") == ["Edda Holm"])
     }
 
     @Test("Where names take endings nothing is sure, and changed forms have no new words", arguments: ["ro", "de", "ru", "xx"] as [LanguageTag])
@@ -227,6 +227,25 @@ struct RenameTests {
         let returning = Renamer.withKnownWords.plan(back, in: project, record: await story.record(of: project, adding: [.init("Edda Holm", .person), .init("Edda", .person)]))
         try returning.apply(returning.sure + returning.look, to: &project)
         #expect(project == before)
+    }
+
+    @Test("The author's own notes are a group of their own, also on the pinboard. What others wrote there never changes")
+    func ownNotes() async throws {
+        var story = try Story("# One\n## The quay\n~ Marta was here.\nMarta slept.", rename: names, only: settled)
+        let at = PinPlace(x: 0, y: 0), link = Pin.Content.link(address: "https://marta.example", title: "Marta"), clipping = Pin.Content.clipping("Marta Vance was seen.", source: "Marta")
+        let note = story.project.addPin(.note("Marta Vance has the key. Who is with Marta?"), at: at, ids: &story.ids)
+        for other in [link, clipping] { _ = story.project.addPin(other, at: at, ids: &story.ids) }
+        let plan = await story.plan()
+        #expect(plan.ownNotes.map(\.old) == ["Marta", "Marta Vance", "Marta"])
+        #expect(plan.ownNotes.allSatisfy { $0.new != nil && $0.place.isNote }, "\(plan.ownNotes)")
+        #expect((plan.sure + plan.look + plan.leftAlone).allSatisfy { !$0.place.isNote })
+        var project = story.project
+        try plan.apply(plan.sure + plan.ownNotes, to: &project)
+        #expect(project.board?.pin(note)?.shows == .note("Edda Holm has the key. Who is with Edda?"))
+        #expect(project.board?.pins.dropFirst().map(\.shows) == [link, clipping])
+        var untouched = story.project
+        try plan.apply(plan.sure, to: &untouched)
+        #expect(untouched.board == story.project.board)
     }
 
     @Test("A plan for a text that has changed changes nothing")

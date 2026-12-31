@@ -36,7 +36,10 @@ final class Desk {
     }
 
     /// Acts as if the app was gone: nothing is saved or tidied, and a new launch may use every journal.
-    @MainActor func crash(_ session: ProjectSession) async { letGo() }
+    @MainActor func crash(_ session: ProjectSession) async {
+        session.vanish()
+        letGo()
+    }
 
     /// Ends every claim on a journal, as the end of the app does.
     func letGo() {
@@ -95,6 +98,11 @@ extension ProjectSession {
     var firstChapter: SectionID { project.outline[.body][0].section }
 
     var wholeText: String { project.outline.all.map(text).joined() }
+
+    /// The text, and what is written on the pinboard.
+    var everyWord: String {
+        wholeText + (project.board?.pins ?? []).map { if case .note(let words) = $0.shows { " \(words)" } else { "" } }.joined()
+    }
 
     /// The sections with something in them, in order.
     var chapters: [SectionID] { project.outline.all.filter { (project.sections[$0]?.length ?? 0) > 20 } }

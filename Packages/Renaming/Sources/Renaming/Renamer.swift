@@ -18,20 +18,25 @@ public struct Renamer: Sendable {
         self.languages = Dictionary(languages.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
     }
 
-    /// - Parameter record: the memory's latest reading. Without one nobody is known, and little is sure.
-    public func plan(_ name: NewName, in project: Project, record: StoryRecord) -> RenamePlan {
-        var search = Search(name, project, record, languages, tagger())
+    /// - Parameters:
+    ///   - record: the memory's latest reading. Without one nobody is known, and little is sure.
+    ///   - settled: forms of which everyone written this way is this one, as the author just said, or as they are asked. What is
+    ///     sure for nothing but this has the reason `.everyone`, so it can be held back until they answered.
+    public func plan(_ name: NewName, in project: Project, record: StoryRecord, settled: Set<String> = []) -> RenamePlan {
+        var search = Search(name, project, record, languages, tagger(), settled: settled)
+        search.lookAround()
         var plan = RenamePlan(name: name, project: project)
         for text in project.texts {
             for (group, entry) in search.entries(in: text) {
                 switch group {
+                case .sure where entry.place.isNote: plan.ownNotes.append(entry)
                 case .sure: plan.sure.append(entry)
                 case .look: plan.look.append(entry)
                 case .leftAlone: plan.leftAlone.append(entry)
                 }
             }
         }
-        plan.nearby = search.nearby(plan.sure + plan.look)
+        plan.nearby = search.nearby(plan.sure + plan.ownNotes + plan.look)
         return plan
     }
 }
@@ -84,16 +89,21 @@ struct Search {
     private let kind: FoundKind
     /// Forms of which the author said that everyone written this way is one person or place.
     private let onlyOne: Set<String>
+    /// Those of them the memory hasn't heard of yet.
+    private let settled: Set<String>
     private let notNames: Set<String>
     private let blocks: [BlockID: TextBlock]
     private let ownCards: Set<ItemID>
-    let verses: Set<BlockID>
+    let verses: Set<BlockID>, quotes: Set<BlockID>
     private let tagger: any WordTagger
     private var wordData: [String: Bool] = [:]
     private var dates: [LanguageTag: Set<String>] = [:]
     private var wellKnownPlaces: [String: Bool] = [:]
+    /// What the whole book shows of each form.
+    private var shown: [String: Shown] = [:]
 
-    init(_ name: NewName, _ project: Project, _ record: StoryRecord, _ languages: [String: RenameLanguage], _ tagger: any WordTagger) {
+    init(_ name: NewName, _ project: Project, _ record: StoryRecord, _ languages: [String: RenameLanguage], _ tagger: any WordTagger, settled: Set<String>) {
+        self.settled = settled
         self.tagger = tagger
         self.name = name
         self.project = project
@@ -159,6 +169,7 @@ struct Search {
         project.sections.values.flatMap(\.blocks).forEach(add)
         self.blocks = blocks
         verses = Set(blocks.values.filter { $0.kind == .verse }.map(\.id))
+        quotes = Set(blocks.values.filter { [.quote, .epigraph].contains($0.kind) }.map(\.id))
     }
 
     // MARK: Finding
@@ -299,12 +310,17 @@ struct Search {
 
         // What is surely not it, or not to be touched.
         if let other = text.world, other != world { return result(.leftAlone, [.anotherWorld]) }
-        if let section = text.section.flatMap({ project.sections[$0] }), Pieces.outsideTheStory.contains(section.header.role) {
-            return result(.leftAlone, [.outsideTheStory])
+        let role = text.section.flatMap { project.sections[$0]?.header.role }, isOnTitlePage = role == .titlePage || [.projectTitle, .projectAuthor].contains(text.place)
+        if let role, !isOnTitlePage, Pieces.outsideTheStory.contains(role) { return result(.leftAlone, [.outsideTheStory]) }
+        if isOnTitlePage, let author = authorsName(named, plain) {
+            // Whoever wrote the book is no "Marta" of the story because they are called Marta too.
+            guard author == named || hit.pattern.form.role == .full && hit.pattern.words.count > 1 else { return result(.leftAlone, [.partOfAnotherName(nil)]) }
+            doubts.append(.authorsName)
         }
         let isUnasked = unasked.contains(hit.pattern.form.old)
         if new == nil { return isUnasked ? result(.look, [.notAsked]) : result(.leftAlone, [.kept]) }
         if isUnasked { doubts.append(.afterTitle) }
+        if quotes.contains(where: { text.place == .block($0) }) { doubts.append(.quoted) }
         if hit.letters == .lower, hit.pattern.form.old != hit.pattern.form.old.lowercased() { return result(.leftAlone, [.withoutCapital]) }
         let before = hit.words.lowerBound > 0 ? words[hit.words.lowerBound - 1] : nil
         let after = hit.words.upperBound < words.count ? words[hit.words.upperBound] : nil
@@ -318,7 +334,7 @@ struct Search {
                 pointedElsewhere.contains { $0.block == block && $0.range == range && $0.quote.string == plain.words(at: range) }
             }
             for other in known[block] ?? [] where other.range.overlaps(named) && other.range.upperBound <= plain.utf16.count {
-                let isSame = other.item == name.item || ownCards.contains(other.item)
+                let isSame = other.item == name.item || ownCards.contains(other.item) || other.range == named && isNobodyElse(other.item, hit.pattern.form)
                 if isSame { own = other.judgement; continue }
                 guard other.range.lowerBound <= named.lowerBound, other.range.upperBound >= named.upperBound else { continue }
                 isKnown = true
@@ -342,28 +358,51 @@ struct Search {
         doubts += self.doubts(hit, named, text, words, language)
         others.formUnion(sharing(hit.pattern.form))
         if !others.isEmpty { doubts.append(.sharedWith(record.entities.map(\.id).filter(others.contains))) }
+        let form = hit.pattern.form.old
+        // A first name and a surname together are one person, unless something says otherwise.
+        let isWhole = kind == .known(.person) && hit.pattern.form.role == .full && hit.pattern.words.count > 1 && hit.letters == .same && !notNames.contains(form)
+        // Text nobody reads, such as a hole or the title page: nothing is known for or against it, so the author's word and the words themselves decide.
+        func unread() -> (Group, RenamePlan.Entry) {
+            let isAuthors = isWhole || onlyOne.contains(form), isSettled = isAuthors || settled.contains(form)
+            return isSettled && !notNames.contains(form) && doubts.isEmpty ? result(.sure, [isAuthors ? .author : .everyone]) : result(.look, [.notRead] + doubts)
+        }
         switch text.place {
-        case .block:
+        case .block(let id):
             if isPointedOut, doubts.allSatisfy(isAboutWhom) { return result(.sure, [.author]) }
+            if own == nil, !isKnown, isOnTitlePage || blocks[id]?.holes.contains(where: { $0.contains(named.lowerBound) }) ?? false { return unread() }
             guard let own else { return result(.look, (isKnown ? [] : [.notInMemory]) + doubts) }
-            if own.certainty == .certain, doubts.isEmpty { return result(.sure, [.author]) }
-            return result(.look, (own.certainty == .certain ? [] : [.memory(own)]) + doubts)
+            let isAuthors = (own.certainty == .certain || isWhole) && !hasLoose(hit.pattern.form), isSettled = isAuthors || settled.contains(form)
+            if isSettled, doubts.isEmpty { return result(.sure, [isAuthors ? .author : .everyone]) }
+            return result(.look, (isSettled ? [] : [.memory(own)]) + doubts)
         case .itemName(let id), .itemOtherName(let id, _):
             let isWhole = range == 0..<plain.utf16.count
             return ownCards.contains(id) && isWhole ? result(.sure, [.itsOwnName]) : result(.look, [.notRead] + doubts)
         case .decisionName:
             let isWhole = range == 0..<plain.utf16.count
             return isWhole && !notNames.contains(plain) && sharing(hit.pattern.form).isEmpty ? result(.sure, [.itsOwnName]) : result(.look, [.notRead] + doubts)
-        default:
-            let isSettled = onlyOne.contains(hit.pattern.form.old) && !notNames.contains(hit.pattern.form.old)
-            return isSettled && doubts.isEmpty ? result(.sure, [.author]) : result(.look, [.notRead] + doubts)
+        // Nobody reads the notes, so nothing is known against them. What the words themselves leave open is still asked.
+        case _ where text.place.isNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
+        default: return unread()
         }
+    }
+
+    /// The name of the author that these words are in, if they are.
+    private func authorsName(_ words: Range<Int>, _ text: String) -> Range<Int>? {
+        let author = project.author.string.trimmingCharacters(in: .whitespacesAndNewlines), text = text as NSString
+        var from = 0
+        while !author.isEmpty {
+            let found = text.range(of: author, options: .caseInsensitive, range: NSRange(location: from, length: text.length - from))
+            guard let there = Range(found) else { return nil }
+            if there.lowerBound <= words.lowerBound, there.upperBound >= words.upperBound { return there }
+            from = there.upperBound
+        }
+        return nil
     }
 
     /// Doubts about who is meant, which end when the author points at the words.
     private func isAboutWhom(_ reason: RenamePlan.Reason) -> Bool {
         switch reason {
-        case .sharedWith, .partOfAnotherName, .mayBeAnother, .mayBeAPlace, .mayBeAPerson, .mayBeASaying, .afterArticle, .afterTitle, .afterInitial, .mayBeAThing, .beforeANoun, .besideAName, .inItalics, .inQuotes, .noWordData, .memory: true
+        case .sharedWith, .partOfAnotherName, .mayBeAnother, .mayBeAPlace, .mayBeAPerson, .mayBeASaying, .afterArticle, .afterTitle, .afterInitial, .mayBeAThing, .beforeANoun, .besideAName, .inItalics, .inQuotes, .quoted, .noWordData, .memory: true
         default: false
         }
     }
@@ -375,11 +414,24 @@ struct Search {
         return record.entity(other)?.names.contains { same.contains($0.text) } ?? false
     }
 
+    /// The memory keeps a name apart as long as it doesn't know whose it is. Once the author said that everyone with it is one
+    /// person, that is nobody else, unless they made a card for them.
+    private func isNobodyElse(_ other: ItemID, _ form: NameForm) -> Bool {
+        settled.contains(form.old) && !cards.contains(other) && record.entity(other)?.names.allSatisfy { other in
+            other.text == form.old || other.text.split(separator: " ").drop { LanguageRules.titles.contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters)) }.joined(separator: " ") == form.old
+        } ?? false
+    }
+
+    /// Whether there are such others, so that only the author's word about everyone makes a place sure.
+    private func hasLoose(_ form: NameForm) -> Bool {
+        settled.contains(form.old) && record.entities.contains { $0.world == world && $0.id != name.item && $0.names.contains { $0.text == form.old } && isNobodyElse($0.id, form) }
+    }
+
     /// Others who have this name. Unless the author said that it is one person's, also as part of a longer one.
     private func sharing(_ form: NameForm) -> [ItemID] {
-        let words = Words.read(form.old).map(\.key), isSettled = onlyOne.contains(form.old)
+        let words = Words.read(form.old).map(\.key), isSettled = onlyOne.contains(form.old) || settled.contains(form.old)
         return record.entities.filter { entity in
-            entity.world == world && entity.id != name.item && !ownCards.contains(entity.id) && entity.names.contains { other in
+            entity.world == world && entity.id != name.item && !ownCards.contains(entity.id) && !isNobodyElse(entity.id, form) && entity.names.contains { other in
                 let theirs = Words.read(other.text).map(\.key)
                 // "Vale" may be Corrin Vale also while nobody knows what Corrin Vale is.
                 let mayBePerson = switch entity.kind { case .known(.person), .unknown: true; case .known(.place): false }
@@ -424,6 +476,8 @@ struct Search {
             || [left == "." && first.gap.count == 1, right == "." && after?.gap.count == 1].contains(true) { result.append(.joined) }
         if ["“", "‘", "\"", "'", "«", "„"].contains(left), ["”", "’", "\"", "'", "»", "“"].contains(right) { result.append(.inQuotes) }
 
+        let isSpeaker = language.map { speaks(hit.words, words, $0) } ?? false, seen = shown[hit.pattern.form.old] ?? Shown()
+
         // The words before and after.
         if let before, !first.gap.isEmpty, first.gap.allSatisfy(\.isWhitespace) || first.gap.first == "." && LanguageRules.titles.contains(before.key.lowercased()) {
             let key = before.key.lowercased(), startsSentence = isFirst(hit.words.lowerBound - 1, words)
@@ -431,7 +485,8 @@ struct Search {
                 result.append(.afterArticle)
             } else if language?.things.contains(key) ?? false {
                 result.append(.mayBeAThing)
-            } else if kind == .known(.person), hit.words.count == 1, last.end == last.range.upperBound, let language, isBeforeAPlace(hit.words.lowerBound - 1, words, language) {
+            } else if kind == .known(.person), hit.words.count == 1, last.end == last.range.upperBound, let language, isBeforeAPlace(hit.words.lowerBound - 1, words, language),
+                      !seen.isSomebody || language.onlyBeforePlaces.contains(key) || language.of.contains(key) {
                 result.append(.mayBeAPlace)
             } else if language?.tellsApart.contains(key) ?? false {
                 result.append(.mayBeAnother)
@@ -441,30 +496,107 @@ struct Search {
                 result.append(.besideAName)
             }
         }
-        if let language, !language.namesTakeEndings, !result.contains(.afterArticle), closesANounPhrase(hit.words.lowerBound, words, plain, language) {
+        if let language, !language.namesTakeEndings, !result.contains(.afterArticle), closesANounPhrase(hit.words, words, plain, language) {
             result.append(.afterArticle)
         }
         if let after, !after.gap.isEmpty, after.gap.allSatisfy(\.isWhitespace) {
             if after.isCapitalised, after.key != "I" {
                 result.append(.besideAName)
-            } else if last.end == last.range.upperBound, after.isLowercase, mayBeANoun(after, plain, text.language) {
+            } else if last.end == last.range.upperBound, after.isLowercase, !isSpeaker, mayBeANoun(after, plain, text.language) {
                 result.append(.beforeANoun)
             }
         }
-        if let language { result += explained(hit.words, words, language) }
+        if let language { result += explained(hit.words, words, plain, language) }
         if hit.words.count == 1, let language, !language.plainEndings.isEmpty, !result.contains(.mayBeAPlace) {
             let tag = tagged(first, plain, .nameType, language.code)
             switch kind {
             case .known(.place): if tag == .personalName { result.append(.mayBeAPerson) }
             case .known(.person):
-                if tag == .placeName || isWellKnownPlace(first.key, language) || after.map({ $0.gap == ", " && $0.isCapitalised && isWellKnownPlace($0.key, language) }) ?? false {
-                    result.append(.mayBeAPlace)
-                }
+                // Beside a place, as in "Marta, Texas", it is one whatever else it is. Otherwise a name that is somebody all through
+                // the book needs more against it than that there is such a place, or that the Mac once took it for one.
+                let isBesideOne = after.map { $0.gap == ", " && $0.isCapitalised && isWellKnownPlace($0.key, language) } ?? false
+                let isPlace = tag == .placeName && !seen.isUsuallyAPerson || isWellKnownPlace(first.key, language)
+                if isBesideOne || isPlace && !isSpeaker && !seen.isSomebody { result.append(.mayBeAPlace) }
             case .unknown: break
             }
         }
         if case .block(let id) = text.place, let block = blocks[id] { result += marks(block, range, plain) }
         return result
+    }
+
+    // MARK: What the whole book shows
+
+    /// How a form is used all through the book. The words beside one place can mislead, the whole book hardly can.
+    private struct Shown {
+        /// Places where only somebody can be meant.
+        var person = 0
+        /// Places where only a place or a thing can be.
+        var other = 0
+        /// How often the Mac took it for a person and for a place.
+        var taggedPerson = 0, taggedPlace = 0
+
+        /// Somebody again and again, and never anywhere or anything. If there is a town or a ship by that name too, each place
+        /// is put to the author as if the book said nothing.
+        var isSomebody: Bool { person >= 5 && other == 0 }
+        var isUsuallyAPerson: Bool { other == 0 && taggedPerson >= 10 && taggedPerson >= 9 * taggedPlace }
+    }
+
+    mutating func lookAround() {
+        guard kind == .known(.person) else { return }
+        for text in project.texts where text.world ?? world == world {
+            guard case .block = text.place, let language = languages[RenameLanguage.code(text.language.name.string)], !language.namesTakeEndings, hasWordData(language) else { continue }
+            let plain = text.text.string, words = Words.read(plain)
+            var at = 0
+            while at < words.count {
+                guard let hit = Self.hit(patterns, words, at) else { at += 1; continue }
+                at = hit.words.upperBound
+                guard hit.words.count == 1, hit.letters == .same else { continue }
+                let index = hit.words.lowerBound, tag = tagged(words[index], plain, .nameType, language.code)
+                var one = shown[hit.pattern.form.old] ?? Shown()
+                if tag == .personalName { one.taggedPerson += 1 } else if tag == .placeName { one.taggedPlace += 1 }
+                if speaks(hit.words, words, language) { one.person += 1 } else if isElsewhere(index, words, tag, language) { one.other += 1 }
+                shown[hit.pattern.form.old] = one
+            }
+        }
+    }
+
+    /// "“No,” cried Marta", "Marta nodded", "Marta herself": nothing but somebody can be meant.
+    private func speaks(_ hit: Range<Int>, _ words: [Word], _ language: RenameLanguage) -> Bool {
+        let at = hit.lowerBound, last = words[hit.upperBound - 1], after = hit.upperBound < words.count ? words[hit.upperBound] : nil
+        guard last.end == last.range.upperBound else { return false }
+        if isAddressed(hit, words, language) { return true }
+        if at > 0, words[at].gap == " ", language.onlyPeople.contains(words[at - 1].key), words[at - 1].gap.contains(where: { "”’\"'»".contains($0) }),
+           after.map({ $0.gap != " " || !$0.isCapitalised }) ?? true { return true }
+        guard let after, after.gap == " ", language.onlyPeople.contains(after.key) || language.selves.contains(after.key) else { return false }
+        // Not "the Marta sighed", nor "Port Marta sighed".
+        return at == 0 || isFirst(at, words) || !words[at - 1].isCapitalised && !LanguageRules.articles.contains(words[at - 1].key.lowercased())
+    }
+
+    /// "My dear Marta," is what somebody says to her.
+    private func isAddressed(_ hit: Range<Int>, _ words: [Word], _ language: RenameLanguage) -> Bool {
+        func isDear(_ at: Int) -> Bool { language.dear.contains(words[at].key.lowercased()) }
+        guard hit.lowerBound > 0, words[hit.lowerBound].gap == " ", isDear(hit.lowerBound - 1), words[hit.upperBound - 1].end == words[hit.upperBound - 1].range.upperBound,
+              hit.upperBound == words.count || words[hit.upperBound].gap.first.map({ ",.!?;:”’\"—".contains($0) }) ?? false else { return false }
+        var at = hit.lowerBound - 1
+        while at > 0, isDear(at - 1) { at -= 1 }
+        return isFirst(at, words) || language.dearTo.contains(words[at - 1].key.lowercased())
+    }
+
+    /// "The Marta", "the ferry Marta", "lived in Marta", "the streets of Marta", "the train to Marta"
+    private func isElsewhere(_ at: Int, _ words: [Word], _ tag: NLTag?, _ language: RenameLanguage) -> Bool {
+        guard at > 0, !words[at].gap.isEmpty, words[at].gap.allSatisfy(\.isWhitespace), words[at].end == words[at].range.upperBound else { return false }
+        let key = words[at - 1].key.lowercased(), near = words[max(0, at - 6)..<min(words.count, at + 5)].map { $0.key.lowercased() }
+        if LanguageRules.articles.contains(key) || language.things.contains(key) { return true }
+        if at > 1, language.of.contains(key), language.partsOfPlaces.contains(words[at - 2].key.lowercased()) { return true }
+        // "The train to Marta", but not "the journey was new to Marta"
+        let leading = words[max(0, at - 6)..<at - 1].map { $0.key.lowercased() }.split(whereSeparator: language.being.contains).last ?? []
+        if language.to.contains(key), leading.contains(where: language.ways.contains) { return true }
+        if language.beforePlaces.contains(key), near.contains(where: language.ways.contains) { return true }
+        guard language.onlyBeforePlaces.contains(key) else { return false }
+        // "Her disappointment in Marta" says nothing about a place.
+        if at > 1, language.feltIn.contains(words[at - 2].key.lowercased()) { return false }
+        // "He saw in Marta no sign of it"
+        return tag != .personalName || near.contains { language.living.contains($0) || language.going.contains($0) || language.partsOfPlaces.contains($0) || language.things.contains($0) }
     }
 
     /// "In Marta", "left Marta", "went back to Marta"
@@ -493,15 +625,31 @@ struct Search {
 
     /// "A good Christian", "the last true Victor", "a model Christian": an article, or a word like it, opens a phrase
     /// that the name ends. A noun with a verb after it is no part of that phrase, as in "the letter frightened Marta".
-    private func closesANounPhrase(_ index: Int, _ words: [Word], _ plain: String, _ language: RenameLanguage) -> Bool {
-        guard !words[index].gap.isEmpty, words[index].gap.allSatisfy(\.isWhitespace) else { return false }
+    private func closesANounPhrase(_ hit: Range<Int>, _ words: [Word], _ plain: String, _ language: RenameLanguage) -> Bool {
+        let index = hit.lowerBound, last = words[hit.upperBound - 1], after = hit.upperBound < words.count ? words[hit.upperBound] : nil
+        guard index > 0, !words[index].gap.isEmpty, words[index].gap.allSatisfy(\.isWhitespace) else { return false }
+        func key(_ at: Int) -> String { words[at].key.lowercased() }
+        func tag(_ at: Int) -> NLTag? { tagged(words[at], plain, .lexicalClass, language.code) }
+        let doesSomething = after.map { $0.gap == " " && $0.isLowercase && tag(hit.upperBound) == .verb } ?? false
+        // "She knew that Marta slept", "all Marta's things"
+        if language.that.contains(key(index - 1)), doesSomething { return false }
+        if language.all.contains(key(index - 1)), last.end > last.range.upperBound { return false }
+        if isAddressed(hit, words, language) { return false }
+
         var at = index, hasVerb = false
         while at > 0, at == index || words[at].gap.allSatisfy({ $0.isWhitespace || ",-\u{2010}\u{2011}".contains($0) }) {
             let isJoined = words[at].gap.count == 1 && !words[at].gap.allSatisfy(\.isWhitespace)
             at -= 1
-            let key = words[at].key.lowercased(), tag = tagged(words[at], plain, .lexicalClass, language.code)
-            if LanguageRules.articles.contains(key) || language.tellsApart.contains(key) || tag == .determiner { return true }
-            switch tag {
+            if LanguageRules.articles.contains(key(at)) || language.tellsApart.contains(key(at)) || tag(at) == .determiner {
+                // "In the morning Marta walked": the phrase belongs to the word that opens the sentence, and she does something. A noun
+                // has to stand right before her, for "in the good Christian lives a doubt" is about a good Christian.
+                var from = at - 1
+                while from > 0, tag(from) == .preposition, !isFirst(from, words), !words[from].gap.contains(","), tag(from - 1) == .noun, from > 1, tag(from - 2) == .determiner { from -= 3 }
+                let opens = from >= 0 && tag(from) == .preposition && (isFirst(from, words) || words[from].gap.contains(","))
+                let isAny = language.articles.map { [$0.consonant, $0.vowel].contains(key(at)) } ?? true
+                return !(opens && !isAny && doesSomething && at < index - 1 && tag(index - 1) == .noun)
+            }
+            switch tag(at) {
             case .noun where hasVerb && !isJoined: return false
             case .verb: hasVerb = true
             case .noun, .adjective, .adverb, .number, .otherWord, nil: break
@@ -512,28 +660,45 @@ struct Search {
     }
 
     /// What the text itself says the name is: "the ferry, Marta," and "Marta (the horse)", "Marta the elder", "Marta & Sons".
-    private func explained(_ hit: Range<Int>, _ words: [Word], _ language: RenameLanguage) -> [RenamePlan.Reason] {
+    private func explained(_ hit: Range<Int>, _ words: [Word], _ plain: String, _ language: RenameLanguage) -> [RenamePlan.Reason] {
         func isAside(_ gap: String) -> Bool { gap.contains(",") || gap.contains("(") }
         func key(_ index: Int) -> String { words[index].key.lowercased() }
         var result: [RenamePlan.Reason] = []
         let around = words[max(0, hit.lowerBound - 6)..<min(words.count, hit.upperBound + 6)].map { $0.end > $0.range.upperBound ? "\($0.key)’s" : $0.key }
         let line = " " + around.joined(separator: " ").lowercased() + " "
         if language.sayings.contains(where: { line.contains(" \($0) ") && $0.contains(key(hit.lowerBound)) }) { result.append(.mayBeASaying) }
-        if isAside(words[hit.lowerBound].gap), hit.lowerBound > 0, language.things.contains(key(hit.lowerBound - 1)) { result.append(.mayBeAThing) }
+        // "They crossed the river, Marta walked on" goes on with her. "The ferry, Marta, was late" doesn't.
+        let goesOn = hit.upperBound < words.count && words[hit.upperBound].gap == " " && words[hit.upperBound].isLowercase
+            && [.verb, .adverb].contains(tagged(words[hit.upperBound], plain, .lexicalClass, language.code)) && !words[hit.lowerBound].gap.contains("(")
+        if isAside(words[hit.lowerBound].gap), hit.lowerBound > 0, !goesOn, language.things.contains(key(hit.lowerBound - 1)) { result.append(.mayBeAThing) }
+        // "Her grandmother, Marta Vance," and "named it for Marta Vance"
+        if isAside(words[hit.lowerBound].gap), hit.lowerBound > 0, !goesOn, language.relatives.contains(key(hit.lowerBound - 1)) { result.append(.mayBeAnother) }
+        if hit.lowerBound > 1, ["for", "after"].contains(key(hit.lowerBound - 1)), words[max(0, hit.lowerBound - 5)..<hit.lowerBound - 1].contains(where: { language.naming.contains($0.key.lowercased()) }) {
+            result.append(.mayBeAnother)
+        }
         guard hit.upperBound < words.count else { return result }
         let next = words[hit.upperBound], near = hit.upperBound..<min(words.count, hit.upperBound + 4)
         if isAside(next.gap), near.contains(where: { index in
             language.things.contains(key(index)) && words[near.lowerBound..<index + 1].dropFirst().allSatisfy { $0.gap == " " }
         }) { result.append(.mayBeAThing) }
         let afterThe = LanguageRules.articles.contains(key(hit.upperBound)) && next.gap == " " ? hit.upperBound + 1 : hit.upperBound
-        if afterThe < words.count, language.tellsApart.contains(key(afterThe)), afterThe > hit.upperBound || next.isCapitalised { result.append(.mayBeAnother) }
+        let isSameSentence = !next.gap.contains { ".!?…“”„«»\"\u{2028}".contains($0) }
+        if isSameSentence, afterThe < words.count, language.tellsApart.contains(key(afterThe)), afterThe > hit.upperBound || next.isCapitalised { result.append(.mayBeAnother) }
+        // "Marta Vance, her grandmother," and "Marta Vance had been her great aunt", but not "Marta, her aunt’s guest,"
+        var said = hit.upperBound
+        while next.gap == " ", said < words.count, words[said].gap == " ", language.being.contains(key(said)) || said == hit.upperBound && key(said) == "had" { said += 1 }
+        if said < words.count, next.gap == ", " || said > hit.upperBound && words[said].gap == " ", language.tellsApart.contains(key(said)) {
+            let further = said..<min(words.count, said + 4)
+            if let at = further.first(where: { language.relatives.contains(key($0)) }), words[at].end == words[at].range.upperBound,
+               words[further.lowerBound..<at + 1].dropFirst().allSatisfy({ $0.gap == " " }) { result.append(.mayBeAnother) }
+        }
         if next.gap == " ", next.key.allSatisfy(\.isNumber) { result.append(.mayBeAnother) }
         // "Marta is a small village", "Jack of all trades"
         if next.gap == " ", language.being.contains(key(hit.upperBound)), words[near].contains(where: { language.things.contains($0.key.lowercased()) }) {
             result.append(.mayBeAThing)
         }
         if next.gap == " ", language.of.contains(key(hit.upperBound)) { result.append(.mayBeASaying) }
-        if next.gap.contains("&") || next.gap.contains(":") && next.isCapitalised { result.append(.besideAName) }
+        if next.gap.contains("&") || isSameSentence && next.gap.contains(":") && next.isCapitalised { result.append(.besideAName) }
         return result
     }
 

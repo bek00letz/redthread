@@ -21,12 +21,14 @@ SERVICE = "Engine/Service"
 # Tested on the rented Mac, together with the app, by app.yml. They still count when working out what depends on what.
 WITH_THE_APP = {"Packages/ProjectSession", "Packages/ProjectEditor"}
 
-# Files outside the packages. The first line that fits decides.
+# Files outside the packages. The first line that fits decides. It can also name one package.
 EVERYTHING, ENGINE, NOTHING = "everything", "engine", "nothing"
 OUTSIDE = [
     (r"\.github/workflows/packages\.yml", EVERYTHING),
     (r"Tools/PackageChecks/.*", EVERYTHING),
     (r"Engine/Fixtures/.*", EVERYTHING),
+    # Older builds take turns with this package.
+    (r"Tools/OlderBuild/.*", "Packages/ProjectCore"),
     (r"Engine/.*|Config/Product\.xcconfig|THIRD-PARTY-NOTICES\.md", ENGINE),
     (r"(App|Config|Design|Tools|docs|\.github)/.*|[^/]*\.md|LICENSE|\.gitignore", NOTHING),
 ]
@@ -85,6 +87,7 @@ def affected(uses, changed):
                 spread(folder)
             continue
         effect = next((effect for pattern, effect in OUTSIDE if re.fullmatch(pattern, path)), EVERYTHING)
+        touched |= {effect} & uses.keys()
         if effect == EVERYTHING:
             touched |= uses.keys()
         if effect in (EVERYTHING, ENGINE):

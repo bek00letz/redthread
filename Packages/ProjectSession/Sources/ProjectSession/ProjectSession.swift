@@ -26,13 +26,17 @@ public final class ProjectSession {
             case noting(FootnoteID)
             /// What the author has in their head about a scene.
             case jotting(NoteOwner)
+            /// The words of a note on the pinboard. Nil until the first letter has pinned it.
+            case pinning(PinID?)
+            /// The note about a person or a place.
+            case describing(ItemID)
             /// One row of the sidebar goes up or down step by step.
             case moving(Moved)
 
             /// Letters, in the text, a title or a note.
             var isTyping: Bool {
                 switch self {
-                case .typing, .deleting, .titling, .noting, .jotting: true
+                case .typing, .deleting, .titling, .noting, .jotting, .pinning, .describing: true
                 case .coloring, .moving: false
                 }
             }
@@ -364,6 +368,7 @@ public final class ProjectSession {
             isRefused = false
             return after
         }
+        changed = package.namingGone(in: changed, since: previous)
         if !pictures.isEmpty {
             // All of them, or none.
             var package = package
@@ -406,6 +411,17 @@ public final class ProjectSession {
         if isWriting || run?.kind.isTyping == true { attention.wrote() }
         tell(.edit, previous: previous)
         return after
+    }
+
+    /// The letter just written pinned a new note. The next one goes on in it.
+    func goOn(in pin: PinID) { if case .pinning(nil) = run?.run.kind { run?.run.kind = .pinning(pin) } }
+
+    /// The same after `together`, which ends what was being written.
+    func goOn(in pin: PinID, after first: Run) {
+        guard group == nil else { return }
+        var first = first
+        first.kind = .pinning(pin)
+        run = (first, abs(first.end - first.start), .now)
     }
 
     private func joins(_ next: Run) -> Bool {
@@ -625,8 +641,7 @@ public final class ProjectSession {
     /// What this Mac has to know about the file when the project is opened again.
     private func rememberFile() {
         if let file = package.location?.standardizedFileURL.path {
-            memory.passedOver = memory.passedOver.filter { $0.file != file }
-                + package.passedOver.sorted { $0.key < $1.key }.map { .init(file: file, path: $0.key, expected: $0.value) }
+            memory.note(package, at: file)
             let pictures = package.removalsToRemember.map(\.description).sorted()
             memory.removed = memory.removed.filter { $0.file != file } + (pictures.isEmpty ? [] : [.init(file: file, pictures: pictures)])
         }
@@ -634,6 +649,12 @@ public final class ProjectSession {
     }
 
     // MARK: Safety
+
+    /// For tests: the app is gone, so what was still waiting for its turn never happens.
+    func vanish() {
+        isClosed = true
+        pending?.cancel()
+    }
 
     private func schedule() {
         guard pending == nil, !isClosed else { return }

@@ -365,6 +365,27 @@ struct PageTests {
         #expect(bench.page.accessibilityLabel() == "Text of Chapter 1, Seven bells")
     }
 
+    @Test("In a book in another language the small line is the number alone, in the same place, and VoiceOver says what the sidebar says")
+    func numberInAnotherLanguage() throws {
+        let english = try Bench(), place = try titled(english)
+        #expect(english.editor.nameView.stringValue == "Chapter 1")
+        var project = try Bench().session.project
+        project.language = "ro"
+        let bench = try Bench(project, section: project.outline[.body][0].section)
+        #expect(try titled(bench) == place)
+        #expect(bench.editor.nameView.stringValue == "1")
+        #expect(bench.page.accessibilityLabel() == "Text of Chapter 1, The lamp")
+    }
+
+    /// Gives the chapter a title, and says where everything stands then.
+    private func titled(_ bench: Bench) throws -> [CGFloat] {
+        bench.editor.nameOfSection = { _ in "Chapter 1" }
+        bench.editor.focusTitle()
+        try #require(bench.editor.titleView.currentEditor()).insertText("The lamp")
+        let name = bench.editor.nameView.frame
+        return [name.minY, name.height, bench.editor.titleView.frame.minY, bench.page.topMargin]
+    }
+
     @Test("Undo of something in another chapter goes there")
     func undoElsewhere() throws {
         let project = try InventedText.novel()

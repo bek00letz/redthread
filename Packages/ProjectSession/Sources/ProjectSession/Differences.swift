@@ -40,7 +40,7 @@ public struct ProjectDifference: Hashable, Sendable {
     }
 
     /// Things that belong to the whole project.
-    public enum Detail: Hashable, Sendable { case title, author, language, form, labels, targets, story, other }
+    public enum Detail: Hashable, Sendable { case title, author, language, form, labels, targets, pages, story, other }
 
     /// Only the ones that differ, in reading order. One that is gone stands where it was.
     public let sections: [Section]
@@ -56,6 +56,7 @@ public struct ProjectDifference: Hashable, Sendable {
         if old.form != new.form { details.insert(.form) }
         if old.labels != new.labels { details.insert(.labels) }
         if old.wordTarget != new.wordTarget || old.dayTarget != new.dayTarget { details.insert(.targets) }
+        if old.pages != new.pages { details.insert(.pages) }
         var back = new
         back.goBack(to: old)
         if old.items != new.items || old.kinds != new.kinds || old.kindAssignments != new.kindAssignments

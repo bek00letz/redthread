@@ -1,12 +1,14 @@
 extension Project {
-    /// How often the text shows a picture, also inside footnotes and captions.
+    /// How often the book shows a picture: in the text, also inside footnotes and captions, and on the pinboard.
     public func count(of picture: AssetName) -> Int {
-        sections.values.reduce(0) { sum, section in sum + section.blocks.reduce(0) { $0 + $1.inlines.count(of: picture) } }
+        (board?.pins.count(where: { $0.shows.asset == picture }) ?? 0) + sections.values.reduce(0) { sum, section in sum + section.blocks.reduce(0) { $0 + $1.inlines.count(of: picture) } }
     }
 
-    /// Takes a picture out of the text wherever it is, with its caption. Passages the author decided about move along,
-    /// as when the picture is deleted by hand.
+    /// Takes a picture out of the text wherever it is, with its caption, and off the pinboard. Passages the author decided
+    /// about move along, as when the picture is deleted by hand.
     public mutating func removePicture(_ picture: AssetName, ids: inout IdentityMaker) throws {
+        let pins = board?.pins.filter { $0.shows.asset == picture } ?? []
+        if !pins.isEmpty { try removePins(Set(pins.map(\.id))) }
         for id in sections.keys.sorted(by: { $0.description < $1.description }) {
             guard let section = sections[id], section.assets.contains(picture) else { continue }
             // What is inside a footnote or a caption has no position on the page.
@@ -89,6 +91,7 @@ extension ProjectHistory {
     public var pictures: Set<AssetName> {
         var found: Set<AssetName> = [], earlier: [SectionID: ProjectSection] = [:]
         for step in past + future {
+            if let board = step.project.board { found.formUnion(board.assets) }
             for (id, section) in step.project.sections where earlier[id] != section {
                 found.formUnion(section.assets)
                 earlier[id] = section

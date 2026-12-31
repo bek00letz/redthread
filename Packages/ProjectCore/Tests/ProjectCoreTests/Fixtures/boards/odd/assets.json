@@ -1,0 +1,81 @@
+{
+ "pins": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "at": {
+    "x": 10,
+    "y": 20
+   },
+   "shows": {
+    "type": "picture",
+    "asset": "../../elsewhere.png"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "at": {
+    "x": 20,
+    "y": 20
+   },
+   "shows": {
+    "type": "pdf",
+    "asset": "abababababababababababababababababababababababababababababababab.pdf",
+    "page": 0
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a03",
+   "at": {
+    "x": 30,
+    "y": 20
+   },
+   "shows": {
+    "type": "pdf",
+    "asset": "abababababababababababababababababababababababababababababababab.pdf",
+    "page": "ii"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a04",
+   "at": {
+    "x": 40,
+    "y": 20
+   },
+   "shows": {
+    "type": "picture"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a05",
+   "at": {
+    "x": 50,
+    "y": 20
+   },
+   "shows": {
+    "type": "picture",
+    "asset": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB.png"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a06",
+   "at": {
+    "x": 60,
+    "y": 20
+   },
+   "shows": {
+    "type": "link"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a07",
+   "at": {
+    "x": 70,
+    "y": 20
+   },
+   "shows": {
+    "type": "note",
+    "text": 5
+   }
+  }
+ ]
+}

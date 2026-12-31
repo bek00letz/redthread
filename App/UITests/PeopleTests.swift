@@ -77,6 +77,76 @@ final class PeopleTests: AppTestCase {
         assertComes(list.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "No people or places yet")).firstMatch, "A word about it")
     }
 
+    // MARK: Several with one name
+
+    private var places: XCUIElement { window.tables["TellApart"].firstMatch }
+    private var keepApart: XCUIElement { window.buttons["KeepApart"].firstMatch }
+
+    /// What the menu beside the name on a card offers.
+    private func correct(_ title: String) {
+        window.buttons["CardMore"].firstMatch.click()
+        let item = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", title)).firstMatch
+        assertComes(item, "“\(title)” in the menu")
+        item.click()
+    }
+
+    /// Everybody with this name in the list.
+    private func count(_ name: String) -> Int {
+        list.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", name)).count
+    }
+
+    func testTwoAreToldApartAndAreOneAgain() {
+        launch("apart", cast)
+        open("Tobin")
+        correct("This is two people")
+        assertComes(places, "The places")
+        XCTAssertFalse(keepApart.isEnabled, "There is nothing to keep yet")
+        // Return opens a chapter, and 2 gives the chosen one to the other one.
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeText("2")
+        wait("It can be kept") { self.keepApart.isEnabled }
+        keepApart.click()
+        assertComes(card, "The card")
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(list, "The list")
+        wait("There are two") { self.count("Tobin") == 2 }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo makes them one") { self.count("Tobin") == 1 }
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        wait("And two again") { self.count("Tobin") == 2 }
+        row("Tobin", in: list).click()
+        correct("This is the same person as")
+        app.typeKey(.escape, modifierFlags: [])
+        wait("They are joined") { self.list.exists && self.count("Tobin") == 1 }
+    }
+
+    func testWritingAndEscapeKeepNothing() {
+        launch("apart quiet", cast)
+        open("Tobin")
+        correct("This is two people")
+        assertComes(places, "The places")
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeText("2")
+        wait("It can be kept") { self.keepApart.isEnabled }
+        page.click()
+        app.typeText("Then. ")
+        wait("The page has the letters") { self.text.contains("Then. ") }
+        XCTAssertTrue(places.exists && keepApart.isEnabled, "What they said so far is gone")
+        window.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back to the card'")).firstMatch.click()
+        assertComes(card, "The card")
+        // The keyboard was on the page. Now it is here, so a number is an answer and no letter in the book.
+        let words = text
+        correct("This is two people")
+        assertComes(places, "The places")
+        app.typeText("2")
+        XCTAssertEqual(text, words, "A number was written into the book")
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(card, "Escape leads back to the card")
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(list, "The list")
+        XCTAssertEqual(count("Tobin"), 1, "Something was kept")
+    }
+
     // MARK: Pictures
 
     private func pictures(_ name: String, _ look: [String: String]) {

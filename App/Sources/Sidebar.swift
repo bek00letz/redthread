@@ -1,4 +1,5 @@
 import AppKit
+import ListDrops
 import ProjectEditor
 import ProjectModel
 import ProjectSession
@@ -39,6 +40,8 @@ final class SidebarController: NSViewController {
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }
+    /// Puts on a dragged row what else it is, for the pinboard.
+    var onCarry: (ContentsItem.ID, NSPasteboardItem) -> Void = { _, _ in }
     /// What VoiceOver offers for a row: opening it beside, and the same moves, because it can't drag.
     var spokenMoves: (ContentsItem.ID) -> [NSAccessibilityCustomAction] = { _ in [] }
 
@@ -54,6 +57,11 @@ final class SidebarController: NSViewController {
     var waitingContents: Contents?
     /// The row being dragged.
     var dragging: Moves?
+    /// Whether what is dragged are words of this book that can become a loose scene, and what happens when they are let go.
+    var takesWords: (any NSDraggingInfo) -> Bool = { _ in false }
+    var onWords: (any NSDraggingInfo) -> Bool = { _ in false }
+    /// Such words are over the list.
+    var areWordsOver = false
     /// The closed row something is held over, and what opens it.
     var held: (row: Row, opening: Timer)?
     /// Where the dragged row would land now.
@@ -72,7 +80,7 @@ final class SidebarController: NSViewController {
     let outline = SidebarOutline()
     /// Where the dragged row will land.
     let landing = LandingMark()
-    let scroll = SidebarScrollView()
+    let scroll = MarginScroll()
     private var isQuiet = false
     /// The word count, and what is shown.
     let footer = SidebarFooter()
@@ -110,15 +118,22 @@ final class SidebarController: NSViewController {
         outline.action = #selector(clicked)
         outline.onLeave = { [weak self] in self?.onLeave() }
         // After the keyboard has moved on, not while it is moving.
-        outline.onRest = { [weak self] in DispatchQueue.main.async { self?.tidy() } }
+        outline.onRest = { [weak self] in
+            DispatchQueue.main.async {
+                self?.tidy()
+                self?.markAgain()
+            }
+        }
         outline.setAccessibilityLabel("Contents")
         prepareForEditing()
 
         // The system's line is in the accent colour, which can't be seen on this tint.
         outline.draggingDestinationFeedbackStyle = .none
+        outline.onDragIn = { [weak self] in self?.beginDrop($0) }
         outline.onDragOut = { [weak self] in self?.leaveDrop() }
 
         scroll.documentView = outline
+        scroll.takeDrops([.sidebarRow, .bookWords])
         let back = TintView()
         back.onExit = { [weak self] in self?.tidy() }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
@@ -196,7 +211,7 @@ final class SidebarController: NSViewController {
         nothing.isHidden = filter == nil || !zones.isEmpty
         nothing.stringValue = "Nothing has the label “\(filter?.name.string ?? "")”."
         // Something can always be set aside, also when nothing is yet. It comes last, so no row moves.
-        if dragging?.aside != nil, !zones.contains(where: { $0.id == .zone(.unplaced) }) { zones.append(.emptyUnplaced) }
+        if dragging?.aside != nil || areWordsOver, !zones.contains(where: { $0.id == .zone(.unplaced) }) { zones.append(.emptyUnplaced) }
         isQuiet = true
         defer { isQuiet = false }
         if rows.isEmpty, filter == nil, working == nil {
@@ -328,12 +343,24 @@ final class SidebarController: NSViewController {
         return nil
     }
 
+    /// The author is at none of the rows, because something else stands in the page's place.
+    var isElsewhere = false { didSet { if isElsewhere != oldValue { markAgain() } } }
+
+    private func markAgain() { if isElsewhere || outline.selectedRow < 0, let marked { mark(marked.section, scene: marked.scene) } }
+
     /// Marks where the author is. A chapter stays marked as a whole until a scene in it was chosen.
     /// - Parameter isChoice: the scene itself is meant, not only the chapter it is in.
     func mark(_ section: SectionID, scene: SceneID?, isChoice: Bool = false) {
         marked = (section, scene)
         if naming != nil { return }
         follow(section)
+        // Someone who goes through the list with the keyboard has to see where they are in it.
+        if isElsewhere, view.window?.firstResponder !== outline {
+            isQuiet = true
+            outline.deselectAll(nil)
+            isQuiet = false
+            return
+        }
         var target = find(rows, .section(section))
         var isScene = isChoice
         if let selected = outline.item(atRow: outline.selectedRow) as? Row, case .scene(_, in: section) = selected.item.id {
@@ -356,6 +383,13 @@ final class SidebarController: NSViewController {
         outline.scrollRowToVisible(index)
     }
 
+    /// Brings a row into sight that just came, or whatever it is folded into.
+    func reveal(_ id: ContentsItem.ID) {
+        var row = find(rows, id)
+        while let inner = row, outline.row(forItem: inner) < 0 { row = inner.parent }
+        if let row { outline.scrollRowToVisible(outline.row(forItem: row)) }
+    }
+
     /// Keeps the marked row in sight, for example while it moves.
     func showMarked() { if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) } }
 
@@ -368,7 +402,10 @@ final class SidebarController: NSViewController {
     }
 
     /// Hands the arrow keys to the list.
-    func focus() { view.window?.makeFirstResponder(outline) }
+    func focus() {
+        view.window?.makeFirstResponder(outline)
+        markAgain()
+    }
 
     private func canOpen(_ row: Row) -> Bool { row.item.id.section != nil }
 }
@@ -432,21 +469,7 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
     }
 }
 
-/// Holds the list. The room above its first row and below its last, behind the toolbar and the line of words, is no part of
-/// the list for AppKit. For whoever drags a row there it is, so what is dragged over it goes to the list.
-final class SidebarScrollView: MarginScroll {
-    private var list: SidebarOutline? { documentView as? SidebarOutline }
-
-    // Only what a list answers. It has no `draggingEnded`, and calling that would end the app.
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { list?.draggingEntered(sender) ?? [] }
-    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { list?.draggingUpdated(sender) ?? [] }
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) { list?.draggingExited(sender) }
-    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { list?.prepareForDragOperation(sender) ?? false }
-    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { list?.performDragOperation(sender) ?? false }
-    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) { list?.concludeDragOperation(sender) }
-}
-
-final class SidebarOutline: NSOutlineView {
+final class SidebarOutline: DropOutline {
     var onLeave: () -> Void = {}
     /// Option and Return: the chosen row goes on the second page.
     var onLeaveBeside: () -> Void = {}
@@ -456,53 +479,6 @@ final class SidebarOutline: NSOutlineView {
     var onDelete: () -> Void = {}
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
-
-    /// What is dragged left the list, or was let go.
-    var onDragOut: () -> Void = {}
-
-    /// Where the list was scrolled to when AppKit last asked what a drop would mean.
-    private var placeAsked: NSPoint?
-    /// When something dragged was last heard of.
-    private var lastHeard: TimeInterval = 0
-
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        placeAsked = enclosingScrollView?.contentView.bounds.origin
-        lastHeard = ProcessInfo.processInfo.systemUptime
-        return super.draggingEntered(sender)
-    }
-
-    /// AppKit asks again only when the pointer moves. Held still near an edge, it is the list that moves, and other
-    /// rows come under the pointer.
-    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        scrollPastTheEdge(sender)
-        if enclosingScrollView?.contentView.bounds.origin != placeAsked { return draggingEntered(sender) }
-        return super.draggingUpdated(sender)
-    }
-
-    /// AppKit scrolls a list near the edge of the part that is free, and stops where something lies over it: the toolbar
-    /// at the top, the line of words at the bottom. The list goes on behind both, so there it goes on scrolling. AppKit
-    /// keeps telling about something held still, so this needs no clock of its own.
-    private func scrollPastTheEdge(_ sender: any NSDraggingInfo) {
-        let now = ProcessInfo.processInfo.systemUptime, passed = min(now - lastHeard, 0.1)
-        lastHeard = now
-        guard let scroll = enclosingScrollView else { return }
-        let clip = scroll.contentView, pointer = clip.convert(sender.draggingLocation, from: nil).y, seen = clip.bounds
-        let direction: CGFloat = if pointer < seen.minY + scroll.contentInsets.top { -1 }
-            else if pointer > seen.maxY - scroll.contentInsets.bottom { 1 } else { 0 }
-        guard direction != 0 else { return }
-        let there = clip.constrainBoundsRect(seen.offsetBy(dx: 0, dy: direction * Self.speedAtTheEdge * passed)).origin
-        guard there != seen.origin else { return }
-        clip.scroll(to: there)
-        scroll.reflectScrolledClipView(clip)
-    }
-
-    /// Points in a second, as fast as AppKit scrolls right at the edge, so that nothing changes in passing it.
-    private static let speedAtTheEdge: CGFloat = 640
-
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-        super.draggingExited(sender)
-        onDragOut()
-    }
 
     /// Always leaves room for the arrows. AppKit decides that only when the whole list is loaded, so the first scene
     /// of a book would get no indent, and its chapter an arrow on top of the title.

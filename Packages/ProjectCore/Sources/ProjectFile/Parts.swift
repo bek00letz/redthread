@@ -2,7 +2,6 @@ import CryptoKit
 import Foundation
 import ProjectModel
 
-/// The newest format this version writes. See docs/FORMAT.md for what each number means.
 public struct FormatVersion: Hashable, Sendable, Comparable {
     public var major: Int
     public var minor: Int
@@ -12,7 +11,18 @@ public struct FormatVersion: Hashable, Sendable, Comparable {
         self.minor = minor
     }
 
-    public static let current = FormatVersion(major: 1, minor: 2)
+    /// The newest one this version knows. See docs/FORMAT.md for what each number means.
+    public static let current = FormatVersion(major: 1, minor: 3)
+
+    /// What a file is that has none of what came later. It is written as this, so an older program gets exactly what it
+    /// always got.
+    static let withoutNews = FormatVersion(major: 1, minor: 2)
+
+    /// The oldest one that describes this project, kept in files with these names. The files can be more than the project
+    /// knows of, such as a board that can't be read.
+    static func needed(for project: Project, in paths: some Sequence<String>) -> FormatVersion {
+        project.pages != nil || paths.contains(PartPath.board) ? .current : .withoutNews
+    }
 
     public static func < (left: FormatVersion, right: FormatVersion) -> Bool {
         (left.major, left.minor) < (right.major, right.minor)
@@ -25,6 +35,7 @@ package enum PartPath {
     package static let project = "project.json"
     package static let story = "story.json"
     package static let decisions = "decisions.json"
+    package static let board = "board.json"
     package static let sections = "sections/"
     package static let history = "history/"
     package static let assets = "assets/"
@@ -86,6 +97,7 @@ package enum ProjectParts {
         ]
         WholeBook.onRead?()
         for section in project.sections.values { parts[PartPath.section(section.id)] = section.json }
+        parts[PartPath.board] = project.board?.json
         return parts
     }
 
@@ -104,6 +116,9 @@ package enum ProjectParts {
         fields.set("findingRules", project.findingRules)
         // Written even when empty: no list means a file from before labels, which gets the starting ones.
         fields.set("labels", .array(project.labels.map(\.json)))
+        // What came later stands last, in the order it came. An older program writes what it doesn't know there too, so the
+        // file stays the same whoever saves it.
+        fields.set("pages", project.pages?.json)
         return fields.finish(project.extras)
     }
 
@@ -150,6 +165,7 @@ package enum ProjectParts {
             project.form = try fields.name("form") ?? .novel
             project.wordTarget = try fields.integer("wordTarget")
             project.dayTarget = try fields.integer("dayTarget")
+            project.pages = fields.value("pages").map(PagePlan.init(json:))
             if let outline = fields.value("outline") {
                 project.outline = try Outline(json: outline, place: "project.outline")
             }
@@ -191,6 +207,9 @@ package enum ProjectParts {
         }
         if let decided { (project.kindAssignments, project.decisions, project.decisionsExtras) = decided }
 
+        // Most books have none, which is nothing to report. If the list of files names one, whoever has the list does.
+        if parts[PartPath.board] != nil { project.board = read(PartPath.board) { try Pinboard(json: $0, place: "board") } }
+
         notices += repair(&project, present: Set(parts.keys))
         for section in yielding { project.standIn(section) }
         return (project, notices)
@@ -219,7 +238,7 @@ package enum ProjectParts {
 
     /// Whether a file is one this version reads into the project. Everything else is only carried along.
     package static func isPart(_ path: String) -> Bool {
-        path == PartPath.project || path == PartPath.story || path == PartPath.decisions
+        path == PartPath.project || path == PartPath.story || path == PartPath.decisions || path == PartPath.board
             || PartPath.section(from: path) != nil || PartPath.historyYear(from: path) != nil
     }
 
@@ -324,6 +343,10 @@ package enum ProjectParts {
         for index in project.items.indices { repairItem(&project.items[index]) }
         for index in project.decisions.indices {
             project.decisions[index].id = unique(project.decisions[index].id, PartPath.decisions)
+        }
+        if let (board, replaced) = project.board?.claimed(&claims, &ids) {
+            project.board = board
+            notices += replaced.map { Notice(.repeatedIdentity, PartPath.board, detail: $0.uuidString.lowercased()) }
         }
         return notices
     }

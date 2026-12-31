@@ -56,6 +56,9 @@ extension LostAnswer {
         if gone == nil {
             guard case .fact = meaning, entity == nil else { return nil }
         }
+        // Which of two with one name was meant there. Where the name is gone, there is nobody to mean.
+        let names = (entity?.names.map(\.text) ?? []) + decision.names.map(\.string)
+        if case .mention = meaning, decision.names.isEmpty || decision.passages.allSatisfy({ names.contains($0.quote.string) }) { return nil }
         id = decision.id
         self.meaning = meaning
         self.gone = gone

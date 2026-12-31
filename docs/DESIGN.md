@@ -48,7 +48,25 @@ Chosen by the author from mockups.
 Decided by the author from pictures of the first window.
 
 - **The book-style serif lettering stays.**
-- **Paragraphs have a small gap between them while writing,** not a first-line indent. The printed page is a separate choice, made with the Pages view.
+- **Paragraphs have a small gap between them while writing,** not a first-line indent. Paper is different, see below.
+
+## Pages on paper
+
+The author has seen pictures of the first pages and is happy with them. First lines were their decision.
+
+- **First lines are set in, and there is no gap between paragraphs.** This is the rule for prose on every page, as a manuscript and as a book, and there is no setting for it. In a book the first paragraph of a chapter or scene starts at the edge. In a manuscript every one is set in, as editors expect.
+
+The rest is a proposal the author can overrule:
+
+- **Two kinds of pages.** Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
+- **The letters of a book are STIX Two Text,** those of a manuscript Times New Roman.
+- **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet. The small line on the writing page follows the same rule. Neither says "Story 2" or "Dedication": a book doesn't. The sidebar still does.
+- **A title page is made from title and author** if there is none, or if nothing is written on it yet. It has no number.
+- **Between two scenes** a book has an empty line, and a sign only where that would fall on the edge of a page. A manuscript always has "* * *".
+- **A dedication, a motto and the name of a part stand alone,** in a book always on the right, with an empty back. The first chapter begins on the right too.
+- **A picture stands where it is in the text, with its caption.** If it doesn't fit below the last paragraph, it goes to the top of the next page and leaves the room empty, because the words before it may be about it.
+- **An e-book looks like a book page as far as that goes,** and leaves the font, the size and the colours to whoever reads. There is nothing to choose. Between two scenes it always has a sign, because a page can end anywhere and an empty line there would be missed. Pictures stand on white, also on a dark page.
+- **Printing and saving a PDF or an e-book never hold up writing.** Only what takes longer than a second is mentioned, in the bar above the page.
 
 ## Styles, moving and deleting
 
@@ -56,8 +74,27 @@ Decided by the author from pictures of the working app.
 
 - **A quote has quotation marks,** besides being set in and slightly smaller. The app puts them there, in the style of the text's language. The author doesn't type them, and typing them anyway never doubles them. They are part of how a quote looks everywhere: on the page, printed and exported.
 - **A letter** has a line down its side.
-- **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. ⌃⌘↑ and ⌃⌘↓ move the row that is marked in the sidebar up and down, from the sidebar and while writing. They were chosen because they mean nothing else in text. VoiceOver offers the same moves, because not everyone can drag.
+- **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. ⌃⌘↑ and ⌃⌘↓ move the row that is marked in the sidebar up and down, from the sidebar and while writing. They were chosen because they mean nothing else in text. Past the end of the book the next step is Not placed, also when there is none yet, and one step up brings the row back. VoiceOver offers the same moves and "Move to Not placed" from anywhere, because not everyone can drag.
 - **Deleting doesn't ask first.** Undo brings everything back.
+
+## Holes
+
+Chosen by the author, for writing on when something isn't known yet: a name, a smell, a whole argument. The details are a proposal they can overrule.
+
+- **[what is missing] in the text is a hole.** The closing bracket makes it. It gets a pale lavender ground, its brackets go pale, and nothing moves. It can be as long as a paragraph. The brackets are the author's own characters and stay reachable for the cursor.
+- **These are no holes:** empty brackets, a reference such as [12], brackets without their other half in the same paragraph, and a stage direction or an aside in brackets in a script. Within brackets in brackets, the outer pair is the hole.
+- **The first click on a hole selects it,** so the next letter takes its place, and one undo brings it back. The second click goes into its own words. This is the only place where the app offers words for replacing, because the author made them for that. Everywhere else, looking is never a selection.
+- **"Not a hole"** in the menu of a right click makes real brackets ordinary again.
+- **The list "Holes" is the third page of the inspector,** and an item in the View menu. Neither exists before the first hole does, and both come only when the author turns to the app. Each row has the words and the chapter. A click goes there and offers the hole, the arrow keys only look. No number, no reminder.
+- **Before exporting, one question** says that something is still open: export anyway, show it, or cancel. In the file a hole stands as on the page, brackets and all, so nothing is missing without a sign. Printing asks the same.
+- **The app never fills one and never suggests how.** Holes are not counted as words, not spelled, and not read: "[his father's name]" is no fact.
+
+## Loose scenes
+
+- **Selected words can wait as a scene of their own** under Not placed: "Set as loose scene" in the menu of a right click and in the Section menu, or by dragging them anywhere onto the sidebar. A line or a ring shows that they go to Not placed. There is no "New loose scene".
+- **What stays reads on.** Whole paragraphs leave no gap, half a paragraph leaves no double space, and the author stays on their page with the cursor where the words were.
+- **Words out of several scenes become as many loose scenes,** because the author parted them. A whole scene keeps its title, note and label.
+- From there it is dragged to its place like any scene.
 
 ## Buttons for writing
 
@@ -76,7 +113,7 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 
 The coordinator's brief; the arrangement is a proposal the author can overrule.
 
-- **The inspector is the panel at the right,** in the colour of the sidebar. ⌥⌘I or its button shows it. It has two pages, chosen at its top: "In my head", with the name of the scene below and one free text, and "People and places".
+- **The inspector is the panel at the right,** in the colour of the sidebar. ⌥⌘I or its button shows it. It has two pages, chosen at its top: "In my head", with the name of the scene below and one free text, and "People and places". A third, "Holes", is there while something is left open.
 - **It can't be taken for the book.** The page is paper with the book's letters. The note is on the tint, in the letters of the Mac, a little smaller. Empty, it says "What you picture here. It stays out of the book."
 - ⌥⌘→ goes into the note, as ⌥⌘← goes to the sidebar. Escape goes back to the page. Opening the panel leaves the cursor where it is.
 - **The sidebar has no sign for a scene with a note.** A row already has a label and the sign for not written. One more on some rows would make the others look unfinished, and a note is not a task. It shows as soon as the author is in the scene.
@@ -177,6 +214,13 @@ Decided by the author from drawings: one page with the changes marked in it, and
 - **Undo while typing in a field is about the field.** Right after replacing it takes the replacement back, wherever the cursor is. The menu says which: “Undo typing”, “Undo replace 13”.
 - "Looking…" comes only after half a second.
 
+## Rename everywhere
+
+- **It asks as little as it can.** A list that asks about everything is answered without reading. So one question stands for every plain place, and only what has a reason of its own is asked by itself, with the reason below it.
+- **"To check" is open, "Sure" is closed** as long as there is something to check. Every row shows its sentence as it will be.
+- **The button always says "Change everywhere".** While places are unanswered, the line above it says how many stay as they are.
+- Y and N answer the chosen row, Space turns its answer round, and Return leads to the place.
+
 ## Board cards
 
 Decided by the author: cards are coloured by kind, and both kinds and colours can be assigned.
@@ -215,6 +259,8 @@ What is there now. The notes in the author's head, rename and the boards are not
 - **People and places never opens by itself.** When a book opens, only the author's own note can be there again. The rest is opened by hand and begins with the list. The card is remembered until the book is closed.
 - **"Later" is as readable as the lines below a fact,** at least 5.7 to 1. With more contrast switched on, its words are as dark as all others and only the heading sets them apart. VoiceOver says "Later" with each. What is later is decided when the author turns to the card, so nothing changes places under their pointer. Chapters without a place in the book are neither before nor after.
 - **The author has the last word on every line.** "…" on a fact puts it under another heading, takes it off this card, or says it was misread. "+" adds the words selected on the page, and is only there when some are. "…" beside the name says that this is a place, a person or neither.
+- **People with one name are told apart in the place of the card.** "…" beside the name says "This is two people…", and so does the answer to "Is Tom one person or two?". Every place is filled in with whoever the book seems to mean, chapter by chapter, and a chapter is open only if something in it isn't clear. One word settles a chapter or a place, the places nearby follow, and what the author said themselves has "You said so" beside it. Nothing is kept before "Keep apart". Escape leaves everything as it was. What stays unclear is on no card. Every choice has one more, "Another Tom", because families use a name again and again. With more than two, the "…" joins any two of them, or all.
+- **Each of them has something to be told apart by:** what the text calls them ("Old Tom"), or the first thing it says of one ("red hair"), or the chapter they come from. Never a number.
 - **What the author said is never dropped in silence.** If the words they said it about are gone, the answer waits as quiet text at the end of the card under "No longer in the text". It has no button. A right click puts it on the words selected on the page, goes to where the old ones were, or lets it go. What has no card, such as a date or somebody who went with the words, waits at the end of the list. It asks for nothing and has no count. A chapter that can’t be opened says nothing about its words, so nothing is called gone because of it.
 - **A list is as wide when it scrolls as when it doesn't,** also with scroll bars always shown. The bar is in the margin beside the rows.
 - **Nothing jumps while the book is read.** The row the author is at stays where it is and the others make room. How far the reading is has its line under the heading, whose room is always kept.
@@ -227,6 +273,47 @@ Decided by the author. One Board entry in the sidebar, with a switch at the top.
 - **People: who are they to each other?** A family tree, with a different line for ties that aren't family. Family lines always show; other ties show for the person who is picked. Someone implied but never named, such as a father, keeps an open place. Someone who has died is marked with a red X through the box and when it happened. The tree shows the point in the story being worked on, so the X appears only from that chapter. If the dead turn up later, their card has the question, for whenever the author opens it: it may be a flashback, a ghost, or a death the author knows is false. A cast without families is grouped by the scenes people share.
 - **Plot: what is going on, and when?** Like a subway map. Chapters run left to right, the main plot is the red thread, and subplots are lines that join it, leave it and cross. An end that ties into nothing is something to finish. A line that goes quiet for a long time is marked.
 - **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
+
+## The pinboard
+
+Decided by the author. Their reason leads every later choice: "This is more like the research place, where stuff comes in from the outside. The people, plot and map are more like where stuff goes out from the inside."
+
+- **The app does neither by itself:** it puts nothing on the pinboard, and takes nothing there for the story. By hand both are easy, such as bringing a character onto the pinboard to work on their backstory, or giving a photo of a lighthouse to the Lighthouse.
+- **A person, place or scene on the pinboard is the same one, never a copy.** A new name, kind or colour shows there too. If they are deleted, a plain card with the last name stays.
+- **A note that belongs to a person or place is the "In your head" note on their card.** It is written once and shown in both places, and it is known as the author's idea, never as something the book says.
+- **A thread is a thread.** It may carry a few words. Tying never makes anything belong to anyone.
+- **Belonging comes only from dropping on a card or from "Belongs to…".** A person's card on the pinboard takes a pin the same way as their card in the panel. Lying close or overlapping never counts: the card answers visibly first, as a folder does in the Finder, and the pin then goes back to where it lay.
+- **It has its own entry in the sidebar, "Pinboard".** It is not a fourth board behind the switch in Board. The entry comes with the first pin. Until then the board is only in the View menu.
+- **It opens in place of the page, and going back puts the cursor where it was.** Escape goes back once nothing is picked, and so does anything that leads to the page, such as a chapter in the sidebar.
+- **The strip that shows whom a pin belongs to is always there,** in the colour of that kind, not only while the pin is picked. A pin that belongs to nobody has none.
+- **All notes are yellow, like post-its.** There is no colour to choose.
+- **Photos and PDFs can be made larger and smaller,** by a corner or with + and -. Their proportions always stay, and nothing snaps.
+
+## Ask me something
+
+The author's idea, for an evening when they feel they should write and have nothing to write. They ask, and get one question from their own book. What they jot down goes on the pinboard, and never into the book. It takes the place of the page while it is open, because it needs the quiet of one.
+
+- **Only when they ask.** One command in the View menu, below "Where was I?", without a shortcut. No button, no reminder, no count, no streaks, and never by itself.
+- **One question at a time, and only a question.** It never suggests an answer and never says why it asks. The author's words are never rephrased: they only get a capital, and no question mark of ours. The sentence it comes from stands below it, with an empty gap where the hole is, and a click goes there. Where the hole is all there is, it is the sentence before it. Coming back finds the same question and the note as it was.
+- **Two kinds for now:** an open hole, in the author's own words, and "Tell me more about Tobin" for a person who comes up often, or a place the story spends time in, while their card has next to nothing. Often is in more than one scene, so a guard who talks through a single one is left alone. So is a city that is only named, and anybody the reading is unsure about. What the book says about nobody certain counts for everybody it may be about.
+- **What is jotted down is a yellow note** that belongs to that person or place, or to the scene of the hole. The hole stays open, because the jotting isn't the text.
+- **Another question comes without a word about the one before.** Never the same twice in a row, not always the first in the book, and what was asked lately waits until everything else was.
+- **"Don't ask about Tobin" holds for ever,** and is undone like any answer. A hole can only be passed over for now: the author made it.
+- **Closing it keeps what is half written.** Without a letter it leaves nothing behind.
+- **With nothing to ask it says so in one line,** and makes nothing up.
+
+## The board surface
+
+Decided by the author, for the pinboard and all three boards.
+
+- **The ground is plain.** No dots and no grid, so only what the author put there is to be seen.
+- **Cards have the colour of their kind.** In dark mode they are a deep shade of it with light words, not the pastel itself.
+- **Threads on the pinboard hang a little,** like thread between two pins.
+- **Where a thread's words have no room, the thread makes a small loop,** like a real string with a curl in it. It is no symbol: one line of the same thickness and colour that crosses itself once. The words are never gone without a trace, and "the…" is never shown for them. Resting the pointer on the loop or picking the thread shows them all. When there is room again, the thread straightens and they come back.
+- **Zoomed far out, a card shows the first name before a name is cut off,** if the book uses it.
+- **What is picked has a ring** in the accent colour, with a narrow gap around the card.
+- **One line shows where a card falls into line** with another while it is dragged. Between cards of one size there is only one each way, along the edge, so it doesn't run through the words.
+- **The red X on someone who has died is softened** and lies behind the words, so the name can still be read.
 
 ## App icon
 

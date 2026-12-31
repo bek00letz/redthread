@@ -20,7 +20,7 @@ extension TimeReader {
         guard let ready = ready(for: language) else { return nil }
         let nobody = ItemID(block.id.uuid)
         // Only where a name stands matters here. As places, so that nobody is taken for who an age belongs to.
-        let tokens = Tokens(block.plainText, ready, names: names.map { Named(range: $0, item: nobody, kind: .known(.place), isSure: true) }).all
+        let tokens = Tokens(block.textToRead, ready, names: names.map { Named(range: $0, item: nobody, kind: .known(.place), isSure: true) }).all
         var result: [ToldStretch] = []
         for (token, telling) in zip(tokens, Finder.tellings(tokens, block.kind, isAside: isAside, ready)) {
             if let last = result.last, last.sentence == token.sentence, last.isQuoted == token.isSpoken {

@@ -1,4 +1,5 @@
 import AppKit
+import PinboardPage
 import ProjectEditor
 import ProjectModel
 import ProjectSession
@@ -13,11 +14,11 @@ import StoryReading
 ///
 /// While the author writes, nothing here moves, changes or asks. It comes up to date when they turn to the app, which
 /// `WritingAttention` knows, and not before.
-final class PeopleController: NSViewController {
+final class PeopleController: NSViewController, KeyboardKeeper {
     /// Nil in a project that can only be looked at.
     let reader: BookReader?
     private let session: ProjectSession
-    let listPage = PeopleListPage(), cardPage = CardPage()
+    let listPage = PeopleListPage(), cardPage: CardPage, apartPage = TellApartPage()
     /// What a section is called in the sidebar.
     var chapter: (SectionID) -> String = { _ in "" }
     /// Shows words on the page. The keyboard stays here.
@@ -25,6 +26,14 @@ final class PeopleController: NSViewController {
     /// Goes to words on the page to change them.
     var onWrite: (ProjectSession.Place) -> Void = { _ in }
     var onLeave: () -> Void = {}
+    var onRename: (ItemID) -> Void = { _ in }
+    /// See `CardPage.isAsking`.
+    var isAsking: Bool {
+        get { cardPage.isAsking }
+        set { cardPage.isAsking = newValue }
+    }
+    /// Brings somebody to the pinboard.
+    var onShowOnPinboard: (Subject) -> Void = { _ in }
     /// Before anything is kept, so that a letter being composed and the last words typed are in the book first.
     var beforeKeeping: () -> Void = {}
 
@@ -38,12 +47,24 @@ final class PeopleController: NSViewController {
     /// The card that is open, under the identity it was opened with.
     private(set) var open: ItemID?
     private var visit = CardVisit()
+    /// What whoever has the card is called and was called, if they were just renamed. They are found again by it, also after an undo.
+    private var names: [String] = []
+    /// The card that is seen, if it is somebody's or some place's with a name.
+    var openName: ItemID? {
+        guard let open, !cardPage.view.isHidden, let entity = reader?.reading?.entity(open), entity.isNamed else { return nil }
+        return entity.id
+    }
+    /// Several with one name, as long as the author is telling them apart. Nothing of it is kept yet.
+    private(set) var separation: Separation?
+    /// Chapters they opened or closed there.
+    private var turned: Set<SectionID> = []
     private var refreshing: DispatchWorkItem?
     /// The first reading takes a moment. Nothing is said about it before it has taken a while.
     private var isSlow = false
 
-    init(_ session: ProjectSession, model: ReadingModel?) {
+    init(_ session: ProjectSession, model: ReadingModel?, desk: PinboardDesk) {
         self.session = session
+        cardPage = CardPage(desk)
         reader = session.isEditable ? BookReader(session, model: model) : nil
         super.init(nibName: nil, bundle: nil)
         reader?.observe(self) { [weak self] _ in self?.refreshSoon() }
@@ -55,22 +76,34 @@ final class PeopleController: NSViewController {
 
     override func loadView() {
         view = NSView()
-        for page in [listPage, cardPage] as [NSViewController] {
+        for page in pages {
             addChild(page)
             page.view.frame = view.bounds
             page.view.autoresizingMask = [.width, .height]
             view.addSubview(page.view)
         }
         cardPage.view.isHidden = true
+        apartPage.view.isHidden = true
+        apartPage.onBack = { [weak self] in self?.leaveApart() }
+        apartPage.onGo = { [weak self] place, isDone in self?.go(to: place, isDone) }
+        apartPage.onSay = { [weak self] person, places in self?.say(person, places) }
+        apartPage.onTurn = { [weak self] section in
+            self?.turned.formSymmetricDifference([section])
+            self?.showApart()
+        }
+        apartPage.onKeep = { [weak self] in self?.keepApart() }
         cardPage.onLeave = { [weak self] in self?.onLeave() }
         listPage.onOpen = { [weak self] entry in self?.openCard(entry.id) }
         listPage.onLeave = { [weak self] in self?.onLeave() }
+        listPage.carried = { [weak self] in self?.carried($0) }
+        cardPage.onShowOnPinboard = { [weak self] id in self?.onShowOnPinboard(.item(id)) }
         listPage.onButton = { [weak self] button in if button == .pause { self?.reader?.pause() } else { self?.reader?.resume() } }
         cardPage.onBack = { [weak self] in self?.closeCard() }
         cardPage.onOpen = { [weak self] id in self?.openCard(id) }
         cardPage.onGo = { [weak self] place, isDone in self?.go(to: place, isDone) }
         cardPage.onWrite = { [weak self] in self?.go(to: $0, true, isToWrite: true) }
         cardPage.onCorrect = { [weak self] answer in self?.correct(answer) }
+        if reader != nil { cardPage.onRename = { [weak self] in self?.onRename($0) } }
         listPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.onAnswer = { [weak self] question, reply in self?.answer(question, reply) }
@@ -86,12 +119,13 @@ final class PeopleController: NSViewController {
         didSet {
             listPage.textSize = textSize
             cardPage.textSize = textSize
+            apartPage.textSize = textSize
         }
     }
 
     func focus() {
         session.attention.turned()
-        if cardPage.view.isHidden { listPage.focus() } else { cardPage.focus() }
+        if !apartPage.view.isHidden { apartPage.focus() } else if cardPage.view.isHidden { listPage.focus() } else { cardPage.focus() }
     }
 
     // MARK: Being still while they write
@@ -127,12 +161,18 @@ final class PeopleController: NSViewController {
         loadViewIfNeeded()
         let words = reader.map { ReadingWords($0.reading, $0.progress, isPaused: $0.isPaused, language: LanguageChoices.name) } ?? .onlyLooking
         if reader == nil || reader?.reading != nil || isSlow { listPage.show(CastList(reader?.reading, words, lost: reader?.lostAnswers ?? [], chapter: chapter), words) }
+        if let old = separation, let reader, let reading = reader.reading {
+            separation = old.goingOn(in: reading, follow: reader.place)
+            if separation != nil { return showApart() }
+        }
         if open != nil { showCard() }
     }
 
     private func showCard(isAnother: Bool = false) {
-        guard let open, let reader, let reading = reader.reading else { return }
-        guard let card = StoryCard(
+        guard let reader, let reading = reader.reading else { return }
+        // The reading knows somebody by their name, and gives another identity to another name.
+        if let id = open, let now = names.lazy.compactMap({ reading.found(id, called: $0) }).first { open = now }
+        guard let open, let card = StoryCard(
             open, in: reading, questions: visit.questions(of: reader.questions(about: open)), lost: reader.lostAnswers, at: point, follow: reader.place, chapter: chapter
         ) else {
             if cardPage.view.isHidden { closeCard() } else { cardPage.showGone() }
@@ -143,21 +183,38 @@ final class PeopleController: NSViewController {
         turn(to: cardPage)
     }
 
+    /// So that somebody can be dragged to the pinboard. Not before the author has said if this is a person or a place.
+    private func carried(_ entry: CastList.Entry) -> NSPasteboardItem? {
+        guard session.isEditable, case .known = entry.kind else { return nil }
+        return cardPage.desk.reader.item(.item(entry.id))
+    }
+
     // MARK: The list and the card
 
     func openCard(_ id: ItemID) {
+        separation = nil
         session.attention.turned()
         point = place()
         open = id
+        names = []
         visit.open()
         showCard(isAnother: true)
         listPage.list.choose(reader?.reading.map { .entry($0.current(id)) })
     }
 
+    /// Whoever has the card may get another name, or the old one back. The card stays with them.
+    /// - Parameter names: the new one and the old one.
+    func follow(_ id: ItemID, names: [String]) {
+        if let open, reader?.reading?.current(open) == id { self.names = names }
+    }
+
     private func closeCard() {
+        separation = nil
         open = nil
         turn(to: listPage)
     }
+
+    private var pages: [NSViewController] { [listPage, cardPage, apartPage] }
 
     private var hasKeyboard: Bool { (view.window?.firstResponder as? NSView)?.isDescendant(of: view) == true }
 
@@ -166,8 +223,9 @@ final class PeopleController: NSViewController {
     private func turn(to page: NSViewController) {
         guard page.view.isHidden else { return }
         let hadKeyboard = hasKeyboard
-        for other in [listPage, cardPage] as [NSViewController] where other !== page { other.view.isHidden = true }
+        for other in pages where other !== page { other.view.isHidden = true }
         page.view.isHidden = false
+        // A list takes it for itself once more when a click in it is done. By then it is out of sight, and `KeyboardDesk` asks here.
         if hadKeyboard { focus() }
         page.view.fadeIn()
     }
@@ -185,14 +243,19 @@ final class PeopleController: NSViewController {
     }
 
     private func answer(_ question: CardQuestion, _ reply: Reply) {
+        // That there are several says nothing yet about which one is where.
+        if reply == .several, let open { return tellApart(open) }
         keep { try reader?.answer(question.question, reply) }
     }
 
     private func correct(_ answer: StoryCard.Correction.Answer) {
+        if case .tellApart(let id) = answer { return tellApart(id) }
         keep {
             switch answer {
             case .facts(let answers): try reader?.keep(answers)
             case .who(let answer): try reader?.keep(answer)
+            case .join(let id, let other): try reader?.join(id, with: other)
+            case .tellApart: break
             }
         }
     }
@@ -219,21 +282,58 @@ final class PeopleController: NSViewController {
         beforeKeeping()
         session.attention.turned()
         do { try work() } catch AnswerProblem.wordsChanged {
-            cardPage.foot.sayWordsChanged()
             NSSound.beep()
+            refresh()
+            return apartPage.view.isHidden ? cardPage.foot.sayWordsChanged() : apartPage.sayWordsChanged()
         } catch { NSSound.beep() }
         refresh()
     }
-}
 
-extension NSView {
-    /// For a page that takes the place of another.
-    func fadeIn() {
-        guard window?.isVisible == true, !Motion.isReduced else { return alphaValue = 1 }
-        alphaValue = 0
-        NSAnimationContext.runAnimationGroup { context in
-            Motion.settle(context, 0.25)
-            animator().alphaValue = 1
+    // MARK: Several with one name
+
+    /// They asked for this page, and its numbers and Escape are for the keyboard. A click on a button leaves that where it
+    /// was, and on the page a number would be written into the book.
+    private func tellApart(_ id: ItemID) {
+        beforeKeeping()
+        session.attention.turned()
+        guard let new = reader?.separation(of: id) else { return NSSound.beep() }
+        (separation, turned) = (new, [])
+        showApart(isAnother: true)
+        focus()
+    }
+
+    private func showApart(isAnother: Bool = false) {
+        guard let separation, let reader, let reading = reader.reading else { return }
+        let list = NamesakeList(separation, in: reading, turned: turned, follow: reader.place, chapter: chapter)
+        apartPage.show(list, from: cardPage.card?.name ?? separation.name, isAnother: isAnother)
+        turn(to: apartPage)
+    }
+
+    private func say(_ person: Int, _ places: [Int]) {
+        guard let before = separation, let reader, let reading = reader.reading else { return }
+        // A chapter that was open stays open, also when everything in it is clear now, and the other way round.
+        func open(_ one: Separation) -> Set<SectionID> {
+            Set(NamesakeList(one, in: reading, turned: turned, follow: reader.place, chapter: { _ in "" }).rows.compactMap { if case .chapter(let one) = $0, one.isOpen { one.section } else { nil } })
         }
+        var after = before
+        after.say(person, at: places)
+        turned.formSymmetricDifference(open(before).symmetricDifference(open(after)))
+        separation = after
+        showApart()
+    }
+
+    private func keepApart() {
+        guard let separation else { return }
+        keep {
+            let people = try reader?.keep(separation) ?? []
+            self.separation = nil
+            // Where nothing is unclear any more, there is no card for what was.
+            if let open, let shared = reader?.reading?.record.sharedName(of: open), shared.rest == open { self.open = people.first ?? open }
+        }
+    }
+
+    private func leaveApart() {
+        separation = nil
+        showCard()
     }
 }

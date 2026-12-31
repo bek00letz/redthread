@@ -12,6 +12,10 @@ public enum EditError: Error, Equatable, Sendable {
     case noSuchKind
     case noSuchLabel
     case noSuchNote
+    case noSuchPin
+    case noSuchThread
+    /// A pin can't belong to somebody, or to a place or scene, that isn't in the project.
+    case noSuchOwner
     case nothingBefore
     case differentWorlds
     case wouldContainItself

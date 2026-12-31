@@ -39,7 +39,9 @@ final class FindController {
 
     func open(inProject: Bool, isReplacing: Bool? = nil, words: String? = nil) {
         guard let editor = split.editor else { return }
+        split.showPage()
         editor.finishTyping()
+        split.renaming.close()
         let place = editor.selection
         if let words { look(words) } else if search.query.words.isEmpty, let shared = Self.shared { look(shared) }
         let isReplacing = (isReplacing ?? search.isReplacing) && canReplace
@@ -246,6 +248,7 @@ final class FindController {
             MainMenu.item("Find…", #selector(ProjectSplitController.findInChapter(_:)), "f"),
             MainMenu.item("Find in project…", #selector(ProjectSplitController.findInProject(_:)), "f", [.command, .shift]),
             replaceItem(),
+            ProjectSplitController.renameEverywhereItem(),
             nextItem(), previousItem(),
             MainMenu.item("Use selection for find", #selector(ProjectSplitController.useSelectionForFind(_:)), "e"),
             MainMenu.item("Jump to selection", #selector(ProjectSplitController.jumpToSelection(_:)), "j"),
@@ -300,6 +303,7 @@ extension ProjectSplitController {
         switch item.action {
         case #selector(findInChapter(_:)), #selector(findInProject(_:)), #selector(jumpToSelection(_:)): return editor != nil
         case #selector(findAndReplace(_:)): return editor != nil && session.isEditable
+        case #selector(renameEverywhere(_:)): return (item as? NSMenuItem)?.representedObject != nil || nameToChange != nil
         case #selector(findNext(_:)), #selector(findPrevious(_:)): return editor != nil && !(find.search.isOpen && find.search.result.matches.isEmpty)
         case #selector(useSelectionForFind(_:)): return find.selectedWords != nil
         case #selector(toggleMatchCase(_:)): return option(find.search.query.matchesCase)

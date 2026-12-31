@@ -107,6 +107,13 @@ extension FactLanguage {
             "to": list("to"),
             "of": list("of"),
             "born": list("born raised"),
+            // Somebody who does something "in Larkhouse" is there, and so is whoever "reached" it, or "went" to it.
+            "atPlace": list("in into inside at through throughout across near outside around"),
+            "reach": list("reached reaches entered enters left leaves crossed crosses visited visits"),
+            "go": list("went goes came comes walked walks ran runs drove drives rode rides sailed sails climbed climbs hurried hurries hastened hastens rushed rushes travelled traveled travels returned returns got gets"),
+            // With one of these the place is only looked at, thought of, told about, or part of what somebody is.
+            "elsewhere": list("about of from for looked looks stared stares pointed points remembered remembers recalled recalls dreamed dreamt dreams missed "
+                + "misses read reads wrote writes lived lives worked works born raised grew grows used"),
             "became": list("became become becomes"),
             // After one of these stands somebody it isn't true of. "But" is one only after a word for everybody.
             "except": list("except save unlike excluding besides"),

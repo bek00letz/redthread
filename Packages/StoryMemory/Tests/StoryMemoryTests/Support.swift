@@ -125,7 +125,7 @@ extension StoryRecord {
             switch question.subject {
             case .same(let first, let second): Set([first, second]) == [one, two]
             case .which(let first, let options): (first == one && options.contains(two)) || (first == two && options.contains(one))
-            case .kind, .shared, .inside: false
+            case .kind, .shared, .meant, .inside: false
             }
         }
     }

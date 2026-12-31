@@ -35,7 +35,7 @@ struct Grouping {
     let dates: (Hit) -> Set<String>
     private(set) var groups: [Group] = []
     private(set) var asks: [Ask] = []
-    /// Names with a sign beside them that several people have them: "the other Ann", "Ann the younger".
+    /// Names with a sign beside them that several people have them: "the other Ann".
     private(set) var marked: Set<Int> = []
     /// The chapters each name is written in.
     private let chapters: [Set<Int>]
@@ -132,7 +132,14 @@ struct Grouping {
                 strangers.append(form)
             }
         }
-        for form in strangers where !joinOtherAlphabet(form) { start(form) }
+        // "Old Tom" goes with "Tom", which stays the main name.
+        for form in strangers.filter({ forms.all[$0].side == nil }) + strangers.filter({ forms.all[$0].side != nil }) where !joinOtherAlphabet(form) {
+            if forms.all[form].side != nil, let group = candidates(for: form, where: { $0.core == core(form) }).first {
+                attach(form, to: group, Judgement(.likely, [.firstName]))
+            } else {
+                start(form)
+            }
+        }
         for form in titleOnly where !joinAuthors(form) {
             let options = groups.indices.filter { isClaimed(form, $0) && allows(form, $0) }
             if options.count == 1, opinion(form, options[0]) == true {
@@ -190,18 +197,7 @@ struct Grouping {
     }
 
     private func isMarkedAsShared(_ form: Int) -> Bool {
-        guard !rules.onlyOne.contains(forms.all[form].key) else { return false }
-        return forms.all[form].hits.contains { hit in
-            let words = forms.blocks[hit.block].words
-            guard forms.blocks[hit.block].isEnglish else { return false }
-            if hit.first > 0, words[hit.first].continues(words[hit.first - 1]),
-               LanguageRules.markersBefore.contains(words[hit.first - 1].key.lowercased()) { return true }
-            var next = hit.last + 1
-            func follows() -> Bool { next < words.count && ["", ","].contains(words[next].gap.trimmingCharacters(in: .whitespaces)) }
-            guard follows() else { return false }
-            if words[next].key == "the" { next += 1 }
-            return follows() && LanguageRules.markersAfter.contains(words[next].key.lowercased())
-        }
+        !rules.onlyOne.contains(forms.all[form].key) && forms.all[form].hits.contains { forms.otherOne($0) != nil }
     }
 
     /// Whether an answer settles the mentions of a name in a group. "There is only one Ann" speaks of Ann Lee,

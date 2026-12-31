@@ -81,7 +81,7 @@ struct Story {
             header.title = ExactString(plain(lines.removeFirst(), .sectionTitle(id)))
             var opening: [TextBlock] = [], scenes: [ProjectScene] = []
             for line in lines where !line.isEmpty {
-                let isMarked = line.dropFirst().first == " " && "~^|>".contains(line.first!) || line.hasPrefix("## ")
+                let isMarked = line.dropFirst().first == " " && "~^|>»".contains(line.first!) || line.hasPrefix("## ")
                 let body = isMarked ? String(line.drop { $0 != " " }.dropFirst()) : line
                 switch isMarked ? String(line.prefix { $0 != " " }) : "" {
                 case "##":
@@ -97,7 +97,7 @@ struct Story {
                         scenes[scenes.count - 1] = ProjectScene(header: scene.header, blocks: scene.blocks.dropLast() + [adding(scene.blocks.last!)])
                     } else { opening[opening.count - 1] = adding(opening.last!) }
                 case let kind:
-                    let new = block(body, ids.make(), kind == "|" ? .verse : kind == ">" ? .letter : .paragraph)
+                    let new = block(body, ids.make(), kind == "|" ? .verse : kind == ">" ? .letter : kind == "»" ? .quote : .paragraph)
                     if let scene = scenes.last {
                         let old = scene.blocks.filter { $0.length > 0 }
                         scenes[scenes.count - 1] = ProjectScene(header: scene.header, blocks: old + [new])

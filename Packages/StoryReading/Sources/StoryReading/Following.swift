@@ -1,4 +1,6 @@
 import ProjectModel
+import ProjectSession
+import StoryMemory
 
 /// Where words that were read are now.
 public struct FollowedPassage: Hashable, Sendable {
@@ -35,12 +37,13 @@ struct Follower {
 
     func follow(_ passage: Passage) -> FollowedPassage {
         let gone = FollowedPassage(passage: nil, section: nil, isBeingReadAgain: true)
-        guard let home = homes[passage.block] else { return gone }
+        guard let home = homes[passage.block],
+              let before = old.sections[home]?.everyBlock.first(where: { $0.id == passage.block }), before.reads(passage)
+        else { return gone }
         // A section that didn't change still has it, wherever the section is now.
         if now.sections[home] != nil, !changedSections.contains(home) {
             return FollowedPassage(passage: passage, section: home, isBeingReadAgain: false)
         }
-        guard let before = old.sections[home]?.everyBlock.first(where: { $0.id == passage.block }) else { return gone }
         if let found = changed[passage.block] {
             if found.block.inlines == before.inlines {
                 return FollowedPassage(passage: passage, section: found.section, isBeingReadAgain: false)
@@ -119,6 +122,16 @@ extension Passage {
     }
 }
 
+extension TextBlock {
+    /// Whether these words are in it at this place. A card can be from an earlier reading than the one that is followed.
+    fileprivate func reads(_ passage: Passage) -> Bool {
+        let text = plainText.utf16
+        guard let start = text.index(text.startIndex, offsetBy: passage.range.lowerBound, limitedBy: text.endIndex),
+              let end = text.index(start, offsetBy: passage.range.count, limitedBy: text.endIndex) else { return false }
+        return text[start..<end].elementsEqual(passage.quote.string.utf16)
+    }
+}
+
 extension ProjectSection {
     /// Whether it has the same words in the same paragraphs. Its title, notes, labels and targets are nothing to read.
     func reads(as other: ProjectSection?) -> Bool {
@@ -140,5 +153,26 @@ extension Project {
     func saysTheSame(as other: Project) -> Bool {
         decisions == other.decisions && items == other.items && worlds == other.worlds && findingRules == other.findingRules && kinds == other.kinds
             && kindAssignments == other.kindAssignments
+    }
+}
+
+extension BookReader {
+    /// Whose name these words are, or the caret is in. Nil for words such as "her father", which are nobody's name.
+    public func name(at place: ProjectSession.Place) -> ItemID? {
+        guard let reading, let section = session.project.sections[place.section], section.length >= place.range.upperBound else { return nil }
+        let start = section.location(at: place.range.lowerBound), words = start.offset...(start.offset + place.range.count)
+        return reading.record.entities.first { entity in
+            entity.isNamed && entity.mentions.contains { mention in
+                guard mention.passage.block == start.block, mention.passage.quote.string.first?.isUppercase == true, let now = self.place(of: mention.passage).passage else { return false }
+                return now.block == start.block && now.range.lowerBound <= words.lowerBound && words.upperBound <= now.range.upperBound
+            }
+        }?.id
+    }
+}
+
+extension BookReading {
+    /// Somebody whose identity went with their old name, found by one of their names.
+    public func found(_ id: ItemID, called name: String) -> ItemID? {
+        project.worlds.lazy.map { record.whoIsNow(id, called: ExactString(name), in: $0.id, project) }.first { record.entity($0) != nil }
     }
 }

@@ -56,6 +56,15 @@ class AppTestCase: XCTestCase {
         choose(inOpenMenu: title, line: line)
     }
 
+    /// As a careful hand does it. `press(forDuration:thenDragTo:)` is a finger: it presses no button of the mouse, so on a Mac
+    /// no drag ever begins.
+    func drag(_ start: XCUICoordinate, to end: XCUICoordinate, holding: TimeInterval) {
+        start.click(forDuration: 0.6, thenDragTo: end, withVelocity: .init(CGFloat(Self.dragSpeed)), thenHoldForDuration: holding)
+    }
+
+    /// Points in a second.
+    static let dragSpeed = 300.0
+
     func keep(_ name: String) {
         // Nothing under the pointer shows its tip or its highlight.
         pointElsewhere()
@@ -140,6 +149,23 @@ class AppTestCase: XCTestCase {
         let windows = app.windows.allElementsBoundByIndex.map(\.title)
         let sheets = app.sheets.staticTexts.allElementsBoundByIndex.prefix(6).map { $0.value as? String ?? "" }
         return "There are windows \(windows) and sheets \(sheets)"
+    }
+
+    /// The question about holes, which comes before a book is printed or exported.
+    func answer(_ title: String) {
+        let button = app.windows.firstMatch.sheets.firstMatch.buttons[title].firstMatch
+        assertComes(button, "The question")
+        button.click()
+    }
+
+    /// As far as the window that saves. Nothing is saved from here.
+    func exportAndCancel(_ title: String) {
+        choose("File", "Export", title)
+        answer("Export anyway")
+        let sheet = app.windows.firstMatch.sheets.firstMatch
+        assertComes(sheet.buttons["Export"].firstMatch, "The window that saves")
+        sheet.buttons["Cancel"].firstMatch.click()
+        assertGoes(sheet, "The window that saves")
     }
 
     func assertComes(_ element: XCUIElement, _ what: String, line: UInt = #line) {

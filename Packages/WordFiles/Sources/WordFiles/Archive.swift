@@ -56,7 +56,7 @@ final class WordArchive {
         if zip.entries.keys.contains(where: { $0.hasSuffix(".iwa") || $0 == "index.zip" || $0 == "index.xml" }) {
             throw WordFileError.notWord(.pages)
         }
-        if let type = try zip.read("mimetype", limit: 1024),
+        if let type = try inWords({ try zip.read("mimetype", limit: 1024) }),
            String(decoding: type, as: UTF8.self).contains("opendocument") {
             throw WordFileError.notWord(.openDocument)
         }
@@ -73,7 +73,7 @@ final class WordArchive {
 
     func read(_ part: String, limit: Int) throws -> Data? {
         pass(part)
-        let data = try zip.read(part, limit: min(limit, remaining))
+        let data = try inWords { try zip.read(part, limit: min(limit, remaining)) }
         remaining -= data?.count ?? 0
         return data
     }

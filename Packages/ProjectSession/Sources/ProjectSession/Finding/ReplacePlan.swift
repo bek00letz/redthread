@@ -93,33 +93,44 @@ public struct FoundSentence: Hashable, Sendable {
     ///   - lead: about how many characters may stand before the words, so that they are seen in a narrow list.
     ///   - plan: shows the sentence as it will be. What is left out in it stays as it is.
     public init(_ index: Int, in result: FindResult, _ plan: ReplacePlan? = nil, lead: Int = 28) {
-        let match = result.matches[index], text = match.text.text.string as NSString
-        let sentence = Self.sentence(around: match.range, in: text)
-        /// Others in the same sentence.
-        func others(_ step: Int) -> [FindMatch] {
-            guard plan != nil else { return [] }
-            var found: [FindMatch] = [], next = index + step
-            while result.matches.indices.contains(next), case let other = result.matches[next], other.text === match.text,
-                  other.range.lowerBound >= sentence.lowerBound, other.range.upperBound <= sentence.upperBound {
-                found.append(other)
-                next += step
+        let match = result.matches[index]
+        var changes: [Change] = []
+        if let plan {
+            // Others in the same sentence are never far.
+            for step in [-1, 1] {
+                var next = index + step
+                while result.matches.indices.contains(next), case let other = result.matches[next], other.text === match.text,
+                      abs(other.range.lowerBound - match.range.lowerBound) <= Self.reach * 2 {
+                    if plan.changes(other) { changes.append((other.range, plan.newWords(for: other))) }
+                    next += step
+                }
             }
-            return step < 0 ? found.reversed() : found
+            if plan.changes(match) { changes.append((match.range, plan.newWords(for: match))) }
         }
-        func words(_ range: Range<Int>, _ matches: [FindMatch]) -> String {
-            var words = "", position = range.lowerBound
-            for match in matches where plan?.changes(match) == true {
-                words += text.substring(with: NSRange(position..<match.range.lowerBound)) + (plan?.newWords(for: match) ?? "")
-                position = match.range.upperBound
+        self.init(around: match.range, in: match.text.text, changes, lead: lead)
+    }
+
+    /// Words at a place in a text, and what comes there instead.
+    public typealias Change = (range: Range<Int>, new: String)
+
+    /// The sentence as it will be once some words in the text are others.
+    /// - Parameter changes: in any order. Those outside the sentence don't matter.
+    public init(around range: Range<Int>, in text: ExactString, _ changes: [Change], lead: Int = 28) {
+        let text = text.string as NSString, sentence = Self.sentence(around: range, in: text)
+        let changes = changes.sorted { $0.range.lowerBound < $1.range.lowerBound }
+        func words(_ part: Range<Int>) -> String {
+            var words = "", position = part.lowerBound
+            for change in changes where change.range.lowerBound >= position && change.range.upperBound <= part.upperBound {
+                words += text.substring(with: NSRange(position..<change.range.lowerBound)) + change.new
+                position = change.range.upperBound
             }
-            return Self.line(words + text.substring(with: NSRange(position..<range.upperBound)))
+            return Self.line(words + text.substring(with: NSRange(position..<part.upperBound)))
         }
-        before = Self.end(of: words(sentence.lowerBound..<match.range.lowerBound, others(-1)), lead)
-        let isNew = plan?.changes(match) == true
-        let new = isNew ? plan?.newWords(for: match) ?? "" : ""
-        state = !isNew ? .found : new.isEmpty ? .takenOut : .new
-        self.words = state == .new ? new : Self.line(text.substring(with: NSRange(match.range)))
-        after = words(match.range.upperBound..<sentence.upperBound, others(1))
+        before = Self.end(of: words(sentence.lowerBound..<range.lowerBound), lead)
+        let new = changes.first { $0.range == range }?.new
+        state = new.map { $0.isEmpty ? .takenOut : .new } ?? .found
+        self.words = state == .new ? new ?? "" : Self.line(text.substring(with: NSRange(range)))
+        after = words(range.upperBound..<sentence.upperBound)
         trim()
     }
 
@@ -140,10 +151,13 @@ public struct FoundSentence: Hashable, Sendable {
         while after.last?.isWhitespace == true { after.removeLast() }
     }
 
+    /// How far a sentence is looked for on either side.
+    private static let reach = 300
+
     /// A whole chapter can be one paragraph, so only what is near is read.
     private static func sentence(around range: Range<Int>, in text: NSString) -> Range<Int> {
-        let low = text.rangeOfComposedCharacterSequence(at: max(0, range.lowerBound - 300)).location
-        let far = min(text.length, range.upperBound + 300)
+        let low = text.rangeOfComposedCharacterSequence(at: max(0, range.lowerBound - reach)).location
+        let far = min(text.length, range.upperBound + reach)
         let high = far == text.length ? far : text.rangeOfComposedCharacterSequence(at: far).location
         var found = range
         text.enumerateSubstrings(in: NSRange(low..<high), options: [.bySentences, .substringNotRequired]) { _, sentence, _, stop in

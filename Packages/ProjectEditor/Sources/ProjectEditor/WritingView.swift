@@ -35,6 +35,11 @@ protocol WritingViewOwner: AnyObject {
     var sceneGap: CGFloat { get }
     /// The letters somebody in the story wrote, each as one range.
     var letters: [Range<Int>] { get }
+    /// What the author left open, and brackets they said are none.
+    var holes: [Range<Int>] { get }
+    var ordinaryBrackets: [Range<Int>] { get }
+    /// - Parameter position: of the opening bracket on the page.
+    func setHole(_ isHole: Bool, at position: Int)
     var quoteMarks: [ShownText.QuoteMark] { get }
     /// What was cut and added since an older version.
     var shownMarks: MarkedSection? { get }
@@ -166,6 +171,7 @@ class WritingView: CheckedView {
 
     // Composing Japanese, or an accent, passes through these. The owner hears about each step.
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        forgetBracket()
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
         owner?.viewDidEdit()
     }
@@ -176,6 +182,7 @@ class WritingView: CheckedView {
     }
 
     override func insertText(_ string: Any, replacementRange: NSRange) {
+        forgetBracket()
         super.insertText(string, replacementRange: replacementRange)
         owner?.viewDidEdit()
     }
@@ -227,6 +234,20 @@ class WritingView: CheckedView {
         return owner?.dragged(drop) ?? drop()
     }
 
+    /// The dragged words were taken by the app, which has already changed the project.
+    var isDragDone = false
+
+    override func draggingSession(_ session: NSDraggingSession, endedAt point: NSPoint, operation: NSDragOperation) {
+        super.draggingSession(session, endedAt: point, operation: isDragDone ? [] : operation)
+        isDragDone = false
+    }
+
+    // MARK: Spelling
+
+    override func isLeftAlone(_ range: NSRange) -> Bool {
+        owner?.holes.contains { NSRange($0).intersection(range) != nil } == true
+    }
+
     // MARK: Styles
 
     @objc func toggleBold(_ sender: Any?) { owner?.toggle(.strong) }
@@ -275,7 +296,10 @@ class WritingView: CheckedView {
                 return setSelectedRange(place)
             }
         }
+        let hole = isPlain && event.clickCount == 1 ? holeToFill(at: point) : nil
+        // This lasts until the button is up, so words can be selected from inside a hole as from anywhere.
         super.mouseDown(with: event)
+        offer(hole)
     }
 
     /// The number of a note is small, so a click close to it counts too.
@@ -340,9 +364,10 @@ class WritingView: CheckedView {
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         guard let owner, let layoutManager, let textContainer,
-              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty
+              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || !owner.holes.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty
         else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
+        drawHoles(owner, visible)
         drawChanges(.added, owner, visible)
         drawFound(.behind, owner)
         drawSceneBreaks(owner, visible, layoutManager, textContainer)
@@ -470,6 +495,7 @@ class WritingView: CheckedView {
         let text = super.accessibilityAttributedString(for: range)
         let marks = (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
             + (owner?.foundMarks.words ?? []).map { ($0.range, $0.isCurrent ? "found, current" : "found") }
+            + (owner?.holes ?? []).map { ($0, "hole") }
             + [owner?.foundMarks.looked].compactMap { $0.map { ($0, "marked") } }
         guard let text, !marks.isEmpty else { return text }
         let spoken = NSMutableAttributedString(attributedString: text)

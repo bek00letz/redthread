@@ -57,7 +57,8 @@ What the model refuses is not asked again until the words or the model change. W
 | Is "her father" him? | yes, no, for these words only | `mention`, `not-about` |
 | Which of these? | one of them, none | `same-thing`, `different-things` |
 | Person, place or neither? | each | `is-a`, `not-a-name` |
-| Is everyone called this one person? | yes. For two people, `separate` | `only-one`, `mention` |
+| Is everyone called this one person? | yes. For several people the app opens the list below, and nothing is kept before that | `only-one`, `mention` |
+| Which Tom is this? | each of them | `mention` |
 | Is this place inside that one? | yes, no | `inside`, `not-inside` |
 | Whose is this? | one of them, not theirs, says nothing about anyone | `fact`, `not-about`, `misread` |
 | Two facts that don't fit | both are right | `still-fits` |
@@ -72,8 +73,16 @@ What the model refuses is not asked again until the words or the model change. W
 - **Without being asked** the author can say all of this too, with `keep`: a fact they point at, the date the story hangs on, real history, two things at the same time, a birth. The passages are of the text as it is now.
 - **When the story moves,** call `project.moveBirths(with:in:)` in the same change that gives the anchor its new date. The births the author gave move along, and one undo takes back both.
 - A later answer replaces what it contradicts.
-- `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is.
+- `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is. Only an item can have pins, so whoever pins something to somebody confirms them in the same undo. An item that was told apart from another with the same name has only the places the author showed: the name alone stays the other one's.
 - `reader.lostAnswers` are answers that said something and whose words are gone from the text. `move(_:to:)` puts one on other words, `forget` lets it go, each as one undo. If the words come back, the answer holds again by itself. A fact about somebody nobody finds any more is one too, with `gone == nil`, once the model has read everything. Words in a chapter this Mac can't open are not called gone. A no is never listed: with its words gone it has nothing left to say.
+
+## Telling people with one name apart
+
+`reader.separation(of:)` has every place of the name and who is meant there, filled in by the same rule the next reading goes by ([MEMORY.md](MEMORY.md#several-with-one-name)). `say(person, at:)` settles one place or a whole chapter, and the others nearby follow. One number more than there are people is somebody new, so there can be any number. `reader.keep(separation)` keeps only what the author said and what the guesses rest on, as one undo. If the book is read again meanwhile, `goingOn` takes along what they said so far.
+
+`reader.join` makes two of them one, or all, as one undo. It takes back only the answers that told them apart. Everything else said about either of them goes to the one who is left. `Project.handOver` in `Separation.swift` is the one place where that happens, so whatever else can belong to somebody has to change hands there too. If they are items of the project, the items are joined with `joinItems`, and their notes and what is pinned to them follow. Telling people apart moves nothing: whoever had the card keeps everything, and whoever is new begins with nothing.
+
+**Who comes before what.** If two facts or ages don't fit and the text has a sign that there may be two, or it isn't clear who is meant, "one person or two?" is asked in their place, or three if the text says three. Only after "one person" does the contradiction come. With no sign at all the contradiction is asked, and a right click on its sentences says "This is two people…", like the "…" on the card.
 
 ## Never asked twice
 
@@ -98,6 +107,7 @@ An answer settles its question, and so does "don't ask this". One rule in `Settl
 - "Not his" holds for him only. The question stays for the others it may be.
 - "Both are right" holds as long as both passages do.
 - A question about "her father" is settled for that chapter.
+- **"Don't ask about Tobin"** is a `never-ask` of its own, with `tell-more` as what was asked. It settles only that he isn't offered in [Ask me something](DESIGN.md#ask-me-something) (`BookReader.leaveAlone`). His card and every other question stay.
 - If one is split twice, or its words are typed again in another paragraph, it may be asked once more.
 - Moving the words within a footnote is not followed closely yet.
 

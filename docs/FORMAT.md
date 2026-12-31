@@ -1,6 +1,6 @@
 # The project file
 
-Status: format 1.2. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
+Status: format 1.3. A book with neither a pinboard nor chosen pages is still written as 1.2. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
 
 A project is a folder that the Finder shows as one document. Inside are plain text files (JSON) and the pictures exactly as they were added. The author's words can be read with any text editor, without this app.
 
@@ -13,8 +13,9 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 | `sections/<identity>.json` | One chapter, story, essay, poem or act: its words and everything in them |
 | `story.json` | People, places, questions and other items: their identity and what the author said about them |
 | `decisions.json` | The author's decisions, including the kind they gave a card and what they said about people, facts and dates |
+| `board.json` | The pinboard. Only in a book in which something was pinned |
 | `history/<year>.json` | How many words were written on which day, in which section |
-| `assets/<fingerprint>.<type>` | Pictures, never recompressed. The same picture is stored once. |
+| `assets/<fingerprint>.<type>` | Pictures, and PDFs from the pinboard, never recompressed. The same file is stored once. |
 | `versions/` | Named versions of the whole project. Chapters that did not change between versions share one copy. |
 | `damaged/` | Files that could not be read, set aside when the project needed their name |
 
@@ -30,6 +31,7 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 - **Language** is set on the project. A section, block or run of text names its own only where it differs. Text moved into a place with another language is marked with its own.
 - **Text is compared byte by byte.** "é" typed as one character and "é" typed as "e" plus an accent look the same and are kept as they were typed.
 - **A form** (novel, essays, screenplay) is a name. What it offers is a table in the app. Changing it never touches the text.
+- **A hole** is nothing but the author's brackets, so nothing is stored about it. `Hole` finds them. Brackets the author said are ordinary have the style `not-a-hole` on the opening one. Reading a paragraph takes that style off every other character, so it can't spread, also when an older program continued it while somebody typed. An older program carries it along like any style it does not know, checked with the build of 64aef1e9: every letter and every mark came back.
 - **A world** is the scope of the memory. A section uses its own world, or its part's, or the project's first. Collections, essays and verse start a new world for each piece.
 
 ## Identities
@@ -96,6 +98,15 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 
 **Words** are counted in the text, footnotes and captions, not in titles or notes. The system decides where a word begins, so languages without spaces work too. A hyphen inside a word does not make two.
 
+## Pages
+
+`pages` in `project.json` is how the project is printed, if the author chose something: `{"design": "book", "size": "a5"}`.
+
+- `design` is `manuscript` or `book`, `size` is `a4`, `letter`, `a5` or `digest` (5.5 × 8.5 inches). Each may be missing.
+- **Nothing here means the usual:** a manuscript, on the paper of the region the Mac is set to. The same goes for a name this version doesn't know, and for a size that isn't one of the design's.
+- What isn't known is kept and written back, whatever it is. It never makes the project a damaged part. Choosing again changes the two names and leaves the rest.
+- It is only a choice. Margins, fonts and everything else about a design are in the app ([PAGES.md](PAGES.md)).
+
 ## Writing history
 
 For the author only: a day, a section, the words added and removed, and the words brought in. No times, and nothing about the Mac.
@@ -105,6 +116,7 @@ For the author only: a day, a section, the words added and removed, and the word
 - Pasting, cutting, dragging, importing and duplicating.
 - Moving, splitting, joining or deleting whole scenes and sections.
 - Going back to a version, find and replace, renaming, and wording the app or an assistant suggested.
+- A hole. The words that fill it count, and nothing is taken off for the hole itself. If its opening bracket and its words were typed in one undo step and the closing one in another, the words are in the day as added and as removed, and the net is right.
 
 **`brought` is the words that came from outside the book that day:** pasted, dropped, or from a Word or Pages file. They were written some other day, which the app can't know, so they are never part of `added`.
 
@@ -169,12 +181,41 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 
 - **`misread` and `still-fits` were names without a meaning in 1.1,** and nothing wrote them.
 - **Somebody the project has no item for** is known by identity and by name. `names` holds what they are called and `world` where, for `fact`, `not-about`, `born` and `mention`. The name counts when the identity is gone, for example after a rename or on another Mac.
-- **`later` and `never-ask` say what was asked:** `answer` is the kind of decision that would settle it, such as `same-thing` or `fact`. A question about names holds the names, one about words the passages. [READING.md](READING.md#never-asked-twice) says when it still counts.
+- **`later` and `never-ask` say what was asked:** `answer` is the kind of decision that would settle it, such as `same-thing` or `fact`. A question about names holds the names, one about words the passages. `tell-more` is no kind of its own: it says that the author doesn't want to be asked to say more about the subject, who may not be in the project yet. [READING.md](READING.md#never-asked-twice) says when it still counts.
 - **`comesBack` is a plain day** like those in the writing history (`2031-04-02`), on the author's calendar when they answered. Changing time zone moves nothing.
 - A day that can't be read stays in the file as it is, and the question stays away.
 - `Packages/StoryReading` turns these into its own types and back, in one file.
 
+## The pinboard
+
+`board.json` holds what the author pinned: `pins` and `threads`. It comes with the first pin and stays from then on, also when the last pin is gone or Undo went back before the first. So an empty board and no board are two things: an empty one says there are no pins, none says nothing.
+
+| A pin | |
+|---|---|
+| `id` | Its identity |
+| `at` | `x` and `y` of its upper left corner, in points of the board, to a hundredth |
+| `size` | `width` and `height` of what it shows, without the strip below it. A picture and a PDF get it when they are pinned, so that their room is known before the file has been read. Otherwise only if the author chose them |
+| `shows` | `picture` (`asset`, `name`), `pdf` (`asset`, `page`, `name`), `note` (`text`), `clipping` (`text`, `source`), `link` (`address`, `title`) or `card` (`of`, `name`) |
+| `belongsTo` | People, places, chapters and scenes, such as `item:<identity>` or `scene:<identity>` |
+
+A later pin in the list lies above an earlier one. A thread has `id`, `from`, `to` and perhaps a `label`.
+
+- **Nothing here is text of the book.** It isn't counted, exported, searched or read by the memory, and the app puts nothing here by itself. A rename offers the author's own notes and the words on threads as a group of their own. Clippings, links and PDFs are somebody else's words and never change.
+- **A `card` is a person, place, chapter or scene of the book,** named in `of` by its identity, such as `item:<identity>`. It is the same one, so its name, kind and colour are looked up and not stored, and joining leads to the one that remains. `name` is what it was called last, for a card whose own is gone. It is written down when the board changes and when somebody goes, not with every new name: that is no change of the board.
+- **Belonging, threads and cards are three things.** A thread to somebody's card doesn't make a pin belong to them.
+- **A tie with a `type` is of a kind this version doesn't know.** It is kept, never shown as a thread, and goes only with one of its pins.
+- **A note is stored in one place.** The author's one text about a scene, chapter, person or place is the `note` of that scene, section or item, as before. A note that was pinned is in its pin, and `belongsTo` says whose it is. "In your head" shows the first and then the pinned ones, and a change goes to where the note is stored. Neither is ever copied into the other.
+- **Whom a pin belongs to is kept as the author said it,** and worked out when it is shown (`Belongings`). When two items become one, the pin belongs to the one that remains, and to its own again if that is undone. Telling people apart moves nothing: whoever had the card keeps the pins. A scene that is joined hands its pins to the one it is in, or to the chapter if it became part of the opening.
+- **A person, place or scene that is deleted leaves the pin.** It belongs to nobody then, and to them again if Undo or a version brings them back.
+- **A pin taken off the board takes its threads along.**
+- **A pin of a kind this version doesn't know** stays with all its fields, as does an unknown owner or field.
+- **A pin without an identity or a place, or with a number that isn't one,** makes the board a damaged part. The book opens without it, the file stays byte for byte, and it is set aside when something new is pinned.
+- **For everything else it is a part like any other:** listed in the manifest, waited for when it is still to come, kept in versions, written in the journal. What a pin shows counts as used.
+
 ## Going back to an older version
+
+**A version without a board leaves the current one alone.** It is from before the first pin, or a program made it that doesn't know boards. The same goes for one whose board can't be read.
+
 
 **Everything is as it was, except what the author has said since.** They should not have to say it twice.
 
@@ -242,7 +283,11 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 
    **The author can stop waiting** ("Keep what is here", `keepWhatIsHere`). What is here of every such part becomes the ordinary one, all in one save, which also keeps it as a version. If the save fails, nothing has changed. This Mac remembers which ones were passed over. If one of them comes after all, it is shown, and a bar says so. If the book is open then, what is on the page is kept as a version first, the same way as when going back to the last save. A part of which nothing is here goes on waiting.
 
-   **What is written in it afterwards can't go with the file either** (`KeptParts`). For as long as the newer one can still come, this Mac keeps its own copy of the part, with its pictures, in `Kept`. It is written before each save. If the newer one lands while the book is closed, opening the book makes a version of that copy and saves it at once. If that can't be written, it goes with the next save, and the copy stays until one is done. The bar only says that it is under Older versions if a version holds exactly what was here last. A file that is moved or renamed, also while the book is closed, keeps its copy and the decision. The copy goes when nothing can come any more, or with the project.
+   **What is written in it afterwards can't go with the file either** (`KeptParts`). This Mac keeps its own copy of the part, with its pictures, in `Kept`, written before each save. The question is not whether the announced one came. It is whether something stands there now that this Mac neither wrote nor has seen: the announced one, a still newer one, or nothing because the part was deleted elsewhere. If what is here is then in no version, it becomes one, whether the book is open or closed. A closed book gets it when it is opened, and it is saved at once. If that can't be written, it goes with the next save, and the copy stays until one is done.
+
+   After something has landed, the very same file can land once more. So the copy goes on for that part, and what is written on top of it is safe from that file as well. Once the author has nothing to wait for there, any other change from another Mac is made a version one last time, and then it is an ordinary change.
+
+   The copy says what was in the file before the save it was written for, so a save that was cut off isn't taken for something that landed. This Mac also remembers what it wrote last. If the copy is older than that, because it couldn't be written, it is brought back all the same, and the bar doesn't say that everything is under Older versions. A file that is moved or renamed, also while the book is closed, keeps its copy and the decision. The copy goes when the author deletes the part, or with the project.
 
    The passed-over one may show a picture that nothing here does, and nobody has read it, so no picture goes by itself until it has come.
 
@@ -293,7 +338,6 @@ Before a change that touches much of the project, a named version is saved first
 
 - Both Macs change the same part before they hear of each other, and the sync service puts one over the other instead of keeping both. Words that were already saved and closed on this Mac are then gone with the file. iCloud Drive usually keeps both and says so.
 - The other Mac's list lands on top of a newer one from here. The parts saved here then differ from it, and look like ones whose newer state is still to come. Nothing is written over, and the author can keep what is here. If this Mac remembered every state it once read, it could tell.
-- After the author kept what is here of a part, something else than the announced newer one lands on it while the book is closed, for example a still newer one. This Mac's copy is only brought back for the one that was announced. What was written since is then gone with the file, as in the first case.
 
 **When the author removes a picture from the book, the file comes first and the open book follows.** So before such a save the journal says which parts that save makes others, with their fingerprints, and which pictures leave (`planned` and `leaving` in a record without parts). If the app is gone in between, the file is recognised as one saved from here. Its parts count, what was typed since is put on top, and no second project is made. If that record can't be written, or something was typed in one of these parts before it was, the journal's side becomes a project of its own, as below.
 
@@ -394,7 +438,9 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 - **Minor version:** may add fields, files, kinds of block, marks and elements. Must not change the meaning or type of an existing field, or put sections anywhere but the four outline lists. Per-file entries in the manifest are rebuilt on every save, so nothing may be added there.
 - **Major version:** anything else.
 - **What an older program does with a new field** when it edits: a field on a scene, section, item or decision stays with that record, and is copied when the scene or section is duplicated. A field on a paragraph is copied to both halves when the paragraph is split, so nothing that must be unique belongs there. Passages follow the words only in `decisions`.
+- **A new field is written after all those that were there before,** where an older program writes what it doesn't know. So the file stays the same, byte for byte, whoever saves it.
 - Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
+- **No book may become unreadable or read-only for a build that people have.** `Tools/OlderBuild/run.py` takes those builds' own file code from git, lists them in `builds.txt`, and lets them take turns with this one on the same books.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
 
 ### What each version added
@@ -403,6 +449,11 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 |---|---|
 | 1.1 | Labels, word targets, and `names` and `world` in decisions |
 | 1.2 | `comesBack`, `real` and `conclusions` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
+| 1.3 | `board.json`, the pinboard; `pages` in the project |
+
+**A book says 1.3 only if it uses something of 1.3:** if it or one of its versions has a board, or chosen pages. Otherwise it is written as 1.2, byte for byte as before. A program that only knows 1.2 would keep `pages` without the number too. The book has it all the same, so that the number always says what can be inside.
+
+**A program that only knows 1.2** opens and saves such a book and carries the board, its files and `pages` along byte for byte. It leaves the board out of the versions it makes, but not `pages`, and removes no picture from such a book. It doesn't announce a board that is still to come; when it arrives, it is there. Unsaved writing of a newer build that ended in a crash becomes a separate copy when the older one opens the book.
 
 ## Checked on paper for later
 
@@ -410,7 +461,6 @@ Nothing here is built. Each fits as a minor version, without changing what exist
 
 | Later | How it would fit | Take care |
 |---|---|---|
-| **Pinboard** with pictures, PDFs, notes, links and free positions | A new `board.json`: pins with an identity, a position, what they show, and the item or scene they belong to. Files go in `assets/` under their fingerprint. | An older program carries the file but leaves it out of the versions it makes. A version without a board must leave the current one alone. |
 | **Margin comments** on a passage | Decisions of a new kind, with the comment in `answer` and new fields for who made it, its sources and whether it was looked at. | A list of their own would not follow the words in an older program. |
 | **Suggested wording** beside a passage | A decision of a new kind, with its passage and a new field for the wording. | It is not text of the book: not counted, exported or read by the memory. |
 | **People and places shared in a series** | Each book keeps its own item, with a new field naming the shared identity, and the project names its series. Each book opens alone. Copying a person to another project gives a new item with the same shared identity. | The shared identity is a link, not the item's own. Facts kept once for all books need a file of their own beside them. |

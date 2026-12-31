@@ -1,4 +1,5 @@
 import AppKit
+import PinboardPage
 import ProjectEditor
 import ProjectModel
 import ProjectSession
@@ -9,11 +10,12 @@ import StoryReading
 ///
 /// "Where was I?" takes the place of the note for a while. It never comes by itself.
 final class InspectorController: NSViewController {
-    enum Page: Int { case scene, people, lastPlaces }
+    enum Page: Int { case scene, people, holes, lastPlaces }
 
     let jotting: JottingEditor
     let lastPlaces = LastPlacesPage()
     let people: PeopleController
+    let holes = HolesPage()
     private let scenePage: ScenePage, session: ProjectSession
     /// The names are the headings of the pages. Here they would not fit into a narrow panel.
     private let tabs = NSSegmentedControl()
@@ -22,11 +24,12 @@ final class InspectorController: NSViewController {
     /// The author chose a page. The first one follows the caret and has to be brought up to date.
     var onTurn: () -> Void = {}
 
-    init(_ session: ProjectSession, model: ReadingModel?) {
+    /// - Parameter desk: puts things on the pinboard, and says what belongs to whom.
+    init(_ session: ProjectSession, model: ReadingModel?, desk: PinboardDesk) {
         self.session = session
-        jotting = JottingEditor(session, clipboard: Clipboard(type: Product.clipboardType), margin: PanelHeading.margin)
-        scenePage = ScenePage(jotting)
-        people = PeopleController(session, model: model)
+        jotting = JottingEditor(session, clipboard: Clipboard(type: Product.clipboardType), margin: NSSize(width: PanelHeading.margin, height: 4))
+        scenePage = ScenePage(jotting, desk)
+        people = PeopleController(session, model: model, desk: desk)
         page = .scene
         super.init(nibName: nil, bundle: nil)
     }
@@ -39,12 +42,7 @@ final class InspectorController: NSViewController {
         view.setAccessibilityElement(true)
         view.setAccessibilityRole(.group)
         view.setAccessibilityLabel("Inspector")
-        tabs.segmentCount = 2
-        for (index, symbol, name) in [(0, "text.bubble", "In my head"), (1, "person.2", "People and places")] {
-            tabs.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: name), forSegment: index)
-            tabs.setToolTip(name, forSegment: index)
-            tabs.setWidth(44, forSegment: index)
-        }
+        fillTabs()
         tabs.trackingMode = .selectOne
         tabs.target = self
         tabs.action = #selector(turn)
@@ -67,15 +65,47 @@ final class InspectorController: NSViewController {
             ])
             page.view.isHidden = page !== pages[self.page]
         }
-        tabs.selectedSegment = page == .people ? 1 : 0
+        tabs.selectedSegment = tab(of: page)
     }
 
-    private var pages: [Page: NSViewController] { [.scene: scenePage, .people: people, .lastPlaces: lastPlaces] }
+    private var pages: [Page: NSViewController] { [.scene: scenePage, .people: people, .holes: holes, .lastPlaces: lastPlaces] }
+
+    /// Whether the author has left anything open. Until then nobody sees that there could be such a list.
+    private(set) var hasHoles = false
+
+    func show(_ rows: [HolesPage.Row]) {
+        hasHoles = !rows.isEmpty
+        holes.show(rows)
+        fillTabs()
+    }
+
+    /// Finding back is about the scenes, so it counts as their page.
+    private func tab(of page: Page) -> Int { page == .lastPlaces ? 0 : page.rawValue }
+
+    /// The one for the holes stays as long as their page is open, also when the last one was just filled.
+    private func fillTabs() {
+        var all = [("text.bubble", "In my head"), ("person.2", "People and places")]
+        if hasHoles || page == .holes { all.append(("square.dashed", "Holes")) }
+        guard tabs.segmentCount != all.count else { return }
+        tabs.segmentCount = all.count
+        for (index, (symbol, name)) in all.enumerated() {
+            tabs.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: name), forSegment: index)
+            tabs.setToolTip(name, forSegment: index)
+            tabs.setWidth(44, forSegment: index)
+        }
+        tabs.selectedSegment = tab(of: page)
+    }
+
+    /// The parts that stand for somebody, where a pin can be let go.
+    var takers: [TakingView] { [scenePage.taker, people.cardPage.taker] }
+    /// What belongs to somebody, there.
+    var ownPins: [OwnPinsView] { [scenePage.ownPins, people.cardPage.ownPins] }
 
     /// The scene the author is at now.
-    func follow(_ owner: NoteOwner?, _ name: PlaceName?) {
+    /// - Parameter subjects: that scene for the pinboard, and then the chapter it is in.
+    func follow(_ owner: NoteOwner?, _ name: PlaceName?, _ subjects: [Subject] = []) {
         loadViewIfNeeded()
-        scenePage.show(name)
+        scenePage.show(name, subjects)
         jotting.show(owner, named: name?.title ?? "")
     }
 
@@ -83,15 +113,15 @@ final class InspectorController: NSViewController {
         loadViewIfNeeded()
         guard new != page else { return }
         page = new
-        // Finding back is about the scenes, so it counts as their page.
-        tabs.selectedSegment = new == .people ? 1 : 0
+        fillTabs()
+        tabs.selectedSegment = tab(of: new)
         // The others are out of the way at once for the keyboard and for VoiceOver.
         for (page, controller) in pages { controller.view.isHidden = page != new }
         pages[new]?.view.fadeIn()
         onTurn()
     }
 
-    @objc private func turn() { show(tabs.selectedSegment == 1 ? .people : .scene) }
+    @objc private func turn() { if let page = Page(rawValue: tabs.selectedSegment) { show(page) } }
 }
 
 /// The colour of the sidebar, which is not the colour of the page.
@@ -106,7 +136,7 @@ final class PanelHeading: NSStackView {
     /// Where words begin, in the lists as well.
     static let margin: CGFloat = 20
 
-    init(_ words: String, _ style: NSFont.TextStyle = .headline) {
+    init(_ words: String, _ style: NSFont.TextStyle = .headline, lines: Int = 1) {
         title = NSTextField(labelWithString: words)
         super.init(frame: .zero)
         title.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: style).pointSize, weight: .semibold)
@@ -117,6 +147,11 @@ final class PanelHeading: NSStackView {
             label.lineBreakMode = .byTruncatingTail
             label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
             addArrangedSubview(label)
+        }
+        if lines > 1 {
+            title.maximumNumberOfLines = lines
+            title.lineBreakMode = .byWordWrapping
+            title.cell?.truncatesLastVisibleLine = true
         }
         line.isHidden = true
         orientation = .vertical
@@ -146,9 +181,13 @@ final class PanelHeading: NSStackView {
 private final class ScenePage: NSViewController {
     private let jotting: JottingEditor
     private let heading = PanelHeading("In my head")
+    let taker: TakingView, ownPins: OwnPinsView
+    private var subject: Subject?
 
-    init(_ jotting: JottingEditor) {
+    init(_ jotting: JottingEditor, _ desk: PinboardDesk) {
         self.jotting = jotting
+        taker = TakingView(desk)
+        ownPins = OwnPinsView(desk, heading: nil, margin: PanelHeading.margin)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -156,10 +195,12 @@ private final class ScenePage: NSViewController {
     required init?(coder: NSCoder) { nil }
 
     override func loadView() {
-        view = NSView()
+        view = taker
+        taker.subject = { [weak self] in self?.subject }
         addChild(jotting)
         jotting.view.translatesAutoresizingMaskIntoConstraints = false
-        for part in [heading, jotting.view] { view.addSubview(part) }
+        jotting.pass(taker.types) { [weak taker] drag in taker.flatMap { $0.bringsFile(drag) ? $0 : nil } }
+        for part in [heading, jotting.view, ownPins] { view.addSubview(part) }
         NSLayoutConstraint.activate([
             heading.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
             heading.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: PanelHeading.margin),
@@ -167,12 +208,18 @@ private final class ScenePage: NSViewController {
             jotting.view.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 8),
             jotting.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             jotting.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            jotting.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            jotting.view.bottomAnchor.constraint(equalTo: ownPins.topAnchor),
+            ownPins.leadingAnchor.constraint(equalTo: view.leadingAnchor), ownPins.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            ownPins.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            // The note itself is what this page is for.
+            ownPins.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.5),
         ])
     }
 
-    func show(_ name: PlaceName?) {
+    func show(_ name: PlaceName?, _ subjects: [Subject]) {
         loadViewIfNeeded()
+        subject = subjects.first
+        ownPins.show(subject, with: Array(subjects.dropFirst()))
         heading.say(name?.title ?? "", tip: name.map { [$0.title, $0.chapter].compactMap { $0 }.joined(separator: "\n") })
     }
 }

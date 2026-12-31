@@ -81,6 +81,15 @@ public struct SecondPage: Codable, Hashable, Sendable {
     }
 }
 
+/// The middle of what was in sight on the pinboard, in points of the board, and how close.
+public struct PinboardPlace: Codable, Hashable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var zoom: Double
+
+    public init(x: Double, y: Double, zoom: Double) { (self.x, self.y, self.zoom) = (x, y, zoom) }
+}
+
 /// What the window remembers about a project between launches.
 public struct WindowMemory: Codable, Hashable, Sendable {
     /// On the page the author writes in.
@@ -93,6 +102,11 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public var folding = Folding()
     /// The author opened their note in the panel on the right. It is closed at first.
     public var isInspectorOpen = false
+    /// Where the author last looked on the pinboard. Nil until they have moved.
+    public var pinboard: PinboardPlace?
+    /// What the author was asked lately when they wanted to be asked something, the last one at the end. Only so that it isn't
+    /// the same again: nobody counts them.
+    public private(set) var asked: [String] = []
     /// The scenes worked on lately, newest first.
     public internal(set) var recent: [WorkedOn] = []
     /// The author sent away the line about a long absence, which began on this day.
@@ -101,6 +115,8 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     var wholeState = ""
     /// Parts of the project that the author stopped waiting for (`ProjectPackage.keepWhatIsHere`).
     var passedOver: [PassedOver] = []
+    /// What landed on one of them since (`ProjectPackage.landed`).
+    var landed: [PassedOver] = []
     /// Pictures the author removed for good, while something may still come that shows them (`ProjectPackage.takeRemovals`).
     var removed: [Removed] = []
 
@@ -108,8 +124,10 @@ public struct WindowMemory: Codable, Hashable, Sendable {
         /// The address of the project's file. A copy of the project can be in another state.
         var file: String
         var path: String
-        /// The fingerprint of the one that was to come.
+        /// The fingerprint of the one that was to come, or that landed.
         var expected: String
+        /// The fingerprint of what this Mac wrote there last.
+        var mine: String?
     }
 
     struct Removed: Codable, Hashable, Sendable {
@@ -121,16 +139,40 @@ public struct WindowMemory: Codable, Hashable, Sendable {
 
     public init() {}
 
+    public mutating func wasAsked(_ question: String) {
+        asked = asked.filter { $0 != question }.suffix(199) + [question]
+    }
+
     /// Tells a file that was just opened what the author decided about it, and what this Mac had read of it.
     /// - Parameter address: of the project's file.
     func decide(for package: inout ProjectPackage, at address: String?) {
-        package.passOver(Dictionary(passedOver.filter { $0.file == address }.map { ($0.path, $0.expected) }) { _, new in new })
+        func here(_ all: [PassedOver]) -> [String: String] {
+            Dictionary(all.filter { $0.file == address }.map { ($0.path, $0.expected) }) { _, new in new }
+        }
+        package.passOver(here(passedOver), landed: here(landed))
         package.settle(knowingWhole: wholeState)
+    }
+
+    /// Remembers that for the file.
+    mutating func note(_ package: ProjectPackage, at address: String) {
+        func new(_ all: [PassedOver], _ here: [String: String]) -> [PassedOver] {
+            all.filter { $0.file != address } + here.sorted { $0.key < $1.key }.map {
+                PassedOver(file: address, path: $0.key, expected: $0.value, mine: package.ownMark($0.key))
+            }
+        }
+        passedOver = new(passedOver, package.passedOver)
+        landed = new(landed, package.landed)
+    }
+
+    /// What this Mac wrote last in these parts, by its fingerprint.
+    func lastMarks(at address: String) -> [String: String] {
+        Dictionary((passedOver + landed).filter { $0.file == address }.compactMap { part in part.mine.map { (part.path, $0) } }) { _, new in new }
     }
 
     /// The Finder moved or renamed the file, and all of it is still so.
     mutating func move(from old: String, to new: String) {
         for index in passedOver.indices where passedOver[index].file == old { passedOver[index].file = new }
+        for index in landed.indices where landed[index].file == old { landed[index].file = new }
         for index in removed.indices where removed[index].file == old { removed[index].file = new }
     }
 
@@ -148,6 +190,6 @@ extension WindowMemory: Remembered {
     static var usualParts: [String: any Encodable] {
         let nowhere = WritingPlace.Spot(block: BlockID(UUID()), offset: 0)
         let place = WritingPlace(section: SectionID(UUID()), caret: nowhere)
-        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere]
+        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere, "pinboard": PinboardPlace(x: 0, y: 0, zoom: 1)]
     }
 }

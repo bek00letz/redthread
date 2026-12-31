@@ -34,7 +34,7 @@ extension ProjectSplitController {
     @objc func showEveryRow(_ sender: Any?) { show(only: nil) }
 
     func show(only id: LabelID?) {
-        find.uncoverSidebar()
+        uncoverSidebar()
         // Letters just typed can still be waiting to be listed.
         contents.update(session.project)
         sidebar.show(contents, only: session.project.labels.first { $0.id == id })
@@ -71,7 +71,7 @@ extension ProjectSplitController {
         if isButton, words.wasClosedByThisClick { return }
         editor?.finishTyping()
         // The count is at the bottom of the sidebar, below the list of a search.
-        find.uncoverSidebar()
+        uncoverSidebar()
         if !isSidebarShown {
             toggleSidebar(nil)
             view.layoutSubtreeIfNeeded()

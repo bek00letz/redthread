@@ -9,6 +9,8 @@ import StoryReading
 final class QuestionView: NSView {
     var onGo: (CardQuestion.Quote) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
+    /// What else can be said about these sentences, for a right click on them.
+    var more: () -> [NSMenuItem] = { [] }
     var textSize = PageLook.usualSize {
         didSet {
             guard textSize != oldValue, let question else { return }
@@ -118,6 +120,7 @@ final class QuestionView: NSView {
             // The first one leaves room for the ×.
             let view = QuoteView(quote, textSize, inset: index == 0 ? CloseButton.size - FooterButton.padding + 4 : 0)
             view.onPress = { [weak self] in self?.onGo(quote) }
+            view.more = { [weak self] in self?.more() ?? [] }
             return view
         }
         let answers = ButtonFlow(new.answers.map { answer in
@@ -210,6 +213,7 @@ final class ButtonFlow: NSView {
 /// A sentence of the author's with the words in question marked, and the chapter it is in. Pressing it goes there.
 final class QuoteView: NSView {
     var onPress: () -> Void = {}
+    var more: () -> [NSMenuItem] = { [] }
     private let label = NSTextField(wrappingLabelWithString: ""), line = NSTextField(labelWithString: "")
     private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
     private var isPressed = false { didSet { if isPressed != oldValue { needsDisplay = true } } }
@@ -268,6 +272,14 @@ final class QuoteView: NSView {
         onPress()
         return true
     }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let items = more(), menu = NSMenu()
+        menu.items = items
+        return items.isEmpty ? nil : menu
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { NSAccessibilityCustomAction.doing(more()) }
 
     /// The highlight is a little larger than the words, which stay in line with everything else.
     private var shape: NSBezierPath { NSBezierPath(roundedRect: bounds.insetBy(dx: -Self.air, dy: -4), xRadius: 6, yRadius: 6) }

@@ -49,8 +49,8 @@ final class TypingChoices {
     }
 }
 
-/// A text view that checks spelling the way this app does: as the author chose for all of them, never a mark while they
-/// write, and never one under a name of the book.
+/// The text view of every page, note and footnote. It checks spelling the way this app does: as the author chose for all of
+/// them, never a mark while they write, and never one under a name of the book or in a hole. And it takes every click on it.
 class CheckedView: NSTextView {
     /// A mark that waits for a pause, with the kind it will be.
     private static let waiting = NSAttributedString.Key("SpellingThatWaits")
@@ -72,6 +72,17 @@ class CheckedView: NSTextView {
         session.names.observe(self) { [weak self] in
             if self?.attention?.state != .writing { self?.showWaitingMarks() }
         }
+    }
+
+    // MARK: Clicks
+
+    /// AppKit's own text view takes clicks only as far to the right as its column of text goes. In the margin after that the
+    /// pointer is still a text cursor, but a click there would go to whatever is behind the page, and the keyboard would stay
+    /// where it was.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if let hit = super.hitTest(point) { return hit }
+        guard !isHidden, let superview, isMousePoint(convert(point, from: superview), in: bounds) else { return nil }
+        return self
     }
 
     // MARK: Choices
@@ -109,7 +120,7 @@ class CheckedView: NSTextView {
     /// Every mark comes through here, whoever found it.
     override func setSpellingState(_ value: Int, range: NSRange) {
         guard let layoutManager, attention?.state == .writing else {
-            return super.setSpellingState(isName(range) ? 0 : value, range: range)
+            return super.setSpellingState(isRight(range) ? 0 : value, range: range)
         }
         if value == 0 {
             // They are often taken away only to be put back in the same moment.
@@ -122,10 +133,23 @@ class CheckedView: NSTextView {
     }
 
     private func showWaitingMarks() {
-        for (range, mark) in marks(Self.waiting, in: all) { super.setSpellingState(isName(range) ? 0 : mark, range: range) }
+        for (range, mark) in marks(Self.waiting, in: all) { super.setSpellingState(isRight(range) ? 0 : mark, range: range) }
         forget(Self.waiting, in: all)
         // The names may have become known since.
-        for (range, _) in marks(.spellingState, in: all) where isName(range) { super.setSpellingState(0, range: range) }
+        for (range, _) in marks(.spellingState, in: all) where isRight(range) { super.setSpellingState(0, range: range) }
+    }
+
+    /// For words that are not checked at all.
+    func isLeftAlone(_ range: NSRange) -> Bool { false }
+
+    private func isRight(_ range: NSRange) -> Bool { isLeftAlone(range) || isName(range) }
+
+    /// Some words are left alone now that were checked before.
+    func forgetMarks(in ranges: [NSRange]) {
+        for range in ranges {
+            for (marked, _) in marks(.spellingState, in: range) { super.setSpellingState(0, range: marked) }
+            forget(Self.waiting, in: range)
+        }
     }
 
     private func isName(_ range: NSRange) -> Bool {

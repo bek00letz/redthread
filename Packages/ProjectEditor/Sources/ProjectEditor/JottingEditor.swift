@@ -2,16 +2,24 @@ import AppKit
 import ProjectModel
 import ProjectSession
 
-/// What the author has in their head about a scene, as one plain text. It fills the panel it is in, so a click anywhere
-/// there begins to write.
+/// What the author has in their head about a scene, a person or a place, or wrote on the pinboard, as one plain text. It fills
+/// the place it is in, so a click anywhere there begins to write.
 ///
 /// Every letter is handed to the project at once, also while a character is still being composed. So there is nothing that
 /// could be lost, or land on another scene, when the caret on the page moves on.
 @MainActor
 public final class JottingEditor: NSViewController, NSTextViewDelegate {
     private let session: ProjectSession
-    /// Whose note this is. Nil if there is nothing a note could belong to.
-    public private(set) var owner: NoteOwner?
+    /// Which note this is. Nil if there is nothing a note could belong to.
+    public private(set) var jotting: Jotting?
+    /// Whose note this is, if it is one about a scene.
+    public var owner: NoteOwner? { if case .head(let owner) = jotting { owner } else { nil } }
+    /// The first letter made a new note.
+    public var onNew: (Jotting) -> Void = { _ in }
+    /// What has to be so before a new note can be there. It is undone with its first letter.
+    public var beforeNew: (() throws -> Void)?
+    /// What an empty note says about itself. Nil for the usual words.
+    public var hint: String? { didSet { if hint != oldValue, isViewLoaded { refresh() } } }
     /// Where the author is on the page, which is where Undo leads back to.
     public var place: () -> ProjectSession.Place? = { nil }
     /// The author is about to write here.
@@ -23,7 +31,9 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
 
     let page: JottingView
     private let scroll = NSScrollView()
-    private let margin: CGFloat
+    private let margin: NSSize
+    /// Letters of a size and colour of their own, for a note that is a thing with a colour, such as one on the pinboard.
+    private let ink: (font: NSFont, color: NSColor)?
     /// What the view shows.
     private var shown: ExactString = ""
     private var isShowing = false
@@ -37,10 +47,13 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     private var refused: Range<Int>?
 
 
-    /// - Parameter margin: at the left and right of the words.
-    public init(_ session: ProjectSession, clipboard: Clipboard, margin: CGFloat = 20) {
+    /// - Parameters:
+    ///   - margin: around the words.
+    ///   - ink: for words that don't follow the size of the letters on the page.
+    public init(_ session: ProjectSession, clipboard: Clipboard, margin: NSSize = NSSize(width: 20, height: 4), ink: (font: NSFont, color: NSColor)? = nil) {
         self.session = session
         self.margin = margin
+        self.ink = ink
         page = JottingView(usingTextLayoutManager: false)
         super.init(nibName: nil, bundle: nil)
         page.words = { [weak self] board in
@@ -61,10 +74,11 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         page.autoresizingMask = .width
         page.textContainer?.widthTracksTextView = true
         page.textContainer?.lineFragmentPadding = 0
-        page.textContainerInset = NSSize(width: margin, height: 4)
+        page.textContainerInset = margin
         page.drawsBackground = false
         page.insertionPointColor = PageColor.line
-        page.textColor = .labelColor
+        page.textColor = ink?.color ?? .labelColor
+        if let ink { page.quietInk = ink.color.withAlphaComponent(0.7) }
         page.isRichText = false
         page.importsGraphics = false
         page.usesFontPanel = false
@@ -91,8 +105,17 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         view = scroll
         textSizeChanged()
         refresh()
-        session.observe(self) { [weak self] _ in self?.refresh() }
+        session.observe(self) { [weak self] in self?.refresh(after: $0.cause) }
         session.beforeChanges(self) { [weak self] in if self?.isTaking == false { self?.finishComposing() } }
+    }
+
+    /// A note is only words. Whatever else is dropped on it, such as a picture, goes to somebody else.
+    /// - Parameter other: the view that takes this drag, or nil if it is for the note.
+    public func pass(_ types: [NSPasteboard.PasteboardType], to other: @escaping (any NSDraggingInfo) -> NSView?) {
+        loadViewIfNeeded()
+        page.otherTypes = types
+        page.other = other
+        page.updateDragTypeRegistration()
     }
 
     /// The size of the letters on the page. These are smaller, and grow along with it.
@@ -107,8 +130,9 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 3
         page.defaultParagraphStyle = style
-        page.font = Self.font(for: textSize)
-        page.typingAttributes = [.font: Self.font(for: textSize), .paragraphStyle: style, .foregroundColor: NSColor.labelColor]
+        let font = ink?.font ?? Self.font(for: textSize)
+        page.font = font
+        page.typingAttributes = [.font: font, .paragraphStyle: style, .foregroundColor: ink?.color ?? NSColor.labelColor]
         fill(shown)
     }
 
@@ -116,11 +140,16 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
 
     /// - Parameter name: the scene, for someone who can't see the heading.
     public func show(_ new: NoteOwner?, named name: String) {
+        show(new.map { .head($0) }, spoken: name.isEmpty ? "In my head" : "In my head, \(name)")
+    }
+
+    /// - Parameter name: what this is, for someone who can't see it.
+    public func show(_ new: Jotting?, spoken name: String) {
         loadViewIfNeeded()
-        page.setAccessibilityLabel(name.isEmpty ? "In my head" : "In my head, \(name)")
-        if new == owner { return refresh() }
+        page.setAccessibilityLabel(name)
+        if new == jotting { return refresh() }
         finishComposing()
-        owner = new
+        jotting = new
         fill(note ?? "")
         page.setSelectedRange(NSRange(location: page.string.utf16.count, length: 0))
         page.scroll(.zero)
@@ -128,25 +157,34 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     }
 
     /// The keyboard goes here, after the last word.
+    public var placeToType: NSView { page }
     public func focus() { view.window?.makeFirstResponder(page) }
 
-    private var note: ExactString? { owner.flatMap(session.project.note) }
+    private var note: ExactString? { jotting.flatMap(session.words) }
 
     /// Shows what the project has, if that is something else, for example after Undo.
-    private func refresh() {
+    private func refresh(after cause: ProjectSession.Change.Cause = .edit) {
         let note = self.note
         let canWrite = session.isEditable && note != nil
         if page.isEditable != canWrite { page.isEditable = canWrite }
         page.isSelectable = note != nil
-        page.hint = note == nil ? "What you picture for each scene goes here." : session.isEditable ? "What you picture here. It stays out of the book." : "Nothing noted here."
-        guard let note, note != shown else { return }
+        if let hint { page.hint = hint } else if ink != nil { page.hint = "" } else { page.hint = note == nil ? "What you picture for each scene goes here." : session.isEditable ? "What you picture here. It stays out of the book." : "Nothing noted here." }
+        // What is being kept at this moment is already shown.
+        guard let note, note != shown, !isTaking else { return }
         finishComposing()
         let old = Array(shown.string.utf16), new = Array(note.string.utf16)
-        // The caret goes to the end of what is different, where the author looks for it.
+        // After Undo the caret goes to the end of what is different, where the author looks for it.
         let same = zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count
+        var caret = max(new.count - same, 0), isAuthorsPlace = false
+        // If the words changed from elsewhere, such as a new name everywhere, it stays between the letters it is between.
+        if cause == .edit {
+            let own = page.selectedRange().upperBound
+            if own >= old.count - same { (caret, isAuthorsPlace) = (new.count - (old.count - own), true) }
+            else if own <= zip(old, new).prefix(while: { $0 == $1 }).count { (caret, isAuthorsPlace) = (own, true) }
+        }
         fill(note)
-        page.setSelectedRange(NSRange(location: max(new.count - same, 0), length: 0))
-        page.scrollRangeToVisible(page.selectedRange())
+        page.setSelectedRange(NSRange(location: caret, length: 0))
+        if !isAuthorsPlace { page.scrollRangeToVisible(page.selectedRange()) }
     }
 
     private func fill(_ note: ExactString) {
@@ -190,7 +228,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
 
     private func take() {
         isChanging = false
-        guard !isShowing, let owner else { return }
+        guard !isShowing, let jotting else { return }
         let note = ExactString(page.string), caret = page.selectedRange().upperBound, wasComposing = isComposing
         isComposing = page.hasMarkedText()
         guard note != shown else { return putCaretBack() }
@@ -198,10 +236,14 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         isTaking = true
         defer { isTaking = false }
         do {
-            try session.setNote(
-                note.string, of: owner, page.command ?? "Note", typed: page.command == nil ? (before.upperBound, caret) : nil,
-                continues: wasComposing, isWordEnd: typed.allSatisfy(\.isWhitespace), at: place()
+            let kept = try session.write(
+                note.string, in: jotting, page.command ?? "Note", typed: page.command == nil ? (before.upperBound, caret) : nil,
+                continues: wasComposing, isWordEnd: typed.allSatisfy(\.isWhitespace), at: place(), after: beforeNew
             )
+            if kept != jotting {
+                self.jotting = kept
+                onNew(kept)
+            }
         } catch {
             // It can't be kept, so it must not look as if it were.
             NSSound.beep()
@@ -246,6 +288,8 @@ final class JottingView: CheckedView {
     var words: (NSPasteboard) -> (words: String, done: () -> Void)? = { _ in nil }
     /// What Undo calls the change that is being made. Nil for typing.
     private(set) var command: String?
+    /// Of the hint. On paper with a colour of its own the usual one may be too faint.
+    var quietInk = RowLook.quiet
     var hint = "" {
         didSet {
             guard hint != oldValue else { return }
@@ -280,15 +324,36 @@ final class JottingView: CheckedView {
         return true
     }
     override func cut(_ sender: Any?) { run("Cut") { super.cut(sender) } }
+
+    // MARK: What isn't words. AppKit only asks the innermost view, so this one passes it on.
+
+    var otherTypes: [NSPasteboard.PasteboardType] = []
+    var other: (any NSDraggingInfo) -> NSView? = { _ in nil }
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { super.acceptableDragTypes + otherTypes }
+
+    override func draggingEntered(_ info: any NSDraggingInfo) -> NSDragOperation { other(info)?.draggingEntered(info) ?? super.draggingEntered(info) }
+    override func draggingUpdated(_ info: any NSDraggingInfo) -> NSDragOperation { other(info)?.draggingUpdated(info) ?? super.draggingUpdated(info) }
+    override func draggingExited(_ info: (any NSDraggingInfo)?) {
+        if let info, let other = other(info) { other.draggingExited(info) } else { super.draggingExited(info) }
+    }
+    override func draggingEnded(_ info: any NSDraggingInfo) {
+        if let other = other(info) { other.draggingEnded(info) } else { super.draggingEnded(info) }
+    }
+    override func prepareForDragOperation(_ info: any NSDraggingInfo) -> Bool { other(info)?.prepareForDragOperation(info) ?? super.prepareForDragOperation(info) }
+    override func concludeDragOperation(_ info: (any NSDraggingInfo)?) {
+        if let info, let other = other(info) { other.concludeDragOperation(info) } else { super.concludeDragOperation(info) }
+    }
+
     override func performDragOperation(_ info: any NSDraggingInfo) -> Bool {
-        onDrag { run(ProjectSession.dragName) { super.performDragOperation(info) } }
+        if let other = other(info) { return other.performDragOperation(info) }
+        return onDrag { run(ProjectSession.dragName) { super.performDragOperation(info) } }
     }
 
     override func draw(_ rect: NSRect) {
         super.draw(rect)
         guard string.isEmpty, !hint.isEmpty else { return }
         var attributes = typingAttributes
-        attributes[.foregroundColor] = RowLook.quiet
+        attributes[.foregroundColor] = quietInk
         let room = NSRect(origin: textContainerOrigin, size: NSSize(width: bounds.width - textContainerInset.width * 2, height: bounds.height))
         (hint as NSString).draw(with: room, options: [.usesLineFragmentOrigin], attributes: attributes)
     }

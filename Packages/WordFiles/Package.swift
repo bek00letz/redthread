@@ -15,7 +15,9 @@ let package = Package(
     ],
     targets: [
         // Word files in and out. No interface, no network, nothing beyond what macOS brings.
-        .target(name: "WordFiles", dependencies: [.product(name: "ProjectCore", package: "ProjectCore")]),
+        .target(name: "WordFiles", dependencies: [
+            .product(name: "ProjectCore", package: "ProjectCore"), .product(name: "Packing", package: "ProjectCore"),
+        ]),
         // What the author sees and decides on the way in and out: what was found, looking it over, and what is kept
         // about it. No interface code.
         .target(name: "WordOpening", dependencies: [
