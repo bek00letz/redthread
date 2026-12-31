@@ -1,6 +1,6 @@
 # The model connection
 
-How the app connects to a language model. Decided by the author on 31 December 2026. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built, and of step 3 everything that doesn't depend on which model answers. No model is asked for ties yet. Step 2 is being built. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
+How the app connects to a language model. Decided by the author on 31 December 2026. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built, and of step 3 everything that doesn't depend on which model answers. No model is asked for ties yet. Of step 2 the part nobody sees is built: the helper, two ways of talking, and the code for keys. The app doesn't use it yet, and no service was ever asked. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
 
 **In short**
 
@@ -161,7 +161,7 @@ public protocol LanguageModel: Sendable {
 - **Stopping:** each key press stops reading on this Mac, as today. Online it lets the one question finish, since it is paid already.
 - **Trying again:** as today. A second time at once, then a rest. The service's own waiting time wins.
 - **One question at a time** per model, for all open books together. The author's own comes before reading. Waiting doesn't count as a slow answer.
-- **What is kept:** the answer, the fingerprint of the passage, the job and the model, in the same file as before, to the letter. With a second model its answers have to come beside, not in place of the old ones. That is for step 2. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
+- **What is kept:** the answer, the fingerprint of the passage, the job and the model, in the same file as before, to the letter. With a second model its answers have to come beside, not in place of the old ones. That comes with the rest of step 2. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
 - **No sentences in that file.** docs/READING.md promises it. A quote is kept as its place in the passage and read from the book again.
 
 **Go or Swift: Swift.** docs/PLAN.md has decided it already: the app has the models and the keys, and the engine gets neither keys nor network. Looking again gives the same answer.
@@ -175,6 +175,21 @@ public protocol LanguageModel: Sendable {
 | Upkeep | About 260 useful lines, in code we keep unchanged | About the same, ours |
 
 **Where the network is.** The app can't go online at all today. It should stay so. A small helper inside the app gets the permission, and nothing else: no files, only one question with its key. Then "nothing leaves without a yes" is checked in one place. Even a model on this Mac needs that permission.
+
+**The helper** is built. Its inside is `OnlineHelper` in `Packages/OnlineModels`, and `App/OnlineHelper` makes a program of it. The check of the built app fails if the app itself gets the network, or the helper anything more than that.
+
+- **It can be told seven things:** list a service's models, try one out, ask a question about a book, note a yes, take one back, and show the yeses and what was sent. Words of a book leave only with a question. The try-out has its own invented page, and whoever calls can't put in another.
+- **It keeps the yes itself,** by book and address, so nobody can claim to have one. That and the list of what was sent are two files in its own folder. It has no right to any other. A yes that can't be read is no yes.
+- **What it can't know** is whether the author clicked. The app may note a yes only at their click, in one place. That place comes with the interface.
+- **It notes first and sends then.** If noting fails, nothing is sent.
+- **A key belongs to an address.** The helper sends it nowhere else, and doesn't follow a service that sends it on.
+- **Services' own error texts stay in the helper,** because some repeat what was sent. The app gets the reason as one of a fixed list (`OnlineProblem`), and has its own words for each.
+- **Stopping** ends the question at the service too.
+- **`OnlineModel`** is the app's side: a `LanguageModel` like Apple's. `OnlineState` remembers why nothing is asked, for a service, a model or a book. A wrong key waits for the author. Busy waits a minute, or as long as the service says, and gives up after three more tries. Being offline never gives up.
+
+**Keys** are behind `KeyStore`. `KeychainKeys` is the real one. It is compiled and was never run. The entries stay on this Mac and don't go to iCloud. They are in the older of the Mac's two keychains, because the newer one needs a profile from Apple besides the certificate.
+
+**Signing.** `Config/Signing.xcconfig` names the certificate and its team. Git ignores the file, and a check fails if either gets into the project. Without the file everything builds as before.
 
 **Apple's own way to plug in other models** came with macOS 27. The app runs from macOS 26, and that way hides what went wrong and what was used. Anthropic's piece for it is a beta. So not now. It can become one more model behind the boundary. Apple's cloud model is only for apps from the App Store, so it isn't possible for now.
 
@@ -215,7 +230,7 @@ public protocol LanguageModel: Sendable {
 | | Step | What the author has after it |
 | --- | --- | --- |
 | 1 | The boundary, with Apple's model behind it and the three jobs moved onto it | Nothing new. It must find the same as before |
-| 2 | Certificate, keychain, the helper, the yes, what was sent, adding a model, the try-out, Anthropic and one more | Online models |
+| 2 | Certificate, keychain, the helper, the yes, what was sent, adding a model, the try-out, Anthropic and one more. Built: all that isn't seen | Online models |
 | 3 | Ties for the People board, measured on a public-domain novel. Built: the question, the check, the way in, the author's answers, the measuring ([FACTS.md](FACTS.md#who-is-what-to-whom)). Open: a model that is good enough | **A People board with people in it** |
 | 4 | The rows per job, other services, traits and facts in the same reading | Choice |
 | 5 | Ollama and LM Studio | A stronger model with nothing sent, on a Mac that can run one |
@@ -241,7 +256,9 @@ Online comes before local, because the author wants to choose among services, an
 
 - How many ties any model finds. That is what step 3 measures, and the whole order leans on it.
 - The cost, until one real novel is read.
-- How the keychain behaves without a certificate.
+- How the keychain behaves, with and without a certificate. The code for it was never run.
+- Whether the helper starts inside the signed app. The way to it was tested with both ends in one program, and the app with it was only built.
+- Whether real services answer as their pages say. All answers in the tests are invented in the shape of those pages.
 - What Ollama does with a text that is too long. Its pages don't say.
 - Whether a local model at 8 billion parts is good enough in languages other than English.
 
