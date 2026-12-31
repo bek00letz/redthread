@@ -232,6 +232,8 @@ final class Canvas: NSView {
 
     /// What is only there while the hand is: lines, frames and the thread being drawn. Always on top, and never kept.
     private func drawHelp(_ board: BoardView, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {
+        // The one that takes what is held comes to the front, or a large picture would hide that it answers.
+        if let id = board.answering, let index = board.plan.index(of: id) { painter.drawAnswer(index, camera, board, screen, window?.colorSpace?.cgColorSpace) }
         for id in Set([board.hovered, board.tying?.goal].compactMap(\.self)).subtracting(board.picked) {
             if let frame = board.plan.frame(of: id) { Painter.ring(camera.toView(frame), camera.zoom, look, isPicked: id != board.hovered || board.tying != nil) }
         }

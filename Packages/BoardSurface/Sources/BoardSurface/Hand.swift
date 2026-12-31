@@ -31,13 +31,22 @@ enum Hand {
         var by = CGVector.zero
         var speed: CGFloat = 0
         var last: (place: CGPoint, time: TimeInterval)
+        /// Who takes them if they are let go now.
+        var goal: Goal?
+    }
+
+    enum Goal: Equatable {
+        case thing(BoardID)
+        /// Somebody outside the board, at a place in the window.
+        case outside(CGPoint)
     }
 
     var isFree: Bool { if case .free = self { true } else { false } }
 
     var pullsAtEdges: Bool {
         switch self {
-        case .moving, .framing, .tying: true
+        case .moving(let move): move.goal == nil
+        case .framing, .tying: true
         case .free, .pressed, .panning, .aiming: false
         }
     }
@@ -47,6 +56,7 @@ enum Hand {
         switch self {
         case .moving(var move):
             move.ids.formIntersection(known)
+            if case .thing(let id) = move.goal, !known.contains(id) { move.goal = nil }
             self = move.ids.isEmpty ? .free : .moving(move)
         case .tying(let from, let to): self = known.contains(from) ? .tying(from: from, to: to.flatMap { known.contains($0) ? $0 : nil }) : .free
         case .aiming(let from, let to): if !known.contains(from) || !known.contains(to) { self = .free }
@@ -193,6 +203,16 @@ extension BoardView {
         switch hand {
         case .moving(var move):
             let by = CGVector(dx: there.x - move.grip.x, dy: there.y - move.grip.y)
+            let goal = goal(for: move)
+            if case .thing = goal, goal != move.goal { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted) }
+            move.goal = goal
+            if goal != nil {
+                // What is about to go back needs no place, so nothing helps it find one.
+                move.by = by
+                guides = []
+                hand = .moving(move)
+                return placeThings()
+            }
             let others = plan.things(touching: camera.visible).filter { !move.ids.contains(plan.ids[$0]) }.map { plan.frames[$0] }
             let help = Alignment.help(
                 move.home.offsetBy(dx: by.dx, dy: by.dy), among: others, reach: isFree ? 0 : Alignment.reach(zoom: camera.zoom, speed: move.speed)
@@ -217,9 +237,37 @@ extension BoardView {
         }
     }
 
+    /// Who would take what the hand holds.
+    private func goal(for move: Hand.Moving) -> Hand.Goal? {
+        guard let owner else { return nil }
+        let isOutside = !bounds.contains(pointer), place = convert(pointer, to: nil)
+        // It is told every time, so that whoever answered out there can stop.
+        if owner.board(self, holds: move.ids, outsideAt: isOutside ? place : nil), isOutside { return .outside(place) }
+        guard !isOutside, let id = thing(under: pointer, besides: move.ids), owner.board(self, mayGive: move.ids, to: id) else { return nil }
+        return .thing(id)
+    }
+
+    /// The front one of the others that the pointer is on. Nothing is given to somebody who is only near.
+    func thing(under place: CGPoint, besides held: Set<BoardID> = []) -> BoardID? {
+        plan.things(touching: CGRect(origin: camera.toBoard(place), size: CGSize(width: 0.01, height: 0.01))).last { !held.contains(plan.ids[$0]) }.map { plan.ids[$0] }
+    }
+
+    /// The thing that answers, and that takes what is let go now.
+    var answering: BoardID? {
+        if case .moving(let move) = hand, case .thing(let id) = move.goal { return id }
+        return takingOn
+    }
+
     func release(clicks: Int = 1) {
         let hand = self.hand
         switch hand {
+        case .moving(let move) where move.goal != nil:
+            letGo()
+            switch move.goal {
+            case .thing(let id): owner?.board(self, didGive: move.ids, to: id)
+            case .outside(let place): owner?.board(self, didGive: move.ids, outsideAt: place)
+            case nil: break
+            }
         case .moving(let move): finish(move.ids, move.by)
         case .pressed(let press):
             self.hand = .free
@@ -228,7 +276,7 @@ extension BoardView {
             case .thing(let id), .thread(let id):
                 if press.isOneOfSeveral { setPicked([id], lead: id, tells: true) }
                 if clicks == 2 { owner?.board(self, asksToOpen: id) }
-            case .ground: break
+            case .ground: if clicks == 2 { owner?.board(self, asksForNewAt: camera.toBoard(press.place)) }
             }
         case .tying(let from, let to):
             self.hand = .free
@@ -268,6 +316,7 @@ extension BoardView {
     /// Escape, or the board goes away: nothing happened.
     func letGo() {
         let before = seen
+        if case .moving = hand { _ = owner?.board(self, holds: [], outsideAt: nil) }
         canvas.lift(held)
         hand = .free
         nudge = nil

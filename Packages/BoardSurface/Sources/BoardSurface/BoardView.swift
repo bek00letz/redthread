@@ -76,6 +76,8 @@ public final class BoardView: NSView {
     /// How often the owner showed something, to know whether it did while it was told of a move.
     private(set) var edition = 0
     var isTelling = false
+    /// What answers while something is dragged here from elsewhere.
+    var takingOn: BoardID? { didSet { if takingOn != oldValue { canvas.needsDisplay = true } } }
     var speaking: [BoardID: SpokenThing] = [:]
     /// Where VoiceOver started a thread, and where Tab went through the threads from.
     var spokenThreadStart: BoardID?
@@ -271,6 +273,28 @@ public final class BoardView: NSView {
         var camera = camera
         camera.viewport = viewport
         go(to: camera.revealing(rect, margins: margins))
+    }
+
+    /// The part of the board that is in sight and not covered.
+    public var visible: CGRect {
+        let shown = CGRect(x: margins.left, y: margins.top, width: max(bounds.width - margins.left - margins.right, 0), height: max(bounds.height - margins.top - margins.bottom, 0))
+        let from = camera.toBoard(shown.origin)
+        return CGRect(x: from.x, y: from.y, width: shown.width / camera.zoom, height: shown.height / camera.zoom)
+    }
+
+    /// Where the pointer is on the board. Nil if it is elsewhere.
+    public var pointed: CGPoint? {
+        guard let window else { return nil }
+        let place = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        return visibleRect.contains(place) ? camera.toBoard(place) : nil
+    }
+
+    /// Where a thing or the middle of a thread is seen, in this view, for something that hangs from it.
+    public func place(of id: BoardID) -> CGRect? {
+        if let frame = plan.frame(of: id) { return camera.toView(frame) }
+        guard let middle = plan.route(of: id)?.middle else { return nil }
+        let there = camera.toView(middle)
+        return CGRect(x: there.x - 1, y: there.y - 8, width: 2, height: 16)
     }
 
     // MARK: Zooming

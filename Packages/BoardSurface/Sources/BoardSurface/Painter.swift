@@ -192,6 +192,18 @@ final class Painter {
         for index in shown where held.contains(plan.ids[index]) { draw(index, isHeld: true) }
     }
 
+    /// A thing that takes what is held, in front of everything with a ring around it.
+    func drawAnswer(_ index: Int, _ camera: Camera, _ board: BoardView, _ screen: CGFloat, _ space: CGColorSpace?) {
+        guard let context = NSGraphicsContext.current?.cgContext, let space = space ?? CGColorSpace(name: CGColorSpace.sRGB) else { return }
+        let rect = camera.toView(board.plan.frames[index])
+        let drawing = FaceDrawing(look: board.look, appearance: appearance, icons: faces.icons, textSize: board.textSize)
+        let detail = Detail(zoom: camera.zoom, shown: rect.size, textSize: board.textSize)
+        if let image = faces.image(of: board.contents.things[index], detail, zoom: camera.zoom, Sheet(screen: screen, space: space), drawing) {
+            context.drawUpright(image, in: rect)
+        }
+        Self.ring(rect, camera.zoom, board.look, isPicked: true)
+    }
+
     static func ring(_ rect: CGRect, _ zoom: CGFloat, _ look: BoardLook, isPicked: Bool) {
         let gap = isPicked ? look.ringGap + look.ring / 2 : 0
         let corner = min(look.corner * zoom, rect.height / 3, rect.width / 3) + gap

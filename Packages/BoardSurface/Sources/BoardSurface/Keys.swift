@@ -6,7 +6,7 @@ import AppKit
 //   Arrow keys              move what is picked by 1 point, with Shift by 10; where nothing may move, go to the next thing
 //   Option with an arrow    go to the next thing that way, also where things may move
 //   Option-Tab              the next thread of what is picked, and Tab from a thread to the thing at its other end
-//   Return, Delete, Escape  open, remove, and let go
+//   Return, Delete, Escape  open, remove, and let go; Return with nothing picked asks for something new
 //   T                       starts a thread at what is picked: Tab or an arrow chooses where it goes, Return ties it, and
 //                           Escape lets go of it
 //   Space                   held down, the pointer moves the board
@@ -63,7 +63,11 @@ extension BoardView {
             }
             return true
         case Key.enter where flags.isEmpty, Key.smallEnter where flags.isEmpty:
-            guard picks.count == 1, let id = picks.first else { return false }
+            guard picks.count == 1, let id = picks.first else {
+                guard picks.isEmpty, hand.isFree else { return false }
+                owner?.board(self, asksForNewAt: camera.toBoard(middle))
+                return true
+            }
             owner?.board(self, asksToOpen: id)
             return true
         case Key.delete where flags.isEmpty, Key.forwardDelete where flags.isEmpty:

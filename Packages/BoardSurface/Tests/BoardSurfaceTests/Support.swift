@@ -18,6 +18,11 @@ final class PracticeOwner: BoardOwner {
     var accepts = true, movesAnything = true, ties = false
     var moves: [BoardMove] = [], tied: [[BoardID]] = [], picked: [Set<BoardID>] = [], opened: [BoardID] = [], removed: [Set<BoardID>] = []
     var asked = 0
+    /// Things that take others, and what they were given.
+    var takers: Set<BoardID> = [], given: [(things: Set<BoardID>, to: BoardID)] = [], news: [CGPoint] = []
+    /// Somebody outside the board takes what is held, and was given it.
+    var takesOutside = false, heldOutside: [CGPoint?] = [], givenOutside: [Set<BoardID>] = []
+    var dropped: [(on: BoardID?, at: CGPoint)] = []
 
     init(_ contents: BoardContents) { self.contents = contents }
 
@@ -34,6 +39,13 @@ final class PracticeOwner: BoardOwner {
 
     func board(_ board: BoardView, mayTie from: BoardID, to: BoardID?) -> Bool { ties }
     func board(_ board: BoardView, didTie from: BoardID, to: BoardID) { tied.append([from, to]) }
+    func board(_ board: BoardView, mayGive things: Set<BoardID>, to id: BoardID) -> Bool { takers.contains(id) }
+    func board(_ board: BoardView, didGive things: Set<BoardID>, to id: BoardID) { given.append((things, id)) }
+    func board(_ board: BoardView, holds things: Set<BoardID>, outsideAt place: CGPoint?) -> Bool { heldOutside.append(place); return takesOutside }
+    func board(_ board: BoardView, didGive things: Set<BoardID>, outsideAt place: CGPoint) { givenOutside.append(things) }
+    func board(_ board: BoardView, asksForNewAt place: CGPoint) { news.append(place) }
+    func board(_ board: BoardView, mayTake drag: any NSDraggingInfo, on id: BoardID?) -> NSDragOperation { id.map(takers.contains) ?? true ? .copy : [] }
+    func board(_ board: BoardView, take drag: any NSDraggingInfo, on id: BoardID?, at place: CGPoint) -> Bool { dropped.append((id, place)); return true }
     func board(_ board: BoardView, didPick picked: Set<BoardID>) { self.picked.append(picked) }
     func board(_ board: BoardView, asksToOpen id: BoardID) { opened.append(id) }
     func board(_ board: BoardView, asksToRemove picked: Set<BoardID>) { removed.append(picked) }
@@ -96,4 +108,27 @@ struct Desk {
         }
         return self.key(code, String(UnicodeScalar(key)!), flags, isDown: isDown)
     }
+}
+
+/// Something dragged here from another app, as far as the board asks about it.
+final class PracticeDrag: NSObject, NSDraggingInfo {
+    var draggingLocation: NSPoint
+    init(at place: NSPoint) { draggingLocation = place }
+    var draggingDestinationWindow: NSWindow? { nil }
+    var draggingSourceOperationMask: NSDragOperation { .copy }
+    var draggedImageLocation: NSPoint { draggingLocation }
+    var draggedImage: NSImage? { nil }
+    var draggingPasteboard: NSPasteboard { NSPasteboard(name: .init("BoardSurfaceTests")) }
+    var draggingSource: Any? { nil }
+    var draggingSequenceNumber: Int { 1 }
+    var draggingFormation = NSDraggingFormation.none
+    var animatesToDestination = false
+    var numberOfValidItemsForDrop = 1
+    var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+    func slideDraggedImage(to screenPoint: NSPoint) {}
+    func enumerateDraggingItems(
+        options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any],
+        using block: @escaping (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void
+    ) {}
+    func resetSpringLoading() {}
 }

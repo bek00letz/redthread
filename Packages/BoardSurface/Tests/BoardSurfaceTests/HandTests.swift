@@ -450,10 +450,10 @@ struct KeyTests {
         #expect(board.take(desk.key(48, "\t")) && board.picked == ["di"])
     }
 
-    @Test("Return asks to open and Delete asks to remove, and without anything picked they aren't ours")
+    @Test("Return asks to open and Delete asks to remove, and without anything picked Delete isn't ours")
     func asks() {
         let desk = Desk(), board = desk.board
-        #expect(!board.take(desk.key(36, "\r")) && !board.take(desk.key(51, "\u{7F}")))
+        #expect(!board.take(desk.key(51, "\u{7F}")))
         board.picked = ["bo"]
         #expect(board.take(desk.key(36, "\r")) && board.take(desk.key(51, "\u{7F}")))
         #expect(desk.owner.opened == ["bo"] && desk.owner.removed == [["bo"]] && board.contents.things.count == 4)

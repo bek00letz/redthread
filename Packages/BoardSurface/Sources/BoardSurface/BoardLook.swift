@@ -30,14 +30,14 @@ public struct BoardLook {
 }
 
 /// The colours of one card. Whatever the colour of its kind, the words on it can be read.
-struct CardColors {
-    let face: NSColor
-    let ink: NSColor
+public struct CardColors {
+    public let face: NSColor
+    public let ink: NSColor
     /// For the kind and the line below the name.
-    let quiet: NSColor
-    let edge: NSColor
+    public let quiet: NSColor
+    public let edge: NSColor
 
-    init(_ color: NSColor, in appearance: NSAppearance) {
+    public init(_ color: NSColor, in appearance: NSAppearance) {
         self.init(color, isDeep: appearance.isDark, isHighContrast: appearance.isHighContrast)
     }
 
