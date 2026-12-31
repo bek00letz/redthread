@@ -300,6 +300,7 @@ final class PinboardTests: AppTestCase {
             ("In my head", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
             ("back from the note", .whereTheyWrote, escape),
             ("the panel goes while the keyboard is in it", .whereTheyWrote, { self.showPeople(); self.app.typeKey("i", modifierFlags: [.command, .option]) }),
+            ("a search, from a question", .nowhere, { self.ask(); self.app.typeKey("f", modifierFlags: .command) }),
             ("a search, from the board", .nowhere, { self.openBoard(); self.app.typeKey("f", modifierFlags: .command) }),
         ]
         for way in ways {
