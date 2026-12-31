@@ -69,6 +69,7 @@ public struct MemoryReader: Sendable {
     private let suggester: (any NameSuggester)?
     private let secondOpinion: (any SecondOpinion)?
     private let limits: ReadingLimits
+    private let classes = KnownClasses()
 
     public init(
         suggester: (any NameSuggester)?, secondOpinion: (any SecondOpinion)? = nil,
@@ -142,12 +143,13 @@ public struct MemoryReader: Sendable {
             }
         }
 
-        var resolver = Resolver(project: project, blocks: blocks, answers: answers, identities: cache.identities)
+        var resolver = Resolver(project: project, blocks: blocks, answers: answers, cache: cache, classes: classes)
         for world in project.worlds.map(\.id) {
             resolver.resolve(world, claims: claims[world] ?? [], opinions: opinions.filter { $0.world == world })
         }
         let result = resolver.finish()
         next.identities = result.identities
+        next.firstIdentities = result.firstIdentities
         report.setAside = result.setAside
         report.unplacedAnswers = result.unplaced
         return Reading(record: result.record, report: report, cache: next, open: open)

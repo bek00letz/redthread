@@ -9,6 +9,7 @@ struct Resolver {
     struct Result {
         var record: StoryRecord
         var identities: [String: UUID]
+        var firstIdentities: [String: UUID]
         var setAside: [String]
         var unplaced: [AuthorAnswer]
     }
@@ -17,16 +18,20 @@ struct Resolver {
     private let blocks: [ReadBlock]
     private let answers: [AuthorAnswer]
     private let oldIdentities: [String: UUID]
+    private let classes: KnownClasses
     private var record = StoryRecord()
     private var identities: [String: UUID] = [:]
+    private var firstIdentities: [String: UUID]
     private var taken: Set<ItemID> = []
     private var setAside: [String] = []
 
-    init(project: Project, blocks: [ReadBlock], answers: [AuthorAnswer], identities: [String: UUID]) {
+    init(project: Project, blocks: [ReadBlock], answers: [AuthorAnswer], cache: ReadingCache, classes: KnownClasses) {
+        self.classes = classes
         self.project = project
         self.blocks = blocks
         self.answers = answers
-        oldIdentities = identities
+        oldIdentities = cache.identities
+        firstIdentities = cache.firstIdentities
     }
 
     // MARK: One world
@@ -117,7 +122,7 @@ struct Resolver {
             forms.remove { junk.contains($0.key) }
             forms.search()
         }
-        forms.markNamesBeforeNouns()
+        forms.markNamesBeforeNouns(classes)
         setAside += forms.setAside
         return forms
     }
@@ -234,6 +239,11 @@ struct Resolver {
                 taken.insert(item)
             }
         }
+        // Two who were one for a while, until the author said otherwise. The identity goes to whom it was given first.
+        for (index, group) in groups.enumerated() where ids[index] == nil && !group.isUndecided && !group.links.isEmpty {
+            let main = Self.name(keys(group)[0], world)
+            if let old = oldIdentities[main], old == firstIdentities[main], taken.insert(ItemID(old)).inserted { ids[index] = ItemID(old) }
+        }
         // Those whose main name was known come before those who only share a shorter one.
         for onlyMain in [true, false] {
             for (index, group) in groups.enumerated() where ids[index] == nil && !group.isUndecided && !group.links.isEmpty {
@@ -262,7 +272,8 @@ struct Resolver {
     }
 
     private mutating func newIdentity(_ keys: [String], preferred: ItemID?) -> ItemID {
-        var id = preferred ?? oldIdentities[keys[0]].map { ItemID($0) } ?? ReadingCache.identity(keys[0])
+        let known = [oldIdentities[keys[0]], firstIdentities[keys[0]]].compactMap { $0.map { ItemID($0) } }.first { !taken.contains($0) }
+        var id = preferred ?? known ?? ReadingCache.identity(keys[0])
         var salt = 0
         while preferred == nil, taken.contains(id) {
             salt += 1
@@ -270,6 +281,7 @@ struct Resolver {
         }
         taken.insert(id)
         identities[keys[0]] = id.uuid
+        if firstIdentities[keys[0]] == nil { firstIdentities[keys[0]] = id.uuid }
         return id
     }
 
@@ -317,7 +329,7 @@ struct Resolver {
         }
         // Names that are gone keep their identity, in case they come back.
         return Result(
-            record: record, identities: oldIdentities.merging(identities) { $1 },
+            record: record, identities: oldIdentities.merging(identities) { $1 }, firstIdentities: firstIdentities,
             setAside: Set(setAside).sorted(), unplaced: unplaced
         )
     }

@@ -1,5 +1,7 @@
 import Foundation
 import NaturalLanguage
+import ProjectModel
+import Synchronization
 
 /// Tells people from places, and nouns from verbs. The tests bring their own, so they don't depend on the Mac.
 ///
@@ -75,5 +77,26 @@ extension WordTagger {
             if self.tag(at: position, in: text, .lexicalClass, language: language) == wanted { found.append(position) }
         }
         return found
+    }
+}
+
+/// Classes of words in paragraphs that were read before, so that only a changed paragraph costs the tagger anything.
+/// In memory only, and never more than the last reading needed.
+final class KnownClasses: Sendable {
+    private struct Place: Hashable { var position: Int; var text: String }
+    private let last = Mutex<[WorldID: [Place: NLTag?]]>([:])
+
+    /// The classes of the words at these places. Give all of one paragraph together.
+    func classes(at places: [(position: Int, text: String)], in world: WorldID, language: String) -> [NLTag?] {
+        let old = last.withLock { $0[world] ?? [:] }, tagger = MacTagger()
+        var now: [Place: NLTag?] = [:]
+        let result = places.map { place in
+            let key = Place(position: place.position, text: place.text)
+            let tag = old[key] ?? tagger.tag(at: place.position, in: place.text, .lexicalClass, language: language)
+            now[key] = .some(tag)
+            return tag
+        }
+        last.withLock { [now] in $0[world] = now }
+        return result
     }
 }
