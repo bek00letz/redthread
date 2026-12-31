@@ -11,12 +11,13 @@ extension Project {
     }
 
     /// The old ones as they were then, except those the author took back or replaced since, and after them the ones given
-    /// since. A decision goes by its words: with the words gone from one of the two states, it says nothing about it.
+    /// since. One that was taken back returns only if its words do too: it may have been taken back because they were gone.
+    /// Going back a second time changes nothing.
     private func decisions(goingBackTo old: Project) -> [Decision] {
         let now = Set(decisions.map(\.id)), then = Set(old.decisions.map(\.id))
         let gone = old.decisions.filter { !now.contains($0.id) }, new = decisions.filter { !then.contains($0.id) }
-        let takenBack = Set(located(gone).map(\.id))
-        return old.decisions.filter { !takenBack.contains($0.id) } + old.located(new)
+        let stillHere = Set(located(gone).map(\.id)), returning = Set(old.located(gone).map(\.id)).subtracting(stillHere)
+        return old.decisions.filter { now.contains($0.id) || returning.contains($0.id) } + old.located(new)
     }
 
     /// Those decisions whose words are in this project, with their passages where the words are.

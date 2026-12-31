@@ -37,6 +37,9 @@ struct RestoringTests {
             #expect(whole.problems() == [], "seed \(seed)")
             let given = whole.decisions.filter { one in !old.decisions.contains { $0.id == one.id } }
             #expect(given.allSatisfy { $0.passages.allSatisfy(whole.stillReads) }, "seed \(seed)")
+            var twice = whole
+            twice.goBack(to: old)
+            #expect(twice == whole, "seed \(seed)")
             // Everything but the answers is exactly as it was, and so are they if none was given or taken back since.
             var silent = old
             silent.goBack(to: old)

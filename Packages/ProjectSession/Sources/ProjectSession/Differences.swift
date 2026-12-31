@@ -1,6 +1,7 @@
 import ProjectModel
 
-/// What is different between two states of a project, section by section. It says "nothing" only if they are equal.
+/// What is different between two states of a project, section by section. It says "nothing" only if going back to the
+/// older one would change nothing. What the author has said since and would stay said is no difference.
 public struct ProjectDifference: Hashable, Sendable {
     public struct Section: Hashable, Sendable, Identifiable {
         public enum Change: Hashable, Sendable {
@@ -55,8 +56,10 @@ public struct ProjectDifference: Hashable, Sendable {
         if old.form != new.form { details.insert(.form) }
         if old.labels != new.labels { details.insert(.labels) }
         if old.wordTarget != new.wordTarget || old.dayTarget != new.dayTarget { details.insert(.targets) }
+        var back = new
+        back.goBack(to: old)
         if old.items != new.items || old.kinds != new.kinds || old.kindAssignments != new.kindAssignments
-            || old.decisions != new.decisions || old.findingRules != new.findingRules || old.worlds != new.worlds {
+            || back.decisions != new.decisions || old.findingRules != new.findingRules || old.worlds != new.worlds {
             details.insert(.story)
         }
 
@@ -92,7 +95,7 @@ public struct ProjectDifference: Hashable, Sendable {
             )
         }
         // Such as data only a newer version of the app understands. It must not pass for "nothing changed".
-        if details.isEmpty, sections.isEmpty, old != new { details.insert(.other) }
+        if details.isEmpty, sections.isEmpty, back != new { details.insert(.other) }
         project = details
     }
 
