@@ -70,7 +70,9 @@ struct Plan {
             routes[index] = route(threads[index])
             parts += [room(ofThread: index)].compactMap(\.self)
         }
-        return parts
+        // Words make room for whatever comes near them, and take it back.
+        let labels = threads.indices.filter { !changed.contains($0) }.compactMap { index in routes[index].flatMap { roomForLabel(index, $0) } }
+        return parts + labels.filter { label in parts.contains(where: label.intersects) }
     }
 
     /// Where a thread is drawn, with its width and its label.
@@ -83,9 +85,26 @@ struct Plan {
 
     private func roomForLabel(_ index: Int, _ route: Route) -> CGRect? {
         guard let label = threads[index].label, !label.isEmpty else { return nil }
-        // Wider than any letters of that size.
-        let width = CGFloat(label.count) * 12 + 16
+        // Wider than any letters of that size, and twice that, because the words may stand beside the middle.
+        let width = 2 * (CGFloat(label.count) * 12 + 16)
         return CGRect(x: route.middle.x - width / 2, y: route.middle.y - 12, width: width, height: 24)
+    }
+
+    /// Where the words of a thread stand between the things around them: in its middle, or as near to it as they fit. Where
+    /// there is less room than they need, they get what there is.
+    /// - Parameter width: what the words need.
+    /// - Returns: nil where there is no room to say anything.
+    func placeOfLabel(_ index: Int, width: CGFloat) -> (middle: CGFloat, width: CGFloat)? {
+        guard let route = routes[index] else { return nil }
+        let middle = route.middle, air: CGFloat = 8
+        var low = -CGFloat.infinity, high = CGFloat.infinity
+        for frame in frames where frame.minY < middle.y + 9 && frame.maxY > middle.y - 9 {
+            if frame.maxX <= middle.x { low = max(low, frame.maxX) } else if frame.minX >= middle.x { high = min(high, frame.minX) } else { return nil }
+        }
+        let room = min(width, high - low - 2 * air)
+        // Two letters and an ellipsis say less than nothing.
+        guard room >= min(width, 24) else { return nil }
+        return (min(max(middle.x, low + air + room / 2), high - air - room / 2), room)
     }
 
     /// Where a thing or a thread is drawn.

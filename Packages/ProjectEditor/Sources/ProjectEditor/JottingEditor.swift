@@ -104,6 +104,15 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         session.beforeChanges(self) { [weak self] in if self?.isTaking == false { self?.finishComposing() } }
     }
 
+    /// A note is only words. Whatever else is dropped on it, such as a picture, goes to somebody else.
+    /// - Parameter other: the view that takes this drag, or nil if it is for the note.
+    public func pass(_ types: [NSPasteboard.PasteboardType], to other: @escaping (any NSDraggingInfo) -> NSView?) {
+        loadViewIfNeeded()
+        page.otherTypes = types
+        page.other = other
+        page.updateDragTypeRegistration()
+    }
+
     /// The size of the letters on the page. These are smaller, and grow along with it.
     public var textSize: CGFloat = PageLook.usualSize {
         didSet { if textSize != oldValue, isViewLoaded { textSizeChanged() } }
@@ -300,8 +309,29 @@ final class JottingView: CheckedView {
         return true
     }
     override func cut(_ sender: Any?) { run("Cut") { super.cut(sender) } }
+
+    // MARK: What isn't words. AppKit only asks the innermost view, so this one passes it on.
+
+    var otherTypes: [NSPasteboard.PasteboardType] = []
+    var other: (any NSDraggingInfo) -> NSView? = { _ in nil }
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { super.acceptableDragTypes + otherTypes }
+
+    override func draggingEntered(_ info: any NSDraggingInfo) -> NSDragOperation { other(info)?.draggingEntered(info) ?? super.draggingEntered(info) }
+    override func draggingUpdated(_ info: any NSDraggingInfo) -> NSDragOperation { other(info)?.draggingUpdated(info) ?? super.draggingUpdated(info) }
+    override func draggingExited(_ info: (any NSDraggingInfo)?) {
+        if let info, let other = other(info) { other.draggingExited(info) } else { super.draggingExited(info) }
+    }
+    override func draggingEnded(_ info: any NSDraggingInfo) {
+        if let other = other(info) { other.draggingEnded(info) } else { super.draggingEnded(info) }
+    }
+    override func prepareForDragOperation(_ info: any NSDraggingInfo) -> Bool { other(info)?.prepareForDragOperation(info) ?? super.prepareForDragOperation(info) }
+    override func concludeDragOperation(_ info: (any NSDraggingInfo)?) {
+        if let info, let other = other(info) { other.concludeDragOperation(info) } else { super.concludeDragOperation(info) }
+    }
+
     override func performDragOperation(_ info: any NSDraggingInfo) -> Bool {
-        onDrag { run(ProjectSession.dragName) { super.performDragOperation(info) } }
+        if let other = other(info) { return other.performDragOperation(info) }
+        return onDrag { run(ProjectSession.dragName) { super.performDragOperation(info) } }
     }
 
     override func draw(_ rect: NSRect) {

@@ -37,8 +37,15 @@ final class Painter {
             context.fill(part)
         }
         /// - Parameter lets: the things a thread makes room for. Not those that are somewhere else when the picture is used.
-        func threads(_ belongs: (BoardThread) -> Bool = { _ in true }, lets: (BoardID) -> Bool = { _ in true }) {
-            drawThreads(plan.threads(touching: near).filter { belongs(plan.threads[$0]) }, lets: lets, plan, camera, board, context, sheet.screen)
+        func threads(_ belongs: (BoardThread) -> Bool = { _ in true }, lets: (BoardID) -> Bool = { _ in true }, saysAll: Bool = false) {
+            drawThreads(plan.threads(touching: near).filter { belongs(plan.threads[$0]) }, lets: lets, saysAll: saysAll, plan, camera, board, context, sheet.screen)
+        }
+        /// All the words of a picked thread, in front of everything.
+        func labels(_ belongs: (BoardThread) -> Bool = { _ in true }) {
+            guard !board.picked.isEmpty, camera.zoom >= board.readable else { return }
+            for index in plan.threads(touching: near) where board.picked.contains(plan.threads[index].id) && belongs(plan.threads[index]) {
+                drawLabel(index, plan, camera, board.look, sheet.screen, isPicked: true)
+            }
         }
         func things(_ belongs: (BoardID) -> Bool = { _ in true }) {
             drawThings(plan.things(touching: near).filter { belongs(plan.ids[$0]) }, plan, camera, board, context, sheet)
@@ -48,15 +55,17 @@ final class Painter {
             ground()
             threads()
             things()
+            labels()
         case .groundWithout(let ids):
             ground()
             threads({ !$0.isTied(to: ids) }, lets: { !ids.contains($0) })
         case .threadsWithin(let ids):
             context.clear(part)
-            threads({ $0.isTied(to: ids) && !$0.isCrossing(ids) }, lets: { ids.contains($0) })
+            threads({ $0.isTied(to: ids) && !$0.isCrossing(ids) }, lets: { ids.contains($0) }, saysAll: true)
         case .thingsWithout(let ids):
             context.clear(part)
             things { !ids.contains($0) }
+            labels { !$0.isTied(to: ids) }
         case .things(let ids):
             context.clear(part)
             things { ids.contains($0) }
@@ -74,7 +83,7 @@ final class Painter {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
         context.saveGState()
         context.scaleBy(x: sheet.screen, y: sheet.screen)
-        drawThreads(shown, lets: { _ in true }, plan, camera, board, context, sheet.screen)
+        drawThreads(shown, lets: { _ in true }, saysAll: true, plan, camera, board, context, sheet.screen)
         context.restoreGState()
         NSGraphicsContext.current = before
     }
@@ -88,8 +97,9 @@ final class Painter {
 
     // MARK: Threads
 
+    /// - Parameter saysAll: also the words of picked threads, which otherwise come in front of the things.
     func drawThreads(
-        _ shown: [Int], lets: (BoardID) -> Bool, _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ screen: CGFloat
+        _ shown: [Int], lets: (BoardID) -> Bool, saysAll: Bool, _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ screen: CGFloat
     ) {
         guard !shown.isEmpty else { return }
         let look = board.look, zoom = camera.zoom
@@ -137,20 +147,36 @@ final class Painter {
             }
         }
         context.restoreGState()
-        if zoom >= board.readable { for index in shown { drawLabel(index, plan, camera, look, screen) } }
+        guard zoom >= board.readable else { return }
+        for index in shown {
+            let isPicked = board.picked.contains(plan.threads[index].id)
+            if saysAll || !isPicked { drawLabel(index, plan, camera, look, screen, isPicked: isPicked) }
+        }
     }
 
-    func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {
+    /// A picked thread says all its words. The others say as much as there is room for between the things.
+    func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat, isPicked: Bool) {
         guard let label = plan.threads[index].label, !label.isEmpty, let route = plan.routes[index] else { return }
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
         let text = NSAttributedString(string: label, attributes: [
-            .font: NSFont.systemFont(ofSize: 11 * camera.zoom, weight: .medium), .foregroundColor: look.ink,
+            .font: NSFont.systemFont(ofSize: 11 * camera.zoom, weight: .medium), .foregroundColor: look.ink, .paragraphStyle: style,
         ])
-        let size = text.size(), middle = onPixel(route.middle, camera, screen), edge = 5 * camera.zoom
+        var size = text.size(), center = route.middle
+        let edge = 5 * camera.zoom, whole = size.width
+        if !isPicked {
+            guard let place = plan.placeOfLabel(index, width: whole / camera.zoom) else { return }
+            center.x = place.middle
+            size.width = min(whole, place.width * camera.zoom)
+        }
+        let middle = onPixel(center, camera, screen)
         let box = CGRect(x: middle.x - size.width / 2 - edge, y: middle.y - size.height / 2 - edge / 4, width: size.width + 2 * edge, height: size.height + edge / 2)
         guard box.intersects(CGRect(origin: .zero, size: camera.size)) else { return }
         look.groundColor.setFill()
         NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2).fill()
-        text.draw(at: CGPoint(x: middle.x - size.width / 2, y: middle.y - size.height / 2))
+        // A hair more than they need, or the last letter could go for an ellipsis.
+        let room = CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width + (size.width < whole ? 0 : 1), height: size.height)
+        text.draw(with: room, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
     /// The nearest whole point of the screen, where words are sharp. Counted from the middle of the board, so it is the same

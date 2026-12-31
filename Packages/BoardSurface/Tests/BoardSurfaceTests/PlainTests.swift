@@ -10,6 +10,25 @@ private func isNear(_ a: CGFloat, _ b: CGFloat, _ most: CGFloat = 0.01) -> Bool 
 struct CameraTests {
     let camera = Camera(viewport: BoardViewport(center: CGPoint(x: 300, y: -120), zoom: 0.8), size: CGSize(width: 1000, height: 600))
 
+    @Test("The words of a thread stay between the things around them, or say less")
+    func labels() {
+        func plan(_ gap: CGFloat, _ more: [(id: BoardID, frame: CGRect)] = []) -> Plan {
+            let ends: [(id: BoardID, frame: CGRect)] = [("one", CGRect(x: 0, y: 0, width: 100, height: 50)), ("two", CGRect(x: 100 + gap, y: 0, width: 100, height: 50))]
+            return Plan(things: ends + more, threads: [BoardThread("a", from: .thing("one"), to: .thing("two"), shape: .straight, label: "the same night")])
+        }
+        func place(_ plan: Plan) -> [CGFloat]? { plan.placeOfLabel(0, width: 80).map { [$0.middle, $0.width] } }
+        #expect(place(plan(300)) == [250, 80])
+        #expect(place(plan(60)) == [130, 44])
+        #expect(place(plan(30)) == nil)
+        // Something beside the middle moves them, something on it hides them, something above it doesn't matter.
+        #expect(place(plan(300, [("three", CGRect(x: 260, y: 10, width: 20, height: 30))])) == [212, 80])
+        #expect(place(plan(300, [("three", CGRect(x: 240, y: 10, width: 20, height: 30))])) == nil)
+        #expect(place(plan(300, [("three", CGRect(x: 240, y: -40, width: 20, height: 30))])) == [250, 80])
+        // What comes near them is drawn again with them.
+        var moving = plan(300, [("three", CGRect(x: 240, y: 200, width: 20, height: 30))])
+        #expect(moving.place(["three": CGVector(dx: 40, dy: -190)]).contains { $0.contains(CGPoint(x: 250, y: 25)) && $0.width > 160 })
+    }
+
     @Test("A thread passes what lies on its way, and not its own ends or what is only near")
     func passing() {
         func thing(_ id: BoardID, _ x: CGFloat, _ y: CGFloat) -> (id: BoardID, frame: CGRect) { (id, CGRect(x: x, y: y, width: 100, height: 50)) }

@@ -37,7 +37,7 @@ public final class PinboardDesk {
     public init(_ session: ProjectSession, clipboard type: String) {
         self.session = session
         clipboard = Clipboard(type: type)
-        reader = IncomingReader(type: type)
+        reader = IncomingReader(type: type, book: session.project.id)
     }
 
     public var hasPins: Bool { session.project.board?.pins.isEmpty == false }
@@ -117,7 +117,19 @@ public final class PinboardDesk {
                 if let place { try session.movePins([known: place]) }
                 return known
             }
+            guard isInBook(subject) else { throw EditError.noSuchItem }
             return try session.addPin(.card(subject), at: place ?? spot(BoardCard.size, near: nil))
+        }
+    }
+
+    /// Nothing is ever pinned that the book doesn't know, such as a scene that was deleted while it was dragged.
+    private func isInBook(_ subject: Subject) -> Bool {
+        let project = session.project
+        return switch subject.form {
+        case .item: project.item(ItemID(subject.uuid)) != nil
+        case .scene: project.section(of: NoteOwner.scene(SceneID(subject.uuid))) != nil
+        case .section: project.sections[SectionID(subject.uuid)] != nil
+        default: false
         }
     }
 

@@ -50,9 +50,12 @@ public struct IncomingReader {
     public let subjectType: NSPasteboard.PasteboardType
     /// The author's own words from a note, so that they are a note again and no clipping.
     private let noteType: NSPasteboard.PasteboardType
+    /// Somebody from another book is a stranger here, whatever their identity says.
+    private let book: ProjectID
 
     /// - Parameter type: the app's own, as on its clipboard.
-    public init(type: String) {
+    public init(type: String, book: ProjectID) {
+        self.book = book
         subjectType = NSPasteboard.PasteboardType(type + ".subject")
         noteType = NSPasteboard.PasteboardType(type + ".note")
     }
@@ -68,11 +71,25 @@ public struct IncomingReader {
 
     /// So that a row can be dragged here.
     public func write(_ subject: Subject, to item: NSPasteboardItem) {
-        if case .string(let name) = subject.json { item.setString(name.string, forType: subjectType) }
+        if case .string(let name) = subject.json { item.setString("\(book) \(name.string)", forType: subjectType) }
+    }
+
+    public func item(_ subject: Subject) -> NSPasteboardItem {
+        let item = NSPasteboardItem()
+        write(subject, to: item)
+        return item
     }
 
     public func subject(on board: NSPasteboard) -> Subject? {
-        board.string(forType: subjectType).flatMap { try? Subject(json: .string(ExactString($0)), place: "clipboard") }
+        guard let words = board.string(forType: subjectType)?.split(separator: " ", maxSplits: 1), words.count == 2, words[0] == "\(book)" else { return nil }
+        return try? Subject(json: .string(ExactString(String(words[1]))), place: "clipboard")
+    }
+
+    /// Whether a file or a picture comes in, and not words, which a note could take for itself.
+    public func bringsFile(_ board: NSPasteboard) -> Bool {
+        if !files(on: board).isEmpty { return true }
+        let pictures = Self.pictures + [.pdf] + Self.promises
+        return board.availableType(from: [.string]) == nil && board.availableType(from: pictures) != nil
     }
 
     /// Whether there is something to pin, without reading it. Asked again and again while something is dragged.

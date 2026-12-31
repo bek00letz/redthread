@@ -75,6 +75,25 @@ struct ComingInTests {
         #expect(!table.desk.reader.canRead(table.clipboard { $0.writeObjects([files[3].0 as NSURL]) }))
     }
 
+    @Test("Somebody dragged from a list is a card here, and a stranger in every other book")
+    func strangers() throws {
+        let board = table.clipboard { $0.writeObjects([table.desk.reader.item(table.ilse)]) }
+        #expect(table.desk.reader.read(board) == [.subject(table.ilse)] && table.desk.reader.canRead(board))
+        let other = IncomingReader(type: "test.fragment", book: ProjectID(UUID()))
+        #expect(!other.canRead(board) && other.read(board).isEmpty && other.subject(on: board) == nil)
+        // And whoever is not in the book is not pinned.
+        #expect(throws: EditError.self) { try table.desk.show(Subject(form: .item, uuid: UUID())) }
+        #expect(table.pins.isEmpty && table.undos.isEmpty)
+    }
+
+    @Test("A file is no words for a note, and words are")
+    func filesAndWords() {
+        let reader = table.desk.reader
+        #expect(reader.bringsFile(table.clipboard { $0.writeObjects([URL(filePath: "/invented/Boat.png") as NSURL]) }))
+        #expect(reader.bringsFile(table.clipboard { $0.setData(Data([1]), forType: .png) }))
+        #expect(!reader.bringsFile(table.clipboard { $0.setString("Oil", forType: .string) }))
+    }
+
     @Test("Something new finds a free spot near where it was wanted, in sight if there is one")
     func freeSpot() {
         let size = CGSize(width: 100, height: 60), sight = CGRect(x: 0, y: 0, width: 600, height: 400), middle = CGPoint(x: 300, y: 200)
