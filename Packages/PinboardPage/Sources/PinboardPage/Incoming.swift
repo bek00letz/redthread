@@ -173,7 +173,10 @@ public struct IncomingReader {
     /// For apps that only promise a file, such as Photos. It is written to a folder of its own, read, and gone again.
     /// - Returns: whether something is on its way.
     func receive(_ board: NSPasteboard, _ done: @escaping @MainActor ([Incoming]) -> Void) -> Bool {
-        let promises = board.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver] ?? []
+        receive(board.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver] ?? [], done)
+    }
+
+    func receive(_ promises: [NSFilePromiseReceiver], _ done: @escaping @MainActor ([Incoming]) -> Void) -> Bool {
         guard !promises.isEmpty else { return false }
         let folder = FileManager.default.temporaryDirectory.appending(path: "Pinned-\(UUID().uuidString)", directoryHint: .isDirectory)
         guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { return false }
@@ -183,9 +186,10 @@ public struct IncomingReader {
             // One promise can hold several files, and calls back for each.
             for _ in 0..<max(promise.fileNames.count, 1) { all.enter() }
             let left = Countdown(max(promise.fileNames.count, 1))
-            promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { _, _ in if left.next() { all.leave() } }
+            // It calls on that queue. Without the word it would belong to the main actor, and end the app there.
+            promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { @Sendable _, _ in if left.next() { all.leave() } }
         }
-        all.notify(queue: .main) {
+        all.notify(queue: .main) { @Sendable in
             MainActor.assumeIsolated {
                 let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
                 let read = files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }.compactMap(Self.read)

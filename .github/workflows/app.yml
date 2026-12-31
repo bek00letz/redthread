@@ -8,18 +8,9 @@ on:
       - "Packages/ProjectCore/**"
       - "Packages/ProjectSession/**"
       - "Packages/ProjectEditor/**"
-      - "Packages/Story*/Package.swift"
-      - "Packages/Story*/Sources/**"
-      - "Packages/WordFiles/Package.swift"
-      - "Packages/WordFiles/Sources/**"
-      - "Packages/PrintedPages/Package.swift"
-      - "Packages/PrintedPages/Sources/**"
-      - "Packages/PinboardPage/Package.swift"
-      - "Packages/PinboardPage/Sources/**"
-      - "Packages/AskMe/Package.swift"
-      - "Packages/AskMe/Sources/**"
-      - "Packages/Renaming/Package.swift"
-      - "Packages/Renaming/Sources/**"
+      # Every other one as well, so that a new package is never forgotten. Its own tests run in packages.yml.
+      - "Packages/*/Package.swift"
+      - "Packages/*/Sources/**"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
@@ -180,6 +171,12 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 14
+      # The compiler says it, with the modules built above.
+      - name: The system calls nothing of the main thread from another one
+        if: ${{ !cancelled() }}
+        run: |
+          python3 Tools/PackageChecks/test_called_by_system.py
+          python3 Tools/PackageChecks/called_by_system.py "$RUNNER_TEMP/build/Build/Products/Debug"
       - name: Say how it went
         if: always()
         run: |

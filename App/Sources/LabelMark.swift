@@ -7,7 +7,7 @@ import ProjectSession
 final class LabelMark: NSView {
     /// The room it takes in front of a name, with the gap between them.
     static let room: CGFloat = 10
-    private static let width: CGFloat = 3, height: CGFloat = 14
+    nonisolated private static let width: CGFloat = 3, height: CGFloat = 14
 
     var label: SceneLabel? {
         didSet {
@@ -38,17 +38,17 @@ final class LabelMark: NSView {
         Self.fill(label.color, in: bounds, on: background, effectiveAppearance)
     }
 
-    private static func fill(_ color: KindColor, in bounds: NSRect, on background: NSColor, _ appearance: NSAppearance) {
+    nonisolated private static func fill(_ color: KindColor, in bounds: NSRect, on background: NSColor, _ appearance: NSAppearance) {
         color.mark(on: background, isHighContrast: appearance.isHighContrast).setFill()
         let height = min(bounds.height, Self.height)
         let bar = NSRect(x: 3, y: ((bounds.height - height) / 2).rounded(), width: width, height: height)
         NSBezierPath(roundedRect: bar, xRadius: width / 2, yRadius: width / 2).fill()
     }
 
-    /// The same mark for a menu.
+    /// The same mark for a menu. The system draws it when it needs it, on any thread.
     static func image(_ color: KindColor) -> NSImage {
-        NSImage(size: NSSize(width: 8, height: 16), flipped: false) { bounds in
-            MainActor.assumeIsolated { fill(color, in: bounds, on: .windowBackgroundColor, NSAppearance.currentDrawing()) }
+        NSImage(size: NSSize(width: 8, height: 16), flipped: false) { @Sendable bounds in
+            fill(color, in: bounds, on: .windowBackgroundColor, NSAppearance.currentDrawing())
             return true
         }
     }

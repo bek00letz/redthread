@@ -29,13 +29,15 @@ struct HoleTests {
     @Test("The closing bracket makes one. The caret stays, and what is typed after it looks like any other words")
     func typing() throws {
         bench.select(21)
-        let before = page.selectedRange(), place = page.frame(of: 21)
+        let before = page.selectedRange()
         bench.type("[")
         for letter in "why?" { bench.type(String(letter)) }
         #expect(bench.editor.holes == [9..<20])
+        let places = (0..<26).map { page.frame(of: $0) }
         bench.type("]")
         #expect(bench.editor.holes == [9..<20, 21..<27])
-        #expect(page.selectedRange() == NSRange(location: before.location + 6, length: 0) && page.frame(of: 21) == place)
+        #expect(page.selectedRange() == NSRange(location: before.location + 6, length: 0))
+        #expect((0..<26).map { page.frame(of: $0) } == places, "What is written stays where it is when it becomes a hole")
         bench.type(" x")
         bench.check()
         let color = bench.editor.storage.attribute(.foregroundColor, at: 28, effectiveRange: nil) as? NSColor
