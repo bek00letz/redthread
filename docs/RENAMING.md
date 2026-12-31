@@ -1,0 +1,77 @@
+# Rename everywhere
+
+Status: plans and applies a new name, without an interface. The code is in `Packages/Renaming`, and the change itself is `Project.rename` in `Packages/ProjectCore`. Rules for the app are marked **App**.
+
+## How it works
+
+1. `NewName(for:to:)` takes someone from the memory and their new full name, and suggests what each other name becomes: first name, surname, with a title. A nickname is kept, because only the author knows what becomes of it. A name of theirs that isn't in that list is put to the author without new words. A new name of one word says nothing about the surname, so that is kept too.
+2. `Renamer.plan` looks for every form in every text: paragraphs, footnotes, captions, picture descriptions, titles, notes, card names and the author's answers. It changes nothing.
+3. The plan has three groups and a list of what the new name breaks nearby.
+4. `plan.apply(entries, to:)` makes the change with the entries the author ticked, all or none. It refuses if the project is no longer the one the plan was made for.
+
+**App:** let the author change every line of the suggested names before the plan is made. Say which nicknames are kept. Call `apply` inside `ProjectSession.largeChange`, which saves a version first and makes one undo. If it refuses, make a new plan and say that the text changed meanwhile.
+
+## The three groups
+
+| Group | Meaning |
+|---|---|
+| Sure | The author settled that these words mean this person, and nothing beside them could make them another name. Also the name on its own card. |
+| Look at these | Everything else that could be it, with the reasons. |
+| Left alone | Seen, and it can't be this person, or the author settled it otherwise. With the reason. |
+
+- **The memory alone never makes anything sure.** What it finds likely is put to the author. Until the author has answered `.onlyOne`, `.same` or `.mention` for a name, all its places in the text are under "look at these".
+- **"Everyone called Paris is one person" says which person, not that every Paris is a person.** So a name goes to "look at these" when the words beside it can point to a place ("went to", "left", "in", "the streets of") or a saying ("Jack of all trades"), or when the Mac's own tagger takes it for a place, there or in a short sentence that says nothing of one.
+- **What the memory thinks never leaves a place out.** "Bo Vance" is put to the author until they have a card for Bo. "Aunt Marta" and "Mr. Vance" are put to them until they have said who is meant, because a title doesn't say.
+- **Titles, notes and descriptions** are not read by the memory. They are sure only if the author said that everyone with this name is one person.
+- **Pointing at the words settles who is meant,** also after "the" or in italics. It doesn't settle how a name across two lines or with half a word in bold is written.
+- **"Look at these" holds:** a name at the end of a phrase with "the", "a" or a word like them ("a good Christian", "no Marta"), before a common noun, beside another word with a capital, in italics or quotation marks by itself, after "aboard", "in" or "called", beside words that say what it is ("the ferry, Marta") or tell people apart ("old Marta"), with a hyphen, joined to another word, across two lines, or spaced otherwise. Also "the Vances", "M. Vance", "Mrs. Vance", a name of theirs the author wasn't asked about, and any name someone else has too.
+- **"Left alone" holds:** "Rosemary", "she rose", "5 May", "J. Vance" when no name of theirs begins with J, "Vance Street" when the memory has it as a place, a longer name the author has a card for, a mention the author settled as someone else, a name the author keeps, front and back matter, and other worlds.
+
+**App:** tick "sure" from the start and nothing else. Show each entry in its sentence with the old and the new words, and say why it is there in plain words. Let the author write other words for one entry (`entry.new`). An entry with `new == nil` needs words before it can be ticked. "Left alone" can stay closed, with its number.
+
+## The new words
+
+- "Marta's" becomes "Edda's" with the same kind of apostrophe, and "James'" becomes "Vera's". "MARTA" becomes "EDDA".
+- Only the words that differ are replaced, so italics, a line break and what stands between two names stay as they are. New words take the marks of the first letter they replace.
+- Renaming there and back gives exactly the project from before. The one exception is a name with marks that begin or end inside a word: the new word has other letters, so there is nowhere to put them. It is always under "look at these". Undo brings it back.
+- **Pronouns are never changed.**
+
+## Nearby
+
+Listed, never changed: "a" before a vowel, a line about letters or spelling, a spelled-out name, initials, a name at the end of a line of verse or beside "rhymes", the same word without a capital close by, a letter by itself ("with an a"), "namesake" and words like it, names that were in alphabetical order, someone else with the same or nearly the same name, and a new name that is already in the text.
+
+**App:** show these after the change is chosen, as things to look at, each leading to its place. They have no tick.
+
+## Languages
+
+A language is a value of `RenameLanguage`, not more code. English is the only one filled in. In Romanian, Russian, German and others where names take endings, nothing in the text is ever sure, and a changed form such as "Martei" is listed without new words. The same holds for a language the table doesn't have.
+
+## Scores
+
+The first story was used to make the rules. The second was written before the code and scored once the code was committed. The agent that wrote the code also wrote both stories and their marks, so this is a check, not proof. In both, the author has settled the first name; in the first story also the full name.
+
+| Story | What | Sure | Look at these | Left alone | Not listed |
+|---|---|--:|--:|--:|--:|
+| First | Should change (23) | 14 | 9 | 0 | 0 |
+| | Only the author knows (6) | 0 | 6 | 0 | 0 |
+| | Must not change (9) | 0 | 5 | 1 | 3 |
+| Second, first score | Should change (21) | 9 | 11 | 1 | 0 |
+| | Only the author knows (3) | 0 | 3 | 0 | 0 |
+| | Must not change (12) | 0 | 5 | 6 | 1 |
+| Second, now | Should change (21) | 9 | 12 | 0 | 0 |
+| | Only the author knows (3) | 0 | 3 | 0 | 0 |
+| | Must not change (12) | 0 | 5 | 6 | 1 |
+
+**No wrong change is sure** in either, and a test keeps it so. "Not listed" is right where the name isn't there, as in "Martha". Of the things a new name breaks, all 7 and all 4 that were marked are listed, with two more in the first and one in the second.
+
+The second story is no longer unseen. Its first score showed "Miss Hale" left alone, because the memory took it for someone else. A name that differs only by a title is now put to the author. After that, about 65 single sentences were tried, and signs such as "another Marta", "Marta the elder" and "the ferry, Marta" were added. Then a reviewer's own sentences showed "Paris left Paris" as sure and "Aunt Marta" left alone, and the rules about places, sayings and what the memory thinks were made. "A good Christian" was found the same way.
+
+**What those last rules cost.** In the first story "look at these" grew from 13 to 20 of the 38 marked places. In the second it stayed at 20 of 36. In *Pride and Prejudice* (public domain, the copy in `Engine/Fixtures`), with Elizabeth settled, 561 of her 637 places are sure and 76 are to look at. 42 of those are there only for the rules about places and sayings, such as "“How strange!” cried Elizabeth", where the tagger is wrong. Another 7 are there only because an article opens the phrase before the name, as in "your fair daughter Elizabeth". The surname adds 327 places to look at, because she shares it with her family.
+
+## What it cannot do yet
+
+- A nickname the project doesn't know, and a misspelled name ("Matra"), are not found.
+- The signs that a name is something else are lists of English words and the Mac's own word tagger. What they miss is sure only where the author also said that everyone with this name is one person.
+- **A place can still be sure in one case:** the author settled the name, the tagger doesn't know it as a place, and nothing beside it says so. "Chelsea is expensive" and "Devon has red cliffs" are such cases. Of 59 names that are both, tried by themselves, the tagger knew about 40. It also takes about 8 of 61 ordinary names, such as Ida and Olga, for places, and those are always put to the author.
+- More than half of the places that should change in the second story were put to the author, most because the memory was not certain of them. In a long book that is a long list.
+- Rhymes are only noticed at the end of a line of verse or beside the word "rhyme". Plays on a name are only noticed when the same word stands close by.

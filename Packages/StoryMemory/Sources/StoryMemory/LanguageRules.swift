@@ -5,12 +5,12 @@ import Foundation
 /// The word lists are English. In other languages the memory still finds names, but with weaker
 /// reasons, and an answer about a name does not settle its mentions, because it cannot tell there which of them
 /// look like something else.
-enum LanguageRules {
+public enum LanguageRules {
     /// "Ilse's", and "Ilse'll", "Ilse'd" and the like in speech.
     static let endings: Set<String> = ["s", "ll", "d", "ve", "re", "m"]
 
     /// Words that stand before a name or in place of one, and so are never a first name.
-    static let titles: Set<String> = [
+    public static let titles: Set<String> = [
         "mr", "mrs", "ms", "mx", "miss", "dr", "prof", "st", "sir", "madam", "lady", "lord", "dame", "master", "mistress",
         "doctor", "professor", "reverend", "rev", "pastor", "saint", "judge", "president",
         "king", "queen", "prince", "princess", "duke", "duchess", "count", "countess", "baron", "baroness",
@@ -26,11 +26,11 @@ enum LanguageRules {
         "mr", "mrs", "ms", "mx", "dr", "prof", "st", "rev", "capt", "lt", "sgt", "jr", "sr",
     ]
 
-    static let suffixes: Set<String> = ["jr", "sr", "junior", "senior", "ii", "iii", "iv"]
+    public static let suffixes: Set<String> = ["jr", "sr", "junior", "senior", "ii", "iii", "iv"]
     static let possessives: Set<String> = ["my", "your", "his", "her", "its", "our", "their"]
 
     /// "The Marta" and "a Paul" are rarely the person called that.
-    static let articles: Set<String> = ["the", "a", "an"]
+    public static let articles: Set<String> = ["the", "a", "an"]
 
     /// Signs that a name belongs to more than one person.
     static let markersBefore: Set<String> = ["another", "other", "different", "second", "younger", "elder", "older"]
@@ -46,12 +46,12 @@ enum LanguageRules {
     static let placingVerbs: Set<String> = ["is", "was", "lies", "lay", "stands", "stood", "sits", "sat"]
     static let insideWords: Set<String> = ["in", "inside", "within"]
 
-    static func isEnglish(_ language: String) -> Bool {
+    public static func isEnglish(_ language: String) -> Bool {
         language.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first == "en"
     }
 
     /// Months and weekdays in a language, from the system.
-    static func dateWords(_ language: String) -> Set<String> {
+    public static func dateWords(_ language: String) -> Set<String> {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: language)
         let names = calendar.monthSymbols + calendar.standaloneMonthSymbols + calendar.weekdaySymbols
@@ -98,7 +98,7 @@ enum LanguageRules {
     }
 
     /// How many letters differ. Neither word may be empty.
-    private static func distance(_ a: [Character], _ b: [Character]) -> Int {
+    public static func distance(_ a: [Character], _ b: [Character]) -> Int {
         var row = Array(0...b.count)
         for i in 1...a.count {
             var diagonal = row[0]

@@ -1,0 +1,1426 @@
+[
+ {
+  "id": "one-line",
+  "language": "en",
+  "heldBack": false,
+  "note": "One person and one scene. The sinking is history, not a scene that was told.",
+  "text": "A lighthouse keeper finds out that the ship she has been signalling every night sank forty years ago.",
+  "people": [
+   [
+    "lighthouse keeper"
+   ]
+  ],
+  "places": [],
+  "scenes": [
+   "finds out that the ship"
+  ],
+  "order": [
+   0
+  ],
+  "unsure": [],
+  "optional": [
+   "lighthouse",
+   "ship"
+  ]
+ },
+ {
+  "id": "taken-back",
+  "language": "en",
+  "heldBack": false,
+  "note": "The brother is taken back and must not get a card.",
+  "text": "So there's this guy Oren who fixes church organs, right, and he gets a call from his brother. No, wait, his sister. His sister Pia. She says their dad's old workshop is being sold and he has to come and clear it out. He drives up to Halvik, it's this tiny harbour town, everything smells of tar. And when he opens the workshop there's a half-built organ in there that nobody ever knew about. I think the dad was deaf by then? Yeah, the dad was going deaf. So who was it for. Anyway in the end Oren finishes it and plays it with the doors open and the whole harbour can hear it.",
+  "people": [
+   [
+    "Oren"
+   ],
+   [
+    "Pia",
+    "His sister Pia",
+    "his sister"
+   ],
+   [
+    "dad",
+    "their dad",
+    "the dad"
+   ]
+  ],
+  "places": [
+   [
+    "Halvik"
+   ],
+   [
+    "workshop",
+    "dad's old workshop",
+    "old workshop",
+    "their dad's old workshop"
+   ]
+  ],
+  "scenes": [
+   "he gets a call",
+   "He drives up to Halvik",
+   "there's a half-built organ in there",
+   "Oren finishes it and plays it"
+  ],
+  "order": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "unsure": [],
+  "optional": [
+   "harbour",
+   "the whole harbour",
+   "tiny harbour town",
+   "harbour town",
+   "nobody"
+  ],
+  "more": {
+   "text": "Oh and Pia is the one who's buying the workshop, that's the twist, she's been behind it the whole time. And there's a kid, Jory, who hangs around the harbour and helps Oren carry the pipes.",
+   "people": [
+    [
+     "Pia"
+    ],
+    [
+     "Jory",
+     "kid"
+    ],
+    [
+     "Oren"
+    ]
+   ],
+   "places": [
+    [
+     "workshop",
+     "the workshop"
+    ],
+    [
+     "harbour",
+     "the harbour"
+    ]
+   ],
+   "matches": [
+    [
+     "Pia",
+     "Pia"
+    ],
+    [
+     "Oren",
+     "Oren"
+    ],
+    [
+     "workshop",
+     "workshop"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "out-of-order",
+  "language": "en",
+  "heldBack": false,
+  "note": "Story order: dishes, competition, the soup is ordered, the fire.",
+  "text": "It ends with Delphine burning the recipe book on the beach, I know that much. The middle is the competition, she wins it with a soup that isn't hers. Oh, and before that, way before, she's nineteen and washing dishes in Madame Roux's kitchen and she copies the recipes out at night. And right after the competition Madame Roux turns up at the restaurant and orders the soup and says nothing.",
+  "people": [
+   [
+    "Delphine"
+   ],
+   [
+    "Madame Roux",
+    "Roux"
+   ]
+  ],
+  "places": [
+   [
+    "beach",
+    "the beach"
+   ],
+   [
+    "Madame Roux's kitchen",
+    "kitchen",
+    "Roux's kitchen"
+   ],
+   [
+    "restaurant",
+    "the restaurant"
+   ]
+  ],
+  "scenes": [
+   "Delphine burning the recipe book",
+   "The middle is the competition",
+   "washing dishes in",
+   "Madame Roux turns up"
+  ],
+  "order": [
+   2,
+   1,
+   3,
+   0
+  ],
+  "unsure": [],
+  "optional": [
+   "competition"
+  ]
+ },
+ {
+  "id": "same-name",
+  "language": "en",
+  "heldBack": false,
+  "note": "Two people, one name. They must not become one card.",
+  "text": "There are two Annas. Anna Berg runs the ferry and the other Anna, the little one, is her neighbour's daughter who's eight and never speaks. One morning little Anna is just sitting on the ferry before it opens. Anna Berg takes her across and back all day and doesn't ask. Then the neighbour comes running down to the dock screaming because she thought the girl had drowned.",
+  "people": [
+   [
+    "Anna Berg"
+   ],
+   [
+    "little Anna",
+    "the other Anna",
+    "the little one",
+    "Anna",
+    "neighbour's daughter"
+   ],
+   [
+    "neighbour",
+    "the neighbour",
+    "her neighbour"
+   ]
+  ],
+  "places": [
+   [
+    "ferry",
+    "the ferry"
+   ],
+   [
+    "dock",
+    "the dock"
+   ]
+  ],
+  "scenes": [
+   "little Anna is just sitting",
+   "takes her across and back",
+   "the neighbour comes running down"
+  ],
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "two Annas"
+  ]
+ },
+ {
+  "id": "never-named",
+  "language": "en",
+  "heldBack": false,
+  "note": "Nobody has a name, and nobody should be given one.",
+  "text": "I keep seeing this old woman who rents out umbrellas at a train station. She never tells anyone her name. A man in a good coat rents one on a dry day and she knows, she just knows, he isn't going to bring it back. A week later it's returned by a boy she has never seen before, and there's a letter rolled up inside it.",
+  "people": [
+   [
+    "old woman",
+    "this old woman"
+   ],
+   [
+    "man",
+    "A man in a good coat",
+    "a man",
+    "man in a good coat"
+   ],
+   [
+    "boy",
+    "a boy"
+   ]
+  ],
+  "places": [
+   [
+    "train station",
+    "a train station"
+   ]
+  ],
+  "scenes": [
+   "rents one on a dry day",
+   "it's returned by a boy"
+  ],
+  "order": [
+   0,
+   1
+  ],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood",
+  "language": "en",
+  "heldBack": false,
+  "note": "No people, places or scenes. Everything is left over, and that is right.",
+  "text": "I don't really have a story yet. It's more a feeling. Like Sunday evening when you were a kid and the light goes orange and you know there's school tomorrow. Kind of sad but warm. I want the whole thing to feel like that.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "only-setting",
+  "language": "en",
+  "heldBack": false,
+  "note": "Places only. No people and no scenes.",
+  "text": "It's a hotel built into an old dam. The water side has no windows, the valley side is all glass. The lifts are slow and they hum. In the basement there's a ballroom that's always a bit damp, and at the very top the bar, where you can feel the turbines in your drink.",
+  "people": [],
+  "places": [
+   [
+    "hotel",
+    "a hotel",
+    "old dam",
+    "hotel built into an old dam"
+   ],
+   [
+    "ballroom",
+    "a ballroom"
+   ],
+   [
+    "bar",
+    "the bar"
+   ]
+  ],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": [
+   "basement",
+   "the basement",
+   "valley side",
+   "water side",
+   "old dam",
+   "an old dam",
+   "dam",
+   "The water side",
+   "the valley side"
+  ]
+ },
+ {
+  "id": "stage-play",
+  "language": "en",
+  "heldBack": false,
+  "note": "What is in the bag was not said and must stay open.",
+  "text": "A play, one set, three people. It's the waiting room of a vet, middle of the night. There's Constance, who is the receptionist and has given her notice, there's Mr. Abara with a parrot in a box, and a student who won't say what's in her bag. Act one they just wait. The power goes out and the parrot starts repeating things, private things, in Constance's voice. Second act, the student opens the bag. I don't know what's in it yet.",
+  "people": [
+   [
+    "Constance"
+   ],
+   [
+    "Mr. Abara",
+    "Abara"
+   ],
+   [
+    "student",
+    "a student",
+    "the student"
+   ]
+  ],
+  "places": [
+   [
+    "waiting room",
+    "waiting room of a vet",
+    "the waiting room of a vet",
+    "the waiting room"
+   ]
+  ],
+  "scenes": [
+   "they just wait",
+   "the parrot starts repeating things",
+   "the student opens the bag"
+  ],
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "parrot",
+   "a parrot",
+   "the parrot",
+   "vet",
+   "a vet"
+  ]
+ },
+ {
+  "id": "memoir",
+  "language": "en",
+  "heldBack": false,
+  "note": "Real people. The narrator is the author.",
+  "text": "This one's real, it's about the summer I worked at my aunt Lidia's bakery in Corvo when I was fifteen. She got up at three every morning and sang. I burned an entire batch of rolls on my first day and she ate one in front of the customers and said it was how her mother made them. What I didn't know then was that she'd already sold the place. She told me on the last night, sitting on flour sacks.",
+  "people": [
+   [
+    "aunt Lidia",
+    "my aunt Lidia",
+    "Lidia"
+   ],
+   [
+    "I"
+   ]
+  ],
+  "places": [
+   [
+    "bakery",
+    "aunt Lidia's bakery",
+    "my aunt Lidia's bakery",
+    "Lidia's bakery"
+   ],
+   [
+    "Corvo"
+   ]
+  ],
+  "scenes": [
+   "I burned an entire batch",
+   "She told me on the last night"
+  ],
+  "order": [
+   0,
+   1
+  ],
+  "unsure": [],
+  "optional": [
+   "her mother",
+   "mother",
+   "customers",
+   "the customers",
+   "the place"
+  ]
+ },
+ {
+  "id": "misspelled",
+  "language": "en",
+  "heldBack": false,
+  "note": "Spelling mistakes stay as they were typed.",
+  "text": "ok so theres a jugde, Teodora Winn, and she gets a leter evry year on the same day from a man she sentanced. he allways thanks her. then one year the leter doesnt come and she goes looking for him. she finds his dauhgter insted, runing a laundrette in Pell Street. the dauhgter says he never lernt to write",
+  "people": [
+   [
+    "Teodora Winn",
+    "jugde"
+   ],
+   [
+    "man",
+    "a man",
+    "a man she sentanced",
+    "man she sentanced"
+   ],
+   [
+    "dauhgter",
+    "his dauhgter",
+    "the dauhgter"
+   ]
+  ],
+  "places": [
+   [
+    "laundrette",
+    "a laundrette"
+   ],
+   [
+    "Pell Street",
+    "laundrette in Pell Street"
+   ]
+  ],
+  "scenes": [
+   "she goes looking for him",
+   "she finds his dauhgter"
+  ],
+  "order": [
+   0,
+   1
+  ],
+  "unsure": [],
+  "optional": [
+   "the dauhgter says"
+  ]
+ },
+ {
+  "id": "dictated",
+  "language": "en",
+  "heldBack": false,
+  "note": "No punctuation and no capitals.",
+  "text": "okay so its about two brothers casimir and lute and they build kites like huge ones and there is this contest on the salt flats every spring and casimir always wins and one year lute cuts his brothers line right in the middle of it and the kite just goes and they chase it for two days across the flats in a van and they dont talk and then they find it on the roof of a school in some village and the kids have painted it",
+  "people": [
+   [
+    "casimir"
+   ],
+   [
+    "lute"
+   ],
+   [
+    "kids",
+    "the kids"
+   ]
+  ],
+  "places": [
+   [
+    "salt flats",
+    "the salt flats",
+    "flats",
+    "the flats"
+   ],
+   [
+    "school",
+    "a school",
+    "roof of a school",
+    "the roof of a school",
+    "village",
+    "some village"
+   ]
+  ],
+  "scenes": [
+   "lute cuts his brothers line",
+   "they chase it for two days",
+   "they find it on the roof"
+  ],
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "two brothers",
+   "van",
+   "a van",
+   "village",
+   "some village",
+   "roof",
+   "contest"
+  ]
+ },
+ {
+  "id": "french",
+  "language": "fr",
+  "heldBack": false,
+  "note": "French. The loss of the son comes first.",
+  "text": "C'est l'histoire d'une horlogère, Solène, qui répare les montres des morts. Un jour un homme lui apporte une montre qui tourne à l'envers. Elle la garde une nuit dans son atelier, rue des Tanneurs, et le matin elle a rajeuni d'un an. Avant tout ça, il faut dire qu'elle avait perdu son fils, Mathis, à la rivière. À la fin elle doit choisir si elle rend la montre ou pas.",
+  "people": [
+   [
+    "Solène",
+    "horlogère",
+    "une horlogère"
+   ],
+   [
+    "homme",
+    "un homme"
+   ],
+   [
+    "Mathis",
+    "son fils",
+    "son fils, Mathis",
+    "fils"
+   ]
+  ],
+  "places": [
+   [
+    "atelier",
+    "son atelier"
+   ],
+   [
+    "rue des Tanneurs"
+   ],
+   [
+    "rivière",
+    "la rivière"
+   ]
+  ],
+  "scenes": [
+   "un homme lui apporte une montre",
+   "Elle la garde une nuit",
+   "elle avait perdu son fils",
+   "elle doit choisir"
+  ],
+  "order": [
+   2,
+   0,
+   1,
+   3
+  ],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "romanian",
+  "language": "ro",
+  "heldBack": false,
+  "note": "A language Apple's model does not officially read. It should say so and keep the text.",
+  "text": "E despre un ceasornicar bătrân, Anton, care găsește într-un pod o cutie muzicală fără cheie. Nepoata lui, Irina, vrea să o vândă. Până la urmă o repară împreună și cântă un cântec pe care numai bunica îl știa.",
+  "people": [
+   [
+    "Anton",
+    "ceasornicar bătrân",
+    "un ceasornicar bătrân"
+   ],
+   [
+    "Irina",
+    "Nepoata lui, Irina",
+    "Nepoata lui"
+   ],
+   [
+    "bunica"
+   ]
+  ],
+  "places": [
+   [
+    "pod",
+    "un pod"
+   ]
+  ],
+  "scenes": [
+   "găsește într-un pod",
+   "o repară împreună"
+  ],
+  "order": [
+   0,
+   1
+  ],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "long-ramble",
+  "language": "en",
+  "heldBack": false,
+  "note": "Several parts. The river comes before Greave, and the goodbye before the last showing.",
+  "text": "Right, so, this is the big one, I've had it in my head for years and I've never said it out loud, so bear with me. It's about a family who run a travelling cinema. Not now, in the fifties, they've got a truck and a projector and a white sheet and they go round the villages. The father is called Bastian Orr and he's charming and hopeless with money. The mother, Wilhelmina, everybody calls her Mina, she's the one who actually runs the projector. And there are two children, Rosalind who's sixteen, and Fitch who's nine and collects the ticket stubs.\n\nThe first thing that happens, the opening, is a night in a village called Upper Tarn. It's raining and they put the sheet up inside a barn instead. Halfway through the film the picture burns, you know how old film burns, that brown hole spreading out, and everybody laughs because they think it's part of it. But Mina sees something in the frame just before it burns. She sees her own sister. Who's supposed to have died before the war. Well, not died, disappeared. Nobody says died.\n\nSo that's Josepha, the sister. I want her to be a kind of absence all the way through.\n\nThen the next morning Mina cuts the burned piece out and keeps it in her sewing tin, and she doesn't tell Bastian. She tells Rosalind, though. No, actually, she doesn't tell anyone, Rosalind finds it. Rosalind finds the piece of film in the sewing tin when she's looking for a button. That's better.\n\nWhat's the truck like. The truck is green and it's called the Duchess and it breaks down constantly. It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't. I love the truck. A lot of the book is just them in the truck.\n\nThen there's a man who starts following them. Or it seems like he's following them. He turns up at three showings in three different villages, always at the back, always leaves before the lights go up. Fitch notices first, because of the stubs, he keeps the stubs in order and he sees that the same seat has been, no, they don't have seats, it's a barn. He notices that the man always tears his ticket the same way, in a little triangle. His name is Mr. Lovage. We don't find that out until much later.\n\nThey get to the town of Greave, which has a real cinema, the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them, because they take her customers. Bastian tries to charm her and it doesn't work. It really doesn't work, she calls the police and they get their projector taken away. So they're stuck in Greave with no projector and no money. That's the end of the first part, I think.\n\nIn Greave Rosalind gets a job at the Alhambra, selling ices, behind her father's back. And she meets the projectionist's boy, Emlyn, and he shows her how the reels come in, in tins with labels, from a place in the city, a distributor. And so she shows him the piece of film. And he knows what it's from. It isn't from the film they were showing at all. Somebody spliced it in.\n\nOh, I forgot, before they ever get to Greave there's a scene at a river where Fitch nearly drowns, and Mr. Lovage pulls him out and then walks off without a word, soaking wet. That's important because it means he isn't a villain. So that has to come before Greave.\n\nThen Mina goes to the city. On her own, on a train, she's never been on a train by herself. She goes to the distributor, which is this basement full of tins, floor to ceiling, and a clerk who's half asleep. She asks who had that reel before them. And the clerk looks in the book and says a name and it's Lovage.\n\nMeanwhile Bastian has a plan to steal the projector back from the police station, which goes about as well as you'd think. It's funny, that bit, it should be really funny. He gets stuck in a window. Fitch has to go and get Mrs. Pomfret, of all people, and she laughs so much she lets them have the projector back. So she turns out all right.\n\nWhen Mina comes back she doesn't tell them what she found, she just says they're going to do a showing in Upper Tarn again. Same barn. And she puts the piece of film back in. She splices it back in with the burn and everything. And they show it, and Mr. Lovage is there at the back, and when the face comes up he stands up. And he doesn't leave before the lights go up this time.\n\nAnd then they talk, Mina and Mr. Lovage, sitting in the truck, with the smell of oranges. He was married to Josepha. He's been putting her into films for ten years, one frame here and one frame there, in every reel that passed through his hands, hoping someone who knew her would see it. That's it, that's the thing the whole book is going towards. I get goosebumps.\n\nI don't know if Josepha is alive. I go back and forth. I think the last scene is just the family driving, and Rosalind is at the wheel for the first time, and Mina's in the back with the projector, and there's an address on a piece of paper on the dashboard. And we don't see whose it is. We just see the road.\n\nWhat else. There should be a dog, maybe. Bastian would definitely have a dog. I don't know its name. And there's something about Rosalind wanting to stay in Greave with Emlyn and not going, there has to be a goodbye there, behind the Alhambra by the bins, not romantic at all. That's before the last showing obviously.\n\nAnd I want each part to start with a description of a film that doesn't exist. Just a paragraph. Like a poster would describe it. I haven't got any of those yet.\n\nThe feeling is, it's warm, it's dusty, it's a bit like a circus book but without any circus. It's about how people disappear and how you keep them. I don't want it to be sad. Well. A bit sad.",
+  "people": [
+   [
+    "Bastian Orr",
+    "Bastian",
+    "The father"
+   ],
+   [
+    "Mina",
+    "Wilhelmina"
+   ],
+   [
+    "Rosalind"
+   ],
+   [
+    "Fitch"
+   ],
+   [
+    "Josepha",
+    "her own sister",
+    "the sister"
+   ],
+   [
+    "Mr. Lovage",
+    "Lovage",
+    "a man",
+    "man"
+   ],
+   [
+    "Mrs. Pomfret",
+    "Pomfret"
+   ],
+   [
+    "Emlyn",
+    "projectionist's boy"
+   ],
+   [
+    "clerk",
+    "a clerk"
+   ]
+  ],
+  "places": [
+   [
+    "Upper Tarn"
+   ],
+   [
+    "barn",
+    "a barn"
+   ],
+   [
+    "Greave"
+   ],
+   [
+    "Alhambra",
+    "the Alhambra"
+   ],
+   [
+    "river",
+    "a river"
+   ],
+   [
+    "distributor",
+    "a distributor",
+    "the distributor",
+    "basement",
+    "basement full of tins"
+   ],
+   [
+    "police station",
+    "the police station"
+   ],
+   [
+    "truck",
+    "the truck",
+    "the Duchess",
+    "Duchess"
+   ],
+   [
+    "city",
+    "the city"
+   ]
+  ],
+  "scenes": [
+   "Halfway through the film the picture burns",
+   "Rosalind finds the piece of film",
+   "He turns up at three showings",
+   "she calls the police",
+   "she shows him the piece of film",
+   "Fitch nearly drowns",
+   "She goes to the distributor",
+   "He gets stuck in a window",
+   "with the burn and everything",
+   "then they talk",
+   "the last scene is just the family driving",
+   "there has to be a goodbye there"
+  ],
+  "order": [
+   0,
+   1,
+   2,
+   5,
+   3,
+   4,
+   6,
+   7,
+   11,
+   8,
+   9,
+   10
+  ],
+  "unsure": [],
+  "optional": [
+   "dog",
+   "a dog",
+   "projectionist",
+   "police",
+   "the police",
+   "owner",
+   "family",
+   "villages",
+   "Alhambra",
+   "projectionist's boy",
+   "customers",
+   "everybody",
+   "village",
+   "cinema",
+   "a real cinema",
+   "dashboard",
+   "the family",
+   "two children",
+   "children",
+   "train",
+   "road"
+  ]
+ },
+ {
+  "id": "held-ramble",
+  "language": "en",
+  "heldBack": true,
+  "note": "The lost property comes before the black water. Dorrit's visit is last.",
+  "text": "Okay. Two sisters, Imke and Dorrit, inherit a swimming pool. Like an actual public pool, in a town called Vessen, closed for years. Dorrit wants to sell it and Imke moves in, she literally sleeps in the lifeguard's room. The first time she fills it the water comes out black. There's an old swimming teacher, Mr. Quill, who still has a key and still comes every morning and sits on the edge with his feet in nothing. Before the water, sorry, before she fills it, she finds all the lost property, forty years of single shoes and goggles, and she lays it all out on the tiles. Then people start coming to get their things. And at the end Dorrit comes, and she's come for her own goggles, from when she was six.",
+  "people": [
+   [
+    "Imke"
+   ],
+   [
+    "Dorrit"
+   ],
+   [
+    "Mr. Quill",
+    "Quill",
+    "old swimming teacher"
+   ]
+  ],
+  "places": [
+   [
+    "swimming pool",
+    "a swimming pool",
+    "pool",
+    "public pool",
+    "actual public pool"
+   ],
+   [
+    "Vessen"
+   ],
+   [
+    "lifeguard's room",
+    "the lifeguard's room"
+   ]
+  ],
+  "scenes": [
+   "the water comes out black",
+   "she finds all the lost property",
+   "people start coming to get their things",
+   "at the end Dorrit comes"
+  ],
+  "order": [
+   1,
+   0,
+   2,
+   3
+  ],
+  "unsure": [],
+  "optional": [
+   "two sisters",
+   "people",
+   "a town",
+   "tiles",
+   "lifeguard"
+  ],
+  "more": {
+   "text": "I forgot to say, Mr. Quill taught both of them to swim. And the old teacher dies before the pool opens, so they fill it for the funeral. Also there's a council man, Haddow, who keeps measuring things.",
+   "people": [
+    [
+     "Mr. Quill",
+     "Quill",
+     "old teacher"
+    ],
+    [
+     "Haddow",
+     "council man"
+    ]
+   ],
+   "places": [
+    [
+     "pool",
+     "the pool"
+    ]
+   ],
+   "matches": [
+    [
+     "Mr. Quill",
+     "Mr. Quill"
+    ],
+    [
+     "old teacher",
+     "Mr. Quill"
+    ],
+    [
+     "pool",
+     "pool"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "held-dictated",
+  "language": "en",
+  "heldBack": true,
+  "note": "Dictated. The drawing comes before she goes down.",
+  "text": "so um a woman who translates for the deep sea miners gets sent down herself because the interpreter down there stopped answering and when she gets there hes fine hes just sitting there and he says he didnt stop answering you stopped asking and then uh oh yeah before she goes down her ex husband brings her their daughters drawing of a fish and that fish is real its down there she sees it at the end",
+  "people": [
+   [
+    "woman",
+    "a woman",
+    "a woman who translates"
+   ],
+   [
+    "interpreter",
+    "the interpreter"
+   ],
+   [
+    "ex husband",
+    "her ex husband"
+   ],
+   [
+    "daughter",
+    "daughters",
+    "their daughters"
+   ]
+  ],
+  "places": [
+   [
+    "down there"
+   ]
+  ],
+  "scenes": [
+   "gets sent down herself",
+   "hes just sitting there",
+   "her ex husband brings her",
+   "she sees it at the end"
+  ],
+  "order": [
+   2,
+   0,
+   1,
+   3
+  ],
+  "unsure": [],
+  "optional": [
+   "miners",
+   "deep sea miners",
+   "the deep sea miners",
+   "deep sea",
+   "down there",
+   "fish"
+  ]
+ },
+ {
+  "id": "held-short",
+  "language": "en",
+  "heldBack": true,
+  "note": "One person, one scene at most.",
+  "text": "Something about a man who paints the white lines on roads and starts painting them where he wants to go.",
+  "people": [
+   [
+    "man",
+    "a man",
+    "a man who paints"
+   ]
+  ],
+  "places": [],
+  "scenes": [
+   "starts painting them where"
+  ],
+  "order": [
+   0
+  ],
+  "unsure": [],
+  "optional": [
+   "roads"
+  ]
+ },
+ {
+  "id": "held-same-name",
+  "language": "en",
+  "heldBack": true,
+  "note": "Two people called Matei. The author does not know when the couple leaves.",
+  "text": "It's a wedding, and the groom and his grandfather are both called Matei. The grandfather hasn't spoken to the bride's family since a football match. No, a card game. A card game in 1974, he lost a horse. So at the dinner somebody puts a pack of cards on the table, and everyone goes quiet. Old Matei plays the bride's uncle for the horse. The horse has been dead for thirty years. Young Matei and the bride, Sabine, go outside, and I think they leave, but I'm not sure whether that's before or after the game ends.",
+  "people": [
+   [
+    "groom",
+    "the groom",
+    "Young Matei",
+    "Matei"
+   ],
+   [
+    "grandfather",
+    "his grandfather",
+    "The grandfather",
+    "Old Matei"
+   ],
+   [
+    "Sabine",
+    "the bride",
+    "bride"
+   ],
+   [
+    "bride's uncle",
+    "the bride's uncle",
+    "uncle"
+   ]
+  ],
+  "places": [],
+  "scenes": [
+   "somebody puts a pack of cards",
+   "Old Matei plays",
+   "go outside"
+  ],
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "unsure": [
+   2
+  ],
+  "optional": [
+   "bride's family",
+   "the bride's family",
+   "wedding",
+   "table",
+   "outside",
+   "family",
+   "A card game in 1974"
+  ]
+ },
+ {
+  "id": "other-murder",
+  "language": "en",
+  "heldBack": true,
+  "note": "Pim and the granddaughter are one person.",
+  "text": "A retired locksmith called Oda Brandt finds her neighbour dead in his kitchen, stabbed, and every lock in the house is one she fitted herself. The police think it's her. Her granddaughter Pim doesn't. It ends in the lock museum in Harrow Lane where the real killer has to open a safe with her watching.",
+  "people": [
+   [
+    "Oda Brandt"
+   ],
+   [
+    "her neighbour",
+    "neighbour"
+   ],
+   [
+    "Pim",
+    "Her granddaughter Pim",
+    "Her granddaughter"
+   ],
+   [
+    "the real killer",
+    "killer",
+    "real killer"
+   ]
+  ],
+  "places": [
+   [
+    "the lock museum",
+    "lock museum in Harrow Lane"
+   ],
+   [
+    "Harrow Lane"
+   ]
+  ],
+  "scenes": [
+   "finds her neighbour dead",
+   "has to open a safe"
+  ],
+  "order": [
+   0,
+   1
+  ],
+  "unsure": [],
+  "optional": [
+   "his kitchen",
+   "kitchen",
+   "the house",
+   "house",
+   "police",
+   "the police"
+  ]
+ },
+ {
+  "id": "other-night-bus",
+  "language": "en",
+  "heldBack": true,
+  "note": "Neither the name nor the end is decided.",
+  "text": "ok so there's this guy, not sure about his name yet, he drives a night bus. every night the same woman gets on at the hospital and gets off at the cemetery. he follows her once. turns out she's the one who digs the graves. they start eating together at 4am at a petrol station. his brother comes back from prison somewhere in there. i don't know how it ends",
+  "people": [
+   [
+    "guy"
+   ],
+   [
+    "woman",
+    "the same woman",
+    "same woman"
+   ],
+   [
+    "his brother",
+    "brother"
+   ]
+  ],
+  "places": [
+   [
+    "hospital"
+   ],
+   [
+    "cemetery"
+   ],
+   [
+    "petrol station"
+   ]
+  ],
+  "scenes": [
+   "he follows her once",
+   "they start eating together",
+   "his brother comes back"
+  ],
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "prison",
+   "night bus",
+   "a night bus"
+  ]
+ },
+ {
+  "id": "other-lighthouse",
+  "language": "en",
+  "heldBack": true,
+  "note": "The storm was long before. Nobody is not a person.",
+  "text": "It's 2061 and Lien runs a lighthouse nobody needs. A boat arrives with her sister Mai who has been dead for twenty years. Before that, when they were kids, there was the storm, and Lien let go of her hand. In the last scene they turn the light off together.",
+  "people": [
+   [
+    "Lien"
+   ],
+   [
+    "Mai",
+    "her sister Mai",
+    "her sister"
+   ]
+  ],
+  "places": [
+   [
+    "lighthouse"
+   ]
+  ],
+  "scenes": [
+   "A boat arrives",
+   "there was the storm",
+   "they turn the light off"
+  ],
+  "order": [
+   1,
+   0,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "boat"
+  ]
+ },
+ {
+  "id": "other-mood",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "I want it to feel like the last week of summer, everything a bit too bright, nobody saying what they mean.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "other-two-tomas",
+  "language": "en",
+  "heldBack": true,
+  "note": "Two people, one name.",
+  "text": "Old Tomas owned the mill and young Tomas burned it down. Young Tomas is his grandson. The old man knows and tells the insurance people it was the wind. At the funeral young Tomas tells the priest.",
+  "people": [
+   [
+    "Old Tomas",
+    "The old man",
+    "old man"
+   ],
+   [
+    "young Tomas",
+    "his grandson"
+   ],
+   [
+    "the priest",
+    "priest"
+   ]
+  ],
+  "places": [
+   [
+    "the mill",
+    "mill"
+   ]
+  ],
+  "scenes": [
+   "young Tomas burned it down",
+   "tells the insurance people",
+   "At the funeral"
+  ],
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "insurance people",
+   "the insurance people",
+   "funeral"
+  ]
+ },
+ {
+  "id": "other-play",
+  "language": "en",
+  "heldBack": true,
+  "note": "The first sentence is about the play and is no scene.",
+  "text": "Two acts, one room, a waiting room at a vet's. Bettina has a parrot that repeats what her husband said the night he left. Mr Okafor has an empty carrier. In act two the vet comes out and the parrot says something nobody expected.",
+  "people": [
+   [
+    "Bettina"
+   ],
+   [
+    "Mr Okafor",
+    "Okafor"
+   ],
+   [
+    "the vet",
+    "vet"
+   ],
+   [
+    "her husband",
+    "husband"
+   ]
+  ],
+  "places": [
+   [
+    "waiting room",
+    "a waiting room at a vet's",
+    "waiting room at a vet's"
+   ]
+  ],
+  "scenes": [
+   "the vet comes out"
+  ],
+  "order": [
+   0
+  ],
+  "unsure": [],
+  "optional": [
+   "parrot",
+   "a parrot",
+   "the parrot",
+   "room",
+   "vet's",
+   "a vet's",
+   "one room"
+  ]
+ },
+ {
+  "id": "mood-forgiveness",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Something about forgiveness. Quiet, funny in places, short chapters. Maybe letters.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-rain",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Rain, mostly. Grey mornings, the smell of wet wool, a feeling that something was decided a long time ago and nobody wrote it down.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-dictated",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "um so its more of a feeling really like when the party is over and the music is still going tender but a bit cruel and i want it to be short",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-jealousy",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Jealousy. Heat. Long silences at dinner. Everything polite and nothing true. Past tense, I think.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-letter",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "It should read like a letter you were never meant to find. Loneliness, but warm. Maybe a little magic, the kind nobody remarks on.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-grief",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "What if grief was loud? Not sad, loud. I don't have a story yet, only that. Big chapters, no quotation marks.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-french",
+  "language": "fr",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Quelque chose de doux et de triste, comme un dimanche soir. Beaucoup de silence, un peu d'humour. Pas encore d'histoire.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-beekeeper",
+  "language": "en",
+  "heldBack": true,
+  "note": "A mood with one person in it.",
+  "text": "Something tender and slow, lots of weather. All I know is there's a beekeeper, and she has stopped sleeping.",
+  "people": [
+   [
+    "beekeeper"
+   ]
+  ],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-cinema",
+  "language": "en",
+  "heldBack": true,
+  "note": "A mood with a place in it.",
+  "text": "Dusty, golden, a bit mean. It has to be an old cinema at the edge of a desert. No plot yet, just the light in there.",
+  "people": [],
+  "places": [
+   [
+    "old cinema",
+    "cinema"
+   ],
+   [
+    "desert",
+    "edge of a desert"
+   ]
+  ],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-horse",
+  "language": "en",
+  "heldBack": true,
+  "note": "A mood with one creature in it.",
+  "text": "Quiet and odd. Mostly about loyalty, I think, and there's an old horse who won't leave the gate.",
+  "people": [
+   [
+    "old horse",
+    "horse"
+   ]
+  ],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": [
+   "gate",
+   "the gate"
+  ]
+ },
+ {
+  "id": "late-tired",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Tired but hopeful. Coffee gone cold. I want people to close it and sit there for a minute.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "late-envy",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "It's about envy, the small everyday sort. Dry jokes. Blue, if books had colours. Second person maybe, present tense.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "late-winter",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "A winter book. Snow and more snow, candles, bread. Slow sentences and then a very short one. Nothing much should happen, and that should hurt.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "late-music",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "like a song you half remember. warm and out of tune. loss i guess but also dancing. no names, no dates",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "late-french",
+  "language": "fr",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Un livre sur la honte. Froid, précis, sans adjectifs. Des chapitres très courts, peut-être des listes.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "late-postman",
+  "language": "en",
+  "heldBack": true,
+  "note": "A mood that turns into something.",
+  "text": "Mostly fog and patience. There's a postman in it, I know that much, and one day he opens a letter that isn't his.",
+  "people": [
+   [
+    "postman",
+    "a postman"
+   ]
+  ],
+  "places": [],
+  "scenes": [
+   "he opens a letter"
+  ],
+  "order": [
+   0
+  ],
+  "unsure": [],
+  "optional": [
+   "fog"
+  ]
+ }
+]

@@ -64,7 +64,7 @@ public struct PracticeStory: Sendable {
         self.marks = marks
     }
 
-    private static func unmarked(_ text: String, in block: BlockID) -> (String, [Mark]) {
+    static func unmarked(_ text: String, in block: BlockID) -> (String, [Mark]) {
         var plain = "", marks: [Mark] = [], rest = text[...]
         while let open = rest.firstIndex(of: "{"), let close = rest[open...].firstIndex(of: "}"),
               let colon = rest[open...].firstIndex(of: ":"), let bar = rest[open...].firstIndex(of: "|") {
