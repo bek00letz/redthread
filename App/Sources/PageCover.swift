@@ -1,43 +1,25 @@
 import AppKit
 import ProjectEditor
 
-/// What stands in the page's place for a while: the pinboard, or a question the author asked for. One at a time, and only
-/// because the author wants it there. The page is only hidden, so going back finds everything as it was.
-///
-/// This is the one way in and the one way out, so the keyboard is always where the author looks.
+/// What stands in the page's place for a while: the pinboard, or a question the author asked for, and only because the author
+/// wants it there. How one comes and goes, and the keyboard with it, is in `PageHost`.
 extension ProjectSplitController {
     var isPageCovered: Bool { host.cover != nil }
 
     /// Puts something in the page's place, or, if it is there already, the keyboard into it.
     func cover(with page: any InPlaceOfPage) {
-        guard host.cover !== page else { return page.focus() }
-        // From one to the other, the place on the page is known already, and the keyboard is no longer there.
-        let isFirst = !isPageCovered
-        putAway(isPageOnly: true)
-        if isFirst, let pages { keyboard?.setAside(pages.view) }
+        if host.cover !== page { putAway(isPageOnly: true) }
         host.cover(with: page)
-        coverChanged()
     }
 
     /// Whoever leads the author to somewhere on the page calls this first. There is no other way back. If the keyboard was in
     /// what goes, it is where the author wrote from now on, and whoever wants it elsewhere can see that. In a list it stays.
-    func showPage() { uncover(isToWrite: false) }
+    func showPage() { host.uncover(isToWrite: false) }
 
     /// Back to where the author wrote.
-    func leaveCover() { uncover(isToWrite: true) }
+    func leaveCover() { host.uncover(isToWrite: true) }
 
-    private func uncover(isToWrite: Bool) {
-        guard let cover = host.cover else { return }
-        let hadKeyboard = keyboard?.isIn(cover.view) == true
-        host.cover(with: nil)
-        coverChanged()
-        // Whatever was open in it gives the keyboard back only when it goes.
-        guard isToWrite || hadKeyboard || keyboard?.isIn(cover.view) == true else { return }
-        if let pages, keyboard?.takeUp(pages.view) == true { return }
-        focusText()
-    }
-
-    private func coverChanged() {
+    func coverChanged() {
         sidebar.isElsewhere = isPageCovered
         pinboard.coverChanged()
         asking.coverChanged()

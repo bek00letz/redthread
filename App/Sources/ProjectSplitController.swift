@@ -129,6 +129,9 @@ final class ProjectSplitController: NSSplitViewController {
         bar.onPutAway = { [weak self] message in self?.onPutAway(message) }
         host.onAdd = { [weak self] in self?.newChapter(nil) }
         host.canAdd = session.isEditable
+        host.keyboard = { [weak self] in self?.keyboard }
+        host.onCover = { [weak self] in self?.coverChanged() }
+        host.onWrite = { [weak self] in self?.focusText() }
         // Before the page hears of a change, because the page asks what its chapter is called.
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
         session.attention.observe(self) { [weak self] in self?.attentionChanged($0) }
@@ -544,79 +547,4 @@ final class ProjectSplitController: NSSplitViewController {
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         isCoveredCommandAvailable(item) ?? isPinboardCommandAvailable(item) ?? isAskingAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
-}
-
-/// The place for the page. A project without any chapter says so, and offers the one thing to do.
-final class PageHost: NSViewController {
-    var onAdd: () -> Void = {}
-    var canAdd = true
-
-    override func loadView() {
-        view = PaperView()
-        view.frame = NSRect(x: 0, y: 0, width: 760, height: 700)
-    }
-
-    /// What stands in the page's place for a while. The page is only hidden, so everything on it stays as it was.
-    private(set) var cover: (any InPlaceOfPage)?
-
-    func show(_ page: NSViewController?) {
-        loadViewIfNeeded()
-        for child in children where child !== cover {
-            child.view.removeFromSuperview()
-            child.removeFromParent()
-        }
-        view.subviews.forEach { if $0 !== cover?.view { $0.removeFromSuperview() } }
-        if let page { place(page) } else { showEmpty() }
-        hidePage()
-    }
-
-    /// It has the keyboard at once, so the next letter isn't written into the page behind it.
-    func cover(with other: (any InPlaceOfPage)?) {
-        guard other !== cover else { return }
-        let old = cover
-        cover = other
-        if let other { place(other) }
-        hidePage()
-        old?.view.removeFromSuperview()
-        old?.removeFromParent()
-        for shown in view.subviews where !shown.isHidden { shown.fadeIn() }
-        other?.focus()
-    }
-
-    private func hidePage() { for part in view.subviews where part !== cover?.view { part.isHidden = cover != nil } }
-
-    private func place(_ page: NSViewController) {
-        addChild(page)
-        page.view.frame = view.bounds
-        page.view.autoresizingMask = [.width, .height]
-        view.addSubview(page.view)
-    }
-
-    private func showEmpty() {
-        let text = NSTextField(labelWithString: "No chapters yet")
-        text.font = .preferredFont(forTextStyle: .title2)
-        text.textColor = .secondaryLabelColor
-        let stack = NSStackView(views: [text])
-        stack.orientation = .vertical
-        stack.spacing = 16
-        if canAdd {
-            let button = NSButton(title: "New chapter", target: self, action: #selector(add))
-            button.controlSize = .large
-            stack.addArrangedSubview(button)
-        }
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
-        ])
-    }
-
-    @objc private func add() { onAdd() }
-}
-
-/// The colour of the page, behind the toolbar as well.
-private final class PaperView: NSView {
-    override var wantsUpdateLayer: Bool { true }
-    override func updateLayer() { layer?.backgroundColor = NSColor.textBackgroundColor.cgColor }
 }

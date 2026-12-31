@@ -337,15 +337,3 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         showCard()
     }
 }
-
-extension NSView {
-    /// For a page that takes the place of another.
-    func fadeIn() {
-        guard window?.isVisible == true, !Motion.isReduced else { return alphaValue = 1 }
-        alphaValue = 0
-        NSAnimationContext.runAnimationGroup { context in
-            Motion.settle(context, 0.25)
-            animator().alphaValue = 1
-        }
-    }
-}
