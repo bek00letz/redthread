@@ -161,7 +161,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     @objc private func pageDidScroll() { if !isLayingOut { onMove() } }
 
     private func dress() {
-        titleField.dress((look.size * 1.75).rounded())
+        titleField.dress((look.size * 1.75).rounded(), least: look.size)
         nameLabel.font = .systemFont(ofSize: max(11, (look.size * 0.72).rounded()), weight: .medium)
         hint.font = PageLook.font(look.size)
         hint.sizeToFit()
@@ -187,6 +187,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func updateTitle() {
         let title = session.project.sections[section]?.title.string ?? "", name = nameOfSection(section)
         if titleField.stringValue != title { titleField.stringValue = title }
+        titleField.language = language.name.string
         titleField.setName(name)
         // With a title of its own, the chapter's number moves to the small line above. Its place is always there, so
         // nothing moves when the title says the number itself and the line stays empty.
@@ -227,6 +228,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let nameHeight = ceil(nameLabel.font?.boundingRectForFont.height ?? 16)
         nameLabel.frame = NSRect(x: side - nudge, y: y, width: column + nudge * 2, height: nameHeight)
         y += nameHeight + 2
+        titleField.fit(column + nudge * 2)
         let titleHeight = titleField.height(for: column + nudge * 2)
         titleField.frame = NSRect(x: side - nudge, y: y, width: column + nudge * 2, height: titleHeight)
         y += titleHeight + (look.size * 1.4).rounded()

@@ -252,19 +252,11 @@ extension SectionEditor {
 }
 
 extension PageTitle {
-    /// Where characters of the title are in it, line by line. The field doesn't say, so they are laid out the same way.
+    /// Where characters of the title are in it, line by line.
     func frames(of range: Range<Int>) -> [NSRect] {
-        guard let font, let cell else { return [] }
-        let style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byWordWrapping
-        style.baseWritingDirection = baseWritingDirection
-        let text = NSTextStorage(string: stringValue, attributes: [.font: font, .paragraphStyle: style]), layout = NSLayoutManager()
+        guard let cell else { return [] }
+        let room = cell.titleRect(forBounds: bounds), (text, layout, container) = laidOut(in: room.width)
         guard range.upperBound <= text.length else { return [] }
-        let room = cell.titleRect(forBounds: bounds), container = NSTextContainer(size: NSSize(width: room.width, height: .greatestFiniteMagnitude))
-        // The space a field leaves at both sides.
-        container.lineFragmentPadding = 2
-        layout.addTextContainer(container)
-        text.addLayoutManager(layout)
         let glyphs = layout.glyphRange(forCharacterRange: NSRange(range), actualCharacterRange: nil)
         var frames: [NSRect] = []
         layout.enumerateEnclosingRects(
