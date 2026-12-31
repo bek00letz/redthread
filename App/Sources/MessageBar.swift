@@ -1,4 +1,5 @@
 import AppKit
+import ProjectEditor
 
 /// A slim bar above the page. It pushes nothing the author is reading under the toolbar, and never takes the focus.
 final class MessageBarController: NSSplitViewItemAccessoryViewController {
@@ -16,7 +17,7 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
     override func loadView() {
         icon.contentTintColor = .secondaryLabelColor
         icon.symbolConfiguration = .init(textStyle: .body)
-        icon.setAccessibilityElement(false)
+        icon.isSpoken = false
         text.font = .preferredFont(forTextStyle: .callout)
         text.isSelectable = false
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

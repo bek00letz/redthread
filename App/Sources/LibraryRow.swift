@@ -216,7 +216,7 @@ private final class NoteView: NSStackView {
         text.setContentHuggingPriority(.init(1), for: .horizontal)
         sign.setContentHuggingPriority(.required, for: .horizontal)
         sign.setContentCompressionResistancePriority(.required, for: .horizontal)
-        sign.setAccessibilityElement(false)
+        sign.isSpoken = false
     }
 
     @available(*, unavailable)

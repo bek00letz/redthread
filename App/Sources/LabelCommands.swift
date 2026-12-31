@@ -69,7 +69,10 @@ extension ProjectSplitController {
             view.layoutSubtreeIfNeeded()
         }
         showWords()
-        words.toggle(page, from: sidebar.footer.count)
+        onceSidesAreThere { [weak self] in
+            // It could be sent away again in the meantime.
+            if let self, isSidebarShown { words.toggle(page, from: sidebar.footer.count) }
+        }
     }
 
     /// Counts again what changed, away from the main thread.

@@ -35,6 +35,7 @@ final class ProjectSplitController: NSSplitViewController {
     var isSidebarShown: Bool { shownSides.contains(.sidebar) }
     var isInspectorShown: Bool { shownSides.contains(.inspector) }
     private var areSidesMoving = false
+    private var waitingForSides: [() -> Void] = []
     private var updating: DispatchWorkItem?
     private var remembering: DispatchWorkItem?
 
@@ -204,8 +205,22 @@ final class ProjectSplitController: NSSplitViewController {
                 self?.letGo(coming)
                 self?.areSidesMoving = false
                 self?.fitSidebar()
+                self?.sidesArrived()
             }
         }
+    }
+
+    /// For what needs a side to be where it belongs. A popover doesn't open at all from a button that is still outside the window.
+    func onceSidesAreThere(_ work: @escaping () -> Void) {
+        waitingForSides.append(work)
+        sidesArrived()
+    }
+
+    private func sidesArrived() {
+        guard !areSidesMoving else { return }
+        let works = waitingForSides
+        waitingForSides = []
+        for work in works { work() }
     }
 
     /// AppKit brings a panel back as wide as it last was. There may be less room for it now.
@@ -284,6 +299,9 @@ final class ProjectSplitController: NSSplitViewController {
     func keepSidebar() { fit.keep(.sidebar) }
 
     override func toggleSidebar(_ sender: Any?) { toggle(.sidebar) }
+    /// For the menu and the button. Every window answers `toggleSidebar` itself. That of an open popover then says that there
+    /// is no sidebar, and both would be switched off.
+    @objc func showOrHideSidebar(_ sender: Any?) { toggle(.sidebar) }
 
     /// Shows the project where the author left it. Called once the window has its size.
     func start() {
@@ -324,6 +342,12 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     func focusText() { editor?.focus() }
+    /// Now, so that the letter after a key isn't lost. And once more, because a list takes the keyboard for itself while it
+    /// handles a click, also after it has said what was clicked.
+    func focusTextFromList() {
+        focusText()
+        DispatchQueue.main.async { [weak self] in self?.focusText() }
+    }
 
     var keyboard: KeyboardDesk? { (view.window as? ProjectWindow)?.keyboard }
     /// The author is done with something. They write on where they were.
@@ -446,8 +470,7 @@ final class ProjectSplitController: NSSplitViewController {
             editor.reveal(scene)
         }
         // After a click the author wants to write. With the arrow keys they are still looking.
-        // The list takes the keyboard for itself while it handles the click, so this comes after that.
-        if isClick { DispatchQueue.main.async { [weak self] in self?.focusText() } }
+        if isClick { focusTextFromList() }
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {

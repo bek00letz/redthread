@@ -36,6 +36,8 @@ extension ProjectSplitController {
         } open: { [weak self] _, page in
             guard let self, let row = self.sidebar.dragging?.id else { return false }
             self.openBeside(row, on: page)
+            // The list took the keyboard when the row was picked up.
+            if self.keyboard?.isIn(self.sidebar.view) == true { self.focusTextFromList() }
             return true
         }
     }

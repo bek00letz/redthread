@@ -26,7 +26,7 @@ final class PageStrip: NSView {
         name.alignment = .center
         name.alphaValue = 0
         // The page itself says which one it is.
-        name.setAccessibilityElement(false)
+        name.isSpoken = false
         closing.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
         closing.imagePosition = .imageOnly

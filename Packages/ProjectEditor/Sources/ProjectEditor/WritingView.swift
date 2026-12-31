@@ -288,7 +288,20 @@ class WritingView: NSTextView {
         }
         // The same ones as long as nothing changed, or VoiceOver would lose its place.
         if found != spoken.map(\.place) { spoken = found.map { SpokenElement($0, in: self) } }
-        return others + spoken
+        return titles + others + spoken
+    }
+
+    /// The title stands on the page, and a text view says nothing about what stands on it.
+    private var titles: [Any] { NSAccessibility.unignoredChildren(from: subviews.filter { $0 is PageTitle }) }
+
+    override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+        // AppKit asks on the main thread, but its declaration doesn't say so.
+        nonisolated(unsafe) var title: Any?
+        MainActor.assumeIsolated {
+            owner?.placeLines()
+            title = titles.first { ($0 as? any NSAccessibilityElementProtocol)?.accessibilityFrame().contains(point) == true }
+        }
+        return title ?? super.accessibilityHitTest(point)
     }
 
     // MARK: Drawing

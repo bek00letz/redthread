@@ -206,10 +206,12 @@ extension ProjectWindowController: NSWindowDelegate {
 
 extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations {
     private static let styles = NSToolbarItem.Identifier("Styles"), scene = NSToolbarItem.Identifier("Scene")
+    /// Not the system's, which can't be given another command and is switched off while a popover is open.
+    private static let sidebar = NSToolbarItem.Identifier("Sidebar")
     private static let add = NSToolbarItem.Identifier("Add"), inspector = NSToolbarItem.Identifier("Inspector")
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.styles, Self.scene, .space, Self.add, .inspectorTrackingSeparator, .flexibleSpace, Self.inspector]
+        [Self.sidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.styles, Self.scene, .space, Self.add, .inspectorTrackingSeparator, .flexibleSpace, Self.inspector]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -221,6 +223,9 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
         willBeInsertedIntoToolbar isInserted: Bool
     ) -> NSToolbarItem? {
         switch identifier {
+        case Self.sidebar:
+            let command = MainMenu.sidebar()
+            return button(identifier, "Sidebar", "sidebar.leading", MainMenu.tip(command, "Show or hide the sidebar"), command.action)
         case Self.styles:
             return button(identifier, "Text styles", "textformat", MainMenu.tip(WritingMenu.showStyles(), "Text styles"), #selector(showStyles(_:)))
         case Self.scene:

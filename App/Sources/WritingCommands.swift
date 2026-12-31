@@ -189,6 +189,9 @@ extension ProjectSplitController {
             return menuItem.map(isLabelAvailable)
         case #selector(editLabels(_:)): return session.isEditable
         case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)), #selector(showLastPlaces(_:)): return true
+        case #selector(showOrHideSidebar(_:)):
+            menuItem?.title = isSidebarShown ? "Hide sidebar" : "Show sidebar"
+            return true
         case #selector(toggleInspector(_:)):
             menuItem?.title = isInspectorShown ? "Hide inspector" : "Show inspector"
             return true

@@ -81,6 +81,8 @@ final class BesideTests: AppTestCase {
         app.menuBars.menuBarItems["Edit"].click()
         XCTAssertFalse(app.menuBars.menuItems["Undo"].firstMatch.isEnabled, "The chapter was moved")
         app.typeKey(.escape, modifierFlags: [])
+        app.typeText("Still here. ")
+        wait("The author's page has the keyboard, not the list") { self.words(self.left).contains("Still here. ") }
     }
 
     func testEverythingWithTheKeyboard() {
@@ -180,13 +182,46 @@ final class BesideTests: AppTestCase {
         app.typeKey("i", modifierFlags: [.command, .option])
         toggle()
         assertComes(right, "The second page")
-        XCTAssertFalse(app.outlines.firstMatch.exists, "There is no room for the sidebar")
-        // Asked for, the sidebar is there, and the second page waits.
-        app.typeKey("s", modifierFlags: [.command, .control])
+        assertGoes(app.outlines.firstMatch, "The sidebar, for which there is no room")
+        // Asked for, the sidebar is there, and the second page waits. The button and the menu know which it is.
+        let button = window.toolbars.buttons["Sidebar"].firstMatch
+        func assertMenuSays(_ words: String) {
+            app.menuBars.menuBarItems["View"].click()
+            assertComes(app.menuBars.menuItems[words].firstMatch, words)
+            app.typeKey(.escape, modifierFlags: [])
+        }
+        assertMenuSays("Show sidebar")
+        XCTAssertTrue(button.isEnabled, "The button is off")
+        button.click()
         assertComes(app.outlines.firstMatch, "The sidebar")
         assertGoes(right, "The second page")
-        app.typeKey("s", modifierFlags: [.command, .control])
+        assertMenuSays("Hide sidebar")
+        button.click()
         assertComes(right, "The second page, again")
+        assertMenuSays("Show sidebar")
+    }
+
+    // MARK: Lists
+
+    func testAClickInAListLeadsToTheAuthorsPage() {
+        launch("beside lists", room)
+        openLetter()
+        right.click()
+        app.typeText(" Lantern.")
+        row("The crossing").click()
+        wait("The chapter is on the author's page") { self.right.label.contains("The crossing") && self.left.label.contains("The crossing") }
+        app.typeText("Two. ")
+        wait("The keyboard is there") { self.words(self.right).contains("Two. ") }
+        choose("View", "Where was I?")
+        let list = window.tables["Where was I?"].firstMatch
+        assertComes(list, "The last scenes")
+        let place = list.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Lantern.")).firstMatch
+        assertComes(place, "The scene in the other chapter")
+        place.click()
+        wait("It is on the author's page") { self.words(self.right).contains("Lantern.") }
+        app.typeText(" Three.")
+        wait("And so is the keyboard") { self.words(self.right).contains("Lantern. Three.") }
+        XCTAssertTrue(left.label.contains("The crossing"), "The other page stays as it is")
     }
 
     // MARK: What takes the writing's place for a while
@@ -268,6 +303,10 @@ final class BesideTests: AppTestCase {
         XCTAssertTrue(closing("right").label.contains("A letter under the chair"), "The button has to say what it closes")
         XCTAssertTrue(closing("left").label.contains("The crossing"), "The button has to say what it closes")
         XCTAssertTrue(window.splitters["Between the pages"].firstMatch.exists, "The line has no name")
+        for side in ["left", "right"] {
+            let titles = window.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@ AND NOT label BEGINSWITH %@", ", \(side) page", "Text of"))
+            XCTAssertTrue(titles.firstMatch.exists, "The title of the \(side) page can't be found")
+        }
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .parentChild, .action]) { issue in
             print("AUDIT \(issue.auditType) \(issue.compactDescription) \(issue.element?.debugDescription.prefix(200) ?? "")")
             guard let element = issue.element else { return true }

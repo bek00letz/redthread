@@ -441,6 +441,18 @@ struct PageTests {
         return lines.map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
+    @Test("VoiceOver finds the title on the page, and reads no words twice")
+    func spokenTitle() throws {
+        let bench = try Bench(try InventedText.novel())
+        bench.editor.show(try #require(bench.session.project.sections.values.first { $0.title == "The crossing" }).id)
+        bench.window.layoutIfNeeded()
+        let title = bench.editor.titleView, spoken = (bench.page.accessibilityChildren() ?? []).compactMap { $0 as? NSTextFieldCell }
+        // Not the small line above it, which is part of the title's name, and not the words of an empty page.
+        #expect(spoken.map(\.stringValue) == ["The crossing"])
+        let middle = bench.window.convertPoint(toScreen: title.convert(NSPoint(x: title.bounds.midX, y: title.bounds.midY), to: nil))
+        #expect(bench.page.accessibilityHitTest(middle) as? NSTextFieldCell === spoken.first)
+    }
+
     @Test("A long word in a title gets smaller before it breaks, and ordinary titles always have the same size")
     func longWordsInTitles() throws {
         func bench(_ title: String, _ width: CGFloat, _ size: CGFloat) throws -> (Bench, PageTitle) {

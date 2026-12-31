@@ -82,7 +82,7 @@ final class PanelHeading: NSStackView {
         title = NSTextField(labelWithString: words)
         super.init(frame: .zero)
         title.font = .preferredFont(forTextStyle: .headline)
-        title.setAccessibilityRole(.init(rawValue: "AXHeading"))
+        title.speakAsHeading()
         line.font = .preferredFont(forTextStyle: .subheadline)
         line.textColor = RowLook.quiet
         for label in [title, line] {
@@ -104,7 +104,7 @@ final class PanelHeading: NSStackView {
     func say(_ words: String, tip: String? = nil) {
         line.isHidden = false
         line.stringValue = words.isEmpty ? " " : words
-        line.setAccessibilityElement(!words.isEmpty)
+        line.isSpoken = !words.isEmpty
         line.toolTip = tip
     }
 }

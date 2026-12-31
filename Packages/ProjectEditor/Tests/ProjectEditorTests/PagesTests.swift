@@ -345,6 +345,26 @@ struct PagesTests {
         #expect(strip.closing.accessibilityLabel() == "Close right page, \(other.heading)")
     }
 
+    @Test("VoiceOver finds the titles of both pages, tells them apart, and hears no name twice", arguments: [false, true])
+    func spokenTitles(_ isSame: Bool) throws {
+        let bench = try bench(isSame: isSame), names = Contents(bench.session.project)
+        for page in bench.pages.pages { page.nameOfSection = { names.name(of: $0) } }
+        bench.type("Any change. ")
+        let slots = bench.pages.view.subviews.compactMap { $0 as? PageSlot }
+        for (slot, side) in zip(slots, ["left page", "right page"]) {
+            let title = slot.page.titleView
+            let spoken = (slot.page.page.accessibilityChildren() ?? []).compactMap { $0 as? NSTextFieldCell }
+            #expect(spoken.count == 1 && spoken.first === title.cell)
+            #expect(title.accessibilityLabel()?.hasSuffix(", \(side)") == true)
+            #expect(slot.page.page.accessibilityLabel()?.hasSuffix(", \(side)") == true)
+            let middle = bench.window.convertPoint(toScreen: title.convert(NSPoint(x: title.bounds.midX, y: title.bounds.midY), to: nil))
+            #expect(slot.page.page.accessibilityHitTest(middle) as? NSTextFieldCell === title.cell)
+            // The strip repeats the name for the eye only.
+            #expect(!slot.strip.name.isSpoken)
+            #expect(slot.strip.closing.accessibilityLabel()?.hasPrefix("Close \(side), ") == true)
+        }
+    }
+
     @Test("The line between the pages goes where it is dragged, never too far, and says where it is")
     func sharing() throws {
         let bench = try bench(), pages = bench.pages

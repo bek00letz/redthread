@@ -35,6 +35,37 @@ final class WindowTests: AppTestCase {
         wait("The page has the keyboard") { self.text.contains("Then ") }
     }
 
+    /// Hiding the sidebar is a choice, and kept. Nothing else that happened in an earlier window hides it.
+    func testTheSidebarIsThereUnlessItWasSentAway() {
+        func quit() {
+            app.typeKey("q", modifierFlags: .command)
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        }
+        launch("sidebar kept")
+        let list = app.outlines.firstMatch
+        assertComes(list, "The sidebar of a first launch")
+        app.typeText("One two.")
+        app.windows.firstMatch.toolbars.buttons["Sidebar"].firstMatch.click()
+        assertGoes(list, "The sidebar")
+        quit()
+        launch("sidebar kept", fresh: false)
+        XCTAssertFalse(list.waitForExistence(timeout: 2), "It is back although it was sent away")
+
+        launch("sidebar first", ["RehearsalSize": "380x640"])
+        app.typeText("One two.")
+        // Everything that takes its place in a narrow window, or gives it for a moment.
+        app.typeKey("i", modifierFlags: [.command, .option])
+        app.typeKey("f", modifierFlags: [.command, .shift])
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey("s", modifierFlags: [.command, .control])
+        assertComes(list, "The sidebar, asked for")
+        app.typeKey("s", modifierFlags: [.command, .control])
+        assertGoes(list, "The sidebar")
+        quit()
+        launch("sidebar first", fresh: false)
+        assertComes(list, "The sidebar, where there is room")
+    }
+
     /// The system's own panel, so the permission it gives is the one a person's choice gives.
     func testSavingWithTheRealPanelThenAgainInPlace() {
         launch("panel")
