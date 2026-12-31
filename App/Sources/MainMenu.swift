@@ -111,6 +111,7 @@ enum MainMenu {
                 item("Word…", #selector(ProjectWindowController.exportWord(_:)), "e", [.command, .shift]),
                 item("PDF…", #selector(ProjectWindowController.exportPDF(_:))),
                 item("EPUB…", #selector(ProjectWindowController.exportEBook(_:))),
+                item("Fountain…", #selector(ProjectWindowController.exportFountain(_:))),
             ]),
             .separator(),
             item("Save a version…", #selector(ProjectWindowController.saveVersion(_:)), "s", [.command, .option]),

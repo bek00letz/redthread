@@ -61,6 +61,25 @@ final class ScriptTests: AppTestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
+    /// As far as the window that saves. A novel doesn't offer it.
+    func testOnlyAScriptCanBecomeAFountainFile() {
+        launch("fountain", ["RehearsalSample": "play"])
+        choose("File", "Export", "Fountain…")
+        let sheet = app.windows.firstMatch.sheets.firstMatch
+        if sheet.buttons["Export anyway"].firstMatch.waitForExistence(timeout: 2) { sheet.buttons["Export anyway"].firstMatch.click() }
+        assertComes(sheet.buttons["Export"].firstMatch, "The window that saves")
+        keep("fountain-export")
+        sheet.buttons["Cancel"].firstMatch.click()
+        assertGoes(sheet, "The window that saves")
+        choose("File", "Kind of project", "Novel")
+        app.menuBars.menuBarItems["File"].click()
+        app.menuBars.menuItems["Export"].firstMatch.hover()
+        assertComes(app.menuBars.menuItems["PDF…"].firstMatch, "The way to a PDF")
+        XCTAssertFalse(app.menuBars.menuItems["Fountain…"].firstMatch.isHittable)
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     func testPicturesOfAPlay() {
         for look in ["light", "dark"] {
             launch("play \(look)", ["RehearsalSample": "play", "RehearsalLook": look])

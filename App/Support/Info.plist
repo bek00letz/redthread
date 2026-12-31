@@ -49,9 +49,41 @@
 				<string>com.apple.iwork.pages.sffpages</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Fountain file</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.quoteunquoteapps.fountain</string>
+			</array>
+		</dict>
 	</array>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Pages hands over the document you open here, and the document stays as it is.</string>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.quoteunquoteapps.fountain</string>
+			<key>UTTypeDescription</key>
+			<string>Fountain file</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>fountain</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

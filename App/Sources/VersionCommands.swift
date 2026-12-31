@@ -93,6 +93,12 @@ extension ProjectWindowController: NSMenuItemValidation {
         return canMakePages && !item.isHidden
     }
 
+    /// Only there in a script. Nobody else has to know what it is.
+    private func offerFountain(_ item: NSMenuItem) -> Bool {
+        item.isHidden = !ProjectForm.named(session.project.form).exports.contains(.fountain)
+        return isWriting && !item.isHidden
+    }
+
     /// Only there while there is something to stop.
     private func offerToStop(_ item: NSMenuItem) -> Bool {
         item.isHidden = pageWork == nil
@@ -125,6 +131,7 @@ extension ProjectWindowController: NSMenuItemValidation {
         case #selector(exportWord(_:)): isWriting
         case #selector(exportPDF(_:)), #selector(printPages(_:)): canMakePages
         case #selector(exportEBook(_:)): offerEBook(item)
+        case #selector(exportFountain(_:)): offerFountain(item)
         case #selector(stopPages(_:)): offerToStop(item)
         default: true
         }
