@@ -283,6 +283,8 @@ extension Project {
             }
             guard who != one else { continue }
             removeDecision(decision.id)
+            // They keep their own place, and nobody dies twice.
+            if theirs.contains(where: { $0.who == one && $0.0.isInstead(of: decision) }) { continue }
             // Who is pointed at without a name is told apart from whoever has it.
             let name = decision.kind == .mention && !isFirst ? nil : name
             _ = addDecision(
