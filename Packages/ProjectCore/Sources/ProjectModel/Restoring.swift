@@ -1,11 +1,61 @@
 import Foundation
 
 extension Project {
-    /// Makes this project what it was. It stays the same project, whatever identity the old one carries.
+    /// Makes this project what it was. It stays the same project, whatever identity the old one carries, and what the
+    /// author has said about words that are there again stays said.
     public mutating func goBack(to old: Project) {
-        let id = self.id
+        let id = self.id, decisions = decisions(goingBackTo: old)
         self = old
         self.id = id
+        self.decisions = decisions
+    }
+
+    /// The old ones as they were then, except those the author took back or replaced since, and after them the ones given
+    /// since. A decision goes by its words: with the words gone from one of the two states, it says nothing about it.
+    private func decisions(goingBackTo old: Project) -> [Decision] {
+        let now = Set(decisions.map(\.id)), then = Set(old.decisions.map(\.id))
+        let gone = old.decisions.filter { !now.contains($0.id) }, new = decisions.filter { !then.contains($0.id) }
+        let takenBack = Set(located(gone).map(\.id))
+        return old.decisions.filter { !takenBack.contains($0.id) } + old.located(new)
+    }
+
+    /// Those decisions whose words are in this project, with their passages where the words are.
+    private func located(_ decisions: [Decision]) -> [Decision] {
+        guard !decisions.isEmpty else { return [] }
+        let written = texts.compactMap { text in
+            switch text.place {
+            case .block, .itemName, .itemOtherName: text.text.string
+            default: nil
+            }
+        }
+        return decisions.compactMap { located($0, among: written) }
+    }
+
+    private func located(_ decision: Decision, among written: [String]) -> Decision? {
+        func isHere(_ name: ExactString) -> Bool { written.contains { $0.contains(name.string) } }
+        func isHere(_ subject: Subject) -> Bool {
+            switch subject.form {
+            case .section: home(of: SectionID(subject.uuid)) != nil
+            case .scene: home(of: SceneID(subject.uuid)) != nil
+            // Somebody in the story may be known by name only.
+            default: true
+            }
+        }
+        guard decision.world.map({ world in worlds.contains { $0.id == world } }) ?? true, decision.subjects.allSatisfy(isHere),
+              decision.names.allSatisfy(isHere) else { return nil }
+        var result = decision
+        result.passages = decision.passages.compactMap(located)
+        return result.passages.count == decision.passages.count ? result : nil
+    }
+
+    /// The passage at its place, or at the only place in its paragraph that has the words.
+    private func located(_ passage: Passage) -> Passage? {
+        if stillReads(passage) { return passage }
+        guard let block = sections.values.lazy.flatMap(\.blocks).compactMap({ $0.paragraph(passage.block) }).first,
+              let place = block.plainText.onlyPlace(of: passage.quote.string) else { return nil }
+        var result = passage
+        result.range = place
+        return result
     }
 
     /// Brings one section back as it was: its text, title, notes, labels and target. Everything else stays as it is now.

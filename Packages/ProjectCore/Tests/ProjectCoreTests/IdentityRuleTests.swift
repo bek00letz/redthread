@@ -127,6 +127,41 @@ struct IdentityRuleTests {
         #expect(fixture.section.scenes.filter { $0.id == fixture.b }.count == 1)
     }
 
+    @Test("Words cut out of a paragraph take the decisions about them along")
+    func cutWithinParagraphs() throws {
+        var ids = IdentityMaker.repeatable(12), project = Project(id: ids.make())
+        let chapter = try project.addSection(role: .chapter, ids: &ids)
+        try project.type("One. Her hair was red. Two.\nThree. Four.\nFive.", replacing: 0..<0, in: chapter, ids: &ids)
+        func about(_ words: String) {
+            for block in project.sections[chapter]!.blocks {
+                guard let place = block.plainText.onlyPlace(of: words) else { continue }
+                project.addDecision(.misread, passages: [project.passage(in: block.id, place)!], ids: &ids)
+            }
+        }
+        for words in ["hair was red", "Two", "Three"] { about(words) }
+        let before = project
+
+        // One sentence into another paragraph, and through the clipboard.
+        var taken = try project.cut(5..<23, in: chapter, ids: &ids)
+        taken = try Fragment(json: JSON(data: taken.json.data), place: "clipboard")
+        #expect(!project.stillReads(project.decisions[0].passages[0]))
+        let end = project.sections[chapter]!.length - 1
+        try project.paste(taken, replacing: end..<end, in: chapter, ids: &ids)
+        #expect(project.sections[chapter]!.plainText.contains("Five.Her hair was red."))
+        #expect(project.decisions.flatMap(\.passages).allSatisfy(project.stillReads))
+        // A second paste is a copy.
+        let place = project.decisions[0].passages
+        try project.paste(taken, replacing: 0..<0, in: chapter, ids: &ids)
+        #expect(project.stillReads(project.decisions[0].passages[0]) && project.decisions[0].passages.map(\.quote) == place.map(\.quote))
+
+        // From the middle of one paragraph to the middle of the next.
+        project = before
+        taken = try project.cut(23..<34, in: chapter, ids: &ids)
+        try project.paste(taken, replacing: 0..<0, in: chapter, ids: &ids)
+        #expect(project.sections[chapter]!.plainText.hasPrefix("Two.\nThree.One."))
+        #expect(project.decisions.flatMap(\.passages).allSatisfy(project.stillReads))
+    }
+
     @Test("Copy and paste never repeats an identity, not even inside footnotes")
     func copyAndPaste() throws {
         var project = try Samples.novel()

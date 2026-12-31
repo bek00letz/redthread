@@ -33,8 +33,9 @@ struct RandomSession {
     var writing = WritingHistory()
     /// The writing history as it was before each step that can be undone.
     var writingBefore: [WritingHistory] = []
-    /// Only the steps a program from before format 1.1 knows, exactly as it takes them.
-    var isOlder = false
+    /// Only the steps a program of an older minor version knows, exactly as it takes them.
+    var minor = FormatVersion.current.minor
+    var isOlder: Bool { minor < 1 }
     var clipboard = Fragment.nothing
     var pictures: [Data] = []
     var step = 0
@@ -58,11 +59,11 @@ struct RandomSession {
         }
     }
 
-    /// Goes on with a project that already exists, the way a program that knows only format 1.0 would.
-    init(seed: UInt64, olderWith project: Project) throws {
+    /// Goes on with a project that already exists, the way a program that knows only an older minor version would.
+    init(seed: UInt64, knowing minor: Int, with project: Project) throws {
         try self.init(seed: seed)
         self.project = project
-        isOlder = true
+        self.minor = minor
     }
 
     // MARK: Choices
@@ -569,8 +570,19 @@ extension RandomSession {
         case 6, 7:
             note("answer")
             let names = (0..<number(1..<3)).map { _ in ExactString(pick(["Marrow", "ferry", words()])) }
-            project.addDecision(pick([.sameThing, .onlyOne, .inside, "later"]), answer: ExactString(words()), names: names,
-                                in: pick(project.worlds).id, ids: &ids)
+            let kind: Decision.Kind = pick([.sameThing, .onlyOne, .inside, "unheard-of"])
+            let world = pick(project.worlds).id
+            // Everything format 1.2 added.
+            if minor >= 2, chance(50) {
+                let block = pick(section.blocks)
+                guard let passage = project.passage(in: block.id, 0..<block.length) else { throw failure("no passage") }
+                project.addDecision(
+                    pick([.later, .neverAsk, .born, .fact, .notAbout]), about: [.item(ids.make())], passages: [passage],
+                    answer: ExactString(words()), names: names, in: world, comesBack: pick([nil, "2031-04-02"]), isReal: chance(50), ids: &ids
+                )
+            } else {
+                project.addDecision(kind, answer: ExactString(words()), names: names, in: world, ids: &ids)
+            }
         default:
             note("rename")
             try rename(pick(["Marrow", "ferry"]), to: pick(["Korv", "a longer boat"]))

@@ -2,24 +2,29 @@ import Foundation
 import ProjectFile
 import ProjectModel
 
-/// Stands in for a program that knows only format 1.0. Everything 1.1 added is given a name this code does not
-/// know either, so it goes through the same handling of unknown data that 1.0 had.
+/// Stands in for a program that knows only an older minor version. Everything added since is given a name this code does
+/// not know either, so it goes through the same handling of unknown data that the older one had.
 enum OlderProgram {
-    private static let added: [String: [ExactString]] = [
-        PartPath.project: ["labels", "wordTarget", "dayTarget"],
-        PartPath.decisions: ["names", "world"],
-        PartPath.sections: ["labels", "wordTarget"],
+    /// What each minor version added.
+    private static let added: [Int: [String: [ExactString]]] = [
+        1: [
+            PartPath.project: ["labels", "wordTarget", "dayTarget"],
+            PartPath.decisions: ["names", "world"],
+            PartPath.sections: ["labels", "wordTarget"],
+        ],
+        2: [PartPath.decisions: ["comesBack", "real"]],
     ]
 
-    static func hide(_ parts: [String: JSON]) -> [String: JSON] {
-        rename(parts) { name, hidden, object in
+    /// - Parameter minor: the newest version the older program knows.
+    static func hide(_ parts: [String: JSON], after minor: Int) -> [String: JSON] {
+        rename(parts, after: minor) { name, hidden, object in
             object[hidden] = object[name]
             object[name] = nil
         }
     }
 
     static func reveal(_ parts: [String: JSON]) -> [String: JSON] {
-        rename(parts) { name, hidden, object in
+        rename(parts, after: 0) { name, hidden, object in
             guard let value = object[hidden] else { return }
             object[name] = value
             object[hidden] = nil
@@ -27,7 +32,7 @@ enum OlderProgram {
     }
 
     private static func rename(
-        _ parts: [String: JSON], _ body: @escaping (ExactString, ExactString, inout JSONObject) -> Void
+        _ parts: [String: JSON], after minor: Int, _ body: @escaping (ExactString, ExactString, inout JSONObject) -> Void
     ) -> [String: JSON] {
         func change(_ json: JSON, _ names: [ExactString]) -> JSON {
             switch json {
@@ -41,7 +46,8 @@ enum OlderProgram {
         }
         var result: [String: JSON] = [:]
         for (path, json) in parts {
-            result[path] = change(json, added[path.hasPrefix(PartPath.sections) ? PartPath.sections : path] ?? [])
+            let part = path.hasPrefix(PartPath.sections) ? PartPath.sections : path
+            result[path] = change(json, added.filter { $0.key > minor }.flatMap { $0.value[part] ?? [] })
         }
         return result
     }

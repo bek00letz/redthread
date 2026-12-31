@@ -1,0 +1,77 @@
+{
+ "id": "d1024a5f-ad64-4717-8466-a7d0954b76a3",
+ "title": "The Salt Ferry",
+ "language": "en",
+ "form": "novel",
+ "wordTarget": 90000,
+ "dayTarget": 400,
+ "outline": {
+  "front": [
+   {"section": "44c666b6-b3e8-4a5a-8df8-fb6da7904e2f"}
+  ],
+  "body": [
+   {
+    "section": "36acbc12-672a-41ba-a7ab-81da60c16b70",
+    "children": [
+     {"section": "e7381dd5-f8af-4df7-9144-778c081599e9"},
+     {"section": "28beaf86-4b54-4879-8cba-9712c5a43c0d"}
+    ]
+   }
+  ],
+  "unplaced": [
+   {"section": "238b551d-23fd-429a-8e31-b399fc0dfbd4"}
+  ]
+ },
+ "worlds": [
+  {"id": "74024a5f-ad64-4717-8466-a7d0954b76b3"}
+ ],
+ "kinds": [
+  {
+   "id": "74024a5f-ad64-4717-8466-a7d0954b7683",
+   "name": "Person",
+   "icon": "person",
+   "color": {"palette": "lavender"}
+  },
+  {
+   "id": "74024a5f-ad64-4717-8466-a7d0954b7682",
+   "name": "Place",
+   "icon": "mappin.and.ellipse",
+   "color": {"palette": "pistachio"}
+  },
+  {
+   "id": "74024a5f-ad64-4717-8466-a7d0954b7681",
+   "name": "Open question",
+   "icon": "questionmark",
+   "color": {"palette": "butter"}
+  },
+  {
+   "id": "fa2c77ec-da3a-45f5-b438-57d6dcac1415",
+   "name": "Clue",
+   "icon": "magnifyingglass",
+   "color": {"custom": "#E8C9D4"}
+  }
+ ],
+ "findingRules": [
+  {"finding": "person", "kind": "74024a5f-ad64-4717-8466-a7d0954b7683"},
+  {"finding": "place", "kind": "74024a5f-ad64-4717-8466-a7d0954b7682"},
+  {"finding": "open-question", "kind": "74024a5f-ad64-4717-8466-a7d0954b7681"}
+ ],
+ "labels": [
+  {
+   "id": "74024a5f-ad64-4717-8466-a7d0954b7693",
+   "name": "Needs work",
+   "color": {"palette": "butter"}
+  },
+  {
+   "id": "02f59075-8a6d-4936-8a96-0fbadc05f956",
+   "name": "Check the tide",
+   "color": {"custom": "#A0C4E8"},
+   "later": 1.50
+  },
+  {
+   "id": "74024a5f-ad64-4717-8466-a7d0954b7692",
+   "name": "Done",
+   "color": {"palette": "pistachio"}
+  }
+ ]
+}

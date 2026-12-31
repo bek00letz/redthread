@@ -1,0 +1,16 @@
+{
+ "items": [
+  {
+   "id": "74e8bec4-6e4c-45e1-b4d5-524200eef259",
+   "world": "74024a5f-ad64-4717-8466-a7d0954b76b3",
+   "name": "Ilse",
+   "otherNames": [
+    {"text": "Ильза", "language": "ru"}
+   ],
+   "foundAs": "person"
+  },
+  {"id": "a5064fe7-a363-4e79-9405-26e87ab44a25", "world": "74024a5f-ad64-4717-8466-a7d0954b76b3", "name": "The harbour", "foundAs": "place"},
+  {"id": "d3090522-ba24-40de-889d-414ff2846e18", "world": "74024a5f-ad64-4717-8466-a7d0954b76b3", "name": "The lamp room", "foundAs": "place", "within": "a5064fe7-a363-4e79-9405-26e87ab44a25"},
+  {"id": "e98e8dbf-ba10-402d-a6ec-4d23455630b1", "world": "74024a5f-ad64-4717-8466-a7d0954b76b3", "name": "Who has the ledger?", "foundAs": "open-question"}
+ ]
+}
