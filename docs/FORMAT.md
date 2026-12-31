@@ -219,6 +219,11 @@ Before a change that touches much of the project, a named version is saved first
 - Something else can change a part and not the list, while the book is closed here. Then nobody can tell that from a part whose newer one is late. It is shown as it is, a bar says so, and it can't be written in until the list and the part agree. That is so after the other Mac saved the book once more, or in a copy.
 - If the changed file has no readable list or order, the open book stays as it is, and it can't be saved there until the file is whole.
 
+**What can still go wrong with two Macs.** The app can't prevent these alone, and nothing is done about them yet.
+
+- Both Macs change the same part before they hear of each other, and the sync service puts one over the other instead of keeping both. Words that were already saved and closed on this Mac are then gone with the file. iCloud Drive usually keeps both and says so.
+- The other Mac's list lands on top of a newer one from here. The parts saved here then differ from it, and look like ones whose newer state is still to come. Nothing is written over, but they can't be written in on this Mac until the other one has saved the book again, or in a copy. If this Mac remembered every state it once read, it could tell.
+
 After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. This happens only if every file the journal knows is as it was in one of the journal's own states: as it was read, or as it was saved from here later. If anything else changed one of them, the journal's side becomes a separate project with its pictures. The two are never mixed.
 
 ### Whose unsaved writing it is
