@@ -23,7 +23,7 @@ reading.pairs                       // two that don't seem to fit
 reading.echoes(of: fact)            // every passage that speaks of it
 ```
 
-`previous` makes it read only the chapters that changed, and `cache` keeps the model's answers, so the same phrase is never asked about twice. The result is exactly that of a first reading. *Pride and Prejudice* takes about 2 seconds, one changed chapter 0.2. The model takes under a second for a phrase, and the practice stories need about ten each.
+`previous` makes it read only the chapters that changed, and `cache` keeps the model's answers, so the same phrase is never asked about twice. The result is exactly that of a first reading. *Pride and Prejudice* takes about 2 seconds, one changed chapter 0.2. The model takes under a second for a phrase, and the practice stories need about ten each. A phrase it hasn't answered after twenty seconds is left for another time.
 
 **App:** keep the cache with the memory's, on this Mac and never in the project. Keep the last reading in memory.
 
@@ -58,7 +58,7 @@ It stays silent when
 - somebody only says one of them, or it is already past, or the person isn't certain
 - the two can be the same colour ("hazel" and "green")
 - the words say that it holds only then or there ("green in the lamplight", "black with anger")
-- the book speaks anywhere of the change: dyed, a wig, the hairdresser, lenses
+- a paragraph with this person speaks of a change: dyed, a wig, the hairdresser, lenses. Words that can mean much else, such as "turned" or "gone", count only in a sentence that also names the hair
 - the hair has turned grey or white, which comes with time
 - it says "one green eye".
 
@@ -115,7 +115,7 @@ The last two are one run by hand on macOS 27.2, with the memory reading the name
 
 No false alarm in either story (0 of 20 that only look like contradictions), nor in *Pride and Prejudice*.
 
-**The second story is no longer unseen.** Its first score showed causes that were then fixed: a letter's "he" given to the woman it was written to, "he sang when he thought they were asleep" taken as a claim, "did not always know" losing its "not", and "small and dark, with grey eyes" read only halfway. The rules changed again after trying some seventy single sentences.
+**The second story is no longer unseen.** Its first score showed causes that were then fixed: a letter's "he" given to the woman it was written to, "he sang when he thought they were asleep" taken as a claim, "did not always know" losing its "not", and "small and dark, with grey eyes" read only halfway. The rules changed again after trying some seventy single sentences, and once more after a second agent tried a hundred others. What that agent found is now in the single sentences. The last change moved no number in the tables, and nothing was tuned to the second story again.
 
 **Both planted pairs in the second story are still missed.** In one the brown eyes belong to a "she" who may be either of two women, so it is a question. The other needs counting: two fingers missing on one hand, three left on the other.
 
@@ -123,6 +123,7 @@ No false alarm in either story (0 of 20 that only look like contradictions), nor
 
 - "To Mara, Tom was a thief" and "Tom's story was that he was a baker". There is no verb of saying in them.
 - "Tom was a doctor in the play". The words "in the play" are shown, but it counts as his work.
+- "Oskar was a new man" counts as looks.
 - "He was still flat", about singing. The model calls it looks.
 - "I kept the tin", said once in passing, is a belonging.
 - "Josefa came from Lisbon, or said she did" is shown as Josefa's word. It was marked as a question.
@@ -131,11 +132,20 @@ A test holds both stories at no false alarm and no fact given to the wrong perso
 
 ## What it cannot do yet
 
-- **It misses more than it finds.** Most of all: what is said to "you" ("You had red hair"), sentences that turn around ("Below the dome was the library"), facts told by events ("she had sold tickets"), and what stands without a verb ("From Vell").
+- **It misses more than it finds.** Most of all: what is said to "you" ("You had red hair"), sentences that turn around ("Below the dome was the library"), facts told by events ("she had sold tickets"), and what stands without a verb ("From Vell"). Beside a name it reads only what words can show: "Hanna, a retired judge, poured", "tall and thin, Oskar stooped". "Hanna, a nurse on the night ward, sat" is passed over, because "Hanna, a nurse behind her chair, sat" is about two people.
+- After "everyone but" or "all the men but" nothing is read about the one named, not even in "nobody but Oskar had blue eyes".
 - A nickname the memory hasn't joined to its name has a card of its own, until the author answers the memory's question.
 - Two people joined by mistake share a card, and may look like a contradiction.
 - After a dream, a photograph or a memory, the rest of the paragraph is read as part of it and left out.
 - **English only.** Another language is one more `FactLanguage`, which is a table of words and no code, as long as the language puts who before the verb and describing words before the thing. Others need more. It also needs a `TimeLanguage`. In a language without a table nothing is read, and `report.unknownLanguages` says so.
+
+## Decided for now
+
+For the author to review:
+
+- The cards are built on this, although it misses much. The author can add a fact by pointing at the words (`.fact`).
+- **App:** "Nothing found" about places is held back until the memory finds rooms better.
+- The narrator's "I" is one person for each chapter.
 
 ## How the answers would be stored
 

@@ -48,6 +48,8 @@ struct Finder {
             readBodyPart(index, saying)
             readVerb(index, saying)
             readSense(index, saying)
+            readBeside(index, saying)
+            readThere(index, saying)
         }
         // The same words are found once. The first rule that took them knows best.
         var kept: [Phrase] = []
@@ -58,6 +60,8 @@ struct Finder {
     }
 
     private func has(_ name: String, _ index: Int) -> Bool { page.has(name, index) }
+
+    private func hasAny(_ names: [String], _ index: Int) -> Bool { names.contains { page.has($0, index) } }
 
     private func isBeen(_ index: Int) -> Bool { page.value("be", index) == "earlier" }
 
@@ -164,12 +168,28 @@ struct Finder {
 
     /// Whether a word opens a clause, so that a name there does something and isn't done to.
     private func opensClause(_ index: Int) -> Bool {
+        if isExcepted(index) { return false }
         // "He" and "she" are only ever the ones who do something.
         if page.value("subject", index).map({ ["he", "she", "i"].contains($0) }) ?? false { return true }
         var index = index
         while index > page.stretch(of: index).lowerBound, joins(index), has("beforeName", index - 1) || has("article", index - 1) { index -= 1 }
         return index == page.stretch(of: index).lowerBound || !joins(index)
-            || has("boundary", index - 1) && !["like", "with"].contains { has($0, index - 1) }
+            || has("boundary", index - 1) && !hasAny(["like", "with"], index - 1)
+    }
+
+    /// "Everyone but Oskar", "unlike Oskar": what follows is not true of him, or not said of him.
+    private func isExcepted(_ index: Int) -> Bool {
+        var at = index - 1
+        while joins(at + 1), has("article", at) || has("beforeName", at) || has("for", at) { at -= 1 }
+        guard joins(at + 1) else { return false }
+        if has("except", at) { return true }
+        guard has("but", at) else { return false }
+        // Up to a comma before the "but". "Everyone slept but Oskar had" is passed over as well.
+        while joins(at) {
+            at -= 1
+            if has("everybody", at) { return true }
+        }
+        return false
     }
 
     /// Who a verb is about. Nil when that is somebody unnamed, several people, or not clear from the words.
@@ -225,7 +245,7 @@ struct Finder {
     /// "And the old man had": whether somebody unnamed may be doing something here. After "than", "of" or a verb they don't.
     private func beginsClause(_ index: Int) -> Bool {
         var at = index
-        while joins(at), ["article", "possessive", "describing", "colour", "beforeName", "number"].contains(where: { has($0, at - 1) }) { at -= 1 }
+        while joins(at), hasAny(["article", "possessive", "describing", "colour", "beforeName", "number"], at - 1) { at -= 1 }
         return !joins(at) || has("boundary", at - 1) && !has("like", at - 1)
     }
 
@@ -253,7 +273,7 @@ struct Finder {
         while at >= 0, joins(at + 1), index - at < 7 {
             if tokens[at].name != nil { return tokens[at].isPossessive ? (named(at), at) : nil }
             if let group = page.value("possessive", at) { return (pronoun(group, at), at) }
-            guard !["article", "preposition", "boundary", "be", "have", "state", "subject"].contains(where: { has($0, at) }) || has("and", at) else { return nil }
+            guard !hasAny(["article", "preposition", "boundary", "be", "have", "state", "subject"], at) || has("and", at) else { return nil }
             at -= 1
         }
         return nil
@@ -285,7 +305,7 @@ struct Finder {
     private func endOfThing(_ start: Int) -> Int {
         let last = end(from: start), next = last + 1
         guard !(start...last).contains(where: isThing), tokens.indices.contains(next), tokens[next].stretch == tokens[start].stretch, tokens[next].gap == ", ",
-              !["article", "possessive", "subject", "boundary", "preposition"].contains(where: { has($0, next) }), tokens[next].name == nil else { return last }
+              !hasAny(["article", "possessive", "subject", "boundary", "preposition"], next), tokens[next].name == nil else { return last }
         let more = end(from: next)
         return (next...more).contains(where: isThing) && !(next...more).contains(where: { has("be", $0) || has("have", $0) }) ? more : last
     }
@@ -320,7 +340,9 @@ struct Finder {
 
     /// "Her brown eyes", "Mara's eyes were green", "a scar on his left cheek".
     private mutating func readBodyPart(_ index: Int, _ saying: Saying) {
-        guard has("bodyPart", index) || has("mark", index), !tokens[index].isPossessive, let whose = possessor(before: index) else { return }
+        guard has("bodyPart", index) || has("mark", index), !tokens[index].isPossessive, let whose = possessor(before: index),
+              // "With his crooked nose, Oskar": `readBeside` knows whose.
+              !isInOpeningWith(index) else { return }
         let before = whose.at + 1..<index
         if has("be", index + 1), joins(index + 1), !(joins(whose.at) && has("preposition", whose.at - 1)) {
             var start = index + 2
@@ -337,6 +359,8 @@ struct Finder {
         } else if !own.isEmpty, !isNegated(before) {
             let isKnown = own.contains { has("colour", $0) || has("describing", $0) }
             take(before.lowerBound...index, of: whose.owner, .person, isKnown ? .looks : nil, saying)
+        } else if has("beard", index), before.isEmpty, !isChanged(index) {
+            take(index...index, of: whose.owner, .person, .looks, saying)
         }
         // "A scar on his left cheek", whatever the verb.
         var mark = whose.at - 1
@@ -348,6 +372,14 @@ struct Finder {
                       tokens[start - 1].name == nil, !has("article", start) { start -= 1 }
                 take(start...index, of: whose.owner, .person, FactKind(name: ExactString(kind)), saying)
             }
+        }
+    }
+
+    /// "Shaved his beard"
+    private func isChanged(_ index: Int) -> Bool {
+        page.language.contrasts.contains { contrast in
+            page.value("bodyPart", index).map(contrast.things.contains) ?? false
+                && page.stretch(of: index).contains { contrast.changedBy.contains(tokens[$0].key) }
         }
     }
 
@@ -372,6 +404,10 @@ struct Finder {
             // "I'm a doctor", "he's a thief"
             guard !tokens[index].isPossessive || has("subject", index) else { return }
             readPredicate(index + 1, of: owner(index), saying, isEarlier: false)
+        } else if has("became", index) {
+            // Only jobs and family. "Became silent" passes.
+            guard !(max(page.stretch(of: index).lowerBound, index - 3)..<index).contains(where: { has("not", $0) }) else { return }
+            readKnownPredicate(index + 1, of: subject(of: index), saying, [.work, .ties])
         } else if has("have", index) {
             readHaving(index, saying)
         } else if has("born", index) {
@@ -393,25 +429,32 @@ struct Finder {
         let isEarlier = isBeen(index)
         if isEarlier, (max(0, index - 3)..<index).contains(where: { has("not", $0) && !has("never", $0) }) { return }
         if (max(0, index - 3)..<index).contains(where: { has("never", $0) && $0 >= page.stretch(of: index).lowerBound }) { return }
+        readTogether(index, saying, isEarlier: isEarlier)
         readPredicate(index + 1, of: subject(of: index), saying, isEarlier: isEarlier)
     }
 
-    /// What stands after "was".
-    private mutating func readPredicate(_ first: Int, of owner: Owner?, _ saying: Saying, isEarlier: Bool) {
+    /// What stands after "was", or right beside a name.
+    private mutating func readPredicate(_ first: Int, of owner: Owner?, _ saying: Saying, isEarlier: Bool, isBeside: Bool = false) {
         var start = first
         while joins(start), isAdverb(start), !has("not", start) { start += 1 }
-        guard let owner, joins(start), !has("not", start), !has("like", start), !has("called", start), !has("boundary", start) else { return }
+        guard let owner, joins(start) || isBeside, !has("not", start), !has("like", start), !has("called", start), !has("boundary", start) else { return }
         let about = kind(of: owner)
         if about == .person, has("passing", start) { return }
         func take(_ words: ClosedRange<Int>, _ kind: FactKind?) {
             self.take(words, of: owner, about, kind, saying, asking: "was " + text(words), isEarlier: isEarlier)
         }
         if has("born", start) {
-            if joins(start + 2), has("in", start + 1), tokens[start + 2].name != nil || tokens[start + 2].isCapitalised && !has("calendar", start + 2) {
-                take(start...end(from: start), .origin)
+            // "Born in Lisbon and raised in Turin"
+            var at = start
+            while about == .person, has("born", at) {
+                let last = end(from: at)
+                if joins(at + 2), has("in", at + 1), tokens[at + 2].name != nil || tokens[at + 2].isCapitalised && !has("calendar", at + 2) { take(at...last, .origin) }
+                guard joins(last + 1), has("and", last + 1), joins(last + 2) else { return }
+                at = last + 2
             }
             return
         }
+        if has("single", start), about == .person { return take(start...start, .ties) }
         if has("married", start) { return joins(start + 1) && has("to", start + 1) ? take(start...end(from: start), .ties) : () }
         if has("from", start) { return joins(start + 1) && tokens[start + 1].place != nil ? take(start...end(from: start), .origin) : () }
         // "Was singing" happens, and "was at the gate" passes.
@@ -427,6 +470,8 @@ struct Finder {
             // "A tall woman with green eyes": what she has comes after what she is.
             let end = endOfThing(start), with = (start...end).first { has("with", $0) && $0 > start && $0 < end }
             let last = with.map { $0 - 1 } ?? end, head = headWord(start...last), words = start...last
+            // "Greta was Hanna" says who she is, and "it was Hanna's" whose something is.
+            guard tokens[head].name == nil else { return }
             if page.has("someone", head) || has("being", head) || has("kin", head) || has("job", head) {
                 if about == .person {
                     if let whose = possessor(before: head), has("kin", head) {
@@ -455,6 +500,8 @@ struct Finder {
             return
         }
         let last = endOfDescription(start), words = start...last
+        // "Was all ears": nobody is a part of the body.
+        if about == .person, has("bodyPart", start) { return }
         let isKnown = describes(words) && (about == .place || page.value("describing", start) != "thing")
         // "Small and dark, with grey eyes"
         if tokens.indices.contains(last + 1), tokens[last + 1].gap == ", " { readWith(last + 1, of: owner, about, saying, isEarlier) }
@@ -462,8 +509,15 @@ struct Finder {
             take(words, FactKind(name: ExactString(sense)))
         } else if isKnown {
             take(words, about == .person ? .looks : .look)
-        } else if about == .place || !ends(start, "past") {
+        } else if about == .place {
             take(words, nil)
+        } else if !ends(start, "past") {
+            // "Rich in friends" says how somebody is, not whom or what they have.
+            // "Was German" says where somebody is from. "Was Cleopatra" is a name.
+            var allowed: Set<FactKind>?
+            if words.contains(where: { has("preposition", $0) }) { allowed = [.looks, .body, .habits] }
+            if words.allSatisfy({ tokens[$0].isCapitalised }) { allowed = [.origin] }
+            self.take(words, of: owner, about, nil, saying, asking: "was " + text(words), allowing: allowed, isEarlier: isEarlier)
         }
     }
 
@@ -488,8 +542,10 @@ struct Finder {
         var start = index + 1
         while joins(start), isAdverb(start), !has("not", start) { start += 1 }
         guard joins(start), !has("not", start), !has("be", start), !has("state", start), !has("preposition", start) else { return }
-        let isThing = ["describing", "colour", "article", "number", "possessive", "bodyPart", "mark", "kin", "clothes"].contains { has($0, start) }
+        let isThing = hasAny(["describing", "colour", "article", "number", "possessive", "bodyPart", "mark", "kin", "clothes"], start)
         if has("dye", start) {
+            // "Had dyed it" says neither what nor how.
+            guard (start...end(from: start)).contains(where: { has("colour", $0) || has("bodyPart", $0) }) else { return }
             take(start...end(from: start), of: owner, kind(of: owner), kind(of: owner) == .person ? .looks : .look, saying)
             return
         }
@@ -517,14 +573,14 @@ struct Finder {
             guard tokens.indices.contains(next), tokens[next].stretch == tokens[first].stretch, has("and", next) || tokens[next].gap == ", " else { return }
             if has("and", next) { next += 1 }
             guard tokens.indices.contains(next), joins(next) || tokens[next].gap == ", ",
-                  ["article", "number", "describing", "colour", "bodyPart", "mark"].contains(where: { has($0, next) }) else { return }
+                  hasAny(["article", "number", "describing", "colour", "bodyPart", "mark"], next) else { return }
             // "And his eyes were" begins something new.
             guard !(next...end(from: next)).contains(where: { has("be", $0) || has("have", $0) || has("state", $0) || has("subject", $0) || has("sense", $0) && has("smellVerb", $0) }) else { return }
             start = next
         }
     }
 
-    private func isThing(_ index: Int) -> Bool { ["bodyPart", "mark", "kin", "clothes", "partOfPlace", "being", "job", "placeType"].contains { has($0, index) } }
+    private func isThing(_ index: Int) -> Bool { hasAny(["bodyPart", "mark", "kin", "clothes", "partOfPlace", "being", "job", "placeType"], index) }
 
     private mutating func readPiece(
         _ words: ClosedRange<Int>, _ head: Int, of owner: Owner, _ about: EntityKind, _ saying: Saying, _ verb: String, _ isEarlier: Bool,
@@ -534,6 +590,8 @@ struct Finder {
               // "One above the other"
               words.count < 2 || !has("preposition", words.lowerBound + 1) else { return }
         let describes = (words.lowerBound...head).contains { has("describing", $0) || has("colour", $0) }
+        // "The look of someone", "the face of an angel" are comparisons.
+        if about == .person, !describes, has("definite", words.lowerBound), has("of", head + 1) { return }
         var kind = other
         if about == .person {
             if has("bodyPart", head) {
@@ -600,7 +658,7 @@ struct Finder {
     private func subjectOfMark(_ index: Int) -> Owner? {
         var with = index - 1
         while with > 1, joins(with + 1), index - with < 4, !has("with", with) { with -= 1 }
-        guard has("with", with), joins(with), joins(with + 1), !["someone", "being", "be", "have", "clothes"].contains(where: { has($0, with - 1) }),
+        guard has("with", with), joins(with), joins(with + 1), !hasAny(["someone", "being", "be", "have", "clothes"], with - 1),
               tokens[with - 1].name == nil, ends(with - 1, "past") || has("state", with - 1) else { return nil }
         return subject(of: with - 1)
     }
@@ -643,6 +701,93 @@ struct Finder {
         return nil
     }
 
+    // MARK: Without a verb of its own
+
+    /// What the words show without a model: "a retired judge", "a doctor". Anything else is passed over.
+    private mutating func readKnownPredicate(_ start: Int, of owner: Owner?, _ saying: Saying, _ kinds: Set<FactKind>, isBeside: Bool = false) {
+        guard tokens.indices.contains(start), hasAny(["article", "possessive", "job", "kin"], start) || tokens[start].isPossessive else { return }
+        let before = found.count
+        readPredicate(start, of: owner, saying, isEarlier: false, isBeside: isBeside)
+        found = found[..<before] + found[before...].filter { $0.kind.map(kinds.contains) ?? false }
+    }
+
+    /// What stands beside a name: "Hanna, a retired judge, poured", "tall and thin, Oskar", "with his crooked nose, Oskar".
+    private mutating func readBeside(_ index: Int, _ saying: Saying) {
+        guard tokens[index].person != nil, !tokens[index].isPossessive, !page.stretches[tokens[index].stretch].isQuoted, opensClause(index), !isOneOfSeveral(index),
+              let owner = named(index) else { return }
+        let sentence = page.stretch(of: index)
+        if index + 1 < sentence.upperBound, tokens[index + 1].gap == ", ",
+           let close = (index + 2...sentence.upperBound).first(where: { !joins($0) }), tokens[close].gap == ", ",
+           // "Hanna, a child, and Oskar", "Hanna, a child, a dog": several, not one.
+           !has("and", close), !has("article", close), !has("number", close), !has("possessive", close), tokens[close].name == nil {
+            let words = index + 1...close - 1
+            if has("article", words.lowerBound) {
+                // "Hanna, a child in her arms, sat" and "Hanna, a nurse behind the chair, sat" are about two.
+                if !words.contains(where: { hasAny(["possessive", "object"], $0) || has("place", $0) && !has("of", $0) || tokens[$0].person != nil }) { readKnownPredicate(words.lowerBound, of: owner, saying, [.work, .ties, .looks, .body], isBeside: true) }
+            } else {
+                readDescribing(words, of: owner, saying, isWhole: false)
+            }
+        }
+        guard index > sentence.lowerBound, tokens[index].gap == ", ", (sentence.lowerBound + 1..<index).allSatisfy({ joins($0) }) else { return }
+        let words = sentence.lowerBound...index - 1
+        guard has("with", words.lowerBound) else { return readDescribing(words, of: owner, saying, isWhole: true) }
+        for thing in words where has("bodyPart", thing) && (thing == words.upperBound || has("and", thing + 1)) {
+            var start = thing
+            while start - 1 > words.lowerBound, !has("and", start - 1), !has("possessive", start - 1), !has("article", start - 1) { start -= 1 }
+            if start - 1 > words.lowerBound, let group = page.value("possessive", start - 1), !people.may(owner, be: group) { return }
+            guard (start..<thing).contains(where: { has("describing", $0) || has("colour", $0) }),
+                  !(start...thing).contains(where: { has("preposition", $0) || has("not", $0) || has("passing", $0) || tokens[$0].name != nil }) else { continue }
+            take(start...thing, of: owner, .person, .looks, saying)
+        }
+    }
+
+    /// "With his crooked nose, Oskar": inside what comes before the comma.
+    private func isInOpeningWith(_ index: Int) -> Bool {
+        let first = page.stretch(of: index).lowerBound
+        return has("with", first) && !page.stretches[tokens[first].stretch].isQuoted && (first..<index).allSatisfy { joins($0 + 1) }
+    }
+
+    /// "Tall and thin", "forty and unmarried". What passes, such as "pale and shaking", ends it.
+    private mutating func readDescribing(_ words: ClosedRange<Int>, of owner: Owner, _ saying: Saying, isWhole: Bool) {
+        guard !words.contains(where: { hasAny(["preposition", "not", "passing", "article", "possessive", "subject", "object", "be", "have", "colour"], $0) || ends($0, "going") || tokens[$0].name != nil })
+        else { return }
+        func fits(_ part: Range<Int>) -> Bool { !part.isEmpty && part.allSatisfy { isAdverb($0) || has("describing", $0) && page.value("describing", $0) != "thing" } && !isAdverb(part.upperBound - 1) }
+        let parts = words.split { has("and", $0) }.map { $0.first!..<$0.last! + 1 }
+        if parts.allSatisfy(fits) { return take(words, of: owner, .person, .looks, saying) }
+        guard !isWhole else { return }
+        for part in parts {
+            if fits(part) { take(part.lowerBound...part.upperBound - 1, of: owner, .person, .looks, saying) }
+            if part.count == 1, has("single", part.lowerBound) { take(part.lowerBound...part.lowerBound, of: owner, .person, .ties, saying) }
+        }
+    }
+
+    /// "Hanna and Greta were sisters", "Hanna and Oskar were married."
+    private mutating func readTogether(_ be: Int, _ saying: Saying, isEarlier: Bool) {
+        let first = page.stretch(of: be).lowerBound
+        var last = be - 1
+        while last > first, joins(last + 1), isAdverb(last) && !has("not", last) || has("have", last) { last -= 1 }
+        guard last - 2 >= first, joins(last + 1), joins(last), joins(last - 1), has("and", last - 1), tokens[last].person != nil, tokens[last - 2].person != nil,
+              !tokens[last].isPossessive, !tokens[last - 2].isPossessive, opensClause(last - 2) else { return }
+        var word = be + 1
+        while joins(word), isAdverb(word), !has("not", word) { word += 1 }
+        guard joins(word), has("kin", word) || has("married", word), !joins(word + 1) || has("boundary", word + 1) && !has("like", word + 1) else { return }
+        for one in [last - 2, last] { take(last - 2...word, of: named(one), .person, .ties, saying, isEarlier: isEarlier) }
+    }
+
+    /// "There was a piano in the chapel."
+    private mutating func readThere(_ index: Int, _ saying: Saying) {
+        guard has("there", index), let be = (index + 1...index + 2).first(where: { joins($0) && has("be", $0) }), joins(be + 1),
+              has("article", be + 1) || has("number", be + 1), !isNegated(index..<be + 1) else { return }
+        let last = end(from: be + 1), places = page.stretch(of: index).filter { tokens[$0].place != nil }
+        guard places.count == 1, let place = places.first, place > be + 2, place <= last, !tokens[place].isPossessive,
+              let into = (be + 2..<place).last(where: { has("in", $0) }), (into + 1..<place).allSatisfy({ has("article", $0) }),
+              // People come and go, and smells and sounds are read elsewhere.
+              !(be + 1..<into).contains(where: { People.isStranger(page, $0) || hasAny(["being", "job", "kin", "sense", "someone"], $0) || tokens[$0].name != nil })
+        else { return }
+        let words = be + 1...into - 1, known = page.value("partOfPlace", headWord(words)).map { FactKind(name: ExactString($0)) }
+        take(words, of: named(place), .place, known, saying, asking: "had " + text(words), allowing: [.holds, .look], isEarlier: isBeen(be))
+    }
+
     // MARK: What a place is like
 
     /// "It smelled of tar", "the stove ticked", "the light in the shop was brown".
@@ -657,7 +802,7 @@ struct Finder {
         // "Of tar and wet rope", unless something new begins after the "and".
         if value == "smell", joins(last + 1), has("and", last + 1), joins(last + 2) {
             let more = end(from: last + 2)
-            let isNew = (last + 2...more).contains { at in tokens[at].name != nil || ["be", "have", "state", "subject", "sense"].contains { has($0, at) } }
+            let isNew = (last + 2...more).contains { at in tokens[at].name != nil || hasAny(["be", "have", "state", "subject", "sense"], at) }
             if !isNew { last = more }
         }
         // A person who does something with a lamp says nothing about the room, unless a clause of its own begins.
@@ -671,6 +816,7 @@ struct Finder {
         let kind = FactKind(name: ExactString(value))
         var subject = first
         while subject < index, has("article", subject) { subject += 1 }
+        if isExcepted(subject) { return }
         if subject < index, tokens[subject].place != nil, !tokens[subject].isPossessive {
             return take(index...last, of: named(subject), .place, kind, saying)
         }

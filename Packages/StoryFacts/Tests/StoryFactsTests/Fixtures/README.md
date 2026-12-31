@@ -6,7 +6,7 @@ Everything here was invented for these tests. No real people or places are meant
 - **`second-story.txt`** was written and marked before any reading code, kept aside, and scored once the method was settled.
 - **`single-sentences.txt`** holds short passages meant to trick the reading.
 
-All three, with their marks, were written by the agent that wrote the code. No one else has checked them.
+All three, with their marks, were written by the agent that wrote the code, except the last part of the single sentences. Those are from a second agent, who tried the first version with about a hundred sentences of its own and passed on what went wrong or was missed. The agent that wrote the code marked them, and added the ones with "except", "apart from", "unlike" and "save". They were seen before the rules changed, so they are tests and no score.
 
 Before the second story was scored, one thing in both changed after the first commit: places without a name of their own are written with "the" in the `place:` lines ("the kitchen"), because the memory takes them only that way. No text and no other mark was touched.
 

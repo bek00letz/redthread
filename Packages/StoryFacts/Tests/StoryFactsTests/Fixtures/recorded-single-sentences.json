@@ -3,7 +3,12 @@
     "person" : {
       "eyes were tired" : "senses",
       "hair was wet" : "hair",
-      "hand was cold" : "moment"
+      "hand was cold" : "moment",
+      "was easy to find" : "none of the above",
+      "was rich in friends" : "friends"
+    },
+    "place" : {
+      "had a piano" : "room"
     }
   },
   "model" : "apple-on-device/12586622/27.2"

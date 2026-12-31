@@ -105,8 +105,15 @@ extension FactLanguage {
             "in": list("in inside at within of"),
             "from": list("from"),
             "to": list("to"),
-            "born": list("born"),
+            "of": list("of"),
+            "born": list("born raised"),
+            "became": list("became become becomes"),
+            // After one of these stands somebody it isn't true of. "But" is one only after a word for everybody.
+            "except": list("except save unlike excluding besides"),
+            "but": list("but"),
+            "everybody": list("everyone everybody everything all every each any anyone anybody nobody none"),
             "married": list("married"),
+            "single": list("unmarried widowed divorced childless"),
             "called": list("called named known"),
             // A phrase ends before one of these.
             "boundary": list("and but or who which that because while when where like as than until till since so although though if "
@@ -122,7 +129,7 @@ extension FactLanguage {
             "participle": list("been kept sold come gone seen lost taken left made put told known grown given found thought brought bought heard "
                 + "held run begun become written drunk eaten fallen flown forgotten gotten hidden ridden risen spoken stolen sworn thrown woken worn "
                 + "won built caught cut done drawn driven fought hit hung hurt laid led let meant met paid read said sat sent set shot shut slept "
-                + "spent stood struck taught torn understood got had spoken"),
+                + "spent stood struck taught torn understood got had spoken lied died tied"),
             "measure": list("foot feet metre metres meter meters"),
 
             // MARK: People
@@ -139,6 +146,8 @@ extension FactLanguage {
                 child: children; parent: parents; twin: twin twins; orphan: orphan; bride: bride; groom: bridegroom; fiancé: fiancé fiancée; \
                 grandson: grandson; granddaughter: granddaughter; stepmother: stepmother; stepfather: stepfather
                 """),
+            // To have one of these at all says how somebody looks.
+            "beard": list("beard moustache mustache"),
             "clothes": list("coat coats overcoat jacket hat cap scarf scarves gloves boots shoes shirt dress skirt suit trousers apron uniform spectacles "
                 + "glasses ring earrings necklace veil cloak shawl tie waistcoat jumper sweater stockings slippers nightshirt"),
             "being": list("man woman boy girl child lad lass person creature fellow lady gentleman"),
@@ -150,11 +159,12 @@ extension FactLanguage {
                 + "priest printer professor sailor schoolteacher scientist sculptor seamstress secretary sergeant servant shepherd shopkeeper singer smith "
                 + "soldier spy steward student surgeon surveyor tailor teacher thief translator vet waiter waitress watchmaker weaver writer"),
             // How somebody or something looks for good. What passes, such as "wet", is left out on purpose. "Flat" and the like
-            // describe a place or a part of the body, but "he was flat" is about something else.
-            "describing": joined(list("low high steep flat wooden stone brick iron tin glass marble tiled thatched", "thing"), list("tall short small big large huge enormous tiny thin fat slim slender stout round square broad wide narrow long "
-                + "thick bald bearded pretty beautiful handsome ugly plain pale dark fair curly straight wavy crooked broken hooked freckled "
-                + "wrinkled bony plump stocky heavy wiry lean gaunt blue-eyed bushy shaggy cropped shaven bare old new ancient "
-                + "young modern gold golden silver missing false")),
+            // describe a place or a part of the body, but "he was flat" or "broken" is about something else.
+            "describing": joined(list("low high steep flat wooden stone brick iron tin glass marble tiled thatched "
+                + "broken crooked hooked missing false bare gold golden silver bushy new modern", "thing"),
+                list("tall short small big large huge enormous tiny thin fat slim slender stout round square broad wide narrow long "
+                + "thick bald bearded pretty beautiful handsome ugly plain pale dark fair curly straight wavy freckled "
+                + "wrinkled bony plump stocky heavy wiry lean gaunt blue-eyed shaggy cropped shaven old ancient young")),
             "colour": list("green brown blue grey gray black white red blond blonde fair ginger auburn golden yellow orange purple pink hazel amber "
                 + "copper silver violet turquoise crimson scarlet"),
             // These say how somebody is just now, or nothing about how a part of the body looks.
@@ -197,13 +207,14 @@ extension FactLanguage {
                 things: ["eye"],
                 values: families("green: green; hazel: green brown; brown: brown dark; amber: brown; dark: dark; black: dark; blue: blue; "
                     + "grey gray: blue; violet: blue; turquoise: blue green"),
-                changedBy: ["lens", "lenses", "contacts"]
+                alwaysChangedBy: ["lens", "lenses", "contacts"]
             ),
             Contrast(
                 things: ["hair", "beard", "moustache"],
                 values: families("blond blonde fair golden yellow: fair; copper ginger red: red; auburn: red brown; brown: brown dark fair; "
                     + "black dark: dark; grey gray white silver: grey"),
-                changedBy: ["dyed", "dye", "bleached", "wig", "shaved", "cropped", "coloured", "colored", "turned", "gone", "sun", "hairdresser", "barber"],
+                changedBy: ["shaved", "cropped", "coloured", "colored", "turned", "gone", "sun"],
+                alwaysChangedBy: ["dyed", "dye", "bleached", "wig", "hairdresser", "barber"],
                 comesWithTime: ["grey"]
             ),
             // One scar, on two sides of the body.

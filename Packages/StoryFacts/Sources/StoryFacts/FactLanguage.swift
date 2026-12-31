@@ -23,19 +23,22 @@ public struct FactLanguage: Sendable {
         /// Each value and the families it belongs to. Two values clash only when they share none, so "hazel" fits both
         /// "green" and "brown".
         public var values: [String: Set<String>]
-        /// Words that say the thing was changed, such as "dyed". One of them anywhere about this person ends the question.
+        /// Words that may say the thing was changed, such as "turned". They count in a sentence that also names the thing.
         public var changedBy: Set<String>
+        /// Words that can hardly be about anything else, such as "wig". They count in every paragraph with this person.
+        public var alwaysChangedBy: Set<String>
         /// Families that come with time, such as grey hair. They never clash.
         public var comesWithTime: Set<String>
 
         public init(
             things: Set<String>, beside: Set<String> = [], values: [String: Set<String>], changedBy: Set<String> = [],
-            comesWithTime: Set<String> = []
+            alwaysChangedBy: Set<String> = [], comesWithTime: Set<String> = []
         ) {
             self.things = things
             self.beside = beside
             self.values = values
             self.changedBy = changedBy
+            self.alwaysChangedBy = alwaysChangedBy
             self.comesWithTime = comesWithTime
         }
     }

@@ -75,6 +75,21 @@ struct FactTests {
         #expect(reading.report.unsorted.count == 5 && reading.report.problems == [.failed, .notAsked])
     }
 
+    /// A model that hangs, and never looks at being cancelled, doesn't hold up the reading.
+    @Test(.timeLimit(.minutes(1))) func aModelThatNeverAnswersIsLeftAlone() async throws {
+        struct Hanging: PhraseSorter {
+            let fingerprint = "hanging"
+            func sort(_ question: PhraseQuestion) async throws -> String {
+                await withCheckedContinuation { continuation in DispatchQueue.global().asyncAfter(deadline: .now() + 20) { continuation.resume() } }
+                return "work"
+            }
+        }
+        let desk = try await Desk("Mara had a plan. Tom had green eyes."), start = ContinuousClock.now
+        let reading = await FactReader(sorter: Hanging(), timePerPhrase: .milliseconds(50)).read(desk.text.project, record: desk.record)
+        #expect(ContinuousClock.now - start < .seconds(10))
+        #expect(reading.report.problems == [.tooSlow] && reading.report.unsorted.count == 1 && desk.about("Tom", reading) == ["looks: green eyes"])
+    }
+
     @Test func anAnswerThatFitsNoKindIsNoFact() async throws {
         let desk = try await Desk("Mara had a plan.")
         for answer in ["moment", "I'm sorry, I can't help with that.", "", "sound"] {
@@ -195,13 +210,34 @@ struct FactTests {
         #expect(facts.count == 2 && facts[0].when == nil && facts[1].when != nil)
     }
 
-    /// Causes behind wrong or missed facts in the second story, each with other words.
-    @Test(arguments: [
+    static let sayings: [(String, [String])] = [
         ("Tom danced every night when he thought the house was empty.", ["habits: danced every night"]),
         ("Tom did not always lock the door.", []),
         ("Mara was tall and thin, with brown eyes.", ["looks: tall and thin", "looks: brown eyes"]),
         ("Mara was steep.", []),
-    ])
+        ("Mara, a child in her arms, crossed the yard.", []),
+        ("Mara, a tall nurse behind the chair, looked up.", []),
+        ("Mara, a small smile on her lips, looked up.", []),
+        ("Mara, a doctor, and Tom came in.", []),
+        ("Mara, once a doctor, looked up.", []),
+        ("Mara, a baker from the north, looked up.", ["work: a baker from the north"]),
+        ("Plain and simple, Tom was wrong.", []),
+        ("With wide shoulders blocking the door, Tom waited.", []),
+        ("Tom never became a doctor.", []),
+        ("Tom became silent.", []),
+        ("Mara and Tom were cousins in all but name.", []),
+        ("The children of Mara and Tom were cousins.", []),
+        ("All the children but Tom had red hair.", []),
+        ("Every room but the cellar smelled of soap.", []),
+        ("Mara was short, but Tom was tall.", ["looks: short", "looks: tall"]),
+        ("Tom shaved off his beard.", []),
+        ("There was a man in the cellar.", []),
+        ("In the cellar there was a man.", []),
+        ("There were two windows in the cellar.", ["look: two windows"]),
+    ]
+
+    /// Causes behind wrong or missed facts, and what only looks like the ones that are read.
+    @Test(arguments: sayings)
     func aSentenceSaysNoMoreThanItDoes(_ sentence: String, _ expected: [String]) async throws {
         let desk = try await Desk("It rained. " + sentence), reading = await desk.read()
         #expect(reading.facts.map { "\($0.kind): \($0.words.quote)" } == expected)

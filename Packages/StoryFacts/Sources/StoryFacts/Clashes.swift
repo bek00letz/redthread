@@ -67,11 +67,13 @@ struct Clashes {
         return Value(fact: fact, families: families.reduce(into: []) { $0.formUnion($1) }, beside: beside)
     }
 
-    /// Whether the book says anywhere near this person that the thing was changed: "she had dyed her hair".
+    /// Whether the book says anywhere near this person that the thing was changed: "her hair had turned", "she wore a wig".
     private func isChanged(_ contrast: FactLanguage.Contrast, of owner: Who) -> Bool {
-        guard !contrast.changedBy.isEmpty else { return false }
-        return finders.contains { finder in
+        finders.contains { finder in
             let page = finder.page
+            if page.tokens.contains(where: { contrast.alwaysChangedBy.contains($0.key) }), page.tokens.indices.contains(where: { finder.mayMean(owner, at: $0) != nil }) {
+                return true
+            }
             return page.tokens.indices.contains { index in
                 contrast.changedBy.contains(page.tokens[index].key) && page.stretch(of: index).contains { finder.mayMean(owner, at: $0) != nil }
                     && page.stretch(of: index).contains { page.value("bodyPart", $0).map(contrast.things.contains) ?? false || page.has("mark", $0) }

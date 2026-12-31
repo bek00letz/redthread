@@ -78,16 +78,20 @@ public struct FactReader: Sendable {
     private let kinds: [KindRow]
     private let languages: [String: FactLanguage]
     private let time: TimeReader
+    /// The longest one phrase may take. It usually takes less than a second.
+    private let timePerPhrase: Duration
     /// After this many failures in a row the rest is left for another time.
     private let failuresBeforeStopping = 3
 
     public init(
-        sorter: (any PhraseSorter)?, kinds: [KindRow] = KindRow.standard, languages: [FactLanguage] = [.english], time: TimeReader = TimeReader()
+        sorter: (any PhraseSorter)?, kinds: [KindRow] = KindRow.standard, languages: [FactLanguage] = [.english], time: TimeReader = TimeReader(),
+        timePerPhrase: Duration = .seconds(20)
     ) {
         self.sorter = sorter
         self.kinds = kinds
         self.languages = Dictionary(languages.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
         self.time = time
+        self.timePerPhrase = timePerPhrase
     }
 
     /// Never fails. Without a model it finds what plain code can, and the report says what is left. Cancelling returns
@@ -128,7 +132,7 @@ public struct FactReader: Sendable {
                             guard let sorter else { throw SuggesterProblem.unavailable }
                             guard failures < failuresBeforeStopping, !Task.isCancelled else { throw SuggesterProblem.notAsked }
                             reading.report.asked += 1
-                            reading.cache.answers[key] = try await sorter.sort(question)
+                            reading.cache.answers[key] = try await withDeadline(timePerPhrase) { try await sorter.sort(question) }
                             failures = 0
                         } catch {
                             let problem = error as? SuggesterProblem ?? (error is CancellationError ? .notAsked : .failed)

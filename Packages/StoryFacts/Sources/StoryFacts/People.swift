@@ -41,6 +41,11 @@ struct People: Hashable, Sendable {
         }.merging(titles) { _, title in title }
     }
 
+    /// Whether somebody may go by a pronoun, as far as the book has shown.
+    func may(_ owner: Owner, be group: String) -> Bool {
+        owner.candidates.allSatisfy { who in if case .item(let item) = who { pronouns[item].map { $0 == group } ?? true } else { false } }
+    }
+
     /// Whether a word may be somebody the memory doesn't know: "the man", or a name it hasn't found.
     /// In "he was a tall man" the man is still he.
     static func isStranger(_ page: Page, _ index: Int) -> Bool {

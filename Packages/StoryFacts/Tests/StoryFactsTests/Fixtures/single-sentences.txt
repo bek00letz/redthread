@@ -1,5 +1,5 @@
-persons: Mara Venn, Mara, Ilse Brandt, Ilse, Tom Reed, Tom, Rose Hale, Rose
-places: Corbin, Ulm, the mill, the cellar, the inn
+persons: Mara Venn, Mara, Ilse Brandt, Ilse, Tom Reed, Tom, Rose Hale, Rose, Hanna Lund, Hanna, Greta Lund, Greta, Oskar Brink, Oskar
+places: Corbin, Ulm, the mill, the cellar, the inn, the chapel, Lisbon, Turin
 
 # Plain
 > Mara had green eyes.
@@ -137,3 +137,67 @@ fine: green eye | brown eye
 
 > Tom's hair was black when he was nine. Tom's hair was grey.
 fine: hair was black | hair was grey
+
+# From a second reader, after the first version
+> Everyone but Oskar had blue eyes.
+none: Oskar | blue eyes
+
+> Everyone except Oskar had blue eyes.
+none: Oskar | blue eyes
+
+> Apart from Oskar everyone had blue eyes.
+none: Oskar | blue eyes
+
+> Unlike Oskar, Hanna had blue eyes.
+fact: Hanna | looks | blue eyes | told
+
+> All of them save Oskar had blue eyes.
+none: Oskar | blue eyes
+
+> Hanna's hair was black. She had dyed it. Hanna's hair was red.
+fine: hair was black | hair was red
+
+> Hanna had black hair. Hanna wore a red wig. Hanna's red hair shone.
+fine: black hair | red hair
+
+> Greta was Hanna.
+none: Greta | Hanna
+
+> Oskar was all ears.
+none: Oskar | ears
+
+> Greta had the look of someone who waits.
+none: Greta | look
+
+> Greta was rich in friends.
+none: Greta | friends
+
+> Hanna, a retired judge, poured the tea.
+fact: Hanna | work | a retired judge | told
+
+> Oskar, forty and unmarried, sat by the window.
+fact: Oskar | ties | unmarried | told
+
+> Tall and thin, Oskar had to stoop.
+fact: Oskar | looks | Tall and thin | told
+
+> Oskar became a doctor.
+fact: Oskar | work | a doctor | told
+
+> Hanna and Greta were sisters.
+fact: Hanna | ties | Hanna and Greta were sisters | told
+fact: Greta | ties | Hanna and Greta were sisters | told
+
+> With his crooked nose and blue eyes, Oskar was easy to find.
+fact: Oskar | looks | crooked nose | told
+fact: Oskar | looks | blue eyes | told
+
+> Oskar scratched his beard.
+fact: Oskar | looks | beard | told
+
+> There was a piano in the chapel.
+fact: the chapel | holds | a piano | told
+
+> Oskar was born in Lisbon and raised in Turin.
+fact: Oskar | origin | born in Lisbon | told
+fact: Oskar | origin | raised in Turin | told
