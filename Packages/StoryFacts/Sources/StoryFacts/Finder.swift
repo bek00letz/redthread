@@ -363,7 +363,17 @@ struct Finder {
         guard who != whose else { return nil }
         var last = word
         while last + 1 < tokens.count, tokens[last + 1].gap == "-" { last += 1 }
-        return Kin(who: who, whose: whose, word: last > word ? text(word...last) : page.value("kin", word) ?? tokens[word].key)
+        return Kin(who: who, whose: whose, word: last > word ? text(word...last) : page.value("kin", word) ?? tokens[word].key, isPlain: isPlain(word))
+    }
+
+    /// "Her elder brother" says what he is to her. "Her dear brother" says how somebody feels, and may be a friend or an in-law.
+    private func isPlain(_ word: Int) -> Bool {
+        var at = word - 1
+        while at >= 0, joins(at + 1), tokens[at].name == nil, !hasAny(["possessive", "article", "be"], at) {
+            guard hasAny(["whichOne", "describing", "colour", "number", "adverb", "and"], at) else { return false }
+            at -= 1
+        }
+        return true
     }
 
     // MARK: Face and body

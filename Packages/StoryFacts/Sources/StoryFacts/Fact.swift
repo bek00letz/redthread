@@ -134,10 +134,14 @@ struct Kin: Hashable, Sendable {
     var who: ItemID?
     var whose: ItemID?
     var word: String
+    /// Whether nothing beside the word shows that somebody only calls them that: "her dear brother".
+    var isPlain: Bool
 
     func with(_ item: ItemID) -> Kin {
         guard who != item, whose != item else { return self }
-        return who == nil ? Kin(who: item, whose: whose, word: word) : whose == nil ? Kin(who: who, whose: item, word: word) : self
+        var kin = self
+        if who == nil { kin.who = item } else if whose == nil { kin.whose = item }
+        return kin
     }
 }
 

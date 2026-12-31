@@ -151,6 +151,9 @@ extension FactLanguage {
                 child: children; parent: parents; twin: twin twins; orphan: orphan; bride: bride; groom: bridegroom; fiancé: fiancé fiancée; \
                 grandson: grandson; granddaughter: granddaughter; stepmother: stepmother; stepfather: stepfather
                 """),
+            // Beside describing words and numbers, all that a plain statement has before the word for a relative: which one it is.
+            "whichOne": list("elder eldest older oldest younger youngest first second third middle only late own twin half full step foster adopted adoptive "
+                + "surviving remaining maternal paternal widowed married unmarried"),
             // To have one of these at all says how somebody looks.
             "beard": list("beard moustache mustache"),
             "clothes": list("coat coats overcoat jacket hat cap scarf scarves gloves boots shoes shirt dress skirt suit trousers apron uniform spectacles "

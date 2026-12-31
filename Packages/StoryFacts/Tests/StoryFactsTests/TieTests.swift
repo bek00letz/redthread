@@ -32,6 +32,31 @@ struct TieTests {
         #expect(try await ties(Self.people + sentence) == [tie])
     }
 
+    /// Which brother he is changes nothing.
+    @Test(arguments: ["elder", "only", "tall", "twin", "late", "second", "younger and only"]) func whichOneItIsStaysPlain(_ which: String) async throws {
+        let found = try await ties(Self.people + "Mara’s \(which) brother Tom was late.")
+        #expect(found == ["Tom siblings Mara: Mara’s \(which) brother Tom"])
+    }
+
+    /// Whoever is called that may be a friend, a neighbour or an in-law, and whoever says it may be wrong.
+    @Test(arguments: [
+        "Mara’s dear brother Tom was late.", "Mara’s beloved and only brother Tom was late.", "Mara’s poor brother Tom was late.",
+        "“Mara’s brother Tom is late,” said Greta.", "“Tom is Mara’s brother,” said Greta.", "Greta believed that Tom was Mara’s brother.",
+        "\n> Mara’s brother Tom is late. Greta",
+    ]) func whatIsOnlySaidIsAskedAndNotShown(_ words: String) async throws {
+        let found = try await ties(Self.people + words)
+        #expect(found.count == 1 && found.allSatisfy { $0.hasPrefix("Tom siblings Mara?: ") }, "\(found)")
+    }
+
+    /// Once the story says it plainly, it is shown with every place.
+    @Test func theStorysOwnWordMakesItCertain() async throws {
+        let found = try await ties(Self.people + "“Mara’s brother Tom is late,” said Greta.\nTom was Mara’s brother.")
+        #expect(found == ["Tom siblings Mara: Mara’s brother Tom + Mara’s brother"])
+        // And so does the author, of those very words.
+        let desk = try await Desk(Self.people + "Mara’s dear brother Tom was late."), words = desk.words("Mara’s dear brother Tom")
+        #expect(Self.gist(desk, await desk.read(nil, [.fact(words, of: desk.id("Mara"), .ties)])) == ["Tom siblings Mara: Mara’s dear brother Tom"])
+    }
+
     /// "Her" is only somebody's if it can't be anybody else's.
     @Test func whoseItIsHasToBeCertain() async throws {
         #expect(try await ties("Mara waited. Her brother Tom was late.") == ["Tom siblings Mara: Her brother Tom"])

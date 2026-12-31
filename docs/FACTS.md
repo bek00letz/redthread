@@ -152,7 +152,8 @@ A `Tie` is two people, what the first is to the second, and every place that say
 | Where it comes from | Example | What the author sees |
 |---|---|---|
 | The very name | "Mrs. John Vance" | On both cards |
-| One place the rules understand | "her brother Tobin", "Tom was Ilse's cousin" | On both cards, with the sentence |
+| The story says it plainly in one place | "her elder brother Tobin", "Tom was Ilse's cousin" | On both cards, with the sentence |
+| Somebody says or writes it, or it is how they call each other | "“She is my cousin,” said Tom", "her dear brother Tobin" | A question |
 | Two halves | "her husband" on one card, "his wife" on the other, one family name | A question |
 | A model | Any words it says prove it | A question |
 
@@ -160,7 +161,8 @@ A `Tie` is two people, what the first is to the second, and every place that say
 - **The same tie from two places is one tie with two quotes,** also if the rules found one and a model the other.
 - **Two that contradict each other are both kept.** Her brother here and her cousin there: both are on the card, and the author is asked which fits. Two people are only one thing to each other in their family, but may be friends or enemies besides.
 - **Halves are asked with care:** married only with "Mr." and "Mrs.", and never while one of them may be somebody else. Whoever is "Mrs." has her name from her husband, so nobody of that name is asked about as her sister or her mother.
-- What is dreamed, asked, denied or supposed ties nobody. What somebody only says is shown with who says it.
+- **A wrong tie that is shown is worse than ten that are asked.** A brother may be a friend or an in-law and an uncle a neighbour, so only a plain statement counts: nothing before the word but which one he is, such as "elder", "only" or "tall". Once the story itself says it plainly anywhere, the tie is shown with every place.
+- What is dreamed, asked, denied or supposed ties nobody.
 - **The author's yes or no** is kept in the book with who it is about and the words ([FORMAT.md](FORMAT.md)). It holds for every model, follows a rename, and goes along when two people are joined.
 
 **A model** reads chapter by chapter, after names and phrases. It gets the text and the people known to be in it, and answers in lines: who, what, whom, and the words. A line counts only if both are people from that list and the words stand in the passage, which `Quote` checks. That shows the words are real, not that they prove the tie, so it is never more than a question.
@@ -173,11 +175,14 @@ A chapter too long for the model is read in parts that overlap by up to three pa
 
 | Right, wrong | Shown | Asked | Missed |
 |---|--:|--:|--:|
-| *Sense and Sensibility* | 5, 0 | 3, 0 | 36 |
-| *Pride and Prejudice* | 1, 1 | 6, 0 | 41 |
+| *Sense and Sensibility* | 4, 0 | 4, 0 | 36 |
+| The same, before only plain statements were shown | 5, 0 | 3, 0 | 36 |
+| *Pride and Prejudice* | 0, 0 | 7, 1 | 41 |
+| The same, before | 1, 1 | 6, 0 | 41 |
 
-- One more is shown in the first novel, and the answers can't tell whether it is right: Lucy Steele as a relative of Mrs. Jennings.
-- The wrong one is Elizabeth as Wickham's sister, from "his dear sister Elizabeth". She is his sister-in-law.
+- One more is asked in the first novel, and the answers can't tell whether it is right: Lucy Steele as a relative of Mrs. Jennings. It was shown before.
+- The wrong one is Elizabeth as Wickham's sister, from "his dear sister Elizabeth". She is his sister-in-law. The rule was made after seeing it.
+- "His sister Elizabeth", said by the story of an in-law, would still be shown.
 - Missed are only ties between people who have a card. Nearly everything is missed, and that is what a model is for.
 
 ## What another reader concludes

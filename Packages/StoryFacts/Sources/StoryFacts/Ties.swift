@@ -79,8 +79,11 @@ public struct Tie: Hashable, Sendable {
         case author
         /// The very name: "Mrs. John Vance".
         case name
-        /// The book says it in one place, and the rules understand it: "her brother Tobin".
+        /// The story itself says it plainly in one place, and the rules understand it: "her brother Tobin".
         case words
+        /// The book has such words in one place, but somebody says or writes them, or it is how they call each other: "her dear
+        /// brother Tobin" may be a friend or an in-law.
+        case said
         /// Each has somebody the other may be: her husband, and his wife.
         case halves
         /// A model says that these words say it.

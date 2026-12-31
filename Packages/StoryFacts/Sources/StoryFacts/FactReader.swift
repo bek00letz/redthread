@@ -396,7 +396,9 @@ public struct FactReader: Sendable {
         facts.compactMap { fact in
             guard fact.kind == .ties, let kin = fact.kin, let who = kin.who, let whose = kin.whose, let word = TieWord(kin.word), word.isListed,
                   ![who, whose].contains(where: { record.entity($0).map { !$0.isNamed || $0.world != fact.world } ?? true }) else { return nil }
-            return Tie(word.isOfSecond ? whose : who, word.isOfSecond ? who : whose, word.relation, in: fact.world, word: word.word, quotes: [fact.words], basis: .words)
+            return Tie(word.isOfSecond ? whose : who, word.isOfSecond ? who : whose, word.relation, in: fact.world, word: word.word, quotes: [fact.words],
+                       // Only the story's own plain words are certain, or what the author said of these.
+                       basis: kin.isPlain && fact.saying == .told || fact.judgement.certainty == .certain ? .words : .said)
         }
     }
 
