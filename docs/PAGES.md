@@ -1,6 +1,6 @@
 # Pages
 
-How a project becomes pages for paper, a PDF and later the Pages view. The code is in `Packages/PrintedPages`. It has no interface and needs nothing beyond what macOS brings. How pages look was decided in [DESIGN.md](DESIGN.md#pages-on-paper). Rules for the app are marked **App**.
+How a project becomes pages for paper, a PDF and later the Pages view, and how it becomes an e-book. The code is in `Packages/PrintedPages`. It has no interface and needs nothing beyond what macOS brings. How pages look was decided in [DESIGN.md](DESIGN.md#pages-on-paper). Rules for the app are marked **App**.
 
 ## One layout
 
@@ -24,6 +24,20 @@ How a project becomes pages for paper, a PDF and later the Pages view. The code 
 - **A PDF is made in a folder of the app** and put in place in one piece, the way a Word file is. Until then, and if it fails or is stopped, a file that was there before stays.
 - **Rehearsals print into a file.** `BookPrinting.print(on:into:)` shows no window then, so no test can reach a printer.
 - The app has the right to print (`com.apple.security.print`), which every sandboxed app has to ask for.
+
+## E-books
+
+`File > Export > EPUB…` saves the project as an e-book (EPUB 3). The code is the target `EBook`.
+
+- **One source of rules.** `BookContents` says what is in a book, in which order, and what stands above each title. `ParagraphRules` says whether a first line is set in and how much room is above it. Pages and e-books both ask them, and `EBookStyle` works out its style sheet from `PageDesign.book`.
+- **The reader decides** about the font, the size, the edges and the colours, so the style sheet names none of them. Lengths go with the letters or the width.
+- **Footnotes** are links there and back, marked so that a reader can open them in place. One inside another works too.
+- **Contents** come in the form of version 3 and once more in that of version 2. Something without a name, such as a dedication, isn't listed.
+- **The identifier** is that of the project, so every edition is known as the same book. The format demands to know when a book was last changed and gets the day. Nothing else in the file is about the author's Mac.
+- **Pictures** are drawn anew, upright, on white and at most 2400 dots long, as JPEG or PNG.
+- **Links** to plain web and mail addresses work. Others are only words, and `report` says so.
+- **Checked twice:** the tests open the file and compare every word, and on GitHub the W3C's `epubcheck` reads some 60 invented books (`packages.yml`).
+- **There is no cover.** The project has no place for one. It would need a picture in the format that is marked as the cover, a way to choose it, and two lines in the e-book.
 
 ## Pictures
 
@@ -57,4 +71,4 @@ No page begins with the last line of a paragraph or ends with the first one of t
 
 ## Not yet
 
-The page layout of scripts (reported), printed contents, EPUB, the Pages view.
+The page layout of scripts (reported), printed contents, the cover of an e-book, the Pages view.

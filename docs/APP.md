@@ -298,7 +298,7 @@ One bar above the page, one message at a time (`MessageQueue`, tested without a 
 | Text is under Not placed, or something else changed the file | `news` |
 | You last wrote here on this day | `news` |
 | What a Word or Pages document brought along | `news`, and only the first time the book is opened |
-| A PDF was saved with something missing, or couldn't be saved | `risk` |
+| A PDF or an e-book was saved with something missing, or couldn't be saved | `risk` |
 | Pages are being printed or saved, after a second | `news`, until it is done |
 | Replaced or removed, a version is saved, chapters and scenes are changed, a file is smaller, a picture is gone, exported, something wasn't pasted, no room for a second page | `news`, for six seconds from when it is seen |
 

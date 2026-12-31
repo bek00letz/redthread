@@ -101,7 +101,7 @@ extension ProjectWindowController: NSMenuItemValidation {
         case #selector(showVersions(_:)): isWriting
         case #selector(lookOverChapters(_:)): isWriting && arrival != nil
         case #selector(exportWord(_:)): isWriting
-        case #selector(exportPDF(_:)), #selector(printPages(_:)): canMakePages
+        case #selector(exportPDF(_:)), #selector(exportEBook(_:)), #selector(printPages(_:)): canMakePages
         case #selector(stopPages(_:)): offerToStop(item)
         default: true
         }

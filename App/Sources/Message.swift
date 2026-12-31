@@ -189,14 +189,16 @@ struct Message: Equatable {
         kind: .news, symbol: "checkmark.circle", text: "The chapters and scenes are changed. The book as it was before is under Older versions."
     )
 
-    /// - Parameter kind: "Word file", "PDF".
+    /// - Parameter kind: "Word file", "PDF", "e-book".
     static func exported(_ name: String, _ kind: String, _ url: URL) -> Message {
-        Message(kind: .news, symbol: "checkmark.circle", text: "\(Quoted.name(name)) is saved as a \(kind).", action: .showInFinder(url))
+        Message(kind: .news, symbol: "checkmark.circle", text: "\(Quoted.name(name)) is saved as \(article(kind)) \(kind).", action: .showInFinder(url))
     }
 
+    private static func article(_ kind: String) -> String { kind.hasPrefix("e") ? "an" : "a" }
+
     /// It waits for a pause and stays, or whoever writes on would send a book with something missing.
-    static func savedWithLosses(_ name: String, _ losses: String, _ url: URL) -> Message {
-        Message(kind: .risk, symbol: "exclamationmark.triangle", text: "\(Quoted.name(name)) is saved as a PDF. \(losses)", action: .showInFinder(url))
+    static func savedWithLosses(_ name: String, _ kind: String, _ losses: String, _ url: URL) -> Message {
+        Message(kind: .risk, symbol: "exclamationmark.triangle", text: "\(Quoted.name(name)) is saved as \(article(kind)) \(kind). \(losses)", action: .showInFinder(url))
     }
 
     static func notExported(_ problem: MessageError) -> Message {
@@ -206,10 +208,11 @@ struct Message: Equatable {
     static func pagesUnderWay(_ kind: PageWork.Kind, _ name: String) -> Message {
         let words = switch kind {
         case .laying: "Getting the pages of \(Quoted.name(name)) ready…"
-        case .saving: "Making the PDF of \(Quoted.name(name))…"
+        case .saving(let file): "Making the \(file.name) of \(Quoted.name(name))…"
         case .printing: "Sending \(Quoted.name(name)) to the printer…"
         }
-        return Message(kind: .news, symbol: "printer", text: words, action: .stopPages, isUnderWay: true)
+        let symbol = if case .saving = kind { "square.and.arrow.up" } else { "printer" }
+        return Message(kind: .news, symbol: symbol, text: words, action: .stopPages, isUnderWay: true)
     }
 
     static let broughtBack = Message(

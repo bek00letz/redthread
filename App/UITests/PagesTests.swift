@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Printing and saving a PDF. In a rehearsal the pages go into a file of its own: no print window opens, and nothing
+/// Printing, and saving a PDF or an e-book. In a rehearsal the pages go into a file of its own: no print window opens, and nothing
 /// reaches a printer. How pages look and how a PDF is written is tested in Packages/PrintedPages.
 final class PagesTests: AppTestCase {
     private var window: XCUIElement { app.windows.firstMatch }
@@ -41,6 +41,19 @@ final class PagesTests: AppTestCase {
         XCTAssertEqual(kinds.frame, place)
         XCTAssertEqual(sheet.frame, room, "Nothing moves")
         keepScreen("pdf-choice")
+        sheet.buttons["Cancel"].click()
+        assertGoes(sheet, "The window")
+    }
+
+    /// An e-book has nothing to choose, but the question about holes comes first here too. Nothing is saved from here.
+    func testAnEBookAsksAboutHoles() {
+        launch("ebook")
+        app.typeText("She wore [what coat] and left.")
+        choose("File", "Export", "EPUB…")
+        let sheet = window.sheets.firstMatch
+        assertComes(sheet.staticTexts["There is still a hole in the book"], "The word about it")
+        sheet.buttons["Export anyway"].click()
+        assertComes(sheet.staticTexts["Save the book as an e-book. Your project stays as it is."], "The window that saves")
         sheet.buttons["Cancel"].click()
         assertGoes(sheet, "The window")
     }

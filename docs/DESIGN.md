@@ -65,7 +65,8 @@ The rest is a proposal the author can overrule:
 - **Between two scenes** a book has an empty line, and a sign only where that would fall on the edge of a page. A manuscript always has "* * *".
 - **A dedication, a motto and the name of a part stand alone,** in a book always on the right, with an empty back. The first chapter begins on the right too.
 - **A picture stands where it is in the text, with its caption.** If it doesn't fit below the last paragraph, it goes to the top of the next page and leaves the room empty, because the words before it may be about it.
-- **Printing and saving a PDF never hold up writing.** Only what takes longer than a second is mentioned, in the bar above the page.
+- **An e-book looks like a book page as far as that goes,** and leaves the font, the size and the colours to whoever reads. There is nothing to choose. Between two scenes it always has a sign, because a page can end anywhere and an empty line there would be missed. Pictures stand on white, also on a dark page.
+- **Printing and saving a PDF or an e-book never hold up writing.** Only what takes longer than a second is mentioned, in the bar above the page.
 
 ## Styles, moving and deleting
 

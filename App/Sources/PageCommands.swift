@@ -1,14 +1,27 @@
 import AppKit
+import EBook
 import PagePrinting
 import PrintedPages
+import ProjectFile
 import ProjectModel
 import ProjectSession
 import UniformTypeIdentifiers
 
-/// Pages on their way into a file or to a printer. The author writes on meanwhile, and hears of it only if it takes
+/// A book on its way into a file or to a printer. The author writes on meanwhile, and hears of it only if it takes
 /// longer than a moment.
 @MainActor final class PageWork {
-    enum Kind { case laying, saving, printing }
+    enum Kind { case laying, saving(BookFile), printing }
+    enum BookFile {
+        case pdf, eBook
+
+        /// In the middle of a sentence, after "a" or "the".
+        var name: String {
+            switch self {
+            case .pdf: "PDF"
+            case .eBook: "e-book"
+            }
+        }
+    }
 
     let kind: Kind, name: String
     fileprivate(set) var isSlow = false
@@ -21,17 +34,18 @@ import UniformTypeIdentifiers
     var stopTitle: String {
         switch kind {
         case .laying, .printing: "Stop printing"
-        case .saving: "Stop making the PDF"
+        case .saving(let file): "Stop making the \(file.name)"
         }
     }
 }
 
-/// Printing a project, and saving it as a PDF.
+/// Printing a project, and saving it as a PDF or an e-book.
 extension ProjectWindowController {
-    /// Neither while the other is under way.
+    /// One at a time.
     var canMakePages: Bool { isWriting && pageWork == nil }
 
     @objc func exportPDF(_ sender: Any?) { beforePages("Export") { $0.choosePDF(on: $1) } }
+    @objc func exportEBook(_ sender: Any?) { beforePages("Export") { $0.chooseEBook(on: $1) } }
     @objc func printPages(_ sender: Any?) { beforePages("Print") { $0.preparePrinting(on: $1) } }
     @objc func stopPages(_ sender: Any?) { pageWork?.stop() }
 
@@ -94,20 +108,42 @@ extension ProjectWindowController {
     }
 
     private func makePDF(at url: URL, _ choice: PageChoice) {
-        let name = url.deletingPathExtension().lastPathComponent, session = session
-        let making = Task {
-            let package = await session.snapshot()
+        save(.pdf, at: url) { package in
             let pages = try await PageMaker.shared.pages(of: package.project, design: choice.design, pictures: package.picture)
             try await PageMaker.shared.write(pages, to: url)
-            return pages.report.losses
+            return pages.report
         }
-        let work = begin(.saving, name) { making.cancel() }
+    }
+
+    // MARK: An e-book
+
+    /// There is nothing to choose: its look belongs to whoever reads it.
+    private func chooseEBook(on window: NSWindow) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.epub]
+        panel.nameFieldStringValue = window.title
+        panel.prompt = "Export"
+        panel.message = "Save the book as an e-book. Your project stays as it is."
+        panel.isExtensionHidden = false
+        panel.beginSheetModal(for: window) { [weak self] answer in
+            guard answer == .OK, let url = panel.url else { return }
+            self?.save(.eBook, at: url) { try await PageMaker.shared.writeEBook(of: $0.project, pictures: $0.picture, to: url) }
+        }
+    }
+
+    // MARK: Files
+
+    /// - Parameter make: writes the file and says what is missing in it.
+    private func save(_ file: PageWork.BookFile, at url: URL, _ make: @escaping @Sendable (ProjectPackage) async throws -> PageReport) {
+        let name = url.deletingPathExtension().lastPathComponent, session = session
+        let making = Task { try await make(session.snapshot()).losses }
+        let work = begin(.saving(file), name) { making.cancel() }
         Task {
             switch await making.result {
-            case .success(let losses?): end(work, .savedWithLosses(name, losses, url))
+            case .success(let losses?): end(work, .savedWithLosses(name, file.name, losses, url))
             case .success(nil):
                 end(work)
-                say(.exported(name, "PDF", url))
+                say(.exported(name, file.name, url))
             case .failure(is CancellationError): end(work)
             // Not a window over the page: the author may be writing again.
             case .failure(let error): end(work, .notExported(MessageError(saving: error, name: name)))
