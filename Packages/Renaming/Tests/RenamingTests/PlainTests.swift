@@ -51,8 +51,8 @@ struct PlainTests {
     @Test("The title page has the new name as well, and whoever wrote the book is asked about", arguments: [
         ("Marta Vance: a life", "Tom Hale", "Marta Vance: a life", ["Marta Vance", "Marta Vance"], []),
         ("The lamp", "Marta Vance", "The lamp, by Marta Vance", [], ["Marta Vance", "Marta Vance"]),
-        // Another Marta wrote it.
-        ("Marta", "Marta Hale", "Marta, by Marta Hale", ["Marta", "Marta"], []),
+        // Another Marta wrote it. And a title that is only her name could be that of a place.
+        ("Marta", "Marta Hale", "Marta, by Marta Hale", [], ["Marta", "Marta"]),
     ])
     func titlePage(_ title: String, _ author: String, _ page: String, _ sure: [String], _ asked: [String]) async throws {
         var story = try Story("Marta Vance slept.", rename: "Marta Vance > Edda Holm; Marta > Edda; Vance > Holm", people: "Marta Vance; Marta = Marta Vance")
@@ -64,7 +64,8 @@ struct PlainTests {
         let plan = Renamer().plan(NewName(story.item, story.forms), in: story.project, record: await story.record(), settled: ["Marta", "Marta Vance"])
         let outside = plan.sure.filter { $0.reasons != [.itsOwnName] && !($0.passage.map { story.project.words(at: $0) == "Marta Vance slept." } ?? false) }
         #expect(outside.map(\.old) == sure && plan.look.map(\.old) == asked, "\(plan.look.map(\.reasons))")
-        #expect(plan.look.allSatisfy { $0.reasons.contains(.authorsName) } && plan.leftAlone.contains { $0.reasons == [.outsideTheStory] })
+        #expect(plan.look.allSatisfy { $0.reasons.contains(.authorsName) == (author == "Marta Vance") })
+        #expect(plan.leftAlone.filter { $0.reasons == [.outsideTheStory] }.count == 1 && plan.leftAlone.filter { $0.reasons == [.partOfAnotherName(nil)] }.count == (author == "Marta Hale" ? 2 : 0))
     }
 
     /// Somebody who speaks again and again, as in any book.
