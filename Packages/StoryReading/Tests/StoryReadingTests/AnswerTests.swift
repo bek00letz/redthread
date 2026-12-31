@@ -504,6 +504,19 @@ struct AnswerTests {
         await reader.close()
     }
 
+    /// A card can stay open while the book is read again. Then the words it speaks of are in neither the text nor the reading.
+    @Test func anAnswerFromAnEarlierReadingIsNotKeptAboutOtherWords() async throws {
+        let reader = try await open(["Tom looked at Mara. Her hair was red."], [.init("Tom", .person), .init("Mara", .person)])
+        let question = try #require(reader.questions.first(where: isWhose)), reply = Reply.one(question.about[0]), asked = try #require(question.passages.first)
+        try reader.session.type("other", replacing: asked.range, in: chapter(0, of: reader))
+        try await wait { reader.isAtRest }
+        let before = reader.session.project
+        #expect(reader.place(of: asked).passage == nil)
+        #expect(throws: AnswerProblem.wordsChanged) { try reader.answer(question, reply) }
+        #expect(reader.session.project == before)
+        await reader.close()
+    }
+
     @Test func anAnswerAboutWordsThatAreGoneIsNotKept() async throws {
         let reader = try await open(["Tom looked at Mara. Her hair was red."], [.init("Tom", .person), .init("Mara", .person)])
         let question = try #require(reader.questions.first(where: isWhose)), reply = Reply.one(question.about[0])

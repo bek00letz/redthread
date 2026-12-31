@@ -633,8 +633,7 @@ public final class ProjectSession {
     /// What this Mac has to know about the file when the project is opened again.
     private func rememberFile() {
         if let file = package.location?.standardizedFileURL.path {
-            memory.passedOver = memory.passedOver.filter { $0.file != file }
-                + package.passedOver.sorted { $0.key < $1.key }.map { .init(file: file, path: $0.key, expected: $0.value) }
+            memory.note(package, at: file)
             let pictures = package.removalsToRemember.map(\.description).sorted()
             memory.removed = memory.removed.filter { $0.file != file } + (pictures.isEmpty ? [] : [.init(file: file, pictures: pictures)])
         }

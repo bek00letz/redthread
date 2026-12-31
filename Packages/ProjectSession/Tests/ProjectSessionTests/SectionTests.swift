@@ -220,6 +220,41 @@ struct SectionTests {
         }
     }
 
+    @Test("The keyboard moves the last chapter and the last scene to Not placed and back, also where there was none")
+    func stepsAside() throws {
+        var project = try InventedText.novel()
+        for zone in [OutlineZone.unplaced, .back] {
+            for node in project.outline[zone] { try project.deleteSection(node.section) }
+        }
+        let (desk, session) = try open(project), start = session.project
+        #expect(start.outline[.unplaced].isEmpty)
+        func step(_ change: Int, _ id: ContentsItem.ID) throws -> Bool {
+            guard let moves = Moves(id, in: session.project, Contents(session.project)), let slot = moves.step(change) else { return false }
+            try session.move(moves, to: slot)
+            return true
+        }
+        let chapter = try #require(start.outline.sections(in: .body).last)
+        var count = 0
+        while session.project.outline.zone(of: chapter) != .unplaced, try step(1, .section(chapter)) { count += 1 }
+        #expect(session.project.outline.sections(in: .unplaced) == [chapter] && count > 0)
+        #expect(try !step(1, .section(chapter)), "There is nothing below")
+        #expect(try step(-1, .section(chapter)) && session.project.outline.zone(of: chapter) == .body)
+        while session.undoName != nil { session.undo() }
+        #expect(session.project == start)
+
+        let home = try #require(start.outline.sections(in: .body).last { start.sections[$0]?.scenes.isEmpty == false })
+        let scene = try #require(start.sections[home]?.scenes.last)
+        while session.project.sections.values.contains(where: { $0.looseScene == nil && $0.scenes.contains { $0.id == scene.id } }) {
+            let holder = try #require(session.project.sections.values.first { $0.scenes.contains { $0.id == scene.id } })
+            guard try step(1, .scene(scene.id, in: holder.id)) else { break }
+        }
+        let holder = try #require(session.project.outline.sections(in: .unplaced).first)
+        #expect(session.project.sections[holder]?.scenes == [scene])
+        #expect(try step(-1, .section(holder)))
+        #expect(session.project.outline[.unplaced].isEmpty && session.project.problems() == [])
+        withExtendedLifetime(desk) {}
+    }
+
     @Test("Steps made one right after the other are one undo, also through Not placed, and none if they lead back")
     func stepsTogether() throws {
         let (desk, session) = try open(try InventedText.novel())

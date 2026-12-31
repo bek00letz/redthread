@@ -35,12 +35,13 @@ struct Follower {
 
     func follow(_ passage: Passage) -> FollowedPassage {
         let gone = FollowedPassage(passage: nil, section: nil, isBeingReadAgain: true)
-        guard let home = homes[passage.block] else { return gone }
+        guard let home = homes[passage.block],
+              let before = old.sections[home]?.everyBlock.first(where: { $0.id == passage.block }), before.reads(passage)
+        else { return gone }
         // A section that didn't change still has it, wherever the section is now.
         if now.sections[home] != nil, !changedSections.contains(home) {
             return FollowedPassage(passage: passage, section: home, isBeingReadAgain: false)
         }
-        guard let before = old.sections[home]?.everyBlock.first(where: { $0.id == passage.block }) else { return gone }
         if let found = changed[passage.block] {
             if found.block.inlines == before.inlines {
                 return FollowedPassage(passage: passage, section: found.section, isBeingReadAgain: false)
@@ -116,6 +117,16 @@ extension Passage {
         result.block = block
         result.range = range
         return result
+    }
+}
+
+extension TextBlock {
+    /// Whether these words are in it at this place. A card can be from an earlier reading than the one that is followed.
+    fileprivate func reads(_ passage: Passage) -> Bool {
+        let text = plainText.utf16
+        guard let start = text.index(text.startIndex, offsetBy: passage.range.lowerBound, limitedBy: text.endIndex),
+              let end = text.index(start, offsetBy: passage.range.count, limitedBy: text.endIndex) else { return false }
+        return text[start..<end].elementsEqual(passage.quote.string.utf16)
     }
 }
 
