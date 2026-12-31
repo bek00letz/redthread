@@ -106,11 +106,11 @@ struct FaceDrawing {
         let ink = ink(card, colors), size = min(11 * textSize / zoom, rect.height * 0.42), edge = min(12, rect.height * 0.16)
         let sign = size * 1.15, middle = rect.midY
         icon(card.icon, in: CGRect(x: rect.minX + edge, y: middle - sign / 2, width: sign, height: sign), ink, size: sign * 0.9)
-        let start = rect.minX + edge + sign * 1.3
-        line(
-            card.name, .systemFont(ofSize: size, weight: .semibold), ink,
-            CGRect(x: start, y: middle - size * 0.65, width: rect.maxX - edge - start, height: size * 1.3)
-        )
+        let start = rect.minX + edge + sign * 1.3, font = NSFont.systemFont(ofSize: size, weight: .semibold), room = rect.maxX - edge - start
+        var name = card.name
+        // A first name says more than a name cut off.
+        if let short = card.shortName, NSAttributedString(string: name, attributes: [.font: font]).size().width > room { name = short }
+        line(name, font, ink, CGRect(x: start, y: middle - size * 0.65, width: room, height: size * 1.3))
     }
 
     private func line(_ words: String, _ font: NSFont, _ color: NSColor, _ rect: CGRect, wraps: Bool = false) {

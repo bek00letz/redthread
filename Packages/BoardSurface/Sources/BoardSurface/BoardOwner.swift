@@ -15,6 +15,8 @@ public protocol BoardOwner: AnyObject {
     /// Asked when the hand starts to move something. A drawn family tree says no.
     func board(_ board: BoardView, mayMove things: Set<BoardID>) -> Bool
     func board(_ board: BoardView, didMove move: BoardMove)
+    /// Something that may be made larger or smaller was. It is one step to undo.
+    func board(_ board: BoardView, didSize id: BoardID, to frame: CGRect)
 
     /// Whether a thread may go from one thing to another, or, with nil, start there at all.
     func board(_ board: BoardView, mayTie from: BoardID, to: BoardID?) -> Bool
@@ -52,6 +54,7 @@ public protocol BoardOwner: AnyObject {
 extension BoardOwner {
     public func board(_ board: BoardView, mayMove things: Set<BoardID>) -> Bool { true }
     public func board(_ board: BoardView, didMove move: BoardMove) {}
+    public func board(_ board: BoardView, didSize id: BoardID, to frame: CGRect) {}
     public func board(_ board: BoardView, mayTie from: BoardID, to: BoardID?) -> Bool { false }
     public func board(_ board: BoardView, didTie from: BoardID, to: BoardID) {}
     public func board(_ board: BoardView, mayGive things: Set<BoardID>, to id: BoardID) -> Bool { false }

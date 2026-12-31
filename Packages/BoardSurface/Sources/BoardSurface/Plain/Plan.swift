@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 enum Direction: CaseIterable {
     case left, right, up, down
@@ -33,7 +34,41 @@ struct Plan {
     private let tied: [BoardID: [Int]]
     private var away: Set<BoardID> = []
 
-    init(things: [(id: BoardID, frame: CGRect)] = [], threads: [BoardThread] = []) {
+    /// How much room the words of each thread need at actual size.
+    private let widths: [CGFloat]
+    /// How large words are, where 1 is the usual size.
+    var textSize: CGFloat
+    /// From here on words on the board can be read.
+    var readable: CGFloat { 0.62 * textSize }
+    /// The threads whose words have no room.
+    private(set) var isTight: [Bool]
+    /// Threads that are curling up, straightening, or moving their loop.
+    private(set) var curls: [Int: Curl] = [:]
+    /// Where the loops stood when things last moved.
+    private var stands: [Int: Stand] = [:]
+    /// Threads that something moved near.
+    private var unsettled: Set<Int> = []
+
+    private struct Stand {
+        let loop: Loop, middle: CGPoint, zoom: CGFloat
+
+        func moved(to new: CGPoint) -> Loop { Loop(foot: CGPoint(x: loop.foot.x + new.x - middle.x, y: loop.foot.y + new.y - middle.y), angle: loop.angle) }
+        func isFar(from other: Loop, _ new: CGPoint) -> Bool {
+            let here = moved(to: new).foot
+            return hypot(here.x - other.foot.x, here.y - other.foot.y) > 4 || abs((loop.angle - other.angle).remainder(dividingBy: 2 * .pi)) > 0.2
+        }
+    }
+
+    /// - Parameters:
+    ///   - width: what the words of a thread need, in one line.
+    ///   - old: what was shown until now. A thread that was there goes on from how it looked.
+    init(
+        things: [(id: BoardID, frame: CGRect)] = [], threads: [BoardThread] = [], textSize: CGFloat = 1, after old: Plan? = nil,
+        width: (String) -> CGFloat = { CGFloat($0.count) * 6 }
+    ) {
+        self.textSize = textSize
+        widths = threads.map { $0.label.map(width) ?? 0 }
+        isTight = threads.map { _ in false }
         ids = things.map(\.id)
         homes = things.map(\.frame.standardized)
         frames = homes
@@ -48,31 +83,45 @@ struct Plan {
         self.tied = tied
         routes = []
         routes = threads.map(route)
+        for index in threads.indices where hasWords(index) {
+            unsettled.insert(index)
+            if let old, let before = old.threadNumber[threads[index].id], old.hasWords(before) {
+                (isTight[index], stands[index], curls[index]) = (old.isTight[before], old.stands[before], old.curls[before])
+            } else {
+                isTight[index] = lacksRoom(index, isTight: false)
+            }
+        }
     }
 
     /// Puts some things a way off from where they belong, and everything else at home.
+    /// - Parameter sized: the one that is being made larger or smaller, and the room it has now.
     /// - Returns: every part of the board that looks different now.
     @discardableResult
-    mutating func place(_ now: [BoardID: CGVector]) -> [CGRect] {
-        guard !(now.isEmpty && away.isEmpty) else { return [] }
+    mutating func place(_ now: [BoardID: CGVector], sized: (id: BoardID, frame: CGRect)? = nil) -> [CGRect] {
+        let there = Set(now.keys).union(sized.map { [$0.id] } ?? [])
+        guard !(there.isEmpty && away.isEmpty) else { return [] }
         var changed: Set<Int> = [], parts: [CGRect] = []
-        for id in away.union(now.keys) {
+        for id in away.union(there) {
             guard let index = number[id] else { continue }
-            let by = now[id] ?? .zero, frame = homes[index].offsetBy(dx: by.dx, dy: by.dy)
+            let by = now[id] ?? .zero, own = sized.flatMap { $0.id == id ? $0.frame : nil }, frame = own ?? homes[index].offsetBy(dx: by.dx, dy: by.dy)
             guard frame != frames[index] else { continue }
             parts += [frames[index], frame]
             frames[index] = frame
             changed.formUnion(tied[id] ?? [])
         }
-        away = Set(now.keys)
+        away = there
         for index in changed {
             parts += [room(ofThread: index)].compactMap(\.self)
             routes[index] = route(threads[index])
             parts += [room(ofThread: index)].compactMap(\.self)
         }
         // Words make room for whatever comes near them, and take it back.
-        let labels = threads.indices.filter { !changed.contains($0) }.compactMap { index in routes[index].flatMap { roomForLabel(index, $0) } }
-        return parts + labels.filter { label in parts.contains(where: label.intersects) }
+        let labels: [(index: Int, room: CGRect)] = threads.indices.filter { !changed.contains($0) }.compactMap { index in
+            guard let room = routes[index].flatMap({ roomForLabel(index, $0) }), parts.contains(where: room.intersects) else { return nil }
+            return (index, room)
+        }
+        unsettled.formUnion(changed.union(labels.map(\.index)).filter(hasWords))
+        return parts + labels.map(\.room)
     }
 
     /// Where a thread is drawn, with its width and its label.
@@ -83,28 +132,161 @@ struct Plan {
         return roomForLabel(index, route).map(line.union) ?? line
     }
 
+    /// Everywhere the words of a thread or its loop can be.
     private func roomForLabel(_ index: Int, _ route: Route) -> CGRect? {
-        guard let label = threads[index].label, !label.isEmpty else { return nil }
-        // Wider than any letters of that size, and twice that, because the words may stand beside the middle.
-        let width = 2 * (CGFloat(label.count) * 12 + 16)
-        return CGRect(x: route.middle.x - width / 2, y: route.middle.y - 12, width: width, height: 24)
+        guard hasWords(index) else { return nil }
+        return around(index, route).insetBy(dx: -widths[index] / 2 - 16, dy: -24)
     }
 
-    /// Where the words of a thread stand between the things around them: in its middle, or as near to it as they fit. Where
-    /// there is less room than they need, they get what there is.
-    /// - Parameter width: what the words need.
-    /// - Returns: nil where there is no room to say anything.
-    func placeOfLabel(_ index: Int, width: CGFloat) -> (middle: CGFloat, width: CGFloat)? {
-        guard let route = routes[index] else { return nil }
-        let middle = route.middle, air: CGFloat = 8
+    /// A thread and what it ties, with room for a loop beside them.
+    private func around(_ index: Int, _ route: Route) -> CGRect {
+        [threads[index].from, threads[index].to].compactMap { $0.thing.flatMap(frame) }.reduce(route.bounds) { $0.union($1) }.insetBy(dx: -160, dy: -160)
+    }
+
+    // MARK: Words on a thread, and the loop where they have no room
+
+    func hasWords(_ index: Int) -> Bool { threads[index].label?.isEmpty == false }
+
+    /// The free stretch between the things on both sides of a thread's middle. Nil where one lies on it.
+    private func gap(_ index: Int) -> (low: CGFloat, high: CGFloat)? {
+        guard let middle = routes[index]?.middle else { return nil }
+        let air: CGFloat = 8
         var low = -CGFloat.infinity, high = CGFloat.infinity
         for frame in frames where frame.minY < middle.y + 9 && frame.maxY > middle.y - 9 {
             if frame.maxX <= middle.x { low = max(low, frame.maxX) } else if frame.minX >= middle.x { high = min(high, frame.minX) } else { return nil }
         }
-        let room = min(width, high - low - 2 * air)
-        // Two letters and an ellipsis say less than nothing.
-        guard room >= min(width, 24) else { return nil }
-        return (min(max(middle.x, low + air + room / 2), high - air - room / 2), room)
+        return (low + air, high - air)
+    }
+
+    /// Whether there is too little room for the words of a thread. Less than half of them says nothing, and neither do two
+    /// letters and an ellipsis.
+    /// - Parameter isTight: it was so until now. Then they come back a little later than they went, so that nothing flickers
+    ///   while a card is moved around the limit.
+    private func lacksRoom(_ index: Int, isTight: Bool) -> Bool {
+        guard let gap = gap(index) else { return true }
+        return gap.high - gap.low < max(widths[index] / 2, min(widths[index], 24)) + (isTight ? 12 : 0)
+    }
+
+    /// The words of a thread as they are seen: in its middle, or as near to it as they fit. Where there is less room than they
+    /// need, they are cut off at the end.
+    /// - Returns: nil where a loop stands for them, or nothing.
+    func words(_ index: Int, zoom: CGFloat) -> (middle: CGPoint, width: CGFloat, strength: CGFloat)? {
+        guard hasWords(index), zoom >= readable, let middle = routes[index]?.middle, let gap = gap(index) else { return nil }
+        // They fade while the thread curls up, and come back while it straightens.
+        let strength = curls[index].map { max(1 - 2 * $0.amount.value, 0) } ?? (isTight[index] ? 0 : 1), room = min(widths[index], gap.high - gap.low)
+        guard strength > 0, room > 0 else { return nil }
+        return (CGPoint(x: min(max(middle.x, gap.low + room / 2), gap.high - room / 2), y: middle.y), room, strength)
+    }
+
+    /// The loop in a thread, and how much of it there is, from 0 to 1.
+    /// - Returns: nil for a straight one. Also for one so small, with all it ties, that nobody could pick it.
+    func loop(_ index: Int, zoom: CGFloat) -> (loop: Loop, amount: CGFloat)? {
+        guard hasWords(index), let route = routes[index] else { return nil }
+        if zoom >= readable, let curl = curls[index] { return (curl.loop(route.middle), curl.amount.value) }
+        guard zoom < readable || isTight[index] else { return nil }
+        let longest = [threads[index].from, threads[index].to].compactMap { $0.thing.flatMap(frame) }.map { max($0.width, $0.height) }.max() ?? 0
+        guard max(longest, hypot(route.bounds.width, route.bounds.height)) * zoom >= 44 else { return nil }
+        return placeOfLoop(index, route, Loop.radius(zoom: zoom, textSize: textSize)).map { ($0, 1) }
+    }
+
+    /// On the thread, as near to its middle as there is room. Where things are too close together, or lie on each other, it is
+    /// pulled out from between them, to where nothing covers it.
+    private func placeOfLoop(_ index: Int, _ route: Route, _ radius: CGFloat) -> Loop? {
+        let around = around(index, route), ends = [threads[index].from.thing, threads[index].to.thing]
+        // A thread stops short of what it only passes, and so does its loop.
+        let near = frames.indices.filter { frames[$0].intersects(around.insetBy(dx: -2 * radius, dy: -2 * radius)) }.map { frames[$0].insetBy(dx: ends.contains(ids[$0]) ? -2 : -8, dy: ends.contains(ids[$0]) ? -2 : -8) }
+        func inTheWay(_ loop: Loop) -> CGRect? {
+            let bounds = loop.bounds(radius)
+            return near.first { $0.minX < bounds.maxX && $0.maxX > bounds.minX && $0.minY < bounds.maxY && $0.maxY > bounds.minY }
+        }
+        let way = Way(route.points)
+        for at in way.places(from: route.middle, every: max(radius / 2, 2)) {
+            let base = way.place(at)
+            // Upwards if it can, and to the right of a thread that hangs straight down.
+            var up = CGVector(dx: base.way.dy, dy: -base.way.dx)
+            if up.dy > 0.01 || abs(up.dy) <= 0.01 && up.dx < 0 { up = CGVector(dx: -up.dx, dy: -up.dy) }
+            for up in [up, CGVector(dx: -up.dx, dy: -up.dy)] {
+                let loop = Loop(at: base.at, standing: up, lift: Loop.lift * radius)
+                if inTheWay(loop) == nil { return loop }
+            }
+        }
+        var best: (loop: Loop, lift: CGFloat)?
+        for up in [CGVector(dx: 0, dy: -1), CGVector(dx: 0, dy: 1), CGVector(dx: 1, dy: 0), CGVector(dx: -1, dy: 0)] {
+            var lift = Loop.lift * radius
+            // Past one thing after the other. Each is passed once.
+            for _ in 0...near.count {
+                let loop = Loop(at: route.middle, standing: up, lift: lift)
+                guard let thing = inTheWay(loop) else {
+                    if lift < best?.lift ?? .infinity, around.contains(loop.foot) { best = (loop, lift) }
+                    break
+                }
+                let bounds = loop.bounds(radius)
+                lift += 0.01 + (up.dy < 0 ? bounds.maxY - thing.minY : up.dy > 0 ? thing.maxY - bounds.minY : up.dx > 0 ? thing.maxX - bounds.minX : bounds.maxX - thing.minX)
+            }
+        }
+        return best?.loop
+    }
+
+    /// Finds out again which words have room, after things moved.
+    /// - Parameter moves: whether threads may take a moment to curl up and straighten.
+    /// - Returns: every part of the board that looks different now.
+    mutating func settleWords(zoom: CGFloat, moves: Bool) -> [CGRect] {
+        guard !unsettled.isEmpty else { return [] }
+        var parts: [CGRect] = []
+        // Many at once are seen as a whole, and nobody follows a single one.
+        let moves = moves && zoom >= readable && unsettled.count <= 40, radius = Loop.radius(zoom: zoom, textSize: textSize)
+        for index in unsettled {
+            guard hasWords(index), let route = routes[index] else { continue }
+            let was = isTight[index], old = stands[index]
+            isTight[index] = lacksRoom(index, isTight: was)
+            let now = isTight[index] && zoom >= readable ? placeOfLoop(index, route, radius) : nil
+            stands[index] = now.map { Stand(loop: $0, middle: route.middle, zoom: zoom) }
+            if was != isTight[index], let room = room(ofThread: index) { parts.append(room) }
+            guard moves else { curls[index] = nil; continue }
+            guard curls[index] == nil else { continue }
+            if let old, old.zoom == zoom {
+                // It went away, or has to go somewhere else than where the thread takes it.
+                if now.map({ old.isFar(from: $0, route.middle) }) ?? true { curls[index] = Curl(old.moved(to: route.middle), amount: 1, middle: route.middle) }
+            } else if let now, !was {
+                curls[index] = Curl(now, amount: 0, middle: route.middle)
+            }
+        }
+        unsettled = []
+        return parts
+    }
+
+    /// - Returns: every part of the board that looks different now.
+    mutating func advanceCurls(by step: TimeInterval) -> [CGRect] {
+        var parts: [CGRect] = []
+        for index in curls.keys {
+            parts += [room(ofThread: index)].compactMap(\.self)
+            guard let middle = routes[index]?.middle, curls[index]?.advance(to: isTight[index] ? stands[index]?.loop : nil, middle: middle, by: step) == false else {
+                curls[index] = nil
+                continue
+            }
+        }
+        return parts
+    }
+
+    /// Everything on its way is there at once.
+    mutating func endCurls() -> [CGRect] {
+        defer { curls = [:] }
+        return curls.keys.compactMap(room(ofThread:))
+    }
+
+    /// The thread whose loop is under the pointer. It is easier to hit than it looks, but what lies there exactly comes first.
+    func threadWithLoop(at place: CGPoint, _ camera: Camera) -> BoardID? {
+        let there = camera.toBoard(place), radius = Loop.radius(zoom: camera.zoom, textSize: textSize), size = Loop.height / 2 * radius * camera.zoom + 2
+        let reach = max(22, size), past = (reach + 4 * size) / camera.zoom
+        var best: (id: BoardID, far: CGFloat)?
+        for index in threads.indices where hasWords(index) {
+            guard let route = routes[index], roomForLabel(index, route)?.insetBy(dx: -past, dy: -past).contains(there) == true,
+                  let loop = loop(index, zoom: camera.zoom), loop.amount > 0.5 else { continue }
+            let middle = loop.loop.middle(radius), far = hypot(middle.x - there.x, middle.y - there.y) * camera.zoom
+            if far <= reach, far < best?.far ?? .infinity { best = (threads[index].id, far) }
+        }
+        guard let best, best.far <= size || !frames.contains(where: { $0.contains(there) }) else { return nil }
+        return best.id
     }
 
     /// Where a thing or a thread is drawn.
@@ -153,6 +335,7 @@ struct Plan {
     /// What is exactly there comes first. Then whatever has less than 44 points around it on the screen, however small it
     /// is drawn.
     func hit(_ place: CGPoint, _ camera: Camera) -> Hit {
+        if let id = threadWithLoop(at: place, camera) { return .thread(id) }
         let there = camera.toBoard(place)
         if let index = frames.lastIndex(where: { $0.contains(there) }) { return .thing(ids[index]) }
         let room: CGFloat = 22, reach = room / camera.zoom

@@ -3,30 +3,101 @@ import Foundation
 import Testing
 @testable import BoardSurface
 
-private func isNear(_ a: CGPoint, _ b: CGPoint, _ most: CGFloat = 0.01) -> Bool { hypot(a.x - b.x, a.y - b.y) <= most }
-private func isNear(_ a: CGFloat, _ b: CGFloat, _ most: CGFloat = 0.01) -> Bool { abs(a - b) <= most }
 
 @Suite("Looking at the board")
 struct CameraTests {
     let camera = Camera(viewport: BoardViewport(center: CGPoint(x: 300, y: -120), zoom: 0.8), size: CGSize(width: 1000, height: 600))
 
-    @Test("The words of a thread stay between the things around them, or say less")
+    private func plan(_ gap: CGFloat, _ more: [(id: BoardID, frame: CGRect)] = [], after old: Plan? = nil) -> Plan {
+        let ends: [(id: BoardID, frame: CGRect)] = [("one", CGRect(x: 0, y: 0, width: 100, height: 50)), ("two", CGRect(x: 100 + gap, y: 0, width: 100, height: 50))]
+        return Plan(things: ends + more, threads: [BoardThread("a", from: .thing("one"), to: .thing("two"), shape: .straight, label: "the same night")], after: old) { _ in 80 }
+    }
+
+    @Test("The words of a thread stand between the things around them, as many as there is room for, down to half of them")
     func labels() {
-        func plan(_ gap: CGFloat, _ more: [(id: BoardID, frame: CGRect)] = []) -> Plan {
-            let ends: [(id: BoardID, frame: CGRect)] = [("one", CGRect(x: 0, y: 0, width: 100, height: 50)), ("two", CGRect(x: 100 + gap, y: 0, width: 100, height: 50))]
-            return Plan(things: ends + more, threads: [BoardThread("a", from: .thing("one"), to: .thing("two"), shape: .straight, label: "the same night")])
-        }
-        func place(_ plan: Plan) -> [CGFloat]? { plan.placeOfLabel(0, width: 80).map { [$0.middle, $0.width] } }
-        #expect(place(plan(300)) == [250, 80])
-        #expect(place(plan(60)) == [130, 44])
-        #expect(place(plan(30)) == nil)
+        func words(_ plan: Plan) -> [CGFloat]? { plan.words(0, zoom: 1).map { [$0.middle.x, $0.width, $0.strength] } }
+        #expect(words(plan(300)) == [250, 80, 1])
+        #expect(words(plan(60)) == [130, 44, 1])
+        #expect(words(plan(54)) == nil && words(plan(30)) == nil)
         // Something beside the middle moves them, something on it hides them, something above it doesn't matter.
-        #expect(place(plan(300, [("three", CGRect(x: 260, y: 10, width: 20, height: 30))])) == [212, 80])
-        #expect(place(plan(300, [("three", CGRect(x: 240, y: 10, width: 20, height: 30))])) == nil)
-        #expect(place(plan(300, [("three", CGRect(x: 240, y: -40, width: 20, height: 30))])) == [250, 80])
+        #expect(words(plan(300, [("three", CGRect(x: 260, y: 10, width: 20, height: 30))])) == [212, 80, 1])
+        #expect(words(plan(300, [("three", CGRect(x: 240, y: 10, width: 20, height: 30))])) == nil)
+        #expect(words(plan(300, [("three", CGRect(x: 240, y: -40, width: 20, height: 30))])) == [250, 80, 1])
         // What comes near them is drawn again with them.
         var moving = plan(300, [("three", CGRect(x: 240, y: 200, width: 20, height: 30))])
         #expect(moving.place(["three": CGVector(dx: 40, dy: -190)]).contains { $0.contains(CGPoint(x: 250, y: 25)) && $0.width > 160 })
+    }
+
+    @Test("Where the words have no room there is a loop, never under anything, however close things are")
+    func loops() throws {
+        #expect(plan(300).loop(0, zoom: 1) == nil && plan(60).loop(0, zoom: 1) == nil)
+        let radius = Loop.radius(zoom: 1, textSize: 1)
+        for gap: CGFloat in [50, 30, 16, 8, 2, 0, -20, -60] {
+            let plan = plan(gap), loop = try #require(plan.loop(0, zoom: 1), "\(gap)")
+            #expect(loop.amount == 1 && !plan.frames.contains { $0.intersects(loop.loop.bounds(radius)) }, "\(gap)")
+        }
+        // On the thread while it fits between them, and pulled out above or below when it doesn't.
+        #expect(try #require(plan(50).loop(0, zoom: 1)).loop.foot.x == 125)
+        let out = try #require(plan(4).loop(0, zoom: 1)).loop.bounds(radius)
+        #expect(out.maxY <= 0 || out.minY >= 50)
+        // From further away the words can't be read, until nobody could pick the thread either.
+        #expect(plan(300).words(0, zoom: 0.5) == nil && plan(300).loop(0, zoom: 0.5) != nil && plan(300).loop(0, zoom: 0.1) == nil)
+        #expect(Plan(things: [("one", CGRect(x: 0, y: 0, width: 100, height: 50))], threads: [BoardThread("a", from: .thing("one"), to: .loose(.zero))]).loop(0, zoom: 0.5) == nil, "Nothing is written there")
+        // Easy to hit, and what lies there comes first.
+        var camera = Camera()
+        camera.size = CGSize(width: 600, height: 400)
+        camera.viewport = BoardViewport(center: CGPoint(x: 125, y: 25), zoom: 1)
+        let close = plan(50), middle = camera.toView(try #require(close.loop(0, zoom: 1)).loop.middle(radius))
+        #expect(close.hit(middle, camera) == .thread("a") && close.hit(CGPoint(x: middle.x, y: middle.y - 18), camera) == .thread("a"))
+        #expect(close.hit(CGPoint(x: middle.x - 40, y: middle.y), camera) == .thing("one"))
+    }
+
+    @Test("A loop is one line that goes on from where the thread was, and half of one is half as large")
+    func bending() throws {
+        let plan = plan(50), route = try #require(plan.routes[0]), loop = try #require(plan.loop(0, zoom: 1)).loop, radius = Loop.radius(zoom: 1, textSize: 1)
+        let whole = route.looped(loop, radius: radius, amount: 1), half = route.looped(loop, radius: radius, amount: 0.5), none = route.looped(loop, radius: radius, amount: 0)
+        var starts = 0
+        whole.path.applyWithBlock { if $0.pointee.type == .moveToPoint { starts += 1 } }
+        #expect(starts == 1)
+        let way = Way(whole.path)
+        #expect(way.start == route.points[0] && isNear(way.place(way.length).at.x, 150, 0.01) && way.length > Way(route.path).length + 2 * radius)
+        let high = whole.path.boundingBoxOfPath.height, less = half.path.boundingBoxOfPath.height
+        #expect(high > 1.8 * radius && high < 2.4 * radius && isNear(less, high / 2, 1) && none.path.boundingBoxOfPath.height < 0.01)
+        #expect(hypot(whole.over.boundingBoxOfPath.midX - loop.foot.x, whole.over.boundingBoxOfPath.midY - loop.foot.y) < radius / 2)
+    }
+
+    @Test("Words that come back wait a little, curl up and straighten on a spring, and never flicker at the limit")
+    func curling() {
+        var plan = plan(60)
+        _ = plan.settleWords(zoom: 1, moves: true)
+        func close(by way: CGFloat, moves: Bool = true) { plan.place(["two": CGVector(dx: -way, dy: 0)]); _ = plan.settleWords(zoom: 1, moves: moves) }
+        #expect(!plan.isTight[0] && plan.curls.isEmpty)
+        close(by: 5)
+        #expect(plan.isTight[0] && plan.curls.count == 1 && plan.loop(0, zoom: 1)?.amount == 0 && plan.words(0, zoom: 1)?.strength == 1)
+        _ = plan.advancedCurls(by: 0.08)
+        #expect((0.1..<0.95).contains(plan.loop(0, zoom: 1)?.amount ?? 0))
+        // A hand that trembles around the limit changes nothing.
+        for way: CGFloat in [3, 5, 2, 6] { close(by: way); #expect(plan.isTight[0]) }
+        for _ in 0..<30 { _ = plan.advancedCurls(by: 0.05) }
+        #expect(plan.curls.isEmpty && plan.loop(0, zoom: 1)?.amount == 1 && plan.words(0, zoom: 1) == nil)
+        close(by: -10)
+        #expect(!plan.isTight[0] && plan.loop(0, zoom: 1)?.amount == 1, "It starts from what is seen")
+        for _ in 0..<30 { _ = plan.advancedCurls(by: 0.05) }
+        #expect(plan.loop(0, zoom: 1) == nil && plan.words(0, zoom: 1)?.strength == 1)
+        close(by: 5, moves: false)
+        #expect(plan.curls.isEmpty && plan.loop(0, zoom: 1)?.amount == 1, "Without movement it is there at once")
+        // What is shown again goes on from how it looked.
+        #expect(self.plan(62, after: plan).isTight[0] && !self.plan(62).isTight[0])
+    }
+
+    @Test("What is made larger keeps its proportions, and the line below a picture its height")
+    func sizing() {
+        let home = CGRect(x: 100, y: 100, width: 200, height: 126), rule = BoardSizing(widths: 60...400, foot: 26)
+        #expect(rule.frame(home, width: 300, hold: .zero) == CGRect(x: 100, y: 100, width: 300, height: 176))
+        #expect(rule.frame(home, width: 100, hold: CGPoint(x: 1, y: 1)) == CGRect(x: 200, y: 150, width: 100, height: 76))
+        #expect(rule.frame(home, width: 9_000, hold: .zero).width == 400 && rule.frame(home, width: 1, hold: .zero).width == 60)
+        let small = CGRect(x: 0, y: 0, width: 40, height: 46)
+        #expect(rule.frame(small, width: 10, hold: .zero) == small && rule.frame(small, width: 50, hold: .zero).width == 50)
     }
 
     @Test("A thread passes what lies on its way, and not its own ends or what is only near")

@@ -44,7 +44,7 @@ final class Painter {
         func labels(_ belongs: (BoardThread) -> Bool = { _ in true }) {
             guard !board.picked.isEmpty, camera.zoom >= board.readable else { return }
             for index in plan.threads(touching: near) where board.picked.contains(plan.threads[index].id) && belongs(plan.threads[index]) {
-                drawLabel(index, plan, camera, board.look, sheet.screen, isPicked: true)
+                drawAllWords(index, plan, camera, board.look, sheet.screen)
             }
         }
         func things(_ belongs: (BoardID) -> Bool = { _ in true }) {
@@ -119,24 +119,36 @@ final class Painter {
             let dash: [CGFloat] = style.isDashed && zoom > 0.3 ? [5, 4] : []
             // A thread that only passes a card stops a little before it and goes on after it. So it is seen to be tied to
             // nothing there. As a break in the line it costs next to nothing, unlike cutting the cards out.
-            let gaps = passed.isEmpty ? [] : route.stretches(in: passed.map { plan.frames[$0].insetBy(dx: -look.threadGap, dy: -look.threadGap) })
-            // No thread goes back and forth more than this.
-            let length = 3 * (route.bounds.width + route.bounds.height), breaks = Dashes(leaving: gaps, dash: [], length: length)
+            let radius = Loop.radius(zoom: zoom, textSize: plan.textSize)
+            let bent = plan.loop(index, zoom: zoom).map { route.looped($0.loop, radius: radius, amount: min(max($0.amount, 0), 1)) }, path = bent?.path ?? route.path
+            let gaps = passed.isEmpty ? [] : route.stretches(in: passed.map { plan.frames[$0].insetBy(dx: -look.threadGap, dy: -look.threadGap) }, of: bent?.path)
+            // No thread goes back and forth more than this, also with a loop that is pulled out from between two cards.
+            let length = 3 * (route.bounds.width + route.bounds.height) + (bent == nil ? 0 : 1_000), breaks = Dashes(leaving: gaps, dash: [], length: length)
             if board.picked.contains(thread.id) {
                 context.setLineCap(.round)
                 context.setLineDash(phase: 0, lengths: breaks.lengths)
                 context.setStrokeColor(look.accent.withAlphaComponent(0.45).cgColor)
                 context.setLineWidth(width + 8 / zoom)
-                context.addPath(route.path)
+                context.addPath(path)
                 context.strokePath()
             }
             context.setStrokeColor(color.cgColor)
             context.setLineWidth(width)
             context.setLineCap(dash.isEmpty ? .round : .butt)
             context.setLineDash(phase: 0, lengths: dash.isEmpty ? breaks.lengths : Dashes(leaving: gaps, dash: dash, length: length).lengths)
-            context.addPath(route.path)
+            context.addPath(path)
             context.strokePath()
             context.setLineDash(phase: 0, lengths: [])
+            if let over = bent?.over, dash.isEmpty {
+                // One strand lies on the other: beside it the lower one stops for a hair.
+                context.setLineCap(.butt)
+                for (color, width) in [(look.groundColor, width + max(2.5, 2 / zoom)), (color, width)] {
+                    context.setStrokeColor(color.cgColor)
+                    context.setLineWidth(width)
+                    context.addPath(over)
+                    context.strokePath()
+                }
+            }
             for (end, place) in [(thread.from, route.points[0]), (thread.to, route.points[route.points.count - 1])] where end.thing == nil {
                 // An open ring: this ties into nothing yet.
                 let radius = max(style.width * 0.8 + 2.5, 2.5 / zoom), ring = CGRect(x: place.x - radius, y: place.y - radius, width: 2 * radius, height: 2 * radius)
@@ -149,35 +161,72 @@ final class Painter {
         context.restoreGState()
         guard zoom >= board.readable else { return }
         for index in shown {
-            let isPicked = board.picked.contains(plan.threads[index].id)
-            if saysAll || !isPicked { drawLabel(index, plan, camera, look, screen, isPicked: isPicked) }
+            if !board.picked.contains(plan.threads[index].id) {
+                drawLabel(index, plan, camera, look, screen)
+            } else if saysAll {
+                drawAllWords(index, plan, camera, look, screen)
+            }
         }
     }
 
     /// A picked thread says all its words. The others say as much as there is room for between the things.
-    func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat, isPicked: Bool) {
-        guard let label = plan.threads[index].label, !label.isEmpty, let route = plan.routes[index] else { return }
-        let style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byTruncatingTail
-        let text = NSAttributedString(string: label, attributes: [
-            .font: NSFont.systemFont(ofSize: 11 * camera.zoom, weight: .medium), .foregroundColor: look.ink, .paragraphStyle: style,
-        ])
-        var size = text.size(), center = route.middle
-        let edge = 5 * camera.zoom, whole = size.width
-        if !isPicked {
-            guard let place = plan.placeOfLabel(index, width: whole / camera.zoom) else { return }
-            center.x = place.middle
-            size.width = min(whole, place.width * camera.zoom)
+    /// The words of a thread as far as there is room for them. Where there is too little, a loop in the thread says that
+    /// something is written there.
+    private func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {
+        guard let words = plan.words(index, zoom: camera.zoom) else { return }
+        drawWords(index, plan, camera, look, screen, at: camera.toView(words.middle), width: words.width * camera.zoom, strength: words.strength)
+    }
+
+    /// All the words of a thread, in front of everything and always large enough to read.
+    /// - Parameter staysInView: for as long as the author looks at them, and never past the edge of the view.
+    func drawAllWords(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat, staysInView: Bool = false) {
+        guard let route = plan.routes[index] else { return }
+        var place = camera.toView(route.middle)
+        // Beside the loop, which stays to be seen.
+        if let loop = plan.loop(index, zoom: camera.zoom)?.loop {
+            let around = camera.toView(loop.bounds(Loop.radius(zoom: camera.zoom, textSize: plan.textSize))), room = 13 * max(camera.zoom, plan.textSize)
+            place = CGPoint(x: around.midX, y: staysInView && around.minY < 2 * room ? around.maxY + room : around.minY - room)
         }
-        let middle = onPixel(center, camera, screen)
+        drawWords(index, plan, camera, look, screen, at: place, width: nil, staysInView: staysInView)
+    }
+
+    /// - Parameters:
+    ///   - place: their middle, in the view.
+    ///   - width: what there is room for. Nil for all of them, in front of the things.
+    private func drawWords(
+        _ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat, at place: CGPoint, width: CGFloat?, strength: CGFloat = 1, staysInView: Bool = false
+    ) {
+        guard let label = plan.threads[index].label, !label.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
+        let zoom = width == nil ? max(camera.zoom, plan.textSize) : camera.zoom, style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        let text = NSAttributedString(string: label, attributes: [.font: Self.wordsFont(zoom), .foregroundColor: look.ink, .paragraphStyle: style])
+        var size = text.size(), middle = onPixel(camera.toBoard(place), camera, screen)
+        let edge = 5 * zoom, whole = size.width
+        if let width, width < whole - 1 { size.width = width }
+        if staysInView {
+            size.width = min(size.width, max(camera.size.width - 2 * edge - 16, 40))
+            let half = size.width / 2 + edge + 8
+            middle.x = min(max(middle.x, half), max(camera.size.width - half, half))
+        }
         let box = CGRect(x: middle.x - size.width / 2 - edge, y: middle.y - size.height / 2 - edge / 4, width: size.width + 2 * edge, height: size.height + edge / 2)
         guard box.intersects(CGRect(origin: .zero, size: camera.size)) else { return }
+        context.saveGState()
+        context.setAlpha(strength)
         look.groundColor.setFill()
-        NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2).fill()
+        let plate = NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2)
+        plate.fill()
+        if width == nil {
+            // On a card of the same colour they would have no edge.
+            look.ink.withAlphaComponent(0.35).setStroke()
+            plate.stroke()
+        }
         // A hair more than they need, or the last letter could go for an ellipsis.
         let room = CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width + (size.width < whole ? 0 : 1), height: size.height)
         text.draw(with: room, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        context.restoreGState()
     }
+
+    static func wordsFont(_ zoom: CGFloat) -> NSFont { .systemFont(ofSize: 11 * zoom, weight: .medium) }
 
     /// The nearest whole point of the screen, where words are sharp. Counted from the middle of the board, so it is the same
     /// one wherever the view is.
@@ -195,7 +244,9 @@ final class Painter {
         // Lifted off the board. Among many, or from far away, nobody sees it, and it takes long to draw.
         let isLifted = held.count <= Flock.few && camera.zoom > 0.3
         func draw(_ index: Int, isHeld: Bool) {
-            let thing = board.contents.things[index]
+            var thing = board.contents.things[index]
+            // While it is made larger or smaller it is drawn at the size it has at this moment.
+            if board.sizing?.id == thing.id { thing.frame = plan.frames[index] }
             let shown = camera.toView(plan.frames[index]).size, place = onPixel(plan.frames[index].origin, camera, screen)
             if thing.id != board.workedOn {
                 context.saveGState()

@@ -7,6 +7,7 @@ import AppKit
 //   Option with an arrow    go to the next thing that way, also where things may move
 //   Option-Tab              the next thread of what is picked, and Tab from a thread to the thing at its other end
 //   Return, Delete, Escape  open, remove, and let go; Return with nothing picked asks for something new
+//   + and -                 make a picked picture larger or smaller
 //   T                       starts a thread at what is picked: Tab or an arrow chooses where it goes, Return ties it, and
 //                           Escape lets go of it
 //   Space                   held down, the pointer moves the board
@@ -30,7 +31,7 @@ extension BoardView {
             isHoldingSpace = false
             if case .panning = hand { hand = .free }
             NSCursor.arrow.set()
-        } else if Direction(event) != nil, nudge != nil {
+        } else if Direction(event) != nil && nudge != nil || Self.isLarger(event) != nil && sizing != nil {
             endNudge()
         } else {
             super.keyUp(with: event)
@@ -47,8 +48,14 @@ extension BoardView {
         let flags = event.modifierFlags.intersection([.shift, .option, .command, .control])
         if case .aiming(let from, let to) = hand { return aim(event, flags, from, to) }
         if let direction = Direction(event), flags.isSubset(of: [.shift, .option]) {
+            if sizing != nil { endNudge() }
             if flags.contains(.option) { return step(direction) }
             return push(direction, by: flags.contains(.shift) ? 10 : 1) || step(direction)
+        }
+        // On some keyboards + needs Shift.
+        if flags.isSubset(of: [.shift]), let larger = Self.isLarger(event) {
+            if nudge != nil { endNudge() }
+            return size(larger: larger)
         }
         endNudge()
         switch event.keyCode {
@@ -76,6 +83,15 @@ extension BoardView {
             return true
         case _ where flags.isEmpty && Self.isT(event): return startThread()
         default: return false
+        }
+    }
+
+    /// Nil for every other key.
+    private static func isLarger(_ event: NSEvent) -> Bool? {
+        switch event.charactersIgnoringModifiers {
+        case "+", "=": true
+        case "-", "_": false
+        default: nil
         }
     }
 
@@ -186,7 +202,10 @@ extension BoardView {
         return true
     }
 
-    func endNudge() { if let nudge { finish(nudge.ids, nudge.by) } }
+    func endNudge() {
+        if let nudge { finish(nudge.ids, nudge.by) }
+        if case .sizing(let sizing) = hand, sizing.corner == nil { finish(sizing) }
+    }
 
     /// For VoiceOver, where every push is a step of its own.
     func pushOnce(_ id: BoardID, _ by: CGVector) -> Bool {

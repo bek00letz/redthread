@@ -248,6 +248,17 @@ final class Canvas: NSView {
             look.red.setStroke()
             thread.stroke()
         }
+        for index in board.plan.threads.indices where board.isSaid(board.plan.threads[index].id) {
+            painter.drawAllWords(index, board.plan, camera, look, screen, staysInView: true)
+        }
+        for (_, place) in board.corners {
+            let dot = NSBezierPath(ovalIn: CGRect(x: place.x - 4, y: place.y - 4, width: 8, height: 8))
+            look.groundColor.setFill()
+            dot.fill()
+            dot.lineWidth = 1.5
+            look.accent.setStroke()
+            dot.stroke()
+        }
         if let handle = board.handle {
             let dot = CGRect(x: handle.x - 6, y: handle.y - 6, width: 12, height: 12)
             look.groundColor.setFill()

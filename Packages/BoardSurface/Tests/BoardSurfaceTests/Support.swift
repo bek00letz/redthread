@@ -11,6 +11,9 @@ extension PracticeBoard.Colors {
     }
 }
 
+func isNear(_ a: CGPoint, _ b: CGPoint, _ most: CGFloat = 0.01) -> Bool { hypot(a.x - b.x, a.y - b.y) <= most }
+func isNear(_ a: CGFloat, _ b: CGFloat, _ most: CGFloat = 0.01) -> Bool { abs(a - b) <= most }
+
 /// An owner that writes down what it is told and does what the test wants.
 @MainActor
 final class PracticeOwner: BoardOwner {
@@ -34,6 +37,15 @@ final class PracticeOwner: BoardOwner {
         for index in contents.things.indices where move.things.contains(contents.things[index].id) {
             contents.things[index].frame = contents.things[index].frame.offsetBy(dx: move.by.dx, dy: move.by.dy)
         }
+        board.show(contents)
+    }
+
+    var sizes: [(id: BoardID, frame: CGRect)] = []
+
+    func board(_ board: BoardView, didSize id: BoardID, to frame: CGRect) {
+        sizes.append((id, frame))
+        guard accepts, let index = contents.things.firstIndex(where: { $0.id == id }) else { return }
+        contents.things[index].frame = frame
         board.show(contents)
     }
 

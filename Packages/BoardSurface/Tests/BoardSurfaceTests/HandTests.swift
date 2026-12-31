@@ -91,6 +91,87 @@ struct HandTests {
         #expect(board.plan.home(of: "ada")?.origin == CGPoint(x: 60, y: 90) && board.plan.frame(of: "ada")?.origin == CGPoint(x: 60, y: 90))
     }
 
+    private func withPicture() -> Desk {
+        var contents = Desk.four
+        contents.things[0] = BoardThing("ada", frame: CGRect(x: 0, y: 0, width: 200, height: 126), contents.things[0].face, sizing: BoardSizing(widths: 60...400, foot: 26))
+        return Desk(contents)
+    }
+
+    @Test("A corner makes a picture larger or smaller, the one across from it stays, and it is one step")
+    func sizes() throws {
+        let desk = withPicture(), board = desk.board
+        #expect(board.corners.isEmpty)
+        board.picked = ["ada"]
+        let corner = try #require(board.corners.first { $0.corner == .bottomRight }).place
+        #expect(board.corners.count == 4 && board.corner(at: corner) == .bottomRight)
+        desk.drag(corner, by: CGVector(dx: 100, dy: 50), releases: false)
+        let grown = try #require(board.plan.frame(of: "ada"))
+        #expect(grown.origin == .zero && isNear(grown.width, 300, 0.5) && isNear(grown.height, 176, 0.5) && desk.owner.sizes.isEmpty)
+        #expect(board.plan.route(of: "ada-bo")?.points.first?.x != 200, "Threads follow")
+        board.release()
+        #expect(desk.owner.sizes.count == 1 && desk.owner.sizes[0].frame == grown && desk.owner.moves.isEmpty && board.plan.home(of: "ada") == grown && board.hand.isFree)
+        // From the top left the bottom right stays. Escape, and nothing happened.
+        let other = try #require(board.corners.first { $0.corner == .topLeft }).place
+        desk.drag(other, by: CGVector(dx: 60, dy: 30), releases: false)
+        let less = try #require(board.plan.frame(of: "ada"))
+        #expect(less.width < grown.width && isNear(less.maxX, grown.maxX, 0.01) && isNear(less.maxY, grown.maxY, 0.01))
+        board.letGo()
+        #expect(board.plan.frame(of: "ada") == grown && desk.owner.sizes.count == 1)
+        // What may not change its size has no corners to take hold of, and neither have several at once.
+        board.picked = ["bo"]
+        #expect(board.corners.isEmpty)
+        board.picked = ["ada", "bo"]
+        #expect(board.corners.isEmpty)
+    }
+
+    @Test("A size the owner doesn't take goes back to what it was")
+    func refusedSize() throws {
+        let desk = withPicture(), board = desk.board
+        desk.owner.accepts = false
+        board.picked = ["ada"]
+        desk.drag(try #require(board.corners.first { $0.corner == .bottomRight }).place, by: CGVector(dx: 80, dy: 40))
+        #expect(desk.owner.sizes.count == 1 && board.plan.frame(of: "ada") == CGRect(x: 0, y: 0, width: 200, height: 126))
+    }
+
+    @Test("Plus and minus do the same around the middle, and a key held down is one step")
+    func sizesByKeys() throws {
+        let desk = withPicture(), board = desk.board
+        #expect(!board.take(desk.key(24, "+")), "Nothing is picked")
+        board.picked = ["ada"]
+        for _ in 0..<3 { #expect(board.take(desk.key(24, "+", .shift))) }
+        #expect(desk.owner.sizes.isEmpty)
+        board.keyUp(with: desk.key(24, "+", .shift, isDown: false))
+        let grown = try #require(board.plan.home(of: "ada"))
+        #expect(desk.owner.sizes.count == 1 && grown.width > 230 && isNear(grown.midX, 100, 0.01) && isNear(grown.midY, 63, 0.01))
+        #expect(board.take(desk.key(27, "-")) && board.take(desk.arrow(.right)))
+        #expect(desk.owner.sizes.count == 2, "Another key ends it")
+        board.endNudge()
+        #expect(board.resizePicked(larger: false) && desk.owner.sizes.count == 3)
+        board.picked = ["bo"]
+        #expect(!board.take(desk.key(24, "=")) && !board.resizePicked(larger: true) && desk.owner.sizes.count == 3)
+    }
+
+    @Test("Resting on the loop of a thread says all its words, and passing over it says nothing")
+    func saying() throws {
+        var contents = Desk.four
+        contents.things[1].frame.origin.x = 194
+        let desk = Desk(contents), board = desk.board, index = try #require(board.plan.threads.firstIndex { $0.id == "ada-bo" })
+        let loop = try #require(board.plan.loop(index, zoom: board.camera.zoom)).loop
+        let place = board.camera.toView(loop.middle(Loop.radius(zoom: board.camera.zoom, textSize: board.textSize)))
+        board.hover(place)
+        #expect(board.pointedLoop == "ada-bo" && !board.isSaid("ada-bo"))
+        board.hover(CGPoint(x: 3, y: 3))
+        board.pointerRests()
+        #expect(!board.isSaid("ada-bo"))
+        board.hover(place)
+        board.pointerRests()
+        #expect(board.isSaid("ada-bo"))
+        board.press(place)
+        board.release()
+        #expect(board.picked == ["ada-bo"])
+        #expect(board.spokenName(ofThread: "ada-bo") == "Ada to Bo, sister")
+    }
+
     @Test("A trembling click moves nothing")
     func trembles() {
         let desk = Desk()

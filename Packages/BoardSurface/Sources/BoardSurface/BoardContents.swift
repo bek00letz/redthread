@@ -34,12 +34,15 @@ public struct BoardThing: Identifiable {
     public var face: Face
     /// Stays where it is, whatever the owner says about the others.
     public var isFixed: Bool
+    /// Nil for what always has the size it has.
+    public var sizing: BoardSizing?
 
-    public init(_ id: BoardID, frame: CGRect, _ face: Face, isFixed: Bool = false) {
+    public init(_ id: BoardID, frame: CGRect, _ face: Face, isFixed: Bool = false, sizing: BoardSizing? = nil) {
         self.id = id
         self.frame = frame
         self.face = face
         self.isFixed = isFixed
+        self.sizing = sizing
     }
 
     /// Whether it is drawn the same, wherever it is.
@@ -64,6 +67,8 @@ public struct BoardThing: Identifiable {
 /// A card in the colour of its kind. The icon and the name of the kind are always on it, so nothing depends on colour.
 public struct BoardCard: Equatable {
     public var name: String
+    /// What to call them where the whole name has no room, such as a first name. Never made up: without one the name is cut off.
+    public var shortName: String?
     public var detail: String
     /// The name of the kind, such as "Person".
     public var kind: String
@@ -77,9 +82,10 @@ public struct BoardCard: Equatable {
     public var isOpenPlace: Bool
 
     public init(
-        _ name: String, detail: String = "", kind: String, icon: String, color: NSColor, ended: String? = nil, isOpenPlace: Bool = false
+        _ name: String, shortName: String? = nil, detail: String = "", kind: String, icon: String, color: NSColor, ended: String? = nil, isOpenPlace: Bool = false
     ) {
         self.name = name
+        self.shortName = shortName
         self.detail = detail
         self.kind = kind
         self.icon = icon

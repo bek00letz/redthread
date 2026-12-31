@@ -12,6 +12,8 @@ enum Hand {
     /// The same from the keyboard, where there is always something it would go to.
     case aiming(from: BoardID, to: BoardID)
     case panning(last: CGPoint)
+    /// Making something larger or smaller, by a corner or from the keyboard.
+    case sizing(Sizing)
 
     struct Press {
         var hit: Hit
@@ -47,7 +49,7 @@ enum Hand {
         switch self {
         case .moving(let move): move.goal == nil
         case .framing, .tying: true
-        case .free, .pressed, .panning, .aiming: false
+        case .free, .pressed, .panning, .aiming, .sizing: false
         }
     }
 
@@ -65,6 +67,7 @@ enum Hand {
             case .thing(let id), .thread(let id): if !known.contains(id) { self = .free }
             case .ground: break
             }
+        case .sizing(let sizing): if !known.contains(sizing.id) { self = .free }
         case .framing(let from, let before): self = .framing(from: from, before: before.intersection(known))
         case .free, .panning: break
         }
@@ -113,6 +116,7 @@ extension BoardView {
             NSCursor.closedHand.set()
             return
         }
+        if !adds, let corner = corner(at: place) { return startSizing(corner, at: place) }
         let hit = plan.hit(place, camera)
         // The dot has the same room as everything else, but what lies there exactly comes first.
         if !adds, let handle, let id = picks.first, hypot(place.x - handle.x, place.y - handle.y) <= 22,
@@ -163,7 +167,7 @@ extension BoardView {
             hand = .moving(move)
             followHand(isFree: isFree)
             run()
-        case .framing, .tying:
+        case .framing, .tying, .sizing:
             followHand()
             run()
         }
@@ -233,6 +237,7 @@ extension BoardView {
             if case .thing(let id) = plan.hit(pointer, camera), id != from, owner?.board(self, mayTie: from, to: id) == true { goal = id }
             hand = .tying(from: from, to: goal)
             canvas.needsDisplay = true
+        case .sizing(let sizing): followSizing(sizing)
         case .free, .pressed, .panning, .aiming: break
         }
     }
@@ -281,6 +286,7 @@ extension BoardView {
         case .tying(let from, let to):
             self.hand = .free
             if let to { owner?.board(self, didTie: from, to: to) }
+        case .sizing(let sizing): finish(sizing)
         case .framing, .panning, .free: self.hand = .free
         case .aiming: return
         }
@@ -315,7 +321,9 @@ extension BoardView {
 
     /// Escape, or the board goes away: nothing happened.
     func letGo() {
-        let before = seen
+        var before = seen
+        // It is as large as it was at once, and there too.
+        if let sizing { before[sizing.id] = nil }
         if case .moving = hand { _ = owner?.board(self, holds: [], outsideAt: nil) }
         canvas.lift(held)
         hand = .free
@@ -348,13 +356,34 @@ extension BoardView {
 
     func hover(_ place: CGPoint?) {
         var new: BoardID?
-        if let place, hand.isFree, !isHoldingSpace, case .thing(let id) = plan.hit(place, camera) { new = id }
+        let corner = place.flatMap { hand.isFree && !isHoldingSpace ? self.corner(at: $0) : nil }
+        if corner != overCorner {
+            overCorner = corner
+            (corner?.cursor ?? .arrow).set()
+        }
+        if let place, corner == nil, hand.isFree, !isHoldingSpace, case .thing(let id) = plan.hit(place, camera) { new = id }
+        point(at: place.flatMap { corner == nil && hand.isFree && !isHoldingSpace ? plan.threadWithLoop(at: $0, camera) : nil })
         guard new != hovered else { return }
         hovered = new
         canvas.needsDisplay = true
     }
 
-    public override func cursorUpdate(with event: NSEvent) { (isHoldingSpace ? NSCursor.openHand : .arrow).set() }
+    /// The pointer is on the loop of a thread. Once it rests there for a moment, all the words show. On its way to somewhere
+    /// else it makes nothing flash.
+    private func point(at id: BoardID?) {
+        guard id != pointedLoop else { return }
+        pointedLoop = id
+        if saidThread != nil { saidThread = nil; canvas.needsDisplay = true }
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(pointerRests), object: nil)
+        if id != nil { perform(#selector(pointerRests), with: nil, afterDelay: 0.15, inModes: [.common]) }
+    }
+
+    @objc func pointerRests() {
+        saidThread = pointedLoop
+        canvas.needsDisplay = true
+    }
+
+    public override func cursorUpdate(with event: NSEvent) { (isHoldingSpace ? NSCursor.openHand : overCorner?.cursor ?? .arrow).set() }
 
     public override func menu(for event: NSEvent) -> NSMenu? { menu(at: place(of: event)) }
 

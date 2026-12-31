@@ -106,6 +106,14 @@ private struct SpokenPart {
                 actions.append(action(name) { $0.pushOnce(id, CGVector(dx: way.dx * 40, dy: way.dy * 40)) })
             }
         }
+        if board.plan.index(of: id).map({ board.contents.things[$0].sizing != nil }) == true {
+            for (name, larger) in [("Make larger", true), ("Make smaller", false)] {
+                actions.append(action(name) { board in
+                    board.setPicked([id], lead: id, tells: true)
+                    return board.resizePicked(larger: larger)
+                })
+            }
+        }
         guard let owner = board.owner else { return actions }
         if let from = board.spokenThreadStart, from != id, owner.board(board, mayTie: from, to: id) {
             let name = board.plan.index(of: from).map { board.contents.things[$0].spokenName } ?? ""

@@ -15,13 +15,14 @@ public final class BoardView: NSView {
         didSet {
             textSize = textSize.isFinite ? min(max(textSize, 0.75), 3) : 1
             guard textSize != oldValue else { return }
+            plan.textSize = textSize
             canvas.forgetFaces()
             // What was seen at actual size still is.
             if hasLooked { glide = nil; place(camera.zoomed(to: camera.zoom * textSize / oldValue, at: middle)) }
         }
     }
     /// From here on every word on a card is shown.
-    var readable: CGFloat { 0.62 * textSize }
+    var readable: CGFloat { plan.readable }
     public private(set) var contents = BoardContents()
     /// Things and threads. Setting it doesn't tell the owner, who knows already.
     public var picked: Set<BoardID> {
@@ -46,6 +47,10 @@ public final class BoardView: NSView {
     private(set) var camera = Camera()
     var picks: Set<BoardID> = []
     var hovered: BoardID?
+    /// The corner under the pointer, and the thread whose loop is.
+    var overCorner: Corner?, pointedLoop: BoardID?
+    /// The thread that says all its words while the pointer rests on it.
+    var saidThread: BoardID?
     var guides: [Guide] = []
     var hand = Hand.free
     var nudge: (ids: Set<BoardID>, by: CGVector)?
@@ -70,6 +75,7 @@ public final class BoardView: NSView {
     private var link: CADisplayLink?
     private var lastTick: CFTimeInterval?
     private var work: (id: BoardID, room: NSView)?
+    private var wordWidths: [String: CGFloat] = [:]
     var isPinching = false
     private var isPinchPaused = false
     private var rawZoom: CGFloat = 1
@@ -90,6 +96,7 @@ public final class BoardView: NSView {
         wantsLayer = true
         clipsToBounds = true
         canvas.board = self
+        plan.textSize = textSize
         scroll.documentView = paper
         for view in [canvas, scroll] {
             view.frame = bounds
@@ -120,12 +127,13 @@ public final class BoardView: NSView {
         let before = Dictionary(zip(plan.ids, plan.frames.map(\.origin)), uniquingKeysWith: { $1 }), wasEmpty = contents.things.isEmpty
         let old = (contents: contents, plan: plan)
         contents = new
-        plan = Plan(things: new.things.map { ($0.id, $0.frame) }, threads: new.threads)
+        plan = Plan(things: new.things.map { ($0.id, $0.frame) }, threads: new.threads, textSize: textSize, after: plan) { widthOfWords($0) }
         if let parts = Self.parts(from: old.contents, old.plan, to: new, plan) { canvas.renew(parts) } else { canvas.renew() }
         let known = Set(plan.ids).union(new.threads.map(\.id))
         hand.keep(only: known)
         if let nudge, !nudge.ids.isSubset(of: known) { self.nudge = nil }
         if hovered.map({ !known.contains($0) }) == true { hovered = nil }
+        if saidThread.map({ !known.contains($0) }) == true { (saidThread, pointedLoop) = (nil, nil) }
         if lead.map({ !known.contains($0) }) == true { lead = nil }
         speaking = speaking.filter { known.contains($0.key) }
         if spokenThreadStart.map({ !known.contains($0) }) == true { spokenThreadStart = nil }
@@ -135,6 +143,18 @@ public final class BoardView: NSView {
         placeEmptyView()
         if hasLooked { place(glide?.now ?? camera.viewport, keepsPlace: true) } else { lookForTheFirstTime() }
         NSAccessibility.post(element: self, notification: .layoutChanged)
+    }
+
+    /// Threads whose words are said in full in front of everything, for as long as the author looks at them.
+    func isSaid(_ id: BoardID) -> Bool { saidThread == id && !picks.contains(id) || camera.zoom < readable && picks.contains(id) }
+
+    /// How much room words on a thread need at actual size. Finding out takes a while, and they seldom change.
+    private func widthOfWords(_ words: String) -> CGFloat {
+        if let known = wordWidths[words] { return known }
+        if wordWidths.count > 2_000 { wordWidths = [:] }
+        let width = NSAttributedString(string: words, attributes: [.font: Painter.wordsFont(1)]).size().width.rounded(.up)
+        wordWidths[words] = width
+        return width
     }
 
     /// The parts of the board that look different, or nil when everything may.
@@ -172,7 +192,9 @@ public final class BoardView: NSView {
             if case .moving(let move) = hand { for id in move.ids { away[id] = move.by } }
             if let nudge { for id in nudge.ids { away[id] = nudge.by } }
         }
-        canvas.renew(plan.place(away), isMoving: true)
+        canvas.renew(plan.place(away, sized: isTelling ? nil : sizing), isMoving: true)
+        canvas.renew(plan.settleWords(zoom: camera.zoom, moves: canMove), isMoving: true)
+        if !plan.curls.isEmpty { run() }
         if !settling.isDone { canvas.renew(settling.fresh.compactMap(plan.room)) }
         placeWork()
         canvas.needsDisplay = true
@@ -215,6 +237,8 @@ public final class BoardView: NSView {
     /// - Parameter isGliding: on the way back from past a limit.
     func place(_ viewport: BoardViewport, keepsPlace: Bool = false, isGliding: Bool = false) {
         guard camera.size.width > 0, camera.size.height > 0 else { return }
+        // A loop is as large as the zoom makes it, and doesn't wait for a spring.
+        if viewport.zoom != camera.zoom, !plan.curls.isEmpty { canvas.renew(plan.endCurls()) }
         camera.viewport = viewport
         if !isPinching, !isGliding { camera.viewport.zoom = limits.clamp(viewport.zoom) }
         extent = Camera.extent(of: plan.bounds, in: camera.size)
@@ -348,7 +372,7 @@ public final class BoardView: NSView {
     var isZooming: Bool { isPinching && !isPinchPaused || glide.map { abs($0.to.zoom - camera.zoom) > 0.0001 } == true }
 
     /// Nothing moves, so there is time to draw ahead.
-    var isResting: Bool { !isZooming && glide == nil && settling.isDone && hand.isFree && nudge == nil }
+    var isResting: Bool { !isZooming && glide == nil && settling.isDone && hand.isFree && nudge == nil && plan.curls.isEmpty }
 
     /// Everything that moves at this moment, if it all goes the same way.
     var together: (ids: Set<BoardID>, by: CGVector)? {
@@ -373,7 +397,7 @@ public final class BoardView: NSView {
     var canMove: Bool { movesInTests ?? (window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) }
 
     private var needsTime: Bool {
-        if glide != nil || !settling.isDone || canvas.isFading { return true }
+        if glide != nil || !settling.isDone || canvas.isFading || !plan.curls.isEmpty { return true }
         return hand.pullsAtEdges && EdgePull.speed(at: pointer, in: camera.size) != .zero
     }
 
@@ -410,6 +434,7 @@ public final class BoardView: NSView {
             placeThings()
             if settling.isDone { canvas.renew(fresh.compactMap(plan.room)) }
         }
+        if !plan.curls.isEmpty { canvas.renew(plan.advancedCurls(by: step), isMoving: true) }
         let pull = hand.pullsAtEdges ? EdgePull.speed(at: pointer, in: camera.size) : .zero
         if pull != .zero {
             var viewport = camera.viewport
@@ -500,6 +525,7 @@ public final class BoardView: NSView {
         if let glide { self.glide = nil; place(glide.to) }
         canvas.renew(settling.fresh.compactMap(plan.room))
         settling = Settling()
+        canvas.renew(plan.endCurls())
         placeThings()
     }
 

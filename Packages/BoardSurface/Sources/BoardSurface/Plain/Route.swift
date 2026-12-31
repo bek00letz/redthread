@@ -177,9 +177,10 @@ struct Route: Equatable {
 
 extension Route {
     /// Which stretches of the way lie in any of these, measured along it from the start. In order, and never overlapping.
-    func stretches(in rects: [CGRect]) -> [ClosedRange<CGFloat>] {
+    /// - Parameter bent: the same thread with a loop in it.
+    func stretches(in rects: [CGRect], of bent: CGPath? = nil) -> [ClosedRange<CGFloat>] {
         var found: [ClosedRange<CGFloat>] = [], passed: CGFloat = 0, here = CGPoint.zero
-        path.flattened(threshold: 0.5).applyWithBlock { element in
+        (bent ?? path).flattened(threshold: 0.5).applyWithBlock { element in
             let next = element.pointee.points[0]
             defer { here = next }
             guard element.pointee.type == .addLineToPoint else { return }
