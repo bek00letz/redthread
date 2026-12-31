@@ -68,6 +68,31 @@ struct PlainTests {
         #expect(plan.leftAlone.filter { $0.reasons == [.outsideTheStory] }.count == 1 && plan.leftAlone.filter { $0.reasons == [.partOfAnotherName(nil)] }.count == (author == "Marta Hale" ? 2 : 0))
     }
 
+    @Test("A wife who goes by her husband’s name is asked about, whatever the author said about his", arguments: [[], ["John", "John Vance", "Mr. John Vance"]] as [Set<String>])
+    func hisWife(_ settled: Set<String>) async throws {
+        let text = "“Sit down,” said Mr. John Vance. John Vance was tired. He sat, and John poured the tea.\nMrs. John Vance smiled. Bo took Mrs. John Vance’s coat. “Yes,” said Mrs. John."
+        func plan(_ who: String, _ new: String) async throws -> (name: NewName, plan: RenamePlan) {
+            var story = try Story(text, rename: "\(who) > \(new)", people: "John Vance; Mrs. John Vance")
+            if !settled.isEmpty { story.project.keep(.onlyOne("John", in: story.project.worlds[0].id), ids: &story.ids) }
+            let record = await story.record(), entity = try #require(record.entity(story.item)), name = NewName(for: entity, in: record, to: new)
+            return (name, Renamer.withKnownWords.plan(name, in: story.project, record: record, settled: settled))
+        }
+        let (_, his) = try await plan("John Vance", "Peter Hale"), second = his.look.filter { $0.reasons.contains(.afterTitle) }
+        #expect(second.map(\.old) == ["John Vance", "John Vance’s", "John"] && second.map(\.new) == ["Peter Hale", "Peter Hale’s", "Peter"])
+        #expect(his.sure.contains { $0.old == "John Vance" && $0.passage != nil } && his.sure.filter { $0.passage != nil }.allSatisfy { !$0.reasons.contains(.afterTitle) })
+        // Her new name says nothing about John.
+        let (name, hers) = try await plan("Mrs. John Vance", "Mrs. Edda Hale")
+        #expect(name.forms.map(\.old).sorted() == ["Mrs. John Vance", "Vance"])
+        #expect(!(hers.sure + hers.look).contains { $0.old.hasPrefix("John") } && hers.look.filter { $0.old.hasPrefix("Mrs. John Vance") }.count == 2)
+    }
+
+    @Test("What counts as a title in the language of the book counts here too")
+    func nurse() async throws {
+        let story = try Story("Marta Vance slept. Nurse Vance slept. Nurse Marta left.", rename: "Marta Vance > Edda Holm; Marta > Edda; Vance > Holm")
+        let plan = await story.plan()
+        #expect(plan.look.filter { $0.reasons.contains(.afterTitle) }.map(\.old) == ["Vance", "Nurse Marta"])
+    }
+
     /// Somebody who speaks again and again, as in any book.
     private let book = (1...8).map { "“That is \($0),” said Marta. Bo looked up." }.joined(separator: "\n") + "\n"
 

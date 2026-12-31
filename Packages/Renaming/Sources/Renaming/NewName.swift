@@ -34,9 +34,11 @@ public struct NewName: Hashable, Sendable {
     }
 
     /// Suggests what the other names become from the new full name. A nickname is kept until the author says otherwise.
-    public init(for entity: StoryEntity, to name: String) {
+    /// - Parameter record: who else is in the book, and what counts as a title there.
+    public init(for entity: StoryEntity, in record: StoryRecord, to name: String) {
         item = entity.id
-        let old = Parts(entity.names.map(\.text).max { Parts($0).core.count < Parts($1).core.count } ?? ""), new = Parts(name)
+        func parts(_ text: String) -> Parts { Parts(text, record.titleWords) }
+        let old = parts(entity.names.map(\.text).max { parts($0).core.count < parts($1).core.count } ?? ""), new = parts(name)
         // Only a person has a first name and a surname. Of a name nobody can place, just the whole one is suggested, and
         // the author fills in the rest.
         let isPerson = switch entity.kind { case .known(.person): true; case .known(.place), .unknown: false }
@@ -46,7 +48,7 @@ public struct NewName: Hashable, Sendable {
         }
         let full = new.core.joined(separator: " "), last = new.last
         for written in [old.text] + entity.names.map(\.text) {
-            let own = Parts(written), title = own.titles.map { $0 + " " }.joined()
+            let own = parts(written), title = own.titles.map { $0 + " " }.joined()
             if own.core == old.core, !own.core.isEmpty {
                 add(own.titles.isEmpty ? .full : .titled, written, own.titles == old.titles ? name : title + full)
             } else if isPerson, own.core.count == 1, own.core[0] == old.core.first {
@@ -58,7 +60,12 @@ public struct NewName: Hashable, Sendable {
             }
         }
         if isPerson, let oldLast = old.last {
-            add(.first, old.core[0], new.core.first)
+            // "Mrs. John Vance" is John's wife, and nobody calls her John.
+            let isHusbands = old.titles.contains { LanguageRules.titlesWithHisName.contains(Parts.plain($0)) } && (
+                PersonName(old.text, titleWords: record.titleWords)?.husband != nil
+                    || record.entities.contains { $0.id != entity.id && $0.world == entity.world && $0.names.contains { parts($0.text).core == old.core } }
+            )
+            if !isHusbands { add(.first, old.core[0], new.core.first) }
             add(.last, oldLast, last)
         }
         self.forms = forms
@@ -70,13 +77,14 @@ public struct NewName: Hashable, Sendable {
         var titles: [String]
         var core: [String]
 
-        init(_ text: String) {
+        static func plain(_ word: String) -> String { word.lowercased().filter(\.isLetter) }
+
+        init(_ text: String, _ titleWords: Set<String>) {
             self.text = text
-            func plain(_ word: String) -> String { word.lowercased().filter(\.isLetter) }
             let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
-            titles = Array(words.prefix { LanguageRules.titles.contains(plain($0)) })
+            titles = Array(words.prefix { titleWords.contains(Self.plain($0)) })
             core = Array(words.dropFirst(titles.count))
-            if core.count > 1, LanguageRules.suffixes.contains(plain(core.last!)) { core.removeLast() }
+            if core.count > 1, LanguageRules.suffixes.contains(Self.plain(core.last!)) { core.removeLast() }
         }
 
         /// The surname with what belongs to it: "van Dell".

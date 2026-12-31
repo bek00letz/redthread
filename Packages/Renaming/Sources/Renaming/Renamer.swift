@@ -118,7 +118,7 @@ struct Search {
         var forms = name.forms
         var unasked: Set<String> = []
         for other in others where !forms.contains(where: { $0.old == other }) {
-            let words = other.split(separator: " "), titles = words.prefix { LanguageRules.titles.contains($0.lowercased().filter(\.isLetter)) }
+            let words = other.split(separator: " "), titles = words.prefix { record.titleWords.contains($0.lowercased().filter(\.isLetter)) }
             let rest = words.dropFirst(titles.count).joined(separator: " ")
             // "Aunt Marta" follows from "Marta".
             if !titles.isEmpty, let known = name.forms.first(where: { $0.old == rest }) {
@@ -343,7 +343,7 @@ struct Search {
                 }
                 let rest = words.filter { other.range.overlaps($0.range) && !named.overlaps($0.range) }.map { $0.key.lowercased() }
                 // "Miss Hale" may be another Hale, or this one with a title.
-                if rest.allSatisfy(LanguageRules.titles.contains) { others.insert(other.item); continue }
+                if rest.allSatisfy(record.titleWords.contains) { others.insert(other.item); continue }
                 let isAThing = record.entity(other.item)?.kind == .known(.place) && kind == .known(.person) && rest.contains { language?.things.contains($0) ?? false }
                 if cards.contains(other.item) || isAThing { return result(.leftAlone, [.partOfAnotherName(other.item)]) }
                 doubts.append(.partOfAnotherName(other.item))
@@ -418,7 +418,7 @@ struct Search {
     /// person, that is nobody else, unless they made a card for them.
     private func isNobodyElse(_ other: ItemID, _ form: NameForm) -> Bool {
         settled.contains(form.old) && !cards.contains(other) && record.entity(other)?.names.allSatisfy { other in
-            other.text == form.old || other.text.split(separator: " ").drop { LanguageRules.titles.contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters)) }.joined(separator: " ") == form.old
+            other.text == form.old || other.text.split(separator: " ").drop { record.titleWords.contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters)) }.joined(separator: " ") == form.old
         } ?? false
     }
 
@@ -479,7 +479,7 @@ struct Search {
         let isSpeaker = language.map { speaks(hit.words, words, $0) } ?? false, seen = shown[hit.pattern.form.old] ?? Shown()
 
         // The words before and after.
-        if let before, !first.gap.isEmpty, first.gap.allSatisfy(\.isWhitespace) || first.gap.first == "." && LanguageRules.titles.contains(before.key.lowercased()) {
+        if let before, !first.gap.isEmpty, first.gap.allSatisfy(\.isWhitespace) || first.gap.first == "." && record.titleWords.contains(before.key.lowercased()) {
             let key = before.key.lowercased(), startsSentence = isFirst(hit.words.lowerBound - 1, words)
             if LanguageRules.articles.contains(key) {
                 result.append(.afterArticle)
@@ -490,7 +490,7 @@ struct Search {
                 result.append(.mayBeAPlace)
             } else if language?.tellsApart.contains(key) ?? false {
                 result.append(.mayBeAnother)
-            } else if LanguageRules.titles.contains(key) {
+            } else if record.titleWords.contains(key) {
                 result.append(.afterTitle)
             } else if before.isCapitalised, before.key != "I", !startsSentence || !(language?.openers.contains(key) ?? false) {
                 result.append(.besideAName)
