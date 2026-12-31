@@ -106,7 +106,10 @@ extension SectionEditor {
         guard range.length > 0, let layout = page.layoutManager, let container = page.textContainer else {
             let caret = page.firstRect(forCharacterRange: range, actualRange: nil)
             guard let window = page.window else { return (visible(), page) }
-            return (page.convert(window.convertFromScreen(caret), from: nil), page)
+            var place = page.convert(window.convertFromScreen(caret), from: nil)
+            // A caret has no width, and a popover takes a place without one for the whole page.
+            place.size.width = max(1, place.width)
+            return (place, page)
         }
         let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil), origin = page.textContainerOrigin
         let whole = layout.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: origin.x, dy: origin.y)

@@ -39,7 +39,8 @@
 - **Its shortcut is not decided.** Only `WritingMenu.showStyles` knows it.
 - **No button takes words away.** With words selected, New scene begins with them.
 - **What a button says when pointed at comes from its menu item** (`MainMenu.tip`), so a changed shortcut is changed in one place.
-- **In a narrow window the title gives way,** not the buttons.
+- **In a narrow window the title gives way,** not the buttons. AppKit would do the opposite, so `TitleRoom` tries the
+  title at each width and hides it if a button would have to go.
 
 ## Quotes
 

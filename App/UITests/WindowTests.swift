@@ -209,8 +209,7 @@ final class WindowTests: XCTestCase {
 
     func testSectionMenuPutsThingsWhereTheyBelong() {
         launch("sections", ["RehearsalSample": "novel", "RehearsalLook": "light"])
-        let plus = app.windows.firstMatch.toolbars.descendants(matching: .any)
-            .matching(NSPredicate(format: "label IN %@ OR title == 'Add'", ["Add", "Add a section"])).firstMatch
+        let plus = addButton
         XCTAssertTrue(plus.waitForExistence(timeout: 5), app.windows.firstMatch.toolbars.firstMatch.debugDescription)
         plus.click()
         Thread.sleep(forTimeInterval: 0.6)
@@ -268,6 +267,10 @@ final class WindowTests: XCTestCase {
 
     private func button(_ label: String) -> XCUIElement {
         app.windows.firstMatch.toolbars.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+    private var addButton: XCUIElement {
+        app.windows.firstMatch.toolbars.descendants(matching: .any)
+            .matching(NSPredicate(format: "label IN %@ OR title == 'Add'", ["Add", "Add a section"])).firstMatch
     }
     private var styles: XCUIElement { app.popovers.firstMatch }
     private func style(_ title: String) -> XCUIElement { styles.radioButtons[title].firstMatch }
@@ -464,19 +467,30 @@ final class WindowTests: XCTestCase {
 
     /// The title gives way. The buttons stay, whole and inside the window.
     func testButtonsStayInANarrowWindow() {
-        let name = "The long and winding account of the ferry that crossed the salt water twice a day"
-        launch("narrow buttons", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalName": name])
-        let window = app.windows.firstMatch.frame
-        var last = window.minX
-        for label in ["Text styles", "New scene"] {
-            let frame = button(label).frame
-            XCTAssertTrue(frame.width > 20 && window.contains(frame) && frame.minX >= last, "\(label) \(frame) in \(window)")
-            last = frame.maxX
+        let long = "The long and winding account of the ferry that crossed the salt water twice a day"
+        for (name, picture) in [("The Salt Ferry", "narrow-short-book-title"), (long, "narrow-long-book-title")] {
+            launch("narrow buttons", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalName": name])
+            let window = app.windows.firstMatch.frame
+            var last = window.minX
+            for (label, button) in [("Text styles", button("Text styles")), ("New scene", button("New scene")), ("Add", addButton)] {
+                XCTAssertTrue(button.exists, "\(label) is not in the toolbar beside \(name)")
+                guard button.exists else { continue }
+                let frame = button.frame
+                XCTAssertTrue(frame.width > 20 && window.contains(frame) && frame.minX >= last, "\(label) \(frame) in \(window)")
+                last = frame.maxX
+            }
+            keep(picture)
+            if name == long {
+                openStyles()
+                Thread.sleep(forTimeInterval: 0.6)
+                keepScreen("text-styles-open-narrow")
+                app.typeKey(.escape, modifierFlags: [])
+            }
+            // With room again the title is back. See Rehearsal for these keys.
+            app.typeKey("9", modifierFlags: [.control, .option, .command])
+            wait("The title is back") { self.app.windows.firstMatch.staticTexts.allElementsBoundByIndex.contains { $0.value as? String == name } }
+            app.terminate()
         }
-        keep("narrow-long-book-title")
-        openStyles()
-        Thread.sleep(forTimeInterval: 0.6)
-        keepScreen("text-styles-open-narrow")
     }
 
     func testNamingAndDeletingInTheSidebar() {
