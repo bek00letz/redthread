@@ -57,7 +57,8 @@ What the model refuses is not asked again until the words or the model change. W
 | Is "her father" him? | yes, no, for these words only | `mention`, `not-about` |
 | Which of these? | one of them, none | `same-thing`, `different-things` |
 | Person, place or neither? | each | `is-a`, `not-a-name` |
-| Is everyone called this one person? | yes. For two people, `separate` | `only-one`, `mention` |
+| Is everyone called this one person? | yes. For two people the app opens the list below, and nothing is kept before that | `only-one`, `mention` |
+| Which Tom is this? | each of them | `mention` |
 | Is this place inside that one? | yes, no | `inside`, `not-inside` |
 | Whose is this? | one of them, not theirs, says nothing about anyone | `fact`, `not-about`, `misread` |
 | Two facts that don't fit | both are right | `still-fits` |
@@ -74,6 +75,14 @@ What the model refuses is not asked again until the words or the model change. W
 - A later answer replaces what it contradicts.
 - `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is.
 - `reader.lostAnswers` are answers that said something and whose words are gone from the text. `move(_:to:)` puts one on other words, `forget` lets it go, each as one undo. If the words come back, the answer holds again by itself. A fact about somebody nobody finds any more is one too, with `gone == nil`, once the model has read everything. Words in a chapter this Mac can't open are not called gone. A no is never listed: with its words gone it has nothing left to say.
+
+## Telling two with one name apart
+
+`reader.separation(of:)` has every place of the name and who is meant there, filled in by the same rule the next reading goes by ([MEMORY.md](MEMORY.md#two-with-one-name)). `say(person, at:)` settles one place or a whole chapter, and the others nearby follow. `reader.keep(separation)` keeps only what the author said and what the guesses rest on, as one undo. If the book is read again meanwhile, `goingOn` takes along what they said so far.
+
+`reader.join` makes them one again, as one undo. It takes back only the answers that told them apart. Everything else said about either of them stays, and finds the one who is left.
+
+**Who comes before what.** If two facts or ages don't fit and the text has a sign that there may be two, or it isn't clear who is meant, "one person or two?" is asked in their place. Only after "one person" does the contradiction come.
 
 ## Never asked twice
 

@@ -58,6 +58,7 @@
 - **The panel changes only while `WritingAttention` allows `.onApp`,** and comes up to date when the author `turned`. Anything new in it has to go through `refresh`, which asks for this. An answer or its undo is no writing. While the author looks at the panel, a row that leads to another chapter leaves the card as it is.
 - **`CardVisit` decides what a card may ask:** one question each time it is opened. It is in `StoryCards`, with its test.
 - **Which card is open is remembered while the book is open,** and nowhere else.
+- **`TellApartPage` stands in the place of the card** while the author tells two with one name apart. What it says is a `NamesakeList` from `StoryCards`. `PeopleController.separation` is what they said so far. It goes along with a new reading and is gone when they leave the page.
 - **A rehearsal reads without a language model,** so UI tests find the same people on every Mac (`PeopleTests`, sample `cast`).
 
 ## Two pages

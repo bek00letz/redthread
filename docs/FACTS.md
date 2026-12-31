@@ -136,7 +136,8 @@ A test holds both stories at no false alarm and no fact given to the wrong perso
 - **It misses more than it finds.** Most of all: what is said to "you" ("You had red hair"), sentences that turn around ("Below the dome was the library"), facts told by events ("she had sold tickets"), and what stands without a verb ("From Vell"). Beside a name it reads only what words can show: "Hanna, a retired judge, poured", "tall and thin, Oskar stooped". "Hanna, a nurse on the night ward, sat" is passed over, because "Hanna, a nurse behind her chair, sat" is about two people.
 - After "everyone but" or "all the men but" nothing is read about the one named, not even in "nobody but Oskar had blue eyes".
 - A nickname the memory hasn't joined to its name has a card of its own, until the author answers the memory's question.
-- Two people joined by mistake share a card, and may look like a contradiction.
+- Two people with one name share a card if nothing in the text shows that there are two, and may look like a contradiction. With any sign of it the author is asked first whether they are one ([READING.md](READING.md#telling-two-with-one-name-apart)).
+- A fact from a place where it isn't clear who of two with one name is meant is on neither card.
 - After a dream, a photograph or a memory, the rest of the paragraph is read as part of it and left out.
 - **English only.** Another language is one more `FactLanguage`, which is a table of words and no code, as long as the language puts who before the verb and describing words before the thing. Others need more. It also needs a `TimeLanguage`. In a language without a table nothing is read, and `report.unknownLanguages` says so.
 
