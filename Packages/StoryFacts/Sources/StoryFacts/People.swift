@@ -14,6 +14,7 @@ enum Owner: Hashable, Sendable {
 struct People: Hashable, Sendable {
     /// The pronoun each person goes by, where a title says it, or the book shows it again and again.
     private(set) var pronouns: [ItemID: String] = [:]
+    /// Without those of whom nobody knows whether they are somebody or somewhere. Nothing is said of them.
     private(set) var kinds: [ItemID: EntityKind] = [:]
 
     init(_ pages: [Page]) {
@@ -21,7 +22,7 @@ struct People: Hashable, Sendable {
         for page in pages {
             for token in page.tokens {
                 guard let name = token.name else { continue }
-                kinds[name.item] = name.kind
+                if case .known(let kind) = name.kind { kinds[name.item] = kind }
                 if name.isSure, let title = page.language.value("title", token.key) { titles[name.item] = title }
             }
             // A letter names whom it is written to, and its "he" is somebody else.
@@ -51,7 +52,10 @@ struct People: Hashable, Sendable {
     static func isStranger(_ page: Page, _ index: Int) -> Bool {
         let token = page.tokens[index]
         if let person = token.person { return !person.isSure }
-        guard token.name == nil else { return false }
+        if let name = token.name {
+            // "He" may be this one, and nobody knows whether it is anyone.
+            return switch name.kind { case .unknown: true; case .known: false }
+        }
         if page.has("someone", index) {
             var before = index - 1
             while before >= 0, index - before < 6, !page.has("be", before), page.tokens[before].name == nil,

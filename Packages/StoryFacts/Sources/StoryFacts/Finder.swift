@@ -162,8 +162,11 @@ struct Finder {
         }
     }
 
+    /// Nil also for a name that may be of a person or of a place. Every fact is about one or the other, so it has none
+    /// until the author says which.
     private func named(_ index: Int) -> Owner? {
-        tokens[index].name.map { $0.isSure ? .one(.item($0.item)) : .open([.item($0.item)]) }
+        guard let name = tokens[index].name, case .known = name.kind else { return nil }
+        return name.isSure ? .one(.item(name.item)) : .open([.item(name.item)])
     }
 
     /// Whether a word opens a clause, so that a name there does something and isn't done to.
@@ -534,6 +537,7 @@ struct Finder {
         readPieces(from: index + 1, of: owner, about, saying, verb: "had", isEarlier: isEarlier)
     }
 
+    /// Whoever tells the story, or writes the letter, is a person.
     private func kind(of owner: Owner) -> EntityKind {
         if case .item(let item)? = owner.candidates.first { people.kinds[item] ?? .person } else { .person }
     }

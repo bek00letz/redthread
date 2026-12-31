@@ -4,10 +4,10 @@ import ProjectModel
 import StoryMemory
 import Testing
 
-/// Finding names and joining them.
+/// Finding names and joining them. Without the plain rules, so that only the names given here are in play.
 @Suite struct WhoAndWhereTests {
     private func read(_ project: Project, _ model: FakeModel, answers: [AuthorAnswer] = []) async -> StoryRecord {
-        await MemoryReader(suggester: model).read(project, answers: answers).record
+        await MemoryReader(suggester: model, finder: nil).read(project, answers: answers).record
     }
 
     @Test func everyMentionPointsAtItsExactWords() async throws {
@@ -22,7 +22,7 @@ import Testing
         #expect(record.one("Anna")?.mentions.count == 1)
         // However the accent was typed, it is one name, and the words stay as they were typed.
         #expect(record.entities.first { $0.label == "Zoë" }?.mentions.count == 3)
-        #expect(record.one("Oslo")?.kind == .place)
+        #expect(record.one("Oslo")?.kind == .known(.place))
     }
 
     @Test func aFullStopEndsANameUnlessItIsAnAbbreviation() async throws {
@@ -285,7 +285,7 @@ import Testing
             #expect(record.certainty(of: "the captain", in: ann) == .certain)
             #expect(record.one("Ann") != nil && record.one("Ann")?.id != ann?.id)
             #expect(record.one("Dawn") == nil)
-            #expect(record.one("Ness")?.kind == .place && record.one("Ness")?.kindJudgement.certainty == .certain)
+            #expect(record.one("Ness")?.kind == .known(.place) && record.one("Ness")?.kindJudgement.certainty == .certain)
             #expect(record.containments.map(\.judgement) == [.author])
             #expect(record.questions.isEmpty)
             cache = reading.cache
@@ -446,7 +446,8 @@ import Testing
         _ = await MemoryReader(suggester: asked).read(project, cache: without.cache)
         #expect(!asked.take().isEmpty)
         let nothing = await MemoryReader(suggester: nil).read(project)
-        #expect(nothing.record.entities.isEmpty && nothing.report.unread.count == nothing.report.pieces)
+        // Plain rules find some of them, which is not the same as having read the book.
+        #expect(nothing.record.one("Ann Lee") != nil && nothing.report.unread.count == nothing.report.pieces && !nothing.report.isComplete)
     }
 
     @Test func aRefusalLosesOnlyThatPassage() async throws {

@@ -1,0 +1,70 @@
+# lockgate | third | dark | en
+They found {p:wystan|Wystan Orme} below the lock gate at {l:hexley|Hexley}, with his pockets full of nails. {p:dilys|Dilys} would not look. “He owed {p:crabbe|Crabbe} money,” she said. “Everybody in {l:hexley|Hexley} owed {p:crabbe|Crabbe} money.”
+
+{p:crabbe|Crabbe} sent flowers. Lilies, mostly.
+
+# fever | third | dark | en
+On Wednesday the fever reached the third ward. {p:imrie|Sister Imrie} moved the beds apart and opened every window. Water was boiled. Sheets were burned. By Friday {p:lorcan|Lorcan} no longer knew his own brother, and called him {p:papa|Papa}.
+
+“Let him,” said {p:imrie|Sister Imrie}. “{p:papa|Papa} will do.”
+
+# hope | third | calm | en
+{p:hope|Hope} had given up hope of the bus. She sat on her suitcase outside the {l:grand|Grand Hotel} and ate a pear. Faith, her mother used to say, is a matter of timetables.
+
+“You'll be {p:hope|Hope Winterson},” said a man with an umbrella. “{p:bertil|Bertil} sent me. From {l:osterby|Osterby}.”
+
+# rose | third | calm | en
+Will you hold the ladder, or will {p:will|Will}? Rose petals had blocked the gutter again. {p:rose|Rose} laughed from the roof, and {p:will|Will} held the ladder with both hands and his eyes shut.
+
+“Left a bit,” called {p:rose|Rose}.
+
+# border | third | dark | en
+The Turks held the bridge and the Russians held the hill, and between them lay {l:dobrin|Dobrin}, which had nothing left to hold. {p:yeva|Yeva Lisak} kept eleven people in her cellar. They spoke Greek, Polish and a little French, and they prayed in all of them.
+
+“How long?” asked {p:matthias|Matthias}. {p:yeva|Yeva} held up four fingers.
+
+# notice | third | calm | en
+DANGER OF DEATH
+
+KEEP OUT
+
+{p:osgood|Osgood} read the sign twice. “It doesn't say whose,” he told {p:minna|Minna}, and he climbed the fence. The path went down through nettles to {l:sorrel|Sorrel Water}, which on the map of the Royal Survey was marked as a swamp.
+
+# script | third | calm | en
+INT. {l:lighthouse|KELPIE LIGHTHOUSE} - NIGHT
+
+{p:isolde|ISOLDE} (40s) trims the lamp. The door bangs. {p:fergus|FERGUS} comes in, soaked.
+
+{p:fergus|FERGUS}
+
+You left the boat out.
+
+{p:isolde|ISOLDE}
+
+I left you out.
+
+{p:isolde|Isolde} turns the key. {p:fergus|Fergus} laughs, then stops.
+
+# asylum | third | dark | en
+Doctor's orders were that nobody should tell her. So {p:thirza|Thirza Bell} learned it from the newspaper, wrapped round a herring: {p:edmund|Edmund Bell}, of {l:cooper|Cooper's Yard}, by his own hand. She smoothed it flat on the bed. {p:edmund|Edmund}. They had even spelled it right.
+
+# recital | third | calm | en
+Before the Beethoven {p:odile|Odile} dropped her music. “Leave it,” hissed {p:aunt|Aunt Constance}. Page nine had gone under the piano, where {p:lucasz|Łukasz} was hiding from his own turn, and {p:lucasz|Łukasz} handed it up to her without a word.
+
+# quiet | third | calm | en
+Snow came in the night and stayed. Bread rose. Somewhere a dog objected to something, and gave up. She read until noon, and then she read the same page again. Tomorrow would be Monday. Perhaps the post would come.
+
+# pont | third | dark | fr
+Quand {p:mathilde|Mathilde Roussel} arriva au pont, la voiture brûlait encore. « Reculez ! » cria {p:lenoir|Lenoir}. Le vent venait de {l:saintorme|Saint-Orme}, et personne n'avait appelé les pompiers.
+
+{p:mathilde|Mathilde} regarda ses mains. Mardi, elle avait promis à {p:lenoir|Lenoir} de ne plus revenir.
+
+# ofen | third | dark | de
+Der Ofen war kalt, als {p:annegret|Annegret} aus dem Dorf zurückkam. Auf dem Tisch lagen das Messer, ein Brief und die Uhr ihres Vaters. „{p:jost|Jost}?“, rief sie. Niemand gab Antwort.
+
+Erst am Abend fand Frau {p:kessler|Kessler} ihn im Wald hinter {l:grauental|Grauental}, unter der Brücke. {p:annegret|Annegret} hatte den Brief da schon verbrannt.
+
+# feria | third | calm | es
+{p:remedios|Remedios} vendía naranjas en la plaza de {l:valdemora|Valdemora}. —Dame dos —dijo {p:ignacio|Ignacio Luna}—, pero de las buenas. Era domingo y no había nadie más.
+
+{p:ignacio|Ignacio} pagó con un billete viejo. {p:remedios|Remedios} se rió de él hasta el lunes.

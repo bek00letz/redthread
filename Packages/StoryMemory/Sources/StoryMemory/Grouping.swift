@@ -9,7 +9,7 @@ struct Group: Sendable {
         var judgement: Judgement
     }
 
-    var kind: EntityKind
+    var kind: FoundKind
     var links: [Link]
     var hits: [(form: Int, hit: Hit)]
     var isNamed = true
@@ -30,7 +30,7 @@ struct Grouping {
 
     let forms: Forms
     let rules: AuthorRules
-    let kinds: [EntityKind]
+    let kinds: [FoundKind]
     let opinions: [AuthorRules.Pair: Bool]
     let dates: (Hit) -> Set<String>
     private(set) var groups: [Group] = []
@@ -43,7 +43,7 @@ struct Grouping {
     private var claims: Set<[Int]> = []
 
     init(
-        forms: Forms, rules: AuthorRules, kinds: [EntityKind], suggestions: [Suggestion],
+        forms: Forms, rules: AuthorRules, kinds: [FoundKind], suggestions: [Suggestion],
         opinions: [NameOpinion], dates: @escaping (Hit) -> Set<String>
     ) {
         self.forms = forms
@@ -64,8 +64,9 @@ struct Grouping {
 
         let present = forms.all.indices.filter { !forms.all[$0].hits.isEmpty || rules.names.contains(forms.all[$0].key) }
             .sorted { order($0) < order($1) }
-        groupPeople(present.filter { kinds[$0] == .person })
-        groupPlaces(present.filter { kinds[$0] == .place })
+        groupPeople(present.filter { kinds[$0] == .known(.person) })
+        groupPlaces(present.filter { kinds[$0] == .known(.place) })
+        groupUnknown(present.filter { kinds[$0] == .unknown })
         askAboutClaims()
         joinWhatTheAuthorJoined()
     }
@@ -218,7 +219,24 @@ struct Grouping {
         for form in places where !joinAuthors(form) && !joinOtherAlphabet(form) { start(form) }
     }
 
-    // MARK: Both
+    // MARK: Neither, as far as anybody knows
+
+    /// "Corrin" is Corrin Vale where the text knows her. Otherwise it stands alone: that a short name is the first name
+    /// of a longer one holds for people, and nobody knows whether this is one.
+    private mutating func groupUnknown(_ names: [Int]) {
+        for form in names where !joinAuthors(form) {
+            let options = forms.all[form].words.count == 1 ? candidates(for: form) { $0.core.contains(forms.all[form].words[0]) } : []
+            if options.count > 1 {
+                share(form, among: options)
+            } else if let group = options.first {
+                attach(form, to: group, Judgement(.likely, [groups[group].links.contains { forms.all[$0.form].core.first == forms.all[form].words[0] } ? .firstName : .surname]))
+            } else if !joinOtherAlphabet(form) {
+                start(form)
+            }
+        }
+    }
+
+    // MARK: All
 
     @discardableResult
     private mutating func start(_ form: Int) -> Int {
@@ -250,6 +268,7 @@ struct Grouping {
 
     private mutating func link(_ form: Int, to group: Int, _ judgement: Judgement) {
         groups[group].links.append(Group.Link(form: form, judgement: judgement))
+        if groups[group].kind == .unknown { groups[group].kind = kinds[form] }
         groups[group].hits += forms.all[form].hits.map { (form, $0) }
     }
 
@@ -257,7 +276,7 @@ struct Grouping {
     private mutating func joinAuthors(_ form: Int) -> Bool {
         let key = forms.all[form].key
         let options = groups.indices.filter { group in
-            groups[group].kind == kinds[form] && allows(form, group)
+            fits(form, group) && allows(form, group)
                 && groups[group].links.contains { rules.saysSame(key, forms.all[$0.form].key) }
         }
         guard options.count == 1 else { return false }
@@ -270,10 +289,10 @@ struct Grouping {
         let name = compared(form)
         guard !name.isEmpty else { return false }
         var same: [Int] = [], close: [Int] = []
-        for group in groups.indices where groups[group].kind == kinds[form] && allows(form, group) {
+        for group in groups.indices where fits(form, group) && allows(form, group) {
             var best: LanguageRules.Likeness?
             for other in groups[group].links.map({ compared($0.form) }) where !other.isEmpty {
-                let part = kinds[form] == .person && name.count == 1 ? [other[0]] : other
+                let part = groups[group].kind == .known(.person) && name.count == 1 ? [other[0]] : other
                 switch LanguageRules.likeness(name, part) {
                 case .same?: best = .same
                 case .close? where best == nil: best = .close
@@ -294,13 +313,18 @@ struct Grouping {
 
     /// The words that tell one name from another. A title counts only for places: "St. Ives".
     private func compared(_ form: Int) -> [String] {
-        let form = forms.all[form], isPlace = kinds[forms[form.key]!] == .place
+        let form = forms.all[form], isPlace = kinds[forms[form.key]!] == .known(.place)
         return isPlace ? form.words : form.core
+    }
+
+    /// Whether what is known about the two leaves room for them being one.
+    private func fits(_ form: Int, _ group: Int) -> Bool {
+        groups[group].kind == kinds[form] || groups[group].kind == .unknown || kinds[form] == .unknown
     }
 
     private func candidates(for form: Int, where fits: (Form) -> Bool) -> [Int] {
         groups.indices.filter { group in
-            groups[group].kind == .person && allows(form, group)
+            groups[group].kind == .known(.person) && allows(form, group)
                 && groups[group].links.contains { $0.form != form && fits(forms.all[$0.form]) }
         }
     }
@@ -362,7 +386,7 @@ struct Grouping {
     /// Two full names in one alphabet with nothing in common are two people, whatever a model says.
     /// "Holm" and "Holm Mill" are two places.
     private func couldBeOne(_ one: Int, _ two: Int) -> Bool {
-        if groups[one].kind == .place {
+        if groups[one].kind == .known(.place) {
             let left = compared(groups[one].links[0].form), right = compared(groups[two].links[0].form)
             if left.starts(with: right) || right.starts(with: left) { return false }
         }
@@ -392,6 +416,7 @@ struct Grouping {
                 link.judgement.reasons == [.mainName] ? Group.Link(form: link.form, judgement: old ?? link.judgement) : link
             }
             groups[kept].hits += moved.hits
+            if groups[kept].kind == .unknown { groups[kept].kind = moved.kind }
             groups[kept].isNamed = groups[kept].isNamed || moved.isNamed
             groups[kept].isUndecided = groups[kept].isUndecided && moved.isUndecided
             groups[other].links = []

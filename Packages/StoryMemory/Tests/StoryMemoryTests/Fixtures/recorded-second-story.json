@@ -41,6 +41,9 @@
             "kind" : "place",
             "written" : "Upper Sallow"
           }
+        ],
+        "notNames" : [
+
         ]
       },
       "passage" : "Petra Lund had been the only doctor in Carrow for nineteen years, and in all that time nobody had telephoned her about a tree.\n“It is ringing,” said August Fenn. “The whole orchard. You had better come.”\nShe drove out along Sallow Road with the window down. Larkhouse stood in Upper Sallow. It had stood there empty since old Tobias Fenn was carried out of it, and the bottles he had hung in the apple trees were still there, hundreds of them, green and brown and blue."
@@ -61,6 +64,9 @@
             "kind" : "person",
             "written" : "Petra"
           }
+        ],
+        "notNames" : [
+
         ]
       },
       "passage" : "Petra switched off the engine. August was right. There was no wind, and the bottles were ringing."
@@ -107,6 +113,9 @@
             "sameAs" : "Will Harrow",
             "written" : "Will"
           }
+        ],
+        "notNames" : [
+
         ]
       },
       "passage" : "“Nobody calls me August but my sister,” he said. “Gus will do.”\nThey walked under the first row. Gus kept his hands in his pockets, as his grandfather had taught him to near glass.\n“Who else has heard it?” asked the doctor.\n“Will Harrow, from the garage. And the Vance girl, but she hears all sorts of things.”\n“Will you show me where it began?”\nHe showed her. It was an ordinary tree with a rope round it, and on the rope there was a brass tag stamped Lund Street, 14."
@@ -142,6 +151,9 @@
             "kind" : "person",
             "written" : "Petra"
           }
+        ],
+        "notNames" : [
+
         ]
       },
       "passage" : "In Carrow the story had arrived before they did. Mrs. Vance was telling it across the counter of the bakery, with her daughter Petra Vance beside her, eating the corner off a loaf.\n“She put her ear against the bark,” said Mrs. Vance. “Tell them, Petra.”\nPetra told them. She was nine, and she told it well. She said there was somebody in the tree and that he was counting.\n“Counting what?” asked Will.\n“Days,” said Petra."
@@ -199,6 +211,9 @@
             "kind" : "place",
             "written" : "Naxos"
           }
+        ],
+        "notNames" : [
+
         ]
       },
       "passage" : "It rained for most of August. Gus sat in the kitchen at Larkhouse with a letter he could not read. The signature he could manage. Νίκος, it said, and under that a drawing of a bottle.\n“That will be Nikos Arvanis,” said his sister. Marian Fenn had come up from Lower Sallow with the baby on her hip. “He blew the glass for the old man. He went home to Naxos before we were born.”\n“Then why is he writing now?”\nMarian shifted the baby. Tobias Fenn was seven weeks old, had his great-grandfather's ears, and was asleep."
@@ -234,6 +249,9 @@
             "kind" : "place",
             "written" : "Lund Street"
           }
+        ],
+        "notNames" : [
+          "Monday"
         ]
       },
       "passage" : "Dr. Lund found the house at last. Lund Street was a row of six doors behind the station, and number fourteen had never been built.\n“There is no fourteen,” said the woman at number six. She was called Dorothea Vance and she had flour to the elbows. “My husband's people have been here since the street was laid. Gus Fenn asked me the same thing on Monday.”\n“Did he say why?”\n“He said a tree told him. I said, will it tell him who pays for my window?”"
@@ -249,6 +267,9 @@
             "kind" : "person",
             "written" : "The doctor"
           }
+        ],
+        "notNames" : [
+
         ]
       },
       "passage" : "The doctor wrote the number down anyway."
@@ -299,10 +320,13 @@
             "kind" : "person",
             "written" : "Petra"
           }
+        ],
+        "notNames" : [
+
         ]
       },
       "passage" : "Nikos came on the last ferry, a small man with burned hands. Will brought him up from Carrow in the garage van and did not charge him.\n“You kept them,” Nikos said, looking up into the branches. “Tobias said he would. One for every day until I came back.”\nGus said nothing. Beside him Marian was crying, and Tobias had woken up and was looking at the light in the glass with great attention.\n“How many are there?” asked Petra Lund.\n“Ask the girl,” said Will. “Ask Petra. She has been counting.”"
     }
   ],
-  "model" : "apple-on-device/2/27.2"
+  "model" : "apple-on-device/3/27.2"
 }

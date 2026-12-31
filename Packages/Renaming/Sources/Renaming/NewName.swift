@@ -37,7 +37,9 @@ public struct NewName: Hashable, Sendable {
     public init(for entity: StoryEntity, to name: String) {
         item = entity.id
         let old = Parts(entity.names.map(\.text).max { Parts($0).core.count < Parts($1).core.count } ?? ""), new = Parts(name)
-        let isPerson = entity.kind == .person
+        // Only a person has a first name and a surname. Of a name nobody can place, just the whole one is suggested, and
+        // the author fills in the rest.
+        let isPerson = switch entity.kind { case .known(.person): true; case .known(.place), .unknown: false }
         var forms: [NameForm] = []
         func add(_ role: NameForm.Role, _ text: String, _ new: String?) {
             if !text.isEmpty, !forms.contains(where: { $0.old == text }) { forms.append(NameForm(role, text, to: new)) }

@@ -24,6 +24,8 @@ struct Resolver {
     private var firstIdentities: [String: UUID]
     private var taken: Set<ItemID> = []
     private var setAside: [String] = []
+    /// What plain rules read as a longer name and a model as a shorter one, by the longer: "Left Munich" and "Munich".
+    private var shortened: [String: String] = [:]
 
     init(project: Project, blocks: [ReadBlock], answers: [AuthorAnswer], cache: ReadingCache, classes: KnownClasses) {
         self.classes = classes
@@ -58,9 +60,11 @@ struct Resolver {
         var places: [Int: [(hit: Hit, id: ItemID)]] = [:]
         for (group, id) in zip(grouping.groups, ids) {
             guard let id, let main = group.links.first else { continue }
-            let entity = self.entity(id, group, kind: judged[main.form].1, grouping, world)
+            // The kind comes from the name that shows it: "Corrin" shows nothing where "Mrs. Corrin" does.
+            let shown = group.links.first { judged[$0.form].0 == group.kind } ?? main
+            let entity = self.entity(id, group, kind: judged[shown.form].1, grouping, world)
             record.entities.append(entity)
-            if group.kind == .place {
+            if entity.kind == .known(.place) {
                 for (_, hit) in group.hits { places[hit.block, default: []].append((hit, id)) }
             }
             if entity.kindJudgement.certainty == .question {
@@ -73,7 +77,7 @@ struct Resolver {
         for item in rules.items where taken.insert(item.id).inserted {
             // Known to the author, with no mention that is surely theirs.
             record.entities.append(StoryEntity(
-                id: item.id, world: world, kind: item.kind, kindJudgement: .author, isNamed: true,
+                id: item.id, world: world, kind: .known(item.kind), kindJudgement: .author, isNamed: true,
                 names: item.names.map { FoundName($0, .author) }, mentions: []
             ))
         }
@@ -89,8 +93,8 @@ struct Resolver {
             .find(claims: claims, rules: rules) { key in
                 forms[key].flatMap { form in
                     zip(grouping.groups, ids).first { group, _ in
-                        group.kind == .place && !group.isUndecided && group.links.contains { $0.form == form }
-                    }?.1
+                        group.kind == .known(.place) && !group.isUndecided && group.links.contains { $0.form == form }
+                    }?.1.flatMap { id in record.entity(id)?.kind == .known(.place) ? id : nil }
                 }
             }
         record.containments += found.containments
@@ -103,10 +107,20 @@ struct Resolver {
         _ world: WorldID, _ claims: [Claim], _ rules: AuthorRules, allDates: Set<String>
     ) -> Forms {
         var forms = Forms(blocks: blocks, world: world)
-        for claim in claims { forms.take(claim) }
-        for name in rules.names { if let form = Form(written: name) { forms.add(form, vote: rules.kinds[form.key]) } }
+        for claim in claims.filter({ !$0.isFromRules }) + claims.filter(\.isFromRules) { forms.take(claim) }
+        forms.note(notNames: claims.flatMap(\.suggestion.notNames))
+        for name in rules.names { if let form = Form(written: name) { forms.add(form, vote: rules.kinds[form.key].map(FoundKind.known) ?? .unknown) } }
         forms.remove { rules.notNames.contains($0.key) }
-        forms.deriveShorterNames { Self.kind(of: $0, rules) == .person }
+        // "Left Munich at noon." The rules can't know that the first word is none of the name. A model that lists Munich does,
+        // if that word only has its capital from the sentence, or if the model says that it is no name.
+        shortened = [:]
+        for form in forms.all where form.isFromRules && form.words.count > 1 && !rules.names.contains(form.key) {
+            guard let rest = forms[form.words.dropFirst().joined(separator: " ")].map({ forms.all[$0] }), !rest.isFromRules, !rest.votes.isEmpty,
+                  forms.denied.contains(form.words[0]) || forms.alwaysStartsSentences(form) else { continue }
+            shortened[form.key] = rest.key
+        }
+        forms.remove { shortened[$0.key] != nil }
+        forms.deriveShorterNames { Self.kind(of: $0, rules) == .known(.person) }
         forms.remove { rules.notNames.contains($0.key) }
         forms.search()
 
@@ -127,18 +141,30 @@ struct Resolver {
         return forms
     }
 
-    private static func kind(of form: Form, _ rules: AuthorRules) -> EntityKind {
-        rules.kinds[form.key] ?? (form.votes[.person, default: 0] >= form.votes[.place, default: 0] ? .person : .place)
+    /// What to go by when names are joined: the author's word, or what most passages say. Read both ways it still is
+    /// what most say here, so that one slip doesn't take somebody apart. The record then says that it is not known.
+    private static func kind(of form: Form, _ rules: AuthorRules) -> FoundKind {
+        if let kind = rules.kinds[form.key] { return .known(kind) }
+        if form.votes.isEmpty { return .unknown }
+        return .known(form.votes[.person, default: 0] >= form.votes[.place, default: 0] ? .person : .place)
     }
 
-    private func judgedKind(of form: Form, in forms: Forms, _ rules: AuthorRules) -> (EntityKind, Judgement) {
+    private func judgedKind(of form: Form, in forms: Forms, _ rules: AuthorRules) -> (FoundKind, Judgement) {
         let kind = Self.kind(of: form, rules)
         if rules.kinds[form.key] != nil { return (kind, .author) }
         let people = form.votes[.person, default: 0], places = form.votes[.place, default: 0]
+        // None for a name that only the author uses.
+        var sources: [Reason] = form.isFromRules || form.votes.isEmpty ? [] : [.modelSuggests]
+        if form.isFromRules || form.kindByRules != nil { sources.append(.plainRules) }
+        // Asked about this very word, a model said that it is no name, and none says that it is. That it was only left out means nothing.
+        if form.isFromRules, forms.denied.contains(form.key) { sources.append(.modelDisagrees) }
+        if kind == .unknown { return (kind, Judgement(.question, sources + [.kindUnknown])) }
         // One slip among many readings is not worth a question.
         if min(people, places) * 3 > max(people, places) { return (kind, Judgement(.question, [.readAsPersonAndPlace])) }
-        if !rules.names.contains(form.key), forms.onlyStartsSentences(form) { return (kind, Judgement(.question, [.modelSuggests, .onlyStartsSentences])) }
-        return (kind, Judgement(.likely, [.modelSuggests]))
+        if case .known(let other)? = form.kindByRules, .known(other) != kind { return (kind, Judgement(.question, [.readAsPersonAndPlace])) }
+        if sources.last == .modelDisagrees { return (kind, Judgement(.question, sources)) }
+        if !rules.names.contains(form.key), forms.onlyStartsSentences(form) { return (kind, Judgement(.question, sources + [.onlyStartsSentences])) }
+        return (kind, Judgement(.likely, sources))
     }
 
     private func entity(
@@ -178,7 +204,7 @@ struct Resolver {
             return FoundName(written ?? form.key, isItems ? .author : link.judgement)
         }
         return StoryEntity(
-            id: id, world: world, kind: group.kind, kindJudgement: kind, isNamed: group.isNamed, names: names, mentions: mentions
+            id: id, world: world, kind: kind.reasons.contains(.readAsPersonAndPlace) ? .unknown : group.kind, kindJudgement: kind, isNamed: group.isNamed, names: names, mentions: mentions
         )
     }
 
@@ -254,6 +280,16 @@ struct Resolver {
                     taken.insert(old)
                 }
             }
+        }
+        // A name that is now read longer or shorter: "Kelpie" is only written in "Kelpie Rock", or "Left Munich" is Munich.
+        // Its card goes on under the other name.
+        let read = forms.all.filter { $0.hits.isEmpty && $0.form == .name }.map { ($0.key, $0.key) } + shortened.sorted { $0.key < $1.key }
+        let renamed = read.compactMap { old, new in oldIdentities[Self.name(old, world)].map { (key: " \(new) ", id: ItemID($0)) } }
+        for (index, group) in groups.enumerated() where ids[index] == nil && !group.isUndecided && !group.links.isEmpty {
+            let names = keys(group).map { " \($0) " }
+            guard let old = renamed.first(where: { one in !taken.contains(one.id) && names.contains { $0.contains(one.key) } }) else { continue }
+            ids[index] = old.id
+            taken.insert(old.id)
         }
         var written: Set<String> = []
         for (index, group) in groups.enumerated() where !group.links.isEmpty {
@@ -351,7 +387,8 @@ struct Resolver {
         }
         // An item the author joined to another leads to the one that remains.
         let id = project.item(id)?.id ?? id
-        var kind = EntityKind.person
+        // Whoever else has this name says what it names. Where nobody does, the author hasn't said it either.
+        var kind = FoundKind.unknown
         for index in record.entities.indices {
             guard record.entities[index].mentions.contains(where: overlaps) else { continue }
             kind = record.entities[index].kind
@@ -375,10 +412,12 @@ struct Resolver {
             }
             if !record.entities[index].names.contains(where: { $0.text == name.text }) { record.entities[index].names.append(name) }
         } else {
-            record.entities.append(StoryEntity(
-                id: id, world: block.world, kind: kind, kindJudgement: .author, isNamed: true,
-                names: [name], mentions: [mention]
-            ))
+            let entity = StoryEntity(
+                id: id, world: block.world, kind: kind, kindJudgement: kind == .unknown ? Judgement(.question, [.kindUnknown]) : .author,
+                isNamed: true, names: [name], mentions: [mention]
+            )
+            record.entities.append(entity)
+            if kind == .unknown { record.questions.append(question(.kind(id), block.world, [.kindUnknown], [entity])) }
         }
     }
 }

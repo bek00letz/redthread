@@ -79,7 +79,9 @@ struct Search {
     private let pointedElsewhere: Set<Passage>, isSomeoneElses: [String: Set<String>]
     /// Forms the author wasn't asked about.
     private let unasked: Set<String>
-    private let cards: Set<ItemID>, isPlace: Bool
+    private let cards: Set<ItemID>
+    /// Unknown also for a thing: then no word is doubted for sounding like a place, or like somebody.
+    private let kind: FoundKind
     /// Forms of which the author said that everyone written this way is one person or place.
     private let onlyOne: Set<String>
     private let notNames: Set<String>
@@ -99,7 +101,7 @@ struct Search {
         self.languages = languages
         let entity = record.entity(name.item), item = project.item(name.item)
         world = entity?.world ?? item?.world ?? project.worlds[0].id
-        isPlace = (entity?.kind).map { $0 == .place } ?? (item?.foundAs == .place)
+        kind = entity?.kind ?? (item?.foundAs == .place ? .known(.place) : item?.foundAs == .person ? .known(.person) : .unknown)
         cards = Set(project.items.flatMap { [$0.id] + $0.absorbed.map(\.id) })
         // Names the author was not shown are found too, and put to them.
         let others = (entity?.names.map(\.text) ?? []) + (item.map { [$0.name.string] + $0.otherNames.map(\.text.string) } ?? [])
@@ -326,7 +328,7 @@ struct Search {
                 let rest = words.filter { other.range.overlaps($0.range) && !named.overlaps($0.range) }.map { $0.key.lowercased() }
                 // "Miss Hale" may be another Hale, or this one with a title.
                 if rest.allSatisfy(LanguageRules.titles.contains) { others.insert(other.item); continue }
-                let isAThing = record.entity(other.item)?.kind == .place && !isPlace && rest.contains { language?.things.contains($0) ?? false }
+                let isAThing = record.entity(other.item)?.kind == .known(.place) && kind == .known(.person) && rest.contains { language?.things.contains($0) ?? false }
                 if cards.contains(other.item) || isAThing { return result(.leftAlone, [.partOfAnotherName(other.item)]) }
                 doubts.append(.partOfAnotherName(other.item))
             }
@@ -379,7 +381,9 @@ struct Search {
         return record.entities.filter { entity in
             entity.world == world && entity.id != name.item && !ownCards.contains(entity.id) && entity.names.contains { other in
                 let theirs = Words.read(other.text).map(\.key)
-                return theirs == words || !isSettled && entity.kind == .person && words.count == 1 && theirs.contains(words[0])
+                // "Vale" may be Corrin Vale also while nobody knows what Corrin Vale is.
+                let mayBePerson = switch entity.kind { case .known(.person), .unknown: true; case .known(.place): false }
+                return theirs == words || !isSettled && mayBePerson && words.count == 1 && theirs.contains(words[0])
             }
         }.map(\.id)
     }
@@ -427,7 +431,7 @@ struct Search {
                 result.append(.afterArticle)
             } else if language?.things.contains(key) ?? false {
                 result.append(.mayBeAThing)
-            } else if !isPlace, hit.words.count == 1, last.end == last.range.upperBound, let language, isBeforeAPlace(hit.words.lowerBound - 1, words, language) {
+            } else if kind == .known(.person), hit.words.count == 1, last.end == last.range.upperBound, let language, isBeforeAPlace(hit.words.lowerBound - 1, words, language) {
                 result.append(.mayBeAPlace)
             } else if language?.tellsApart.contains(key) ?? false {
                 result.append(.mayBeAnother)
@@ -450,10 +454,13 @@ struct Search {
         if let language { result += explained(hit.words, words, language) }
         if hit.words.count == 1, let language, !language.plainEndings.isEmpty, !result.contains(.mayBeAPlace) {
             let tag = tagged(first, plain, .nameType, language.code)
-            if isPlace {
-                if tag == .personalName { result.append(.mayBeAPerson) }
-            } else if tag == .placeName || isWellKnownPlace(first.key, language) || after.map({ $0.gap == ", " && $0.isCapitalised && isWellKnownPlace($0.key, language) }) ?? false {
-                result.append(.mayBeAPlace)
+            switch kind {
+            case .known(.place): if tag == .personalName { result.append(.mayBeAPerson) }
+            case .known(.person):
+                if tag == .placeName || isWellKnownPlace(first.key, language) || after.map({ $0.gap == ", " && $0.isCapitalised && isWellKnownPlace($0.key, language) }) ?? false {
+                    result.append(.mayBeAPlace)
+                }
+            case .unknown: break
             }
         }
         if case .block(let id) = text.place, let block = blocks[id] { result += marks(block, range, plain) }

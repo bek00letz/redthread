@@ -67,6 +67,8 @@ actor ReadingWorker {
     /// Questions that failed, and how often. After the second time they wait for the next launch.
     private var failed: [String: Int] = [:]
     private var failuresInARow = 0
+    /// Too many of them, and a result comes before the rest that is due.
+    private var needsRest = false
     private var trouble: ModelState?
     private var saved = ContinuousClock.now
 
@@ -110,7 +112,7 @@ actor ReadingWorker {
         }
         let setAside = file.stored.setAside
         failed = failed.filter { current.contains($0.key) }
-        func isLeft(_ id: String) -> Bool { setAside[id] == nil && failed[id, default: 0] < 2 }
+        func isLeft(_ id: String) -> Bool { setAside[id] == nil && !Self.isGivenUp(failed[id]) }
         open = Dictionary(grouping: who.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
         openPhrases = Dictionary(grouping: what.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
         sections = project.outline.all.filter { project.sections[$0] != nil }
@@ -130,19 +132,25 @@ actor ReadingWorker {
         return state == .ready ? trouble ?? .ready : state
     }
 
+    /// What failed twice waits for the next launch.
+    private static func isGivenUp(_ failures: Int?) -> Bool { failures ?? 0 >= 2 }
+
     // MARK: Asking
 
     /// Puts the next question to the model, the ones nearest to where the author is first.
     func ask(near place: SectionID?) async -> Step {
         guard let model else { return .without(.none) }
         guard let question = next(near: place) else {
-            if isNew { return .workOut }
+            // What failed once is asked a second time, and the next result opens it again.
+            if isNew || failed.values.contains(where: { !Self.isGivenUp($0) }) { return .workOut }
+            needsRest = false
             (asked, fraction, isShowingProgress) = (.zero, 0, false)
             return .done
         }
         if isNew, askedSince >= max(pace.betweenResults, cost * 10) { return .workOut }
         if file.stored.isPaused { return stop(.wait(.paused)) }
         if let waiting = conditions.waiting { return stop(.wait(waiting)) }
+        if needsRest { return restFromFailing() }
         switch model.state(question.language) {
         case .ready: break
         case .unknownLanguage:
@@ -179,6 +187,11 @@ actor ReadingWorker {
     /// Before a wait that may be long, what was answered goes into a result.
     private func stop(_ step: Step) -> Step { isNew ? .workOut : step }
 
+    private func restFromFailing() -> Step {
+        needsRest = isNew
+        return stop(.without(.notAnswering))
+    }
+
     private func next(near place: SectionID?) -> Question? {
         let here = place.flatMap(sections.firstIndex) ?? 0
         // The chapter the author is in, then the one after it, the one before, and so on.
@@ -199,6 +212,7 @@ actor ReadingWorker {
     private func setAside(_ question: Question, _ problem: SuggesterProblem) {
         let id = question.id
         file.change { $0.setAside[id] = problem }
+        failed[id] = nil
         remove(question)
         // So that the result says it.
         isNew = true
@@ -221,7 +235,7 @@ actor ReadingWorker {
             guard failuresInARow >= pace.limits.failuresBeforeStopping else { return .passed }
             failuresInARow = 0
             trouble = .notAnswering
-            return stop(.without(.notAnswering))
+            return restFromFailing()
         }
     }
 

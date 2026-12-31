@@ -67,7 +67,7 @@ struct Story {
             default: break
             }
         }
-        let isPlace = suggested.contains { $0.written == items[0] && $0.kind == .place }
+        let isPlace = suggested.contains { $0.written == items[0] && $0.kind == .known(.place) }
         let item = project.addItem(ExactString(items[0]), foundAs: isPlace ? .place : .person, ids: &ids)
         try project.updateItem(item) { [items] in $0.otherNames = items.dropFirst().map { .init(ExactString($0)) } }
         for name in only { project.keep(.onlyOne(name, in: project.worlds[0].id), ids: &ids) }

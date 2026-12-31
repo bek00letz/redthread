@@ -3,6 +3,7 @@ import PracticeBook
 import ProjectModel
 import ProjectSession
 import StoryMemory
+import Synchronization
 import Testing
 @testable import StoryReading
 
@@ -129,6 +130,8 @@ struct ReadingTests {
             #expect(reading.model == state && suggester.asked == 0 && reader.progress == nil)
             // Dates need no names. The rest is said to be missing.
             #expect(!reading.timeline.moments.isEmpty && !reading.isComplete && reading.gaps.allSatisfy { $0.reason == .notYet })
+            // Plain rules need no model.
+            #expect(!reading.record.entities.isEmpty)
             await session.close()
         }
     }
@@ -141,6 +144,111 @@ struct ReadingTests {
         isThere.turn(nil)
         try await wait { reader.reading?.isComplete == true }
         #expect(reader.reading?.model == .ready)
+        await session.close()
+    }
+
+    /// Knows every other name of the test below, and takes its time.
+    private struct Halfway: NameSuggester {
+        static let names = ["Tobin", "Ysmay", "Corrin", "Pell", "Oskar", "Lizzie", "Anselm", "Greta", "Viktor", "Nadia", "Hugo", "Winnie"]
+        static let known = Set(names.enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element))
+        let fingerprint = "halfway"
+        func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
+            try await Task.sleep(for: .milliseconds(40))
+            return Suggestion(names: Self.known.sorted().filter { request.passage.contains($0) }.map { .init($0, .person) })
+        }
+    }
+
+    /// The rules have been through the book before the model says its first word. From then on nobody who is shown goes, gets
+    /// another card or another place in the list, whatever the model says or leaves out.
+    @Test func aModelAddsAndTakesNobodyAway() async throws {
+        var ids = IdentityMaker(Dice(3)), project = Project(id: ids.make(), title: "Trial")
+        for (number, name) in Halfway.names.enumerated() {
+            let id = try project.addSection(role: .chapter, ids: &ids)
+            // Of every third one nothing shows what it is, unless the Mac knows the name.
+            let text = number % 3 == 2 ? "Nobody spoke of \(name). They had all loved \(name) once." : "“No,” said \(name). They all liked \(name)."
+            try project.type(text, replacing: 0..<0, in: id, ids: &ids)
+        }
+        var pace = ReadingPace.hurried
+        (pace.limits.timePerPiece, pace.timePerPhrase, pace.betweenResults) = (.seconds(20), .seconds(20), .milliseconds(10))
+        let model = ReadingModel(names: Halfway(), phrases: PracticeSorter(PracticeSuggester())) { _ in .ready }
+        let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: pace)
+        var results: [(cards: [String: ItemID], order: [ItemID], gaps: Int, unknown: Set<String>)] = []
+        let watcher = NSObject()
+        reader.observe(watcher) { change in
+            guard change == .reading, let reading = reader.reading else { return }
+            let cards = Dictionary(reading.record.entities.map { ($0.label, $0.id) }) { first, _ in first }
+            results.append((cards, reading.order, reading.gaps.count, Set(reading.record.entities.filter { $0.kind == .unknown }.map(\.label))))
+        }
+        try await wait { reader.reading?.isComplete == true && reader.isAtRest }
+        let first = try #require(results.first), last = try #require(results.last)
+        #expect(Set(first.cards.keys) == Set(Halfway.names) && first.gaps == Halfway.names.count)
+        #expect(results.allSatisfy { $0.cards == first.cards && $0.order == first.order })
+        // What it knows is no question any more, and nothing else has changed.
+        #expect(last.gaps == 0 && last.unknown == first.unknown.subtracting(Halfway.known))
+        await session.close()
+    }
+
+    /// Knows nobody, and fails at every passage with this word until it is well again.
+    private final class Stumbling: NameSuggester {
+        let fingerprint = "stumbling", word: String
+        private let state = Mutex<(isWell: Bool, failures: [ContinuousClock.Instant])>((false, []))
+        init(at word: String) { self.word = word }
+        var failures: [ContinuousClock.Instant] { state.withLock { $0.failures } }
+        func recover() { state.withLock { $0.isWell = true } }
+        func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
+            let fails = state.withLock { state in
+                if state.isWell || !request.passage.contains(word) { return false }
+                state.failures.append(.now)
+                return true
+            }
+            if fails { throw SuggesterProblem.failed }
+            return Suggestion(names: [])
+        }
+    }
+
+    private func story(_ names: [String]) throws -> Project {
+        var ids = IdentityMaker(Dice(5)), project = Project(id: ids.make(), title: "Trial")
+        for name in names {
+            let id = try project.addSection(role: .chapter, ids: &ids)
+            try project.type("“No,” said \(name). They all liked \(name).", replacing: 0..<0, in: id, ids: &ids)
+        }
+        return project
+    }
+
+    @Test func whatFailedTwiceIsAskedAgainAfterTheNextLaunch() async throws {
+        let people = ["Ysmay", "Tobin", "Corrin"], project = try story(people), stumbling = Stumbling(at: "Tobin")
+        let model = ReadingModel(names: stumbling, phrases: PracticeSorter(PracticeSuggester())) { _ in .ready }
+        // Long limits, so that nothing fails but what should.
+        var pace = ReadingPace.hurried
+        (pace.limits.timePerPiece, pace.timePerPhrase) = (.seconds(20), .seconds(20))
+        func names(_ reader: BookReader) -> Set<String> { Set(reader.reading?.record.entities.map(\.label) ?? []) }
+
+        let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: pace)
+        try await wait { reader.isAtRest }
+        #expect(stumbling.failures.count == 2 && names(reader) == Set(people))
+        // The rules found him, and the passage is still said to be unread.
+        let home = reader.reading!.record.entities.first { $0.label == "Tobin" }!.mentions[0].section
+        #expect(reader.reading!.gaps.map(\.reason) == [.notYet] && reader.reading!.gaps.map(\.section) == [home])
+        await session.close()
+
+        stumbling.recover()
+        let again = BookReader(try desk.open(project), model: model, conditions: Weather(), pace: pace)
+        try await wait { again.reading?.isComplete == true && again.isAtRest }
+        #expect(names(again) == Set(people))
+        await again.close()
+    }
+
+    /// One that only ever fails gets two tries at each passage, with a rest after every third failure.
+    @Test func aModelThatOnlyFailsGetsTwoTriesAndRests() async throws {
+        let people = ["Ysmay", "Tobin", "Corrin", "Pell", "Oskar"], project = try story(people), stumbling = Stumbling(at: "said")
+        let model = ReadingModel(names: stumbling, phrases: PracticeSorter(PracticeSuggester(.failing(.failed)))) { _ in .ready }
+        let session = try desk.open(project), pace = ReadingPace.hurried
+        let reader = BookReader(session, model: model, conditions: Weather(), pace: pace)
+        try await wait { reader.isAtRest }
+        #expect(Set(reader.reading!.record.entities.map(\.label)) == Set(people) && reader.reading!.gaps.count == people.count)
+        let failures = stumbling.failures
+        #expect(failures.count == people.count * 2)
+        for (first, fourth) in zip(failures, failures.dropFirst(3)) { #expect(first.duration(to: fourth) >= pace.retry) }
         await session.close()
     }
 

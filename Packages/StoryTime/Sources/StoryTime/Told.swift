@@ -19,7 +19,8 @@ extension TimeReader {
     public func stretches(of block: TextBlock, language: LanguageTag, isAside: Bool = false, names: [Range<Int>] = []) -> [ToldStretch]? {
         guard let ready = ready(for: language) else { return nil }
         let nobody = ItemID(block.id.uuid)
-        let tokens = Tokens(block.plainText, ready, names: names.map { Named(range: $0, item: nobody, isPerson: false, isSure: true) }).all
+        // Only where a name stands matters here. As places, so that nobody is taken for who an age belongs to.
+        let tokens = Tokens(block.plainText, ready, names: names.map { Named(range: $0, item: nobody, kind: .known(.place), isSure: true) }).all
         var result: [ToldStretch] = []
         for (token, telling) in zip(tokens, Finder.tellings(tokens, block.kind, isAside: isAside, ready)) {
             if let last = result.last, last.sentence == token.sentence, last.isQuoted == token.isSpoken {

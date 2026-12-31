@@ -22,6 +22,8 @@ let package = Package(
         .target(name: "PracticeStories", dependencies: ["StoryMemory", core]),
         // Run by hand on a Mac with Apple's model, to record its raw answers for the tests.
         .executableTarget(name: "RecordAnswers", dependencies: ["StoryMemory", "AppleSuggester", "PracticeStories"]),
+        // What the plain rules find without a model. Run by hand.
+        .executableTarget(name: "TryNames", dependencies: ["StoryMemory", "PracticeStories", core]),
         .testTarget(
             name: "StoryMemoryTests",
             dependencies: ["StoryMemory", "PracticeStories", core],

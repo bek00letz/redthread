@@ -51,6 +51,13 @@ struct PlainLinesTests {
         ])
     }
 
+    @Test func onlyAPlainNeitherSaysThatAWordIsNoName() {
+        let words = ["Monday", "Winnie", "Maud", "The inspector", "Jude"]
+        let no = PlainLines.notNames(in: "Monday: neither\nWinnie = neither\nMaud: neither of them\nThe inspector: neither\nEleanor: neither", about: words, beside: [])
+        #expect(no == ["Monday", "Winnie"])
+        #expect(PlainLines.notNames(in: "Winnie: person\nWinnie: neither", about: words, beside: [.init("Winnie", .person)]).isEmpty)
+    }
+
     @Test func namesLeftOutAreAskedAbout() {
         let first: [Suggestion.Name] = [.init("Inspector Quist", .person), .init("Maud Ferrier", .person), .init("St. Jude's", .place)]
         let words = LeftOut.words(in: passage, after: first, language: "en")

@@ -203,7 +203,7 @@ public struct FactReader: Sendable {
             for mention in entity.mentions {
                 // "The kitchen" is as good a name for a room as any. "The doctor" may be somebody else tomorrow.
                 names[mention.passage.block, default: []].append(Named(
-                    range: mention.passage.range, item: entity.id, kind: entity.kind, isSure: mention.judgement.isPlain && (entity.isNamed || entity.kind == .place)
+                    range: mention.passage.range, item: entity.id, kind: entity.kind, isSure: mention.judgement.isPlain && (entity.isNamed || entity.kind == .known(.place))
                 ))
             }
         }

@@ -56,7 +56,35 @@ struct Desk {
     func words(_ words: String) -> Passage { text.passage(words)! }
 }
 
+/// Names Corrin and can't say whether that is somebody or somewhere.
+struct Unsure: NameSuggester {
+    let fingerprint = "unsure"
+    var kind: FoundKind
+    func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
+        Suggestion(names: [.init("Corrin", as: kind), .init("Mara", .person)].filter { request.passage.contains($0.written) })
+    }
+}
+
 struct FactTests {
+    // MARK: Without knowing what a name names
+
+    /// Every fact is about a person or about a place, so there is none about something that may be either.
+    @Test func aNameOfUnknownKindHasNoFactsAndMayBeWhoIsMeant() async throws {
+        let text = "They spoke of Corrin. Corrin had red hair. Corrin was a baker.", other = "Mara looked at Corrin. She had green eyes."
+        var desk = try await Desk(text, other)
+        func facts(_ kind: FoundKind) async -> FactReading {
+            desk.record = await MemoryReader(suggester: Unsure(kind: kind)).read(desk.text.project).record
+            return await desk.read()
+        }
+        let known = await facts(.known(.person))
+        #expect(!desk.about("Corrin", known).isEmpty)
+        let unknown = await facts(.unknown), corrin = desk.id("Corrin")
+        #expect(desk.record.entity(corrin)?.mentions.count == 4)
+        #expect(!(unknown.facts + unknown.questions).contains { $0.candidates.contains(.item(corrin)) })
+        // "She" may be Corrin, so nobody says it is Mara.
+        #expect(desk.about("Mara", unknown).isEmpty)
+    }
+
     // MARK: Without a model, or with one that fails
 
     @Test func withoutAModelItSaysWhatItCouldNotRead() async throws {

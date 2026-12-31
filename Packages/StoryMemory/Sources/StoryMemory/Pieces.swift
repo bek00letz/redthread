@@ -12,10 +12,56 @@ struct ReadBlock: Sendable {
     var language: LanguageTag
     var text: String
     var words: [Word]
+    var kind = BlockKind.paragraph
+    var role = Role.text
     /// Whether a new piece must begin here.
     var opensPiece: Bool
 
     var isEnglish: Bool { LanguageRules.isEnglish(language.description) }
+
+    /// What capitals mean in a paragraph.
+    enum Role: String, Sendable {
+        case text
+        /// A heading or a sign, where every word may have one.
+        case title
+        /// The name above somebody's lines in a script.
+        case cue
+        case sceneHeading
+    }
+
+    /// Whether all of it is in capitals, apart from what is in brackets.
+    fileprivate var isShouted: Bool {
+        var isInBrackets = false, hasWord = false
+        for word in words {
+            if let mark = word.gap.last(where: { "()".contains($0) }) { isInBrackets = mark == "(" }
+            if isInBrackets { continue }
+            if word.isShouted { hasWord = true } else if word.key.contains(where: \.isLowercase) { return false }
+        }
+        return hasWord
+    }
+
+    /// A project may say what a paragraph is. In text that came from elsewhere the capitals show it.
+    fileprivate func role(before next: ReadBlock?) -> Role {
+        switch kind {
+        case .cue: return .cue
+        case .sceneHeading: return .sceneHeading
+        case .heading, .transition: return .title
+        case .paragraph, .action, .dialogue: break
+        default: return .text
+        }
+        let isOpen = text.last { !$0.isWhitespace }.map { !".!?…:”\"»“,;".contains($0) } ?? true
+        if isShouted {
+            if SceneWords.openings.contains(words[0].key.lowercased()) { return .sceneHeading }
+            return isOpen && words.count <= 6 && next.map { !$0.isShouted && !$0.words.isEmpty && $0.section == section } == true ? .cue : .title
+        }
+        return isOpen && words.count > 2 && words.count(where: \.isCapitalised) * 3 >= words.count * 2 ? .title : .text
+    }
+}
+
+/// How scene headings are written: "INT. LARKHOUSE - NIGHT".
+enum SceneWords {
+    static let openings: Set<String> = ["int", "ext", "i", "e"]
+    static let times: Set<String> = ["day", "night", "morning", "evening", "dusk", "dawn", "later", "continuous"]
 }
 
 /// The paragraphs asked about together.
@@ -44,7 +90,7 @@ public enum Pieces {
                     let text = block.plainText
                     result.append(ReadBlock(
                         id: block.id, section: id, chapter: chapter, world: world, language: own,
-                        text: text, words: Words.read(text), opensPiece: opens && index == 0
+                        text: text, words: Words.read(text), kind: block.kind, opensPiece: opens && index == 0
                     ))
                     // Footnotes and captions hold paragraphs of their own.
                     for inline in block.inlines {
@@ -59,6 +105,7 @@ public enum Pieces {
             add(section.opening, in: language, opens: true)
             for scene in section.scenes { add(scene.blocks, in: language, opens: true) }
         }
+        for index in result.indices { result[index].role = result[index].role(before: index + 1 < result.count ? result[index + 1] : nil) }
         return result
     }
 
@@ -107,13 +154,32 @@ public struct ReadingCache: Codable, Hashable, Sendable {
         var suggestion: Suggestion
     }
 
+    /// What the plain rules saw in a passage.
+    struct Seen: Codable, Hashable, Sendable {
+        /// Fingerprint of the words and their language, as in `Answer`.
+        var passage: String
+        /// The rules, and anything else that decides what they see.
+        var by: String
+        var names: [String: NameFinder.Signs]
+    }
+
     var answers: [String: Answer] = [:]
+    var seen: [String: Seen] = [:]
     /// Which identity each name was given, so it stays when names are added or lost.
     var identities: [String: UUID] = [:]
     /// Which one each name was given first. Two that were taken for one and are two again get their own back.
     var firstIdentities: [String: UUID] = [:]
 
     public init() {}
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        answers = try container.decode([String: Answer].self, forKey: .answers)
+        // A file from before there were rules has none of it, and its answers are as good as ever.
+        seen = try container.decodeIfPresent([String: Seen].self, forKey: .seen) ?? [:]
+        identities = try container.decode([String: UUID].self, forKey: .identities)
+        firstIdentities = try container.decode([String: UUID].self, forKey: .firstIdentities)
+    }
 
     static func fingerprint(_ parts: String...) -> String {
         SHA256.hash(data: Data(parts.joined(separator: "\u{0}").utf8)).map { String(format: "%02x", $0) }.joined()

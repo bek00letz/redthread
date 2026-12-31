@@ -1,0 +1,535 @@
+{
+  "entries" : [
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Wystan Orme"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Dilys"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Crabbe"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Hexley"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "They found Wystan Orme below the lock gate at Hexley, with his pockets full of nails. Dilys would not look. “He owed Crabbe money,” she said. “Everybody in Hexley owed Crabbe money.”\nCrabbe sent flowers. Lilies, mostly."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Sister Imrie"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Lorcan"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "sameAs" : "Lorcan",
+            "written" : "Papa"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "On Wednesday the fever reached the third ward. Sister Imrie moved the beds apart and opened every window. Water was boiled. Sheets were burned. By Friday Lorcan no longer knew his own brother, and called him Papa.\n“Let him,” said Sister Imrie. “Papa will do.”"
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "sameAs" : "Hope Winterson",
+            "written" : "Hope"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Faith"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Hope Winterson"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "sameAs" : "a man with an umbrella",
+            "written" : "a man"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Bertil"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "the Grand Hotel"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Osterby"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "a man with an umbrella"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "Hope had given up hope of the bus. She sat on her suitcase outside the Grand Hotel and ate a pear. Faith, her mother used to say, is a matter of timetables.\n“You'll be Hope Winterson,” said a man with an umbrella. “Bertil sent me. From Osterby.”"
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Will"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Rose"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "Will you hold the ladder, or will Will? Rose petals had blocked the gutter again. Rose laughed from the roof, and Will held the ladder with both hands and his eyes shut.\n“Left a bit,” called Rose."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Yeva Lisak"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Matthias"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Turks"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Russians"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Dobrin"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Yeva"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "The Turks held the bridge and the Russians held the hill, and between them lay Dobrin, which had nothing left to hold. Yeva Lisak kept eleven people in her cellar. They spoke Greek, Polish and a little French, and they prayed in all of them.\n“How long?” asked Matthias. Yeva held up four fingers."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Osgood"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Minna"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Sorrel Water"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "the Royal Survey"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "OUT"
+          }
+        ],
+        "notNames" : [
+          "OF DEATH"
+        ]
+      },
+      "passage" : "DANGER OF DEATH\nKEEP OUT\nOsgood read the sign twice. “It doesn't say whose,” he told Minna, and he climbed the fence. The path went down through nettles to Sorrel Water, which on the map of the Royal Survey was marked as a swamp."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Isolde"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Fergus"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "LIGHTHOUSE"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "sameAs" : "Fergus",
+            "written" : "FERGUS"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "sameAs" : "Isolde",
+            "written" : "ISOLDE"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "INT. KELPIE LIGHTHOUSE - NIGHT\nISOLDE (40s) trims the lamp. The door bangs. FERGUS comes in, soaked.\nFERGUS\nYou left the boat out.\nISOLDE\nI left you out.\nIsolde turns the key. Fergus laughs, then stops."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "LIGHTHOUSE"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "FERGUS"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "INT. KELPIE LIGHTHOUSE - NIGHT\nISOLDE (40s) trims the lamp. The door bangs. FERGUS comes in, soaked.\nFERGUS"
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "You left the boat out."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "ISOLDE"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "ISOLDE\nI left you out."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Isolde"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Fergus"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "Isolde turns the key. Fergus laughs, then stops."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Thirza Bell"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Edmund Bell"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Cooper's Yard"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Doctor"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "sameAs" : "Edmund Bell",
+            "written" : "Edmund"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "Doctor's orders were that nobody should tell her. So Thirza Bell learned it from the newspaper, wrapped round a herring: Edmund Bell, of Cooper's Yard, by his own hand. She smoothed it flat on the bed. Edmund. They had even spelled it right."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Łukasz"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Odile"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Aunt Constance"
+          }
+        ],
+        "notNames" : [
+          "Beethoven"
+        ]
+      },
+      "passage" : "Before the Beethoven Odile dropped her music. “Leave it,” hissed Aunt Constance. Page nine had gone under the piano, where Łukasz was hiding from his own turn, and Łukasz handed it up to her without a word."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+
+        ],
+        "notNames" : [
+          "Monday"
+        ]
+      },
+      "passage" : "Snow came in the night and stayed. Bread rose. Somewhere a dog objected to something, and gave up. She read until noon, and then she read the same page again. Tomorrow would be Monday. Perhaps the post would come."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Mathilde Roussel"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Lenoir"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Saint-Orme"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "sameAs" : "Mathilde Roussel",
+            "written" : "Mathilde"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "Quand Mathilde Roussel arriva au pont, la voiture brûlait encore. « Reculez ! » cria Lenoir. Le vent venait de Saint-Orme, et personne n'avait appelé les pompiers.\nMathilde regarda ses mains. Mardi, elle avait promis à Lenoir de ne plus revenir."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Annegret"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Jost"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Frau Kessler"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Dorf"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Wald"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Grauental"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "Der Ofen war kalt, als Annegret aus dem Dorf zurückkam. Auf dem Tisch lagen das Messer, ein Brief und die Uhr ihres Vaters. „Jost?“, rief sie. Niemand gab Antwort.\nErst am Abend fand Frau Kessler ihn im Wald hinter Grauental, unter der Brücke. Annegret hatte den Brief da schon verbrannt."
+    },
+    {
+      "answer" : {
+        "inside" : [
+
+        ],
+        "names" : [
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Remedios"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Ignacio Luna"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "la plaza de Valdemora"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Ignacio"
+          }
+        ],
+        "notNames" : [
+
+        ]
+      },
+      "passage" : "Remedios vendía naranjas en la plaza de Valdemora. —Dame dos —dijo Ignacio Luna—, pero de las buenas. Era domingo y no había nadie más.\nIgnacio pagó con un billete viejo. Remedios se rió de él hasta el lunes."
+    }
+  ],
+  "model" : "apple-on-device/3/27.2"
+}
