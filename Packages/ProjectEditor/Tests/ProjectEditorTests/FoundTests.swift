@@ -49,6 +49,17 @@ struct FoundTests {
         #expect(marked.allSatisfy { ["tide", "\u{FFFC}"].contains($0.lowercased()) })
     }
 
+    /// Drawing the whole page again after every pause would make it stutter.
+    @Test func drawsAgainOnlyWhatChanged() throws {
+        bench.editor.showFound(result.matches, current: nil)
+        let before = bench.editor.foundMarks
+        #expect(before.changes(since: before).isEmpty)
+        #expect(before.changes(since: FoundMarks()) == before.words.map(\.range) && FoundMarks().changes(since: before).count == 8)
+        let third = try #require(result.matches.first { $0.text.kind == .words && $0.text.section == bench.editor.section })
+        bench.editor.showFound(result.matches, current: third.id)
+        #expect(Set(bench.editor.foundMarks.changes(since: before)).count == 1, "Only the one that is current now")
+    }
+
     @Test func goesToEveryPlace() throws {
         for match in result.matches {
             bench.editor.go(to: match)

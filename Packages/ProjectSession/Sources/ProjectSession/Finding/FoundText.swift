@@ -121,11 +121,21 @@ public struct FindResult: Sendable {
     /// Where the same places are in a newer result, after something was written around them. What was written over is gone.
     public func following(_ ids: Set<FindMatch.ID>, to new: FindResult) -> Set<FindMatch.ID> {
         if ids.isEmpty { return [] }
-        let wanted = Set(ids.map(\.place)), there = Set(new.matches.lazy.map(\.id))
-        func texts(_ result: FindResult) -> [TextPlace: FoundText] {
-            result.matches.reduce(into: [:]) { if wanted.contains($1.text.place) { $0[$1.text.place] = $1.text } }
+        let wanted = Set(ids.map(\.place))
+        // There can be a hundred thousand. Those in one text stand together, so each text is asked about only once.
+        func here(_ result: FindResult) -> (matches: [FindMatch], texts: [TextPlace: FoundText]) {
+            var matches: [FindMatch] = [], texts: [TextPlace: FoundText] = [:], last: FoundText?, isWanted = false
+            for match in result.matches {
+                if match.text !== last {
+                    last = match.text
+                    isWanted = wanted.contains(match.text.place)
+                    if isWanted { texts[match.text.place] = match.text }
+                }
+                if isWanted { matches.append(match) }
+            }
+            return (matches, texts)
         }
-        let before = texts(self), after = texts(new)
+        let (matches, before) = here(self), (others, after) = here(new), there = Set(others.lazy.map(\.id))
         var shifts: [TextPlace: (head: Int, tail: Int, growth: Int)] = [:]
         for (place, old) in before {
             guard let new = after[place], new.text != old.text else { continue }

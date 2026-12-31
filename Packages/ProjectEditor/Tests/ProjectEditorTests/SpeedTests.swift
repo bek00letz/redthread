@@ -94,6 +94,80 @@ struct SpeedTests {
         #expect(times.sorted()[times.count / 2] < 500)
     }
 
+    @Test("Finding and replacing, in 120,000 words")
+    func finding() async throws {
+        let bench = try Bench(try Self.book()), project = bench.session.project
+        func time(_ count: Int, _ body: (Int) async throws -> Void) async throws -> [Double] {
+            var times: [Double] = []
+            for index in 0..<count {
+                let start = ContinuousClock.now
+                try await body(index)
+                let time = start.duration(to: .now)
+                times.append(Double(time.components.attoseconds) / 1e15 + Double(time.components.seconds) * 1000)
+            }
+            return times
+        }
+        try report("Finding for the first time, in the background", try await time(6) { _ in
+            let found = await BookFinder().find(FindQuery("the"), in: project)
+            #expect((found?.matches.count ?? 0) > 5000)
+        })
+        let finder = BookFinder(), typed = "the lamps went out one by"
+        await finder.prepare(project, .project)
+        try report("Finding while the words are typed, in the background", try await time(typed.count) { index in
+            _ = await finder.find(FindQuery(String(typed.prefix(index + 1))), in: project)
+        })
+
+        /// Types with pauses, so that whatever follows has the time to.
+        func pausing(_ name: String) async throws {
+            let held = Heartbeat()
+            for letter in "her wet " {
+                bench.page.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0))
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            try report(name, [held.stop()])
+        }
+        bench.select(40)
+        try await pausing("Longest the page is held while writing with pauses")
+
+        // The worst there is: every e in the book is found, framed, and followed while the author writes.
+        let search = BookSearch(bench.session)
+        search.onChange = { [weak search] _ in
+            guard let search else { return }
+            bench.editor.showFound(search.result.matches, current: search.currentMatch?.id)
+        }
+        func settle(_ isTrue: () -> Bool) async {
+            let end = ContinuousClock.now + .seconds(20)
+            while !isTrue(), .now < end { try? await Task.sleep(for: .milliseconds(5)) }
+            #expect(isTrue())
+        }
+        search.open(.project, at: nil, isReplacing: true)
+        let letters = Array("and the lamps went out one by one along the wall ")
+        for (words, least, new) in [("the", 5000, 0), ("e", 50_000, 2)] {
+            search.look(for: FindQuery(words))
+            await settle { search.result.query.words == words && search.result.matches.count > least }
+            search.go(to: 2)
+            let count = search.result.matches.count
+            try await pausing("The same, with every “\(words)” in the book framed")
+            await settle { search.result.matches.count == count + new }
+            let times = try await time(120) { index in
+                bench.page.insertText(String(letters[index % letters.count]), replacementRange: NSRange(location: NSNotFound, length: 0))
+                bench.draw()
+            }
+            try report("Typing one letter, with every “\(words)” in the book framed", times)
+            #expect(times.sorted()[times.count * 95 / 100] < 32, "Typing must not stutter")
+        }
+
+        search.look(for: FindQuery("the"))
+        search.replace(with: "that")
+        await settle { search.result.query.words == "the" }
+        let places = search.plan?.count ?? 0, replacing = Heartbeat()
+        try report("Replacing \(places) places, with a version before", try await time(1) { _ in
+            _ = try await search.replaceAll(undoName: "Replace all", keeping: "Before")
+        })
+        try report("Longest the page is held by that", [replacing.stop()])
+        search.close()
+    }
+
     @Test("Opening, saving and the journal, with 120,000 words")
     func files() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "speed-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -126,6 +200,29 @@ struct SpeedTests {
         }
         try report("Writing to the journal, in the background", times)
         await session.close()
+    }
+}
+
+/// Says for how long nothing else could run on the main thread.
+@MainActor
+private final class Heartbeat {
+    private var longest = 0.0, isOver = false
+
+    init() {
+        Task {
+            var last = ContinuousClock.now
+            while !isOver {
+                try? await Task.sleep(for: .milliseconds(1))
+                let time = last.duration(to: .now)
+                longest = max(longest, Double(time.components.attoseconds) / 1e15 + Double(time.components.seconds) * 1000)
+                last = .now
+            }
+        }
+    }
+
+    func stop() -> Double {
+        isOver = true
+        return longest
     }
 }
 

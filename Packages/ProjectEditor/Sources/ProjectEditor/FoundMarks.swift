@@ -41,6 +41,24 @@ struct FoundMarks {
         }
     }
 
+    /// Where a frame has to come, go or look different.
+    func changes(since old: FoundMarks) -> [Range<Int>] {
+        var changed: [Range<Int>] = [], mine = words[...], others = old.words[...]
+        while let one = mine.first, let other = others.first {
+            if one == other {
+                mine.removeFirst()
+                others.removeFirst()
+            } else if (one.range.lowerBound, one.range.upperBound) <= (other.range.lowerBound, other.range.upperBound) {
+                changed.append(one.range)
+                mine.removeFirst()
+            } else {
+                changed.append(other.range)
+                others.removeFirst()
+            }
+        }
+        return changed + mine.map(\.range) + others.map(\.range)
+    }
+
     /// Goes along with an edit until the words are looked for again, so that nothing flickers under the hands.
     /// - Returns: whether one is gone.
     mutating func follow(_ old: Range<Int>, _ growth: Int) -> Bool {
@@ -70,8 +88,11 @@ extension SectionEditor {
 
     func placeFound() {
         guard let current = session.project.sections[section] else { return }
+        let old = foundMarks
         foundMarks.place(in: current)
-        page.needsDisplay = true
+        if old.title != foundMarks.title { page.setNeedsDisplay(titleView.frame.insetBy(dx: -4, dy: -4)) }
+        // While the author writes, nearly all of them are where they were, and the page needn't be drawn again.
+        page.redrawFound(foundMarks.changes(since: old))
     }
 
     /// Shows a place that was found, without taking the keyboard from where it is.
@@ -121,46 +142,72 @@ extension SectionEditor {
     }
 }
 
+/// The frames of one kind, drawn in one go: there can be hundreds in view.
 @MainActor
 enum FoundLook {
-    private static func shape(_ frame: NSRect, _ look: PageLook, inset: CGFloat) -> NSBezierPath {
-        let radius = max(3, (look.size / 5).rounded()), frame = frame.insetBy(dx: -2.5 + inset, dy: -1 + inset)
-        return NSBezierPath(roundedRect: frame, xRadius: radius - inset, yRadius: radius - inset)
+    /// How far a frame reaches past its words.
+    static let reach = NSSize(width: 2.5, height: 1)
+
+    private static func shapes(_ frames: [NSRect], _ look: PageLook, inset: CGFloat) -> NSBezierPath {
+        let radius = max(3, (look.size / 5).rounded()) - inset, path = NSBezierPath()
+        for frame in frames {
+            path.appendRoundedRect(frame.insetBy(dx: inset - reach.width, dy: inset - reach.height), xRadius: radius, yRadius: radius)
+        }
+        return path
     }
 
-    /// Behind the words.
-    static func fill(_ frame: NSRect, _ look: PageLook, isCurrent: Bool) {
-        PageColor.line.withAlphaComponent(isCurrent ? 0.28 : 0.1).setFill()
-        shape(frame, look, inset: 0).fill()
+    /// Behind the words. It covers the page instead of tinting it: measured, a see-through colour here nearly doubles
+    /// what it takes to draw the page.
+    static func fill(_ frames: [NSRect], _ look: PageLook, isCurrent: Bool) {
+        let line = PageColor.line, page = NSColor.textBackgroundColor
+        (page.blended(withFraction: isCurrent ? 0.28 : 0.1, of: line) ?? line.withAlphaComponent(isCurrent ? 0.28 : 0.1)).setFill()
+        shapes(frames, look, inset: 0).fill()
     }
 
     /// Over them, because a selection may lie on what is behind.
-    static func frame(_ frame: NSRect, _ look: PageLook, isCurrent: Bool, in appearance: NSAppearance) {
+    static func frame(_ frames: [NSRect], _ look: PageLook, isCurrent: Bool, in appearance: NSAppearance) {
         let width: CGFloat = isCurrent ? 2 : 1
         PageColor.line.withAlphaComponent(isCurrent || appearance.isHighContrast ? 1 : 0.65).setStroke()
-        let edge = shape(frame, look, inset: width / 2)
-        edge.lineWidth = width
-        edge.stroke()
+        let edges = shapes(frames, look, inset: width / 2)
+        edges.lineWidth = width
+        edges.stroke()
     }
 }
 
 extension WritingView {
     enum FoundLayer { case behind, over }
 
+    /// The frames to draw, those of the current place under true.
     /// - Parameter visible: the characters that are to be drawn.
-    func drawFound(_ layer: FoundLayer, _ owner: any WritingViewOwner, _ visible: NSRange) {
-        func draw(_ frame: NSRect, _ isCurrent: Bool) {
-            switch layer {
-            case .behind: FoundLook.fill(frame, owner.look, isCurrent: isCurrent)
-            case .over: FoundLook.frame(frame, owner.look, isCurrent: isCurrent, in: effectiveAppearance)
-            }
-        }
+    func findFrames(_ owner: any WritingViewOwner, _ visible: NSRange) -> [Bool: [NSRect]] {
+        var kinds: [Bool: [NSRect]] = [:]
         for place in owner.foundMarks.words {
             if place.range.lowerBound >= visible.upperBound { break }
-            guard place.range.upperBound > visible.location else { continue }
-            for frame in frames(of: place.range, owner.look) { draw(frame, place.isCurrent) }
+            if place.range.upperBound > visible.location { kinds[place.isCurrent, default: []] += frames(of: place.range, owner.look) }
         }
-        for (frame, isCurrent) in owner.foundInTitle { draw(frame, isCurrent) }
+        for (frame, isCurrent) in owner.foundInTitle { kinds[isCurrent, default: []].append(frame) }
+        return kinds
+    }
+
+    func drawFound(_ layer: FoundLayer, _ owner: any WritingViewOwner) {
+        for isCurrent in [false, true] {
+            guard let frames = foundFrames?[isCurrent] else { continue }
+            switch layer {
+            case .behind: FoundLook.fill(frames, owner.look, isCurrent: isCurrent)
+            case .over: FoundLook.frame(frames, owner.look, isCurrent: isCurrent, in: effectiveAppearance)
+            }
+        }
+    }
+
+    /// Draws the page again where frames changed, as far as it is in view.
+    func redrawFound(_ changed: [Range<Int>]) {
+        guard !changed.isEmpty, let owner, let layoutManager, let textContainer else { return }
+        let visible = characters(in: visibleRect, layoutManager, textContainer), seen = changed.filter { NSRange($0).intersection(visible) != nil }
+        // Asking where so many are costs more than drawing the page.
+        if seen.count > 40 || visible.length == 0 { return needsDisplay = true }
+        for range in seen where range.upperBound <= textStorage?.length ?? 0 {
+            for frame in frames(of: range, owner.look) { setNeedsDisplay(frame.insetBy(dx: -4, dy: -3)) }
+        }
     }
 
     /// Where characters are, line by line. A picture is framed as a whole, because its caption is part of it.

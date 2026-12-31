@@ -255,12 +255,12 @@ final class WritingView: NSTextView {
         else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawChanges(.added, owner, visible)
-        drawFound(.behind, owner, visible)
+        drawFound(.behind, owner)
         drawSceneBreaks(owner, visible, layoutManager, textContainer)
         drawLetterEdges(owner, visible, layoutManager)
     }
 
-    private func characters(in rect: NSRect, _ layoutManager: NSLayoutManager, _ container: NSTextContainer) -> NSRange {
+    func characters(in rect: NSRect, _ layoutManager: NSLayoutManager, _ container: NSTextContainer) -> NSRange {
         let origin = textContainerOrigin
         let glyphs = layoutManager.glyphRange(
             forBoundingRect: rect.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: 0, dy: -(owner?.sceneGap ?? 0)),
@@ -269,7 +269,20 @@ final class WritingView: NSTextView {
         return layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
     }
 
+    /// Worked out once for each time the page is drawn, because they are drawn in two parts, behind the words and over them.
+    var foundFrames: [Bool: [NSRect]]?
+
+    /// A frame around found words reaches a little past the line that AppKit draws again.
+    override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
+        let isFramed = owner?.foundMarks.isEmpty == false && !rect.isInfinite
+        super.setNeedsDisplay(isFramed ? rect.insetBy(dx: -4, dy: -3) : rect, avoidAdditionalLayout: flag)
+    }
+
     override func draw(_ rect: NSRect) {
+        if let owner, let layoutManager, let textContainer, !owner.foundMarks.isEmpty {
+            foundFrames = findFrames(owner, characters(in: rect, layoutManager, textContainer))
+        }
+        defer { foundFrames = nil }
         // AppKit leaves drawing cut off at the edges of the text, and a frame around the first word reaches past them.
         NSGraphicsContext.saveGraphicsState()
         super.draw(rect)
@@ -278,7 +291,7 @@ final class WritingView: NSTextView {
         guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawChanges(.cut, owner, visible)
-        drawFound(.over, owner, visible)
+        drawFound(.over, owner)
         for mark in owner.quoteMarks where NSLocationInRange(mark.position, visible) {
             owner.look.quoteMark(mark.words, isRightToLeft: mark.isRightToLeft)
                 .draw(with: NSRect(origin: place(of: mark, owner.look, layoutManager, textContainer).baseline, size: .zero), options: [])
