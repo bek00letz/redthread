@@ -121,7 +121,6 @@ final class Canvas: NSView {
         context.clip(to: part)
         look.groundColor.setFill()
         context.fill(part)
-        if look.ground == .dots { dots(camera, look, part) }
         let near = CGRect(origin: camera.toBoard(part.origin), size: CGSize(width: part.width / camera.zoom, height: part.height / camera.zoom))
             .insetBy(dx: -around, dy: -around)
         drawThreads(plan.threads(touching: near), plan, camera, board, context, screen)
@@ -155,24 +154,6 @@ final class Canvas: NSView {
         for guide in board.guides { draw(guide, camera, look) }
         if let frame = board.framed { drawFrame(camera.toView(frame), look) }
         if board.showsKeyboard { drawKeyboard(look) }
-    }
-
-    // MARK: Ground
-
-    private func dots(_ camera: Camera, _ look: BoardLook, _ part: CGRect) {
-        var gap: CGFloat = 24
-        while gap * camera.zoom < 14 { gap *= 2 }
-        let size: CGFloat = 2, from = camera.toBoard(CGPoint(x: part.minX - size, y: part.minY - size))
-        let to = camera.toBoard(CGPoint(x: part.maxX + size, y: part.maxY + size))
-        look.ink.withAlphaComponent(0.28).setFill()
-        var rects: [CGRect] = []
-        for x in stride(from: (from.x / gap).rounded(.down) * gap, through: to.x, by: gap) {
-            for y in stride(from: (from.y / gap).rounded(.down) * gap, through: to.y, by: gap) {
-                let place = camera.toView(CGPoint(x: x, y: y))
-                rects.append(CGRect(x: place.x - size / 2, y: place.y - size / 2, width: size, height: size))
-            }
-        }
-        NSGraphicsContext.current?.cgContext.fill(rects)
     }
 
     // MARK: Threads

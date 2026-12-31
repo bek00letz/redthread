@@ -210,6 +210,17 @@ Decided by the author. One Board entry in the sidebar, with a switch at the top.
 - **Plot: what is going on, and when?** Like a subway map. Chapters run left to right, the main plot is the red thread, and subplots are lines that join it, leave it and cross. An end that ties into nothing is something to finish. A line that goes quiet for a long time is marked.
 - **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
 
+## The board surface
+
+Decided by the author, for the pinboard and all three boards.
+
+- **The ground is plain.** No dots and no grid, so only what the author put there is to be seen.
+- **Cards have the colour of their kind.** In dark mode they are a deep shade of it with light words, not the pastel itself.
+- **Threads on the pinboard hang a little,** like thread between two pins.
+- **What is picked has a ring** in the accent colour, with a narrow gap around the card.
+- **One line shows where a card falls into line** with another while it is dragged. Between cards of one size there is only one each way, along the edge, so it doesn't run through the words.
+- **The red X on someone who has died is softened** and lies behind the words, so the name can still be read.
+
 ## App icon
 
 Chosen by the author. The master is `Design/icon.svg`: a page, three notes hanging over its edges, and red thread that dips only slightly between them. Every other version is made from it. Keep the positions of the notes and the tension of the thread.

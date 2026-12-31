@@ -1,13 +1,7 @@
 import AppKit
 
-/// Every visible choice about a board, in one place.
+/// What a board looks like, in one place. Decided by the author, see "The board surface" in docs/DESIGN.md.
 public struct BoardLook {
-    public enum Ground: Sendable { case plain, dots }
-    /// What a card does on a dark board: a deep shade of its colour, or the pastel itself.
-    public enum DarkCards: Sendable { case deep, pastel }
-
-    public var ground = Ground.plain
-    public var darkCards = DarkCards.deep
     /// The accent as a line: around what is picked, and where something lines up. The app gives its own.
     public var accent = NSColor.controlAccentColor
 
@@ -41,8 +35,8 @@ struct CardColors {
     let quiet: NSColor
     let edge: NSColor
 
-    init(_ color: NSColor, in look: BoardLook, _ appearance: NSAppearance) {
-        self.init(color, isDeep: appearance.isDark && look.darkCards == .deep, isHighContrast: appearance.isHighContrast)
+    init(_ color: NSColor, in appearance: NSAppearance) {
+        self.init(color, isDeep: appearance.isDark, isHighContrast: appearance.isHighContrast)
     }
 
     /// - Parameter isDeep: light words on a deep shade, and not dark ones on the colour as it is.

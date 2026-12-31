@@ -283,7 +283,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **`Plain` is arithmetic without a view:** the camera, the routes of threads, lining up, what is under the pointer. It is tested without a window.
 - **`Canvas` keeps the picture it drew last** and draws only the strip that came into sight or the part that changed. Whatever changes how something looks has to say so with `renew`. A test compares the kept picture with one drawn anew.
 - **Scrolling is Apple's,** with an empty view in the scroll view and the canvas behind it. The zoom is ours, because the canvas has to know it at every moment.
-- **Colours come from the owner:** `kind.color.chosen` for a card, `PageColor.line` as the accent. `CardColors` works out the words that can be read on them. Every open choice about the look is in `BoardLook`.
+- **Colours come from the owner:** `kind.color.chosen` for a card, `PageColor.line` as the accent. `CardColors` works out the words that can be read on them. The rest of the look is in `BoardLook`, as decided in [DESIGN.md](DESIGN.md#the-board-surface).
 - **One thing at a time can be worked in with a real view** (`work(on:with:)`), such as a note being written. Everything else is drawn.
 - **`swift run -c release -Xswiftc -enable-testing MeasureBoard`** measures it with 1,000 things and 1,500 threads. `BOARD_PICTURES=folder swift test` keeps pictures of it.
 

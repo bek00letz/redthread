@@ -49,14 +49,13 @@ struct PictureTests {
     func faithful() throws {
         let light = try #require(NSAppearance(named: .aqua))
         for pastel in Pastel.allCases {
-            #expect(CardColors(pastel.choice.chosen, in: BoardLook(), light).face == pastel.choice.chosen.usingColorSpace(.sRGB))
+            #expect(CardColors(pastel.choice.chosen, in: light).face == pastel.choice.chosen.usingColorSpace(.sRGB))
         }
     }
 
-    @Test("A picture that was moved, changed in places or zoomed is the same as one drawn anew", arguments: [BoardLook.Ground.plain, .dots])
-    func keptIsTrue(ground: BoardLook.Ground) throws {
+    @Test("A picture that was moved, changed in places or zoomed is the same as one drawn anew")
+    func keptIsTrue() throws {
         let contents = PracticeBoard.large(things: 80, threads: 120, .own), desk = Desk(contents, size: CGSize(width: 700, height: 500)), board = desk.board
-        board.look.ground = ground
         board.viewport = BoardViewport(center: CGPoint(x: 700, y: 500), zoom: 1)
         func same(_ what: String) throws {
             let size = board.bounds.size
@@ -104,7 +103,7 @@ struct PictureTests {
         #expect(try reds(nil) == 0)
     }
 
-    @Test("Every look, for the author to choose from")
+    @Test("The whole look, light, dark and in the hand")
     func forTheAuthor() throws {
         var look = BoardLook()
         look.accent = PageColor.line
@@ -119,18 +118,6 @@ struct PictureTests {
             desk.board.picked = ["perrin"]
             _ = try picture(desk.board, appearance, name)
         }
-        // The other way each of the open choices could go.
-        var other = look
-        other.ground = .dots
-        other.darkCards = .pastel
-        for (name, appearance) in [("3-other-light", NSAppearance.Name.aqua), ("4-other-dark", .darkAqua)] {
-            var contents = Self.pinned
-            for index in contents.threads.indices where contents.threads[index].shape == .curved { contents.threads[index].shape = .straight }
-            let desk = Desk(contents, size: CGSize(width: 1100, height: 720))
-            desk.board.look = other
-            desk.board.picked = ["perrin"]
-            _ = try picture(desk.board, appearance, name)
-        }
         // A card in the hand, falling into line with two others.
         let desk = family(look), start = desk.middle("harbour"), goal = desk.board.camera.toView(CGPoint(x: 92 + 3, y: 480))
         desk.board.press(start)
@@ -139,13 +126,13 @@ struct PictureTests {
             desk.board.drag(to: CGPoint(x: start.x + (goal.x - start.x) * part, y: start.y + (goal.y - start.y) * part), at: Double(step))
         }
         #expect(!desk.board.guides.isEmpty)
-        _ = try picture(desk.board, .aqua, "5-lining-up")
+        _ = try picture(desk.board, .aqua, "3-lining-up")
         desk.board.letGo()
 
         let large = Desk(PracticeBoard.large(things: 1_000, threads: 1_500, .own), size: CGSize(width: 1440, height: 900))
         large.board.look = look
         large.board.zoomToFit(nil)
-        _ = try picture(large.board, .aqua, "6-everything")
+        _ = try picture(large.board, .aqua, "4-everything")
     }
 
     /// A few of everything a board can show. Invented.

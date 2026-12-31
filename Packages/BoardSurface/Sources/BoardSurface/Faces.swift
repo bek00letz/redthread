@@ -31,9 +31,9 @@ struct FaceDrawing {
             drawing.draw(rect)
             NSGraphicsContext.restoreGraphicsState()
         case .drawing(let drawing):
-            plain(rect, CardColors(drawing.color, in: look, appearance), drawing.icon)
+            plain(rect, CardColors(drawing.color, in: appearance), drawing.icon)
         case .card(let card):
-            let colors = CardColors(card.color, in: look, appearance)
+            let colors = CardColors(card.color, in: appearance)
             if card.isOpenPlace { openPlace(rect, colors, zoom) } else { paper(rect, colors) }
             if card.ended != nil { cross(rect, detail == .sign) }
             switch detail {
