@@ -1,4 +1,5 @@
 import Foundation
+import Packing
 import ProjectModel
 
 /// A Word file made from a project, and what it does not hold.
@@ -31,7 +32,7 @@ public struct WordExport: Sendable {
     ) throws -> WordExport {
         var writer = WordWriter(project: project, options: options)
         try writer.write(picture)
-        return WordExport(data: try writer.finished(), report: writer.report)
+        return WordExport(data: try inWords { try writer.finished() }, report: writer.report)
     }
 }
 
@@ -442,36 +443,12 @@ private struct WordWriter {
 
     // MARK: Links
 
-    /// Only plain web and mail addresses go into the file's list of links. Programs refuse a whole file over one
-    /// address they cannot read, so everything else is written as a field, which may hold any words.
-    private static func isPlainAddress(_ link: String) -> Bool {
-        let lower = link.lowercased()
-        guard let start = ["https://", "http://", "mailto:"].first(where: { lower.hasPrefix($0) }) else { return false }
-        let rest = Array(link.utf8.dropFirst(start.utf8.count))
-        let signs = Set("-._~/?#&=+,;:@!$'()*%".utf8)
-        func isLetterOrDigit(_ byte: UInt8) -> Bool {
-            (0x30...0x39).contains(byte) || (0x41...0x5A).contains(byte) || (0x61...0x7A).contains(byte)
-        }
-        guard let first = rest.first, isLetterOrDigit(first), rest.allSatisfy({ isLetterOrDigit($0) || signs.contains($0) }),
-              rest.count(where: { $0 == UInt8(ascii: "#") }) <= 1 else { return false }
-        if start != "mailto:" {
-            // Between the slashes only a name, without a port or a user.
-            let host = rest.prefix { !"/?#".utf8.contains($0) }
-            let name = String(decoding: host, as: UTF8.self)
-            guard host.allSatisfy({ isLetterOrDigit($0) || $0 == 0x2D || $0 == 0x2E }), !name.contains(".."), !name.hasSuffix("-"),
-                  !name.contains(".-"), !name.contains("-.") else { return false }
-        }
-        for index in rest.indices where rest[index] == UInt8(ascii: "%") {
-            guard index + 2 < rest.count, rest[(index + 1)...(index + 2)].allSatisfy({ Character(UnicodeScalar($0)).isHexDigit })
-            else { return false }
-        }
-        return true
-    }
-
+    /// Programs refuse a whole file over one address they cannot read, so only plain ones go into its list of links.
+    /// Everything else is written as a field, which may hold any words.
     private mutating func beginning(_ link: ExactString, _ part: Part) -> String {
         report.add(.links)
         let address = link.string
-        if Self.isPlainAddress(address) {
+        if WebAddress.isPlain(address) {
             let id = part == .text
                 ? textLinks.id(type: "hyperlink", target: address, isExternal: true)
                 : noteLinks.id(type: "hyperlink", target: address, isExternal: true)
@@ -488,7 +465,7 @@ private struct WordWriter {
     }
 
     private func closing(_ link: ExactString, _ part: Part) -> String {
-        Self.isPlainAddress(link.string) ? "</w:hyperlink>" : "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+        WebAddress.isPlain(link.string) ? "</w:hyperlink>" : "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
     }
 
     // MARK: Pictures
