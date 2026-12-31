@@ -206,10 +206,10 @@ struct Composer {
             let above = lines.prefix { $0.range.lowerBound < one.place }
             append(Array(above), height: height(look), noteNumbers: numbers, start..<one.place)
             (lines, start) = (lines.dropFirst(above.count), one.place)
-            add(one, language)
+            add(one)
         }
         append(Array(lines), height: height(look), noteNumbers: numbers, start..<(.max))
-        for one in found where one.isPlate { add(one, language) }
+        for one in found where one.isPlate { add(one) }
         if design.keepsSpeeches { keepSpeech(block, text, look, indent: place.indent, numbers, isWhole: found.isEmpty, from: before, wasHeld) }
         if isOnlyPictures {
             return rules.passedPictures()
@@ -283,21 +283,22 @@ struct Composer {
 
     // MARK: Pictures
 
-    /// A picture in the text of a paragraph. Without a size there is nothing to show but its caption.
+    /// A picture in the text of a paragraph. Without a size there is nothing to show but its caption. That takes the
+    /// language of the paragraph.
     private struct Found {
-        var picture: Picture, size: CGSize?, place: Int
+        var picture: Picture, size: CGSize?, place: Int, language: LanguageTag
         var isPlate: Bool { picture.isPlate(isShown: size != nil) }
         var partsWords: Bool { picture.partsWords(isShown: size != nil) }
     }
 
-    private mutating func add(_ found: Found, _ language: LanguageTag) {
+    private mutating func add(_ found: Found) {
         // Words first, because a page of its own has to leave room for them.
         var look = PageDesign.Look(), captions = found.picture.caption, words: [(lines: [SetLine], numbers: [(place: Int, note: Int)])] = [], inner: [Found] = []
         (look.edge, look.scale) = (.centred, design.noteScale)
         while !captions.isEmpty {
             var numbers: [(place: Int, note: Int)] = [], pictures: [Found] = []
             // The writing page counts only what stands in the text itself.
-            let caption = captions.removeFirst(), text = compose(caption, language, look, nil, pictures: &pictures, numbers: &numbers) { _ in "*" }
+            let caption = captions.removeFirst(), text = compose(caption, found.language, look, nil, pictures: &pictures, numbers: &numbers) { _ in "*" }
             inner += pictures
             if caption.pieces(nil).contains(where: \.hasLetters) { words.append((set(text, look), numbers)) }
         }
@@ -315,7 +316,7 @@ struct Composer {
             isHeld = false
             if found.size != nil || !words.isEmpty { space(0.5) }
         }
-        for one in inner { add(one, language) }
+        for one in inner { add(one) }
     }
 
     /// As large as it is, within what the page has room for.
@@ -370,10 +371,10 @@ struct Composer {
 
     private mutating func add(_ footnote: Footnote, _ mark: String, _ outer: LanguageTag) {
         var start = mark + "\u{2002}", lines: [SetLine] = []
-        // One inside another follows it, as in Word files.
-        var waiting = [footnote.content]
+        // One inside another follows it, as in Word files, in the language of what it was in.
+        var waiting = [(blocks: footnote.content, language: outer)]
         while !waiting.isEmpty {
-            let blocks = waiting.removeFirst()
+            let (blocks, outer) = waiting.removeFirst()
             for (block, quotation) in zip(blocks, form.marks(around: blocks, in: outer)) {
                 var look = design.look(block.kind, level: 1), pictures: [Found] = [], inner: [Footnote] = []
                 look.scale = min(look.scale, 1) * design.noteScale
@@ -384,7 +385,7 @@ struct Composer {
                 start = ""
                 report.add(.nestedNotes, count: inner.count)
                 report.add(.picturesInNotes, count: pictures.count { $0.size != nil })
-                waiting += inner.map(\.content) + pictures.map(\.picture.caption).filter { !$0.isEmpty }
+                waiting += inner.map { ($0.content, block.header.language ?? outer) } + pictures.filter { !$0.picture.caption.isEmpty }.map { ($0.picture.caption, $0.language) }
                 lines += set(text, look)
             }
         }
@@ -454,7 +455,7 @@ struct Composer {
                 case .removed: report.add(.removedPictures, picture.alternativeText.string)
                 case .unreadable: report.add(.unreadablePictures, picture.alternativeText.string)
                 }
-                let found = Found(picture: picture, size: size, place: hasWords ? text.length : 0)
+                let found = Found(picture: picture, size: size, place: hasWords ? text.length : 0, language: language)
                 pictures.append(found)
                 if found.partsWords { needsBreak = true }
             case .unknown:

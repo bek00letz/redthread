@@ -400,4 +400,20 @@ extension XMLDocument {
         }
         return try EBook(book.project) { _ in photo }.data
     }
+
+    /// A note, a caption and everything inside them say the language of what is right around them.
+    @Test func everyNestedTextNamesItsLanguage() throws {
+        let made = try EBook(Book.withNestedNotes().project, pictures: RandomBook.picture), opened = try Opened(made.data)
+        for words in Book.nested {
+            let capitals = words.uppercased(with: Book.turkish)
+            let languages = try opened.pages.flatMap { try $0.page.values("//text()[contains(., '\(capitals)')]/ancestor::*[@*[name()='xml:lang']][1]/@*[name()='xml:lang']") }
+            #expect(languages == ["tr"], "\(words)")
+        }
+        for seed in 700..<740 {
+            var maker = RandomBook(seed: UInt64(seed))
+            let project = try maker.make(.novel), day = Date(timeIntervalSince1970: 0)
+            let taken = try EBook(project, on: day, pictures: RandomBook.picture), named = try EBook(project.namingLanguages(), on: day, pictures: RandomBook.picture)
+            #expect(taken.data == named.data, "seed \(seed)")
+        }
+    }
 }

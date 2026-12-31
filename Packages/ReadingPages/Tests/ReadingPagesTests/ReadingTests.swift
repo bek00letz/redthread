@@ -244,6 +244,24 @@ struct ReadingTests {
         #expect(!words.contains("Perhaps she lies"))
     }
 
+    /// The capitals of a name show the language: an i has a dot in Turkish ones.
+    @Test func aNoteInANoteSpeaksTheLanguageAroundIt() async throws {
+        let reader = try Reader { project, ids in
+            func block(_ words: ExactString, _ kind: BlockKind = .cue, _ language: LanguageTag? = nil, _ inner: [Inline] = []) -> TextBlock {
+                TextBlock(header: BlockHeader(id: ids.make(), kind: kind, language: language), inlines: [.text(words, .none)] + inner)
+            }
+            func note(_ content: TextBlock) -> Inline { .footnote(Footnote(id: ids.make(), content: [content])) }
+            let caption = block("caption", .cue), picture = Picture(id: ids.make(), asset: AssetName(data: Data(), fileExtension: "png")!, caption: [caption])
+            let outer = block("outer", .paragraph, "tr", [note(block("inner")), .picture(picture)])
+            let id = try project.addSection(role: .chapter, title: "The inn", ids: &ids)
+            let scene = ProjectScene(id: ids.make(), blocks: [block("text", .paragraph, nil, [note(outer)]), block("inside")])
+            try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [scene]))
+        }
+        await reader.come()
+        let book = try book(reader), words = reader.page.open.pages.flatMap { book.pages[$0].lines }.map { book.texts[$0.text].words($0.range) }
+        for shown in ["İNNER", "CAPTİON", "INSIDE"] { #expect(words.contains { $0.contains(shown) }, "\(shown)") }
+    }
+
     @Test func aBookWithoutWordsSaysSo() async throws {
         let reader = try Reader { _, _ in }
         await reader.come()
