@@ -29,6 +29,8 @@ public struct FactReading: Sendable {
     /// Two that don't seem to fit.
     public internal(set) var pairs: [Pair] = []
     public internal(set) var report = FactReport()
+    /// What is still to be asked, each question once, in reading order.
+    public internal(set) var open: [OpenPhrase] = []
     /// Hand this to the next reading.
     public internal(set) var cache = FactCache()
 
@@ -68,6 +70,15 @@ public struct FactReading: Sendable {
     }
 }
 
+/// A question about a phrase nobody has answered yet.
+public struct OpenPhrase: Hashable, Sendable, Identifiable {
+    /// The same for the same words, language and model.
+    public var id: String
+    /// Where the phrase is first.
+    public var section: SectionID
+    public var question: PhraseQuestion
+}
+
 /// Reads what the book says about the people and places the memory knows.
 ///
 /// Plain code cuts out the phrases, finds whose they are and how they are said. A model only names the kind of a phrase
@@ -100,9 +111,11 @@ public struct FactReader: Sendable {
     ///   - record: Who and where is in the story. Without it there is nobody to say anything about.
     ///   - timeline: Where the story is in time, if that is known.
     ///   - previous: The last reading by this reader. Saves time and changes nothing else.
+    ///   - isAsking: False to work with what is known and leave the rest in `open`, for whoever asks at their own pace
+    ///     with `ask`.
     public func read(
         _ project: Project, record: StoryRecord, timeline: Timeline? = nil, answers: [FactAnswer] = [], cache: FactCache = FactCache(),
-        previous: FactReading? = nil
+        previous: FactReading? = nil, isAsking: Bool = true
     ) async -> FactReading {
         var reading = FactReading()
         reading.kinds = kinds
@@ -116,7 +129,7 @@ public struct FactReader: Sendable {
         let old = reading.cache.answers
         reading.cache.answers = [:]
 
-        var found: [Fact] = [], failures = 0
+        var found: [Fact] = [], failures = 0, open: Set<String> = []
         for index in reading.finders.indices {
             let page = reading.pages[index]
             for phrase in reading.phrases[index] {
@@ -128,14 +141,17 @@ public struct FactReader: Sendable {
                         reading.report.reused += 1
                         reading.cache.answers[key] = answer
                     } else {
+                        let left = OpenPhrase(id: key + reading.cache.sorter, section: page.section, question: question)
                         do {
-                            guard let sorter else { throw SuggesterProblem.unavailable }
-                            guard failures < failuresBeforeStopping, !Task.isCancelled else { throw SuggesterProblem.notAsked }
-                            reading.report.asked += 1
-                            reading.cache.answers[key] = try await withDeadline(timePerPhrase) { try await sorter.sort(question) }
+                            guard isAsking, failures < failuresBeforeStopping, !Task.isCancelled else {
+                                throw sorter == nil ? SuggesterProblem.unavailable : .notAsked
+                            }
+                            if sorter != nil { reading.report.asked += 1 }
+                            reading.cache.keep(try await ask(left), about: left)
                             failures = 0
                         } catch {
-                            let problem = error as? SuggesterProblem ?? (error is CancellationError ? .notAsked : .failed)
+                            let problem = SuggesterProblem(error)
+                            if open.insert(left.id).inserted { reading.open.append(left) }
                             switch problem {
                             case .unavailable: failures = failuresBeforeStopping
                             case .tooSlow, .failed: failures += 1
@@ -161,6 +177,19 @@ public struct FactReader: Sendable {
         reading.questions = merged.filter { $0.owner == nil }
         reading.pairs = Clashes(facts: found, finders: reading.finders).pairs(besides: answers)
         return reading
+    }
+
+    /// Asks about one phrase. Keep the answer with `FactCache.keep`, and the next reading uses it.
+    /// - Returns: the word for a kind, or nothing if it fits none.
+    public func ask(_ phrase: OpenPhrase) async throws(SuggesterProblem) -> String {
+        guard let sorter else { throw .unavailable }
+        do {
+            let answer = try await withDeadline(timePerPhrase) { try await sorter.sort(phrase.question) }
+            // A model that repeats the question would otherwise leave the author's words in the cache.
+            return kinds.kind(answer, about: phrase.question.about) == nil ? "" : answer
+        } catch {
+            throw SuggesterProblem(error)
+        }
     }
 
     // MARK: The text

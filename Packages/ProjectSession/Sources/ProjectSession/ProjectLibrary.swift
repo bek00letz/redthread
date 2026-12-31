@@ -307,6 +307,10 @@ public final class ProjectLibrary {
         }
         try result.get()
         await forget(file)
+        // A second copy of the same project still has a use for it.
+        if let project = ProjectID(entry.project), !entries.values.contains(where: { $0.project == entry.project }) {
+            try? FileManager.default.removeItem(at: folders.reading(project))
+        }
     }
 
     /// The newest writing may be only in the journal, so it goes into the file before the file goes to the Trash.

@@ -1,0 +1,220 @@
+name: Packages
+
+# Everything small in one place. GitHub lends us only a few Macs at a time, so all packages share one, and what they
+# share is compiled once. Which ones a change can affect comes from their own Package.swift files
+# (Tools/PackageChecks/choose.py). ProjectSession, ProjectEditor and the app are tested by app.yml.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      first_seed:
+        description: "First seed for the random edits and projects. Leave empty for the usual ones."
+        required: false
+        type: string
+      seed:
+        description: "Replay only this seed."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  choose:
+    name: Which packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.choose.outputs.packages }}
+      engine: ${{ steps.choose.outputs.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request is checked as it would be after merging. The commit before that is main.
+          fetch-depth: 2
+      - name: Test the rule
+        run: python3 Tools/PackageChecks/test_choose.py
+      - name: Choose
+        id: choose
+        run: |
+          python3 Tools/PackageChecks/choose.py ${{ github.event_name == 'pull_request' && '--since HEAD^1' || '--all' }} \
+            | tee -a "$GITHUB_OUTPUT"
+
+  packages:
+    name: Packages (macOS)
+    needs: choose
+    if: ${{ needs.choose.outputs.packages != '[]' }}
+    # GitHub's own standard Mac, free for public repositories.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      # Chosen on purpose, so a new default on the runner cannot change the result.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Only the engine's service needs Go.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: ${{ contains(fromJSON(needs.choose.outputs.packages), 'Engine/Service') }}
+        with:
+          go-version-file: Engine/go-version
+          cache-dependency-path: Engine/draftline/wails/go.sum
+      - name: Show the tools
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+      # Apple's model does not run here. The tests use fakes and its recorded answers.
+      - name: Test each package
+        env:
+          PACKAGES: ${{ join(fromJSON(needs.choose.outputs.packages), ' ') }}
+          PROJECT_FIRST_SEED: ${{ inputs.first_seed }}
+          PROJECT_SEED: ${{ inputs.seed }}
+          WORD_FIRST_SEED: ${{ inputs.first_seed }}
+          WORD_SEED: ${{ inputs.seed }}
+          WORD_SAMPLES: ${{ runner.temp }}/samples
+        run: python3 Tools/PackageChecks/run.py $PACKAGES
+      - name: Crash reports
+        if: failure()
+        run: |
+          for report in ~/Library/Logs/DiagnosticReports/*; do
+            [ -f "$report" ] && { echo "== $(basename "$report")"; head -c 6000 "$report"; echo; }
+          done || true
+      - name: Keep the exported samples for the other programs
+        id: samples
+        continue-on-error: true
+        if: ${{ !cancelled() && contains(fromJSON(needs.choose.outputs.packages), 'Packages/WordFiles') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: samples
+          path: ${{ runner.temp }}/samples
+          retention-days: 5
+      # The runner's network can fail for a moment. The next job says so if both attempts did.
+      - name: Try once more to keep them
+        if: ${{ !cancelled() && steps.samples.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: samples
+          path: ${{ runner.temp }}/samples
+          retention-days: 5
+          overwrite: true
+
+  outside:
+    name: Other programs read the exported files
+    needs: [choose, packages]
+    if: ${{ !cancelled() && contains(fromJSON(needs.choose.outputs.packages || '[]'), 'Packages/WordFiles') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: Packages/WordFiles/Checks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: samples
+          path: ${{ runner.temp }}/samples
+      - name: Microsoft's validator
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: 1
+        run: dotnet run --project Schema -- "$RUNNER_TEMP/samples"
+      - name: Install LibreOffice
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libreoffice-writer
+          soffice --version
+      - name: LibreOffice reads every paragraph and footnote
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/read" "$RUNNER_TEMP/rewritten"
+          soffice --headless --convert-to docx --outdir "$RUNNER_TEMP/rewritten" "$RUNNER_TEMP/samples/small-book.docx" > /dev/null
+          soffice --headless --convert-to fodt --outdir "$RUNNER_TEMP/read" "$RUNNER_TEMP"/samples/*.docx > /dev/null
+          python3 compare.py "$RUNNER_TEMP/samples" "$RUNNER_TEMP/read"
+      - name: Keep what LibreOffice wrote itself
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rewritten
+          path: ${{ runner.temp }}/rewritten
+          retention-days: 5
+
+  bridge:
+    name: Bridge (Go, Linux)
+    needs: choose
+    if: ${{ needs.choose.outputs.engine == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: Engine/go-version
+          cache-dependency-path: Engine/draftline/wails/go.sum
+      - name: The engine is upstream's, unmodified
+        run: Engine/verify-upstream.sh
+      - name: Formatting
+        working-directory: Engine/draftline/wails
+        run: |
+          gofmt -d bridge | tee formatting.diff
+          test ! -s formatting.diff
+          rm formatting.diff
+      - name: Vet
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        run: |
+          go vet ./bridge/...
+          go vet -tags faultinjection ./bridge/...
+      - name: Everything linked is credited, and nothing opens a connection
+        if: success() || failure()
+        run: |
+          Engine/check-linked-modules.sh linux
+          Engine/check-linked-modules.sh darwin
+      - name: Bridge tests
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        run: go test -race -timeout 20m -skip '^TestAccuracy$' -v ./bridge/...
+      - name: Random text, for half a minute
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        run: go test ./bridge/core -run '^$' -fuzz '^FuzzAnyTextMapsBack$' -fuzztime 30s
+      - name: Accuracy on the marked passages
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        env:
+          ACCURACY_REPORT: ${{ runner.temp }}/accuracy.md
+        run: |
+          status=0
+          go test ./bridge/core -run '^TestAccuracy$' -v || status=$?
+          if [ -f "$ACCURACY_REPORT" ]; then
+            { echo "### People and places found"; echo; cat "$ACCURACY_REPORT"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $status
+      - name: Upstream's own tests, for the parts used here
+        if: success() || failure()
+        working-directory: Engine/draftline/wails
+        run: >
+          go test ./internal/continuity/... ./internal/dialogue/... ./internal/entityresolution/...
+          ./internal/indexing/... ./internal/lingua/... ./internal/plaintext/... ./internal/plotwalk/...

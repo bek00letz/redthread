@@ -36,7 +36,11 @@ public enum Departure {
     public static func stay(_ books: [Book]) { for book in books { book.session.hold(false) } }
 
     /// The second half of quitting, once `prepare` found nothing that could be lost.
-    public static func close(_ books: [Book]) async { for book in books { await book.session.close(isQuitting: true) } }
+    public static func close(_ books: [Book]) async {
+        // Side by side, so many projects take no longer than the slowest.
+        let closing = books.map { book in Task { _ = await book.session.close(isQuitting: true) } }
+        for one in closing { await one.value }
+    }
 
     /// Whether a window may close now. The latest writing has to be in the file or in the journal, unless the author
     /// has just said that they do not want it.

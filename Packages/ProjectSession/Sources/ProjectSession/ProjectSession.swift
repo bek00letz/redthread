@@ -106,6 +106,9 @@ public final class ProjectSession {
     private let journal: JournalKeeper
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var troubleHandler: (() -> Void)?
+    /// How long closing waits for whoever asked to be told.
+    var closingLimit = Duration.seconds(1)
+    private var closers: [(owner: () -> AnyObject?, finish: () async -> Void)] = []
     /// The project as its file has it, or as it was when it was new and empty.
     private var savedProject: Project?
     /// What the journal holds. Nil if it could not be written yet.
@@ -226,6 +229,12 @@ public final class ProjectSession {
     /// Calls back after every change for as long as the owner lives.
     public func observe(_ owner: AnyObject, _ tell: @escaping (Change) -> Void) {
         observers.append(({ [weak owner] in owner }, tell))
+    }
+
+    /// For those who keep files of their own about the project. The author's words are safe before anyone is called, so
+    /// closing gives them `closingLimit` and goes on without them.
+    public func beforeClosing(_ owner: AnyObject, _ finish: @escaping () async -> Void) {
+        closers.append(({ [weak owner] in owner }, finish))
     }
 
     public func onTrouble(_ tell: @escaping () -> Void) { troubleHandler = tell }
@@ -547,9 +556,11 @@ public final class ProjectSession {
         if isUnnamed { return await closeUnnamed(discarding) }
         if hasUnsavedChanges, !isQuitting, let url = package.location, JournalClaims.isGone(url.path) {
             let apart = await Task.detached { [package, folders] in try? OpenedProject.setApart(package, folders: folders) }.value
+            await finishClosers()
             await journal.close(removing: apart != nil)
             return apart
         }
+        await finishClosers()
         await journal.close(removing: !hasUnsavedChanges)
         return nil
     }
@@ -562,8 +573,48 @@ public final class ProjectSession {
                 (try? OpenedProject.throwAway(package, file, folders: folders, trash: folders.throwAway)) ?? false
             }.value
         }
+        let late = await finishClosers()
         await journal.close(removing: isOver || package.savedState != nil && !hasUnsavedChanges)
-        if isOver { folders.forgetUnnamed(project.id) }
+        if isOver {
+            folders.forgetUnnamed(project.id)
+            // One that comes after the limit may write its file again, with names from a book that was thrown away.
+            if let late { Task { [folders, id = project.id] in
+                await late.value
+                try? FileManager.default.removeItem(at: folders.reading(id))
+            } }
+        }
         return nil
+    }
+
+    /// Nothing the author wrote depends on what happens here.
+    /// - Returns: what is still going on, if the time was up.
+    @discardableResult
+    private func finishClosers() async -> Task<Void, Never>? {
+        // Side by side, so one that hangs takes no time from the others.
+        let finishing = closers.filter { $0.owner() != nil }.map { closer in Task { await closer.finish() } }
+        closers = []
+        if finishing.isEmpty { return nil }
+        let all = Task { for one in finishing { await one.value } }
+        let limit = closingLimit
+        let isInTime = await withCheckedContinuation { (answer: CheckedContinuation<Bool, Never>) in
+            var isAnswered = false
+            func say(_ isInTime: Bool) {
+                if isAnswered { return }
+                isAnswered = true
+                answer.resume(returning: isInTime)
+            }
+            let clock = Task {
+                try? await Task.sleep(for: limit)
+                say(false)
+            }
+            Task {
+                await all.value
+                say(true)
+                clock.cancel()
+            }
+        }
+        if isInTime { return nil }
+        for one in finishing { one.cancel() }
+        return all
     }
 }

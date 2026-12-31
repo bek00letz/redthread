@@ -565,6 +565,43 @@ struct NothingLostTests {
         #expect(desk.unnamedText() == "ONLYHERE AFTER\n")
     }
 
+    @Test("Someone who never finishes holds up neither closing nor quitting, and the words are safe before they are asked")
+    func helperThatNeverReturns() async throws {
+        let url = try desk.save(InventedText.novel(), as: "Novel")
+        let named = try desk.open(url), unnamed = try desk.new(), unwanted = try desk.new()
+        let helper = NSObject(), limit = Duration.milliseconds(200), all = [named, unnamed, unwanted]
+        var asked = 0, late: [CheckedContinuation<Void, Never>] = []
+        try named.type(" INJOURNAL")
+        try unnamed.type("INDRAFT")
+        try unwanted.type("INTRASH")
+        for session in all {
+            session.closingLimit = limit
+            session.beforeClosing(helper) { [desk] in
+                asked += 1
+                #expect(!desk.files(with: session === named ? "INJOURNAL" : session === unnamed ? "INDRAFT" : "INTRASH").isEmpty)
+                // Not even being cancelled makes it return.
+                await withCheckedContinuation { late.append($0) }
+                _ = try? desk.noteReading(session.project.id)
+            }
+            // The others still get their turn.
+            session.beforeClosing(helper) { asked += 1 }
+        }
+        let time = await ContinuousClock().measure {
+            await Departure.close([Departure.Book(named) {}, Departure.Book(unnamed) {}])
+            await unwanted.close(discarding: true)
+        }
+        #expect(asked == 6 && time < .seconds(5))
+        #expect(try desk.open(url).wholeText.contains("INJOURNAL"))
+        #expect(desk.unnamedText() == "INDRAFT\n")
+
+        // It comes back after all. What it writes about a book that was thrown away doesn't stay.
+        for one in late { one.resume() }
+        let reading = { [desk] (session: ProjectSession) in FileManager.default.fileExists(atPath: desk.folders.reading(session.project.id).path) }
+        for _ in 0..<100 where !reading(named) || reading(unwanted) { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(reading(named) && !reading(unwanted))
+    }
+
     @Test("Closing without having asked keeps a project without a name")
     func closedUnasked() async throws {
         let session = try desk.new()

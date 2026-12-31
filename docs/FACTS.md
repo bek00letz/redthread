@@ -25,7 +25,7 @@ reading.echoes(of: fact)            // every passage that speaks of it
 
 `previous` makes it read only the chapters that changed, and `cache` keeps the model's answers, so the same phrase is never asked about twice. The result is exactly that of a first reading. *Pride and Prejudice* takes about 2 seconds, one changed chapter 0.2. The model takes under a second for a phrase, and the practice stories need about ten each. A phrase it hasn't answered after twenty seconds is left for another time.
 
-**App:** keep the cache with the memory's, on this Mac and never in the project. Keep the last reading in memory.
+`Packages/StoryReading` keeps the cache on this Mac and the last reading in memory ([READING.md](READING.md)).
 
 ### Why the model doesn't suggest the facts
 

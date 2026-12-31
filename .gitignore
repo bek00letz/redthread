@@ -11,3 +11,6 @@ xcuserdata/
 # Swift packages and the engine library, all rebuilt from source
 .build/
 Engine/Service/Artifacts/
+
+# Python
+__pycache__/

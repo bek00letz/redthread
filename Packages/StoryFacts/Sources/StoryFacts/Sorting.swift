@@ -29,12 +29,15 @@ public protocol PhraseSorter: Sendable {
 /// What earlier readings left behind. It belongs in the app's cache on this Mac, never in the project.
 /// Losing it costs time, not facts.
 public struct FactCache: Codable, Hashable, Sendable {
-    /// Raw answers, by a fingerprint of the question. The same words are never asked about twice.
+    /// The word for the kind of each phrase, by a fingerprint of the question. The same words are never asked about twice.
     var answers: [String: String] = [:]
     /// Which sorter gave them.
     var sorter = ""
 
     public init() {}
+
+    /// Keeps what the model said about a phrase.
+    public mutating func keep(_ answer: String, about phrase: OpenPhrase) { answers[Self.key(phrase.question)] = answer }
 
     static func key(_ question: PhraseQuestion) -> String {
         let words = [question.language.description, question.about.rawValue, question.phrase].joined(separator: "\u{0}")

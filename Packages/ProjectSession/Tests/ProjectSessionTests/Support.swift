@@ -78,6 +78,14 @@ final class Desk {
             .map { ProjectSession($0).wholeText }.joined()
     }
 
+    /// Something remembered of reading a project.
+    func noteReading(_ id: ProjectID) throws -> URL {
+        let url = folders.reading(id)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: url)
+        return url
+    }
+
     var journals: [String] {
         (try? FileManager.default.contentsOfDirectory(atPath: folders.journals.path)) ?? []
     }
