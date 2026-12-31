@@ -130,7 +130,7 @@ extension WritingViewOwner {
     // Only the page has any of this. A footnote is ordinary text, also in a script.
     func pressTab() -> Bool { false }
     func isShownAlready(_ text: String) -> Bool { false }
-    func viewDidType() {}
+    func viewDidType(_ text: String) {}
     var offered: ShownOffer? { nil }
     func takeOffer() -> Bool { false }
     func forgetOffer() {}

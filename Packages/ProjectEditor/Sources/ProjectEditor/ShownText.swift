@@ -101,7 +101,7 @@ struct ShownText {
             for (index, block) in blocks.enumerated() {
                 let startsScene = scene != nil && index == 0 && !result.isEmpty
                 // The brackets of an aside are the page's as well. They close behind everything that is in it.
-                let brackets = form.brackets(around: block).map { QuotationMarks(before: $0.opening, after: $0.closing, end: block.length) }
+                let brackets = block.kind != .parenthetical ? nil : form.brackets(around: block).map { QuotationMarks(before: $0.opening, after: $0.closing, end: block.length) }
                 let count = block.inlines.count { if case .footnote = $0 { true } else { false } }
                 result.append(Paragraph(
                     block: block, scene: scene, startsScene: startsScene, quotation: marks[index] ?? brackets,

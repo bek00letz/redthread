@@ -15,7 +15,7 @@ protocol WritingViewOwner: AnyObject {
     /// Whether the page itself shows what is about to be typed.
     func isShownAlready(_ text: String) -> Bool
     /// A letter was typed, and AppKit is done with it.
-    func viewDidType()
+    func viewDidType(_ text: String)
     /// A name or a place in grey behind the caret.
     var offered: ShownOffer? { get }
     @discardableResult
@@ -200,7 +200,7 @@ class WritingView: CheckedView {
         if isTyped, let text = string as? String, owner?.isShownAlready(text) == true { return }
         super.insertText(string, replacementRange: replacementRange)
         owner?.viewDidEdit()
-        if isTyped { owner?.viewDidType() }
+        if isTyped, let text = string as? String { owner?.viewDidType(text) }
     }
 
     /// In a script, Tab leads on. A letter that is still being composed keeps it for its input method. Control-Tab leaves

@@ -909,7 +909,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
         if !isComposing { nextMarks = nil }
         isOffering = !isComposing
-        updateOffer()
+        // Otherwise AppKit is about to move the caret, and says so.
+        if page.selectedRange() == expected { updateOffer() }
     }
 
     /// Hands one replaced range to the project.
@@ -1113,9 +1114,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// A letter was typed, and AppKit is done with it. "int." at the start of a line makes it a heading, in a step of its
     /// own, so that Undo leaves what was typed.
-    func viewDidType() {
+    func viewDidType(_ text: String) {
         let caret = page.selectedRange()
-        guard look.form.isScript, caret.length == 0, let sign = session.project.sign(before: caret.location, in: section),
+        // Most letters end no sign, and this is asked at every one.
+        guard caret.length == 0, look.form.signs.contains(where: { $0.words.contains { $0.hasSuffix(text) } }), let sign = session.project.sign(before: caret.location, in: section),
               let element = look.form.element(sign.becomes) else { return }
         perform(element.title, isWriting: true) { project, ids, id, range in try project.follow(sign, before: range.lowerBound, in: id, ids: &ids) }
     }

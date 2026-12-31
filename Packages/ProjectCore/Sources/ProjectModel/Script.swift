@@ -37,8 +37,8 @@ extension Project {
 
     /// The line a position is in, if it has no words.
     func emptyLine(at position: Int, in id: SectionID) -> TextBlock? {
-        guard let block = sections[id]?.blocks(touching: position..<position).first?.block, block.length == 0 else { return nil }
-        return block
+        guard let line = sections[id]?.line(at: position), line.block.length == 0 else { return nil }
+        return line.block
     }
 
     /// The Tab key, in a line of a script that is still empty.
@@ -59,22 +59,19 @@ extension Project {
     /// The sign that was finished right before a position, if one was, such as "int." at the start of a line.
     public func sign(before position: Int, in id: SectionID) -> ProjectForm.Sign? {
         let rules = ProjectForm.named(form)
-        guard !rules.signs.isEmpty, let section = sections[id], let (block, part) = section.blocks(touching: position..<position).first,
-              let start = section.position(of: block.id) else { return nil }
-        let typed = String(decoding: block.plainText.utf16.prefix(part.lowerBound - start), as: UTF16.self).lowercased()
+        guard !rules.signs.isEmpty, let (block, start) = sections[id]?.line(at: position) else { return nil }
+        let typed = String(decoding: block.plainText.utf16.prefix(position - start), as: UTF16.self).lowercased()
         return rules.signs.first { sign in
             sign.kinds.contains(block.kind) && sign.words.contains(typed)
                 // In front of words that are there already, a bracket is only a bracket.
-                && (!sign.isTakenOut || block.length == part.lowerBound - start)
+                && (!sign.isTakenOut || block.length == position - start)
         }
     }
 
     /// Makes the line what a sign says.
     /// - Returns: where the caret goes.
     public mutating func follow(_ sign: ProjectForm.Sign, before position: Int, in id: SectionID, ids: inout IdentityMaker) throws -> Int {
-        guard let element = ProjectForm.named(form).element(sign.becomes), let section = sections[id],
-              let block = section.blocks(touching: position..<position).first?.block, let start = section.position(of: block.id)
-        else { return position }
+        guard let element = ProjectForm.named(form).element(sign.becomes), let start = sections[id]?.line(at: position)?.start else { return position }
         if sign.isTakenOut { try type("", replacing: start..<position, in: id, ids: &ids) }
         try setElement(element, start..<start, in: id, ids: &ids)
         return sign.isTakenOut ? start : position
@@ -82,9 +79,8 @@ extension Project {
 
     /// Whether a bracket typed here is the one the page already shows at the end of an aside.
     public func isClosingShown(_ text: String, at range: Range<Int>, in id: SectionID) -> Bool {
-        guard range.isEmpty, text == ")" || text == "）", let section = sections[id],
-              let (block, part) = section.blocks(touching: range).first, let start = section.position(of: block.id),
-              part.lowerBound == start + block.length else { return false }
+        guard range.isEmpty, text == ")" || text == "）", let (block, start) = sections[id]?.line(at: range.lowerBound),
+              range.lowerBound == start + block.length else { return false }
         return ProjectForm.named(form).brackets(around: block) != nil && !ProjectForm.hasOpenBracket(block.plainText)
     }
 
@@ -94,14 +90,12 @@ extension Project {
     /// - Returns: where the caret goes.
     public mutating func beginScene(at position: Int, in id: SectionID, ids: inout IdentityMaker) throws -> Int {
         let rules = ProjectForm.named(form)
-        guard rules.isScript, let heading = rules.element(.sceneHeading), let section = sections[id],
-              let (block, part) = section.blocks(touching: position..<position).first, let start = section.position(of: block.id)
-        else {
+        guard rules.isScript, let heading = rules.element(.sceneHeading), let (block, start) = sections[id]?.line(at: position) else {
             let scene = try splitScene(at: position, in: id, ids: &ids)
             guard let first = sections[id]?.scenes.first(where: { $0.id == scene })?.blocks.first else { return position }
             return sections[id]?.position(of: first.id) ?? position
         }
-        let offset = part.lowerBound - start
+        let offset = position - start
         var caret = position
         if block.length > 0 {
             let isInside = offset > 0 && offset < block.length
@@ -155,6 +149,22 @@ extension Project {
 }
 
 extension ProjectSection {
+    /// The paragraph a caret is in, and where that begins. Asked at every key, so nothing is copied for it.
+    func line(at position: Int) -> (block: TextBlock, start: Int)? {
+        var start = 0
+        func find(_ blocks: [TextBlock]) -> TextBlock? {
+            for block in blocks {
+                let end = start + block.length
+                if position <= end { return block }
+                start = end + 1
+            }
+            return nil
+        }
+        if let block = find(opening) { return (block, start) }
+        for scene in scenes { if let block = find(scene.blocks) { return (block, start) } }
+        return nil
+    }
+
     /// The first scene heading with something of its scene above it.
     var headingInsideScene: Int? {
         var position = 0
