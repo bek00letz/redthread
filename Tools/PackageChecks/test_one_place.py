@@ -2,7 +2,7 @@
 """Run with: python3 Tools/PackageChecks/test_one_place.py"""
 import unittest
 
-from one_place import RULES, problems
+from one_place import REHEARSAL, RULES, left_out, problems
 
 RIGHT = {
     RULES[0][2]: "send(.sayYes(book: book, service, words: words))",
@@ -32,6 +32,13 @@ class OnePlace(unittest.TestCase):
         for what, _, place, _ in RULES:
             found = problems({path: text for path, text in RIGHT.items() if path != place})
             self.assertTrue(any(path == place and what in said for path, _, said in found), place)
+
+    def test_what_window_tests_need_is_left_out_of_the_app(self):
+        good = "#if DEBUG\nimport AppKit\n#if arch(arm64)\nlet a = 1\n#else\nlet a = 2\n#endif\n#endif\n"
+        self.assertEqual(left_out({REHEARSAL: good, "App/Sources/Other.swift": "import AppKit"}), [])
+        for bad in ["import AppKit\n", "import AppKit\n" + good, good + "let b = 1\n", "#if DEBUG\n#else\nlet a = 1\n#endif\n", "#if DEBUG\n#endif\nlet a = 1\n#if DEBUG\n#endif\n", "// #if DEBUG\nlet a = 1\n// #endif", ""]:
+            self.assertEqual(len(left_out({REHEARSAL: bad})), 1, bad)
+        self.assertEqual(len(left_out({})), 1)
 
 
 if __name__ == "__main__":

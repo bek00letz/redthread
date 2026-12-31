@@ -7,6 +7,7 @@ let package = Package(
     products: [.library(name: "ModelPages", targets: ["ModelPages"])],
     dependencies: [
         .package(path: "../LanguageModels"), .package(path: "../OnlineModels"), .package(path: "../ProjectCore"), .package(path: "../ProjectEditor"),
+        .package(path: "../ProjectSession"),
         .package(path: "../StoryReading"),
     ],
     targets: [
@@ -15,7 +16,7 @@ let package = Package(
         .target(name: "ModelPages", dependencies: [
             .product(name: "LanguageModels", package: "LanguageModels"), .product(name: "OnlineModels", package: "OnlineModels"),
             .product(name: "OnlineClient", package: "OnlineModels"), .product(name: "ProjectCore", package: "ProjectCore"),
-            .product(name: "ProjectEditor", package: "ProjectEditor"), .product(name: "StoryReading", package: "StoryReading"),
+            .product(name: "ProjectEditor", package: "ProjectEditor"), .product(name: "ProjectSession", package: "ProjectSession"), .product(name: "StoryReading", package: "StoryReading"),
             .product(name: "AppleReading", package: "StoryReading"),
         ]),
         .testTarget(name: "ModelPagesTests", dependencies: [

@@ -167,6 +167,8 @@ A `Tie` is two people, what the first is to the second, and every place that say
 
 **A model** reads chapter by chapter, after names and phrases. It gets the text and the people known to be in it, and answers in lines: who, what, whom, and the words. A line counts only if both are people from that list and the words stand in the passage, which `Quote` checks. That shows the words are real, not that they prove the tie, so it is never more than a question.
 
+In a script the model gets each cue as "Mara:", so it knows who says the lines below it, and a part that begins inside a speech takes the cue along. A quote still has to stand in the text itself.
+
 A chapter too long for the model is read in parts that overlap by up to three paragraphs. Where a part ends follows from the words, so after a change only the parts around it are asked again. The answers are kept on this Mac by fingerprint, without a sentence.
 
 **No model is asked yet.** Apple's isn't until somebody has measured it (`ReadingModel(_:asksForTies:)`).

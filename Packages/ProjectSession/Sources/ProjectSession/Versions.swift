@@ -208,7 +208,7 @@ extension ProjectSession {
     @discardableResult
     public func restore(_ old: VersionContents, undoName: String, keeping: String) async throws -> ProjectVersion? {
         guard old.isWhole else { throw VersionFailure.damaged(old.damaged) }
-        return try await goBack(undoName, keeping) { project, _ in project.goBack(to: old.project, asIn: old.version) }
+        return try await goBack(undoName, keeping, isWhole: true) { project, _ in project.goBack(to: old.project, asIn: old.version) }
     }
 
     /// Brings one section back and leaves everything else as it is. `Project.restoreSection` says how.
@@ -223,12 +223,14 @@ extension ProjectSession {
     }
 
     private func goBack(
-        _ name: String, _ keeping: String, _ body: (inout Project, inout IdentityMaker) throws -> Void
+        _ name: String, _ keeping: String, isWhole: Bool = false, _ body: (inout Project, inout IdentityMaker) throws -> Void
     ) async throws -> ProjectVersion? {
         guard isEditable else { throw VersionFailure.readOnly }
         var trial = project, ids = IdentityMaker()
         try body(&trial, &ids)
         if trial == project { return nil }
+        // Before a word of it is here, so that nothing of it goes anywhere on the yes for the other text.
+        if isWhole { bookFile.renew() }
         var before = trial
         let kept = try await largeChange(name, keeping: keeping, reason: .beforeRestore) { project, ids in
             before = project

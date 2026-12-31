@@ -45,7 +45,8 @@ public enum OnlineRequest: Sendable {
     case sayYes(book: String, Service, words: Int)
     /// The author said yes before, and now wants so many words read. It is no yes by itself.
     case readOn(book: String, ServiceAddress, words: Int)
-    case takeBack(book: String, ServiceAddress)
+    /// Of one book, or of all if there is none named.
+    case takeBack(book: String?, ServiceAddress)
     /// Of one book, or of all if there is none named.
     case yeses(book: String?)
     case sent(book: String?)
@@ -54,8 +55,9 @@ public enum OnlineRequest: Sendable {
 public enum OnlineReply: Codable, Hashable, Sendable {
     case models([OnlineCard])
     case answer(String, Used)
-    case yeses([Yes])
-    case sent([Sent])
+    /// - Parameter isWhole: false if an earlier list couldn't be read and was put aside. Then the author has to be told.
+    case yeses([Yes], isWhole: Bool = true)
+    case sent([Sent], isWhole: Bool = true)
     case done
     case problem(OnlineProblem)
 }
@@ -72,15 +74,27 @@ public struct OnlineCard: Codable, Hashable, Sendable {
     public var ends: String?
 
     public init(id: String, name: String? = nil, holds: Int? = nil, mostTokens: Int? = nil, ends: String? = nil) {
-        (self.id, self.name, self.holds, self.mostTokens, self.ends) = (id, name ?? id, holds, mostTokens, ends)
+        /// None at all is as good as not said.
+        func some(_ number: Int?) -> Int? { number.map(Count.limited).flatMap { $0 > 0 ? $0 : nil } }
+        (self.id, self.name, self.holds, self.mostTokens, self.ends) = (id, name ?? id, some(holds), some(mostTokens), ends)
     }
 }
 
 /// What a question really used, as the service counts. Nil if it didn't say.
 public struct Used: Codable, Hashable, Sendable {
-    public var read: Int?
-    public var written: Int?
-    public init(read: Int? = nil, written: Int? = nil) { (self.read, self.written) = (read, written) }
+    public private(set) var read: Int?
+    public private(set) var written: Int?
+    public init(read: Int? = nil, written: Int? = nil) { (self.read, self.written) = (read.map(Count.limited), written.map(Count.limited)) }
+
+    public init(from decoder: any Decoder) throws {
+        let parts = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(read: try parts.decodeIfPresent(Int.self, forKey: .read), written: try parts.decodeIfPresent(Int.self, forKey: .written))
+    }
+
+    public static func + (one: Used, other: Used) -> Used {
+        func sum(_ one: Int?, _ other: Int?) -> Int? { one == nil && other == nil ? nil : (one ?? 0) + (other ?? 0) }
+        return Used(read: sum(one.read, other.read), written: sum(one.written, other.written))
+    }
 }
 
 /// The author's yes to one book and one service, by its address. It holds for every job and every model there.
@@ -88,15 +102,18 @@ public struct Yes: Codable, Hashable, Sendable {
     public var book: String
     public var address: ServiceAddress
     public var given: Date
-    /// How many words may still go before the author is asked again: twice as many as they last saw, less what went since.
-    public var left: Int
+    /// How many words may go before the author is asked again: twice as many as they last saw.
+    @Count public var most: Int
+    /// How many went since, or may have.
+    @Count public var gone: Int
+    public var left: Int { max(most - gone, 0) }
 
-    public init(book: String, address: ServiceAddress, given: Date, left: Int) {
-        (self.book, self.address, self.given, self.left) = (book, address, given, left)
+    public init(book: String, address: ServiceAddress, given: Date, most: Int, gone: Int = 0) {
+        (self.book, self.address, self.given, self.most, self.gone) = (book, address, given, most, gone)
     }
 
     /// Reading may need more than was shown, because the author goes on writing meanwhile. Twice as much is a mistake of ours.
-    public static func most(shown words: Int) -> Int { max(words, 0).multipliedReportingOverflow(by: 2).overflow ? .max : max(words, 0) * 2 }
+    public static func most(shown words: Int) -> Int { Count.limited(Count.limited(words) * 2) }
 }
 
 /// What went to a service on one day, for one job. No words of the book, and it goes nowhere.
@@ -107,9 +124,12 @@ public struct Sent: Codable, Hashable, Sendable {
     public var model: String
     public var first: Date
     public var last: Date
-    public var questions = 0
+    @Count public var questions = 0
     /// How many words of the book, counted each time they went.
-    public var words = 0
+    @Count public var words = 0
+    /// These were on their way when the line broke, or the Mac went off. Nobody can tell whether they arrived.
+    @Count public var maybeQuestions = 0
+    @Count public var maybeWords = 0
     public var used = Used()
 
     public init(_ errand: Errand, to service: Service, model: String, at now: Date) {

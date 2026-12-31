@@ -12,6 +12,11 @@ struct SentPage: View {
                     title: "What was sent",
                     below: "“\(entry.book.title)” to \(entry.service). This list is only on this Mac, and says how much it was, not which words."
                 )
+                if !entry.isWhole { Label(SentBooks.listIsCut, systemImage: "info.circle").fixedSize(horizontal: false, vertical: true) }
+                if entry.lines.contains(where: { $0.maybeWords > 0 }) {
+                    Text("“Maybe” means that the connection broke on the way, so nobody knows whether they arrived.").words(.callout).foregroundStyle(Color.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if entry.lines.isEmpty {
                     Text("Nothing was sent yet.").foregroundStyle(Color.quiet).frame(maxWidth: .infinity, minHeight: 88)
                 } else {
@@ -19,7 +24,7 @@ struct SentPage: View {
                             ForEach(days, id: \.day) { day, lines in
                                 VStack(alignment: .leading, spacing: 6) {
                                     Heading(day.formatted(date: .long, time: .omitted))
-                                    Rows { ForEach(lines) { TwoLines(title: $0.title, below: $0.below).monospacedDigit() } }
+                                    Rows { ForEach(lines) { TwoLines(title: $0.title(in: entry.book), below: $0.below).monospacedDigit() } }
                                 }
                             }
                         }

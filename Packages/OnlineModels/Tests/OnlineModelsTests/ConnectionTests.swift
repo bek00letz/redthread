@@ -30,8 +30,8 @@ struct ConnectionTests {
         #expect(try await line.send(Invented.ask(Invented.anthropic)) == answer)
         #expect(try await line.send(.tryOut(Invented.anthropic, key, model: Invented.model)) == answer)
         #expect(try await line.send(.models(Invented.anthropic, key)) == .problem(.unreadable))
-        #expect(try await line.send(.yeses(book: "book-1")) == .yeses([Yes(book: "book-1", address: Invented.anthropic.address, given: Invented.day, left: 1_992)]))
-        guard case .sent(let lines) = try await line.send(.sent(book: "book-1")) else { return #expect(Bool(false)) }
+        #expect(try await line.send(.yeses(book: "book-1")) == .yeses([Yes(book: "book-1", address: Invented.anthropic.address, given: Invented.day, most: 2_000, gone: 8)]))
+        guard case .sent(let lines, _) = try await line.send(.sent(book: "book-1")) else { return #expect(Bool(false)) }
         #expect(lines.map(\.words) == [8])
         #expect(try await line.send(.takeBack(book: "book-1", Invented.anthropic.address)) == .done)
         #expect(try await line.send(Invented.ask(Invented.anthropic)) == .problem(.noYes))

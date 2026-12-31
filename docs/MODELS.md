@@ -55,10 +55,11 @@ Nothing is asked at first launch. Without a model everything works as today.
 | Another service | Gives its address, a key, a name | The same |
 
 - **The try-out** uses a page we invented. It checks that names come back, that quotes stand in the text, and how long it took. So "It works" means it works for this job, not only that something answered. For an online model it costs a fraction of a cent.
-- **Three steps for whoever has a key:** the service, the key, Add. The app looks as soon as a key is pasted, takes the newest model and tries it, so nothing else has to be chosen. A second model of the same service uses the key that is there.
-- **"Another service" has a Check button** in place of looking by itself, because a key must never go to an address that is only half typed.
+- **Three steps for whoever has a key:** the service, the key, Add. The one button first says Check, and Return presses it. Only then does the key go anywhere. The app takes the newest model and tries it, so nothing else has to be chosen, and the button says Add. A second model of the same service uses the key that is there.
+- **A key at the wrong service** is told before it is sent, where its first letters say whose it is (`Service.owner`). Many services copied the plain `sk-`, so that alone says nothing, and such a key goes where the author said.
+- **Cancel while it is added** adds nothing. A key that was there before is there again.
 - **The first model added does everything** from then on, as docs/PRODUCT.md says, and nothing is sent before a book has its yes. One that isn't good enough for ties leaves them to plain rules, unless it is chosen for them by hand. The next models stand ready until they are chosen.
-- **Removing a model** never puts another paid one in its place. Its key goes too, unless another model needs it.
+- **Removing a model** never puts another paid one in its place. Its key and every yes for its service go too, unless another model needs them. What couldn't be taken away is said.
 - **The key** lives in the Mac's keychain. It is never in the book's file, the settings file, a log or an error message. After it is pasted it can be replaced or removed, not shown.
 - **Before keys: a signing certificate.** The app is signed without one today, though this Mac has suitable ones. As far as Apple's notes tell, macOS then takes each new build for a different app, and would ask for permission to read the key after every update. Not tried, because that would have made this Mac ask.
 
@@ -83,6 +84,8 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 **What is asked:** "Send this book to Anthropic?" **When:** the first time the author presses "Read 41 chapters" for this book and service, not when a key is added or a model is chosen. **Once per:** book and service. It holds for all jobs, on this Mac.
 
 - Another service, another book or a copy of the book asks again. Another model of the same service doesn't.
+- **A yes is for one file** (`BookFile`), because a copy made in Finder has the project's identity too. The app knows a file again by its drive, the number the drive gave it and when it was made, and notes each time a save of its own puts a new file in its place. So moving and renaming ask nothing. A copy, "Save as", a backup, a file that something else replaced and a whole version that was brought back ask again. On drives that use their numbers again it asks each time the book is opened. Too often is fine, too seldom isn't.
+- **If the note of a yes got lost,** the question says so. So it does for a copy.
 - Once per job would be five questions about the same text going to the same place. People stop reading those.
 - It isn't in the book's file, so nobody else's Mac inherits the yes. docs/FORMAT.md already says so.
 - Return doesn't press "Send and read".
@@ -92,6 +95,9 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 - The yes can be taken back at any time. What was sent can't be.
 
 **What was sent** is a list on this Mac: when, which job, which chapters, how many words, to whom, which model. Before the yes, "See what is sent" shows one real request in full. The list keeps no copy of the text and goes nowhere.
+
+- **"Maybe"** stands beside what was under way when the connection broke. Nobody can tell whether it arrived, so it counts. What surely never left, because there was no network or nobody at the address, isn't listed and doesn't count.
+- **A list that can't be read** is put aside and kept, and it says so where the list is, for as long as the old file is there.
 
 **"Local" is not always local.** An address on this Mac proves nothing:
 
@@ -186,10 +192,13 @@ public protocol LanguageModel: Sendable {
 - **It can be told eight things:** list a service's models, try one out, ask a question about a book, note a yes, note that the author wants more read, take a yes back, and show the yeses and what was sent. Words of a book leave only with a question. The try-out has its own invented page, and whoever calls can't put in another.
 - **It keeps the yes itself,** by book and address, so nobody can claim to have one. That and the list of what was sent are two files in its own folder. It has no right to any other. A yes that can't be read is no yes.
 - **What it can't know** is whether the author clicked. So the app has one place that notes a yes, `ConsentButton.swift` in `Packages/ModelPages`, behind the button of the question. `Tools/PackageChecks/one_place.py` fails if anything else does, and holds the same for the network and the keychain.
-- **It notes first and sends then.** If noting fails, nothing is sent.
+- **It notes first and sends then,** as "maybe". What comes back makes it sent, or takes it away again if it surely never left. If noting fails, nothing is sent.
+- **Whether a question may still go** is asked at the last moment, because it can stand in line for minutes. The reading has a gate that Pause, closing the book and another model shut at once. The app asks it when the question's turn comes, and again when the key is there. The helper looks once more whether anybody still waits, and whether the yes holds, right before it sends.
+- **Every number from outside has its limits in one place** (`Count`), and so have a waiting time (a day), an answer (16 MB, and 200,000 bytes of words), a list of models (2,000) and the lines a job reads (`AnswerLines`, 300).
+- **The yeses stay out of backups,** so an older copy can't bring back one that was taken back. After moving to another Mac or drive every book asks again, because its file is another one there.
 - **A key belongs to an address.** The helper sends it nowhere else, and doesn't follow a service that sends it on.
 - **Services' own error texts stay in the helper,** because some repeat what was sent. The app gets the reason as one of a fixed list (`OnlineProblem`), and has its own words for each.
-- **It stops at twice the amount** the author was shown, counted in words and before each question. Then the app asks again, about what is left.
+- **It stops at twice the amount** the author was shown, counted in words and before each question. Whoever asks says what it sends (`texts(for:)`), and the same words are shown before and counted after. Only the second question about names is guessed, because it depends on the first answer. Ties of chapters where nobody is known yet are counted as if all of each went. Then the app asks again, about what is left.
 - **Stopping** ends the question at the service too.
 - **`OnlineModel`** is the app's side: a `LanguageModel` like Apple's. `OnlineState` remembers why nothing is asked, for a service, a model or a book. A wrong key waits for the author. Busy waits a minute, or as long as the service says, and gives up after three more tries. Being offline never gives up.
 
@@ -199,6 +208,8 @@ public protocol LanguageModel: Sendable {
 - **A long name of a model** is cut in its middle in the strip and in menus, and stands in full where there is room, for VoiceOver, and in the note under the pointer.
 
 **Keys** are behind `KeyStore`. `KeychainKeys` is the real one. It is compiled and was never run. The entries stay on this Mac and don't go to iCloud. They are in the older of the Mac's two keychains, because the newer one needs a profile from Apple besides the certificate.
+
+**A build with the certificate and one without** are two apps to macOS. So each has entries of its own, named after who signed it, and neither writes over the other's key or removes it. A build that has none looks whether another one does, which needs no permission, and says: "Another version of this app keeps the key." The yeses stand in the helper's folder. macOS may ask before another build gets to it, and if it doesn't get there, every book asks again and says why.
 
 **Signing.** `Config/Signing.xcconfig` names the certificate and its team. Git ignores the file, and a check fails if either gets into the project. Without the file everything builds as before.
 
@@ -213,6 +224,7 @@ public protocol LanguageModel: Sendable {
 
 **Testing without sending anything**
 
+- Window tests add a model from an invented service, `App/Sources/RehearsalModels.swift`. All of that file is left out of the app people get. `one_place.py` fails if a line of it isn't, and app.yml looks for its words in what was built, in the build for tests too, so that finding nothing means something.
 - Every job is tested with an invented model, as today.
 - The ways of talking are tested with recorded answers, put in place of the network: good ones, each problem, a broken form, a cut-off answer, a slow one.
 - A test that no request goes out without a yes, and one that the key never stands in a log, a file or an error.
@@ -267,7 +279,8 @@ Online comes before local, because the author wants to choose among services, an
 
 - How many ties any model finds. That is what step 3 measures, and the whole order leans on it.
 - The cost, until one real novel is read.
-- How the keychain behaves, with and without a certificate. The code for it was never run.
+- How the keychain behaves, with and without a certificate. The code for it was never run. Nor was it seen what macOS does with the helper's folder when the signature changes.
+- Whether an old copy of the whole Mac, such as a snapshot of the drive, can bring back a yes. Leaving it out of backups doesn't cover that.
 - Whether the helper starts inside the signed app. The way to it was tested with both ends in one program, and the app with it was only built. So nobody has yet pressed these buttons in the app itself, only off screen in tests.
 - Whether real services answer as their pages say. All answers in the tests are invented in the shape of those pages.
 - What Ollama does with a text that is too long. Its pages don't say.

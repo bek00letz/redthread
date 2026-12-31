@@ -84,6 +84,13 @@ public protocol NameSuggester: Sendable {
     /// Changes whenever the model or the way it is asked changes, so old answers are not reused.
     var fingerprint: String { get }
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion
+    /// What `suggest` sends of the book, one text for each question, so that the author can be told before. What a later question
+    /// takes from an earlier answer is guessed.
+    func texts(for request: SuggestionRequest) -> [String]
+}
+
+public extension NameSuggester {
+    func texts(for request: SuggestionRequest) -> [String] { [request.passage] }
 }
 
 /// A second reader, such as Draftline's engine. It can support or question a link between names.

@@ -23,17 +23,19 @@ final class ModelReading {
 
     init(_ session: ProjectSession) {
         self.session = session
-        reader = session.isEditable ? BookReader(session, model: models.readingModel(for: session.project.id.description)) : nil
+        reader = session.isEditable ? BookReader(session, model: Self.model(of: session, models)) : nil
         models.observe(self) { [weak self] in self?.modelsChanged($0) }
     }
 
     /// The reader is made with the right models from the start, so it is made here.
     var bookReader: BookReader? { reader }
-    private var book: Book { Book(id: session.project.id.description, title: session.project.title.string) }
+    /// The file and not the project: a yes is for the one the author saw, and a copy of it asks for its own.
+    private var book: Book { Book(id: session.bookFile.id, title: session.project.title.string, form: session.project.form) }
+    private static func model(of session: ProjectSession, _ models: Models) -> ReadingModel { models.readingModel(for: { [file = session.bookFile] in file.id }) }
 
     private func modelsChanged(_ change: Models.Change) {
         switch change {
-        case .choices: reader?.use(models.readingModel(for: book.id))
+        case .choices: reader?.use(Self.model(of: session, models))
         case .access: reader?.tryAgain()
         case .trouble: break
         }
@@ -97,6 +99,8 @@ final class ModelReading {
         show { [models] close in
             ConsentPage(consent, waiting, models, example: { await consent.example(from: reader) }, onDone: { [weak self] outcome in
                 close()
+                // They said yes to this file, so it has to be known again the next time it is opened.
+                self?.session.bookFile.keep()
                 // With two services there are two questions, one after the other.
                 self?.go(on: outcome)
             }, onCancel: close)

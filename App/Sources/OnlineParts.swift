@@ -20,6 +20,10 @@ enum OnlineParts {
     private static var rehearsed: Models {
         let name = "\(Bundle.main.bundleIdentifier ?? "").rehearsal", defaults = UserDefaults(suiteName: name)
         defaults?.removePersistentDomain(forName: name)
+        if Rehearsal.wantsModels {
+            Rehearsal.note(RehearsedService.mark)
+            return Models(helper: RehearsedService(), keys: RehearsedKeys(), apple: Rehearsal.model, defaults: defaults ?? .standard)
+        }
         return Models(helper: NoHelper(), keys: NoKeys(), apple: Rehearsal.model, defaults: defaults ?? .standard)
     }
 

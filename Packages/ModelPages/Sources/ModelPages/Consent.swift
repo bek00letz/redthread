@@ -15,6 +15,15 @@ public struct Consent: Hashable, Sendable, Identifiable {
     public var amount: ReadingAmount
     /// There was a yes, and twice as much went as it was for.
     public var isAgain: Bool
+    /// The author may remember that they said yes.
+    var reason: Reason?
+
+    enum Reason: Hashable, Sendable {
+        /// They did, and the note of it is gone.
+        case lostNote
+        /// They did for another file of this book.
+        case anotherFile
+    }
 
     public init(_ book: Book, to model: AddedModel, for jobs: [Job], _ amount: ReadingAmount, isAgain: Bool = false) {
         (self.book, self.model, self.jobs, self.amount, self.isAgain) = (book, model, jobs, amount, isAgain)
@@ -24,6 +33,14 @@ public struct Consent: Hashable, Sendable, Identifiable {
     var service: Service { model.service }
 
     var title: String { isAgain ? "Go on sending “\(book.title)” to \(service.name)?" : "Send “\(book.title)” to \(service.name)?" }
+
+    var why: String? {
+        switch reason {
+        case nil: nil
+        case .lostNote: "You said yes to this before, but the note of it can’t be found on this Mac. So you are asked again."
+        case .anotherFile: "You said yes to another file of this book. This one is a copy or an earlier version, or was changed outside the app, so it needs a yes of its own."
+        }
+    }
 
     var purpose: String {
         let what = switch (jobs.contains(.names), jobs.contains(.ties)) {
@@ -35,7 +52,7 @@ public struct Consent: Hashable, Sendable, Identifiable {
     }
 
     var goes: String {
-        let chapters = amount.chapters == 1 ? "The text of 1 chapter" : "The text of \(amount.chapters.formatted()) chapters"
+        let chapters = "The text of \(book.counted(amount.chapters))"
         let start = jobs.contains(.ties) ? "\(chapters), with the names of the people in it." : "\(chapters)."
         return "\(start) Later only what you change, and only when you say so."
     }
@@ -72,6 +89,7 @@ extension Consent {
     @MainActor public init?(again book: Book, to model: AddedModel, hadYes: Bool, _ left: ReadingAmounts?, _ models: Models) {
         guard let part = left.flatMap({ left in models.amounts(left).first { $0.model.service.address == model.service.address } }) else { return nil }
         self.init(book, to: part.model, for: part.jobs, part.amount, isAgain: hadYes)
+        if !hadYes { reason = models.reason(book, model.service.address) }
     }
 
     /// One question of this book exactly as it would go to this service.

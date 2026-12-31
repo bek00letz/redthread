@@ -73,7 +73,7 @@ public final class OnlineState: Sendable {
         case .refused, .tooLong, .cutOff, .unreadable: return answered(address, model: model, book: book)
         case .modelGone: scope = .model(address, model)
         case .noYes, .amountReached: scope = .book(address, book)
-        case .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
+        case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
              .otherAddress, .notNoted, .noHelper, .failed: scope = .service(address)
         }
         let time = now()

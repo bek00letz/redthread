@@ -79,5 +79,5 @@ public final class ModelLine: Sendable {
     }
 
     /// How many wait. For tests.
-    var waiting: Int { state.withLock { $0.waiting.count } }
+    public var waiting: Int { state.withLock { $0.waiting.count } }
 }

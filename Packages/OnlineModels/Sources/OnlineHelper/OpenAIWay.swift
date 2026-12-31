@@ -10,7 +10,7 @@ struct OpenAIWay: Talking {
     private var thinking: Int { isCopy ? 4_000 : 16_000 }
 
     private struct Listing: Decodable {
-        struct Model: Decodable { var id: String, created: Int? }
+        struct Model: Decodable { var id: String, created: Number? }
         var data: [Model]
         var has_more: Bool?
         var last_id: String?
@@ -32,7 +32,7 @@ struct OpenAIWay: Talking {
             var message: Message
             var finish_reason: String?
         }
-        struct Usage: Decodable { var prompt_tokens: Int?, completion_tokens: Int? }
+        struct Usage: Decodable { var prompt_tokens: Number?, completion_tokens: Number? }
         var choices: [Choice]
         var usage: Usage?
     }
@@ -42,7 +42,7 @@ struct OpenAIWay: Talking {
     func models(in data: Data) throws(OnlineProblem) -> (models: [OnlineCard], next: String?) {
         guard let listing = try? JSONDecoder().decode(Listing.self, from: data) else { throw .unreadable }
         // Their list has no order, and nobody looks for an old one first.
-        let newest = listing.data.enumerated().sorted { ($1.element.created ?? 0, $0.offset) < ($0.element.created ?? 0, $1.offset) }.map(\.element.id)
+        let newest = listing.data.enumerated().sorted { ($1.element.created?.value ?? 0, $0.offset) < ($0.element.created?.value ?? 0, $1.offset) }.map(\.element.id)
         let writers = newest.filter { id in !Self.others.contains(where: id.lowercased().contains) }
         return ((writers.isEmpty ? newest : writers).map { OnlineCard(id: $0) }, listing.has_more == true ? listing.last_id : nil)
     }
@@ -62,7 +62,7 @@ struct OpenAIWay: Talking {
 
     func answer(in data: Data) -> (Result<String, OnlineProblem>, Used) {
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return (.failure(.unreadable), Used()) }
-        let used = Used(read: answer.usage?.prompt_tokens, written: answer.usage?.completion_tokens)
+        let used = Used(read: answer.usage?.prompt_tokens?.value, written: answer.usage?.completion_tokens?.value)
         guard let choice = answer.choices.first else { return (.failure(.unreadable), used) }
         if choice.message.refusal?.isEmpty == false { return (.failure(.refused), used) }
         switch choice.finish_reason {

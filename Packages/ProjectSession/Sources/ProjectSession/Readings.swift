@@ -30,7 +30,7 @@ enum Readings {
     /// The author threw the project away.
     static func forget(_ id: ProjectID, in folders: WorkFolders) {
         let file = folders.reading(id)
-        try? FileManager.default.removeItem(at: file)
+        for one in [file, folders.files(id)] { try? FileManager.default.removeItem(at: one) }
         if late[file] != nil { unwanted.insert(file) }
     }
 

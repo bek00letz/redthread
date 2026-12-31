@@ -64,6 +64,15 @@ public struct Service: Codable, Hashable, Sendable {
         (pricesPage, privacyPage) = (URL(string: prices), URL(string: privacy))
     }
 
+    /// How keys begin that belong to one service and to nobody else. Many others copied the plain "sk-", so that alone says nothing.
+    private static let keyStarts = [("sk-ant-", 0), ("sk-proj-", 1), ("sk-svcacct-", 1), ("sk-admin-", 1)]
+
+    /// Whose key this certainly is, by how it begins. Nil if nobody can tell.
+    public static func owner(ofKey text: String) -> Service? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return keyStarts.first { text.hasPrefix($0.0) }.map { known[$0.1] }
+    }
+
     /// The services the app knows by name. Another one is another row. It comes with an update and never from the internet:
     /// whoever could change it could send books elsewhere.
     public static let known = [

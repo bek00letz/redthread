@@ -35,7 +35,7 @@ import Testing
         try await wait { outcome != nil }
         guard case .read = outcome else { Issue.record("\(String(describing: outcome))"); return }
         #expect(bench.helper.told == ["yeses", "sayYes", "yeses", "readOn"])
-        guard case .yeses(let yeses) = try await bench.helper.send(.yeses(book: nil)) else { return }
+        guard case .yeses(let yeses, _) = try await bench.helper.send(.yeses(book: nil)) else { return }
         #expect(yeses.map(\.left) == [Yes.most(shown: 96_412)])
 
         // The next time there is nothing to ask.
@@ -160,16 +160,16 @@ import Testing
         for chapter in ["a", "b", "b"] {
             _ = try await bench.helper.send(.ask(OnlineQuestion("Who?", about: "Wenna climbed the stairs.", mostTokens: 9), Invented.anthropic, key, model: Invented.sonnet.card, for: Errand(book: "book-1", job: "ties", chapters: [chapter])))
         }
-        models.remember(Invented.book)
+        models.remember(Invented.book, Invented.anthropic.address)
         let books = SentBooks(models)
         await books.look()
         let entry = try #require(books.entries?.first)
         #expect(entry.book.title == "The Salt Ferry" && entry.below == "To Anthropic, 12 words so far")
-        #expect(entry.lines.map(\.title) == ["Ties between people, 2 chapters"])
+        #expect(entry.lines.map { $0.title(in: entry.book) } == ["Ties between people, 2 chapters"])
         #expect(entry.lines.map(\.below) == ["12 words to claude-sonnet · 4,500 tokens, as the service counted"])
         await books.stop(entry)
         #expect(books.entries?.first?.below == "No longer to Anthropic, 12 words so far")
-        guard case .yeses(let yeses) = try await bench.helper.send(.yeses(book: nil)) else { return }
+        guard case .yeses(let yeses, _) = try await bench.helper.send(.yeses(book: nil)) else { return }
         #expect(yeses.isEmpty)
     }
 
@@ -208,9 +208,77 @@ import Testing
 
     @Test func aBookThatWasNeverSentIsWrittenDownNowhere() {
         models.isCalled(Invented.book)
-        #expect(models.titles.isEmpty)
-        models.remember(Invented.book)
+        #expect(models.books.isEmpty)
+        models.remember(Invented.book, Invented.anthropic.address)
         models.isCalled(Book(id: "book-1", title: "The Late Ferry"))
-        #expect(bench.again().titles == ["book-1": "The Late Ferry"])
+        #expect(bench.again().books.mapValues(\.title) == ["book-1": "The Late Ferry"])
+    }
+
+    // MARK: What the author has to be told
+
+    private func ask(_ book: Book) async throws -> Consent? {
+        var outcome: ReadOutcome?
+        try Shown(ModelStrip(ModelStrip.Content(models, book, Invented.waiting), book, models) { if case .read(let one) = $0 { outcome = one } }, width: 300)
+            .press("Read \(book.counted(41))")
+        try await wait { outcome != nil }
+        if case .ask(let consent) = outcome { return consent } else { return nil }
+    }
+
+    /// The helper's file is gone or damaged, or another build of the app keeps it apart.
+    @Test(arguments: [nil, "[{"]) func aYesThatGotLostIsSaid(_ file: String?) async throws {
+        _ = try await bench.helper.send(.sayYes(book: "book-1", Invented.anthropic, words: 96_412))
+        #expect(try await ask(Invented.book) == nil, "There is one")
+        bench.helper.put(file, "yeses")
+        let consent = try #require(try await ask(Invented.book))
+        #expect(consent.reason == .lostNote)
+        #expect(Shown(ConsentPage(consent, Invented.waiting, models, example: { nil }, onDone: { _ in }, onCancel: {})).says("You said yes to this before"))
+        let books = SentBooks(models)
+        await books.look()
+        #expect(books.missing.count == 1 && books.missing[0].contains("each one asks again"))
+        // Whoever took it back knows why they are asked.
+        #expect(await models.takeBack("book-1", Invented.anthropic.address))
+        #expect(try await ask(Invented.book)?.reason == nil)
+    }
+
+    @Test func aCopySaysWhyItAsks() async throws {
+        let first = Book(id: "project-1 mark-1", title: "The Salt Ferry"), copy = Book(id: "project-1 mark-2", title: "The Salt Ferry"), other = Book(id: "project-2 mark-3", title: "Else")
+        _ = try await bench.helper.send(.sayYes(book: first.id, Invented.anthropic, words: 1_000))
+        models.remember(first, Invented.anthropic.address)
+        #expect(try await ask(copy)?.reason == .anotherFile)
+        #expect(try await ask(other)?.reason == nil)
+        #expect(try await ask(first) == nil)
+    }
+
+    @Test func aListThatIsCutIsSaidWhereTheListIs() async throws {
+        _ = try await bench.helper.send(.sayYes(book: "book-1", Invented.anthropic, words: 1_000))
+        bench.helper.put("[{", "sent")
+        let books = SentBooks(models)
+        await books.look()
+        #expect(books.missing == [SentBooks.listIsCut])
+        #expect(Shown(ModelsSettings(models, books), width: 480).says("An earlier part of this list couldn’t be read"))
+        let entry = try #require(books.entries?.first)
+        #expect(Shown(SentPage(entry: entry) {}).says("An earlier part of this list couldn’t be read"))
+    }
+
+    @Test func whatMayHaveLeftIsCalledThat() throws {
+        var line = Sent(Errand(book: "book-1", job: "ties", chapters: ["a"]), to: Invented.anthropic, model: "lamp", at: Date())
+        (line.maybeWords, line.maybeQuestions) = (120, 1)
+        #expect(SentLine.all([line])[0].below == "maybe 120 words to lamp")
+        (line.words, line.questions) = (392, 2)
+        #expect(SentLine.all([line])[0].below == "392 words, and maybe 120 more, to lamp")
+        let entry = SentBooks.Entry(book: Invented.book, service: "Anthropic", address: Invented.anthropic.address, isAllowed: true, lines: SentLine.all([line]))
+        #expect(Shown(SentPage(entry: entry) {}).says("nobody knows whether they arrived"))
+    }
+
+    @Test func aServiceThatCountsWithoutEndIsNoTrouble() {
+        var line = Sent(Errand(book: "b", job: "ties"), to: Invented.anthropic, model: "m", at: Date())
+        line.used = Used(read: .max, written: .max)
+        #expect(!SentLine.all([line, line, line])[0].below.isEmpty)
+    }
+
+    @Test func aScriptIsCountedInWhatItIsMadeOf() async throws {
+        let play = Book(id: "p", title: "The Ferry", form: .screenplay), consent = Consent(play, to: Invented.sonnet, for: [.ties], ReadingAmount(chapters: 1, words: 90, questions: 1))
+        #expect(!consent.goes.contains("chapter") && consent.goes.hasPrefix("The text of 1 "), "\(consent.goes)")
+        #expect(consent.goes.contains(play.counted(1)))
     }
 }

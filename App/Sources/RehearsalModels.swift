@@ -1,0 +1,63 @@
+#if DEBUG
+import Foundation
+import OnlineClient
+import OnlineModels
+import Synchronization
+
+/// Stands in for the helper, the services and the keychain in a rehearsal that wants models (`-RehearsalModels yes`). It only
+/// remembers and answers: nothing here can go online, keep a key, or write a file.
+///
+/// It isn't in the app people get. All of this file is left out of that one, Tools/PackageChecks/one_place.py makes sure that it
+/// is, and app.yml looks for `mark` in what was built.
+nonisolated final class RehearsedService: OnlineHelping {
+    /// Long, so that it stands in a built app in one piece.
+    static let mark = "An invented service answers, for window tests only"
+    /// The one key it doesn't take.
+    private static let wrongKey = "wrong"
+
+    private struct Notes {
+        var yeses: [Yes] = [], sent: [Sent] = []
+    }
+
+    private let notes = Mutex(Notes())
+
+    func send(_ request: OnlineRequest) async throws(CancellationError) -> OnlineReply {
+        switch request {
+        case .models(let service, let key):
+            guard key.address == service.address, key.secret != Self.wrongKey else { return .problem(.wrongKey) }
+            return .models([OnlineCard(id: "lamp-2", name: "Lamp 2", holds: 200_000), OnlineCard(id: "lamp-1", name: "Lamp 1", holds: 200_000)])
+        case .tryOut:
+            return .answer("Corin | brother | Wenna Tarrow | Her brother Corin\nIsolde Pask | wife | Corin | She had married Corin", Used(read: 300, written: 40))
+        case .ask(let question, let service, _, let model, let errand):
+            return notes.withLock { notes in
+                guard notes.yeses.contains(where: { $0.book == errand.book && $0.address == service.address }) else { return .problem(.noYes) }
+                var line = Sent(errand, to: service, model: model.id, at: Date())
+                (line.questions, line.words) = (1, OnlineQuestion.words(in: question.text))
+                notes.sent.append(line)
+                return .answer("none", Used(read: 100, written: 1))
+            }
+        case .sayYes(let book, let service, let words):
+            notes.withLock { notes in
+                notes.yeses.removeAll { $0.book == book && $0.address == service.address }
+                notes.yeses.append(Yes(book: book, address: service.address, given: Date(), most: Yes.most(shown: words)))
+            }
+            return .done
+        case .readOn(let book, let address, _):
+            return notes.withLock { $0.yeses.contains { $0.book == book && $0.address == address } } ? .done : .problem(.noYes)
+        case .takeBack(let book, let address):
+            notes.withLock { $0.yeses.removeAll { $0.address == address && (book == nil || $0.book == book) } }
+            return .done
+        case .yeses(let book): return .yeses(notes.withLock { $0.yeses.filter { book == nil || $0.book == book } })
+        case .sent(let book): return .sent(notes.withLock { $0.sent.filter { book == nil || $0.errand.book == book } })
+        }
+    }
+}
+
+/// Keys that are forgotten when the app quits.
+actor RehearsedKeys: KeyStore {
+    private var all: [ServiceAddress: ServiceKey] = [:]
+    func key(for address: ServiceAddress) throws(KeyProblem) -> ServiceKey? { all[address] }
+    func keep(_ key: ServiceKey) throws(KeyProblem) { all[key.address] = key }
+    func forget(_ address: ServiceAddress) throws(KeyProblem) { all[address] = nil }
+}
+#endif

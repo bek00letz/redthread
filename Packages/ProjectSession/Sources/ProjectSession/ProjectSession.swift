@@ -101,6 +101,8 @@ public final class ProjectSession {
     public private(set) var trouble: Set<Trouble> = []
     public let folders: WorkFolders
     public let file: FileKeeper
+    /// Which file of the project this is, for whoever has to know a copy from it.
+    public let bookFile: BookFile
 
     /// What the window remembers. Changing it is cheap; it reaches the disk with the journal.
     public var memory: WindowMemory {
@@ -180,7 +182,8 @@ public final class ProjectSession {
         isUnnamed = opened.isUnnamed
         memory = opened.memory
         folders = opened.folders
-        file = FileKeeper(opened.folders, journal: opened.journal.folder)
+        bookFile = BookFile(opened.package.project.id, at: opened.package.location, isUnnamed: opened.isUnnamed, in: opened.folders)
+        file = FileKeeper(opened.folders, journal: opened.journal.folder, book: bookFile)
         journal = JournalKeeper(opened.journal)
         journalFolder = opened.journal.folder
         unsettledJournals = opened.unsettled
@@ -227,6 +230,7 @@ public final class ProjectSession {
         isUnnamed = true
         memory = WindowMemory()
         self.folders = folders
+        bookFile = BookFile(project.id, at: nil, isUnnamed: true, in: folders)
         file = FileKeeper(folders)
         journal = JournalKeeper(nil)
         journalFolder = nil
@@ -566,6 +570,7 @@ public final class ProjectSession {
         let previous = project, open = package
         file.forget()
         package = fresh
+        bookFile.look(at: fresh.location)
         package.keepOpenParts(of: open)
         rememberFile()
         savedProject = project
@@ -799,6 +804,7 @@ public final class ProjectSession {
         }
         package.moved(to: url)
         file.moved(to: url)
+        bookFile.look(at: url)
         note(url)
     }
 
