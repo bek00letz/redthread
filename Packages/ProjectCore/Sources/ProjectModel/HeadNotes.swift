@@ -8,6 +8,14 @@ public enum NoteOwner: Hashable, Sendable {
 // "In my head" is one text for the author, whatever the file keeps. Scenes and sections can be joined, and what was in the
 // joined ones stays with them in the file (docs/FORMAT.md). It is shown below the own note, and becomes part of it with the
 // first change. So nothing the author wrote is ever out of sight.
+//
+// Whoever shows or writes out such a note asks here. `note` of a scene or header is only the part the file keeps there.
+
+extension ProjectScene {
+    /// Everything the author wrote about this scene, with the notes of the scenes that were joined into it.
+    public var headNote: ExactString { .together(headNotes) }
+    fileprivate var headNotes: [ExactString] { header.allRecords.map(\.note) }
+}
 
 extension ProjectSection {
     /// Whose note belongs to the text of a scene, or to the text before the first one.
@@ -19,28 +27,24 @@ extension ProjectSection {
     /// What the author wrote for a scene, or for the section's own text. Nil if it isn't in this section.
     public func note(of owner: NoteOwner) -> ExactString? {
         switch owner {
-        case .section(let id): id == self.id && !opening.isEmpty ? Self.together(ownNotes) : nil
+        case .section(let id): id == self.id && !opening.isEmpty ? headNote : nil
         case .scene(let id):
             scenes.first { $0.id == id }.map { scene in
-                Self.together((takesOwnNotes(id) ? ownNotes : []) + scene.header.allRecords.map(\.note))
+                .together((takesOwnNotes(id) ? headNotes : []) + scene.headNotes)
             }
         }
     }
 
-    /// The notes about the section itself, and those of what was joined into it.
-    private var ownNotes: [ExactString] {
+    /// Everything the author wrote about the section itself, with the notes of what was joined into it. The notes of its
+    /// scenes are not in it.
+    public var headNote: ExactString { .together(headNotes) }
+    private var headNotes: [ExactString] {
         [header.note] + header.absorbedScenes.map(\.note) + header.absorbedSections.map(\.note)
     }
 
     /// Without text of its own a section has no place where its note could be seen, so its first scene shows it. That is
     /// also the rule for the holder of a scene without a home.
     private func takesOwnNotes(_ id: SceneID) -> Bool { opening.isEmpty && scenes.first?.id == id }
-
-    private static func together(_ notes: [ExactString]) -> ExactString {
-        var kept: [ExactString] = []
-        for note in notes where !note.isEmpty && !kept.contains(note) { kept.append(note) }
-        return kept.count == 1 ? kept[0] : ExactString(kept.map(\.string).joined(separator: "\n\n"))
-    }
 
     fileprivate mutating func setNote(_ note: ExactString, of owner: NoteOwner) -> Bool {
         guard self.note(of: owner) != nil else { return false }
@@ -61,6 +65,15 @@ extension ProjectSection {
             }
         }
         return true
+    }
+}
+
+extension ExactString {
+    /// One text, with an empty line between the notes and none of them twice.
+    fileprivate static func together(_ notes: [ExactString]) -> ExactString {
+        var kept: [ExactString] = []
+        for note in notes where !note.isEmpty && !kept.contains(note) { kept.append(note) }
+        return kept.count == 1 ? kept[0] : ExactString(kept.map(\.string).joined(separator: "\n\n"))
     }
 }
 

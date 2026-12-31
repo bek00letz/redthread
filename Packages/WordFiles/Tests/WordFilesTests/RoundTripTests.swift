@@ -129,6 +129,49 @@ struct RoundTripTests {
         for word in ["SECRETPERSON", "SECRETCUT"] { #expect(!open.contains(word)) }
     }
 
+    @Test("the notes of joined scenes and chapters go along, as one text and at their place")
+    func joinedNotes() throws {
+        var ids = IdentityMaker.repeatable(2)
+        var project = Project(id: ids.make(), title: "Low Water", author: "")
+        func scene(_ text: String, _ note: ExactString) -> ProjectScene {
+            ProjectScene(id: ids.make(), title: "", note: note, blocks: [TextBlock(id: ids.make(), text: ExactString(text))])
+        }
+        func chapter(_ title: ExactString, _ note: ExactString, _ scenes: [ProjectScene]) throws -> SectionID {
+            let id = try project.addSection(role: .chapter, title: title, ids: &ids)
+            try project.updateSection(id) { $0.note = note }
+            try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: scenes))
+            return id
+        }
+        let first = try chapter("One", "about one", [scene("The lamp was lit.", "NOTE A"), scene("It went out.", "NOTE B")])
+        let second = try chapter("Two", "about two", [scene("Nobody came.", "NOTE C"), scene("Then a bell.", "")])
+        // Not written yet, so only its note says that it was there.
+        _ = try chapter("Three", "", [scene("", "NOTE D"), scene("", "NOTE E")])
+        let third = try #require(project.outline[.body].last?.section)
+        for section in [first, second, third] { try project.joinSceneToPrevious(project.sections[section]!.scenes[1].id) }
+        try project.joinSectionToPrevious(second, ids: &ids)
+
+        // What the author sees in the panel, so nothing can be missing in the file that is there.
+        func shown(_ project: Project) -> [String] {
+            project.outline[.body].flatMap { node in project.sections[node.section]!.scenes.map { project.note(of: .scene($0.id))!.string } }
+        }
+        #expect(shown(project).joined(separator: "|").contains("NOTE A\n\nNOTE B"))
+        for note in ["about one", "about two", "NOTE A", "NOTE B", "NOTE C", "NOTE D", "NOTE E"] {
+            #expect(shown(project).contains { $0.contains(note) }, "\(note)")
+        }
+        var options = WordExport.Options(page: .a4)
+        options.includesPrivateNotes = true
+        let file = try WordExport.make(from: project, options: options) { _ in Data() }
+        let manuscript = try WordManuscript.read(file.data)
+        let back = try manuscript.makeProject(manuscript.structure(), form: project.form, ids: &ids).project
+        #expect(shown(back) == shown(project))
+
+        let usual = try WordExport.make(from: project, options: .init(page: .a4)) { _ in Data() }
+        let count = project.sections.values.reduce(0) { sum, section in
+            sum + (section.headNote.isEmpty ? 0 : 1) + section.scenes.count { !$0.headNote.isEmpty }
+        }
+        #expect(usual.report.count(.privateNotes) == count, "What stays behind is counted, joined or not")
+    }
+
     @Test("a file says nothing about this Mac, its owner, the time or the app")
     func noTraces() throws {
         var maker = RandomProject(seed: 5)
@@ -313,14 +356,14 @@ struct Kept: Equatable {
                 let withNotes = options?.includesPrivateNotes ?? true
                 let withTitles = options?.includesSceneTitles ?? true
                 // Scenes without text are plans, and a lone empty paragraph is only a place to begin.
-                let scenes = section.scenes.filter { !$0.isUnwritten || (withNotes && !$0.note.isEmpty) }.map { scene in
+                let scenes = section.scenes.filter { !$0.isUnwritten || (withNotes && !$0.headNote.isEmpty) }.map { scene in
                     Scene(
-                        title: withTitles ? scene.title.string : "", note: withNotes ? scene.note.string : "",
+                        title: withTitles ? scene.title.string : "", note: withNotes ? scene.headNote.string : "",
                         blocks: scene.isUnwritten ? [] : blocks(scene.blocks)
                     )
                 }
                 let opening = section.opening.count == 1 && section.opening[0].length == 0 ? [] : blocks(section.opening)
-                let note = withNotes ? section.header.note.string : ""
+                let note = withNotes ? section.headNote.string : ""
                 isThere = !section.title.isEmpty || !note.isEmpty || !opening.isEmpty || !scenes.isEmpty
                 if isThere {
                     sections.append(Section(
