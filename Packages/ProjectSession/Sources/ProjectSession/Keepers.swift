@@ -31,6 +31,9 @@ public final class FileKeeper: Sendable {
     }
 
     func forget() { latest.withLock { $0 = nil } }
+
+    /// The Finder moved or renamed the file. A copy that is saved now takes its versions from there.
+    func moved(to url: URL) { latest.withLock { $0?.moved(to: url) } }
 }
 
 /// The only thing that writes the journal, away from the main thread and in order.
@@ -41,16 +44,13 @@ actor JournalKeeper {
 
     init(_ journal: RecoveryJournal?) { self.journal = journal }
 
-    func record(_ package: ProjectPackage) throws {
-        if !isClosed { try journal?.record(package) }
-    }
-
-    func reset(to package: ProjectPackage) throws {
-        if !isClosed { try journal?.reset(to: package) }
-    }
-
-    func note(_ url: URL) {
-        if !isClosed, let journal { JournalClaims.note(url, in: journal.folder) }
+    /// - Parameter url: the project's file. Nil if it has no name yet.
+    func record(_ package: ProjectPackage, for url: URL?) throws {
+        if isClosed { return }
+        // It has to say whose writing it is before there is any in it.
+        if let journal, let url, !JournalClaims.isNoted(url, in: journal.folder) { try JournalClaims.note(url, in: journal.folder) }
+        try journal?.record(package)
+        if let journal { JournalClaims.secure(journal.folder) }
     }
 
     /// Ends the journal. It is only removed when everything in it is safe elsewhere or no longer wanted.
@@ -58,7 +58,7 @@ actor JournalKeeper {
         if isClosed { return }
         isClosed = true
         guard let journal else { return }
-        if removing { try? FileManager.default.removeItem(at: journal.folder) }
+        if removing { try? self.journal?.remove() }
         JournalClaims.release(journal.folder)
     }
 }

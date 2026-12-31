@@ -212,6 +212,12 @@ package enum ProjectParts {
         return (writing, notices)
     }
 
+    /// Whether a file is one this version reads into the project. Everything else is only carried along.
+    package static func isPart(_ path: String) -> Bool {
+        path == PartPath.project || path == PartPath.story || path == PartPath.decisions
+            || PartPath.section(from: path) != nil || PartPath.historyYear(from: path) != nil
+    }
+
     /// Puts right what separate files can disagree about, for example after a sync service delivered
     /// only some of them. Nothing is dropped; everything done is reported.
     private static func repair(_ project: inout Project, present: Set<String>) -> [Notice] {
@@ -267,7 +273,7 @@ package enum ProjectParts {
     }
 
     /// Two copies of one identity, in reading order: the first keeps it.
-    private static func replaceRepeatedIdentities(_ project: inout Project) -> [Notice] {
+    fileprivate static func replaceRepeatedIdentities(_ project: inout Project) -> [Notice] {
         let all = project.collectIdentities()
         guard Set(all).count != all.count else { return [] }
         var notices: [Notice] = []
@@ -309,6 +315,17 @@ package enum ProjectParts {
             project.decisions[index].id = unique(project.decisions[index].id, PartPath.decisions)
         }
         return notices
+    }
+}
+
+extension Project {
+    /// Adds a section that was part of the book all along and could not be read until now. It goes where the outline
+    /// has it, or else under Not placed. One that is here already stays as it is.
+    package mutating func takeIn(_ section: ProjectSection) {
+        guard sections[section.id] == nil else { return }
+        sections[section.id] = section
+        if !outline.all.contains(section.id) { outline[.unplaced].append(OutlineNode(section.id)) }
+        _ = ProjectParts.replaceRepeatedIdentities(&self)
     }
 }
 

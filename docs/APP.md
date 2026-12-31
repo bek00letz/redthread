@@ -152,7 +152,14 @@
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and the scenes worked on last (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and the scenes worked on last (`Places`), the library's list (`Library`), and which files were open (`Open.json`). Damaged journals are kept whole in `Set aside`. `WorkFolders.forgetUnnamed` is the one place that removes what is kept about a project without a name, so anything new kept about one is added there. Which of it may go, and when, is in [FORMAT.md](FORMAT.md#what-may-be-removed-and-when).
+
+## Closing and quitting
+
+- **Quitting asks nothing.** `Departure.prepare` makes every project safe, and `Departure.close` closes them only if all are. In between nothing can be written.
+- **AppKit would ask about projects without a name.** While it looks for something to ask, `ProjectDocument` says that nothing was edited (`ProjectApplication.isLookingForQuestions`). What it knows stays true, because AppKit can also decide not to quit, for example with a sheet open. Never clear the change count for this.
+- **Closing goes through `ProjectDocument.canClose`.** Only there is it known that the author was asked and chose "Delete". Any other way to close keeps the project.
+- **A message that offers a way out has to offer one that works then.** "Save a copy…" works with the file gone, changed, damaged or in the Trash.
 
 ## When something goes wrong
 
@@ -162,6 +169,10 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | File changed on another Mac while there is unsaved writing here | Two projects: the file, and the writing from here |
 | File moved or renamed | Nothing. It is followed. |
 | File gone | What this Mac still has, as a project without a name. If that is nothing, its row in the library, with "Find it…" |
+| File in the Trash while it is open | A bar that says so and offers a copy |
+| A chapter had not arrived from iCloud Drive | A bar that says a part can’t be read. It is taken in with the next save after it arrives |
+| Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
+| Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |
 | Saving fails | A bar that stays until it works, with one thing to do |
 

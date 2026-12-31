@@ -31,7 +31,7 @@ extension Rehearsal {
         for project in [try InventedText.long(chapters: 1, wordsPerChapter: 300), try InventedText.novel()] {
             let url = try file(ProjectPackage(project: project), named: project.title.string, in: shelf)
             try await app.library.add(url)
-            if kind == "lost and open" { app.openFiles.note(url, project: "\(project.id)") }
+            if kind == "lost and open" { app.openFiles.note(url, project: "\(project.id)", earlier: nil) }
             urls.append(url)
         }
         guard kind.hasPrefix("lost") else { return app.newProject(nil) }

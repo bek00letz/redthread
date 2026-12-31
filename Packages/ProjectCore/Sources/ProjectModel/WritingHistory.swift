@@ -163,6 +163,29 @@ public struct WritingHistory: Hashable, Sendable {
     /// Undoes `count`, on the day it was counted.
     public mutating func takeBack(_ written: WrittenWords) { apply(written, -1) }
 
+    /// Adds a year from another state of the same project. Where both counted the same day in the same section, one
+    /// went on from the other, so the larger count has both.
+    package mutating func takeIn(_ other: Year, of number: Int) {
+        guard var year = years[number] else { return years[number] = other }
+        for (id, section) in other.sections {
+            guard var here = year.sections[id] else {
+                year.sections[id] = section
+                continue
+            }
+            for (day, entry) in section.days {
+                guard var words = here.days[day] else {
+                    here.days[day] = entry
+                    continue
+                }
+                words.words.added = max(words.words.added, entry.words.added)
+                words.words.removed = max(words.words.removed, entry.words.removed)
+                here.days[day] = words
+            }
+            year.sections[id] = here
+        }
+        years[number] = year
+    }
+
     /// Far more than anyone writes in a day. It keeps a damaged number from doing harm.
     package static let most = 1_000_000_000
 

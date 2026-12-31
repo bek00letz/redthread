@@ -7,9 +7,32 @@ public struct WorkFolders: Sendable, Hashable {
     /// The ending of a project's file name. It comes from the app's configuration.
     public let fileExtension: String
 
-    public init(root: URL, fileExtension: String) {
+    /// Where a project goes that the author throws away.
+    public let trash: Trash
+
+    public enum Trash: Hashable, Sendable {
+        /// The one in the Dock, where the author can take it out again.
+        case system
+        case folder(URL)
+    }
+
+    /// - Parameter trash: the app says `system`. Without it nothing leaves the working folder.
+    public init(root: URL, fileExtension: String, trash: Trash? = nil) {
         self.root = root
         self.fileExtension = fileExtension
+        self.trash = trash ?? .folder(root.appending(path: "Thrown away", directoryHint: .isDirectory))
+    }
+
+    /// Journals that are damaged, whole, until the author has no more use for them.
+    var setAside: URL { root.appending(path: "Set aside", directoryHint: .isDirectory) }
+
+    @Sendable func throwAway(_ url: URL) throws {
+        switch trash {
+        case .system: try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        case .folder(let folder):
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: url, to: folder.appending(path: "\(UUID().uuidString) \(url.lastPathComponent)"))
+        }
     }
 
     /// Writing that was not saved before a crash.
@@ -40,8 +63,18 @@ public struct WorkFolders: Sendable, Hashable {
 
     func place(_ id: ProjectID) -> URL { places.appending(path: "\(id).json") }
 
+    /// Removes everything this Mac keeps about a project without a name, once its text is in the Trash, in a file of
+    /// its own, or there never was any.
+    func forgetUnnamed(_ id: ProjectID) {
+        for leftover in [draftFolder(id), place(id), arrival(id)] { try? FileManager.default.removeItem(at: leftover) }
+    }
+
     /// Clears away what an earlier launch left empty.
     public func tidy() { JournalClaims.tidy(self) }
+
+    /// Projects whose file is gone while this Mac still holds writing that never reached it, with the name the file had.
+    /// `OpenedProject.openMissing` brings them back.
+    public func strandedProjects() -> [(id: ProjectID, name: String)] { JournalClaims.stranded(in: self) }
 
     /// Every project that was never given a name and place, oldest first.
     public func unnamedProjects() -> [ProjectID] {
