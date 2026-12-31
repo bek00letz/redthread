@@ -47,6 +47,7 @@ import Testing
         ("One two three.", "One three."), ("Wait", "Wait, please."), ("", "Something."), ("Something.", ""),
         ("Он ушёл домой.", "Он пришёл домой."), ("潮が引いた。舟は赤い。", "潮が引いた。舟は青い。"), ("👩‍👩‍👧 went out", "👩‍👩‍👦 went out"),
         ("Nothing alike at all here", "Quite another sentence instead"),
+        ("She met [her aunt's name] there.", "She met Ilse there."), ("She met Ilse there.", "She met [her aunt's name] there."),
     ]) func bothTextsAreInIt(old: String, new: String) {
         let page = marked([old, "The end."], [new, "The end."])
         func plain(_ text: String) -> String { text.split(separator: "\n").joined(separator: "\n") }

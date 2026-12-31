@@ -104,6 +104,13 @@ struct FactTests {
         #expect(reading.facts(about: .item(desk.id("Mara"))).allSatisfy { desk.text.project.stillReads($0.words) })
     }
 
+    @Test func aHoleWithinAFactIsNotPartOfIt() async throws {
+        let desk = try await Desk("Mara had [green or grey] eyes. Mara had red hair.")
+        let reading = await desk.read()
+        #expect(desk.about("Mara", reading).contains("looks: red hair"))
+        #expect((reading.facts + reading.questions).allSatisfy { !$0.words.quote.string.contains("green") })
+    }
+
     @Test func aFailingModelIsLeftAlone() async throws {
         let desk = try await Desk("Mara had a plan. Mara had a boat. Mara had a debt. Mara had a secret. Mara had a kite.")
         let fake = Fake(nil), reading = await desk.read(fake)

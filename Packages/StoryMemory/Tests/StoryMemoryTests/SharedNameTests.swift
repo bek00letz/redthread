@@ -13,6 +13,12 @@ struct SharedNameTests {
         record.questions.contains { if case .shared = $0.subject { true } else { false } }
     }
 
+    @Test func aHoleTellsNobodyApart() async throws {
+        let record = await read(try .story("Tom swept the yard. [Tom showed his grandson Tom how to mend a net.] Tom was tired."))
+        #expect(record.shared.isEmpty && !isShared(record))
+        #expect(record.entities.first { $0.names.contains { $0.text == "Tom" } }?.mentions.count == 2)
+    }
+
     // MARK: The text says so
 
     @Test(arguments: [

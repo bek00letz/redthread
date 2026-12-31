@@ -154,6 +154,29 @@ struct KeptPartsTests {
         await session.close()
     }
 
+    @Test("What is left open stays open, in what lands and in the version of what was here", arguments: [false, true])
+    func holes(isWholeFile: Bool) async throws {
+        let book = try await book(), session = try desk.open(book.here)
+        try await decide(.press, book, session)
+        try session.type(" ONE [her aunt's name] wrote [sic].", in: book.late)
+        let ordinary = try #require(session.project.sections[book.late]?.holes.last)
+        #expect(ordinary.words == "sic")
+        try session.change("Not a hole") { project, _ in try project.setHole(false, ordinary); return nil }
+        try await session.save(to: book.here)
+        await session.close()
+        var other = try ProjectPackage.open(book.there), ids = IdentityMaker()
+        try other.project.type("[what the yard smells like] ", replacing: 0..<0, in: book.late, ids: &ids)
+        try other.save()
+        try land(book, isWholeFile: isWholeFile)
+
+        let again = try desk.open(book.here)
+        #expect(again.project.holes.map(\.words) == ["what the yard smells like"])
+        let version = try #require(try versions(with: "ONE", book).first), package = try ProjectPackage.open(book.here)
+        let before = try #require(package.project(in: version).project.sections[book.late])
+        #expect(before.holes.map(\.words) == ["her aunt's name"] && before.blocks.flatMap(\.ordinaryBrackets).count == 1)
+        await again.close()
+    }
+
     @Test("The app is gone before the save is done: the file is still this Mac's own, so there is nothing to say")
     func killedSave() async throws {
         let book = try await book(), session = try desk.open(book.here)
