@@ -3,7 +3,7 @@ import ProjectModel
 import ProjectSession
 import WordFiles
 
-/// What was found in a Word file, in the words of the project.
+/// What was found in a file, in the words of the project.
 public struct BookSummary: Hashable, Sendable {
     public let chapters: Int
     public let scenes: Int
@@ -61,9 +61,9 @@ extension WordReport {
     public var lossCount: Int { lines(.leftOut).reduce(0) { $0 + $1.count } }
 
     /// "3 things didn’t come across."
-    public var lossWords: String {
+    public func lossWords(from source: BookSource) -> String {
         switch lossCount {
-        case 0: "Everything in it came across."
+        case 0: source.nothingLost
         case 1: "1 thing didn’t come across."
         default: "\(lossCount.formatted()) things didn’t come across."
         }
@@ -100,7 +100,7 @@ extension WordReport.Item {
 
 extension Arrival {
     /// For the bar above the page.
-    public var words: String { "\(Quoted.name(file)) is here: \(found). \(report.lossWords)" }
+    public var words: String { "\(Quoted.name(file)) is here: \(found). \(report.lossWords(from: source))" }
 }
 
 extension WordFileError {
@@ -113,7 +113,7 @@ extension WordFileError {
     public func words(for name: String) -> Explanation { Explanation("\(Quoted.name(name)) can’t be opened", "\(message) \(suggestion)") }
 }
 
-/// What the author wants to happen when a Word file is opened.
+/// What the author wants to happen when a Word file or a Pages document is opened.
 public enum OpeningChoice: String, Hashable, Sendable, CaseIterable {
     case ask, startWriting = "start-writing", lookOver = "look-over"
 

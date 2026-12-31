@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "WordFiles", targets: ["WordFiles"]),
         .library(name: "WordOpening", targets: ["WordOpening"]),
+        .library(name: "PagesLink", targets: ["PagesLink"]),
     ],
     dependencies: [
         .package(path: "../ProjectCore"),
@@ -20,6 +21,9 @@ let package = Package(
         .target(name: "WordOpening", dependencies: [
             "WordFiles", .product(name: "ProjectCore", package: "ProjectCore"), .product(name: "ProjectSession", package: "ProjectSession"),
         ]),
+        // Asks the real Pages. Nothing else on the Mac is asked for anything.
+        .target(name: "PagesLink", dependencies: ["WordFiles", "WordOpening"]),
+        .testTarget(name: "PagesLinkTests", dependencies: ["PagesLink", "WordOpening"]),
         .testTarget(
             name: "WordOpeningTests",
             dependencies: ["WordOpening", "WordFiles", .product(name: "ProjectSession", package: "ProjectSession")]

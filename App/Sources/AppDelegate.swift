@@ -28,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         Rehearsal.prepare()
         #endif
+        // Before the first file arrives, so it can clear up.
+        _ = WordOpener.shared
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -154,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func openNewIfNothingIsOpen() {
         guard NSDocumentController.shared.documents.isEmpty, !isLibraryShown else { return }
-        // A Word file is on its way to become a book. An empty one beside it would only be in the way.
+        // A Word or Pages document is on its way to become a book. An empty one beside it would only be in the way.
         if WordOpener.shared.isBusy { return WordOpener.shared.afterwards { [weak self] in self?.openNewIfNothingIsOpen() } }
         newProject(nil)
     }
@@ -237,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if isSafe {
                 for document in documents { await document.finishNoting() }
                 await Departure.close(books)
+                await WordOpener.shared.stopForQuitting()
             } else {
                 Departure.stay(books)
                 isQuitting = false

@@ -11,7 +11,7 @@ final class ProjectWindowController: NSWindowController {
     /// Set while the author looks back at older versions.
     var versions: VersionsController?
     let versionsToolbar = VersionsToolbar()
-    /// Set while the author looks over the chapters and scenes of a book that came from a Word file.
+    /// Set while the author looks over the chapters and scenes of a book that came from a file.
     var lookOver: LookOverController?
     var lookOverToolbar: LookOverToolbar?
     /// What is remembered of that file, if there was one.

@@ -29,7 +29,7 @@ public struct WordManuscript: Sendable {
     public var isExported: Bool { isOurs }
     /// The language most of it is written in.
     public let language: LanguageTag
-    public let report: WordReport
+    public internal(set) var report: WordReport
     /// Every picture in it, byte for byte.
     public let pictures: [AssetName: Data]
 

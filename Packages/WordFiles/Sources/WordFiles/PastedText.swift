@@ -163,6 +163,8 @@ extension WordReport.Subject {
         case .sceneTitles: ("scene title", "scene titles")
         case .privateNotes: ("note about a scene", "notes about scenes")
         case .unrecognised: ("unknown item", "unknown items")
+        case .leftOutBefore: ("passage", "passages")
+        case .moviesAndSounds: ("movie or sound", "movies or sounds")
         default: nil
         }
     }

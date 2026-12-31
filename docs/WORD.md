@@ -44,6 +44,22 @@ One line for each kind of thing: left out, changed or kept. Each has a count, a 
 
 Each has a sentence saying what is wrong and one saying what to do: a password, a missing end, damage, another kind of file, or far too large. Limits are in `ReadingLimits`. Nothing is written to disk while reading, and nothing is ever fetched.
 
+## Pages documents
+
+What is inside a `.pages` file is Apple's own, described nowhere, and changes with Pages. Reading it ourselves could lose words without anyone noticing. So **Pages makes a Word copy, and that goes through the same reader.** `PagesDesk` in `WordOpening` has the procedure, `PagesLink` asks the real Pages with Apple events, and tests have a stand-in.
+
+1. The document is copied to a folder of our own, from iCloud first if it is there. **Pages only ever opens that copy,** so the document can't be changed, and one the author has open is not disturbed. A password shows in the file, and is told before Pages is started.
+2. Pages is started out of sight if it isn't running. macOS asks the author once.
+3. Pages says which words are in the text, in boxes and in shapes. Then it makes the Word copy, closes ours without saving, and is quit if it was started for this and holds nothing else.
+4. **What Pages says is in the document is compared with the copy** (`WordManuscript.check`), letters and digits only. A passage that is missing goes into the report with its words.
+
+- **There are two apps called Pages:** `com.apple.Pages`, from 2026 on, and `com.apple.iWork.Pages` before. The newest one on the Mac is asked. `InstalledPages.identifiers` and the app's entitlements have to agree, and a test compares them.
+- **Pages tells no other app about comments and tracked changes.** Whether they are in the copy can't be known, and the note below the report says so. Movies and sounds are counted.
+- **Every failure has its words in `PagesFailure`,** and a way out by hand where there is one.
+- **Pages' dictionary names no access groups for opening and exporting,** so the sandbox needs the temporary exception, limited to these two apps. The Mac App Store often refuses it.
+
+`App/Checks/pages-trial.sh` tries all of it with the real Pages and an invented document. It takes over the screen for a moment, so run it only when nobody minds.
+
 ## Pasting
 
 `PastedText` is what arrives by pasting or dropping: the text, the files of its pictures and what stayed behind. The editor asks for it, and [APP.md](APP.md#copying-and-pasting) says what it does with it.
@@ -87,6 +103,6 @@ If a file goes through another program in between, its bookmarks and styles may 
 
 **Really made by another program:** one file that LibreOffice saved, and files that macOS writes from TextEdit, a web page and rich text while the tests run.
 
-**Not checked yet:** no exported file was opened in Word itself, and no file made by Word, Pages or Google Docs was read. Try both with real ones before the first release.
+**Not checked yet:** no exported file was opened in Word itself, no file made by Word or Google Docs was read, and the real Pages was never asked. Try both with real ones before the first release.
 
 macOS leaves the address of a link out of the Word files it writes, for example from TextEdit. There is nothing to bring in then, and nothing in the file to report it by.
