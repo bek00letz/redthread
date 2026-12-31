@@ -9,7 +9,7 @@ final class PageElement: NSTextAttachment, @unchecked Sendable {
     enum Content: Hashable, Sendable {
         /// - Parameter words: what the note says, for VoiceOver and for pointing at it.
         case note(id: FootnoteID, number: Int, words: String)
-        case picture(Picture)
+        case picture(ProjectModel.Picture)
         /// Kept as it is, and written back untouched.
         case unknown
     }
@@ -97,6 +97,12 @@ final class ElementCell: NSTextAttachmentCell {
         for container: NSTextContainer, proposedLineFragment line: NSRect, glyphPosition position: NSPoint,
         characterIndex index: Int
     ) -> NSRect {
+        // AppKit lays the page out on the main thread, without saying so.
+        nonisolated(unsafe) let container = container
+        return MainActor.assumeIsolated { room(in: container) }
+    }
+
+    private func room(in container: NSTextContainer) -> NSRect {
         switch content {
         case .note(_, let number, _):
             let font = Self.numberFont(looks.size), text = Self.number(number, looks.size, .textColor)
@@ -107,7 +113,10 @@ final class ElementCell: NSTextAttachmentCell {
             return NSRect(x: 0, y: -(looks.size * 0.3).rounded(), width: min(size.width + looks.size * 1.6, column(container)).rounded(.up), height: (looks.size * 1.35).rounded())
         case .picture(let picture):
             let width = column(container)
-            let size = Self.fit(Self.shelf(container)?.size(of: picture.asset), width)
+            let shelf = Self.shelf(container)
+            // What only says that there is nothing to see needs no more than a strip.
+            let size = shelf?.isUnreadable(picture.asset) == true
+                ? NSSize(width: width, height: (looks.size * 3.4).rounded()) : Self.fit(shelf?.size(of: picture.asset), width)
             let caption = caption(picture)
             guard caption.length > 0 else { return NSRect(origin: .zero, size: size) }
             let height = caption.boundingRect(with: NSSize(width: width, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin).height
@@ -161,7 +170,7 @@ final class ElementCell: NSTextAttachmentCell {
 
     private var captionGap: CGFloat { (looks.size * 0.5).rounded() }
 
-    private func caption(_ picture: Picture) -> NSAttributedString {
+    private func caption(_ picture: ProjectModel.Picture) -> NSAttributedString {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         return NSAttributedString(string: picture.caption.words, attributes: [
@@ -169,7 +178,7 @@ final class ElementCell: NSTextAttachmentCell {
         ])
     }
 
-    private func draw(_ picture: Picture, _ frame: NSRect, _ shelf: PictureShelf?) {
+    private func draw(_ picture: ProjectModel.Picture, _ frame: NSRect, _ shelf: PictureShelf?) {
         let caption = caption(picture), state = shelf?.state(of: picture.asset) ?? .loading
         var area = frame
         if caption.length > 0 {

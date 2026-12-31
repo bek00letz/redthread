@@ -193,7 +193,8 @@ struct PageElementTests {
         let shelf = try #require(bench.editor.pictures), before = bench.current
         guard case .picture(let picture) = elements()[3].element.content else { return #expect(Bool(false)) }
         _ = shelf.state(of: picture.asset)
-        try await until { if case .unreadable = shelf.state(of: picture.asset) { true } else { false } }
+        try await until { shelf.isUnreadable(picture.asset) }
+        #expect(bench.page.frame(of: elements()[3].position).height < 80, "It says so in a strip")
         #expect(bench.current == before)
         bench.check()
     }

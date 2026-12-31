@@ -30,6 +30,8 @@ final class PictureShelf {
 
     func size(of name: AssetName) -> NSSize? { sizes[name] }
 
+    func isUnreadable(_ name: AssetName) -> Bool { if case .unreadable? = states[name] { true } else { false } }
+
     /// What to show now. Asking for the first time starts reading.
     func state(of name: AssetName) -> State {
         if let known = states[name] { return known }

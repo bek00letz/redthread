@@ -78,8 +78,8 @@ extension InventedText {
         context.move(to: CGPoint(x: w * 0.26, y: h * 0.42))
         for (x, y) in [(0.46, 0.42), (0.43, 0.34), (0.29, 0.34)] { context.addLine(to: CGPoint(x: w * x, y: h * y)) }
         context.fillPath()
-        context.move(to: CGPoint(x: w * 0.36, y: h * 0.45))
-        for (x, y) in [(0.36, 0.78), (0.44, 0.45)] { context.addLine(to: CGPoint(x: w * x, y: h * y)) }
+        context.move(to: CGPoint(x: w * 0.36, y: h * 0.42))
+        for (x, y) in [(0.36, 0.78), (0.44, 0.42)] { context.addLine(to: CGPoint(x: w * x, y: h * y)) }
         context.fillPath()
         guard let image = context.makeImage(), let target = CGImageDestinationCreateWithData(result, "public.png" as CFString, 1, nil)
         else { return Data() }

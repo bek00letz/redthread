@@ -377,14 +377,19 @@ final class SpokenElement: NSAccessibilityElement {
         setAccessibilityParent(page)
     }
 
+    // VoiceOver asks on the main thread, which AppKit doesn't say.
     override func accessibilityFrame() -> NSRect {
-        MainActor.assumeIsolated {
+        let page = page
+        let position = place.position
+        return MainActor.assumeIsolated {
             guard let page, let window = page.window else { return .zero }
-            return window.convertToScreen(page.convert(page.frame(of: place.position), to: nil))
+            return window.convertToScreen(page.convert(page.frame(of: position), to: nil))
         }
     }
 
     override func accessibilityPerformPress() -> Bool {
-        MainActor.assumeIsolated { page?.owner?.openNote(at: place.position) == true }
+        let page = page
+        let position = place.position
+        return MainActor.assumeIsolated { page?.owner?.openNote(at: position) == true }
     }
 }
