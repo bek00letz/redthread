@@ -99,7 +99,10 @@ final class ProjectDocument: NSDocument {
             AppDelegate.shared?.showApart(opened.setApart, from: displayName ?? "")
         }
         guard let session else { return }
+        // A new window asks once, and would say "Edited" from then on. See `windowControllers`.
+        updateChangeCount(.changeCleared)
         addWindowController(ProjectWindowController(session, note: note))
+        refreshEdited()
     }
 
     /// The file was changed by something else. If nothing here waits to be saved, this is simply how the project is now.
@@ -168,6 +171,24 @@ final class ProjectDocument: NSDocument {
         } else if isDocumentEdited {
             updateChangeCount(.changeCleared)
         }
+    }
+
+    /// While AppKit notes a change, it tells every window, only for "Edited" under the title. That word would come and go
+    /// while someone writes, and the title would shrink and move for it each time. A save that fails has a message. So
+    /// there is no window to tell. The document itself knows all of it, and saves and asks as always.
+    private var isNoting = false
+    override var windowControllers: [NSWindowController] { isNoting ? [] : super.windowControllers }
+
+    override func updateChangeCount(_ change: NSDocument.ChangeType) {
+        isNoting = true
+        defer { isNoting = false }
+        super.updateChangeCount(change)
+    }
+
+    override func updateChangeCount(withToken token: Any, for operation: NSDocument.SaveOperationType) {
+        isNoting = true
+        defer { isNoting = false }
+        super.updateChangeCount(withToken: token, for: operation)
     }
 
     // While AppKit looks for something to ask before quitting. See `ProjectApplication`.
