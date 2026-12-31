@@ -1,0 +1,230 @@
+import Foundation
+@testable import ProjectFile
+@testable import ProjectModel
+import Testing
+
+private let olderBuild = ProcessInfo.processInfo.environment["OLDER_BUILD"].map { URL(filePath: $0) }
+
+/// Books written by this code, in the hands of a build that people have. That build is a program of its own, made from
+/// its own file code by `Tools/OlderBuild/run.py`, which runs these tests. Without it they are skipped.
+@Suite("With the builds people have", .enabled(if: olderBuild != nil, "Run Tools/OlderBuild/run.py"))
+struct OlderBuildTests {
+    struct Failure: Error, CustomStringConvertible { let description: String }
+
+    /// What the older build says, line by line.
+    @discardableResult
+    private func older(_ arguments: String...) throws -> [String] {
+        let process = Process(), output = Pipe(), errors = Pipe()
+        process.executableURL = try #require(olderBuild)
+        process.arguments = arguments
+        process.standardOutput = output
+        process.standardError = errors
+        try process.run()
+        let said = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let error = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw Failure(description: "\(arguments.prefix(1)) failed: \(error)") }
+        return said.split(separator: "\n").map(String.init)
+    }
+
+    private func contents(_ url: URL) throws -> [String: Data] {
+        try FileManager.default.subpathsOfDirectory(atPath: url.path).reduce(into: [:]) { found, path in
+            found[path] = FileManager.default.contents(atPath: url.appending(path: path).path)
+        }
+    }
+
+    private func format(_ file: URL) throws -> FormatVersion {
+        try Manifest(json: JSON(data: Data(contentsOf: file.appending(path: "manifest.json")))).format
+    }
+
+    private static let options = PictureRoomTests.Book.options()
+
+    /// A book with a PDF and a picture on its board, both also in a version.
+    private struct Pinned {
+        var book: PictureRoomTests.Book
+        let pdf: AssetName, scan: AssetName
+        var path: String { book.file.path }
+
+        init() throws {
+            book = try PictureRoomTests.Book()
+            pdf = try book.package.addPicture(Data("%PDF-1.7 invented".utf8), fileExtension: "pdf")
+            scan = try book.package.addPicture(smallPicture(40), fileExtension: "png")
+            let one = book.package.project.addPin(.pdf(pdf, page: 2, name: "Tide tables"), at: PinPlace(x: 10.25, y: 20), belongingTo: [.section(book.chapter)], ids: &book.ids)
+            let two = book.package.project.addPin(.picture(scan), at: PinPlace(x: 300, y: 20), size: PinSize(width: 200, height: 150), ids: &book.ids)
+            try book.package.project.tiePins(one, two, label: "Same day?", ids: &book.ids)
+            book.package.keepVersion(named: "With a board", at: PictureRoomTests.start, ids: &book.ids)
+            try book.save()
+        }
+
+        var board: Data? { try? Data(contentsOf: book.file.appending(path: "board.json")) }
+    }
+
+    @Test("A book without pins is the same file for both, byte for byte, whoever saves it")
+    func withoutPins() throws {
+        let book = try PictureRoomTests.Book(), before = try contents(book.file)
+        #expect(try format(book.file) == FormatVersion(major: 1, minor: 2) && !before.keys.contains("board.json"))
+        try older("resave", book.file.path)
+        #expect(try contents(book.file) == before)
+        // The older one writes in it, and this one saves what that made without changing a byte.
+        try older("write", book.file.path, "There", "0")
+        let theirs = try contents(book.file)
+        var opened = try ProjectPackage.open(book.file)
+        #expect(theirs != before && opened.notices == [])
+        try opened.save(options: Self.options)
+        #expect(try contents(book.file) == theirs)
+    }
+
+    @Test("A book with a board opens without a word and can be written in for months. The board and its files stay byte for byte")
+    func withPins() throws {
+        var pinned = try Pinned()
+        let board = try #require(pinned.board), kept = pinned.book.package.project.board
+        #expect(try format(pinned.book.file).minor == 3)
+        #expect(try older("look", pinned.path) == ["editable"])
+        try older("write", pinned.path, "There", "90")
+        #expect(pinned.board == board && pinned.book.has(pinned.pdf) && pinned.book.has(pinned.scan))
+        try pinned.book.reopen()
+        #expect(pinned.book.package.notices == [] && pinned.book.package.project.board == kept)
+        #expect(pinned.book.package.project.sections[pinned.book.chapter]?.plainText.contains("There") == true)
+        #expect(try pinned.book.package.picture(pinned.pdf) == Data("%PDF-1.7 invented".utf8))
+        // A copy takes all of it along.
+        let copy = pinned.book.folder.file("Copy")
+        try older("copy", pinned.path, copy.path)
+        let there = try ProjectPackage.open(copy)
+        #expect(there.project.board == kept && there.notices == [] && there.access == .editable)
+    }
+
+    @Test("Every awkward board leaves the book open to it, and it leaves every awkward board as it was", arguments: try! ["odd", "broken"].flatMap { folder in
+        try PinboardFileTests.names(folder).map { "\(folder)/\($0)" }
+    })
+    func awkward(_ name: String) throws {
+        let book = try PictureRoomTests.Book(), url = book.file.appending(path: "board.json")
+        try Data(contentsOf: PinboardFileTests.boards.appending(path: name)).write(to: url)
+        // Saved by this code first, as it would be.
+        var opened = try ProjectPackage.open(book.file)
+        opened.project.title = "Saved"
+        try opened.save(options: Self.options)
+        let board = try Data(contentsOf: url)
+        #expect(try older("look", book.file.path) == ["editable"])
+        try older("write", book.file.path, "There", "36")
+        #expect(try Data(contentsOf: url) == board)
+        // A broken one that was set aside for a new pin.
+        opened = try ProjectPackage.open(book.file)
+        var ids = IdentityMaker.repeatable(3)
+        opened.project.addPin(.note("New"), at: PinPlace(x: 0, y: 0), ids: &ids)
+        try opened.save(options: Self.options)
+        #expect(try older("look", book.file.path).first == "editable")
+    }
+
+    @Test("Its versions leave out the board, and going back to one, here or there, leaves the board alone")
+    func versions() throws {
+        var pinned = try Pinned()
+        let board = pinned.board, kept = pinned.book.package.project.board
+        try older("version", pinned.path, "Made there")
+        try older("write", pinned.path, "Later", "0")
+        // Also to one of ours that lists a board.
+        for name in ["Made there", "With a board", "First draft"] {
+            try older("back", pinned.path, name)
+            #expect(pinned.board == board, "\(name)")
+            #expect(try older("look", pinned.path) == ["editable"], "\(name)")
+        }
+        try pinned.book.reopen()
+        let versions = pinned.book.package.versions().versions
+        let theirs = try #require(versions.first { $0.name == "Made there" }), ours = try #require(versions.first { $0.name == "With a board" })
+        #expect(theirs.parts["board.json"] == nil && ours.parts["board.json"] != nil)
+        try pinned.book.package.project.removePins(Set(try #require(kept).pins.map(\.id)))
+        let empty = pinned.book.package.project
+        pinned.book.package.project.goBack(to: pinned.book.package.project(in: theirs).project, asIn: theirs)
+        #expect(pinned.book.package.project.board == empty.board)
+        pinned.book.package.project.goBack(to: pinned.book.package.project(in: ours).project, asIn: ours)
+        #expect(pinned.book.package.project.board == kept)
+    }
+
+    @Test("It takes no picture out of a book with a board, because it can't know what the board needs")
+    func pictures() throws {
+        let pinned = try Pinned(), before = try contents(pinned.book.file)
+        for name in [pinned.pdf, pinned.scan, pinned.book.older] {
+            #expect(try older("free", pinned.path, "\(name)") == ["newerFormat"])
+        }
+        #expect(try contents(pinned.book.file) == before)
+    }
+
+    @Test("Unsaved writing goes from one to the other after a crash, and the board stays")
+    func journals() throws {
+        var pinned = try Pinned()
+        let board = pinned.board, folder = pinned.book.folder.file("Journal")
+        try older("record", pinned.path, folder.path, "Unsaved there")
+        try pinned.book.reopen()
+        guard case .unsavedChanges(let recovered) = try RecoveryJournal(folder: folder).recover(for: pinned.book.package) else {
+            Issue.record("Its writing was not brought back")
+            return
+        }
+        #expect(recovered.project.board == pinned.book.package.project.board)
+        #expect(recovered.project.sections[pinned.book.chapter]?.plainText.contains("Unsaved there") == true)
+
+        // The other way: this build is gone with a pin and words that were not saved, and the author opens the older one.
+        let ours = pinned.book.folder.file("Our journal")
+        var journal = try RecoveryJournal(folder: ours)
+        try journal.reset(to: pinned.book.package)
+        try pinned.book.package.project.type("Unsaved here. ", replacing: 0..<0, in: pinned.book.chapter, ids: &pinned.book.ids)
+        try journal.record(pinned.book.package)
+        let how = try older("recover", pinned.path, ours.path)
+        #expect(pinned.board == board && how != ["nothing"], "\(how)")
+        let place = how == ["separate copy"] ? ours.appending(path: "copy", directoryHint: .isDirectory) : pinned.book.file
+        #expect(try ProjectPackage.open(place).project.sections[pinned.book.chapter]?.plainText.contains("Unsaved here.") == true)
+        print("OLDER BUILD, a journal of this one: \(how)")
+    }
+
+    /// The list of files is here, and the board it announces isn't yet. The older build doesn't know that a board is a
+    /// part, so it doesn't wait for it.
+    @Test("A board that was still coming when it saved is shown when it arrives")
+    func late() throws {
+        var pinned = try Pinned()
+        let old = try #require(pinned.board), url = pinned.book.file.appending(path: "board.json")
+        pinned.book.package.project.addPin(.note("From another Mac"), at: PinPlace(x: 0, y: 0), ids: &pinned.book.ids)
+        try pinned.book.save()
+        let new = try #require(pinned.board), whole = pinned.book.package.project.board
+        for isOldThere in [true, false] {
+            if isOldThere { try old.write(to: url) } else { try FileManager.default.removeItem(at: url) }
+            #expect(try older("look", pinned.path).first == "editable")
+            try older("write", pinned.path, "Meanwhile", "0")
+            #expect(pinned.board == (isOldThere ? old : nil))
+            // iCloud brings it after that.
+            try new.write(to: url)
+            let opened = try ProjectPackage.open(pinned.book.file)
+            #expect(opened.project.board == whole && opened.access == .editable, "\(isOldThere), \(opened.notices)")
+            var saved = opened
+            saved.project.title = "Gone on"
+            try saved.save(options: Self.options)
+            #expect(try ProjectPackage.open(pinned.book.file).project.board == whole)
+        }
+    }
+
+    @Test("Taking turns at random, neither loses anything of the other", arguments: 0..<24 as Range<UInt64>)
+    func turns(_ seed: UInt64) throws {
+        let folder = try TemporaryFolder(), file = folder.file("Book")
+        var session = try RandomSession(seed: 700_000 + seed), package = ProjectPackage(project: session.project)
+        for round in 0..<4 {
+            for _ in 0..<25 { try session.advance() }
+            package.project = session.project
+            package.writing = session.writing
+            for data in session.pictures { _ = try package.addPicture(data, fileExtension: "png") }
+            for data in session.pages { _ = try package.addPicture(data, fileExtension: "pdf") }
+            if round == 1 { package.keepVersion(named: "Ours", at: PictureRoomTests.start, ids: &session.ids) }
+            try package.save(to: file, options: Self.options)
+            #expect(try older("look", file.path) == ["editable"], "seed \(seed)")
+            let words = "Turn \(round)."
+            try older("write", file.path, words, "12")
+            if round == 2 { try older("version", file.path, "Theirs") }
+            let opened = try ProjectPackage.open(file)
+            #expect(opened.notices == [] && opened.project.board == session.project.board, "seed \(seed), round \(round)")
+            #expect(opened.project.sections.values.contains { $0.plainText.contains(words) }, "seed \(seed), round \(round)")
+            #expect(opened.project.items == session.project.items && opened.project.decisions.count == session.project.decisions.count)
+            #expect(try format(file).minor == (session.project.board == nil ? 2 : 3))
+            session.project = opened.project
+            session.history = ProjectHistory()
+            session.writing = opened.writing
+            session.writingBefore = []
+            package = opened
+        }
+    }
+}
