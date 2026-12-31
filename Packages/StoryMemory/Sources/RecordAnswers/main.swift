@@ -31,21 +31,19 @@ final class Recorder: NameSuggester {
     }
 }
 
-if CommandLine.arguments.contains("--passages") {
-    let onlySeen = CommandLine.arguments.contains("--seen")
-    for isSeen in onlySeen ? [true] : [true, false] {
-        for isTyped in [true, false] {
-            if isTyped, onlySeen, CommandLine.arguments.contains("--plain") { continue }
+if let sets = CommandLine.arguments.firstIndex(of: "--passages").map({ CommandLine.arguments[($0 + 1)...] }) {
+    for set in sets where !set.hasPrefix("--") {
+        for isTyped in CommandLine.arguments.contains("--plain") ? [false] : [true, false] {
             let suggester = AppleSuggester(isTyped: isTyped), start = ContinuousClock.now
             var score = PassageScore()
-            for passage in try PracticePassage.all() where passage.isSeen == isSeen {
+            for passage in try PracticePassage.all() where passage.set == set {
                 do { score.add(passage, try await suggester.suggest(passage.request), nil) } catch {
                     print("  \(passage.name): \(error)")
                     score.add(passage, nil, error as? SuggesterProblem ?? .failed)
                 }
             }
             print(PassageScore.head)
-            print(score.line("\(isTyped ? "Typed" : "Plain"), \(isSeen ? "seen" : "new")"))
+            print(score.line("\(isTyped ? "Typed" : "Plain"), \(set)"))
             print(score.details.joined(separator: "\n"), ContinuousClock.now - start)
         }
     }

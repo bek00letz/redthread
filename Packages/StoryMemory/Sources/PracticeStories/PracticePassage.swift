@@ -13,8 +13,8 @@ public struct PracticePassage: Sendable {
     }
 
     public var name: String
-    /// Whether the way of asking was settled with this passage in sight.
-    public var isSeen: Bool
+    /// `seen` before any of this, or in the `first` or `second` set that a model had not read when it was scored.
+    public var set: String
     public var isDark: Bool
     public var language: LanguageTag
     public var text: String
@@ -34,7 +34,7 @@ public struct PracticePassage: Sendable {
                 else { names.append(Written(words: mark.words, isPerson: mark.isPerson, who: [mark.who])) }
             }
             return PracticePassage(
-                name: head[0], isSeen: head[1] == "seen", isDark: head[2] == "dark", language: LanguageTag(stringLiteral: head[3]), text: text, names: names
+                name: head[0], set: head[1], isDark: head[2] == "dark", language: LanguageTag(stringLiteral: head[3]), text: text, names: names
             )
         }
     }
