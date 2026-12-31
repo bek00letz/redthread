@@ -247,16 +247,13 @@ public struct RenameList: Sendable {
                 return FoundSentence(around: range, in: text, near.map { ($0.range, $0.new ?? "") })
             }
         }
-        /// - Parameter answers: how many of these places change. Nil where there is nothing to answer.
-        func add(_ group: RenameDraft.Group, _ places: [(section: SectionID?, place: Place)]) {
-            var last: SectionID??
-            for (section, place) in places {
-                if last != .some(section) {
-                    last = .some(section)
-                    let here = places.filter { $0.section == section }
-                    rows.append(.chapter(.init(group: group, section: section, title: section.map { titles[$0] ?? "" } ?? "Elsewhere", places: here.map(\.place.id), ticked: here.count { $0.place.answer == .change })))
-                }
-                rows.append(.place(place))
+        /// Chapter by chapter. What stands in none, such as the title of the book or a card, comes last.
+        func add(_ group: RenameDraft.Group, _ places: [Place]) {
+            let homes = places.map(\.section).uniqued()
+            for home in homes.filter({ $0 != nil }) + homes.filter({ $0 == nil }) {
+                let here = places.filter { $0.section == home }, title = home.map { titles[$0] ?? "" } ?? "Elsewhere"
+                rows.append(.chapter(.init(group: group, section: home, title: title, places: here.map(\.id), ticked: here.count { $0.answer == .change })))
+                rows += here.map { .place($0) }
             }
         }
         /// - Returns: whether what is in it is to be shown.
@@ -284,15 +281,22 @@ public struct RenameList: Sendable {
             }
             add(group, entries.compactMap { entry in
                 sentence(entry.place, entry.range).map {
-                    (entry.section, Place(group: group, id: entry.id, section: entry.section, length: entry.range.count, sentence: $0, spot: Self.spot(entry.place), reason: group == .look ? Self.reason(entry, old, in: reading) : nil, answer: answer(entry, group), canChange: entry.new != nil))
+                    Place(
+                        group: group, id: entry.id, section: entry.section, length: entry.range.count, sentence: $0, spot: Self.spot(entry.place),
+                        reason: group == .look ? Self.reason(entry, old, in: reading) : nil, answer: answer(entry, group), canChange: entry.new != nil
+                    )
                 }
             })
         }
         // What the new name breaks around it. Nothing of it changes, so there is nothing to tick.
         var met: Set<RenamePlan.Entry.ID> = []
-        let near = plan.nearby.compactMap { one -> (section: SectionID?, place: Place)? in
-            guard let place = one.place, let words = sentence(place, one.range), met.insert(.init(place: place, from: one.range.lowerBound)).inserted else { return nil }
-            return (one.section, Place(group: .nearby, id: .init(place: place, from: one.range.lowerBound), section: one.section, length: one.range.count, sentence: words, spot: Self.spot(place), reason: Self.words(one.kind), answer: nil, canChange: false))
+        let near = plan.nearby.compactMap { one -> Place? in
+            guard let place = one.place, let words = sentence(place, one.range) else { return nil }
+            let id = RenamePlan.Entry.ID(place: place, from: one.range.lowerBound)
+            guard met.insert(id).inserted else { return nil }
+            return Place(
+                group: .nearby, id: id, section: one.section, length: one.range.count, sentence: words, spot: Self.spot(place), reason: Self.words(one.kind), answer: nil, canChange: false
+            )
         }
         let alike = plan.nearby.compactMap { one -> String? in
             guard case .similarName(let id) = one.kind, let other = reading.entity(id) else { return nil }
