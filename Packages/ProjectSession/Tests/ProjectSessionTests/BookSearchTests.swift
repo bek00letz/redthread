@@ -121,4 +121,22 @@ struct BookSearchTests {
         await #expect(throws: VersionFailure.textChanged) { try await search.replaceAll(undoName: "Replace all", keeping: "Before") }
         #expect(session.project == before && !search.isAtWork)
     }
+
+    @Test func saysWhatIsGoingOn() async throws {
+        #expect(search.status == "")
+        search.open(.project, at: at(0), isReplacing: true)
+        search.look(for: FindQuery("tide"))
+        await settle { search.result.matches.count == 14 }
+        #expect(search.status == "14 found")
+        #expect(search.plan?.summary == "“tide” is taken out, “Tide” is taken out, “TIDE” is taken out")
+        search.replace(with: "wave")
+        #expect(search.plan?.summary == "“tide” becomes “wave”, “Tide” becomes “Wave”, “TIDE” becomes “WAVE”")
+        let note = try #require(search.result.matches.firstIndex { if case .footnote = $0.text.kind { true } else { false } })
+        search.go(to: note)
+        #expect(search.status == "\(note + 1) of 14" && search.placeOfCurrent == "Footnote 1")
+        #expect(search.versionName == "Before replacing “tide”")
+        search.look(for: FindQuery("TIDES", matchesCase: true, wholeWords: true))
+        await settle { search.status == "Nothing found" }
+        #expect(search.nothingFound(in: "this project") == "“TIDES” isn’t in this project. Match case and Whole words are on.")
+    }
 }
