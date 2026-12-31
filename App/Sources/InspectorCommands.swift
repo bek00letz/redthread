@@ -36,7 +36,7 @@ extension ProjectSplitController {
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
         let chapter = editor.map { Subject.section($0.section) }
-        inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) }, [owner.map(pinboard.subject), chapter].compactMap(\.self))
+        inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) }, [owner.map { pinboard.subject(of: $0) }, chapter].compactMap(\.self))
         if inspector.isShowingLastPlaces { inspector.lastPlaces.keep { session.project.section(of: $0.id) != nil } }
     }
 

@@ -303,7 +303,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 
 ## The board surface
 
-`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files, and the app doesn't use it yet.
+`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files. The pinboard is the first to use it.
 
 - **The owner has the truth.** It gives `BoardView` everything there is with `show`, and hears through `BoardOwner` what the author's hand did. A finished move or a held arrow key is one `didMove`, so one undo. The owner calls `show` before it returns. If it doesn't, things glide back.
 - **The board does nothing by itself.** It never opens, moves or arranges anything. A double click, Return and Delete only ask.
@@ -314,7 +314,21 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **A thread that only passes a card** has a gap on both sides of it, so it isn't taken for tied. From the keyboard, T starts a thread at what is picked; `Keys.swift` lists every key.
 - **Colours come from the owner:** `kind.color.chosen` for a card, `PageColor.line` as the accent. `CardColors` works out the words that can be read on them. The rest of the look is in `BoardLook`, as decided in [DESIGN.md](DESIGN.md#the-board-surface).
 - **One thing at a time can be worked in with a real view** (`work(on:with:)`), such as a note being written. Everything else is drawn.
+- **The words of a thread stay between the things around them** (`Plan.placeOfLabel`): beside the middle if that is taken, shorter if there is too little room. A picked thread says all of them, in front of everything.
 - **`swift run -c release -Xswiftc -enable-testing MeasureBoard`** measures it with 1,000 things and 1,500 threads. `BOARD_PICTURES=folder swift test` keeps pictures of it.
+
+## The pinboard
+
+`Packages/PinboardPage` is the pinboard of a book. It knows a session, and nothing of windows, of the page or of how people are found. `App/Sources/Pinboard.swift` is its place in the window. How it is meant is in [DESIGN.md](DESIGN.md#the-pinboard).
+
+- **`PinboardDesk` is the one place where something is pinned, given to somebody or taken off,** whoever asks: the board, a card in the panel, a row of the sidebar. It works whether the board is open or not. `addNote` is for the author's own words from elsewhere in the app, never for words the app made.
+- **`PinboardGuide` is what the desk asks the app:** whom something can belong to, to make somebody the reading found part of the book (in the same undo as the pin), and to open a card or a scene.
+- **`IncomingReader` reads what is dropped or pasted.** Nothing is fetched from the internet. Words come before a picture of them. Somebody dragged from a list carries the identity of their book, and is a stranger in every other.
+- **`TakingView` stands for somebody,** such as a card in the panel: it answers with a ring before it takes anything. A note in it takes words for itself and passes files and pictures on (`JottingEditor.pass`). `OwnPinsView` shows what belongs to them. Its notes are those of the board, not copies.
+- **It stands over the page, which is only hidden** (`PageHost.cover`), so going back finds everything as it was. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board.
+- **What the sidebar lists is what can be pinned.** A chapter whose only scene isn't listed is meant as a whole. Beside a scene the panel shows what belongs to it and to its chapter.
+- **Renaming someone** offers the author's own notes as a group of their own (`RenamePlan.ownNotes`). Clippings, links and PDFs are never changed. The window for it isn't in the app yet.
+- **`BOARD_PICTURES=folder swift test`** keeps pictures of it, light and dark, narrow and empty.
 
 ## Checks
 

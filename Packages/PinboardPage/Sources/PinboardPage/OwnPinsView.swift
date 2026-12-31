@@ -50,6 +50,9 @@ public final class OwnPinsView: NSView {
         high?.priority = .init(999)
         high?.isActive = true
         isHidden = true
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel("In your head")
         setAccessibilityIdentifier("InYourHead")
         panel.onClose = { [weak self] in self?.closed() }
         session.observe(self) { [weak self] _ in self?.refresh() }
