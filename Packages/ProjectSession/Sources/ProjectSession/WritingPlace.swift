@@ -1,4 +1,5 @@
 import Foundation
+import ProjectFile
 import ProjectModel
 
 /// Where the author was: the chapter, the caret, and the exact line at the top of the window.
@@ -29,6 +30,26 @@ public struct WritingPlace: Codable, Hashable, Sendable {
         self.selected = selected
         self.top = top
         self.topDistance = topDistance
+    }
+
+    /// The same place with nothing selected, so that the next letter replaces nothing. The caret stands where the selection
+    /// ended.
+    public func caretAlone(in project: Project) -> WritingPlace {
+        var place = self
+        place.selected = 0
+        if selected > 0, let section = SectionID(section).flatMap({ project.sections[$0] }), let start = section.position(of: caret) {
+            place.caret = section.spot(at: min(start + selected, max(start, section.length - 1)))
+        }
+        return place
+    }
+}
+
+extension Range<Int> {
+    /// Where these characters are after others were replaced, or nil if they were among them.
+    /// - Parameter growth: how many more there are now.
+    public func moved(byReplacing old: Range<Int>, growth: Int) -> Range<Int>? {
+        if lowerBound >= old.upperBound { return (lowerBound + growth)..<(upperBound + growth) }
+        return upperBound > old.lowerBound ? nil : self
     }
 }
 
@@ -99,6 +120,19 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     }
 
     public init() {}
+
+    /// Tells a file that was just opened what the author decided about it, and what this Mac had read of it.
+    /// - Parameter address: of the project's file.
+    func decide(for package: inout ProjectPackage, at address: String?) {
+        package.passOver(Dictionary(passedOver.filter { $0.file == address }.map { ($0.path, $0.expected) }) { _, new in new })
+        package.settle(knowingWhole: wholeState)
+    }
+
+    /// The Finder moved or renamed the file, and all of it is still so.
+    mutating func move(from old: String, to new: String) {
+        for index in passedOver.indices where passedOver[index].file == old { passedOver[index].file = new }
+        for index in removed.indices where removed[index].file == old { removed[index].file = new }
+    }
 
     static func read(_ url: URL) -> WindowMemory? {
         RememberedFile.read(from: url)

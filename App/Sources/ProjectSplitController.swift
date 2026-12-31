@@ -188,6 +188,8 @@ final class ProjectSplitController: NSSplitViewController {
         let new = Set(widths.keys), leaving = shownSides.subtracting(new), coming = new.subtracting(shownSides)
         session.attention.turned()
         shownSides = new
+        // Whatever the author only looked at from there.
+        if leaving.contains(.inspector) { editor?.comeBack() }
         for side in leaving { keyboard?.leave(panel(side)) }
         if leaving.contains(.sidebar) { words.close() }
         if leaving.contains(.inspector) { followInInspector() }
@@ -455,14 +457,17 @@ final class ProjectSplitController: NSSplitViewController {
         editor?.focus()
     }
 
-    /// - Parameter isInTheMiddle: for somewhere the author has not been for a while, with what they wrote before it above.
-    func show(_ place: ProjectSession.Place, isInTheMiddle: Bool = false) {
+    /// - Parameters:
+    ///   - isInTheMiddle: for somewhere the author has not been for a while, with what they wrote before it above.
+    ///   - isOnlyLooking: they come back to where they wrote.
+    func show(_ place: ProjectSession.Place, isInTheMiddle: Bool = false, isOnlyLooking: Bool = false) {
         guard let editor, let section = session.project.sections[place.section] else { return }
         let caret = section.spot(at: min(place.range.lowerBound, section.length))
-        editor.show(place.section, at: WritingPlace(
+        let there = WritingPlace(
             section: place.section, caret: caret, selected: place.range.count, top: isInTheMiddle ? caret : nil,
             topDistance: isInTheMiddle ? host.view.safeAreaRect.height / 2 : 0
-        ))
+        )
+        if isOnlyLooking { editor.look(around: there) } else { editor.show(place.section, at: there) }
     }
 
     /// Something else takes the writing's place in the window. A search stays behind with nobody to close it, so it ends.

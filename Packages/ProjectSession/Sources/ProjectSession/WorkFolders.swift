@@ -69,12 +69,17 @@ public struct WorkFolders: Sendable, Hashable {
         draftFolder(id).appending(path: "Draft.\(fileExtension)", directoryHint: .isDirectory)
     }
 
+    /// What the author chose to keep where a newer part may still come (`KeptParts`), one folder for each project.
+    func kept(_ id: ProjectID) -> URL {
+        root.appending(path: "Kept", directoryHint: .isDirectory).appending(path: "\(id)", directoryHint: .isDirectory)
+    }
+
     func place(_ id: ProjectID) -> URL { places.appending(path: "\(id).json") }
 
     /// Removes everything this Mac keeps about a project without a name, once its text is in the Trash, in a file of
     /// its own, or there never was any.
     func forgetUnnamed(_ id: ProjectID) {
-        for leftover in [draftFolder(id), place(id), arrival(id), reading(id)] { try? FileManager.default.removeItem(at: leftover) }
+        for leftover in [draftFolder(id), place(id), arrival(id), reading(id), kept(id)] { try? FileManager.default.removeItem(at: leftover) }
     }
 
     /// Clears away what an earlier launch left empty, or was stopped from clearing away.

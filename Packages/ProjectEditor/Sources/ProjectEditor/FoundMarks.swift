@@ -2,7 +2,7 @@ import AppKit
 import ProjectModel
 import ProjectSession
 
-/// Where the words that were found are on the page.
+/// Where the words that were found are on the page, and those the author only looks at.
 ///
 /// Every one stands in a thin frame, and the current one in a strong frame, so nobody has to tell colours apart: a
 /// selection has no frame, words of an older version have a line, and spelling has dots.
@@ -18,8 +18,10 @@ struct FoundMarks {
     /// In the order of the page.
     private(set) var words: [Place] = []
     private(set) var title: [Place] = []
+    /// What a card led to. It is marked like the current one of a search, and is no selection (`Looking.swift`).
+    var looked: Range<Int>?
 
-    var isEmpty: Bool { words.isEmpty && title.isEmpty }
+    var isEmpty: Bool { words.isEmpty && title.isEmpty && looked == nil }
 
     mutating func show(_ matches: [FindMatch], _ current: FindMatch.ID?) {
         self.matches = matches
@@ -62,19 +64,19 @@ struct FoundMarks {
     /// Goes along with an edit until the words are looked for again, so that nothing flickers under the hands.
     /// - Returns: whether one is gone.
     mutating func follow(_ old: Range<Int>, _ growth: Int) -> Bool {
-        guard let first = words.firstIndex(where: { $0.range.upperBound > old.lowerBound }) else { return false }
+        let hadLooked = looked != nil
+        looked = looked?.moved(byReplacing: old, growth: growth)
+        let isLookedGone = hadLooked && looked == nil
+        guard let first = words.firstIndex(where: { $0.range.upperBound > old.lowerBound }) else { return isLookedGone }
         let count = words.count
         var kept = Array(words[..<first])
         for var place in words[first...] {
-            if place.range.lowerBound >= old.upperBound {
-                place.range = (place.range.lowerBound + growth)..<(place.range.upperBound + growth)
-            } else if place.range.upperBound > old.lowerBound {
-                continue
-            }
+            guard let range = place.range.moved(byReplacing: old, growth: growth) else { continue }
+            place.range = range
             kept.append(place)
         }
         words = kept
-        return kept.count != count
+        return kept.count != count || isLookedGone
     }
 }
 
@@ -105,16 +107,14 @@ extension SectionEditor {
         if let range = PagePlaces(current).range(of: match) { select(inView: range) }
     }
 
-    /// Shows a place with its words selected, and moves the page only if it has to. The keyboard stays where it is.
-    public func look(at place: Place) {
-        finishTyping()
-        show(place.section)
-        guard section == place.section, place.range.upperBound <= storage.length else { return }
-        select(inView: place.range)
-    }
-
+    /// As everywhere on the Mac, what was found is selected.
     private func select(inView range: Range<Int>) {
         page.setSelectedRange(NSRange(range))
+        foundSelection = page.selectedRange()
+        bringIntoView(range)
+    }
+
+    func bringIntoView(_ range: Range<Int>) {
         layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: min(storage.length, range.upperBound)))
         bringIntoView(page.frame(of: range.lowerBound).union(page.frame(of: max(range.lowerBound, range.upperBound - 1))))
     }
@@ -196,6 +196,9 @@ extension WritingView {
             if place.range.lowerBound >= visible.upperBound { break }
             if place.range.upperBound > visible.location { kinds[place.isCurrent, default: []] += frames(of: place.range, owner.look) }
         }
+        if let looked = owner.foundMarks.looked, looked.lowerBound < visible.upperBound, looked.upperBound > visible.location {
+            kinds[true, default: []] += frames(of: looked, owner.look)
+        }
         for (frame, isCurrent) in owner.foundInTitle { kinds[isCurrent, default: []].append(frame) }
         return kinds
     }
@@ -262,6 +265,7 @@ extension WritingViewOwner {
     /// Only the page has any. A footnote is open while the author writes in it.
     var foundMarks: FoundMarks { FoundMarks() }
     var foundInTitle: [(frame: NSRect, isCurrent: Bool)] { [] }
+    func keyboardComes(isClick: Bool) {}
 }
 
 extension SectionEditor {

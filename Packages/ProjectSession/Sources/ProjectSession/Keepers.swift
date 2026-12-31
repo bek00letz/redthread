@@ -40,7 +40,12 @@ public final class FileKeeper: Sendable {
                 return needs
             }
             options.now = now
+            // Before the save, so there is no moment in which only the file has it. If this can't be written, the save matters
+            // more: then the bar doesn't say later that it was kept.
+            let kept = isNewPlace ? nil : KeptParts(project, at: url, in: folders)
+            try? kept?.write(package)
             try package.save(to: url, options: options)
+            kept?.settle(package)
             latest = package
             return package
         }

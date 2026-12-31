@@ -91,6 +91,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
     /// The words that were found, while the author looks for something.
     var foundMarks = FoundMarks()
+    /// What a search selected. The author didn't, so it isn't selected again when they come back.
+    var foundSelection: NSRange?
+    /// Where the author last wrote, while they only look at something (`Looking.swift`).
+    var home: WritingPlace?
     let pictures: PictureShelf?
     /// The footnote that is open.
     private(set) var note: NoteEditor?
@@ -163,6 +167,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         hint.textColor = .placeholderTextColor
         hint.isSpoken = false
         for view in [titleField, nameLabel, hint] as [NSView] { page.addSubview(view) }
+        titleField.onKeyboard = { [weak self] in self?.stay() }
 
         scroll.documentView = page
         page.frame.size = scroll.contentSize
@@ -199,11 +204,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard let section = session.project.sections[section] else { return }
         isShowing = true
         // The same words are set anew, so the line that is held is still where it was among them.
-        let position = held?.position
+        let position = held?.position, looked = foundMarks.looked, was = looked == nil ? nil : storage.string
         defer { held?.position = position }
         pictures?.keep(section.assets)
         shown.fill(storage, with: section, language, look, notesBefore: notesBefore, changes: shownMarks)
         isShowing = false
+        if let was, was == storage.string { foundMarks.looked = looked }
         showMarks()
         placeFound()
         pending = nil
@@ -465,19 +471,26 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Shows a section where the author last was in it, or at its beginning.
     public func show(_ id: SectionID) {
-        if id == section, storage.length > 0 { return }
+        if id == section, storage.length > 0 { return home?.section == id.description ? comeBack() : stay() }
         show(id, at: visited[id])
     }
 
     /// Shows a section at a remembered place, with the same line at the top.
     public func show(_ id: SectionID, at place: WritingPlace?) {
+        turn(to: id, at: place)
+        if session.project.sections[id] != nil { endLook() }
+    }
+
+    func turn(to id: SectionID, at place: WritingPlace?) {
         guard let new = session.project.sections[id] else { return }
         loadViewIfNeeded()
         finishTyping()
         held = nil
         missed = nil
         if id != section || storage.length != new.length {
-            if session.project.sections[section] != nil { visited[section] = self.place }
+            // What the author only looked at is no place they were.
+            let left = self.place
+            if session.project.sections[section] != nil, left.section == section.description { visited[section] = left }
             session.endRun()
             note?.close()
             section = id
@@ -496,8 +509,13 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         onMove()
     }
 
+    func lastVisit(to id: SectionID) -> WritingPlace? { visited[id] }
+
     /// Where the author last was in a section on this page, or nil if it was never here.
-    public func lastPlace(in id: SectionID) -> WritingPlace? { id == section && isViewLoaded ? place : visited[id] }
+    public func lastPlace(in id: SectionID) -> WritingPlace? {
+        if let home { return home.section == id.description ? home : visited[id] }
+        return id == section && isViewLoaded ? place : visited[id]
+    }
 
     /// Shows a place the session named, moving the page only if it is out of view.
     public func go(to place: Place) {
@@ -520,6 +538,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
               let position = current.position(of: block.id)
         else { return }
         finishTyping()
+        endLook()
         select(position..<position)
         if position == 0 { return scrollToTop() }
         layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: storage.length))
@@ -539,8 +558,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         onMove()
     }
 
-    /// Where the author is now, to come back to.
+    /// Where the author is now, to come back to. While they only look at something, that is where they last wrote.
     public var place: WritingPlace {
+        if let home { return home }
         guard let current = session.project.sections[section] else {
             return WritingPlace(section: section, caret: .init(block: BlockID(UUID()), offset: 0))
         }
@@ -550,8 +570,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func place(in current: ProjectSection) -> WritingPlace {
         let selection = page.selectedRange()
         let top = topLine()
+        let isFound = selection.length > 0 && selection == foundSelection
         return WritingPlace(
-            section: section, caret: current.spot(at: selection.location), selected: selection.length,
+            section: section, caret: current.spot(at: isFound ? selection.upperBound : selection.location), selected: isFound ? 0 : selection.length,
             top: top.map { current.spot(at: $0.position) }, topDistance: top.map { Double($0.distance) } ?? 0
         )
     }
@@ -560,7 +581,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// somewhere else: what the author is looking at then stays where it was. Out of view, the top line has to do.
     public var placeByCaret: WritingPlace {
         var place = self.place
-        guard let line = caretLine() else { return place }
+        guard home == nil, let line = caretLine() else { return place }
         place.top = place.caret
         place.topDistance = Double(line.distance)
         return place
@@ -568,22 +589,30 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// The selected characters, as the session names them.
     public var selection: Place {
+        if let home, let id = SectionID(home.section), let position = session.project.sections[id]?.position(of: home.caret) {
+            return Place(section: id, range: position..<position)
+        }
         let range = page.selectedRange()
         return Place(section: section, range: range.location..<range.upperBound)
     }
 
-    /// The scene the caret is in, or nil in a section's opening.
+    /// The scene the caret is in, or what the author looks at. Nil in a section's opening.
     public var scene: SceneID? {
         guard let current = session.project.sections[section] else { return nil }
-        let block = current.location(at: page.selectedRange().location).block
+        let block = current.location(at: foundMarks.looked?.lowerBound ?? page.selectedRange().location).block
         return current.scenes.first { $0.blocks.contains { $0.id == block } }?.id
     }
 
-    public func focus() { view.window?.makeFirstResponder(page) }
+    public func focus() {
+        comeBack()
+        view.window?.makeFirstResponder(page)
+    }
     /// The text itself, not its title.
     public var placeToType: NSView { page }
     public func focusTitle() {
         view.window?.makeFirstResponder(titleField)
+        // AppKit selects all of it, and the next letter would replace it.
+        titleField.currentEditor()?.selectedRange = NSRange(location: titleField.stringValue.utf16.count, length: 0)
         page.scrollToVisible(titleField.frame)
     }
 
@@ -622,6 +651,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         if isWritten() { missed = nil }
         if let missed, session.project.sections[missed] != nil { return show(missed, at: visited[missed]) }
         guard session.project.sections[section] != nil else {
+            if let home, SectionID(home.section).map({ session.project.sections[$0] != nil }) == true { return comeBack() }
             let earlier = missed ?? (isWritten() ? nil : section)
             if let old = change.previous.sections[section], storage.length == old.length { visited[section] = place(in: old) }
             // The section on the page is gone, for example because adding it was undone.
@@ -637,6 +667,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             }
             update()
             if let place, place.section == section {
+                endLook()
                 select(place.range)
                 page.scrollRangeToVisible(page.selectedRange())
             }
@@ -745,7 +776,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         updateHint(isAnimated: true)
     }
 
-    private func select(_ range: Range<Int>) {
+    func select(_ range: Range<Int>) {
         let range = NSRange(location: range.lowerBound, length: range.count)
         expected = range
         page.setSelectedRange(range)
@@ -941,6 +972,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         removed: Set<AssetName> = [], _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
     ) -> Bool {
         finishTyping()
+        comeBack()
         guard session.isEditable else {
             NSSound.beep()
             return false
@@ -965,6 +997,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Runs a command that leaves the words and the selection as they are.
     func changeLooks(_ name: String, _ body: (inout Project, SectionID, Range<Int>) throws -> Void) {
         finishTyping()
+        comeBack()
         guard session.isEditable else { return NSSound.beep() }
         let place = selection
         do {
@@ -1069,6 +1102,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     func toggle(_ style: InlineStyle) {
         finishTyping()
+        comeBack()
         let selection = page.selectedRange()
         guard session.isEditable else { return NSSound.beep() }
         if selection.length == 0 {
@@ -1128,18 +1162,20 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     @discardableResult
     func openNote(at position: Int) -> Bool {
         guard let (id, number) = note(at: position) else { return false }
+        stay()
         // The other page can be clicked or, with VoiceOver, pressed while the author writes in this window's first.
         if !isWritten() { focus() }
         finishTyping()
         note?.close()
-        select(position..<(position + 1))
+        // Behind the number and not on it, or the first letter after closing the note would replace it.
+        select((position + 1)..<(position + 1))
         let editor = NoteEditor(id, in: section, session, clipboard, pictures)
         editor.onLeftBehind = { [weak self] in self?.onLeftBehind($0) }
         editor.onClose = { [weak self, weak editor] byKey in
             guard let self, let editor, self.note === editor else { return }
             self.note = nil
             closedNote = (id, editor.panel)
-            // Back on the page, with the number still selected. A click has already chosen another place.
+            // Back on the page, right behind the number. A click has already chosen another place.
             if byKey { self.focus() }
         }
         note = editor
@@ -1223,6 +1259,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Dragging words is a paste and a deletion. The author sees one move, so it is one undo.
     func dragged(_ body: () -> Bool) -> Bool {
         finishTyping()
+        stay()
         return session.drag(at: selection, body)
     }
 

@@ -2,6 +2,9 @@ import AppKit
 
 /// The title above the text. It is an ordinary text field that looks like part of the page.
 final class PageTitle: NSTextField {
+    /// The author is in the title now.
+    var onKeyboard: () -> Void = {}
+
     init() {
         super.init(frame: .zero)
         isBordered = false
@@ -122,6 +125,7 @@ final class PageTitle: NSTextField {
 
     override func becomeFirstResponder() -> Bool {
         let took = super.becomeFirstResponder()
+        if took { onKeyboard() }
         if took, breaksWords { hyphenate() }
         return took
     }

@@ -450,10 +450,14 @@ final class WindowTests: AppTestCase {
         app.typeKey(.escape, modifierFlags: [])
         wait("The note is closed") { !note.exists }
         XCTAssertEqual(text, before)
-        // The number is still selected, and Return opens it again.
-        app.typeKey(.return, modifierFlags: [])
-        wait("The note is open again") { note.exists }
+        // The caret is right behind the number, so a letter doesn't replace it.
+        app.typeText("x")
+        XCTAssertTrue(footnote(2).exists, "A letter replaced the footnote")
+        XCTAssertEqual(text.count, before.count + 1)
+        app.typeKey("z", modifierFlags: .command)
         XCTAssertEqual(text, before)
+        footnote(2).click()
+        wait("The note is open again") { note.exists }
         // A click anywhere else closes it too.
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.95)).click()
         wait("A click closes the note") { !note.exists }

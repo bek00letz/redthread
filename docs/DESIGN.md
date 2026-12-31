@@ -80,7 +80,7 @@ The coordinator's brief; the arrangement is a proposal the author can overrule.
 - ⌥⌘→ goes into the note, as ⌥⌘← goes to the sidebar. Escape goes back to the page. Opening the panel leaves the cursor where it is.
 - **The sidebar has no sign for a scene with a note.** A row already has a label and the sign for not written. One more on some rows would make the others look unfinished, and a note is not a task. It shows as soon as the author is in the scene.
 - **After a week away, one line above the page** says when they last wrote, with the button "Where was I?". It says a date and not how long that is, and it never opens anything by itself. It slides away with the first letter or once its button is pressed, because the panel says the same from then on. The View menu brings the list back at any time. The words being read stay where they are.
-- **"Where was I?" takes the place of the note** and lists three scenes at most: the name, the author's last sentences in the book's letters, and their note in the Mac's. A click goes there to write. The arrow keys only look, and Return goes there to write. "In my head" at the top, or Escape, leads back.
+- **"Where was I?" takes the place of the note** and lists three scenes at most: the name, the author's last sentences in the book's letters, and their note in the Mac's. A click goes there to write. The arrow keys only look, and Return goes there to write. "In my head" at the top, or Escape, leads back, also to where the author wrote.
 - No summary, praise, counts or streaks.
 - **In a narrow window** the sidebar and the inspector take turns, and the page keeps its room for as long as it can. At 380 points the panel takes half. The find bar then has the field on a line of its own and smaller buttons below it, without the arrows: Return and the Edit menu go on to the next one.
 
@@ -207,7 +207,7 @@ Decided by the author from mockups.
 What is there now. The notes in the author's head, rename and the boards are not.
 
 - **People and places are the second page of the inspector,** next to the text. People come first, then places, then what could be either, each in the order of the story. A card opens in the place of the list. Escape goes back to the list, and from there to the page.
-- **Clicking a fact shows its words selected on the page.** The page moves only if they can't be seen. The keyboard stays in the card, so the arrow keys go from fact to fact, and a letter typed by accident replaces nothing.
+- **Clicking a fact shows its words on the page.** They flash as a found word does on the Mac and keep a frame while the author looks, but are never selected. The page moves only if they can't be seen. The keyboard stays in the card, so the arrow keys go from fact to fact. Escape leads back to where the author last wrote, with nothing selected. A sentence in a question that asks for a change is the exception: a click puts the caret at its end.
 - **The question is at the foot of the card,** below the facts, so it moves none of them when it comes or goes. The one that is shown stays until it is answered or its words change. The list has no sign that there are questions, and no count.
 - **One question each time a card is opened.** After an answer its place closes calmly, so nothing new arrives under the pointer. The next one waits until the card is opened again.
 - **While the author writes, nothing here moves, changes or asks.** An open list or card stays as it is, also when the reading finds something. It comes up to date when they turn to the app.

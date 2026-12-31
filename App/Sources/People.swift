@@ -20,7 +20,10 @@ final class PeopleController: NSViewController {
     let listPage = PeopleListPage(), cardPage = CardPage(), apartPage = TellApartPage()
     /// What a section is called in the sidebar.
     var chapter: (SectionID) -> String = { _ in "" }
-    var onGo: (ProjectSession.Place, _ isDone: Bool) -> Void = { _, _ in }
+    /// Shows words on the page. The keyboard stays here.
+    var onLook: (ProjectSession.Place) -> Void = { _ in }
+    /// Goes to words on the page to change them.
+    var onWrite: (ProjectSession.Place) -> Void = { _ in }
     var onLeave: () -> Void = {}
     /// Before anything is kept, so that a letter being composed and the last words typed are in the book first.
     var beforeKeeping: () -> Void = {}
@@ -79,6 +82,7 @@ final class PeopleController: NSViewController {
         cardPage.onBack = { [weak self] in self?.closeCard() }
         cardPage.onOpen = { [weak self] id in self?.openCard(id) }
         cardPage.onGo = { [weak self] place, isDone in self?.go(to: place, isDone) }
+        cardPage.onWrite = { [weak self] in self?.go(to: $0, true, isToWrite: true) }
         cardPage.onCorrect = { [weak self] answer in self?.correct(answer) }
         listPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
@@ -192,14 +196,14 @@ final class PeopleController: NSViewController {
 
     // MARK: What the author does
 
-    private func go(to place: StoryCard.Place, _ isDone: Bool) {
+    private func go(to place: StoryCard.Place, _ isDone: Bool, isToWrite: Bool = false) {
         // They may have written since the card was made.
         guard let passage = place.passage, let section = session.project.sections[place.section],
               session.project.stillReads(passage), let range = PagePlaces(section).range(of: passage) else {
             if isDone { NSSound.beep() }
             return reader.map { _ in refresh() } ?? ()
         }
-        onGo(.init(section: section.id, range: range), isDone)
+        (isToWrite ? onWrite : onLook)(.init(section: section.id, range: range))
     }
 
     private func answer(_ question: CardQuestion, _ reply: Reply) {
@@ -232,8 +236,7 @@ final class PeopleController: NSViewController {
         }
         if let place = lost.place, let section = lost.section.flatMap({ session.project.sections[$0] }), let range = PagePlaces(section).range(of: place) {
             items.append(.doing(place.range.isEmpty ? "Go to where they were" : "Go to the words") { [weak self] in
-                self?.onGo(.init(section: section.id, range: range), true)
-                self?.onLeave()
+                self?.onWrite(.init(section: section.id, range: range))
             })
         }
         return items + (items.isEmpty ? [] : [.separator()]) + [.doing("Let go of this answer") { [weak self] in self?.keep { try self?.reader?.forget(lost.id) } }]

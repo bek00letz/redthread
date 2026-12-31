@@ -58,7 +58,9 @@ public struct OpenedProject: Sendable {
     ) throws -> OpenedProject {
         var package = try ProjectPackage.open(url)
         let id = package.project.id
+        var memory = WindowMemory.read(folders.place(id)) ?? WindowMemory()
         if !isUnnamed {
+            KeptParts(id, at: url, in: folders).bringBack(into: &package, &memory, folders: folders)
             folders.forgetNamedDraft(id, nowAt: url)
             folders.handOverPictures(from: package)
         }
@@ -143,7 +145,7 @@ public struct OpenedProject: Sendable {
         }
         var opened = OpenedProject(
             package: package, journal: journal, recovery: recovery,
-            memory: WindowMemory.read(folders.place(id)) ?? WindowMemory(), folders: folders, isUnnamed: isUnnamed
+            memory: memory, folders: folders, isUnnamed: isUnnamed
         )
         opened.setApart = apart
         opened.unsettled = unsettled

@@ -669,9 +669,8 @@ struct ReloadGapTests {
             #expect(try await versionTexts(session, books.late).contains { $0.contains("MINE") })
         }
         #expect(session.text(books.late).hasPrefix("NEWER") && says(session, books.path).isEmpty)
-        let isLostWithTheFile = moment == .closed && isWholeFile
-        #expect(session.cameAfterAll?.count == 1 && session.cameAfterAll?.isVersion == !isLostWithTheFile)
-        if !isLostWithTheFile { #expect(try await versionTexts(session, books.late).contains { $0.hasPrefix(books.before.trimmingCharacters(in: .newlines)) }) }
+        #expect(session.cameAfterAll?.count == 1 && session.cameAfterAll?.isVersion == true)
+        #expect(try await versionTexts(session, books.late).contains { $0.contains("MINE") }, "With what was written since")
         // It is an ordinary part from here on, and said once.
         try session.type(" ON", in: books.late)
         try await session.save(to: books.here)
