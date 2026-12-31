@@ -53,6 +53,8 @@ public struct RenamePlan: Sendable {
         case inItalics
         /// In quotation marks by itself.
         case inQuotes
+        /// In a paragraph set as a quote. It may be a letter from the story or somebody else's words.
+        case quoted
         /// Bold or italic begins or ends inside a word.
         case marksInside
         case acrossALine
@@ -83,8 +85,6 @@ public struct RenamePlan: Sendable {
         case kept
         /// A dedication or the like, where names are real people's.
         case outsideTheStory
-        /// Set as a quote, so perhaps somebody else's words.
-        case quoted
         case anotherWorld
     }
 

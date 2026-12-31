@@ -197,9 +197,9 @@ struct RenameTests {
         #expect(plan.sure.compactMap(\.passage) == [Passage(block: one, range: 0..<5, quote: "Marta")])
     }
 
-    @Test("Without the author's answers nothing in the text is sure")
+    @Test("Without the author's answers only the whole name is sure")
     func onlyTheAuthor() async throws {
-        #expect(try await sure("Marta Vance sat. Marta slept.", only: "").isEmpty)
+        #expect(try await sure("Marta Vance sat. Marta slept.", people: "Marta Vance; Marta = Marta Vance", only: "") == ["Edda Holm"])
     }
 
     @Test("Where names take endings nothing is sure, and changed forms have no new words", arguments: ["ro", "de", "ru", "xx"] as [LanguageTag])

@@ -1,0 +1,60 @@
+import Foundation
+import ProjectModel
+import Renaming
+import StoryMemory
+import Testing
+
+/// What the author isn't asked about, and what they still are. With the Mac's own tagger, as in the app.
+struct PlainTests {
+    private func plan(_ text: String, settled: Set<String> = ["Marta", "Marta Vance"]) async throws -> RenamePlan {
+        let story = try Story(text, rename: "Marta Vance > Edda Holm; Marta > Edda; Vance > Holm", people: "Marta Vance; Marta = Marta Vance")
+        return Renamer().plan(NewName(story.item, story.forms), in: story.project, record: await story.record(), settled: settled)
+    }
+
+    private func sure(_ plan: RenamePlan) -> [String] { plan.sure.filter { $0.passage != nil }.map(\.old) }
+
+    @Test("A plain sentence is no question once the name is settled", arguments: [
+        "In the morning Marta walked down to the harbour.", "After the war Marta was a nurse.", "With this answer Marta went home.", "At the end of the week Marta left.",
+        "“How strange!” cried Marta.", "“My dear Marta, sit down.”", "“Oh, my dear, dear Marta!”", "She knew that Marta had gone.", "It needed all Marta’s patience.",
+        "They crossed the river, Marta walked on.", "Marta herself said nothing.", "“No,” said Marta. “My coat is wet.”",
+    ])
+    func plain(_ text: String) async throws { #expect(try await sure(plan(text)).count == 1, "\(text)") }
+
+    @Test("A first name with its surname is that person, though the author said nothing yet", arguments: [
+        "Marta Vance kept the lamp.", "In the morning Marta Vance walked down to the harbour.", "Bo saw Marta Vance’s coat.",
+    ])
+    func whole(_ text: String) async throws { #expect(try await sure(plan(text, settled: [])).count == 1, "\(text)") }
+
+    @Test("Not where something speaks against it", arguments: [
+        "The Marta Vance sailed at noon.", "The ferry Marta Vance was late.", "They boarded the Marta Vance.", "A schooner called Marta Vance lay there.",
+        "Another Marta Vance lived in the hills.", "They met old Marta Vance, her grandmother.", "She lived in Marta Vance Street.", "He read Marta Vance: A Life.",
+        "The *Marta Vance* leaked at the bow.", "Marta Vance & Sons closed.", "Marta Vance, a ship of ten tons, sank.", "They sailed aboard Marta Vance.",
+        "It was signed Mrs. Marta Vance.", "Every Marta Vance in the book was dead.", "He won the Marta Vance Prize.", "Marta Vance the elder spoke.",
+        "They read “Marta Vance” on the stern.", "In the ferry Marta Vance slept forty men.", "They bought a boat, the Marta Vance, in spring.", "Port Marta Vance was closed.",
+        "Marta Vance was built in the spring.", "» No ship leaves without the word of Marta Vance.",
+    ])
+    func against(_ text: String) async throws {
+        for settled in [[], ["Marta", "Marta Vance"]] as [Set<String>] { #expect(try await sure(plan(text, settled: settled)).isEmpty, "\(text)") }
+    }
+
+    @Test("What stands beside a settled name still counts", arguments: [
+        "The ferry Marta left at noon.", "“Another Marta,” said Bo.", "Half the coast is called Marta.", "It was a model Marta.", "In the good Marta lives a doubt.",
+        "The dear Marta leaked at the bow.", "They took the train to Marta.", "On the ferry Marta slept forty men.", "The ferry, Marta, was late.", "They lost the ferry, Marta.",
+        "He looked again at that Marta.", "In a model Marta lives a doubt.",
+    ])
+    func beside(_ text: String) async throws { #expect(try await sure(plan(text)).isEmpty, "\(text)") }
+
+    /// Somebody who speaks again and again, as in any book.
+    private let book = (1...8).map { "“That is \($0),” said Marta. Bo looked up." }.joined(separator: "\n") + "\n"
+
+    @Test("When she is somebody all through the book, a letter from Marta is from her", arguments: [
+        "A letter came from Marta.", "He sat down near Marta.", "They left Marta to walk by herself.", "She went back to Marta.",
+    ])
+    func somebody(_ text: String) async throws { #expect(try await sure(plan(book + text)).count == 9, "\(text)") }
+
+    @Test("But not if there is a town or a ship by that name too", arguments: [
+        "They lived in Marta. A letter came from Marta.", "They sailed the Marta. They left Marta at dawn.", "The streets of Marta were wet. They went back to Marta.",
+        "The road went through Marta. The next town from Marta was far.", "The ferry Marta was late. She went back to Marta.", "They took the train to Marta. They left Marta at dawn.",
+    ])
+    func both(_ text: String) async throws { #expect(try await sure(plan(book + text)).count == 8, "\(text)") }
+}
