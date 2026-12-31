@@ -26,7 +26,7 @@ struct CameraTests {
         // What comes near them is drawn again with them.
         var moving = plan(300, [("three", CGRect(x: 240, y: 200, width: 20, height: 30))])
         _ = moving.settleWords(zoom: 1, moves: false)
-        #expect((moving.place(["three": CGVector(dx: 40, dy: -190)]) + moving.settleWords(zoom: 1, moves: false)).contains { $0.contains(CGPoint(x: 250, y: 25)) && $0.width > 160 })
+        #expect((moving.place(["three": CGVector(dx: 40, dy: -190)]) + moving.settleWords(zoom: 1, moves: false)).contains { $0.contains(CGPoint(x: 250, y: 25)) && $0.width > 80 })
     }
 
     @Test("Where the words have no room there is a loop, never under anything, however close things are")

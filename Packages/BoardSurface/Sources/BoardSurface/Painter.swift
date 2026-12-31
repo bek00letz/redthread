@@ -38,12 +38,12 @@ final class Painter {
         }
         /// - Parameter lets: the things a thread makes room for. Not those that are somewhere else when the picture is used.
         func threads(_ belongs: (BoardThread) -> Bool = { _ in true }, lets: (BoardID) -> Bool = { _ in true }, saysAll: Bool = false) {
-            drawThreads(plan.threads(touching: near).filter { belongs(plan.threads[$0]) }, lets: lets, saysAll: saysAll, plan, camera, board, context, sheet.screen)
+            drawThreads(plan.threads(drawnIn: near, zoom: camera.zoom).filter { belongs(plan.threads[$0]) }, lets: lets, saysAll: saysAll, plan, camera, board, context, sheet.screen)
         }
         /// All the words of a picked thread, in front of everything.
         func labels(_ belongs: (BoardThread) -> Bool = { _ in true }) {
             guard !board.picked.isEmpty, camera.zoom >= board.readable else { return }
-            for index in plan.threads(touching: near) where board.picked.contains(plan.threads[index].id) && belongs(plan.threads[index]) {
+            for index in plan.threads(drawnIn: near, zoom: camera.zoom) where board.picked.contains(plan.threads[index].id) && belongs(plan.threads[index]) {
                 drawAllWords(index, plan, camera, board.look, sheet.screen)
             }
         }
@@ -114,9 +114,9 @@ final class Painter {
             // Never thinner than can be seen.
             let width = max(style.width, 0.75 / zoom), color = look.color(style.color)
             // From far away the gap can't be seen.
-            let passed = zoom > 0.3 ? plan.passed(byThread: index).filter { lets(plan.ids[$0]) } : []
+            let passed = zoom > Plan.fine ? plan.passed(byThread: index).filter { lets(plan.ids[$0]) } : []
             // Dashes as fine as the eye can't tell apart are only slow.
-            let dash: [CGFloat] = style.isDashed && zoom > 0.3 ? [5, 4] : []
+            let dash: [CGFloat] = style.isDashed && zoom > Plan.fine ? [5, 4] : []
             // A thread that only passes a card stops a little before it and goes on after it. So it is seen to be tied to
             // nothing there. As a break in the line it costs next to nothing, unlike cutting the cards out.
             let bent = plan.looped(index, zoom: zoom), path = bent?.path ?? route.path
@@ -240,7 +240,7 @@ final class Painter {
         let look = board.look, held = board.held, screen = sheet.screen
         let drawing = FaceDrawing(look: look, appearance: appearance, icons: faces.icons, textSize: board.textSize)
         // Lifted off the board. Among many, or from far away, nobody sees it, and it takes long to draw.
-        let isLifted = held.count <= Flock.few && camera.zoom > 0.3
+        let isLifted = held.count <= Flock.few && camera.zoom > Plan.fine
         func draw(_ index: Int, isHeld: Bool) {
             var thing = board.contents.things[index]
             // While it is made larger or smaller it is drawn at the size it has at this moment.
