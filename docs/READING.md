@@ -49,36 +49,53 @@ What the model refuses is not asked again until the words or the model change. W
 
 ## Answers
 
-`answer` is the one place that keeps them, as decisions in the project, each one undo. The question is gone at once and back after an undo. `question.replies` lists what can be kept. **App:** offer only those, and Later. Without any, the only thing to offer is a look at the passage.
+`answer` is the one place that keeps them, as decisions in the project, each one undo. The question is gone at once and back after an undo. `question.replies` lists what can be answered. **App:** offer only those.
 
 | Question | Replies | Kept as |
 |---|---|---|
 | Are these two one? | yes, no | `same-thing`, `different-things` |
-| Is "her father" him? | yes | `mention`, for these words only |
+| Is "her father" him? | yes, no, for these words only | `mention`, `not-about` |
 | Which of these? | one of them, none | `same-thing`, `different-things` |
 | Person, place or neither? | each | `is-a`, `not-a-name` |
 | Is everyone called this one person? | yes. For two people, `separate` | `only-one`, `mention` |
 | Is this place inside that one? | yes, no | `inside`, `not-inside` |
-| Whose is this? | says nothing about anyone | `misread` |
-| Two facts, or two dates, that don't fit | both are right | `still-fits` |
+| Whose is this? | one of them, not this one, says nothing about anyone | `fact`, `not-about`, `misread` |
+| Two facts that don't fit | both are right | `still-fits` |
+| Dates or ages that don't fit | that's how it should be, or one of them is no date | `still-fits`, `not-a-date` |
+| Counted from where? | each place it may be, or it is no time | `counted-from`, `not-a-date` |
+| Any of them | not now, never this one | `later`, `never-ask` |
 
-`later` is remembered until the project closes. `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is. `reading.lostAnswers` are answers whose words are gone; **App:** ask, and take them back with `forget`.
+- **`later` comes back after seven days** (`BookReader.daysUntilLater`), on the author's calendar. Any answer takes its place.
+- **Without being asked** the author can say all of this too, with `keep`: a fact they point at, the date the story hangs on, real history, two things at the same time, a birth. The passages are of the text as it is now.
+- **When the story moves,** call `project.moveBirths(with:in:)` in the same change that gives the anchor its new date. The births the author gave move along, and one undo takes back both.
+- A later answer replaces what it contradicts.
+- `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is.
+- `reading.lostAnswers` are answers that said something and whose words are gone or changed. **App:** ask, and take them back with `forget`. A no is never listed: with its words gone it has nothing left to say.
 
-### What the format has no place for
+## Never asked twice
 
-For the author to decide. All fit as decisions of new kinds, in a minor version.
+An answer settles its question, and so do "never" and, until its day, "not now". One rule in `SettledQuestions` decides whether a question is the one that was settled. In doubt it is not asked.
 
-| Answer | Proposal |
+**A question about names** (are these one, what is this, is it inside) goes by the names in their story world, wherever they are written. Editing the text changes nothing. A rename takes the answer along. If somebody gets another name besides, the old one still counts.
+
+**A question about words** goes by their place and by what was asked about them:
+
+| What happened to the words | |
 |---|---|
-| "It is Mara's", and a fact the author points at | `fact`: one passage, the person or place as subject, the kind in `answer` |
-| "Not hers" | `not-about`: one passage, the person or place as subject |
-| "Her father" is not him | `not-about`, the same |
-| Not now | `later`: the question's passages and subjects, what was asked in `answer`, and a new field for the day it may come back |
-| Not this one | `never-ask`: the same without a day |
-| A distance is counted from there | `counted-from`: two passages |
-| The date the story hangs on, real history, no date, the same time, born | As in [DATES.md](DATES.md) |
+| Changed a little or a lot | Not asked again, as long as one letter of the old words is left |
+| Replaced as a whole or retyped | Not asked about what stands in the same place, nor about words in that paragraph of which half are the same |
+| Moved | Not asked again, with a whole paragraph or chapter, or cut and pasted |
+| Split into two paragraphs | Not asked again about either half |
+| Something written before or after them | Not asked again |
+| Deleted, and something else written elsewhere | That is new and may be asked |
+| Copied | The copy may be asked about. It is another place in the story |
+| The same words somewhere else | May be asked |
 
-`misread` and `still-fits` are already among the kinds in `ProjectCore`, but [FORMAT.md](FORMAT.md) doesn't describe them. This is their first use, so their meaning has to be written there before a release.
+- "Not his" holds for him only. The question stays for the others it may be.
+- "Both are right" holds as long as both passages do.
+- A question about "her father" is settled for that chapter.
+- If one is split twice, or its words are typed again in another paragraph, it may be asked once more.
+- Moving the words within a footnote is not followed closely yet.
 
 ## The file on this Mac
 

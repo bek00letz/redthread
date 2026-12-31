@@ -10,8 +10,9 @@ extension Project {
     public var authorAnswers: [AuthorAnswer] { decisions.compactMap(AuthorAnswer.init) }
 
     /// Keeps an answer. An earlier one to the same question is replaced.
+    /// - Parameter name: what somebody is called whom single words mean, so they are found again under another identity.
     @discardableResult
-    public mutating func keep(_ answer: AuthorAnswer, ids: inout IdentityMaker) -> DecisionID {
+    public mutating func keep(_ answer: AuthorAnswer, called name: String? = nil, ids: inout IdentityMaker) -> DecisionID {
         for decision in decisions where AuthorAnswer(decision)?.question == answer.question { removeDecision(decision.id) }
         func add(_ kind: Decision.Kind, _ names: [String], _ world: WorldID, _ words: ExactString = "") -> DecisionID {
             addDecision(kind, answer: words, names: names.map { ExactString($0) }, in: world, ids: &ids)
@@ -22,10 +23,27 @@ extension Project {
         case .onlyOne(let name, let world): return add(.onlyOne, [name], world)
         case .notAName(let name, let world): return add(.notAName, [name], world)
         case .kind(let name, let kind, let world): return add(.isA, [name], world, kind.finding.name)
-        case .mention(let passage, let id): return addDecision(.mention, about: [.item(id)], passages: [passage], ids: &ids)
+        case .mention(let passage, let id):
+            return addDecision(
+                .mention, about: [.item(id)], passages: [passage], names: name.map { [ExactString($0)] } ?? [],
+                in: name == nil ? nil : world(ofBlock: passage.block), ids: &ids
+            )
         case .inside(let inner, let outer, let world): return add(.inside, [inner, outer], world)
         case .notInside(let inner, let outer, let world): return add(.notInside, [inner, outer], world)
         }
+    }
+}
+
+extension StoryRecord {
+    /// Whom an answer means who may be known by name only: the item of the project, whoever has the identity in this
+    /// reading, or whoever alone is called what the answer says. An identity may change with a rename or on another Mac.
+    public func meant(by decision: Decision, in project: Project) -> ItemID? {
+        guard decision.subjects.count == 1, decision.subjects[0].form == .item else { return nil }
+        let id = ItemID(decision.subjects[0].uuid)
+        if let item = project.item(id) { return item.id }
+        guard entity(id) == nil, let name = decision.names.first, let world = decision.world else { return id }
+        let called = entities(named: name.string, in: world)
+        return called.count == 1 ? called[0].id : id
     }
 }
 

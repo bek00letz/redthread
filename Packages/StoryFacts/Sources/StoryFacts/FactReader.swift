@@ -418,9 +418,6 @@ extension Page {
         let quote = passage.quote.string
         guard !quote.isEmpty else { return nil }
         if passage.range.upperBound <= text.utf16.count, text.words(at: passage.range) == quote { return passage.range }
-        guard let found = text.range(of: quote, options: .literal),
-              text.range(of: quote, options: .literal, range: found.upperBound..<text.endIndex) == nil else { return nil }
-        let low = found.lowerBound.utf16Offset(in: text)
-        return low..<(low + quote.utf16.count)
+        return text.onlyPlace(of: quote)
     }
 }

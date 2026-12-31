@@ -317,6 +317,10 @@ struct Resolver {
     /// Applies what the author said about single passages, and hands over the result.
     mutating func finish() -> Result {
         var unplaced: [AuthorAnswer] = []
+        // Before any words are moved to somebody new.
+        let called = Dictionary(project.decisions.filter { $0.kind == .mention && !$0.names.isEmpty }.compactMap { decision in
+            AuthorAnswer(decision).flatMap { answer in record.meant(by: decision, in: project).map { (answer, $0) } }
+        }, uniquingKeysWith: { $1 })
         let order = Dictionary(uniqueKeysWithValues: blocks.enumerated().map { ($0.element.id, $0.offset) })
         for answer in answers {
             guard case .mention(let passage, let id) = answer else { continue }
@@ -324,7 +328,7 @@ struct Resolver {
                 unplaced.append(answer)
                 continue
             }
-            assign(Passage(block: block.id, range: range, quote: passage.quote), in: block, to: id, order)
+            assign(Passage(block: block.id, range: range, quote: passage.quote), in: block, to: called[answer] ?? id, order)
         }
         let items = Set(project.items.map(\.id))
         record.entities.removeAll { $0.mentions.isEmpty && !items.contains($0.id) }
@@ -348,10 +352,7 @@ struct Resolver {
         let quote = passage.quote.string
         guard !quote.isEmpty else { return nil }
         if passage.range.upperBound <= text.utf16.count, text.words(at: passage.range) == quote { return passage.range }
-        guard let found = text.range(of: quote, options: .literal),
-              text.range(of: quote, options: .literal, range: found.upperBound..<text.endIndex) == nil else { return nil }
-        let low = found.lowerBound.utf16Offset(in: text)
-        return low..<(low + quote.utf16.count)
+        return text.onlyPlace(of: quote)
     }
 
     private mutating func assign(_ passage: Passage, in block: ReadBlock, to id: ItemID, _ order: [BlockID: Int]) {

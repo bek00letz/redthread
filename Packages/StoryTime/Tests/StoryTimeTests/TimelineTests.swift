@@ -185,4 +185,11 @@ struct TimelineTests {
         let settled = await timeline(story, names, [.distance(tuesday, from: saturday)])
         #expect(settled.mismatches == [Mismatch(reason: .weekday, passages: [tuesday, saturday])])
     }
+
+    /// How a birth is written in the project's file.
+    @Test func aPlainDateIsWrittenAndReadBack() {
+        for text in ["1902", "1902-05", "1902-05-01", "-43", "-43-03-15"] { #expect(StoryDate(text: text)?.text == text) }
+        for text in ["", "May 1902", "1902-5", "1902-13", "1902-02-30", "1902-05-01 "] { #expect(StoryDate(text: text) == nil, "\(text)") }
+        for date in [StoryDate(month: 5), StoryDate(years: 1890...1899), StoryDate(years: 1902...1902, season: .winter)] { #expect(date.text == nil) }
+    }
 }

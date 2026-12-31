@@ -90,6 +90,19 @@ public struct StoryDate: Hashable, Sendable, CustomStringConvertible {
         self.init(years: year...year, month: month, day: day)
     }
 
+    /// "1902", "1902-05" or "1902-05-01", as a birth is kept in the project. A year before the common era has a minus.
+    public init?(text: String) {
+        guard let match = text.wholeMatch(of: /(-?[0-9]{1,6})(?:-([0-9]{2})(?:-([0-9]{2}))?)?/), let year = Int(match.1) else { return nil }
+        self.init(year, match.2.flatMap { Int($0) }, match.3.flatMap { Int($0) })
+        guard exists else { return nil }
+    }
+
+    /// The date in the form `init(text:)` reads. Nil if it is more or less than a year with perhaps a month and a day.
+    public var text: String? {
+        guard let year, exists, month != nil || day == nil, self == StoryDate(year, month, day) else { return nil }
+        return description
+    }
+
     /// The one year these words name.
     public var year: Int? { years.flatMap { $0.count == 1 ? $0.lowerBound : nil } }
 
