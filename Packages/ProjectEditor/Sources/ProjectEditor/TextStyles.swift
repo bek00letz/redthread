@@ -20,6 +20,11 @@ extension ProjectForm.TextElement {
         switch kind {
         case .paragraph: return "Body text"
         case .heading where level ?? 1 > 1: return "Subheading"
+        // What somebody calls them who has never seen a script.
+        case .cue: return "Name"
+        case .dialogue: return "Line"
+        case .parenthetical: return "Aside"
+        case .sceneHeading where shown == .asTyped: return "Setting"
         default:
             // "scene-heading" reads "Scene heading".
             let words = kind.name.string.replacingOccurrences(of: "-", with: " ")
@@ -146,7 +151,7 @@ extension SectionEditor {
 
     /// Makes the paragraphs of the selection a heading, a quote, verse and so on.
     func setElement(_ element: ProjectForm.TextElement) {
-        changeLooks(element.title) { project, id, range in try project.setElement(element, range, in: id) }
+        changeLooks(element.title) { project, ids, id, range in try project.setElement(element, range, in: id, ids: &ids) }
     }
 
     func state(of element: ProjectForm.TextElement) -> NSControl.StateValue {
@@ -163,7 +168,7 @@ extension SectionEditor {
     /// Says which language the selected words are in, or those typed next.
     func setLanguage(_ language: LanguageTag) {
         if selection.range.isEmpty { return setNextLanguage(language) }
-        changeLooks("Language") { project, id, range in try project.setLanguage(language, range, in: id) }
+        changeLooks("Language") { project, _, id, range in try project.setLanguage(language, range, in: id) }
     }
 
     func state(of language: LanguageTag) -> NSControl.StateValue {

@@ -6,7 +6,8 @@ public struct Project: Hashable, Sendable, Identifiable {
     public var title: ExactString
     public var author: ExactString
     public var language: LanguageTag
-    /// Can be changed at any time. It changes what is offered and never touches the text.
+    /// Can be changed at any time. It changes what is offered and never touches the text. For the author's own change
+    /// there is `setForm`, which also looks after what is still empty.
     public var form: FormID
     public package(set) var outline: Outline
     public package(set) var sections: [SectionID: ProjectSection]
@@ -110,13 +111,16 @@ public struct Project: Hashable, Sendable, Identifiable {
               sections.values.allSatisfy({ $0.length <= 1 })
         else { return false }
         var new = Project(id: id, language: language, form: form)
+        let usual = ProjectForm.named(form).usualElement.kind
+        // What an empty line waits for is the form's doing.
+        func blank(_ block: TextBlock) -> TextBlock { TextBlock(id: block.id, kind: block.kind == usual ? usual : .paragraph) }
         new.outline = outline
         if board?.isEmpty == true { new.board = board }
         for (key, section) in sections {
             let header = SectionHeader(id: key, role: section.header.role)
             new.sections[key] = ProjectSection(
-                header: header, opening: section.opening.map { TextBlock(id: $0.id) },
-                scenes: section.scenes.map { ProjectScene(id: $0.id, blocks: $0.blocks.map { TextBlock(id: $0.id) }) }
+                header: header, opening: section.opening.map(blank),
+                scenes: section.scenes.map { ProjectScene(id: $0.id, blocks: $0.blocks.map(blank)) }
             )
         }
         return self == new
@@ -159,14 +163,28 @@ extension Project {
     public mutating func type(
         _ text: String, replacing range: Range<Int>, in id: SectionID, ids: inout IdentityMaker
     ) throws {
-        let context = EditContext(language: language)
+        let context = EditContext(language: language), isScript = ProjectForm.named(form).isScript
+        let range = isScript && text.isEmpty ? sections[id]?.leavingHeading(range) ?? range : range
+        // The first letter in an empty line above a heading makes it a line of the scene before.
+        let isStructural = isScript && (text.isEmpty || text.contains("\n") || emptyLine(at: range.lowerBound, in: id) != nil)
         try edit(id) { $0.type(text, replacing: range, in: context, ids: &ids) }
+        if isStructural { try beginScenes(in: id, ids: &ids) }
     }
 
     /// The Return key. After a heading or a cue it moves on to what the form says comes next.
-    public mutating func splitBlock(at position: Int, in id: SectionID, ids: inout IdentityMaker) throws {
+    /// - Returns: where the caret goes.
+    @discardableResult
+    public mutating func splitBlock(at position: Int, in id: SectionID, ids: inout IdentityMaker) throws -> Int {
         let rules = ProjectForm.named(form)
-        try edit(id) { $0.splitBlock(at: position, form: rules, ids: &ids) }
+        var caret = position + 1
+        if rules.isScript, let block = emptyLine(at: position, in: id), let kind = rules.element(block.kind)?.emptied {
+            try setElement(rules.element(kind) ?? rules.usualElement, position..<position, in: id, ids: &ids)
+            caret = position
+        } else {
+            try edit(id) { $0.splitBlock(at: position, form: rules, ids: &ids) }
+            if rules.isScript { try beginScenes(in: id, ids: &ids) }
+        }
+        return caret
     }
 
     public mutating func mark(
@@ -188,8 +206,12 @@ extension Project {
         }
     }
 
-    /// Makes every paragraph a range touches one of the form's elements.
-    public mutating func setElement(_ element: ProjectForm.TextElement, _ range: Range<Int>, in id: SectionID) throws {
+    /// Makes every paragraph a range touches one of the form's elements. In a script what stands below goes along
+    /// (`Script.swift`).
+    public mutating func setElement(
+        _ element: ProjectForm.TextElement, _ range: Range<Int>, in id: SectionID, ids: inout IdentityMaker
+    ) throws {
+        let rules = ProjectForm.named(form), before = sections[id]
         try edit(id) { section in
             section.updateBlocks(touching: range) { header in
                 header.kind = element.kind
@@ -197,6 +219,7 @@ extension Project {
             }
             return nil
         }
+        if rules.isScript, let before { try linesFollow(from: before, range, in: id, rules, ids: &ids) }
     }
 
     /// Says which language the words in a range are in. Nothing is stored where that is already so.
@@ -252,6 +275,7 @@ extension Project {
             return map
         }
         if let map, fragment.origin == self.id { bringBack(fragment.passages, pastedWith: map) }
+        if ProjectForm.named(form).isScript { try beginScenes(in: id, ids: &ids) }
     }
 
     /// Replaces a section's content with what was read back from a view.
@@ -390,7 +414,8 @@ extension Project {
             worlds.append(world)
             header.world = world.id
         }
-        let blank = [TextBlock(id: ids.make())]
+        let begins = rules.isScript && zone == .body && role != .part ? rules.usualElement.kind : .paragraph
+        let blank = [TextBlock(id: ids.make(), kind: begins)]
         let hasScene = zone == .body && !holdsOthers && rules.usesScenes
         let section = ProjectSection(
             header: header,

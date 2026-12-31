@@ -1027,14 +1027,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     /// Runs a command that leaves the words and the selection as they are.
-    func changeLooks(_ name: String, _ body: (inout Project, SectionID, Range<Int>) throws -> Void) {
+    func changeLooks(_ name: String, _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Void) {
         finishTyping()
         comeBack()
         guard session.isEditable else { return NSSound.beep() }
         let place = selection
         do {
-            try session.change(name, at: place) { project, _ in
-                try body(&project, place.section, place.range)
+            try session.change(name, at: place) { project, ids in
+                try body(&project, &ids, place.section, place.range)
                 return place
             }
             select(place.range)
@@ -1306,7 +1306,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var holes: [Range<Int>] { shown.drawn.holes }
     var ordinaryBrackets: [Range<Int>] { session.project.sections[section]?.blocks.onPage(\.ordinaryBrackets) ?? [] }
     func setHole(_ isHole: Bool, at position: Int) {
-        changeLooks(isHole ? "This is a hole" : "Not a hole") { project, id, _ in try project.setHole(isHole, at: position, in: id) }
+        changeLooks(isHole ? "This is a hole" : "Not a hole") { project, _, id, _ in try project.setHole(isHole, at: position, in: id) }
     }
     /// The marks, while the section they belong to is on the page.
     var shownMarks: MarkedSection? { marks?.section.id == section ? marks : nil }
