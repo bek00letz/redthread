@@ -163,7 +163,14 @@ final class Picture {
 
     /// Where it belongs for another zoom, and nothing around it. Several bands at once, because a frame has no time for one
     /// after the other.
-    func lay(_ other: Picture, scaledTo camera: Camera) {
+    /// - Parameter strength: less than 1 lets what is here show through.
+    func lay(_ other: Picture, scaledTo camera: Camera, strength: CGFloat = 1) {
+        if strength < 1, other.camera == camera, var from = other.buffer, var to = buffer, from.height == to.height, from.width == to.width {
+            // Nothing to scale, which is far quicker.
+            var under = to
+            vImagePremultipliedConstAlphaBlend_ARGB8888(&from, UInt8((strength * 255).rounded()), &under, &to, vImage_Flags(kvImageNoFlags))
+            return
+        }
         guard let image = other.image, let pixels, let context, let old = other.camera, let sheet else { return }
         let scale = camera.zoom / old.zoom, there = camera.toView(old.visible)
         // In pixels. Those at the edge that it covers for the most part belong to it.
@@ -179,8 +186,8 @@ final class Picture {
             let start = top + (bottom - top) * number / count, end = top + (bottom - top) * (number + 1) / count
             guard let band = CGContext.forScreen(width, end - start, work.space, work.memory + start * row, row) else { return }
             band.clip(to: CGRect(x: left, y: 0, width: right - left, height: end - start))
-            band.interpolationQuality = .low
-            band.setBlendMode(.copy)
+            band.interpolationQuality = scale == 1 ? .none : .low
+            if strength < 1 { band.setAlpha(strength) } else { band.setBlendMode(.copy) }
             band.drawUpright(image, in: place.offsetBy(dx: 0, dy: -CGFloat(start)))
         }
     }
@@ -188,16 +195,6 @@ final class Picture {
     private enum Band {
         /// Every band writes to rows of its own.
         struct Work: @unchecked Sendable { let memory: UnsafeMutableRawPointer, space: CGColorSpace }
-    }
-
-    /// Where it belongs for another zoom, with what is there already showing through.
-    func show(in view: CGContext, for camera: Camera, strength: CGFloat) {
-        guard let image, let old = self.camera else { return }
-        view.saveGState()
-        view.interpolationQuality = .low
-        view.setAlpha(strength)
-        view.drawUpright(image, in: camera.toView(old.visible))
-        view.restoreGState()
     }
 
     func show(in view: CGContext) {

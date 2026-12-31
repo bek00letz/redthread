@@ -102,8 +102,14 @@ final class Canvas: NSView {
         let sheet = Sheet(screen: window?.backingScaleFactor ?? 2, space: window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!)
         let camera = Picture.onWholePixels(board.camera, sheet.screen)
         painter.begin(board, effectiveAppearance)
-        frame(board, camera, sheet).show(in: context)
-        if let old, let fade { old.show(in: context, for: camera, strength: Spring.remaining(after: fade)) }
+        var picture = frame(board, camera, sheet)
+        if let old, let fade {
+            stage.prepare(camera, sheet)
+            stage.copy(picture)
+            stage.lay(old, scaledTo: camera, strength: Spring.remaining(after: fade))
+            picture = stage
+        }
+        picture.show(in: context)
         drawHelp(board, board.camera, look, sheet.screen)
         guard board.isResting, !isFading else { return }
         quietWork(board, sheet)
