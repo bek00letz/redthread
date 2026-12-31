@@ -16,6 +16,10 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     public var owner: NoteOwner? { if case .head(let owner) = jotting { owner } else { nil } }
     /// The first letter made a new note.
     public var onNew: (Jotting) -> Void = { _ in }
+    /// What has to be so before a new note can be there. It is undone with its first letter.
+    public var beforeNew: (() throws -> Void)?
+    /// What an empty note says about itself. Nil for the usual words.
+    public var hint: String? { didSet { if hint != oldValue, isViewLoaded { refresh() } } }
     /// Where the author is on the page, which is where Undo leads back to.
     public var place: () -> ProjectSession.Place? = { nil }
     /// The author is about to write here.
@@ -74,6 +78,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         page.drawsBackground = false
         page.insertionPointColor = PageColor.line
         page.textColor = ink?.color ?? .labelColor
+        if let ink { page.quietInk = ink.color.withAlphaComponent(0.7) }
         page.isRichText = false
         page.importsGraphics = false
         page.usesFontPanel = false
@@ -162,7 +167,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         let canWrite = session.isEditable && note != nil
         if page.isEditable != canWrite { page.isEditable = canWrite }
         page.isSelectable = note != nil
-        if ink != nil { page.hint = "" } else { page.hint = note == nil ? "What you picture for each scene goes here." : session.isEditable ? "What you picture here. It stays out of the book." : "Nothing noted here." }
+        if let hint { page.hint = hint } else if ink != nil { page.hint = "" } else { page.hint = note == nil ? "What you picture for each scene goes here." : session.isEditable ? "What you picture here. It stays out of the book." : "Nothing noted here." }
         // What is being kept at this moment is already shown.
         guard let note, note != shown, !isTaking else { return }
         finishComposing()
@@ -225,7 +230,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         do {
             let kept = try session.write(
                 note.string, in: jotting, page.command ?? "Note", typed: page.command == nil ? (before.upperBound, caret) : nil,
-                continues: wasComposing, isWordEnd: typed.allSatisfy(\.isWhitespace), at: place()
+                continues: wasComposing, isWordEnd: typed.allSatisfy(\.isWhitespace), at: place(), after: beforeNew
             )
             if kept != jotting {
                 self.jotting = kept
@@ -275,6 +280,8 @@ final class JottingView: CheckedView {
     var words: (NSPasteboard) -> (words: String, done: () -> Void)? = { _ in nil }
     /// What Undo calls the change that is being made. Nil for typing.
     private(set) var command: String?
+    /// Of the hint. On paper with a colour of its own the usual one may be too faint.
+    var quietInk = RowLook.quiet
     var hint = "" {
         didSet {
             guard hint != oldValue else { return }
@@ -338,7 +345,7 @@ final class JottingView: CheckedView {
         super.draw(rect)
         guard string.isEmpty, !hint.isEmpty else { return }
         var attributes = typingAttributes
-        attributes[.foregroundColor] = RowLook.quiet
+        attributes[.foregroundColor] = quietInk
         let room = NSRect(origin: textContainerOrigin, size: NSSize(width: bounds.width - textContainerInset.width * 2, height: bounds.height))
         (hint as NSString).draw(with: room, options: [.usesLineFragmentOrigin], attributes: attributes)
     }

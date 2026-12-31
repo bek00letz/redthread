@@ -112,6 +112,17 @@ public final class PinboardDesk {
         words.allSatisfy(\.isWhitespace) ? nil : try pin([.note(words)], belongingTo: subject).first
     }
 
+    /// Where a new note for somebody goes that is written somewhere else: a free spot in sight.
+    func placeForNote() -> PinPlace {
+        let size = PinFace(new: "").whole
+        return spot(CGSize(width: size.width, height: size.height + PinFace.Strip.height), near: nil)
+    }
+
+    /// How somebody looks, also one the reading found and the book doesn't have yet.
+    func look(of subject: Subject) -> SubjectLook? {
+        SubjectLook(subject, in: session.project, Contents(session.project)) ?? guide?.choices.first { $0.id == subject }?.look
+    }
+
     /// Brings somebody or something of the book here. There is only one of each, so a card that is there already is that card.
     /// - Parameter place: moves it there. Without one it stays where it is, or gets a free spot.
     @discardableResult

@@ -117,15 +117,7 @@ final class Pinboard: PinboardGuide {
         }
     }
 
-    /// A chapter whose only scene the sidebar doesn't list is meant as a whole, there and here.
-    func subject(of owner: NoteOwner) -> Subject {
-        switch owner {
-        case .section(let id): return .section(id)
-        case .scene(let id):
-            guard let split, let section = session.project.section(of: owner), split.contents.item(.scene(id, in: section)) == nil else { return .scene(id) }
-            return .section(section)
-        }
-    }
+    func subject(of owner: NoteOwner) -> Subject { (split?.contents ?? Contents(session.project)).subject(of: owner, in: session.project) }
 
     func show(_ row: ContentsItem.ID) { if let subject = subject(of: row) { show(subject) } }
 
