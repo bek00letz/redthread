@@ -25,7 +25,7 @@ final class SidebarFooter: NSView {
         line.boxType = .separator
 
         filterText.font = Self.font
-        filterText.textColor = quiet
+        filterText.textColor = RowLook.quiet
         filterText.lineBreakMode = .byTruncatingMiddle
         filterText.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         filterText.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -124,7 +124,7 @@ final class SidebarFooter: NSView {
             systemSymbolName: label == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill",
             accessibilityDescription: nil
         )?.withSymbolConfiguration(.init(textStyle: .body))
-        filter.contentTintColor = label == nil ? quiet : PageColor.line
+        filter.contentTintColor = label == nil ? RowLook.quiet : PageColor.line
         if let label {
             filterMark.label = label
             filterText.stringValue = "Only “\(label.name.string)”"
@@ -172,7 +172,7 @@ final class FooterButton: NSButton {
 
     private static func text(_ words: String, isStrong: Bool = false) -> NSAttributedString {
         NSAttributedString(string: words, attributes: [
-            .font: SidebarFooter.font, .foregroundColor: isStrong ? NSColor.labelColor : quiet,
+            .font: SidebarFooter.font, .foregroundColor: isStrong ? NSColor.labelColor : RowLook.quiet,
         ])
     }
 

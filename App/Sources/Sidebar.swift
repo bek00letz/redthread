@@ -123,7 +123,7 @@ final class SidebarController: NSViewController {
         back.onExit = { [weak self] in self?.tidy() }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
         nothing.font = .preferredFont(forTextStyle: .callout)
-        nothing.textColor = quiet
+        nothing.textColor = RowLook.quiet
         nothing.alignment = .center
         nothing.isHidden = true
         for view in [scroll, landing, nothing, footer] as [NSView] {
@@ -500,12 +500,8 @@ final class SidebarCell: NSTableCellView {
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
         addSubview(labelMark)
-        if isHeading {
-            // AppKit paints the text of a heading it knows about in a grey that is hard to read here.
-            label.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold)
-        } else {
-            textField = label
-        }
+        // AppKit isn't told which view is the title (`textField`). It gives the title of a chosen row colours of its own
+        // choosing, and gives back old ones later, so the words could end up on a background they can't be read on.
         NSLayoutConstraint.activate([
             labelMark.leadingAnchor.constraint(equalTo: leadingAnchor), labelMark.widthAnchor.constraint(equalToConstant: LabelMark.room),
             labelMark.topAnchor.constraint(equalTo: topAnchor), labelMark.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -583,24 +579,43 @@ final class SidebarCell: NSTableCellView {
         return title
     }
 
-    /// The row is chosen and the keyboard is in the list.
-    var isOnAccent = false { didSet { if isOnAccent != oldValue { dress() } } }
+    /// Whether the row is chosen, and has the keyboard. The row says so.
+    var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
+    /// The size of sidebars from System Settings.
+    override var rowSizeStyle: NSTableView.RowSizeStyle { didSet { if rowSizeStyle != oldValue { dress() } } }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        dress()
+    }
+
+    private var words: RowLook.Words {
+        switch item?.id {
+        case .zone: .heading
+        case .scene: .scene
+        default: .title
+        }
+    }
+
+    private var font: NSFont {
+        if words == .heading {
+            return .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold)
+        }
+        let size: CGFloat = switch rowSizeStyle {
+        case .small: 11
+        case .large: 15
+        default: 13
+        }
+        return .systemFont(ofSize: size, weight: place == .list ? .regular : .semibold)
+    }
 
     private func dress() {
-        guard let item else { return }
-        if case .zone = item.id {
-            label.textColor = quiet
-            return
-        }
-        let isScene = if case .scene = item.id { true } else { false }
-        if isOnAccent {
-            // White never goes on lavender.
-            label.textColor = SelectionView.usesOwnAccent(effectiveAppearance) ? SelectionView.onAccent : .alternateSelectedControlTextColor
-        } else {
-            label.textColor = isScene ? quiet : .labelColor
-        }
-        mark.contentTintColor = isOnAccent ? label.textColor : quiet
-        labelMark.isOnAccent = isOnAccent
+        guard item != nil else { return }
+        let look = RowLook(words, place, in: effectiveAppearance)
+        label.textColor = look.words
+        if label.font != font { label.font = font }
+        mark.contentTintColor = look.sign
+        labelMark.background = look.background
     }
 
     /// The arrow of a chapter reaches into the room for the mark.
@@ -704,10 +719,10 @@ final class SidebarRowView: NSTableRowView {
     override var selectionHighlightStyle: NSTableView.SelectionHighlightStyle { get { .none } set {} }
     override var isSelected: Bool { didSet { update() } }
     override var isEmphasized: Bool { didSet { update() } }
-    private var isOnAccent: Bool { isSelected && isEmphasized }
+    private var place: RowLook.Place { !isSelected ? .list : isEmphasized ? .chosenWithKeyboard : .chosen }
     /// Decides the colour of the arrow beside a chapter. On lavender it stays dark, because white can't be seen there.
     override var interiorBackgroundStyle: NSView.BackgroundStyle {
-        isOnAccent && !SelectionView.usesOwnAccent(effectiveAppearance) ? .emphasized : .normal
+        RowLook(.title, place, in: effectiveAppearance).isStrong ? .emphasized : .normal
     }
 
     override func didAddSubview(_ view: NSView) {
@@ -717,41 +732,18 @@ final class SidebarRowView: NSTableRowView {
 
     private func update() {
         selection.isHidden = !isSelected
-        selection.isEmphasized = isEmphasized
-        for case let cell as SidebarCell in subviews { cell.isOnAccent = isOnAccent }
+        selection.place = place
+        for case let cell as SidebarCell in subviews { cell.place = place }
     }
 }
 
-final class SelectionView: NSView {
-    static let accent = NSColor(srgbRed: 0xCD / 255, green: 0xC2 / 255, blue: 0xF2 / 255, alpha: 1)
-    static let onAccent = NSColor(srgbRed: 0x33 / 255, green: 0x26 / 255, blue: 0x5F / 255, alpha: 1)
-
-    static func usesOwnAccent(_ appearance: NSAppearance) -> Bool { PageColor.chosenAccent(in: appearance) == nil }
-
-    /// How much of the accent is left while the keyboard is elsewhere.
-    private static func resting(_ appearance: NSAppearance) -> CGFloat { appearance.isDark ? 0.26 : 0.55 }
-
-    /// What the mark of a label has to stand out from. Without the keyboard that is the chosen row, which is a little
-    /// harder to see on than the others, so a mark looks the same on both.
-    static func behindMark(_ isOnAccent: Bool, _ appearance: NSAppearance) -> NSColor {
-        let accent = usesOwnAccent(appearance) ? accent : .selectedContentBackgroundColor
-        if isOnAccent { return accent }
-        let tint = NSColor(named: "SidebarTint") ?? .windowBackgroundColor
-        return tint.blended(withFraction: resting(appearance), of: Self.accent) ?? tint
-    }
-
-    var isEmphasized = false { didSet { if isEmphasized != oldValue { needsDisplay = true } } }
+private final class SelectionView: NSView {
+    var place = RowLook.Place.list { didSet { if place != oldValue { needsDisplay = true } } }
 
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
         let isHighContrast = effectiveAppearance.isHighContrast
-        let color: NSColor = if Self.usesOwnAccent(effectiveAppearance) {
-            // While the author writes, the row only says where they are, so it steps back.
-            Self.accent.withAlphaComponent(isEmphasized ? 1 : Self.resting(effectiveAppearance))
-        } else {
-            isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
-        }
-        layer?.backgroundColor = color.cgColor
+        layer?.backgroundColor = RowLook(.title, place, in: effectiveAppearance).background.cgColor
         layer?.cornerRadius = SidebarRowView.radius
         layer?.cornerCurve = .continuous
         layer?.borderWidth = isHighContrast ? 1 : 0
@@ -760,14 +752,6 @@ final class SelectionView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func isAccessibilityElement() -> Bool { false }
-}
-
-/// Quieter than a chapter, and still easy to read on the sidebar's tint. The system's secondary colour is not.
-let quiet = NSColor(name: "SidebarQuiet") { appearance in
-    if appearance.isHighContrast { return .labelColor }
-    return appearance.isDark
-        ? NSColor(srgbRed: 0xB4 / 255, green: 0xB0 / 255, blue: 0xC0 / 255, alpha: 1)
-        : NSColor(srgbRed: 0x62 / 255, green: 0x5E / 255, blue: 0x70 / 255, alpha: 1)
 }
 
 private final class TintView: NSView {
@@ -789,5 +773,5 @@ private final class TintView: NSView {
     }
 
     override var wantsUpdateLayer: Bool { true }
-    override func updateLayer() { layer?.backgroundColor = NSColor(named: "SidebarTint")?.cgColor }
+    override func updateLayer() { layer?.backgroundColor = RowLook.tint.cgColor }
 }

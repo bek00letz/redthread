@@ -145,6 +145,22 @@ struct PageElementTests {
         bench.check()
     }
 
+    @Test("A closed footnote is gone, and the page has the keyboard again only if it was left with a key", arguments: [true, false])
+    func closing(isByKey: Bool) throws {
+        weak var closed: NoteEditor?
+        try autoreleasepool {
+            let note = try openNote()
+            closed = note
+            bench.window.makeFirstResponder(nil)
+            if isByKey { note.page.doCommand(by: #selector(NSResponder.cancelOperation(_:))) }
+            // AppKit says this once the popover has faded, which it only does on a screen.
+            note.popoverDidClose(Notification(name: NSPopover.didCloseNotification))
+        }
+        #expect(bench.editor.note == nil)
+        #expect(closed == nil)
+        #expect((bench.window.firstResponder === bench.page) == isByKey)
+    }
+
     @Test("A footnote takes several paragraphs, italic, and rich text from elsewhere")
     func richNote() throws {
         let note = try openNote()

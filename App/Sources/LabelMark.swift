@@ -19,8 +19,8 @@ final class LabelMark: NSView {
         }
     }
 
-    /// It stands on the chosen row while the keyboard is in the list.
-    var isOnAccent = false { didSet { if isOnAccent != oldValue { needsDisplay = true } } }
+    /// What it has to stand out from.
+    var background = RowLook.tint { didSet { if background != oldValue { needsDisplay = true } } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -35,7 +35,7 @@ final class LabelMark: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let label else { return }
-        Self.fill(label.color, in: bounds, on: SelectionView.behindMark(isOnAccent, effectiveAppearance), effectiveAppearance)
+        Self.fill(label.color, in: bounds, on: background, effectiveAppearance)
     }
 
     private static func fill(_ color: KindColor, in bounds: NSRect, on background: NSColor, _ appearance: NSAppearance) {
