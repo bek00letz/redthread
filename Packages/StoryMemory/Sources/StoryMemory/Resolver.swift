@@ -137,7 +137,10 @@ struct Resolver {
             if parts.contains(form.words[0]) { return false }
             return allDates.contains(form.words[0].lowercased()) || (forms.isOrdinaryWord(form) && forms.onlyStartsSentences(form))
         }.map(\.key))
-        if !junk.isEmpty {
+        // "There were two Toms" names Tom, and nobody called Toms.
+        let plurals = Set(forms.all.filter(forms.isOnlyCounted).map(\.key))
+        if !junk.isEmpty || !plurals.isEmpty {
+            let junk = junk.union(plurals)
             setAside += junk.sorted()
             forms.remove { junk.contains($0.key) }
             forms.search()

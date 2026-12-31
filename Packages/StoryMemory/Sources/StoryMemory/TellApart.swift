@@ -124,8 +124,14 @@ extension Resolver {
     /// Gives every place to whom it means, and keeps those open of which nobody knows.
     private mutating func apply(_ name: SharedName, _ entity: StoryEntity, _ found: SharedSigns, _ said: [Mention: ItemID]) {
         let own = name.people.firstIndex(of: entity.id)
-        var places = entity.mentions.map { (mention: $0, settled: settledHere.contains($0.passage) ? own : nil) }
-        places += said.map { (mention: $0, settled: name.people.firstIndex(of: $1)) }
+        // "His grandson Tom" says who that one is, now that he is one of two.
+        let brought = Dictionary(found.signs.map { ($0.spot, $0.side) }, uniquingKeysWith: { one, _ in one })
+        let mine = entity.mentions.map { (mention: $0, settled: settledHere.contains($0.passage) ? own : nil) }
+        var places = (mine + said.map { (mention: $0, settled: name.people.firstIndex(of: $1)) }).map { place in
+            var place = place
+            place.mention.side = brought[place.mention.spot]
+            return place
+        }
         places.sort { $0.mention.spot < $1.mention.spot }
         let guesses = Namesakes(name).guesses(places.map {
             Namesakes.Place(spot: $0.mention.spot, section: $0.mention.section, side: $0.mention.side, settled: $0.settled)

@@ -217,6 +217,15 @@ extension Forms {
         }
     }
 
+    /// Whether this is only the plural of a name, as in "two Toms".
+    func isOnlyCounted(_ form: Form) -> Bool {
+        guard form.words.count == 1, let word = form.words.first, !form.hits.isEmpty,
+              [1, 2].contains(where: { word.hasSuffix($0 == 1 ? "s" : "es") && self[String(word.dropLast($0))] != nil }) else { return false }
+        return form.hits.allSatisfy { hit in
+            hit.first > 0 && LanguageRules.countWords.contains(blocks[hit.block].words[hit.first - 1].key.lowercased())
+        }
+    }
+
     /// "There were two Toms": where the text says outright that several have a name.
     func statements(about names: Set<String>) -> [Hit] {
         let plurals = Set(names.flatMap { [$0 + "s", $0 + "es"] })
