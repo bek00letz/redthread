@@ -45,6 +45,18 @@ struct Pictures {
             map = view.bitmapImageRepForCachingDisplay(in: view.bounds)
             view.effectiveAppearance.performAsCurrentDrawingAppearance { if let map { view.cacheDisplay(in: view.bounds, to: map) } }
         }
+        // Lists and cards have no ground of their own. In the app they stand on that of a panel.
+        if let shown = map, let ground = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: ground)
+                NSColor.windowBackgroundColor.setFill()
+                view.bounds.fill()
+                shown.draw(in: view.bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            map = ground
+        }
         let folder = try #require(ProcessInfo.processInfo.environment["BOARD_PICTURES"])
         try map?.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "app-pinboard-\(name).png"))
     }
