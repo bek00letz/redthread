@@ -209,12 +209,10 @@ final class Picture {
 
     /// Shows the pixels themselves and not a copy, which would cost more than everything else in a frame. So it is only
     /// good until something is drawn again.
-    private var image: CGImage? {
+    var image: CGImage? {
         guard let context, let pixels, let space = context.colorSpace else { return nil }
         let owner = Unmanaged.passRetained(pixels)
-        guard let provider = CGDataProvider(dataInfo: owner.toOpaque(), data: pixels.start, size: pixels.count, releaseData: { owner, _, _ in
-            owner.map { Unmanaged<Pixels>.fromOpaque($0).release() }
-        }) else {
+        guard let provider = CGDataProvider(dataInfo: owner.toOpaque(), data: pixels.start, size: pixels.count, releaseData: Pixels.letGo) else {
             owner.release()
             return nil
         }
@@ -225,10 +223,16 @@ final class Picture {
     }
 }
 
-/// Memory that lives as long as anything shows it.
-private final class Pixels {
+/// Memory that lives as long as anything shows it. It belongs to no thread, and nobody but its owner writes to it.
+private final class Pixels: @unchecked Sendable {
     let start: UnsafeMutableRawPointer
     let count: Int
+
+    /// The system lets go of a picture on a thread of its own, whenever it is done with it. A closure written inside `Picture`
+    /// would belong to the main actor, and end the app there.
+    static let letGo: CGDataProviderReleaseDataCallback = { owner, _, _ in
+        owner.map { Unmanaged<Pixels>.fromOpaque($0).release() }
+    }
 
     init(count: Int) {
         self.count = count

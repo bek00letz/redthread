@@ -11,7 +11,6 @@ extension SidebarController {
 
     func prepareForEditing() {
         outline.doubleAction = #selector(doubleClicked)
-        for view in [outline, scroll] as [NSView] { view.registerForDraggedTypes([.sidebarRow, .bookWords]) }
         // Moved in the list, or opened on a page.
         outline.setDraggingSourceOperationMask([.move, .generic], forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
