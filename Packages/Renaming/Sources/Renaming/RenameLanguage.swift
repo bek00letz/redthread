@@ -60,7 +60,7 @@ public struct RenameLanguage: Sendable {
         result.of = ["of"]
         result.sayings = ["bob’s your uncle", "for pete’s sake", "tom dick and harry", "jack and jill", "every jack", "before you can say jack",
                           "robbing peter to pay paul", "rob peter to pay paul", "happy as larry", "the real mccoy", "even steven", "doubting thomas", "plain jane"]
-        result.tellsApart = list("another other different second first old older elder young younger big little my your his her our their "
+        result.tellsApart = list("another one other different second first old older elder young younger big little my your his her our their "
             + "senior junior sr jr ii iii iv")
         result.openers = list("a after all also although always and as at because before behind beside besides between both but by could dear did do "
             + "does even every finally for from had has have hello here hey hi how however if in inside instead is it later like maybe meanwhile "

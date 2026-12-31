@@ -75,6 +75,21 @@ struct RenameTests {
         #expect(await story.plan().sure.compactMap(\.passage) == [first])
     }
 
+    @Test("A name at the end of a phrase with an article is never sure", arguments: [
+        "a good", "the last true", "another young", "every good", "the tired", "a model", "no", "a good, honest", "a very good", "one good", "a truly God-fearing", "a born-again",
+    ])
+    func nounPhrases(_ phrase: String) async throws {
+        let story = try Story("Christian was \(phrase) Christian.", rename: "Christian > Anton", only: "Christian")
+        let plan = await story.plan()
+        #expect(plan.sure.compactMap(\.passage?.range) == [0..<9])
+        #expect(plan.look.compactMap(\.passage).count == 1)
+    }
+
+    @Test("An article earlier in the sentence doesn't matter", arguments: ["The boy saw Christian.", "The letter frightened Christian badly.", "The others asked Christian."])
+    func articleElsewhere(_ text: String) async throws {
+        #expect(try await sure(text, "Christian > Anton", only: "Christian") == ["Anton"])
+    }
+
     @Test("Possessives and people who are spoken to stay sure beside words for places")
     func notAPlace() async throws {
         #expect(try await sure("It was in Tom's room. He gave it to Tom.", "Tom > Otis", only: "Tom") == ["Otis's", "Otis"])

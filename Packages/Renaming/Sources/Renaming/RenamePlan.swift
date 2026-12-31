@@ -35,7 +35,7 @@ public struct RenamePlan: Sendable {
         case mayBeAPerson
         /// "Jack of all trades"
         case mayBeASaying
-        /// "The Marta" and "a Marta"
+        /// "The Marta", "a Marta", "a good Marta"
         case afterArticle
         /// "Aboard Marta", "a boat called Marta", "Marta, a ship of ten tons"
         case mayBeAThing

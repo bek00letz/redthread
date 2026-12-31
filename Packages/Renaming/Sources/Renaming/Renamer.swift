@@ -430,6 +430,9 @@ struct Search {
                 result.append(.besideAName)
             }
         }
+        if let language, !language.namesTakeEndings, !result.contains(.afterArticle), closesANounPhrase(hit.words.lowerBound, words, plain, language) {
+            result.append(.afterArticle)
+        }
         if let after, !after.gap.isEmpty, after.gap.allSatisfy(\.isWhitespace) {
             if after.isCapitalised, after.key != "I" {
                 result.append(.besideAName)
@@ -472,6 +475,26 @@ struct Search {
         }
         wellKnownPlaces[name] = result
         return result
+    }
+
+    /// "A good Christian", "the last true Victor", "a model Christian": an article, or a word like it, opens a phrase
+    /// that the name ends. A noun with a verb after it is no part of that phrase, as in "the letter frightened Marta".
+    private func closesANounPhrase(_ index: Int, _ words: [Word], _ plain: String, _ language: RenameLanguage) -> Bool {
+        guard !words[index].gap.isEmpty, words[index].gap.allSatisfy(\.isWhitespace) else { return false }
+        var at = index, hasVerb = false
+        while at > 0, at == index || words[at].gap.allSatisfy({ $0.isWhitespace || ",-\u{2010}\u{2011}".contains($0) }) {
+            let isJoined = words[at].gap.count == 1 && !words[at].gap.allSatisfy(\.isWhitespace)
+            at -= 1
+            let key = words[at].key.lowercased(), tag = tagged(words[at], plain, .lexicalClass, language.code)
+            if LanguageRules.articles.contains(key) || language.tellsApart.contains(key) || tag == .determiner { return true }
+            switch tag {
+            case .noun where hasVerb && !isJoined: return false
+            case .verb: hasVerb = true
+            case .noun, .adjective, .adverb, .number, .otherWord, nil: break
+            default: return false
+            }
+        }
+        return false
     }
 
     /// What the text itself says the name is: "the ferry, Marta," and "Marta (the horse)", "Marta the elder", "Marta & Sons".
