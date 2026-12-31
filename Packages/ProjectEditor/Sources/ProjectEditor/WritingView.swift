@@ -53,7 +53,7 @@ protocol WritingViewOwner: AnyObject {
 
 /// The page. It lets AppKit do what it is good at, which is typing, input methods, dictation, selection and
 /// spelling, and hands every change of words to its owner.
-class WritingView: NSTextView {
+class WritingView: CheckedView {
     weak var owner: (any WritingViewOwner)?
 
     /// The space above the text, where the title stands.
