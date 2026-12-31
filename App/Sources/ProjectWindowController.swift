@@ -10,6 +10,7 @@ final class ProjectWindowController: NSWindowController {
     /// What the + button opens.
     private let adding = WritingMenu(.adding, title: "Add")
     private lazy var styles = StylesController(session)
+    private var titleRoom: TitleRoom?
     private var saveProblem: MessageError?
     private var putAway: [Message] = []
     private let note: Message.Note?
@@ -45,6 +46,8 @@ final class ProjectWindowController: NSWindowController {
             self?.refreshMessages()
         }
         window.layoutIfNeeded()
+        titleRoom = TitleRoom(window, sidebar: split.splitViewItems[0], of: split.splitView)
+        titleRoom?.update()
         session.observe(self) { [weak self] _ in self?.updateButtons() }
         split.start()
         refreshMessages()
@@ -189,6 +192,7 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
 
     private func updateButtons() {
         window?.toolbar?.items.first { $0.itemIdentifier == Self.scene }?.isHidden = !usesScenes
+        titleRoom?.update()
     }
 
     @objc func showStyles(_ sender: Any?) {

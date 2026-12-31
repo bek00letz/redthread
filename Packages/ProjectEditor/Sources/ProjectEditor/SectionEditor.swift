@@ -47,7 +47,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Where the last change left the caret. Anywhere else, the author moved it.
     private var expected: NSRange?
     /// Styles and a language chosen with no text selected. They apply to what is typed next.
-    private var nextMarks: Marks?
+    private var nextMarks: Marks? { didSet { if nextMarks != oldValue { onNextMarks() } } }
+    /// Bold or italic was chosen for what is typed next. The project knows nothing of that yet.
+    public var onNextMarks: () -> Void = {}
     /// Where the author was in the sections they left.
     private var visited: [SectionID: WritingPlace] = [:]
 

@@ -37,6 +37,7 @@ final class StylesController: NSObject, NSPopoverDelegate {
         if popover.isShown { return popover.performClose(nil) }
         editor.finishTyping()
         self.editor = editor
+        editor.onNextMarks = { [weak self] in self?.update() }
         let form = ProjectForm.named(session.project.form)
         // Beside Aa there is a button for a new scene already.
         let isAtCursor = if case .cursor = origin { true } else { false }
@@ -73,7 +74,10 @@ final class StylesController: NSObject, NSPopoverDelegate {
         list.update { editor.update($0) }
     }
 
-    func popoverDidClose(_ notification: Notification) { editor = nil }
+    func popoverDidClose(_ notification: Notification) {
+        editor?.onNextMarks = {}
+        editor = nil
+    }
 }
 
 /// Bold and italic side by side, and the styles of a paragraph below them.

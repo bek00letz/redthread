@@ -89,10 +89,24 @@ struct StyleTests {
         bench.select(4, 6)
         let words = place()
         #expect(abs(words.minY - caret.minY) < 6 && words.width > 10 && caret.width < 3)
+        // A popover takes an empty place for the whole page.
+        #expect(!caret.isEmpty)
         bench.select(bench.current.length - 2, 0)
         #expect(place().minY > caret.minY)
         bench.page.selectAll(nil)
         #expect(place().height > 0)
+    }
+
+    @Test("Whoever shows the styles hears of bold chosen for the next letter")
+    func boldForTheNextLetter() throws {
+        let bench = try Bench()
+        var heard = 0
+        bench.editor.onNextMarks = { heard += 1 }
+        bench.page.toggleBold(nil)
+        #expect(heard == 1 && bench.editor.isOn(.strong))
+        bench.type("a")
+        #expect(bench.editor.isOn(.strong))
+        bench.check()
     }
 
     @Test("The app's own items stand below Paste in the menu of a right click")
