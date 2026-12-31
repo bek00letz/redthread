@@ -9,7 +9,8 @@ extension Project {
     /// Makes it a novel, a screenplay, a play. No word changes, and nothing is guessed into names and lines.
     ///
     /// The usual section of the old form becomes the usual one of the new, unless the new form has that kind as well: a
-    /// chapter becomes a script and comes back as a chapter. An empty page waits for what the new form begins with.
+    /// chapter becomes a script and comes back as a chapter. What a screenplay calls action is a stage direction in a play,
+    /// and the other way. An empty page waits for what the new form begins with.
     public mutating func setForm(_ new: FormID, ids: inout IdentityMaker) throws {
         guard new != form else { return }
         let old = ProjectForm.named(form), rules = ProjectForm.named(new)
@@ -26,8 +27,24 @@ extension Project {
             if isEmpty, !section.scenes.isEmpty, section.blocks.first?.kind == kinds[0].kind {
                 try setElement(kinds[1], 0..<0, in: id, ids: &ids)
             }
+            if old.isScript, rules.isScript, old.telling != rules.telling { try turnLines(old.telling, into: rules.telling, in: id) }
             if rules.isScript { try beginScenes(in: id, ids: &ids) }
         }
+    }
+
+    private mutating func turnLines(_ old: BlockKind, into new: BlockKind, in id: SectionID) throws {
+        guard let section = sections[id], section.blocks.contains(where: { $0.kind == old }) else { return }
+        func turned(_ blocks: [TextBlock]) -> [TextBlock] {
+            blocks.map { block in
+                var header = block.header
+                if header.kind == old { header.kind = new }
+                return TextBlock(header: header, inlines: block.inlines)
+            }
+        }
+        try setSection(ProjectSection(
+            header: section.header, opening: turned(section.opening),
+            scenes: section.scenes.map { ProjectScene(header: $0.header, blocks: turned($0.blocks)) }
+        ))
     }
 
     /// Whether there is nothing on any page yet, so that nobody has decided what this becomes.

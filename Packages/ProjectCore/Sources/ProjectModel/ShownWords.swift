@@ -69,7 +69,7 @@ extension ProjectForm {
     }
 
     /// Whether the first bracket is closed by the last one.
-    static func isInBrackets(_ text: String) -> Bool {
+    public static func isInBrackets(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespaces)
         guard let first = text.first, let last = text.last, "(（".contains(first), ")）".contains(last) else { return false }
         var depth = 0

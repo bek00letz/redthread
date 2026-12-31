@@ -297,7 +297,15 @@ struct ChangingFormTests {
         var project = try Samples.stagePlay(), ids = IdentityMaker.repeatable(9)
         let play = project
         try project.setForm(.screenplay, ids: &ids)
-        #expect(project.sections == play.sections)
+        #expect(project.sections.mapValues(\.header) == play.sections.mapValues(\.header))
+        // What a play calls a stage direction is action there. Nothing else is another line than before.
+        for (id, section) in play.sections where play.outline.zone(of: id) == .body {
+            #expect(project.sections[id]?.blocks.map(\.inlines) == section.blocks.map(\.inlines))
+            #expect(project.sections[id]?.blocks.map(\.kind) == section.blocks.map { $0.kind == .stageDirection ? .action : $0.kind })
+        }
+        var back = project
+        try back.setForm(.stagePlay, ids: &ids)
+        #expect(back.sections == play.sections && project.problems() == [])
         // And a new act begins with its setting.
         let act = try project.addSection(role: .act, ids: &ids)
         #expect(project.sections[act]?.blocks.map(\.kind) == [.sceneHeading])
