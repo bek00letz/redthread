@@ -6,4 +6,6 @@ Everything here was invented for these tests. No real people or places are meant
 
 The text, its marks and its answers were written by the agent that also wrote the code. No one else has checked them.
 
-**`recorded-*.json`** holds the raw answers of Apple's on-device model for the two invented stories, recorded once on macOS 27.2 with `swift run -c release RecordAnswers` in `Packages/StoryMemory`. Each answer is kept with the passage it was given for. If the way passages are cut or asked about changes, they must be recorded again.
+**`passages.txt`** holds 49 short invented passages, marked the same way. Each has a line with its name, its set, `dark` or `calm`, and its language. Twelve were `seen` by the model before, 23 are the `first` new set and 14 the `second`. Both new sets were marked before the model read them. `passages-scores.md` is their score with the recorded answers.
+
+**`recorded-*.json`** holds the answers of Apple's on-device model for the two invented stories and the passages, as read from its plain lines, recorded on macOS 27.2 with `swift run -c release RecordAnswers` in `Packages/StoryMemory`. Each answer is kept with the passage it was given for. If the way passages are cut or asked about changes, they must be recorded again.
