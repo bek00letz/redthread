@@ -10,19 +10,42 @@
 # The first time, macOS asks twice: whether the Terminal may use Pages, to make the document, and whether the app may.
 set -euo pipefail
 
-app="$1"; given="${2:-}"
-binary="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
-folder="pages-trial"; work=$(mktemp -d); failures=0; process=""
+stop() { echo "$1"; exit 1; }
+
+[[ -f "${1:-}/Contents/Info.plist" ]] || stop "There is no app at “${1:-}”. Give the path to a Debug build."
+app="$(cd "$1" && pwd -P)"; given="${2:-}"
+[[ -z "$given" || -e "$given" ]] || stop "There is no document at “$given”."
+about() { /usr/libexec/PlistBuddy -c "Print $1" "$app/Contents/Info.plist"; }
+[[ "$(about CFBundleIdentifier)" == *.debug ]] || stop "This is not a Debug build, so it would work with the real books. Nothing was started."
+binary="$app/Contents/MacOS/$(about CFBundleExecutable)"
+folder="pages-trial"; work=$(mktemp -d); failures=0; process=""; watcher=""; box=""
 
 ids=("com.apple.Pages" "com.apple.iWork.Pages"); pages=""
 runs() { for id in "${ids[@]}"; do [[ -z "$(lsappinfo find "bundleid=$id")" ]] || return 0; done; return 1; }
-for id in "${ids[@]}"; do
-  if [[ -z "$pages" && -n "$(mdfind "kMDItemCFBundleIdentifier == '$id'" | head -1)" ]]; then pages="$id"; fi
-done
-[[ -n "$pages" ]] || { echo "Pages isn't on this Mac."; exit 1; }
-if runs; then echo "Close Pages first. This must not touch anything that is open in it."; exit 1; fi
+# Asks macOS where an app is, without starting it.
+where() {
+  osascript -l JavaScript -e 'function run(given) { ObjC.import("AppKit")
+    const app = $.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier(given[0])
+    return app.isNil() ? "" : app.path.js }' "$1"
+}
+# Every running copy of exactly this app. The path is compared as it is, whatever signs are in it.
+copies() {
+  local id path
+  while read -r id path; do if [[ "$path" == "$binary" ]]; then echo "$id"; fi; done < <(ps -axwwo pid=,comm=)
+}
+for id in "${ids[@]}"; do if [[ -z "$pages" && -n "$(where "$id")" ]]; then pages="$id"; fi; done
+[[ -n "$pages" ]] || stop "Pages isn't on this Mac."
+if runs; then stop "Close Pages first. This must not touch anything that is open in it."; fi
+if [[ -n "$(copies)" ]]; then stop "This build is running already. Close it first."; fi
 
-clean() { [[ -z "$process" ]] || kill "$process" 2>/dev/null || true; rm -rf "$work"; }
+register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+clean() {
+  [[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true
+  [[ -z "$process" ]] || kill "$process" 2>/dev/null || true
+  rm -rf "$work"
+  # Otherwise the Finder would go on offering this build for Word and Pages documents.
+  "$register" -u "$app" >/dev/null 2>&1 || true
+}
 trap clean EXIT
 
 check() { if eval "$2"; then echo "  yes  $1"; else echo "  NO   $1"; failures=$((failures + 1)); fi; }
@@ -34,21 +57,28 @@ document="$work/The Late Boat.pages"
 if [[ -n "$given" ]]; then
   cp -R "$given" "$document"
 else
-  osascript - "$pages" "$document" <<'SCRIPT' >/dev/null
-on run {pages, place}
-  using terms from application id "com.apple.iWork.Pages"
-    tell application id pages
-      set boat to make new document
-      set body text of boat to "Chapter 1" & return & "The late boat came in at nine." & return & "Orla carried the lamp." & return & "Chapter 2" & return & "By morning the tide had turned."
+  # The dictionary has to be known before the script runs, so the identifier is written into it.
+  box=$(osascript - "$document" <<SCRIPT
+on run {place}
+  set spot to POSIX file place
+  set made to "no box"
+  tell application id "$pages"
+    set boat to make new document
+    set body text of boat to "Chapter 1" & return & "The late boat came in at nine." & return & "Orla carried the lamp." & return & "Chapter 2" & return & "By morning the tide had turned."
+    try
       tell boat to make new text item with properties {object text:"High water at six."}
-      save boat in POSIX file place
-      close boat saving no
-      quit
-    end tell
-  end using terms from
+      set made to "box"
+    end try
+    save boat in spot
+    close boat saving no
+    quit
+  end tell
+  return made
 end run
 SCRIPT
-  gone || { echo "Pages didn't quit after making the document."; exit 1; }
+  ) || stop "The document could not be made. If macOS asked whether the Terminal may control Pages, allow it in System Settings, Privacy & Security, Automation. If Pages is still open, close it, then start again."
+  gone || stop "Pages didn't quit after making the document. Close it, then start again."
+  [[ -e "$document" ]] || stop "Pages didn't save the document. Nothing was opened."
 fi
 before=$(print "$document")
 
@@ -56,12 +86,13 @@ round() {
   echo "$1"
   : >"$work/front"
   open -n -a "$app" "$document" --args -RehearsalFolder "$folder" -RehearsalStart fresh -RehearsalPages real -OpeningWordFiles start-writing
-  sleep 1
-  process=$(pgrep -nf "^$binary")
-  ( while true; do lsappinfo info -only bundleid "$(lsappinfo front)" >>"$work/front"; sleep 0.2; done ) &
+  for _ in $(seq 60); do process=$(copies | tail -1); [[ -z "$process" ]] || break; sleep 0.5; done
+  [[ -n "$process" ]] || stop "The app didn't start."
+  ( while true; do lsappinfo info -only bundleid "$(lsappinfo front)" >>"$work/front" || true; sleep 0.2; done ) &
   watcher=$!
   read -r -p "  Answer what macOS asks. Press Return once the book is open, or once the app says why not. " _
   kill "$watcher" 2>/dev/null || true; wait "$watcher" 2>/dev/null || true
+  watcher=""
   check "Pages never came to the front" '! grep -qi "com.apple.*pages" "$work/front"'
   check "The document is unchanged" '[[ "$(print "$document")" == "$before" ]]'
 }
@@ -72,13 +103,18 @@ result() {
   "$binary" -RehearsalFolder "$folder" -RehearsalTask report >"$work/found" 2>/dev/null &
   process=$!
   for _ in $(seq 60); do grep -q '^done' "$work/found" && break; sleep 0.5; done
+  kill "$process" 2>/dev/null || true; wait "$process" 2>/dev/null || true
   process=""
   check "No copy is left" 'grep -q "^copies 0" "$work/found"'
   if [[ -z "$given" ]]; then
     for words in "The late boat came in at nine." "Orla carried the lamp." "By morning the tide had turned."; do
       check "In the book: $words" 'grep "^text" "$work/found" | grep -qF "$words"'
     done
-    check "In the book or the report: the box" 'grep -E "^(text|report)" "$work/found" | grep -qF "High water at six."'
+    if [[ "$box" == "box" ]]; then
+      check "In the book or the report: the text box" 'grep -E "^(text|report)" "$work/found" | grep -qF "High water at six."'
+    else
+      echo "  --   Pages wouldn't make a text box from a script, so that is not tried."
+    fi
   fi
   echo "  What the app says about it:"
   grep -E '^(text|report)' "$work/found" | sed 's/^/    /' || true
