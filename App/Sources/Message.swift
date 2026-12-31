@@ -195,35 +195,37 @@ struct Message: Equatable {
     )
 
     /// What was wrong with the file, in one sentence. Repairs that cost nothing are not worth an interruption.
-    static func notices(_ notices: [Notice]) -> Message? {
+    /// One after the other, because one that is put away must not hide what can be done about another.
+    static func notices(_ notices: [Notice]) -> [Message] {
+        var messages: [Message] = []
         func count(_ kinds: Set<Notice.Kind>) -> Int { Set(notices.filter { kinds.contains($0.kind) }.map(\.path)).count }
         let lost = count([.missing, .damaged])
         if lost > 0 {
             let parts = lost == 1 ? "One part of this project" : "\(lost) parts of this project"
-            return Message(kind: .risk, symbol: "exclamationmark.triangle", text: "\(parts) can’t be read. The rest is here, and what can’t be read is kept in the file.")
+            messages.append(Message(kind: .risk, symbol: "exclamationmark.triangle", text: "\(parts) can’t be read. The rest is here, and what can’t be read is kept in the file."))
         }
         // One press is for all of them, so one that is late in the other way is counted too.
         let late = count([.stillOnItsWay]) == 0 ? 0 : count([.stillOnItsWay, .notAsListed])
         if late > 0 {
-            return Message(kind: .risk, symbol: "clock", text: late == 1
+            messages.append(Message(kind: .risk, symbol: "clock", text: late == 1
                 ? "One part of this project hasn’t arrived yet, so you see it as this Mac last had it. Keep what is here to write in it now."
                 : "\(late) parts of this project haven’t arrived yet, so you see them as this Mac last had them. Keep what is here to write in them now.",
-                action: .keepWhatIsHere)
+                action: .keepWhatIsHere))
         }
-        let older = count([.notAsListed])
+        let older = late > 0 ? 0 : count([.notAsListed])
         if older > 0 {
-            return Message(kind: .risk, symbol: "clock", text: older == 1
+            messages.append(Message(kind: .risk, symbol: "clock", text: older == 1
                 ? "One part of this project may not be the latest. Keep what is here to write in it now."
                 : "\(older) parts of this project may not be the latest. Keep what is here to write in them now.",
-                action: .keepWhatIsHere)
+                action: .keepWhatIsHere))
         }
         if count([.notInOutline]) > 0 {
-            return Message(kind: .news, symbol: "tray", text: "Some text had lost its place in the project. It’s under Not placed.")
+            messages.append(Message(kind: .news, symbol: "tray", text: "Some text had lost its place in the project. It’s under Not placed."))
         }
         if count([.changedOutside]) > 0 {
-            return Message(kind: .news, symbol: "info.circle", text: "Something other than \(Product.name) changed this file. Its text is shown as it is now.")
+            messages.append(Message(kind: .news, symbol: "info.circle", text: "Something other than \(Product.name) changed this file. Its text is shown as it is now."))
         }
-        return nil
+        return messages
     }
 }
 

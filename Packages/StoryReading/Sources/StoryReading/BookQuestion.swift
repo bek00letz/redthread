@@ -25,7 +25,7 @@ public struct BookQuestion: Hashable, Sendable, Identifiable {
     public let about: [ItemID]
     /// The author's words it starts from. The first one is where it stands in the book.
     public let passages: [Passage]
-    /// What can be answered. `later` and `notThisOne` are always among them.
+    /// What can be answered. `notThisOne` is always among them.
     public let replies: [Reply]
 }
 
@@ -49,19 +49,15 @@ public enum Reply: Hashable, Sendable {
     case from(Passage)
     /// These words are no date, no age and no distance in time.
     case notADate(Passage)
-    /// Not now. It is asked again after `BookReader.daysUntilLater`.
-    case later
-    /// Never this one again.
+    /// Never this one again, for whatever reason, unless its words change.
     case notThisOne
 }
 
 extension BookQuestion {
     static func all(_ record: StoryRecord, _ facts: [Fact], _ pairs: [Pair], _ timeline: Timeline) -> [BookQuestion] {
         record.questions.map { BookQuestion($0, record) } + facts.map(BookQuestion.init) + pairs.map(BookQuestion.init)
-            + timeline.mismatches.map { BookQuestion($0, record) } + timeline.openDistances.map { BookQuestion($0, timeline) }
+            + timeline.mismatches.map(BookQuestion.init) + timeline.openDistances.map { BookQuestion($0, timeline) }
     }
-
-    private static let always = [Reply.later, .notThisOne]
 
     private init(_ question: MemoryQuestion, _ record: StoryRecord) {
         func isNamed(_ id: ItemID) -> Bool { record.entity(id)?.isNamed ?? false }
@@ -71,19 +67,19 @@ extension BookQuestion {
         switch question.subject {
         case .same(let one, let two):
             about = [one, two]
-            replies = [.yes, .no] + Self.always
+            replies = [.yes, .no] + [.notThisOne]
         case .which(let one, let options):
             about = [one] + options
-            replies = options.map(Reply.one) + [.no] + Self.always
+            replies = options.map(Reply.one) + [.no] + [.notThisOne]
         case .kind(let one):
             about = [one]
-            replies = [.kind(.person), .kind(.place), .notAName] + Self.always
+            replies = [.kind(.person), .kind(.place), .notAName] + [.notThisOne]
         case .shared(let one):
             about = [one]
-            replies = [.onlyOne] + Self.always
+            replies = [.onlyOne] + [.notThisOne]
         case .inside(let inner, let outer):
             about = [inner, outer]
-            replies = [.yes, .no] + Self.always
+            replies = [.yes, .no] + [.notThisOne]
         }
     }
 
@@ -92,28 +88,23 @@ extension BookQuestion {
         subject = .whose(fact)
         about = fact.candidates.compactMap(\.item)
         passages = [fact.words, fact.sentence]
-        replies = about.map(Reply.one) + about.map(Reply.notOne) + [.saysNothing] + Self.always
+        replies = about.map(Reply.one) + about.map(Reply.notOne) + [.saysNothing] + [.notThisOne]
     }
 
     private init(_ pair: Pair) {
-        id = "facts \(Self.name(pair.first.words)) \(Self.name(pair.second.words))"
+        id = "facts \(Self.name(pair.first)) \(Self.name(pair.second))"
         subject = .twoFacts(pair)
         about = pair.first.owner?.item.map { [$0] } ?? []
         passages = [pair.first.words, pair.second.words]
-        replies = [.bothRight] + Self.always
+        replies = [.bothRight] + [.notThisOne]
     }
 
-    private init(_ mismatch: Mismatch, _ record: StoryRecord) {
+    private init(_ mismatch: Mismatch) {
         id = "dates \(mismatch.reason) \(mismatch.passages.map(Self.name).joined(separator: " "))"
         subject = .dates(mismatch)
         passages = mismatch.passages
-        // Whoever is named in these words.
-        about = mismatch.reason != .age ? [] : record.entities.filter { entity in
-            entity.mentions.contains { mention in
-                mismatch.passages.contains { $0.block == mention.passage.block && $0.range.overlaps(mention.passage.range) }
-            }
-        }.map(\.id)
-        replies = [.bothRight] + mismatch.passages.map(Reply.notADate) + Self.always
+        about = mismatch.reason == .age ? [mismatch.who?.item].compactMap { $0 } : []
+        replies = [.bothRight] + mismatch.passages.map(Reply.notADate) + [.notThisOne]
     }
 
     private init(_ distance: OpenDistance, _ timeline: Timeline) {
@@ -122,11 +113,12 @@ extension BookQuestion {
         about = []
         passages = [distance.passage]
         // A birth nobody wrote down has no words to count from.
-        replies = distance.candidates.compactMap { timeline[$0]?.expression?.passage }.map(Reply.from) + [.notADate(distance.passage)] + Self.always
+        replies = distance.candidates.compactMap { timeline[$0]?.expression?.passage }.map(Reply.from) + [.notADate(distance.passage)] + [.notThisOne]
     }
 
     /// The paragraph and the words, not the position, which changes with every word before it.
     private static func name(_ passage: Passage) -> String { "\(passage.block) “\(passage.quote)”" }
+    private static func name(_ fact: Fact) -> String { name(fact.words) + (fact.conclusion.map { " (\($0.key))" } ?? "") }
 }
 
 extension Who {

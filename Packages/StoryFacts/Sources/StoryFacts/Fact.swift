@@ -34,22 +34,25 @@ public struct KindRow: Hashable, Sendable {
     public var means: String
     /// Whether a place card says so when the book has nothing of this kind.
     public var isSense: Bool
+    /// Whether the story can change it. What was so all along, and is only told later, is not.
+    public var canChange: Bool
 
-    public init(_ kind: FactKind, _ about: EntityKind, _ means: String, isSense: Bool = false) {
+    public init(_ kind: FactKind, _ about: EntityKind, _ means: String, isSense: Bool = false, canChange: Bool = true) {
         self.kind = kind
         self.about = about
         self.means = means
         self.isSense = isSense
+        self.canChange = canChange
     }
 
     public static let standard = [
         KindRow(.looks, .person, "face, hair, build, clothes"),
         KindRow(.body, .person, "health, injuries, strength, senses"),
         KindRow(.work, .person, "a job, a trade, a rank"),
-        KindRow(.ties, .person, "family, marriage, friends"),
+        KindRow(.ties, .person, "family, marriage, friends", canChange: false),
         KindRow(.belongings, .person, "things or animals they own or carry"),
         KindRow(.habits, .person, "what they often or never do, character, taste"),
-        KindRow(.origin, .person, "where they were born or come from"),
+        KindRow(.origin, .person, "where they were born or come from", canChange: false),
         KindRow(.home, .person, "where they live"),
         KindRow(.whatItIs, .place, "what sort of place it is"),
         KindRow(.inside, .place, "what it is inside of"),
@@ -69,6 +72,23 @@ public enum Saying: Hashable, Sendable {
     case said(by: Who?)
 }
 
+/// What somebody who read the book concludes from its words, such as "short" from "took her boots from the rack for children".
+/// Never the author's words, and never shown without them.
+public struct Conclusion: Hashable, Sendable {
+    public let text: String
+
+    /// - Returns: nil if there is nothing in it.
+    public init?(_ text: String) {
+        self.text = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if key.isEmpty { return nil }
+    }
+
+    /// "Short." and "short" are one conclusion.
+    public var key: String { text.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)) }
+    public static func == (one: Self, two: Self) -> Bool { one.key == two.key }
+    public func hash(into hasher: inout Hasher) { hasher.combine(key) }
+}
+
 /// Something the book says about a person or a place.
 public struct Fact: Hashable, Sendable, Identifiable {
     /// The same in the next reading as long as the words and whose they are stay the same.
@@ -78,6 +98,8 @@ public struct Fact: Hashable, Sendable, Identifiable {
         /// Which time these words appear in the paragraph.
         public var number: Int
         public var owner: Who?
+        /// Two conclusions from the same words are two facts.
+        public var conclusion: Conclusion?
     }
 
     public var id: ID
@@ -88,6 +110,8 @@ public struct Fact: Hashable, Sendable, Identifiable {
     /// Whose it may be, the nearest first. Empty when there is an owner.
     public var candidates: [Who]
     public var kind: FactKind
+    /// What it says, if that isn't in the words themselves.
+    public var conclusion: Conclusion? { id.conclusion }
     /// The author's own words, and where they are.
     public var words: Passage
     /// The whole sentence around them.
@@ -99,7 +123,7 @@ public struct Fact: Hashable, Sendable, Identifiable {
     public var judgement: Judgement
     /// The last point on the timeline before these words in the same chapter, if there is one.
     public var when: MomentID?
-    /// Where the same is said again in the same words, such as "her brother".
+    /// Where the same is said again in the same words, such as "her brother", or the same is concluded from others.
     public var alsoAt: [Passage]
 }
 
@@ -110,13 +134,26 @@ public struct Pair: Hashable, Sendable {
 }
 
 /// Something the author said about facts. Answers always win. They name passages, so they hold after a new reading.
+///
+/// With a conclusion, an answer is only about what was concluded from the words. The words and whatever else is concluded
+/// from them stay.
 public enum FactAnswer: Hashable, Sendable {
     /// These words say this about this person or place. Also for words the reading passed over.
-    case fact(Passage, of: ItemID, FactKind)
+    case fact(Passage, of: ItemID, FactKind, Conclusion? = nil)
     /// These words are about somebody else.
-    case notAbout(Passage, ItemID)
+    case notAbout(Passage, ItemID, Conclusion? = nil)
     /// These words say nothing about anyone. Dismissed for good.
-    case notAFact(Passage)
+    case notAFact(Passage, Conclusion? = nil)
     /// These don't match, and both are right.
-    case bothRight(Passage, Passage)
+    case bothRight(Passage, Passage, Conclusion? = nil, Conclusion? = nil)
+}
+
+extension Fact {
+    /// Whether a no about these words is about this fact.
+    ///
+    /// Words that say nothing leave nothing to conclude from them either. What was concluded from more than those words stays.
+    public func isDenied(at place: Passage, _ conclusion: Conclusion?) -> Bool {
+        guard words.block == place.block, words.range.overlaps(place.range) else { return false }
+        return self.conclusion == conclusion || conclusion == nil && place.range.contains(words.range)
+    }
 }

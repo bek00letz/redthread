@@ -51,6 +51,7 @@ actor ReadingWorker {
     private let file: ReadingFile
     private let memory: MemoryReader
     private let facts: FactReader
+    private let source: (any FactSource)?
 
     private var last: BookReading?
     private var lastTime: TimeReading?
@@ -76,11 +77,12 @@ actor ReadingWorker {
     private var timePerPassage = RunningMean(5), timePerPhrase = RunningMean(0.7)
     private var asked = Duration.zero, fraction = 0.0, isShowingProgress = false
 
-    init(model: ReadingModel?, secondOpinion: (any SecondOpinion)?, conditions: any ReadingConditions, pace: ReadingPace, file: ReadingFile) {
+    init(model: ReadingModel?, secondOpinion: (any SecondOpinion)?, source: (any FactSource)?, conditions: any ReadingConditions, pace: ReadingPace, file: ReadingFile) {
         self.model = model
         self.conditions = conditions
         self.pace = pace
         self.file = file
+        self.source = source
         memory = MemoryReader(suggester: model?.names, secondOpinion: secondOpinion, limits: pace.limits)
         facts = FactReader(sorter: model?.phrases, timePerPhrase: pace.timePerPhrase)
     }
@@ -100,7 +102,8 @@ actor ReadingWorker {
         let timeline = Timeline(time, answers: project.timeAnswers(who.record))
         if Task.isCancelled { return nil }
         let what = await facts.read(
-            project, record: who.record, timeline: timeline, answers: project.factAnswers(who.record), cache: stored.facts, previous: last?.facts, isAsking: false
+            project, record: who.record, timeline: timeline, read: source?.facts(in: project, about: who.record) ?? ReadFacts(),
+            answers: project.factAnswers(who.record), cache: stored.facts, previous: last?.facts, isAsking: false
         )
         if Task.isCancelled { return nil }
 

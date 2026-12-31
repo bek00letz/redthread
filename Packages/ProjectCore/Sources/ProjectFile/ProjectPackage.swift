@@ -88,6 +88,8 @@ public struct ProjectPackage: Sendable {
     /// Finds the pictures that Undo and Redo can bring back, for the copy that is about to be saved. Without it nobody
     /// knows, and no picture goes.
     public var picturesInUndo: (@Sendable () -> Set<AssetName>)?
+    /// Asked at the last moment before pictures leave the file: whether the open book shows one of them again.
+    public var isShownAgain: (@Sendable () -> Bool)?
     /// Pictures that another book removed for good, whose places were pasted here. A save writes them down as removed for
     /// as long as this book or one of its versions shows such a place (`PictureRoom.swift`).
     package internal(set) var removedElsewhere: Set<AssetName> = []
@@ -112,8 +114,11 @@ public struct ProjectPackage: Sendable {
     public private(set) var passedOver: [String: String] = [:]
     /// Those of them that came after all, and are in the project now.
     public private(set) var cameAfterAll: [String: String] = [:]
-    /// The saved state, if every part its list names was there and could be read. Then nothing of it is unseen.
-    public private(set) var wholeState: String?
+    /// Whether this Mac has read every part that the list names, now or earlier. Then nothing unseen is to come, whatever
+    /// became of the files since.
+    private var hasReadAll = false
+    /// The saved state, if this Mac has read all of it.
+    public var wholeState: String? { hasReadAll ? savedState : nil }
     var manifestExtras = JSONObject() { didSet { removedPictures = Set(pictureRecords.removed.keys) } }
     /// Tells one saved state from another. Nil until the project is first saved.
     public private(set) var savedState: String?
@@ -310,7 +315,7 @@ extension ProjectPackage {
         damaged = []
         standIns = [:]
         passedOver = [:]
-        wholeState = nil
+        hasReadAll = false
     }
 
     /// Takes over the file of a copy of this package that was saved in the background, while writing went on
@@ -329,7 +334,7 @@ extension ProjectPackage {
         listed = saved.listed
         absent = saved.absent
         standIns = saved.standIns
-        wholeState = saved.wholeState
+        hasReadAll = saved.hasReadAll
         // What the author decided here is still to be saved.
         passedOver = saved.passedOver.merging(passedOver) { _, mine in mine }
             .filter { listed[$0.key]?.fingerprint != $0.value || entries[$0.key] != listed[$0.key] }
@@ -443,6 +448,8 @@ extension ProjectPackage {
         cameAfterAll = open.cameAfterAll
         passOver(open.passedOver)
         settle(knowing: open.readState)
+        if let state = open.wholeState { settle(knowingWhole: state) }
+        takeRemovals(open.removedPictures.union(open.removedElsewhere))
     }
 
     /// Ends the waiting for everything this Mac had already read. The part and the list arrive in any order, so when they
@@ -470,12 +477,12 @@ extension ProjectPackage {
     ///   it announces, so whatever differs from it came later.
     public mutating func settle(knowingWhole state: String) {
         guard savedState == state else { return }
+        hasReadAll = true
         settle(knowing: filesListed)
     }
 
     private mutating func noteWhetherWhole() {
-        let isWhole = damaged.isEmpty && listed.allSatisfy { !ProjectParts.isPart($0.key) || entries[$0.key] == $0.value }
-        wholeState = isWhole ? savedState : nil
+        if damaged.isEmpty, listed.allSatisfy({ !ProjectParts.isPart($0.key) || entries[$0.key] == $0.value }) { hasReadAll = true }
     }
 
     /// The list expects nothing here any more but what is here.
@@ -489,9 +496,25 @@ extension ProjectPackage {
     /// ordinary part again. It is so in the file with the next save, and if that fails nothing has changed. A part of
     /// which nothing is here goes on waiting.
     public mutating func keepWhatIsHere() {
-        for path in awaited where Self.part(path, of: project, writing) != nil || standIns[path] != nil {
-            passedOver[path] = announced(path)
+        for path in awaited where isAnythingHere(path) { passedOver[path] = announced(path) }
+    }
+
+    /// The same decision, made by bringing something back from a version: for every part that is another one since.
+    /// Nothing has to be decided if this Mac has read all of it.
+    /// - Parameter before: the project before that.
+    public mutating func keepWhatIsHere(broughtBackIn before: Project) {
+        if hasReadAll { return }
+        for path in awaited where isAnythingHere(path) && !canBeSetAside(path) {
+            if Self.part(path, of: project, writing) != Self.part(path, of: before, writing) { passedOver[path] = announced(path) }
         }
+    }
+
+    /// Whether the author has something in place of what is announced, or has deleted what stood in for it.
+    private func isAnythingHere(_ path: String) -> Bool { Self.part(path, of: project, writing) != nil || standIns[path] != nil }
+
+    /// It is there and broken, so a new one can take its place, and nobody has to decide anything.
+    private func canBeSetAside(_ path: String) -> Bool {
+        standIns[path] == nil && damaged.contains(path) && entries[path].map { $0.bytes > 0 } == true
     }
 
     /// Goes by what the author decided about these parts. The one that was announced can come after all, also with a list
@@ -502,7 +525,7 @@ extension ProjectPackage {
             if entries[path]?.fingerprint == expected {
                 cameAfterAll[path] = expected
                 if listed[path]?.fingerprint == expected { passedOver[path] = nil } else { makeOrdinary(path) }
-            } else if announced(path) == expected {
+            } else if announced(path) == expected, isAnythingHere(path) {
                 makeOrdinary(path)
             } else {
                 continue
@@ -529,7 +552,13 @@ extension ProjectPackage {
     public var isWaiting: Bool { !awaited.isEmpty || notices.contains { [.stillOnItsWay, .notAsListed].contains($0.kind) } }
 
     /// Whether this can't be saved in place because the author wrote where something is still to come.
-    public var isHeldUp: Bool { !awaited.isEmpty && (try? partsToLeave()) == nil }
+    public var isHeldUp: Bool {
+        if awaited.isEmpty { return false }
+        // As a save sees it: with what the author has decided.
+        var decided = self
+        decided.passOver(passedOver)
+        return (try? decided.partsToLeave()) == nil
+    }
 
     /// Says of every part that was brought back with the author's own words in it, and that something is still to come
     /// for, that it stands in. So it is the same as before the project was closed.
@@ -608,15 +637,13 @@ extension ProjectPackage {
         for path in gaps.union(awaited) where Self.canBeAwaited(path) {
             let announced = announced(path), here = Self.part(path, of: project, writing)
             if let announced, let here, sha256(here.data) == announced { continue }
-            // Settled: the list expects nothing here any more, so what is here can be written.
-            if here != nil, listed[path] == nil { continue }
+            // Settled: the list expects nothing here any more, or nothing that this Mac hasn't read. What is here can be written.
+            if here != nil, listed[path] == nil || hasReadAll { continue }
             if isStandIn(path) {
                 left.insert(path)
             } else if standIns[path] != nil {
                 throw PackageError.changedOnDisk
-            } else if damaged.contains(path), entries[path].map({ $0.bytes > 0 }) == true,
-                      here != nil || PartPath.section(from: path) == nil {
-                // It is there and broken, so it can be set aside, and a new one takes its place.
+            } else if canBeSetAside(path), here != nil || PartPath.section(from: path) == nil {
                 continue
             } else if here == nil {
                 left.insert(path)
@@ -773,9 +800,13 @@ extension ProjectPackage {
         let source = try isInPlace ? location.map { Source(listing: try checkUnchanged($0), isAsRead: true) } : findSource()
         if !isInPlace { new.entries = entries.filter { source?.listing.marks[$0.key] != nil } }
         if let source { try new.takeInArrivals(from: source, isInPlace: isInPlace) }
-        // Taking a picture out also writes in the text. While something is still to come, that is the reason to say no,
-        // and not what another Mac wrote.
-        if isInPlace, !new.leaving.isEmpty, !new.awaited.isEmpty { throw PictureDoubt.stillArriving }
+        if isInPlace, !new.leaving.isEmpty {
+            // Taking a picture out can also write in the text. Where something is still to come, that is the reason to say
+            // no, and not what another Mac wrote.
+            if new.isHeldUp { throw PictureDoubt.heldUp }
+            // Also in what only stands in for a part of the file, and is on the page.
+            if !new.leaving.isDisjoint(with: new.project.pictures) { throw PictureDoubt.isShown }
+        }
         if isInPlace { new.passOver(new.passedOver) }
         let left = try isInPlace ? new.partsToLeave() : []
         try step(.checked)
@@ -918,6 +949,8 @@ extension ProjectPackage {
         // The old file must still be the one this save started from.
         if isInPlace, let location { _ = try checkUnchanged(location) }
         try step(.validated)
+        // From here on the pictures are gone. If the author brought one back into the book by now, all of them stay.
+        if !new.leaving.isEmpty, let isShownAgain, isShownAgain() { throw PictureDoubt.isShown }
 
         // 4. Exchange old and new.
         let before = self
@@ -939,7 +972,7 @@ extension ProjectPackage {
         new.owned = Set(parts.keys)
         new.damaged = stillDamaged
         new.absent.subtract(parts.keys)
-        new.notices.removeAll { [.stillOnItsWay, .notAsListed].contains($0.kind) && parts[$0.path] != nil && !left.contains($0.path) }
+        new.notices.removeAll { [.stillOnItsWay, .notAsListed, .missing, .damaged].contains($0.kind) && parts[$0.path] != nil && !left.contains($0.path) }
         for path in parts.keys where !left.contains(path) { new.standIns[path] = nil }
         new.entries = written
         new.listed = expected
@@ -949,6 +982,7 @@ extension ProjectPackage {
         new.newVersionFiles = [:]
         new.leaving = []
         new.picturesInUndo = nil
+        new.isShownAgain = nil
         if !isInPlace {
             // What is still on its way goes to the other file.
             new.standIns = [:]
@@ -1343,7 +1377,8 @@ extension ProjectPackage {
 extension Project {
     /// Every picture the text shows.
     public var pictures: Set<AssetName> {
-        sections.values.reduce(into: []) { $0.formUnion($1.assets) }
+        WholeBook.onRead?()
+        return sections.values.reduce(into: []) { $0.formUnion($1.assets) }
     }
 }
 

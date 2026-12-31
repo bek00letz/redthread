@@ -20,7 +20,7 @@
 - **`PageAlone` fades everything around the page,** if `PageAlone.isWanted`. It only listens to `WritingAttention`: `settled` starts it, `turned` ends it. So whatever turns to the app brings it back, and nothing needs to know of it. `needsApp` says when it may not start. There is no timer: only a letter can start it.
 - **`Surroundings` does the fading.** It takes the largest views without a page in them, whatever AppKit has put there, and changes only their `alphaValue`. No list of views to keep up to date, no frame touched, and AppKit still sends clicks to a view that isn't drawn.
 - **Full Keyboard Access can't be asked for.** It moves through a window without giving anything the keyboard. `ProjectWindow.noteWhoAsks` sees it asking for what is in the window, and from then on nothing fades there.
-- **Every text view is a `CheckedView`.** It holds back a mark of spelling or grammar while the author writes, and shows it with the pause. A mark that was there stays. Names of the book are never marked: whoever knows them sets `session.names.words`, with possessives and both apostrophes, and that is all it takes. What the author switches in the Edit menu under Spelling and Substitutions is one set for the whole app (`TypingChoices`), for every view, now and after the next start. Until they switch something, System Settings has the say (`SpellingTests`).
+- **Every text view is a `CheckedView`.** It holds back a mark of spelling or grammar while the author writes, and shows it with the pause. A mark that was there stays. Names of the book are never marked: `BookReader` sets `session.names.words` with every finished reading, with possessives and both apostrophes. Looking a name up costs nothing. What the author switches in the Edit menu under Spelling and Substitutions is one set for the whole app (`TypingChoices`), for every view, now and after the next start. Until they switch something, System Settings has the say (`SpellingTests`).
 - **The sidebar and the count are behind while the author writes** (`ProjectSplitController.projectDidChange`), and catch up when they rest or turn. Rows that come, go or move are there at once.
 - **AppKit has no window to tell that a document was edited** (`ProjectDocument.windowControllers`), so it can't write "Edited" under the title. The document itself knows all of it, and saves and asks as always.
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
@@ -42,10 +42,23 @@
 - **`WindowFit` shares out the window.** The page comes first, as with the sidebar. Where only one side fits, the one asked for last stays, and the other is back when there is room. In a window too narrow for either, the one asked for is shown anyway at 190 points, half of the smallest window. AppKit would make the window grow for it, so both sides have `collapseBehavior = .useConstraints` and the page makes room.
 - **A search only borrows the sidebar's place** (`WindowFit.lend` and `giveBack`). When it ends, both sides are as the author left them. If the panel takes the place of its list, the search ends, because nobody could see or close it.
 - **`FoldingRow` is every line in a bar above the page.** Where the page is narrow, the buttons go below the field or the words. Nothing in a bar may hold its width more firmly than the window does, or the window grows.
-- **Open or closed is remembered per project,** its width for all of them. It is closed at first.
+- **Open or closed is remembered per project,** its width for all of them. It is closed at first. Only "In my head" comes back with the book (`rememberSides`). Any other page is opened by hand.
 - **"In my head" is the scene's `note`.** Text outside every scene, such as a dedication, has the note of its section. Notes of what was joined into a scene stay in the file with what they belonged to. `HeadNotes.swift` puts them together, below the scene's own, and the first change makes them one. The panel, "Where was I?", the Word export and the comparison of versions all ask there, so no note is ever out of sight or left out (`HeadNoteTests`, and `joinedNotes` in `RoundTripTests`).
 - **`JottingEditor` hands every letter to the project,** also in the middle of composing a character. There is nothing that could be lost or land on another scene when the caret moves on. Letters typed in one go are one undo, and Undo leads to the scene the note belongs to. A note counts no words.
 - **What comes later about a scene goes on `ScenePage`,** below the note.
+
+## People and places
+
+- **`StoryCards` has every word on the list, the cards and the questions,** and decides what is on them. It is in the StoryReading package, knows no views, and is tested there (`CardTests`). The app only draws `CastList`, `StoryCard` and `ReadingWords`.
+- **`PeopleController` has the one `BookReader` of the project** and is the only one that talks to it. A project that can only be looked at has none. It works out the list and the card at most four times a second, and only while the author looks at the app.
+- **`SteadyList` is a list that changes while it is used.** It compares by identity, holds the row the author is at, and fills the others again in place. Another list that grows by itself should be one too.
+- **`MarginScroll` keeps the width of its rows whether or not they scroll.** Every list is in one, also the sidebar. With scroll bars always shown, AppKit takes their room from the content, and all rows jump when a list gets longer.
+- **Every answer goes through `keep`.** It lets the page finish a letter being composed first, so the letter and the answer are two undos.
+- **`SectionEditor.look(at:)` selects words on the page without taking the keyboard.** A passage in a footnote or a caption leads to the number or the picture it belongs to.
+- **The panel changes only while `WritingAttention` allows `.onApp`,** and comes up to date when the author `turned`. Anything new in it has to go through `refresh`, which asks for this. An answer or its undo is no writing. While the author looks at the panel, a row that leads to another chapter leaves the card as it is.
+- **`CardVisit` decides what a card may ask:** one question each time it is opened. It is in `StoryCards`, with its test.
+- **Which card is open is remembered while the book is open,** and nowhere else.
+- **A rehearsal reads without a language model,** so UI tests find the same people on every Mac (`PeopleTests`, sample `cast`).
 
 ## Two pages
 
@@ -209,7 +222,7 @@ Words never disappear without a word, however they arrive.
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and the scenes worked on last (`Places`), the library's list (`Library`), what was found by reading each book (`Readings`), and which files were open (`Open.json`). Damaged journals are kept whole in `Set aside`. `WorkFolders.forgetUnnamed` is the one place that removes what is kept about a project without a name, so anything new kept about one is added there. Which of it may go, and when, is in [FORMAT.md](FORMAT.md#what-may-be-removed-and-when).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and with which card, and the scenes worked on last (`Places`), the library's list (`Library`), what was found by reading each book (`Readings`), and which files were open (`Open.json`). Damaged journals are kept whole in `Set aside`. `WorkFolders.forgetUnnamed` is the one place that removes what is kept about a project without a name, so anything new kept about one is added there. Which of it may go, and when, is in [FORMAT.md](FORMAT.md#what-may-be-removed-and-when).
 
 ## Closing and quitting
 
@@ -236,10 +249,13 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so and offers "Keep what is here". The new one follows by itself. Until then a save leaves that chapter alone in the file. If the author writes in it, the file can't be saved, and the bar says why, with the same way out. It is the same after the book was closed or the app was gone |
 | The older chapter is still in the file, and the list already announces a newer one | The older one is shown, and a bar says that it may not be the latest. Everything else is as in the row above. If this Mac had read the announced one before, it is an ordinary chapter and nobody has to do anything |
 | The newer chapter comes after the author chose to keep what is here | It is shown, a bar says so, and what they kept is under Older versions |
+| A chapter's file is missing or empty for good | A bar that says a part can’t be read. The author brings the chapter back from an older version, and it is an ordinary one from then on |
+| Several of these at once, as in a backup copied during a save | One bar after the other, so none hides the one with something to do |
 | Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
 | Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |
-| A picture can't be removed for certain, because parts are on their way, can't be read or are needed by waiting writing | Nothing changes, and a sheet says which of these it is |
+| A picture can't be removed for certain, because something can't be read or waiting writing needs it, or the file can't be saved | Nothing changes, and a sheet says which of these it is |
+| The author removes a picture while another part of the project may still arrive | It is removed. The panel says before that such a part would show the note as well |
 | Saving fails | With the next pause, a bar that stays until it works, with one thing to do |
 
 ## Messages

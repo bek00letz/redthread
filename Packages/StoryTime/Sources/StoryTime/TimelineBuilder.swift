@@ -31,7 +31,7 @@ struct TimelineBuilder {
     }
 
     private let input: Timeline.Input
-    private let all: [TimeExpression]
+    private var all: [TimeExpression]
     private let byBlock: [BlockID: [Int]]
     private var result = Result()
 
@@ -124,6 +124,11 @@ struct TimelineBuilder {
                 if let index = find(passage) {
                     removed.insert(index)
                     if anchors[all[index].world] == index { anchors[all[index].world] = nil }
+                    isPlaced = true
+                }
+            case .notTheirs(let passage, let item):
+                if let index = find(passage) {
+                    if item == nil || all[index].who == .item(item!) { all[index].who = nil }
                     isPlaced = true
                 }
             case .distance(let passage, let from):
@@ -474,9 +479,9 @@ struct TimelineBuilder {
         return at
     }
 
-    private mutating func ask(_ reason: Mismatch.Reason, _ indices: [Int]) {
+    private mutating func ask(_ reason: Mismatch.Reason, _ indices: [Int], about who: Who? = nil) {
         guard !allowed.contains(Set(indices)) else { return }
-        result.mismatches.append(Mismatch(reason: reason, passages: indices.map { all[$0].passage }))
+        result.mismatches.append(Mismatch(reason: reason, passages: indices.map { all[$0].passage }, who: who))
     }
 
     private mutating func findMismatches() {
@@ -514,7 +519,7 @@ struct TimelineBuilder {
             // Old calendars differ by days, and before 1753 also in when the year began.
             let year = Days.civil(one.days.lowerBound).year
             let slack = year < 1753 ? 366 : year < StoryDate.newCalendarEverywhere ? 13 : 0
-            if gap > slack, gap < Self.sameNameYears * 365 { ask(.age, [known.index, one.index].compactMap { $0 }) }
+            if gap > slack, gap < Self.sameNameYears * 365 { ask(.age, [known.index, one.index].compactMap { $0 }, about: one.who) }
         }
     }
 
@@ -529,7 +534,7 @@ struct TimelineBuilder {
             } else if let left = leaving.removeValue(forKey: who), all[left].section == own.section,
                       // More than a year before, it was another journey.
                       case let gap = placed[left].placement.days!.lowerBound - days.upperBound, (1...366).contains(gap) {
-                ask(.journey, [left, index])
+                ask(.journey, [left, index], about: who)
             }
         }
     }

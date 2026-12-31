@@ -147,6 +147,8 @@ public final class ProjectSession {
     /// Nothing can be written while the app looks whether all of it is safe, so that nothing comes in behind its back.
     private var isHeld = false
     private var isKeeping = false
+    /// The pictures that are leaving the file right now.
+    private var watches: [PictureWatch] = []
     /// How often a change threw.
     private var refusals = 0
     private var run: (run: Run, length: Int, time: ContinuousClock.Instant)?
@@ -185,6 +187,7 @@ public final class ProjectSession {
         let address = opened.package.location?.standardizedFileURL.path
         package.passOver(Dictionary(memory.passedOver.filter { $0.file == address }.map { ($0.path, $0.expected) }) { _, new in new })
         package.settle(knowingWhole: memory.wholeState)
+        package.takeRemovals(Set(memory.removed.filter { $0.file == address }.flatMap(\.pictures).compactMap { AssetName($0) }))
         savedProject = opened.isNew || opened.package.savedState != nil ? opened.package.project : nil
         if case .broughtBack(let saved) = opened.recovery {
             savedProject = saved
@@ -314,6 +317,7 @@ public final class ProjectSession {
     public func onTrouble(_ tell: @escaping () -> Void) { troubleHandler = tell }
 
     private func tell(_ cause: Change.Cause, previous: Project) {
+        for watch in watches { watch.look(at: project) }
         observers.removeAll { $0.owner() == nil }
         let change = Change(cause: cause, previous: previous)
         for observer in observers { observer.tell(change) }
@@ -579,6 +583,33 @@ public final class ProjectSession {
         do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
     }
 
+    /// The author brought something back from a version. Where something was still to come, they have decided.
+    func keepWhatIsHere(broughtBackIn before: Project) {
+        package.keepWhatIsHere(broughtBackIn: before)
+        rememberFile()
+    }
+
+    func watchPictures(_ names: Set<AssetName>) -> PictureWatch {
+        let watch = PictureWatch(names)
+        watch.look(at: project)
+        watches.append(watch)
+        return watch
+    }
+
+    func stopWatching(_ watch: PictureWatch) { watches.removeAll { $0 === watch } }
+
+    /// Tells the journal what the next save makes of the text, because the open book follows only after it.
+    func plan(removing pictures: Set<AssetName>, from before: Project, to after: Project) async {
+        let earlier = recording
+        let task = Task {
+            await earlier?.value
+            if isClosed { return }
+            await journal.plan(removing: pictures, in: package, from: before, to: after, for: isUnnamed ? nil : package.location)
+        }
+        recording = task
+        await task.value
+    }
+
     /// Whether saving is refused because the author wrote in a part that something is still to come for.
     public var isHeldUp: Bool { isEditable && package.isHeldUp }
 
@@ -592,6 +623,8 @@ public final class ProjectSession {
         if let file = package.location?.standardizedFileURL.path {
             memory.passedOver = memory.passedOver.filter { $0.file != file }
                 + package.passedOver.sorted { $0.key < $1.key }.map { .init(file: file, path: $0.key, expected: $0.value) }
+            let pictures = package.removalsToRemember.map(\.description).sorted()
+            memory.removed = memory.removed.filter { $0.file != file } + (pictures.isEmpty ? [] : [.init(file: file, pictures: pictures)])
         }
         if let state = package.wholeState { memory.wholeState = state }
     }

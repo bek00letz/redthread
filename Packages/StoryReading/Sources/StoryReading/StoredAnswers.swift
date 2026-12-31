@@ -13,18 +13,18 @@ extension Project {
     @discardableResult
     public mutating func keep(_ answer: FactAnswer, called name: String? = nil, ids: inout IdentityMaker) -> DecisionID {
         switch answer {
-        case .fact(let words, let id, let kind):
+        case .fact(let words, let id, let kind, let conclusion):
             // "Ilse's brother Tom" says something about both, so what was said about somebody else stays.
-            takeBack([.fact, .notAbout], about: id, at: words)
-            takeBack([.misread], at: words)
-            return add(.fact, about: id, name, [words], answer: kind.name, &ids)
-        case .notAbout(let words, let id):
-            takeBack([.fact, .notAbout], about: id, at: words)
-            return add(.notAbout, about: id, name, [words], &ids)
-        case .notAFact(let words):
-            takeBack([.fact, .misread], at: words)
-            return addDecision(.misread, passages: [words], ids: &ids)
-        case .bothRight(let one, let two): return keepFitting([one, two], &ids)
+            takeBack([.fact, .notAbout], about: id, at: words, conclusion)
+            takeBack([.misread], at: words, conclusion)
+            return add(.fact, about: id, name, [words], conclusion, answer: kind.name, &ids)
+        case .notAbout(let words, let id, let conclusion):
+            takeBack([.fact, .notAbout], about: id, at: words, conclusion)
+            return add(.notAbout, about: id, name, [words], conclusion, &ids)
+        case .notAFact(let words, let conclusion):
+            takeBack([.fact, .misread], at: words, conclusion)
+            return addDecision(.about(.misread, conclusion), passages: [words], conclusions: .init(of: conclusion), ids: &ids)
+        case .bothRight(let one, let two, let first, let second): return keepFitting([one, two], .init(of: first, second), &ids)
         }
     }
 
@@ -48,6 +48,8 @@ extension Project {
         case .notADate(let words):
             takeBack([.notADate, .realHistory, .timeAnchor, .countedFrom], at: words)
             return addDecision(.notADate, passages: [words], ids: &ids)
+        // One decision, whether the words say an age or anything else.
+        case .notTheirs(let words, let id): return keep(id.map { FactAnswer.notAbout(words, $0) } ?? .notAFact(words), called: name, ids: &ids)
         case .distance(let words, let from):
             takeBack([.notADate, .countedFrom], at: words)
             return addDecision(.countedFrom, passages: [words, from], ids: &ids)
@@ -63,7 +65,7 @@ extension Project {
             return addDecision(
                 .born, about: [.item(id)], answer: ExactString(text), names: name.map { [ExactString($0)] } ?? [], in: world, isReal: isReal, ids: &ids
             )
-        case .fits(let passages): return keepFitting(passages, &ids)
+        case .fits(let passages): return keepFitting(passages, [], &ids)
         }
     }
 
@@ -79,31 +81,56 @@ extension Project {
     }
 
     private mutating func add(
-        _ kind: Decision.Kind, about id: ItemID, _ name: String?, _ passages: [Passage], answer: ExactString = "", _ ids: inout IdentityMaker
+        _ kind: Decision.Kind, about id: ItemID, _ name: String?, _ passages: [Passage], _ conclusion: Conclusion?, answer: ExactString = "",
+        _ ids: inout IdentityMaker
     ) -> DecisionID {
         addDecision(
-            kind, about: [.item(id)], passages: passages, answer: answer, names: name.map { [ExactString($0)] } ?? [],
-            in: name == nil ? nil : world(ofBlock: passages[0].block), ids: &ids
+            .about(kind, conclusion), about: [.item(id)], passages: passages, answer: answer, names: name.map { [ExactString($0)] } ?? [],
+            in: name == nil ? nil : world(ofBlock: passages[0].block), conclusions: .init(of: conclusion), ids: &ids
         )
     }
 
-    private mutating func keepFitting(_ passages: [Passage], _ ids: inout IdentityMaker) -> DecisionID {
-        takeBackPairs(.stillFits, passages)
-        return addDecision(.stillFits, passages: passages, ids: &ids)
+    private mutating func keepFitting(_ passages: [Passage], _ conclusions: [ExactString], _ ids: inout IdentityMaker) -> DecisionID {
+        let kind: Decision.Kind = conclusions.isEmpty ? .stillFits : .concludedStillFits
+        takeBackPairs(kind, passages, conclusions)
+        return addDecision(kind, passages: passages, conclusions: conclusions, ids: &ids)
     }
 
-    /// Removes decisions whose first passage is these words.
-    private mutating func takeBack(_ kinds: [Decision.Kind], about id: ItemID? = nil, at words: Passage) {
-        for decision in decisions where kinds.contains(decision.kind) && decision.passages.first?.isAt(words) == true {
+    /// Removes decisions about these words, or only those about one conclusion from them.
+    private mutating func takeBack(_ kinds: [Decision.Kind], about id: ItemID? = nil, at words: Passage, _ conclusion: Conclusion? = nil) {
+        let kinds = kinds.map { Decision.Kind.about($0, conclusion) }
+        for decision in decisions where kinds.contains(decision.kind) && decision.passages.first?.isAt(words) == true && (decision.concluded.first ?? nil) == conclusion {
             if id == nil || decision.subjects == [.item(id!)] { removeDecision(decision.id) }
         }
     }
 
-    private mutating func takeBackPairs(_ kind: Decision.Kind, _ passages: [Passage]) {
-        for decision in decisions where decision.kind == kind && decision.passages.count == passages.count {
+    private mutating func takeBackPairs(_ kind: Decision.Kind, _ passages: [Passage], _ conclusions: [ExactString] = []) {
+        let concluded = Set(conclusions.map { Conclusion($0.string) })
+        for decision in decisions where decision.kind == kind && decision.passages.count == passages.count && Set(decision.concluded) == concluded {
             if passages.allSatisfy({ one in decision.passages.contains { $0.isAt(one) } }) { removeDecision(decision.id) }
         }
     }
+}
+
+extension Decision.Kind {
+    private static let concluded: [Self: Self] = [
+        .fact: .concludedFact, .notAbout: .concludedNotAbout, .misread: .concludedMisread, .stillFits: .concludedStillFits,
+    ]
+
+    /// The kind for the words themselves, or for what was concluded from them.
+    static func about(_ kind: Self, _ conclusion: Conclusion?) -> Self { conclusion == nil ? kind : concluded[kind] ?? kind }
+}
+
+extension [ExactString] {
+    /// Nothing at all where only the words are meant, so those answers are written as they always were.
+    init(of conclusions: Conclusion?...) {
+        self = conclusions.contains { $0 != nil } ? conclusions.map { ExactString($0?.text ?? "") } : []
+    }
+}
+
+extension Decision {
+    /// What was concluded from each passage. Nil where the words themselves are meant.
+    var concluded: [Conclusion?] { conclusions.map { Conclusion($0.string) } }
 }
 
 extension Passage {
@@ -117,24 +144,30 @@ extension Project {
     func factAnswers(_ record: StoryRecord) -> [FactAnswer] { decisions.compactMap { FactAnswer($0, record, self) } }
     func timeAnswers(_ record: StoryRecord) -> [TimeAnswer] { decisions.compactMap { TimeAnswer($0, record, self) } }
 
-    /// Answers that said something and whose words the reading could not find any more. A no has nothing left to say
-    /// then, so the author is not asked about it.
-    func lostDecisions(_ record: StoryRecord, _ memory: ReadingReport, _ facts: FactReport, _ timeline: Timeline) -> [Decision] {
+    /// Answers whose words the reading could not find any more, or that are about somebody it didn't find, oldest first.
+    /// - Parameters:
+    ///   - homes: the section of every paragraph that was read.
+    ///   - isStillReading: the model may yet find whoever is missing.
+    func lostAnswers(
+        _ record: StoryRecord, _ memory: ReadingReport, _ facts: FactReport, _ timeline: Timeline, homes: [BlockID: SectionID], isStillReading: Bool
+    ) -> [LostAnswer] {
+        guard !decisions.isEmpty else { return [] }
         let answers = Set(memory.unplacedAnswers), about = Set(facts.unplacedAnswers), times = Set(timeline.unplacedAnswers)
-        guard !answers.isEmpty || !about.isEmpty || !times.isEmpty else { return [] }
-        return decisions.filter { decision in
-            if [.misread, .notAbout, .stillFits, .notADate].contains(decision.kind) { return false }
+        // A chapter this Mac can't open may have the words, and the people.
+        let isWhole = outline.all.allSatisfy { sections[$0] != nil }
+        return decisions.compactMap { decision in
             let isUnplaced = AuthorAnswer(decision).map(answers.contains) == true || FactAnswer(decision, record, self).map(about.contains) == true
                 || TimeAnswer(decision, record, self).map(times.contains) == true
             // In a language without rules nothing is placed, and nothing is lost either.
-            return isUnplaced && !decision.passages.allSatisfy(stillReads)
+            let lost = LostAnswer(decision, record, self, isUnplaced: isUnplaced) { !isWhole && homes[$0.block] == nil }
+            return lost?.gone == nil && (isStillReading || !isWhole) ? nil : lost
         }
     }
 }
 
 extension FactAnswer {
     init?(_ decision: Decision, _ record: StoryRecord, _ project: Project) {
-        let who = record.meant(by: decision, in: project)
+        let who = record.meant(by: decision, in: project), concluded = decision.concluded
         switch (decision.kind, decision.passages.count) {
         case (.fact, 1):
             guard let who, !decision.answer.isEmpty else { return nil }
@@ -144,6 +177,18 @@ extension FactAnswer {
             self = .notAbout(decision.passages[0], who)
         case (.misread, 1): self = .notAFact(decision.passages[0])
         case (.stillFits, 2): self = .bothRight(decision.passages[0], decision.passages[1])
+        case (.concludedFact, 1):
+            guard let who, !decision.answer.isEmpty, concluded.count == 1, let conclusion = concluded[0] else { return nil }
+            self = .fact(decision.passages[0], of: who, FactKind(name: decision.answer), conclusion)
+        case (.concludedNotAbout, 1):
+            guard let who, concluded.count == 1, let conclusion = concluded[0] else { return nil }
+            self = .notAbout(decision.passages[0], who, conclusion)
+        case (.concludedMisread, 1):
+            guard concluded.count == 1, let conclusion = concluded[0] else { return nil }
+            self = .notAFact(decision.passages[0], conclusion)
+        case (.concludedStillFits, 2):
+            guard concluded.count == 2, concluded.contains(where: { $0 != nil }) else { return nil }
+            self = .bothRight(decision.passages[0], decision.passages[1], concluded[0], concluded[1])
         default: return nil
         }
     }
@@ -156,6 +201,10 @@ extension TimeAnswer {
         case (.timeAnchor, 1): self = .anchor(passages[0])
         case (.realHistory, 1): self = .realHistory(passages[0])
         case (.notADate, 1): self = .notADate(passages[0])
+        case (.notAbout, 1):
+            guard let who = record.meant(by: decision, in: project) else { return nil }
+            self = .notTheirs(passages[0], who)
+        case (.misread, 1): self = .notTheirs(passages[0], nil)
         case (.countedFrom, 2): self = .distance(passages[0], from: passages[1])
         case (.sameTime, 2): self = .sameTime(passages[0], passages[1])
         case (.stillFits, 1...): self = .fits(passages)

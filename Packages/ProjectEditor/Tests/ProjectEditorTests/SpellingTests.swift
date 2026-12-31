@@ -86,6 +86,18 @@ struct SpellingTests {
         #expect(marks(page) == ["wrnog"])
     }
 
+    @Test("While the author writes no name is looked up. What the book knows at the pause decides")
+    func looksUpInThePause() {
+        bench.session.names.words = ["Kamrik", "Kamrik’s", "Kamrik's"]
+        bench.type(" Kamrik’s Orvane slept.")
+        check(page, wrong: ["Kamrik’s", "Orvane"])
+        // Said while the mark waits: the one is no name after all, and the other is one.
+        bench.session.names.words = ["Orvane"]
+        #expect(marks(page) == [])
+        attention.turned()
+        #expect(marks(page) == ["Kamrik’s"])
+    }
+
     @Test("Notes about a scene wait as well")
     func jotting() throws {
         let editor = JottingEditor(bench.session, clipboard: bench.editor.clipboard), window = NSWindow.forTest(NSSize(width: 270, height: 400))

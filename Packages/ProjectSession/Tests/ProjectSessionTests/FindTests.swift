@@ -7,6 +7,37 @@ import Testing
 
 @Suite("Find")
 struct FindTests {
+    @Test("Words that no search has found are at the same place on the page")
+    func passages() async throws {
+        let project = try InventedText.tides().project, result = try #require(await BookFinder().find(FindQuery("tide"), in: project))
+        var checked = Set<String>()
+        for match in result.matches {
+            guard case .block(let block) = match.text.place else { continue }
+            let passage = Passage(block: block, range: match.range, quote: "")
+            let places = project.outline.all.compactMap { project.sections[$0] }.map(PagePlaces.init)
+            let found = places.compactMap { $0.range(of: passage) }
+            #expect(found == places.compactMap { $0.range(of: match) } && found.count == 1)
+            switch match.text.kind {
+            case .words: checked.insert("words")
+            case .footnote: checked.insert("footnote")
+            case .caption: checked.insert("caption")
+            case .title, .sceneTitle: break
+            }
+        }
+        #expect(checked == ["words", "footnote", "caption"])
+        let first = try #require(project.outline.all.first.flatMap { project.sections[$0] })
+        #expect(PagePlaces(first).range(of: Passage(block: BlockID(UUID()), range: 0..<1, quote: "")) == nil)
+    }
+
+    @Test("The sentence around words that no search has found")
+    func sentenceAround() {
+        let text: ExactString = "It rained. He had red hair and a key. Nobody asked."
+        let place = Range((text.string as NSString).range(of: "red hair"))!, sentence = FoundSentence(around: place, in: text)
+        #expect(sentence.before == "He had " && sentence.words == "red hair" && sentence.after.hasPrefix(" and a key.") && !sentence.after.contains("Nobody"))
+        // Words that are gone by now are no reason to stop.
+        #expect(FoundSentence(around: 400..<420, in: text).words.isEmpty)
+    }
+
     private func book(_ paragraphs: [String], _ language: LanguageTag = "en") throws -> Project {
         var ids = IdentityMaker(InventedText.Dice(5))
         var project = Project(id: ids.make(), title: "", language: language)

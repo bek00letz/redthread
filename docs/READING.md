@@ -1,6 +1,6 @@
 # Reading in the background
 
-Status: works without an interface. The code is in `Packages/StoryReading`. It puts together what [MEMORY.md](MEMORY.md), [FACTS.md](FACTS.md) and [DATES.md](DATES.md) describe. Rules for the app are marked **App**.
+Status: the app shows it as the list and the cards of people and places (see [APP.md](APP.md#people-and-places)). The code is in `Packages/StoryReading`. It puts together what [MEMORY.md](MEMORY.md), [FACTS.md](FACTS.md) and [DATES.md](DATES.md) describe. Rules for the app are marked **App**.
 
 ```swift
 let reader = BookReader(session, model: .apple)   // one for each open project
@@ -59,22 +59,25 @@ What the model refuses is not asked again until the words or the model change. W
 | Person, place or neither? | each | `is-a`, `not-a-name` |
 | Is everyone called this one person? | yes. For two people, `separate` | `only-one`, `mention` |
 | Is this place inside that one? | yes, no | `inside`, `not-inside` |
-| Whose is this? | one of them, not this one, says nothing about anyone | `fact`, `not-about`, `misread` |
+| Whose is this? | one of them, not theirs, says nothing about anyone | `fact`, `not-about`, `misread` |
 | Two facts that don't fit | both are right | `still-fits` |
 | Dates or ages that don't fit | that's how it should be, or one of them is no date | `still-fits`, `not-a-date` |
 | Counted from where? | each place it may be, or it is no time | `counted-from`, `not-a-date` |
-| Any of them | not now, never this one | `later`, `never-ask` |
+| Any of them | don't ask this | `never-ask` |
 
-- **`later` comes back after seven days** (`BookReader.daysUntilLater`), on the author's calendar. Any answer takes its place.
+- **"Not now" is no answer.** Nothing is kept, and the question stays. A `later` from an older book still counts until its day.
+- **About a conclusion** the same answers are kept as `concluded-fact`, `concluded-not-about`, `concluded-misread` and `concluded-still-fits`, and only end what was asked about that conclusion ([FACTS.md](FACTS.md#what-another-reader-concludes)).
+- **A fact that is wrong ends its questions.** `keep` takes several answers as one undo, for a line on a card that stands for several places. After `not-about` or `misread`, two facts or dates that rested on those words are no longer asked about, before the next reading too.
+- **`reader.reading.spellings`** has the names in the book word by word, with their possessives, for a spelling checker. Only sure ones: the author's, or those written the same way more than once. It is worked out with the reading, so looking a word up costs nothing. `BookReader` hands them to the session (`KnownNames`), and every text view asks there.
 - **Without being asked** the author can say all of this too, with `keep`: a fact they point at, the date the story hangs on, real history, two things at the same time, a birth. The passages are of the text as it is now.
 - **When the story moves,** call `project.moveBirths(with:in:)` in the same change that gives the anchor its new date. The births the author gave move along, and one undo takes back both.
 - A later answer replaces what it contradicts.
 - `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is.
-- `reading.lostAnswers` are answers that said something and whose words are gone or changed. **App:** ask, and take them back with `forget`. A no is never listed: with its words gone it has nothing left to say.
+- `reader.lostAnswers` are answers that said something and whose words are gone from the text. `move(_:to:)` puts one on other words, `forget` lets it go, each as one undo. If the words come back, the answer holds again by itself. A fact about somebody nobody finds any more is one too, with `gone == nil`, once the model has read everything. Words in a chapter this Mac can't open are not called gone. A no is never listed: with its words gone it has nothing left to say.
 
 ## Never asked twice
 
-An answer settles its question, and so do "never" and, until its day, "not now". One rule in `SettledQuestions` decides whether a question is the one that was settled. In doubt it is not asked.
+An answer settles its question, and so does "don't ask this". One rule in `SettledQuestions` decides whether a question is the one that was settled. In doubt it is not asked.
 
 **A question about names** (are these one, what is this, is it inside) goes by the names in their story world, wherever they are written. Editing the text changes nothing. A rename takes the answer along. If somebody gets another name besides, the old one still counts.
 
@@ -91,6 +94,7 @@ An answer settles its question, and so do "never" and, until its day, "not now".
 | Copied | The copy may be asked about. It is another place in the story |
 | The same words somewhere else | May be asked |
 
+- "Don't ask this" about words holds only while those words stay as they are. Changed, they are another question. Moving them or writing around them changes nothing.
 - "Not his" holds for him only. The question stays for the others it may be.
 - "Both are right" holds as long as both passages do.
 - A question about "her father" is settled for that chapter.

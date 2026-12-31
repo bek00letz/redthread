@@ -39,8 +39,10 @@ public struct BookReading: Sendable {
     public let gaps: [Gap]
     /// Languages the rules for facts or dates don't know. Nothing was looked for in them.
     public let unknownLanguages: Set<LanguageTag>
-    /// Answers whose words are gone from the text. They still stand in the project; ask the author.
-    public let lostAnswers: [Decision]
+    /// Answers whose words are gone from the text, or whoever they were about. `BookReader.lostAnswers` leaves out what was settled since.
+    public let lostAnswers: [LostAnswer]
+    /// The names in the book, as they can be spelled. Worked out with the reading, so looking a word up costs nothing.
+    public let spellings: Set<String>
     public internal(set) var model: ModelState
 
     /// The decision that put a question off, whether or not its day has come.
@@ -66,6 +68,8 @@ public struct BookReading: Sendable {
 
     public func entity(_ id: ItemID) -> StoryEntity? { record.entity(current(id)) }
     public func facts(about id: ItemID) -> [Fact] { facts.facts(about: .item(current(id))) }
+    /// The section words were in when they were read, also those of a footnote or a caption.
+    public func section(of passage: Passage) -> SectionID? { homes[passage.block] }
     /// Everything to ask on one card.
     public func questions(about id: ItemID) -> [BookQuestion] { questions.filter { $0.about.contains(current(id)) } }
 }
@@ -78,6 +82,7 @@ extension BookReading {
     ) {
         self.project = project
         self.record = memory.record
+        spellings = memory.record.spellings
         self.timeline = timeline
         self.facts = facts
         self.model = model
@@ -110,7 +115,9 @@ extension BookReading {
             }
             return (place(one.element).0, place(one.element).1, one.offset) < (place(two.element).0, place(two.element).1, two.offset)
         }.map(\.element)
-        lostAnswers = project.lostDecisions(memory.record, memory.report, facts.report, timeline)
+        lostAnswers = project.lostAnswers(
+            memory.record, memory.report, facts.report, timeline, homes: homes, isStillReading: model == .ready && gaps.contains { $0.reason == .notYet }
+        )
 
         let known = Set(record.entities.map(\.id))
         var successors = previous?.successors ?? [:]
