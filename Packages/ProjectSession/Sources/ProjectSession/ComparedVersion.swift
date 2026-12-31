@@ -29,10 +29,9 @@ public struct ComparedVersion: Sendable {
         let changed = Dictionary(uniqueKeysWithValues: difference.sections.map { ($0.id, $0) })
         let newNames = SectionNames.all(in: now), oldNames = SectionNames.all(in: old)
         chapters = ProjectDifference.merged(old.outline.all, now.outline.all).map { id in
-            let title = SectionNames.line((now.sections[id] ?? old.sections[id])?.title.string ?? "")
             let name = newNames[id] ?? oldNames[id] ?? "Can’t be read"
             return Chapter(
-                id: id, name: title.isEmpty ? name : "\(name) · \(title)", changes: changed[id]?.words,
+                id: id, name: SectionNames.full(name, id, in: now.sections[id] == nil ? old : now), changes: changed[id]?.words,
                 canBeBroughtBack: old.sections[id] != nil && changed[id] != nil
             )
         }

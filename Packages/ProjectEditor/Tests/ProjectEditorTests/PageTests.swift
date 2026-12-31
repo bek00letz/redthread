@@ -316,6 +316,27 @@ struct PageTests {
         #expect(field.stringValue == "")
     }
 
+    @Test("The small number above a title goes while the title says one itself, and nothing moves")
+    func numberInTitle() throws {
+        let bench = try Bench()
+        bench.editor.nameOfSection = { _ in "Chapter 1" }
+        let field = bench.editor.titleView, small = bench.editor.nameView
+        bench.editor.focusTitle()
+        let text = try #require(field.currentEditor())
+        text.insertText("The lamp")
+        #expect(small.stringValue == "Chapter 1")
+        let place = field.frame.minY
+        text.selectAll(nil)
+        text.insertText("Chapter 3")
+        #expect(small.stringValue == "" && field.accessibilityLabel() == "Title" && field.frame.minY == place)
+        #expect(bench.page.accessibilityLabel() == "Text of Chapter 3")
+        #expect(bench.current.title == "Chapter 3")
+        text.selectAll(nil)
+        text.insertText("Seven bells")
+        #expect(small.stringValue == "Chapter 1" && field.frame.minY == place)
+        #expect(bench.page.accessibilityLabel() == "Text of Chapter 1, Seven bells")
+    }
+
     @Test("Undo of something in another chapter goes there")
     func undoElsewhere() throws {
         let project = try InventedText.novel()

@@ -185,10 +185,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let title = session.project.sections[section]?.title.string ?? "", name = nameOfSection(section)
         if titleField.stringValue != title { titleField.stringValue = title }
         titleField.setName(name)
-        // With a title of its own, the chapter's number moves to the small line above, which is always there.
-        nameLabel.stringValue = title.isEmpty ? "" : name
-        titleField.setAccessibilityLabel("Title of \(name)")
-        page.setAccessibilityLabel(title.isEmpty ? "Text of \(name)" : "Text of \(name), \(title)")
+        // With a title of its own, the chapter's number moves to the small line above. Its place is always there, so
+        // nothing moves when the title says the number itself and the line stays empty.
+        let beside = SectionNames.beside(name, section, in: session.project)
+        nameLabel.stringValue = beside ?? ""
+        titleField.setAccessibilityLabel(SectionNames.titleField(name, isSaid: !title.isEmpty && beside == nil))
+        page.setAccessibilityLabel("Text of \(title.isEmpty ? name : [beside, title].compactMap(\.self).joined(separator: ", "))")
     }
 
     private func updateHint(isAnimated: Bool) {
@@ -882,6 +884,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look, notesBefore: notesBefore) } }
     var scrollView: NSScrollView { scroll }
     var titleView: NSTextField { titleField }
+    var nameView: NSTextField { nameLabel }
 }
 
 // MARK: - What AppKit tells

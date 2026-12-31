@@ -45,6 +45,7 @@
 ## Footnotes and pictures
 
 - **Each is one character in the text,** U+FFFC, and `PageElement` is what is seen of it. So selecting, deleting, copying and undo need no rules of their own.
+- **A chapter's number is not said twice.** Titles such as “Chapter 1: The lamp”, “IV” or “Prologue” say which part they are, so the small line above them stays empty; its place is kept and nothing moves. `HeadingWords` in ProjectModel decides, for the page as for finding chapters in a Word file, and `SectionNames.beside` and `full` are the only way to put a name next to a title. The title itself is never changed, and where the two numbers differ only the author's shows.
 - **A footnote's number is counted, never saved,** through the whole book in reading order. `SectionEditor` keeps the count of each section.
 - **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
 - **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.

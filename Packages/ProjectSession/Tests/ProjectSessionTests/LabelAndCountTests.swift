@@ -17,6 +17,27 @@ struct LabelAndCountTests {
         try #require(rows(Contents(session.project).zones).first { $0.title == title })
     }
 
+    // MARK: Names
+
+    @Test("The app's number stays beside a title until the title says one itself")
+    func namesBesideTitles() throws {
+        let session = try open(), before = try item("The crossing", session), id = try #require(before.id.section)
+        #expect(before.nameBeside == before.name && before.titleFieldName == "Title of \(before.name)")
+        #expect(SectionNames.full(before.name, id, in: session.project) == "\(before.name) · The crossing")
+        for title in ["Chapter 7: The crossing", "Chapter Seven", "VII"] {
+            try session.rename(before, to: title)
+            let now = try item(title, session)
+            #expect(now.nameBeside == nil && now.name == before.name && now.titleFieldName == "Title")
+            #expect(SectionNames.full(now.name, id, in: session.project) == title)
+        }
+        try session.rename(before, to: "Seven bells")
+        #expect(try item("Seven bells", session).nameBeside == before.name)
+        try session.rename(before, to: "")
+        let bare = try item(before.name, session)
+        #expect(bare.nameBeside == nil && bare.titleFieldName == "Title of \(before.name)")
+        #expect(SectionNames.full(before.name, id, in: session.project) == before.name)
+    }
+
     // MARK: Labels
 
     @Test("A label shows on its row, and a change to it shows on every row that has it")

@@ -10,4 +10,4 @@ Every text here was invented for these tests. Most test files are built in code.
 
 - Files shaped like those of **Word, Pages, Google Docs and LibreOffice** in `ProgramShapeTests` were put together by hand, after how those programs structure theirs.
 - No file here was made by Word, Pages or Google Docs themselves.
-- The TextEdit test asks macOS to write its file while the test runs, so that one is real.
+- The tests for TextEdit, a web page and rich text ask macOS to write their files while they run, so those are real.

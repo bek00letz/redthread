@@ -144,7 +144,7 @@ final class WordOpener {
     }
 
     private func explain(_ error: any Error, _ name: String) {
-        let words = (error as? WordFileError ?? .unreadable).words(for: name)
+        let words = WordFileError(error).words(for: name)
         NSApp.activate()
         words.show()
         done()

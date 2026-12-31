@@ -304,8 +304,7 @@ final class VersionsController: NSViewController {
             for chapter in compared.chapters { addChapter(chapter.id, chapter.name, chapter.changes) }
         } else {
             for id in session.project.outline.all where session.project.sections[id] != nil {
-                let title = session.project.sections[id]?.title.string ?? "", name = names.name(of: id)
-                addChapter(id, title.isEmpty ? name : "\(name) · \(title)", nil)
+                addChapter(id, SectionNames.full(names.name(of: id), id, in: session.project), nil)
             }
         }
         let chapter = section.flatMap { compared?.chapter($0) }

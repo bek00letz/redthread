@@ -73,10 +73,7 @@ extension SavedVersion {
 
 extension ProjectDifference.Section {
     /// What to call it in a list of chapters.
-    public var name: String {
-        guard let label = after ?? before else { return "" }
-        return label.title.isEmpty ? label.name : "\(label.name) · \(label.title)"
-    }
+    public var name: String { (after ?? before)?.full ?? "" }
 
     /// Everything that changed since the older state, in one line. The most telling comes first.
     public var words: String {

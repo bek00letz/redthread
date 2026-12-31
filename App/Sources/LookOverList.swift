@@ -451,7 +451,7 @@ final class LookOverCell: NSTableCellView {
         reason.isHidden = why == nil
         words.stringValue = count?.formatted() ?? ""
         title.setAccessibilityLabel(isHeading ? item.title : [
-            item.title == item.name ? nil : item.name, item.title, why, count.map(WordLine.words),
+            item.nameBeside, item.title, why, count.map(WordLine.words),
         ].compactMap { $0 }.joined(separator: ", "))
         dress()
     }

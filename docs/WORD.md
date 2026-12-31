@@ -70,6 +70,8 @@ If a file goes through another program in between, its bookmarks and styles may 
 - **Other readers:** 61 exported files are opened by Microsoft's validator for the format, by LibreOffice and by the reader in macOS. The last two must find every paragraph in order.
 - **Hostile files:** cut off, locked, changed at random, over-compressed, nested without end, or pointing at the network or outside the archive.
 
+**Really made by another program:** one file that LibreOffice saved, and files that macOS writes from TextEdit, a web page and rich text while the tests run.
+
 **Not checked yet:** no exported file was opened in Word itself, and no file made by Word, Pages or Google Docs was read. Try both with real ones before the first release.
 
 macOS leaves the address of a link out of the Word files it writes, for example from TextEdit. There is nothing to bring in then, and nothing in the file to report it by.

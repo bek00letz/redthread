@@ -131,6 +131,7 @@ struct OpeningTests {
         #expect(try words("a.scriv", nil).advice.contains("Compile"))
         #expect(try words("a.gdoc", "{}").advice.contains("Download"))
         #expect(try words("a.txt", "hello").title == "“Book” can’t be opened")
+        #expect(WordFileError(CocoaError(.fileReadCorruptFile)) == .unreadable && WordFileError(WordFileError.empty) == .empty)
     }
 
     @Test("reading can be stopped")

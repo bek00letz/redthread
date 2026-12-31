@@ -104,6 +104,11 @@ extension Arrival {
 }
 
 extension WordFileError {
+    /// Whatever went wrong while a file was read. An error nobody foresaw means that the file can't be read.
+    public init(_ error: any Error) {
+        if let known = error as? WordFileError { self = known } else { self = .unreadable }
+    }
+
     /// For a file by its name.
     public func words(for name: String) -> Explanation { Explanation("\(Quoted.name(name)) can’t be opened", "\(message) \(suggestion)") }
 }
