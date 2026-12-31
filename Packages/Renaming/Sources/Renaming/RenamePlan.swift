@@ -25,8 +25,16 @@ public struct RenamePlan: Sendable {
         case family
         /// "M. Vance". The initial is listed with what a new name breaks.
         case afterInitial
-        /// "Mrs. Vance", where only "Vance" was given a new name.
+        /// "Mrs. Vance" or "Aunt Marta", where only the name without the title was given a new one.
         case afterTitle
+        /// This person or place has this name too, and the author wasn't asked what becomes of it. There are no new words.
+        case notAsked
+        /// "In Marta", "went to Marta", or a name that is also a well-known place, such as "Paris"
+        case mayBeAPlace
+        /// The same for a place with a person's name.
+        case mayBeAPerson
+        /// "Jack of all trades"
+        case mayBeASaying
         /// "The Marta" and "a Marta"
         case afterArticle
         /// "Aboard Marta", "a boat called Marta", "Marta, a ship of ten tons"
@@ -60,7 +68,8 @@ public struct RenamePlan: Sendable {
         // Left alone
         /// The author said these words mean someone else.
         case someoneElse(ItemID)
-        /// Part of a longer name, such as "Vance Street" or "Bo Vance". Nil if the memory doesn't know whose.
+        /// Part of a longer name, such as "Vance Street" or "Bo Vance". Nil if the memory doesn't know whose. It is left
+        /// alone only if the author has a card for that one, or the words can't be this person. Otherwise it is to look at.
         case partOfAnotherName(ItemID?)
         /// "Rosemary"
         case insideAnotherWord

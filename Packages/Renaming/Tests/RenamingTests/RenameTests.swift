@@ -59,6 +59,64 @@ struct RenameTests {
         #expect(try await !reasons(text, only: "Marta Vance; Marta; Vance").isEmpty)
     }
 
+    @Test("A name that is also a place or in a saying is never sure, until the author points at the words", arguments: [
+        ("Paris left Paris. He missed Paris, and Paris missed him.", "Paris"), ("Virginia went to Virginia.", "Virginia"),
+        ("Jack of all trades, they called Jack.", "Jack"), ("Then Sydney, who was tired, slept.", "Sydney"), ("Marta is a small village.", "Marta"),
+        ("They left Marta at dawn.", "Marta"), ("She went back to Marta.", "Marta"), ("A letter came from Marta.", "Marta"), ("Marta, Texas, is hot.", "Marta"),
+        ("Florence was hot. She loved Florence in spring.", "Florence"), ("The streets of Chelsea were wet.", "Chelsea"), ("They crossed Devon by train.", "Devon"),
+        ("They asked every Tom, Dick and Harry.", "Harry"),
+    ])
+    func placesAndSayings(_ text: String, _ name: String) async throws {
+        var story = try Story(text, rename: "\(name) > Hector", only: name)
+        let plan = await story.plan(), entries = plan.look.filter { $0.passage != nil }
+        #expect(plan.sure.allSatisfy { $0.passage == nil } && !entries.isEmpty && entries.allSatisfy { $0.new == "Hector" }, "\(text)")
+        let first = try #require(entries.first?.passage)
+        story.project.keep(.mention(first, is: story.item), ids: &story.ids)
+        #expect(await story.plan().sure.compactMap(\.passage) == [first])
+    }
+
+    @Test("Possessives and people who are spoken to stay sure beside words for places")
+    func notAPlace() async throws {
+        #expect(try await sure("It was in Tom's room. He gave it to Tom.", "Tom > Otis", only: "Tom") == ["Otis's", "Otis"])
+    }
+
+    @Test("The right person is never left alone for a guess of the memory")
+    func neverPassedOver() async throws {
+        func look(_ text: String, _ rename: String, people: String = "", only: String) async throws -> [String?] {
+            let plan = await (try Story(text, rename: rename, people: people, only: only)).plan()
+            #expect(plan.sure.allSatisfy { $0.passage == nil }, "\(text)")
+            return plan.look.filter { $0.passage != nil }.map(\.new)
+        }
+        let all = settled + "; Vance"
+        #expect(try await look("Aunt Marta poured the tea.", names, only: all) == ["Aunt Edda"])
+        #expect(try await look("Captain Stone hit the stone.", "Stone > Reed", only: "Stone") == ["Captain Reed"])
+        #expect(try await look("Mr. Vance, her father, came in. Vance sat.", names, only: all) == ["Holm", "Holm"])
+        #expect(try await look("Then Tilly Vance came.", names, people: "Marta Vance; Tilly Vance", only: "") == ["Holm"])
+    }
+
+    @Test("A longer name is left alone once the author has a card for it")
+    func cards() async throws {
+        var story = try Story("Then Bo Vance came.", rename: names, people: "Marta Vance; Bo Vance")
+        #expect(await story.plan().look.contains { $0.old == "Vance" })
+        let bo = story.project.addItem("Bo Vance", foundAs: .person, ids: &story.ids)
+        #expect(await story.plan().leftAlone.contains { $0.old == "Vance" && $0.reasons == [.partOfAnotherName(bo)] })
+    }
+
+    @Test("A long paragraph is read to its end")
+    func longParagraph() async throws {
+        let text = String(repeating: "He walked along the river and said nothing to anybody about it, because nobody had asked. ", count: 60)
+        #expect(try await sure(text + "Then Marta happening to look up, Marta slept.").count > 0)
+    }
+
+    @Test("A name nobody asked about is put to the author, without new words")
+    func notAsked() async throws {
+        let story = try Story("Then Marta slept.", rename: "Marta Vance > Edda Holm", people: "Marta Vance; Marta = Marta Vance", only: settled)
+        var project = story.project
+        try project.updateItem(story.item) { $0.otherNames = [.init("Marta")] }
+        let plan = Renamer().plan(NewName(story.item, story.forms), in: project, record: await story.record(of: project))
+        #expect(plan.look.contains { $0.old == "Marta" && $0.new == nil && $0.reasons == [.notAsked] })
+    }
+
     @Test("A surname with a title is never passed over, though the memory takes it for someone else")
     func titleAndSurname() async throws {
         let story = try Story("“Miss Vance,” he said. Marta sat.", rename: names, people: "Marta Vance; Marta; Miss Vance", only: settled)
@@ -152,6 +210,8 @@ struct RenameTests {
         let found = await story.plan().nearby
         #expect(Set(found.map(\.kind)).isSuperset(of: [.letters, .order, .initials, .spelledOut]))
         #expect(!found.contains { $0.kind == .article })
+        let letter = try Story("“Marta,” she said, “with an a.”", rename: names, only: settled)
+        #expect(await letter.plan().nearby.contains { $0.kind == .letters && $0.words == "an a" })
         #expect(found.contains { if case .similarName = $0.kind { true } else { false } })
         let vowel = try Story("It was a Marta day.", rename: names, only: settled)
         #expect(await vowel.plan().nearby.map(\.kind).contains(.article))

@@ -60,6 +60,9 @@ extension Search {
                     add(.letters, range(from, at))
                 }
                 if language.spelling.contains(key) { add(.letters, word.range) }
+                // "With an a": a letter by itself, and not the word "a" or "I".
+                if at > 0, word.gap == " ", key.count == 1, key.allSatisfy(\.isLetter), language.beforeLetters.contains(words[at - 1].key.lowercased()),
+                   key != "a" && key != "i" || at == words.count - 1 || words[at + 1].gap.first != " " { add(.letters, range(at - 1, at)) }
                 if language.rhymes.contains(key) { add(.rhyme, word.range) }
                 if language.namesakes.contains(key) { add(.namesake, word.range) }
                 if word.isLowercase, spelled.contains(word.key), here.contains(where: { isClose(words, $0.range, at) }) { add(.wordplay, word.range) }

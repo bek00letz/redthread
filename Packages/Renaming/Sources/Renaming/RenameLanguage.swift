@@ -14,11 +14,22 @@ public struct RenameLanguage: Sendable {
     public var vowels = "", soundsLikeAVowel: [String] = [], soundsLikeAConsonant: [String] = []
     /// Words that make the name after them a thing: "aboard", "called".
     public var things: Set<String> = []
+    /// Words that make the name after them a place: "in", "left". "To" does so only after a word such as "went".
+    public var beforePlaces: Set<String> = [], to: Set<String> = [], going: Set<String> = []
+    /// What follows a name in short sentences that say nothing of a place. A name the Mac takes for one in any of them
+    /// is a well-known place, such as "Paris" or "Florence".
+    public var plainEndings: [String] = []
+    /// Words that make "of" lead to a place: "the streets of Marta".
+    public var partsOfPlaces: Set<String> = []
+    /// "Is", as in "Marta is a village".
+    public var being: Set<String> = []
+    /// "Of", as in "Jack of all trades", and sayings with a name in them.
+    public var of: Set<String> = [], sayings: [String] = []
     /// Words before or after a name that tell its bearer from another one: "another Marta", "Marta the elder".
     public var tellsApart: Set<String> = []
     /// Words that can begin a sentence right before a name. After any other, the two may be one name: "Port Marta".
     public var openers: Set<String> = []
-    public var numbers: Set<String> = [], letters: Set<String> = [], spelling: Set<String> = [], rhymes: Set<String> = []
+    public var numbers: Set<String> = [], letters: Set<String> = [], spelling: Set<String> = [], beforeLetters: Set<String> = [], rhymes: Set<String> = []
     public var namesakes: Set<String> = [], and: Set<String> = []
 
     public init(code: String) { self.code = code }
@@ -35,7 +46,20 @@ public struct RenameLanguage: Sendable {
         result.things = list("aboard ship boat ferry schooner yacht tug barge steamer trawler brig frigate cutter launch engine locomotive "
             + "inn pub tavern hotel cafe café street road lane lake river mount island port cape hurricane storm song tune play "
             + "novel poem opera film painting statue horse mare dog cat cow called named christened "
-            + "in reached sailed built boarded launched village town city film book")
+            + "sailed built boarded launched village town city country county film book junction square bridge hill station farm bay avenue")
+        result.beforePlaces = list("in into inside outside from left leave leaves leaving reach reached reaches reaching near towards toward through across "
+            + "around via missed misses miss visit visited visits visiting entered beyond past throughout within cross crossed crosses crossing")
+        result.to = ["to", "for"]
+        result.going = list("go goes going gone went come comes coming came move moves moved moving return returned returning travel travelled traveled "
+            + "travelling traveling drive drove driven driving ride rode fly flew flown flying sail sailed sailing walk walked run ran back way road "
+            + "train bus ticket trip journey flight miles next headed heading set bound emigrated welcome home close sent")
+        result.plainEndings = [" sat down.", " is small."]
+        result.partsOfPlaces = list("streets street city town village port people north south east west outskirts map middle centre center heart edge "
+            + "coast roofs harbour harbor mayor bishop king queen duke university county province")
+        result.being = list("is was are were be been became becomes")
+        result.of = ["of"]
+        result.sayings = ["bob’s your uncle", "for pete’s sake", "tom dick and harry", "jack and jill", "every jack", "before you can say jack",
+                          "robbing peter to pay paul", "rob peter to pay paul", "happy as larry", "the real mccoy", "even steven", "doubting thomas", "plain jane"]
         result.tellsApart = list("another other different second first old older elder young younger big little my your his her our their "
             + "senior junior sr jr ii iii iv")
         result.openers = list("a after all also although always and as at because before behind beside besides between both but by could dear did do "
@@ -46,6 +70,7 @@ public struct RenameLanguage: Sendable {
         result.numbers = list("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen")
         result.letters = list("letter letters syllable syllables vowel vowels consonants")
         result.spelling = list("spell spells spelled spelt spelling anagram backwards")
+        result.beforeLetters = list("a an one two double silent capital")
         result.rhymes = list("rhyme rhymes rhymed rhyming")
         result.namesakes = list("namesake namesakes nickname nicknamed initials monogram")
         result.and = list("and or")
