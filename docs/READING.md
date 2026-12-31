@@ -60,6 +60,7 @@ What the model refuses is not asked again until the words or the model change. W
 | Is everyone called this one person? | yes. For several people the app opens the list below, and nothing is kept before that | `only-one`, `mention` |
 | Which Tom is this? | each of them | `mention` |
 | Is this place inside that one? | yes, no | `inside`, `not-inside` |
+| Is she his sister? | yes, no | `related`, `not-related` |
 | Whose is this? | one of them, not theirs, says nothing about anyone | `fact`, `not-about`, `misread` |
 | Two facts that don't fit | both are right | `still-fits` |
 | Dates or ages that don't fit | that's how it should be, or one of them is no date | `still-fits`, `not-a-date` |

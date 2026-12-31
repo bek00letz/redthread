@@ -190,11 +190,36 @@ Both ways were scored on 49 short invented passages, 38 of them dark: crime, war
 - The model is no longer asked which place is inside another. It never gave one that was right in these stories, and the rules read it from the text.
 - It still misses titles without a name ("the abbess", "the librarian"), pet names ("Nelly-bell") and "Pippa" for Philippa.
 
+## Who may be one person
+
+The memory goes by how names are written. `WhoIsWho` in `Packages/StoryFacts` goes over what it asks, because by then it is known whom the book calls "she" and who has a mother. It joins nothing. A question whose answer anybody can see is worse than none, so in doubt nothing is asked.
+
+| Asked | Not asked |
+|---|---|
+| "Lizzy" and Elizabeth, "Gus Fenn" and August Fenn: a short form the table in `PersonName.swift` knows | They have different family names, or one sentence names both. "Elizabeth, called Lizzy" doesn't count |
+| "Mr. Darrow" and Edmund Darrow | He and she, "Lady" and "Miss", "Miss" and "Mrs." |
+| "Darrow" alone, and whoever it was found to mean elsewhere | Named side by side ("Ann and Miss Lee"), or together in more than four sentences |
+| "Miss de Bourgh" and "Miss De Bourgh" | "Mr. Lee" and Tom Lee, if Tom has a father in the book. "Mrs. Lee" and Ann, if there is a Miss Lee who may be Ann |
+
+- More than three to choose from is no question. A name several share that stands only once is none either.
+- `PersonName` also has a short list of first names that are nearly always a woman's or a man's. It counts only where neither a title nor the book shows it.
+- "Colonel Fitzwilliam" is no longer joined to Fitzwilliam Darcy: such titles go with a family name.
+- What a model said and names in two alphabets are asked as before.
+
+| Questions with a right answer among them, and without | Before | Now |
+|---|--:|--:|
+| "Pride and Prejudice", on which this was worked out | 15, 10 | 20, 0 |
+| Eight invented stories, 63 passages and openings of three novels | 12, 10 | 12, 5 |
+
+Of the second row the first score was not taken down apart, and three rules came after it, so it flatters too. **No whole novel has been read that this wasn't worked out on.**
+
+**Family.** "Her husband" on one card and "his wife" on another, with one family name, are asked about: "Is Mrs. Holm Mr. Holm's wife?" (`LikelyTie`). Married only with "Mr." and "Mrs.", and never while one of them may be somebody else. Six in "Pride and Prejudice", one in the other texts, all right. Nothing is shown on a card before the author says yes, and a yes can be taken back there.
+
 ## What it cannot do yet
 
 - **Two people with the same name** are joined as likely when nothing in the text says there are two. The author can say so on the card.
 - The words that tell people with one name apart are known in English only.
-- **A nickname with a surname** ("Gus Fenn" for August Fenn) is not linked and not asked about.
+- **A nickname is never linked.** "Gus Fenn" and August Fenn are asked about, if the table of short forms has the name ([below](#who-may-be-one-person)). A nickname that comes from nothing in the name ("Stubbs") is not.
 - Title, date and containment rules know English only. In other languages changed name endings are not followed.
 - A model reads scene headings and cues in scripts like other text. Only the plain rules treat them apart.
 - Changing a very long run of short paragraphs can ask about more than one piece again.

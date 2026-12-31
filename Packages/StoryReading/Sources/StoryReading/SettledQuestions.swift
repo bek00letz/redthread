@@ -37,6 +37,9 @@ struct AskedQuestion {
             }
             names = who.map { record.entity($0)?.label ?? "" }
         case .whose(let fact): (kind, passages) = (.fact, [fact.words])
+        case .family(let tie):
+            (kind, world, who) = (.related, tie.world, [tie.one, tie.two])
+            names = who.map { record.entity($0)?.label ?? "" }
         case .twoFacts(let pair):
             conclusions = .init(of: pair.first.conclusion, pair.second.conclusion)
             (kind, passages) = (conclusions.isEmpty ? .stillFits : .concludedStillFits, [pair.first.words, pair.second.words])
@@ -93,6 +96,7 @@ struct SettledQuestions {
         case .isA, .notAName: .isA
         case .onlyOne: .onlyOne
         case .inside, .notInside: .inside
+        case .related, .notRelated: .related
         case .mention, .notAbout: .mention
         case .fact, .misread: .fact
         case .stillFits, .concludedStillFits: decision.kind
@@ -165,6 +169,9 @@ struct SettledQuestions {
         case .sameThing:
             // "Don't ask who Miss Bennet is" holds also when only one is left whom she may be.
             if one.decision.kind == .neverAsk, one.decision.names.count == 1, let first = asked.who.first, isCalled([first], one.decision.names, asked.world, one) { return true }
+            return isCalled(asked.who, one.decision.names, asked.world, one) || isCalled(asked.who, one.decision.names.reversed(), asked.world, one)
+        // Whatever they were asked to be to each other.
+        case .related:
             return isCalled(asked.who, one.decision.names, asked.world, one) || isCalled(asked.who, one.decision.names.reversed(), asked.world, one)
         default:
             return isCalled(asked.who, one.decision.names, asked.world, one)

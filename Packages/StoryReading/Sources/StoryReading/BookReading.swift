@@ -67,6 +67,19 @@ public struct BookReading: Sendable {
     }
 
     public func entity(_ id: ItemID) -> StoryEntity? { record.entity(current(id)) }
+    /// Whom the author said to be family of somebody, and what they are to them.
+    public func family(of id: ItemID) -> [(id: ItemID, relative: Relative, answer: FamilyAnswer)] {
+        let id = current(id)
+        return project.decisions.compactMap(FamilyAnswer.init).filter(\.isTrue).compactMap { answer in
+            func who(_ name: String) -> ItemID? {
+                let all = record.entities(named: name, in: answer.world), exact = all.filter { $0.label == name }
+                return all.count == 1 ? all[0].id : exact.count == 1 ? exact[0].id : nil
+            }
+            guard let one = who(answer.one), let two = who(answer.two), one != two, [one, two].contains(id) else { return nil }
+            let other = one == id ? two : one
+            return (other, facts.relative(other, of: id, answer.relation, isParent: other == one), answer)
+        }
+    }
     public func facts(about id: ItemID) -> [Fact] { facts.facts(about: .item(current(id))) }
     /// The section words were in when they were read, also those of a footnote or a caption.
     public func section(of passage: Passage) -> SectionID? { homes[passage.block] }
@@ -109,7 +122,7 @@ extension BookReading {
         }
         self.homes = homes
         let all = BookQuestion.askingWhoFirst(
-            BookQuestion.all(record, facts.questions.compactMap(settled.withoutRefused), facts.pairs, timeline), record, settled.left
+            BookQuestion.all(record, facts.questions.compactMap(settled.withoutRefused), facts.likelyTies, facts.pairs, timeline), record, settled.left
         )
         putOff = settled.putOff(among: all)
         questions = all.enumerated().sorted { one, two in

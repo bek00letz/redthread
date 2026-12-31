@@ -56,5 +56,8 @@ enum CardWords {
     /// "Two people"
     static func several(_ count: Int, isPlace: Bool) -> String { "\(number(count).capitalized) \(isPlace ? "places" : "people")" }
 
+    /// "Mr. Pell’s", also after an s.
+    static func whose(_ name: String) -> String { "\(name)’s" }
+
     static func quoted(_ words: String) -> String { "“\(words)”" }
 }

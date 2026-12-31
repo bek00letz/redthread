@@ -140,8 +140,10 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 | `is-a` | One name, and `answer`: `person` or `place` |
 | `mention` | One passage, and the item it means as subject. The item may not be in the project yet. |
 | `inside`, `not-inside` | The inner place, then the outer |
+| `related`, `not-related` | Two people, and what they are or were taken for in `answer`: `married`, `siblings` or `parent`, with the parent first |
 
 - A later answer to the same question replaces the earlier one. The order of the list is the order they were given.
+- **`related` and `not-related` came to 1.2 later,** without a new number. A program that doesn't know them carries them along.
 - **Names are words in the text,** not links to a card. Renaming only the card changes no answer. Renaming everywhere goes through `Project.rename`, which changes both. [RENAMING.md](RENAMING.md) says how the places are found.
 - `Packages/StoryMemory` turns these into its own type and back, in one file. `ProjectCore` knows nothing about the memory.
 

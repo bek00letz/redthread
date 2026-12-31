@@ -2,6 +2,8 @@ import Foundation
 import PracticeBook
 import ProjectModel
 import ProjectSession
+import StoryCards
+import StoryFacts
 import StoryMemory
 import Testing
 @testable import StoryReading
@@ -107,5 +109,69 @@ final class WhoIsWhoTests {
         try reader.keep(.different("Kitty", "Katherine Crane", in: reader.reading!.record.entities[0].world))
         try await wait { reader.isAtRest }
         #expect(asked(reader) == ["Kitty: Catherine Harrow"])
+    }
+
+    // MARK: Family
+
+    static let couple = "Mrs. Holm put down her cup. Mrs. Holm waited for her husband.\nMr. Holm lit his pipe. Mr. Holm thought of his wife."
+
+    private func ties(_ reader: BookReader) -> [LikelyTie] { reader.questions.compactMap { if case .family(let tie) = $0.subject { tie } else { nil } } }
+
+    private func card(_ name: String, _ reader: BookReader) throws -> StoryCard {
+        let reading = reader.reading!, one = try #require(reading.record.entities.first { $0.label == name })
+        return try #require(StoryCard(one.id, in: reading, questions: reader.questions(about: one.id), follow: reader.place, chapter: { _ in "One" }))
+    }
+
+    @Test func twoHalvesOfOneTieAreAskedAbout() async throws {
+        let reader = try await open(Self.couple)
+        #expect(ties(reader).map(\.relation) == [.married])
+        // Each card asks from its own side, and says nothing before the author does.
+        let his = try card("Mr. Holm", reader), hers = try card("Mrs. Holm", reader)
+        #expect(his.question?.words == "Is Mrs. Holm Mr. Holm’s wife?")
+        #expect(hers.question?.words == "Is Mr. Holm Mrs. Holm’s husband?")
+        #expect(his.question?.quotes.map(\.sentence.words).sorted() == ["her husband", "his wife"])
+        #expect(!his.rows.contains { if case .card = $0 { true } else { false } })
+    }
+
+    @Test(arguments: [Reply.yes, .no, .notThisOne]) func whatIsSaidOfFamilyIsKept(_ reply: Reply) async throws {
+        let reader = try await open(Self.couple)
+        let question = try #require(reader.questions.first { if case .family = $0.subject { true } else { false } })
+        try reader.answer(question, reply)
+        #expect(ties(reader).isEmpty)
+        try await wait { reader.isAtRest }
+        #expect(ties(reader).isEmpty)
+        let last = try #require(reader.session.project.decisions.last)
+        #expect(last.kind == (reply == .yes ? .related : reply == .no ? .notRelated : .neverAsk))
+        #expect(last.answer == (reply == .notThisOne ? "related" : "married"))
+
+        let his = try card("Mr. Holm", reader)
+        let shown = his.rows.compactMap { if case .card(_, let name, let heading) = $0 { "\(heading): \(name)" } else { nil } }
+        #expect(shown == (reply == .yes ? ["Family and friends: Mrs. Holm, wife"] : []))
+        // A yes can be taken back on the card, and isn't asked again then.
+        let back = his.corrections.first { $0.title == "Mrs. Holm isn’t Mr. Holm’s wife" }
+        #expect((back != nil) == (reply == .yes))
+        guard case .family(let answer)? = back?.answer else { return }
+        try reader.keep(answer)
+        try await wait { reader.isAtRest }
+        #expect(ties(reader).isEmpty && reader.session.project.decisions.map(\.kind) == [.notRelated])
+    }
+
+    @Test func aTieNeedsBothHalvesAndOneName() async throws {
+        #expect(ties(try await open("Mrs. Holm put down her cup. Mrs. Holm waited for her husband.\nMr. Holm lit his pipe. Mr. Holm coughed.")).isEmpty)
+        #expect(ties(try await open(Self.couple.replacingOccurrences(of: "Mr. Holm", with: "Mr. Crane"))).isEmpty)
+        // Neither of two who may be one person is the other's sister.
+        let sisters = "Ada Holm put down her cup. Ada Holm waited for her sister.\nMiss Holm opened her letter. Miss Holm thought of her sister."
+        let reader = try await open(sisters)
+        #expect(asked(reader) == ["Miss Holm: Ada Holm"] && ties(reader).isEmpty)
+        try reader.answer(try #require(reader.questions.first), .no)
+        try await wait { reader.isAtRest }
+        #expect(ties(reader).map(\.relation) == [.siblings])
+    }
+
+    @Test func aParentComesFirst() async throws {
+        let reader = try await open("Ada Holm put down her cup. Ada Holm waited for her father.\nMr. Holm lit his pipe. Mr. Holm thought of his daughter.")
+        #expect(ties(reader).map(\.relation) == [.parent])
+        #expect(try card("Ada Holm", reader).question?.words == "Is Mr. Holm Ada Holm’s father?")
+        #expect(try card("Mr. Holm", reader).question?.words == "Is Ada Holm Mr. Holm’s daughter?")
     }
 }

@@ -37,6 +37,8 @@ struct WhoIsWho {
     private var kin: [ItemID: Set<String>] = [:]
     /// The same, where the book doesn't say who that is: "her sister", and the words.
     private var relatives: [ItemID: [(String, Passage)]] = [:]
+    /// Whom the book says it of by name: "her sister Jane".
+    private var named: Set<Two> = []
     /// In how many sentences both are named.
     private var together: [Two: Int] = [:]
 
@@ -70,6 +72,7 @@ struct WhoIsWho {
         for tie in ties {
             guard case .item(let owner)? = tie.owner, let page = byBlock[tie.words.block] else { continue }
             let words = page.tokens.indices.filter { page.tokens[$0].range.overlaps(tie.words.range) }
+            for index in words { if let other = page.tokens[index].person?.item, other != owner { named.insert(Two(owner, other)) } }
             for index in words {
                 guard let word = page.value("kin", index) else { continue }
                 kin[owner, default: []].insert(word)
@@ -248,11 +251,12 @@ struct WhoIsWho {
 /// Two who are most likely family, because each of them has somebody the other may be: her husband, and his wife.
 /// Only ever a question. That two people have one name doesn't make them anything to each other.
 public struct LikelyTie: Hashable, Sendable {
+    /// The names are in the file.
     public enum Relation: String, Hashable, Sendable, CaseIterable {
         case married
         /// The first one is the parent.
         case parent
-        case siblings = "sibling"
+        case siblings
     }
 
     public var one: ItemID
@@ -263,6 +267,13 @@ public struct LikelyTie: Hashable, Sendable {
     public var halves: [Passage]
 }
 
+/// What somebody is to another.
+public enum Relative: String, Hashable, Sendable {
+    case wife, husband, mother, father, daughter, son, sister, brother
+    /// Where nobody knows whether they are he or she.
+    case spouse, parent, child, sibling
+}
+
 extension WhoIsWho {
     /// What each relation is called from either end, and which of the two the word speaks of.
     private static let halves: [(LikelyTie.Relation, one: [String: String?], two: [String: String?])] = [
@@ -271,6 +282,19 @@ extension WhoIsWho {
         (.parent, ["daughter": "she", "son": "he", "child": nil], ["mother": "she", "father": "he", "parent": nil]),
         (.siblings, ["sister": "she", "brother": "he", "twin": nil], ["sister": "she", "brother": "he", "twin": nil]),
     ]
+
+    /// What somebody is to one of the two, by the words of the book where it has any: "her brother".
+    func relative(_ other: ItemID, of id: ItemID, _ relation: LikelyTie.Relation, isParent: Bool) -> Relative {
+        let words: [String: String?], neutral: Relative, byPronoun: [String: Relative]
+        switch relation {
+        case .married: (words, neutral, byPronoun) = (Self.halves[0].one, .spouse, ["she": .wife, "he": .husband])
+        case .parent where isParent: (words, neutral, byPronoun) = (Self.halves[1].two, .parent, ["she": .mother, "he": .father])
+        case .parent: (words, neutral, byPronoun) = (Self.halves[1].one, .child, ["she": .daughter, "he": .son])
+        case .siblings: (words, neutral, byPronoun) = (Self.halves[2].one, .sibling, ["she": .sister, "he": .brother])
+        }
+        if let pronoun = people[other]?.pronoun, let word = byPronoun[pronoun] { return word }
+        return relatives[id]?.lazy.compactMap { word, _ in words[word] == nil ? nil : Relative(rawValue: word) }.first ?? neutral
+    }
 
     /// - Parameter open: what is asked about who is who. Whoever may be somebody else is nobody's sister yet.
     func ties(besides open: [MemoryQuestion]) -> [LikelyTie] {
@@ -291,6 +315,8 @@ extension WhoIsWho {
                         return LikelyTie(one: one.id, two: two.id, relation: relation, world: one.entity.world, halves: [words.1, others.1])
                     }
                 }
+                // The book says it in one place, so there is nothing to ask.
+                if named.contains(Two(first.id, second.id)) { continue }
                 // Two ways to be family are one too many to guess.
                 if Set(ties.map(\.relation)).count == 1, let tie = ties.first { found.append(tie) }
             }
