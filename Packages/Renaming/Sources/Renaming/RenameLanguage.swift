@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// What renaming knows about one language. Another language is another value of this type, not more code.
 /// Without one, everything in that language is put to the author.
@@ -7,6 +8,9 @@ public struct RenameLanguage: Sendable {
     public var code: String
     /// Names change their endings, as in Romanian "Martei". Nothing in such a language is ever sure.
     public var namesTakeEndings = false
+    /// Words whose kind is known, to find out whether the tagger has data for this language. Without any, or with one
+    /// wrong answer, nothing is sure unless the author points at it.
+    public var knownAnswers: [(sentence: String, word: String, tag: NLTag)] = []
     /// The endings that make a family of a surname, and the letters after which the second is used.
     public var plural: (usual: String, afterHiss: String, hisses: [String]) = ("", "", [])
     /// The article before a consonant and before a vowel, and beginnings of words that sound other than they look.
@@ -38,6 +42,10 @@ public struct RenameLanguage: Sendable {
 
     public static let english: RenameLanguage = {
         var result = RenameLanguage(code: "en")
+        result.knownAnswers = [
+            ("Paris is small.", "Paris", .placeName), ("“No,” said Peter.", "Peter", .personalName),
+            ("The boy walked slowly.", "The", .determiner), ("The boy walked slowly.", "boy", .noun), ("The boy walked slowly.", "walked", .verb),
+        ]
         result.plural = ("s", "es", ["s", "x", "z", "ch", "sh"])
         result.articles = ("a", "an")
         result.vowels = "aeiou"

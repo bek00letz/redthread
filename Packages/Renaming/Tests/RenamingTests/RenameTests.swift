@@ -90,6 +90,29 @@ struct RenameTests {
         #expect(try await sure(text, "Christian > Anton", only: "Christian") == ["Anton"])
     }
 
+    @Test("Without word data for the language nothing in the text is sure, until the author points at the words", arguments: [
+        "Paris left Paris.", "Then Paris slept.", "Every good Paris is late.",
+    ])
+    func noWordData(_ text: String) async throws {
+        var story = try Story("# About Paris\n" + text, rename: "Paris > Hector", only: "Paris")
+        let without = Renamer(tagger: { NoWords() }), plan = await story.plan(without)
+        #expect(plan.sure.allSatisfy { if case .itemName = $0.place { true } else if case .decisionName = $0.place { true } else { false } })
+        #expect(!plan.look.isEmpty && plan.look.allSatisfy { $0.reasons.contains(.noWordData("en")) && $0.new == "Hector" })
+        let first = try #require(plan.look.compactMap(\.passage).first)
+        story.project.keep(.mention(first, is: story.item), ids: &story.ids)
+        #expect(await story.plan(without).sure.compactMap(\.passage) == [first])
+    }
+
+    @Test("With word data a plain mention is sure, and a language nobody has checked has none")
+    func wordData() async throws {
+        let story = try Story("Then Tom slept.", rename: "Tom > Otis", only: "Tom")
+        #expect(await story.plan().sure.compactMap(\.passage).count == 1)
+        var unchecked = RenameLanguage.english
+        unchecked.knownAnswers = []
+        let plan = await story.plan(Renamer(languages: [unchecked], tagger: { KnownWords() }))
+        #expect(plan.look.contains { $0.reasons == [.noWordData("en")] } && plan.sure.allSatisfy { $0.passage == nil })
+    }
+
     @Test("Possessives and people who are spoken to stay sure beside words for places")
     func notAPlace() async throws {
         #expect(try await sure("It was in Tom's room. He gave it to Tom.", "Tom > Otis", only: "Tom") == ["Otis's", "Otis"])
@@ -128,7 +151,7 @@ struct RenameTests {
         let story = try Story("Then Marta slept.", rename: "Marta Vance > Edda Holm", people: "Marta Vance; Marta = Marta Vance", only: settled)
         var project = story.project
         try project.updateItem(story.item) { $0.otherNames = [.init("Marta")] }
-        let plan = Renamer().plan(NewName(story.item, story.forms), in: project, record: await story.record(of: project))
+        let plan = Renamer.withKnownWords.plan(NewName(story.item, story.forms), in: project, record: await story.record(of: project))
         #expect(plan.look.contains { $0.old == "Marta" && $0.new == nil && $0.reasons == [.notAsked] })
     }
 
@@ -189,7 +212,7 @@ struct RenameTests {
         let blocks = project.sections.values.flatMap(\.blocks)
         #expect(blocks.flatMap(\.inlines).contains(.text("Edda Holm", Marks(styles: [.emphasis]))))
         let back = NewName(story.item, story.forms.map { NameForm($0.role, $0.new!, to: $0.old) })
-        let returning = Renamer().plan(back, in: project, record: await story.record(of: project, adding: [.init("Edda Holm", .person), .init("Edda", .person)]))
+        let returning = Renamer.withKnownWords.plan(back, in: project, record: await story.record(of: project, adding: [.init("Edda Holm", .person), .init("Edda", .person)]))
         try returning.apply(returning.sure + returning.look, to: &project)
         #expect(project == before)
     }
