@@ -771,6 +771,7 @@ final class SidebarRowView: NSTableRowView {
     private func update() {
         selection.isHidden = !isSelected
         selection.place = place
+        dressArrow(place)
         for case let cell as SidebarCell in subviews { cell.place = place }
     }
 }

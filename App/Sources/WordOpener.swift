@@ -262,6 +262,9 @@ final class OpeningDialog: NSObject {
 
     /// - Returns: what to do and the answer about blank lines, or nil if the author changed their mind.
     func run() -> (OpeningChoice, Bool?)? {
+        // For whoever moves through buttons with the keyboard. Left alone, AppKit begins at Cancel.
+        alert.layout()
+        alert.window.initialFirstResponder = yes ?? alert.buttons.first
         let answer = alert.runModal(), blankLines = yes.map { $0.state == .on }
         if choice != .ask { return answer == .alertFirstButtonReturn ? (choice, blankLines) : nil }
         let decided: OpeningChoice
