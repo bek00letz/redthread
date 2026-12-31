@@ -32,7 +32,7 @@ public final class ReadingController: NSViewController, InPlaceOfPage {
     private var chosen: (section: SectionID, scene: SceneID?, page: Int)?
     /// Where they were reading, if something else only has the window for a while.
     private var left: BookPlace?
-    private var isShown = false
+    private(set) var isShown = false
     private var waiting: Task<Void, Never>?
 
     let open = OpenBookView(), whole = WholeBookView(), strip = ReadingStrip()
@@ -77,11 +77,6 @@ public final class ReadingController: NSViewController, InPlaceOfPage {
     public override func viewWillAppear() {
         super.viewWillAppear()
         appear()
-    }
-
-    public override func viewDidAppear() {
-        super.viewDidAppear()
-        focus()
     }
 
     public override func viewWillDisappear() {
@@ -151,13 +146,14 @@ public final class ReadingController: NSViewController, InPlaceOfPage {
         let design = strip.choice.design
         if let ready = typesetting.ready(design) {
             typesetting.stop()
-            if book == nil || book?.design != design { show(ready) }
+            // Whatever brings them into sight fades already.
+            if book == nil || book?.design != design { show(ready, isLate: false) }
             return
         }
         typesetting.make(design) { [weak self] in
             guard let self, isShown else { return }
             switch $0 {
-            case .success(let made): show(made)
+            case .success(let made): show(made, isLate: true)
             case .failure: if book == nil { arrived(); notice.say(.failed) }
             }
         }
@@ -174,7 +170,8 @@ public final class ReadingController: NSViewController, InPlaceOfPage {
         waiting = nil
     }
 
-    private func show(_ new: PrintedPages) {
+    /// - Parameter isLate: the empty ground was there before them.
+    private func show(_ new: PrintedPages, isLate: Bool) {
         arrived()
         let isFirst = book == nil, before = isFirst ? nil : seen, reading = place, old = book.map { ($0, ink) }
         (book, ink) = (new, PageInk(new))
@@ -192,7 +189,7 @@ public final class ReadingController: NSViewController, InPlaceOfPage {
         wanted = nil
         open.show(new, PageImages(ink), at: page, written: written.flatMap { found in found.block.map { ($0, found.page) } })
         if isWhole { whole.grid.show(new, PageImages(ink), at: page) }
-        if isFirst { open.fadeInPages() }
+        if isFirst, isLate { open.fadeInPages() }
         if let old { Typesetting.letGo(old.0, old.1) }
     }
 

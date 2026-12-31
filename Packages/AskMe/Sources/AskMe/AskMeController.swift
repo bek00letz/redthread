@@ -61,11 +61,6 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
         appear()
     }
 
-    public override func viewDidAppear() {
-        super.viewDidAppear()
-        focus()
-    }
-
     public override func viewWillDisappear() {
         super.viewWillDisappear()
         disappear()
