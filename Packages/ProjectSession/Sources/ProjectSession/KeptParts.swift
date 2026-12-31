@@ -6,9 +6,8 @@ import ProjectModel
 
 /// This Mac's own copy of the parts the author chose to keep instead of waiting for a newer one, for one file.
 ///
-/// It is written before each save, so there is no moment in which only the file has what was written. When the newer one
-/// lands on it while the book is closed, opening the book makes a version of this. It goes once nothing can land any more
-/// and the file has it.
+/// It is written before each save, so there is no moment in which only the file has what was written. When something else
+/// lands on it while the book is closed, opening the book makes a version of this.
 struct KeptParts {
     private struct Contents: Codable {
         /// The address of the project's file. A copy of the project can be in another state.
@@ -56,11 +55,11 @@ struct KeptParts {
         try store(all)
     }
 
-    /// After a save: what the author still stands by. The rest is in the file.
+    /// After a save: what something can still land on. The rest is in a version.
     func settle(_ package: ProjectPackage) {
         let old = parts
         if old.isEmpty { return }
-        let left = old.filter { package.passedOver[$0.path] == $0.expected || package.isMissing($0) }
+        let left = package.stillKept(old)
         if left.isEmpty { return forget() }
         if left != old { try? store(left) }
         let names = Set(left.flatMap(\.pictures).map(\.description)).union([list.lastPathComponent])
@@ -81,7 +80,7 @@ struct KeptParts {
 
     // MARK: Opening
 
-    /// The newer one can have landed while the book was closed. What was here is a version then, in the file before anyone
+    /// Something can have landed while the book was closed. What was here is a version then, in the file before anyone
     /// sees the book. If that can't be written now, it goes with the next save, and this copy stays until one is done.
     func bringBack(into package: inout ProjectPackage, _ memory: inout WindowMemory, folders: WorkFolders) {
         guard package.access == .editable, let url = package.location else { return }
@@ -90,8 +89,10 @@ struct KeptParts {
         if parts.isEmpty { return }
         var copy = package, ids = IdentityMaker()
         memory.decide(for: &copy, at: address)
-        guard copy.bringBack(parts, named: ExactString(ProjectSession.keptName), at: .now, ids: &ids) else {
-            package.bringBack(parts, named: "", at: .now, ids: &ids)
+        let isNew = copy.bringBack(parts, last: memory.lastMarks(at: address), named: ExactString(ProjectSession.keptName), at: .now, ids: &ids)
+        memory.note(copy, at: address)
+        guard isNew else {
+            package.takeLandings(from: copy)
             return settle(copy)
         }
         for name in Set(parts.flatMap(\.pictures)) where !copy.hasPicture(name) {
@@ -102,7 +103,7 @@ struct KeptParts {
         settle(saved)
         // As any other file that is opened, so the journal and everything after it need no word of this.
         package = (try? ProjectPackage.open(url)) ?? saved
-        package.bringBack(parts, named: "", at: .now, ids: &ids)
+        package.takeLandings(from: saved)
     }
 
     // MARK: The file moved
