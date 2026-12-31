@@ -22,6 +22,8 @@
 		F10000000000000000000070 /* AskMe in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000071 /* AskMe */; };
 		F10000000000000000000076 /* ReadingPages in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000077 /* ReadingPages */; };
 		F1000000000000000000006A /* ListDrops in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000006B /* ListDrops */; };
+		F1000000000000000000009F /* OnlineHelper in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000009E /* OnlineHelper */; };
+		F10000000000000000000091 /* OnlineHelper.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F10000000000000000000090 /* OnlineHelper.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -32,13 +34,35 @@
 			remoteGlobalIDString = F1000000000000000000000B;
 			remoteInfo = App;
 		};
+		F1000000000000000000009C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F1000000000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F10000000000000000000094;
+			remoteInfo = OnlineHelper;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F10000000000000000000092 /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				F10000000000000000000091 /* OnlineHelper.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		F1000000000000000000000C /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F1000000000000000000000D /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F1000000000000000000000E /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = App.xcconfig; path = Support/App.xcconfig; sourceTree = SOURCE_ROOT; };
 		F1000000000000000000000F /* Product.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Product.xcconfig; sourceTree = "<group>"; };
+		F10000000000000000000090 /* OnlineHelper.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = OnlineHelper.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -60,6 +84,12 @@
 		F10000000000000000000013 /* UITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = UITests;
+			sourceTree = "<group>";
+		};
+		F10000000000000000000093 /* OnlineHelper/Sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = OnlineHelper;
+			path = OnlineHelper/Sources;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -94,6 +124,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F10000000000000000000096 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1000000000000000000009F /* OnlineHelper in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -104,6 +142,7 @@
 				F10000000000000000000011 /* Resources */,
 				F10000000000000000000012 /* Support */,
 				F10000000000000000000013 /* UITests */,
+				F10000000000000000000093 /* OnlineHelper/Sources */,
 				F10000000000000000000017 /* Config */,
 				F10000000000000000000018 /* Products */,
 			);
@@ -124,6 +163,7 @@
 			children = (
 				F1000000000000000000000C /* App.app */,
 				F1000000000000000000000D /* AppUITests.xctest */,
+				F10000000000000000000090 /* OnlineHelper.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -138,10 +178,12 @@
 				F1000000000000000000001A /* Sources */,
 				F10000000000000000000014 /* Frameworks */,
 				F1000000000000000000001B /* Resources */,
+				F10000000000000000000092 /* Embed XPC Services */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				F1000000000000000000009B /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				F10000000000000000000010 /* Sources */,
@@ -190,6 +232,29 @@
 			productReference = F1000000000000000000000D /* AppUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		F10000000000000000000094 /* OnlineHelper */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000098 /* Build configuration list for PBXNativeTarget "OnlineHelper" */;
+			buildPhases = (
+				F10000000000000000000095 /* Sources */,
+				F10000000000000000000096 /* Frameworks */,
+				F10000000000000000000097 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F10000000000000000000093 /* OnlineHelper/Sources */,
+			);
+			name = OnlineHelper;
+			packageProductDependencies = (
+				F1000000000000000000009E /* OnlineHelper */,
+			);
+			productName = OnlineHelper;
+			productReference = F10000000000000000000090 /* OnlineHelper.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -225,6 +290,7 @@
 				F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */,
 				F10000000000000000000078 /* XCLocalSwiftPackageReference "../Packages/ReadingPages" */,
 				F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */,
+				F1000000000000000000009D /* XCLocalSwiftPackageReference "../Packages/OnlineModels" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F10000000000000000000018 /* Products */;
@@ -233,6 +299,7 @@
 			targets = (
 				F1000000000000000000000B /* App */,
 				F1000000000000000000001C /* AppUITests */,
+				F10000000000000000000094 /* OnlineHelper */,
 			);
 		};
 /* End PBXProject section */
@@ -246,6 +313,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		F1000000000000000000001F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F10000000000000000000097 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -269,6 +343,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F10000000000000000000095 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -276,6 +357,11 @@
 			isa = PBXTargetDependency;
 			target = F1000000000000000000000B /* App */;
 			targetProxy = F10000000000000000000009 /* PBXContainerItemProxy */;
+		};
+		F1000000000000000000009B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F10000000000000000000094 /* OnlineHelper */;
+			targetProxy = F1000000000000000000009C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -367,6 +453,36 @@
 			};
 			name = Release;
 		};
+		F10000000000000000000099 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = OnlineHelper/Support/OnlineHelper.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OnlineHelper/Support/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME) Online Models";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ONLINE_HELPER_IDENTIFIER)";
+				PRODUCT_MODULE_NAME = OnlineHelperProgram;
+				PRODUCT_NAME = "$(PRODUCT_DISPLAY_NAME) Online Models";
+				SKIP_INSTALL = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+			};
+			name = Debug;
+		};
+		F1000000000000000000009A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = OnlineHelper/Support/OnlineHelper.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OnlineHelper/Support/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME) Online Models";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ONLINE_HELPER_IDENTIFIER)";
+				PRODUCT_MODULE_NAME = OnlineHelperProgram;
+				PRODUCT_NAME = "$(PRODUCT_DISPLAY_NAME) Online Models";
+				SKIP_INSTALL = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -393,6 +509,15 @@
 			buildConfigurations = (
 				F10000000000000000000029 /* Debug */,
 				F1000000000000000000002A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F10000000000000000000098 /* Build configuration list for PBXNativeTarget "OnlineHelper" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F10000000000000000000099 /* Debug */,
+				F1000000000000000000009A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -439,6 +564,10 @@
 		F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/ListDrops;
+		};
+		F1000000000000000000009D /* XCLocalSwiftPackageReference "../Packages/OnlineModels" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/OnlineModels;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -517,6 +646,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */;
 			productName = ListDrops;
+		};
+		F1000000000000000000009E /* OnlineHelper */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000009D /* XCLocalSwiftPackageReference "../Packages/OnlineModels" */;
+			productName = OnlineHelper;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

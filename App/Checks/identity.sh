@@ -16,6 +16,8 @@ people=$(setting Release PRODUCT_BUNDLE_IDENTIFIER)
 [[ -n "$people" ]] || { echo "Xcode gave no identifier."; exit 1; }
 expect "The identifier people get" "$people" "$(setting Release PRODUCT_IDENTIFIER_PREFIX)"
 expect "The identifier for testing" "$(setting Debug PRODUCT_BUNDLE_IDENTIFIER)" "$people.debug"
+expect "The helper people get" "$(setting Release ONLINE_HELPER_IDENTIFIER)" "$people.online-models"
+expect "The helper for testing" "$(setting Debug ONLINE_HELPER_IDENTIFIER)" "$people.debug.online-models"
 expect "What people get, for a book" "$(setting Release PROJECT_HANDLER_RANK)" "Owner"
 expect "A build for testing, for a book" "$(setting Debug PROJECT_HANDLER_RANK)" "None"
 echo "The app is $people. Builds for testing keep apart from it."

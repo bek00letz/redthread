@@ -1,0 +1,104 @@
+import Foundation
+import OnlineModels
+
+/// One request, before the address and the key are added.
+struct Letter {
+    var path: String
+    var query: [URLQueryItem] = []
+    var headers: [String: String] = [:]
+    /// Nil only asks for something.
+    var body: Data?
+
+    func url(at address: ServiceAddress) -> URL {
+        let url = address.url.appending(path: path)
+        return query.isEmpty ? url : url.appending(queryItems: query)
+    }
+}
+
+enum Asked { case list, question }
+
+/// A way of talking to a service. Another way is another value of this type.
+protocol Talking: Sendable {
+    func listing(after: String?) -> Letter
+    func models(in data: Data) throws(OnlineProblem) -> (models: [OnlineCard], next: String?)
+    func asking(_ question: OnlineQuestion, _ model: OnlineCard) -> Letter
+    /// What was used counts also when the answer is of no use.
+    func answer(in data: Data) -> (Result<String, OnlineProblem>, Used)
+    /// Reads the reason and not only the number: "too fast" and "no credit" can have the same one.
+    func problem(_ refusal: Refusal, about: Asked) -> OnlineProblem
+}
+
+extension Way {
+    var talking: any Talking {
+        switch self {
+        case .anthropic: AnthropicWay()
+        case .openAI: OpenAIWay(isCopy: false)
+        case .likeOpenAI: OpenAIWay(isCopy: true)
+        }
+    }
+}
+
+/// A service said no. Its own words are only looked at here. They go nowhere, because some repeat what was sent.
+struct Refusal {
+    private struct Body: Decodable {
+        struct Reason: Decodable {
+            struct Details: Decodable { var error_code: String? }
+            var type: String?
+            var message: String?
+            var code: String?
+            var details: Details?
+
+            enum CodingKeys: CodingKey { case type, message, code, details }
+            /// Each by itself: some write a number where others write a word.
+            init(from decoder: any Decoder) throws {
+                let parts = try decoder.container(keyedBy: CodingKeys.self)
+                type = try? parts.decode(String.self, forKey: .type)
+                message = try? parts.decode(String.self, forKey: .message)
+                code = try? parts.decode(String.self, forKey: .code)
+                details = try? parts.decode(Details.self, forKey: .details)
+            }
+        }
+        var error: Reason
+    }
+
+    var status: Int
+    var type: String?
+    var code: String?
+    var message = ""
+    /// Seconds.
+    var wait: Double?
+
+    init(_ response: HTTPURLResponse, _ data: Data, now: Date) {
+        status = response.statusCode
+        if let reason = try? JSONDecoder().decode(Body.self, from: data).error {
+            (type, code, message) = (reason.type, reason.details?.error_code ?? reason.code, reason.message ?? "")
+        }
+        func number(_ name: String) -> Double? { response.value(forHTTPHeaderField: name).flatMap(Double.init) }
+        let named = number("Retry-After-Ms").map { $0 / 1000 } ?? number("Retry-After")
+            ?? response.value(forHTTPHeaderField: "Retry-After").flatMap(Self.date).map { $0.timeIntervalSince(now) }
+        wait = named.flatMap { $0.isFinite ? max($0, 0) : nil }
+    }
+
+    private static func date(_ text: String) -> Date? {
+        let form = DateFormatter()
+        (form.locale, form.timeZone) = (Locale(identifier: "en_US_POSIX"), TimeZone(identifier: "GMT"))
+        form.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        return form.date(from: text)
+    }
+
+    func says(_ words: String) -> Bool { message.range(of: words, options: .caseInsensitive) != nil }
+
+    /// What the number alone means, where a service gives no better reason.
+    func plainly(about: Asked) -> OnlineProblem {
+        switch status {
+        case 401: .wrongKey
+        case 402: .noCredit
+        case 403: .notAllowed
+        case 404: about == .list ? .nobodyThere : .modelGone
+        case 408, 504: .tooSlow
+        case 413: .tooLong
+        case 429, 503, 529: .busy(wait: wait)
+        default: .failed
+        }
+    }
+}

@@ -14,6 +14,8 @@ PROJECT_TYPE_IDENTIFIER = $(PRODUCT_IDENTIFIER_PREFIX).project
 // itself as the app that opens their books.
 APP_IDENTIFIER = $(PRODUCT_IDENTIFIER_PREFIX)
 APP_IDENTIFIER[config=Debug] = $(PRODUCT_IDENTIFIER_PREFIX).debug
+// The helper keeps what the author said yes to under its own.
+ONLINE_HELPER_IDENTIFIER = $(APP_IDENTIFIER).online-models
 PROJECT_HANDLER_RANK = Owner
 PROJECT_HANDLER_RANK[config=Debug] = None
 

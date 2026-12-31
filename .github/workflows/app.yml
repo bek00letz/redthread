@@ -89,6 +89,15 @@ jobs:
             "com.apple.security.automation.apple-events": true,
             "com.apple.security.temporary-exception.apple-events": ["com.apple.Pages", "com.apple.iWork.Pages"]
           }' "$RUNNER_TEMP/rights.json"
+          # Beside it only the helper for online models. It has the network, and nothing else.
+          [[ "$(ls "$app/Contents/XPCServices" | wc -l)" -eq 1 && ! -e "$app/Contents/PlugIns" ]]
+          codesign --display --entitlements - --xml "$app"/Contents/XPCServices/*.xpc | plutil -convert json -o - - | tee "$RUNNER_TEMP/helper.json"; echo
+          jq -e '. == {
+            "com.apple.security.app-sandbox": true,
+            "com.apple.security.network.client": true
+          }' "$RUNNER_TEMP/helper.json"
+          if grep -qa 'NetworkTransport' "$app"/Contents/MacOS/*; then echo "The app has the helper's network in it"; exit 1; fi
+          grep -qa 'NetworkTransport' "$app"/Contents/XPCServices/*.xpc/Contents/MacOS/*
           plutil -p "$app/Contents/Info.plist"
           # Test material stays out.
           if grep -rqa -e 'Marrow' -e 'RehearsalFolder' "$app"; then echo "Test material is in the app"; exit 1; fi

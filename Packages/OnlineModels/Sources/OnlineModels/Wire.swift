@@ -1,0 +1,47 @@
+import Foundation
+
+/// A request on its way to the helper. The only shape in which a key can be encoded, and nobody outside this package can make one.
+package enum Wire: Codable, Sendable {
+    package struct Key: Codable, Sendable { var address: ServiceAddress; var secret: String }
+
+    case models(Service, Key)
+    case tryOut(Service, Key, model: OnlineCard)
+    case ask(OnlineQuestion, Service, Key, model: OnlineCard, errand: Errand)
+    case sayYes(book: String, Service)
+    case takeBack(book: String, ServiceAddress)
+    case yeses(book: String)
+    case sent(book: String)
+    /// The caller no longer waits for what it asked on this line. macOS tells the other side only after the answer is
+    /// there, and until then the question would go on.
+    case stop
+
+    package init(_ request: OnlineRequest) {
+        func packed(_ key: ServiceKey) -> Key { Key(address: key.address, secret: key.secret) }
+        self = switch request {
+        case .models(let service, let key): .models(service, packed(key))
+        case .tryOut(let service, let key, let model): .tryOut(service, packed(key), model: model)
+        case .ask(let question, let service, let key, let model, let errand): .ask(question, service, packed(key), model: model, errand: errand)
+        case .sayYes(let book, let service): .sayYes(book: book, service)
+        case .takeBack(let book, let address): .takeBack(book: book, address)
+        case .yeses(let book): .yeses(book: book)
+        case .sent(let book): .sent(book: book)
+        }
+    }
+
+    /// Nil if the key can't be one, and for `stop`.
+    package var request: OnlineRequest? {
+        func unpacked(_ key: Key) -> ServiceKey? { ServiceKey(key.secret, for: key.address) }
+        switch self {
+        case .models(let service, let key): return unpacked(key).map { .models(service, $0) }
+        case .tryOut(let service, let key, let model): return unpacked(key).map { .tryOut(service, $0, model: model) }
+        case .ask(let question, let service, let key, let model, let errand): return unpacked(key).map { .ask(question, service, $0, model: model, for: errand) }
+        case .sayYes(let book, let service): return .sayYes(book: book, service)
+        case .takeBack(let book, let address): return .takeBack(book: book, address)
+        case .yeses(let book): return .yeses(book: book)
+        case .sent(let book): return .sent(book: book)
+        case .stop: return nil
+        }
+    }
+
+    package var isStop: Bool { if case .stop = self { true } else { false } }
+}
