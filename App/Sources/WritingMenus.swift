@@ -72,7 +72,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
                 let isUsual = offer == form.usualSection
                 items.append(item(offer, isUsual: isUsual, exists: existing.contains(offer.role)))
                 if isUsual, form.usesScenes, kind == .section {
-                    items.append(Self.newScene())
+                    items += [Self.newScene(), Self.setLoose()]
                 }
             }
         }
@@ -94,6 +94,10 @@ final class WritingMenu: NSObject, NSMenuDelegate {
 
     static func newScene() -> NSMenuItem {
         MainMenu.item("New scene", #selector(ProjectSplitController.newScene(_:)), "n", [.command, .option])
+    }
+
+    static func setLoose() -> NSMenuItem {
+        MainMenu.item("Set as loose scene", #selector(ProjectSplitController.setAsLooseScene(_:)))
     }
 
     // MARK: Rows
@@ -190,11 +194,12 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     }
 
     /// For the menu of a right click on the page.
-    static func pageItems() -> [NSMenuItem] {
+    /// - Parameter canSetLoose: whether words are selected that can wait as a scene of their own.
+    static func pageItems(canSetLoose: Bool = false) -> [NSMenuItem] {
         let item = showStyles()
         // Shortcuts belong in the menu bar.
         item.keyEquivalent = ""
-        return [item]
+        return (canSetLoose ? [setLoose()] : []) + [item]
     }
 
     /// Below the others, for a right click on a picture. Deleting it from the text is what the Delete key does.

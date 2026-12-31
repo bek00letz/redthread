@@ -234,6 +234,14 @@ class WritingView: CheckedView {
         return owner?.dragged(drop) ?? drop()
     }
 
+    /// The dragged words were taken by the app, which has already changed the project.
+    var isDragDone = false
+
+    override func draggingSession(_ session: NSDraggingSession, endedAt point: NSPoint, operation: NSDragOperation) {
+        super.draggingSession(session, endedAt: point, operation: isDragDone ? [] : operation)
+        isDragDone = false
+    }
+
     // MARK: Spelling
 
     override func isLeftAlone(_ range: NSRange) -> Bool {

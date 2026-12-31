@@ -643,6 +643,33 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
     }
 
+    /// Whether something is selected that can wait as a scene of its own.
+    public var canSetLoose: Bool { session.isEditable && session.project.canSetLoose(selection.range, in: section) }
+
+    /// Takes the selected words out of the page. They wait as a scene under Not placed, and the caret stands where they were.
+    /// - Returns: the sections that hold the new scenes, one for each scene the words came from.
+    @discardableResult
+    public func setLoose() -> [SectionID] {
+        var holders: [SectionID] = []
+        perform("Set as loose scene") { project, ids, id, range in
+            let result = try project.setLoose(range, in: id, ids: &ids)
+            holders = result.holders
+            return result.caret
+        }
+        return holders
+    }
+
+    /// Whether these are the words that are selected here, on their way somewhere.
+    public func isSource(of drag: any NSDraggingInfo) -> Bool { drag.draggingSource as? NSView === page }
+
+    /// The same for words that are let go of outside the page.
+    public func setDraggedLoose() -> [SectionID] {
+        let holders = setLoose()
+        // AppKit would delete what is selected once more, as for words that were moved to another app.
+        page.isDragDone = true
+        return holders
+    }
+
     // MARK: The project changed
 
     private func projectDidChange(_ change: ProjectSession.Change) {

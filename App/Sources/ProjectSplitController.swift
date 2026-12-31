@@ -94,6 +94,13 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.onName = { [weak self] item, title in self?.rename(item, to: title) }
         sidebar.onDelete = { [weak self] item in self?.delete(item) }
         sidebar.moves = { [weak self] id in self?.moves(id) }
+        sidebar.takesWords = { [weak self] drag in self?.source(of: drag)?.canSetLoose ?? false }
+        sidebar.onWords = { [weak self] drag in
+            guard let self, let page = source(of: drag) else { return false }
+            let holders = page.setDraggedLoose()
+            showLoose(holders)
+            return !holders.isEmpty
+        }
         sidebar.onMove = { [weak self] moves, slot in self?.move(moves, to: slot) }
         sidebar.spokenMoves = { [weak self] id in self?.spokenActions(id) ?? [] }
         sidebar.onOpenBeside = { [weak self] item in self?.openBeside(item) }
@@ -351,6 +358,9 @@ final class ProjectSplitController: NSSplitViewController {
         host.show(pages)
         view.layoutSubtreeIfNeeded()
     }
+
+    /// The page these words are dragged from. Nil if they come from anywhere else.
+    private func source(of drag: any NSDraggingInfo) -> SectionEditor? { pages?.pages.first { $0.isSource(of: drag) } }
 
     func focusText() { editor?.focus() }
     /// Now, so that the letter after a key isn't lost. And once more, because a list takes the keyboard for itself while it

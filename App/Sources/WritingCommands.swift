@@ -45,6 +45,22 @@ extension ProjectSplitController {
         editor?.focus()
     }
 
+    /// The selected words wait under Not placed. The author stays on their page.
+    @objc func setAsLooseScene(_ sender: Any?) {
+        guard let editor, editor.canSetLoose else { return NSSound.beep() }
+        showLoose(editor.setLoose())
+        editor.focus()
+    }
+
+    func showLoose(_ holders: [SectionID]) {
+        guard let last = holders.last else { return }
+        sidebar.reveal(.section(last))
+        // The rows show where the words went. Someone who can't see them is told.
+        NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: "Moved to \(SectionNames.name(of: .unplaced))", .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+        ])
+    }
+
     // MARK: Rows of the sidebar
 
     /// What a command is about: the row its menu was opened on, or the one the author is at.
@@ -180,6 +196,7 @@ extension ProjectSplitController {
         case #selector(redo(_:)): return title("Redo", session.redoName)
         case #selector(newChapter(_:)): return session.isEditable
         case #selector(newScene(_:)): return session.isEditable && editor != nil
+        case #selector(setAsLooseScene(_:)): return editor?.canSetLoose == true
         case #selector(addSection(_:)):
             let offer = menuItem?.representedObject as? ProjectForm.Offer
             return session.isEditable || offer.flatMap(session.project.existing) != nil
