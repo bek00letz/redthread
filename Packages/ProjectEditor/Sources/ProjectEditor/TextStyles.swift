@@ -21,6 +21,8 @@ extension ProjectForm.TextElement {
         case .paragraph: return "Body text"
         case .heading where level ?? 1 > 1: return "Subheading"
         // What somebody calls them who has never seen a script.
+        // The one row a book has for a page of script. It begins with what happens.
+        case .action where emptied != nil: return "Script"
         case .cue: return "Name"
         case .dialogue: return "Line"
         case .parenthetical: return "Aside"
@@ -154,6 +156,10 @@ extension SectionEditor {
         changeLooks(element.title) { project, ids, id, range in try project.setElement(element, range, in: id, ids: &ids) }
     }
 
+    /// What the paragraphs here can be made: a little more in a page of script inside a book, so that a mistake there can be
+    /// put right.
+    public var elements: [ProjectForm.TextElement] { look.form.elements(among: touchedBlocks.map(\.block.kind)) }
+
     func state(of element: ProjectForm.TextElement) -> NSControl.StateValue {
         let blocks = touchedBlocks.map(\.block), count = blocks.count { element.describes($0.header) }
         return count == 0 ? .off : count == blocks.count ? .on : .mixed
@@ -195,6 +201,11 @@ extension SectionEditor {
         wordCount: Int
     ) -> [NSTextCheckingResult] {
         let range = range.intersection(NSRange(location: 0, length: storage.length)) ?? NSRange()
+        // A name nobody has heard of, "int." and places. A capital that macOS wants to give them is there already.
+        let results = results.filter { result in
+            result.resultType != .correction || !NSLocationInRange(result.range.location, range)
+                || storage.attribute(.shownInCapitals, at: result.range.location, effectiveRange: nil) == nil
+        }
         var foreign: [(range: NSRange, language: LanguageTag)] = []
         storage.enumerateAttributes(in: range) { attributes, run, _ in
             let marks = (attributes[.textMarks] as? AttributeBox<Marks>)?.value

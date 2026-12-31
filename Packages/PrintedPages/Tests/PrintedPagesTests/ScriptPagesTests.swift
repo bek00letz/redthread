@@ -52,6 +52,23 @@ import Testing
         #expect(book.report.lines.isEmpty && page.number == nil)
     }
 
+    /// In the letters of the book and between its edges, with names and asides as in any script. A heading begins nothing there.
+    @Test func aPageOfScriptInANovelIsAPageOfTheNovel() throws {
+        var book = Book("", author: "")
+        try book.add("Two reels", .chapter, [[
+            book.block("She wrote it down.", .paragraph), book.block("int. kitchen - night", .sceneHeading), book.block("Rain.", .action), book.block("Jonas", .cue),
+            book.block("gently", .parenthetical), book.block("I did.", .dialogue), book.block("She read it twice.", .paragraph),
+        ]])
+        for (design, step, indent) in [(PageDesign.book(.a5), 20.0, 15.0), (.manuscript(.a4), 36, 36)] {
+            let pages = try PrintedPages(book.project, design: design), page = try #require(pages.pages.last)
+            let lines = page.lines.suffix(7), left = try #require(lines.dropFirst().first).x
+            #expect(lines.map { pages.texts[$0.text].words($0.range) } == ["She wrote it down.", "INT. KITCHEN - NIGHT", "Rain.", "JONAS", "(gently)", "I did.", "She read it twice."])
+            #expect(lines.dropFirst().map { (($0.x - left) * 10).rounded() / 10 } == [0, 0, step * 4, step * 3, step * 2, indent])
+            #expect(pages.pages.count == 1 || pages.pages.count == 2 && design.size == PageDesign.manuscript(.a4).size, "\(pages.pages.count)")
+            #expect(pages.report.lines.isEmpty)
+        }
+    }
+
     @Test func aPlayNumbersItsActsAndScenes() throws {
         var book = Book("The salt road", author: "A. Writer", form: .stagePlay)
         for _ in 0..<2 {

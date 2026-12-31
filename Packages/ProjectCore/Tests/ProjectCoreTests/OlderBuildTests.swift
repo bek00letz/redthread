@@ -139,7 +139,7 @@ struct OlderBuildTests {
     }
 
     /// It shows the names as they were typed and has its own order for Return. The words and what they are stay.
-    @Test("A screenplay and a play are the same file for both, and can be written in", arguments: [FormID.screenplay, .stagePlay])
+    @Test("A screenplay, a play and a novel with a page of script are the same file for both, and can be written in", arguments: [FormID.screenplay, .stagePlay, .novel])
     func scripts(_ form: FormID) throws {
         var book = try PictureRoomTests.Book()
         try book.package.project.setForm(form, ids: &book.ids)

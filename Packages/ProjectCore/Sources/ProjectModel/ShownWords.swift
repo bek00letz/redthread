@@ -88,7 +88,7 @@ extension ProjectForm {
 
     /// One line that is always over at Return: what comes behind it is something else.
     func isOneLine(_ kind: BlockKind) -> Bool {
-        isScript && [.sceneHeading, .cue, .parenthetical, .transition].contains(kind)
+        [.sceneHeading, .cue, .parenthetical, .transition].contains(kind)
     }
 }
 

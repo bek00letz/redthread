@@ -65,6 +65,35 @@ struct ScriptPageTests {
         #expect(!bench.text.contains("ANSGAR") && !bench.text.contains("(") && !bench.text.contains("\t"))
     }
 
+    @Test("A page of script in a novel is written like any other, and an empty line leads back to the text")
+    func inANovel() throws {
+        let bench = try bench(.novel, [(.paragraph, "She wrote it down."), (.paragraph, "")]), form = ProjectForm.named(.novel)
+        atEnd(bench)
+        #expect(bench.editor.elements.map(\.title) == ["Body text", "Heading", "Subheading", "Quote", "Epigraph", "Letter", "Verse", "Script"])
+        let scenes = bench.current.scenes.count
+        bench.editor.setElement(try #require(form.elements.last))
+        #expect(bench.editor.state(of: try #require(form.elements.last)) == .on)
+        press("int. ferry - night⏎Fog.⏎⇥Ansgar⏎⇥quietly)⏎Stand.⏎Ilse⏎No.⏎", bench)
+        #expect(bench.editor.offered?.offer.rest == "Ansgar")
+        #expect(bench.editor.elements.map(\.title).suffix(6) == ["Script", "Scene heading", "Name", "Line", "Aside", "Transition"])
+        press("⇥⏎Then sit.⏎⏎⏎She read it twice.", bench)
+        #expect(lines(bench) == [
+            "paragraph She wrote it down.", "scene-heading int. ferry - night", "action Fog.", "cue Ansgar", "parenthetical quietly", "dialogue Stand.",
+            "cue Ilse", "dialogue No.", "cue Ansgar", "dialogue Then sit.", "paragraph She read it twice.",
+        ])
+        #expect(bench.current.scenes.count == scenes && bench.editor.offered == nil && bench.editor.elements == form.elements)
+        #expect(try shapes(bench, line: 1) == "INT. FERRY - NIGHT" && shapes(bench, line: 3) == "ANSGAR" && shapes(bench, line: 10) == "She read it twice.")
+        #expect(bench.editor.quoteMarks.map(\.words) == ["(", ")"])
+        // A name put right there and back, in the middle of a book.
+        bench.select(try #require(bench.current.position(of: bench.current.blocks[2].id)))
+        let name = try #require(bench.editor.elements.first { $0.kind == .cue })
+        bench.editor.setElement(name)
+        #expect(try shapes(bench, line: 2) == "FOG.")
+        bench.session.undo()
+        #expect(try shapes(bench, line: 2) == "Fog.")
+        bench.check()
+    }
+
     @Test("Capitals follow what a line is, there and back, and the words never change")
     func capitals() throws {
         let bench = try bench(.screenplay, [(.action, "Ilse"), (.action, "Straße, ganz groß.")])
@@ -100,9 +129,9 @@ struct ScriptPageTests {
         #expect(bench.editor.quoteMarks.count == 2)
     }
 
-    @Test("Tab types a tab wherever it did, and always in a book")
+    @Test("Tab types a tab wherever it did, and always in the text of a book")
     func ordinaryTab() throws {
-        for (form, kind, words) in [(FormID.novel, BlockKind.paragraph, ""), (.novel, .cue, ""), (.novel, .paragraph, "Fog."), (.screenplay, .action, "Fog."), (.screenplay, .sceneHeading, "")] {
+        for (form, kind, words) in [(FormID.novel, BlockKind.paragraph, ""), (.novel, .letter, ""), (.novel, .paragraph, "Fog."), (.novel, .cue, "Ansgar"), (.screenplay, .action, "Fog."), (.screenplay, .sceneHeading, "")] {
             let bench = try bench(form, [(kind, ExactString(words))])
             atEnd(bench)
             press("⇥", bench)
@@ -175,6 +204,15 @@ struct ScriptPageTests {
         empty.check()
     }
 
+    @Test("macOS corrects what somebody says, and no name and no heading")
+    func corrections() throws {
+        let bench = try bench(.screenplay, [(.sceneHeading, "int. quai"), (.cue, "Ilze"), (.dialogue, "Teh lamp.")])
+        let found = [(0, 3), (10, 4), (15, 3)].map { NSTextCheckingResult.correctionCheckingResult(range: NSRange(location: $0.0, length: $0.1), replacementString: "Other") }
+        let mark = NSTextCheckingResult.spellCheckingResult(range: NSRange(location: 10, length: 4)), all = NSRange(location: 0, length: bench.editor.storage.length)
+        let kept = bench.editor.textView(bench.page, didCheckTextIn: all, types: 0, results: found + [mark], orthography: NSOrthography(dominantScript: "Latn", languageMap: ["Latn": ["en"]]), wordCount: 0)
+        #expect(kept == [found[2], mark])
+    }
+
     @Test("New scene and three stars begin with a heading")
     func newScene() throws {
         let bench = try bench(.screenplay, [(.sceneHeading, "int. ferry"), (.action, "Fog.")])
@@ -187,14 +225,14 @@ struct ScriptPageTests {
 
     @Test("Another kind of project shows the same words otherwise, and Undo takes it back")
     func changingForm() throws {
-        let bench = try bench(.novel, [(.cue, "Ansgar"), (.parenthetical, "quietly"), (.dialogue, "Stand.")])
+        let bench = try bench(.stagePlay, [(.sceneHeading, "The deck."), (.stageDirection, "Fog."), (.cue, "Ansgar")])
         let words = bench.text
-        #expect(try shapes(bench, line: 0) == "Ansgar" && bench.editor.quoteMarks.isEmpty)
+        #expect(try shapes(bench, line: 0) == "The deck." && shapes(bench, line: 2) == "ANSGAR")
         try bench.session.change("Screenplay") { project, ids in try project.setForm(.screenplay, ids: &ids); return nil }
-        #expect(try shapes(bench, line: 0) == "ANSGAR" && bench.editor.quoteMarks.count == 2)
+        #expect(try shapes(bench, line: 0) == "THE DECK." && shapes(bench, line: 2) == "ANSGAR")
         bench.check()
         bench.session.undo()
-        #expect(try shapes(bench, line: 0) == "Ansgar" && bench.editor.quoteMarks.isEmpty && bench.text == words)
+        #expect(try shapes(bench, line: 0) == "The deck." && bench.text == words)
         bench.check()
     }
 
@@ -205,9 +243,11 @@ struct ScriptPageTests {
         let bench = try Bench(project, section: id), row = bench.editor.kinds
         #expect(row.isOffered && row.buttons.map(\.words) == ["Novel", "Screenplay", "Stage play"])
         #expect(row.buttons.map(\.isChosen) == [true, false, false])
+        let places = row.buttons.map { $0.convert($0.bounds, to: bench.page) }
         row.fit(200)
         #expect(row.buttons.allSatisfy { $0.frame.maxX <= row.bounds.maxX && $0.frame.maxY <= row.bounds.maxY })
         row.buttons[1].onPress()
+        #expect(row.buttons.map { $0.convert($0.bounds, to: bench.page) } == places, "Nothing moves under the pointer")
         #expect(bench.session.project.form == .screenplay && row.isOffered && row.buttons.map(\.isChosen) == [false, true, false])
         #expect(bench.current.blocks.map(\.kind) == [.sceneHeading])
         #expect(bench.session.undo() && bench.session.project.form == .novel && bench.current.blocks.map(\.kind) == [.paragraph])
@@ -246,9 +286,9 @@ struct ScriptPageTests {
             return notes?.first?[.label] as? String
         }
         #expect([0, 11, 16, 23].map(word) == ["scene heading", nil, "name", "line"])
-        let book = try self.bench(.novel, [(.cue, "Ansgar")])
-        let plain = try #require(book.page.accessibilityAttributedString(for: NSRange(location: 0, length: 7)))
-        #expect(plain.attribute(.accessibilityAnnotationTextAttribute, at: 0, effectiveRange: nil) == nil)
+        // The text of a book needs no word, and a page of script in it does from its first line.
+        let book = try self.bench(.novel, [(.paragraph, "Fog."), (.quote, "Salt"), (.action, "Rain."), (.cue, "Ansgar")])
+        #expect(book.editor.scriptLines(in: NSRange(location: 0, length: 22)).map(\.1) == ["script", "name"])
     }
 
     @Test("A name with a hole in it is marked like any other")
@@ -262,6 +302,7 @@ struct ScriptPageTests {
     func names() {
         #expect(ProjectForm.named(.screenplay).elements.map(\.title) == ["Scene heading", "Action", "Name", "Line", "Aside", "Transition", "Body text"])
         #expect(ProjectForm.named(.stagePlay).elements.map(\.title) == ["Setting", "Stage direction", "Name", "Line", "Aside", "Heading", "Body text"])
+        #expect(ProjectForm.named(.novel).elements(among: [.cue]).suffix(6).map(\.title) == ["Script", "Scene heading", "Name", "Line", "Aside", "Transition"])
         let look = PageLook(size: 15, form: .screenplay), form = ProjectForm.named(.screenplay)
         #expect(form.elements.map { look.sample(of: $0, in: "en").text.string } == ["SCENE HEADING", "Action", "NAME", "Line", "(Aside)", "TRANSITION", "Body text"])
     }

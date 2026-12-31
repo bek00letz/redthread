@@ -73,6 +73,9 @@ struct ScriptOpeningTests {
         #expect(book.summary.title == "3 scenes, \(book.project.wordCount) words")
         #expect(book.summary.details == "There is also 1 script and 1 act.")
         #expect(book.report.lossWords(from: .fountain) == "1 thing didn’t come across." && book.report.plainText.contains("Or snow?"))
+        // As the window test opens it.
+        let other = try self.file("Title: The late ferry\n\nINT. FERRY HOUSE - NIGHT\n\nRain on the window. [[Or snow?]]\n\nILSE\nWho left the lamp on?\n\nEXT. QUAY - DAY\n\nNobody.").book()
+        #expect(other.summary.title.hasPrefix("2 scenes, ") && other.report.lossWords(from: .fountain) == "1 thing didn’t come across.")
         #expect(try self.file("INT. BOAT - DAY\n\nRain.").book().summary.details == nil)
     }
 

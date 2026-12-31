@@ -52,9 +52,9 @@ struct RenameTests {
     // MARK: What becomes of the words
 
     /// The page shows MARTA. The book says "Marta", so it is a name like any other.
-    @Test("The names above the lines of a script are renamed as they were typed")
-    func inAScript() async throws {
-        var story = try Story("Marta Vance waits.\nMarta\nI said no.\nMarta (V.O.)\nNever.", rename: names, only: settled, form: .screenplay)
+    @Test("The names above the lines of a script are renamed as they were typed, also in a novel", arguments: [FormID.screenplay, .novel])
+    func inAScript(_ form: FormID) async throws {
+        var story = try Story("Marta Vance waits.\nMarta\nI said no.\nMarta (V.O.)\nNever.", rename: names, only: settled, form: form)
         let kinds: [BlockKind] = [.action, .cue, .dialogue, .cue, .dialogue]
         for id in story.project.outline.all {
             var section = try #require(story.project.sections[id])

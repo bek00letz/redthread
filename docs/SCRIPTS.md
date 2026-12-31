@@ -1,6 +1,6 @@
 # Scripts
 
-Screenplays and stage plays. **Built: writing, pages and Fountain files**, the first two parts of the [order](#order). The author has seen pictures of it and decided the two costly things: capitals and the brackets of an aside are shown and not stored, and in a script every scene heading begins a scene. Everything else is a proposal they can overrule. What isn't built yet says so.
+Screenplays and stage plays. **Built: writing, pages, Fountain files and a page of script in a novel**, the first three parts of the [order](#order). The author has seen pictures of it and decided the two costly things: capitals and the brackets of an aside are shown and not stored, and in a script every scene heading begins a scene. Everything else is a proposal they can overrule. What isn't built yet says so.
 
 ## Saying what a project is
 
@@ -24,7 +24,7 @@ Screenplays and stage plays. **Built: writing, pages and Fountain files**, the f
 
 - In a stage play "action" is a stage direction and "scene heading" is the setting. Everything else is the same.
 - **Signs somebody already knows work too, and nobody needs them:** "int.", "ext.", "i/e." or "int/ext." at the start of an action makes a scene heading, and "(" at the start of a line makes an aside. They work as well where a name is waiting. A sign is an undo of its own, so one undo leaves what was typed.
-- **Tab stays an ordinary tab** in a line that has words, in an empty heading or transition, and everywhere outside scripts. Control-Tab leaves the page, as always.
+- **Tab stays an ordinary tab** in a line that has words, in an empty heading or transition, and in the text of a book. Control-Tab leaves the page, as always.
 - **In the middle of a heading or a name, Return** makes the rest what would come next.
 - **The ")" somebody types at the end of an aside** is taken as the one the page already shows.
 - **The names on screen are plain:** Scene heading, Action, Name, Line, Aside, Transition, instead of cue, dialogue and parenthetical.
@@ -37,10 +37,11 @@ Screenplays and stage plays. **Built: writing, pages and Fountain files**, the f
 - A new name is just typed. It is offered from then on.
 - Everything offered comes from the lines of this script, never from what the app found out.
 - While a letter is still being composed nothing is offered and no sign is looked for.
+- **macOS corrects no name and no heading,** if it corrects spelling at all. Nobody has heard of most names, and their capitals are there already.
 
 **Putting a mistake right:** Aa, the list at the cursor or ⌥⌘0 to 6 change what a line is, and never its words. If "Ilse" becomes a name, the action right below becomes her line, in the same undo. If a name becomes something else, her line follows it.
 
-**In every script a scene heading begins a scene.** Making one splits the scene there. The sidebar then lists the scenes by their headings, which it does already for scenes without a title. A line that is a heading no longer joins its scene to the one above, unless that scene has a title, a note or a label of its own. In a novel a heading splits nothing, because a page of script stays inside its chapter.
+**In every script a scene heading begins a scene.** Making one splits the scene there. The sidebar then lists the scenes by their headings, which it does already for scenes without a title. A line that is a heading no longer joins its scene to the one above, unless that scene has a title, a note or a label of its own. In a novel a heading splits nothing ([below](#a-script-inside-a-novel)).
 
 ## Why it was built this way
 
@@ -49,7 +50,7 @@ Screenplays and stage plays. **Built: writing, pages and Fountain files**, the f
 - **Capitals and the round brackets of an aside are shown and not stored,** like the marks of a quote. The file says "Ansgar", the page ANSGAR. `ProjectForm.marks(around:in:)` and `capitals` are the one answer to both, for the page, paper, e-books, Word and copying. A letter that would become two, such as "ß", stays as it is. Brackets somebody typed are never doubled.
 - **The reading already goes by names and headings.** A trial with rules alone, without a model, on an invented screenplay found every speaker, the places Ferry and Marrow End with somebody there, and that "I have green eyes" is what Ilse says.
 - **Not read yet:** day and night in a heading, and the setting of a stage play, which is a sentence and no name. Who is in a scene could be certain from the names above the lines, and is still a finding like any other.
-- **Which key leads where is a table** in `Form.swift`. `Script.swift` has what follows for the lines around, and `ScriptOffers.swift` what is offered. A novel passes through none of it: `NovelUnchangedTests` and `NovelPagesUnchangedTests` compare with what the build before made.
+- **Which key leads where is a table** in `Form.swift`. `Script.swift` has what follows for the lines around, and `ScriptOffers.swift` what is offered. A book without a script passes through none of it: `NovelUnchangedTests`, `NovelFileUnchangedTests` and `NovelPagesUnchangedTests` compare its files, its Word file and its pages with what the builds before made, to the byte.
 
 ## Pages
 
@@ -71,11 +72,26 @@ Stage play:
 
 ## A script inside a novel
 
-Not built.
+A diary written like a film, a scene somebody acts out. The same in every form that is no script.
 
-- What Return and Tab do belongs to the kind of paragraph and not to the form. Today a name in a novel is followed by another name.
-- The styles of a novel get one more row, "Script". It makes the paragraph an action, and from there everything is as above. In a novel, Return in an empty action goes back to body text.
-- On book pages it is set in the letters of the book. Script pages belong to scripts.
+- **The styles have one more row, "Script".** It makes the paragraph an action, and from there Return, Tab, signs, names and places are those of a [screenplay](#writing-a-scene). An empty name, an empty action, and Return leads back to the text of the book.
+- **What the keys do belongs to the kind of paragraph and not to the form.** `ProjectForm.passage` is the table, and a test compares it with that of a screenplay. In the text itself "int." is a word and Tab is a Tab.
+- **The other rows are there only while the cursor is in such a page:** Scene heading, Name, Line, Aside and Transition, so that a mistake can be put right. They have no shortcut, because they aren't always there. This is the coordinator's to overrule.
+- **A name takes the action right below as its line, and never the text of the book.**
+- **It is set like a screenplay.** A stage direction pasted from a play stays one.
+
+| Part | What it does with it |
+|---|---|
+| Scene heading | Begins no scene. The page of script stays inside its chapter, and scenes are where the author parted them. |
+| Pages, PDF, Read as pages | In the letters and between the edges of the book, or of the manuscript. Names in capitals, asides in brackets. No (MORE): that belongs to script pages. |
+| Word | The styles of a script, with the capitals in the style. It comes back as it was typed. |
+| EPUB | Like the pages, in whatever letters the reader chose. |
+| Fountain | Not offered. The rest of the book has no place there. |
+| Reading for names | Goes by the kind of paragraph, as in a script: who speaks is known, and a heading is a place. |
+| Rename | "Jonas" is a name like any other, and the page shows the new one in capitals. |
+| Search, copying, VoiceOver | As in a script. VoiceOver also says "script" for an action, because it isn't the text of the book. |
+| Kind of project | Made a screenplay or a play, its headings begin scenes there, and action and stage direction become what that form has. |
+| An older build | Opens it, keeps every line what it is, and saves the same bytes. It shows names as they were typed and has no row for them. |
 
 ## Fountain and Final Draft
 
@@ -115,7 +131,7 @@ Not built.
 
 1. **Writing and pages. Built.** Say that a project is a screenplay or a stage play, Return and Tab, names and places offered, mistakes, headings that begin scenes, both kinds of pages with (MORE).
 2. **Fountain,** in and out. **Built.**
-3. **A script inside a novel.**
+3. **A script inside a novel. Built.**
 4. **What the reading can still learn:** times of day, who is in a scene.
 5. **Final Draft,** once somebody can open a file.
 6. Scene numbers, two people at once, cast lists made from the book.

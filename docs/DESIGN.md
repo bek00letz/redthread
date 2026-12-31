@@ -100,7 +100,7 @@ Chosen by the author, for writing on when something isn't known yet: a name, a s
 
 Asked for by the author: everything that can be typed as a sign, such as `***`, also has a button. Nobody needs to know the signs. The arrangement is the coordinator's proposal.
 
-- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
+- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu. In a page of script inside a book there are a few rows more ([SCRIPTS.md](SCRIPTS.md#a-script-inside-a-novel)).
 - **New scene** is a button of its own beside it, because it is used most.
 - **+** adds parts of the book, and only that: no scene, which has its own button, and nothing the book has already. The Section menu has those.
 - **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.

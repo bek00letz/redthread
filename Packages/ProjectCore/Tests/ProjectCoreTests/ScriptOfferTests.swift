@@ -50,7 +50,7 @@ struct ScriptOfferTests {
         #expect(try offered([(.sceneHeading, "int. ")]) == nil)
     }
 
-    @Test("Only at the end of a name or heading, only in scripts, and what is taken is written as it was")
+    @Test("Only at the end of a name or heading, also in a book, and what is taken is written as it was")
     func taken() throws {
         var page = try Page(.screenplay, Self.talk + [(.cue, "ANS")]), offers = ScriptOffers()
         let end = page.section.length - 1
@@ -61,7 +61,9 @@ struct ScriptOfferTests {
         #expect(page.lines.last == "cue Ansgar" && page.caret == page.section.length - 1)
         let more = offers.offer(at: page.caret, in: page.id, of: page.project)
         #expect(more == nil)
-        #expect(try offered(Self.talk + [(.cue, "An")], .novel) == nil)
+        #expect(try offered(Self.talk + [(.cue, "An")], .novel) == "sgar")
+        #expect(try offered(Self.talk + [(.paragraph, "An")], .novel) == nil)
+        #expect(try offered(Self.talk + [(.paragraph, "int. f")], .novel) == nil)
         #expect(try offered(Self.talk + [(.action, "An")]) == nil)
         #expect(try offered(Self.talk + [(.cue, "An")], .stagePlay) == "sgar")
         // Names in capitals from another app stay as they are, until one is typed as a name.

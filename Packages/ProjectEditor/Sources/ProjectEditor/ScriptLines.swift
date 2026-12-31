@@ -2,7 +2,7 @@ import AppKit
 import ProjectModel
 import ProjectSession
 
-// What the page does in a script and nowhere else: capitals that nobody typed, what Tab and a few signs lead to, and names
+// What the page does in a script, also in a page of one inside a book, and nowhere else: capitals that nobody typed, what Tab and a few signs lead to, and names
 // and places in grey behind the caret.
 
 extension NSAttributedString.Key {
@@ -19,6 +19,10 @@ final class CapitalShapes: NSObject, NSLayoutManagerDelegate, Sendable {
         properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>, font: NSFont, forGlyphRange range: NSRange
     ) -> Int {
         guard let storage = manager.textStorage, range.length > 0 else { return 0 }
+        // Nearly every line of a book. Nobody looks at its letters then.
+        let all = NSRange(location: characterIndexes[0], length: characterIndexes[range.length - 1] + 1 - characterIndexes[0])
+        var plain = NSRange()
+        if storage.attribute(.shownInCapitals, at: all.location, longestEffectiveRange: &plain, in: all) == nil, plain == all { return 0 }
         let text = storage.string as NSString
         var changed: [CGGlyph]?, run = NSRange(location: 0, length: 0), capitals: Capitals?
         for index in 0..<range.length {
@@ -119,9 +123,10 @@ struct OfferPlace {
 // MARK: - Reading aloud
 
 extension BlockKind {
-    /// What VoiceOver says about a line of a script. What happens is told in most of them and needs no word.
+    /// What VoiceOver says about a line of a script. In one, what happens is told in most of them and needs no word. In a
+    /// book it does, because it isn't the book's own text.
     func spokenName(in form: ProjectForm) -> String? {
-        guard form.isScript, self != .paragraph, self != form.telling, self != .heading else { return nil }
+        if form.isScript ? [.paragraph, .heading, form.telling].contains(self) : !form.passage.contains(where: { $0.kind == self }) { return nil }
         return form.element(self)?.title.lowercased()
     }
 }
@@ -139,7 +144,7 @@ extension WritingViewOwner {
 
 extension SectionEditor {
     func scriptLines(in range: NSRange) -> [(Range<Int>, String)] {
-        guard look.form.isScript, let blocks = session.project.sections[section]?.blocks else { return [] }
+        guard let blocks = session.project.sections[section]?.blocks else { return [] }
         var start = 0, found: [(Range<Int>, String)] = []
         for block in blocks {
             let end = start + block.length

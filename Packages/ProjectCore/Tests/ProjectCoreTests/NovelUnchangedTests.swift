@@ -4,24 +4,29 @@ import ProjectFile
 import ProjectModel
 import Testing
 
-/// Scripts brought rules of their own for Return, for headings and for what stands below a line. A book has none of them.
+/// Scripts brought rules of their own for Return, for headings and for what stands below a line. A book meets them only in
+/// a page of script inside it.
 @Suite("Writing a book is what it was before scripts")
 struct NovelUnchangedTests {
-    /// What this same session wrote with the build before scripts (12875e55), as a fingerprint of the files.
+    /// What this same session wrote with the build before books could have a page of script (36a6096c), as a fingerprint of the
+    /// files. That one wrote what the build before scripts did (12875e55), also with lines of a script among them.
     static let before: [(form: FormID, files: String)] = [
-        (.novel, "4ff4951d046d7889"), (.memoir, "689cd03500c9f835"), (.storyCollection, "00e9d58d8e0f4718"), (.essays, "3a8774bd589e64ca"), (.verse, "db00ee0901483e51"),
+        (.novel, "b1621bcd1b70d95a"), (.memoir, "d9eea9413e7acf41"), (.storyCollection, "cb98213d89c8b91d"), (.essays, "56e63999bc3f2df3"), (.verse, "0d455d99d7fdf6c4"),
     ]
 
-    @Test("The same keys leave the same files, also with lines of a script among them", arguments: before)
+    @Test("The same keys leave the same files", arguments: before)
     func sameFiles(_ form: FormID, _ files: String) throws {
-        #expect(try Self.session(form) == files)
+        let made = try Self.session(form)
+        #expect(made == files)
     }
 
     /// Two thousand keys and commands, every one decided by the seed.
     static func session(_ form: FormID) throws -> String {
         var project = try #require(try Samples.make(form)), ids = IdentityMaker.repeatable(41), dice = RepeatableGenerator(seed: 42)
-        let kinds: [BlockKind] = [.sceneHeading, .action, .cue, .dialogue, .parenthetical, .transition, .stageDirection]
+        let kinds: [BlockKind] = [.quote, .letter, .epigraph, .verse, .heading, "margin-note"]
         let rules = ProjectForm.named(form)
+        // The row for a page of script came later. Everything else is chosen as it was then.
+        let elements = rules.elements.filter { $0.kind != .action }
         for step in 0..<2000 {
             let all = project.outline.all, id = all[Int.random(in: 0..<all.count, using: &dice)]
             guard let section = project.sections[id] else { continue }
@@ -32,9 +37,9 @@ struct NovelUnchangedTests {
             case 0...3: try project.type(["int.", "(", ")", "salt ", "***", "a"].randomElement(using: &dice)!, replacing: at..<at, in: id, ids: &ids)
             case 4, 5: try project.type("", replacing: range, in: id, ids: &ids)
             case 6...8: try project.splitBlock(at: at, in: id, ids: &ids)
-            case 9: try project.set(rules.elements.randomElement(using: &dice)!, range, in: id, &ids)
+            case 9: try project.set(elements.randomElement(using: &dice)!, range, in: id, &ids)
             case 10:
-                // As pasted from a script, or typed in a newer version.
+                // As pasted, or typed in a newer version.
                 let block = section.location(at: at).block
                 let kind = kinds.randomElement(using: &dice)!
                 try project.updateBlock(block, in: id) { $0.kind = kind }
@@ -45,6 +50,8 @@ struct NovelUnchangedTests {
             }
         }
         #expect(project.problems() == [])
+        let script: Set<BlockKind> = [.sceneHeading, .action, .cue, .dialogue, .parenthetical, .transition, .stageDirection]
+        #expect(!project.sections.values.contains { $0.blocks.contains { script.contains($0.kind) } })
         var hash = SHA256()
         for (path, json) in ProjectParts.encode(project).sorted(by: { "\($0.key)" < "\($1.key)" }) {
             hash.update(data: Data("\(path)".utf8))

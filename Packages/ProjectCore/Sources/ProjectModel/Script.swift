@@ -1,7 +1,8 @@
 import Foundation
 
-// What is different while writing a screenplay or a play. Which key leads where is a table in `Form.swift`. Here is what
-// follows from it for the lines around: scenes begin at their headings, and a line belongs to the name above it.
+// What is different while writing a screenplay, a play or a page of script in a book. Which key leads where is a table in
+// `Form.swift`. Here is what follows from it for the lines around: a line belongs to the name above it, and in a project
+// that is a script scenes begin at their headings.
 
 extension Project {
     // MARK: The kind of project
@@ -27,8 +28,9 @@ extension Project {
             if isEmpty, !section.scenes.isEmpty, section.blocks.first?.kind == kinds[0].kind {
                 try setElement(kinds[1], 0..<0, in: id, ids: &ids)
             }
-            if old.isScript, rules.isScript, old.telling != rules.telling { try turnLines(old.telling, into: rules.telling, in: id) }
-            if rules.isScript { try beginScenes(in: id, ids: &ids) }
+            // A book can have a page of either in it.
+            if rules.isScript { try turnLines(rules.telling == .action ? .stageDirection : .action, into: rules.telling, in: id) }
+            try beginScenes(in: id, ids: &ids)
         }
     }
 
@@ -58,7 +60,7 @@ extension Project {
         return line.block
     }
 
-    /// The Tab key, in a line of a script that is still empty.
+    /// The Tab key, in a line of a script that is still empty, wherever that script is.
     /// - Returns: false if Tab means nothing else here than anywhere.
     public mutating func turnLine(at position: Int, in id: SectionID, ids: inout IdentityMaker) throws -> Bool {
         guard let kind = kindByTab(at: position, in: id), let element = ProjectForm.named(form).element(kind) else { return false }
@@ -69,7 +71,7 @@ extension Project {
     /// What Tab makes of the line at a position, or nil where it is an ordinary Tab.
     public func kindByTab(at position: Int, in id: SectionID) -> BlockKind? {
         let rules = ProjectForm.named(form)
-        guard rules.isScript, let block = emptyLine(at: position, in: id) else { return nil }
+        guard let block = emptyLine(at: position, in: id) else { return nil }
         return rules.element(block.kind)?.tabbed
     }
 
@@ -124,8 +126,9 @@ extension Project {
         return caret
     }
 
-    /// In a script every scene heading begins a scene.
+    /// In a script every scene heading begins a scene. In a book none does, because a page of script stays inside its chapter.
     mutating func beginScenes(in id: SectionID, ids: inout IdentityMaker) throws {
+        guard ProjectForm.named(form).isScript else { return }
         // The first and last pages of a book have no scenes.
         if let zone = outline.zone(of: id), zone == .front || zone == .back { return }
         while let position = sections[id]?.headingInsideScene {
@@ -144,9 +147,11 @@ extension Project {
         let scenes = before.sceneStartBlocks
         var changes: [(BlockID, BlockKind)] = []
         let spoken: Set<BlockKind> = [.dialogue, .parenthetical]
+        // The text of a book below a page of script is nobody's line.
+        let told: Set<BlockKind> = rules.isScript ? [rules.telling, .paragraph] : [.action, .stageDirection]
         if first == last, old[first].length > 0, new[first].kind == .cue, old[first].kind != .cue, first + 1 < old.count {
             let below = old[first + 1]
-            if [rules.telling, .paragraph].contains(below.kind), below.length > 0, !scenes.contains(below.id) { changes.append((below.id, .dialogue)) }
+            if told.contains(below.kind), below.length > 0, !scenes.contains(below.id) { changes.append((below.id, .dialogue)) }
         }
         if old[last].kind == .cue, !([.cue] + spoken).contains(new[last].kind) {
             for block in old[(last + 1)...] {
@@ -155,6 +160,7 @@ extension Project {
             }
         }
         for (block, kind) in changes { try updateBlock(block, in: id) { $0.kind = kind } }
+        guard rules.isScript else { return }
         // A heading that is none any more was the only reason for a scene here, unless the author has said something about it.
         for index in touched where old[index].kind == .sceneHeading && new[index].kind != .sceneHeading {
             guard let scene = sections[id]?.scenes.first(where: { $0.blocks.first?.id == old[index].id }), scene.header.isPlain,

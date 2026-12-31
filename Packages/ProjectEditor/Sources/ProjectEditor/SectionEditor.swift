@@ -124,7 +124,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         storage.addLayoutManager(layout)
         page = WritingView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
         super.init(nibName: nil, bundle: nil)
-        showsCapitals()
+        layout.delegate = CapitalShapes.shared
     }
 
     @available(*, unavailable)
@@ -1139,7 +1139,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     // MARK: Scripts
 
-    /// The Tab key. In an empty line of a script it leads to the other likely thing, and it takes what is offered.
+    /// The Tab key. In an empty line of a script, also inside a book, it leads to the other likely thing, and it takes what is offered.
     /// - Returns: false if it is an ordinary Tab here.
     func pressTab() -> Bool {
         if takeOffer() { return true }
@@ -1175,7 +1175,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     private func updateOffer() {
         let caret = page.selectedRange()
-        guard isOffering, look.form.isScript, session.isEditable, caret.length == 0, !page.hasMarkedText(), pending == nil,
+        guard isOffering, session.isEditable, caret.length == 0, !page.hasMarkedText(), pending == nil,
               let offer = offers.offer(at: caret.location, in: section, of: session.project)
         else { return offered = nil }
         offered = ShownOffer(offer: offer, position: caret.location)
@@ -1206,16 +1206,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard session.project.form != look.form.id, session.project.sections[section] != nil else { return }
         let selection = page.selectedRange()
         look = PageLook(size: look.size, form: session.project.form)
-        showsCapitals()
         keepingLine {
             fill()
             page.setSelectedRange(selection)
         }
         showNextLetter()
     }
-
-    /// Only a script has any. Elsewhere nobody asks about every letter.
-    private func showsCapitals() { layout.delegate = look.form.isScript ? CapitalShapes.shared : nil }
 
     // MARK: Styles
 

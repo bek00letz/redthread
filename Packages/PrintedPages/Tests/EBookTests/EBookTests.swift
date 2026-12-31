@@ -162,6 +162,20 @@ extension XMLDocument {
         #expect(made.report.lines.isEmpty)
     }
 
+    /// Set like the rest of the book, and nothing in the list of contents says that it is there.
+    @Test func aNovelCanHaveAPageOfScript() throws {
+        var book = Book("", author: "")
+        try book.add("Two reels", .chapter, [[
+            book.block("She wrote it down.", .paragraph), book.block("int. kitchen", .sceneHeading), book.block("Rain.", .action), book.block("Jonas", .cue),
+            book.block("gently", .parenthetical), book.block("I did.", .dialogue), book.block("She read it twice.", .paragraph),
+        ]])
+        let made = try EBook(book.project, pictures: RandomBook.picture), opened = try Opened(made.data)
+        let page = try #require(opened.pages.first?.page), body = try #require(page.rootElement()?.elements(forName: "body").first?.stringValue)
+        #expect(body.split(whereSeparator: \.isNewline).joined() == "Chapter 1Two reelsShe wrote it down.INT. KITCHENRain.JONAS(gently)I did.She read it twice.")
+        #expect(try page.values("//*[local-name()='p']/@class").map { $0.prefix { $0 != " " } } == ["paragraph", "scene-heading", "action", "cue", "parenthetical", "dialogue", "paragraph"])
+        #expect(made.report.lines.isEmpty)
+    }
+
     @Test func everythingLeadsSomewhere() throws {
         for seed in 100..<160 {
             var maker = RandomBook(seed: UInt64(seed))

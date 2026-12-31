@@ -45,7 +45,7 @@ final class StylesController: NSObject {
         // Beside Aa there is a button for a new scene already.
         let isAtCursor = if case .cursor = origin { true } else { false }
         list.show(
-            WritingMenu.letterStyles(), WritingMenu.elements(of: form),
+            WritingMenu.letterStyles(), WritingMenu.elements(editor.elements, of: form),
             isAtCursor && form.usesScenes ? [(WritingMenu.newScene(), WritingMenu.sceneSymbol)] : [],
             in: session.project.language(of: editor.section), form.id
         )

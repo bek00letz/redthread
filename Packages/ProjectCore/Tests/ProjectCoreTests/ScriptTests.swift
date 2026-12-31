@@ -87,11 +87,11 @@ struct ScriptTests {
         }
     }
 
-    @Test("Tab is an ordinary Tab in a line with words, and everywhere in a book")
+    @Test("Tab is an ordinary Tab in a line with words, and everywhere in the text of a book")
     func ordinaryTab() throws {
         var page = try Page(.screenplay, [(.action, "Fog.")])
         for caret in 0...4 { #expect(try !page.project.turnLine(at: caret, in: page.id, ids: &page.ids)) }
-        for kind: BlockKind in [.paragraph, .cue, .dialogue, .action] {
+        for kind: BlockKind in [.paragraph, .quote, .letter, .verse, .heading] {
             var book = try Page(.novel, [(kind, "")])
             #expect(try !book.project.turnLine(at: 0, in: book.id, ids: &book.ids))
             #expect(book.lines == [kind.name.string])
@@ -181,8 +181,7 @@ struct ScriptTests {
         #expect(kept.section.scenes.map(\.id) == [before.scenes[0].id, second])
         // In a book a page of script stays in its chapter.
         var book = try Page(.novel, [(.paragraph, "Fog."), (.paragraph, "ext. shore")])
-        let heading = ProjectForm.TextElement(.sceneHeading, next: .action)
-        try book.project.setElement(heading, 6..<6, in: book.id, ids: &book.ids)
+        try book.set(.sceneHeading, line: 1)
         #expect(book.section.scenes.count == 1 && book.section.blocks[1].kind == .sceneHeading)
     }
 
@@ -259,6 +258,127 @@ struct ScriptTests {
     }
 }
 
+@Suite("A page of script inside a book")
+struct PassageTests {
+    @Test("One row begins it, everything goes on as in a script, and an empty line leads back to the text")
+    func scene() throws {
+        var page = try Page(.novel, [(.paragraph, "She wrote it down."), (.paragraph, "")])
+        let scene = page.section.scenes[0].id
+        page.go(to: 1)
+        try page.set(.action, line: 1)
+        try page.press("int. kitchen - night⏎The kettle is back.⏎⇥Jonas⏎You could have sent a letter.⏎Ilse⏎⇥gently⏎I did.⏎⏎Rain.⏎⏎She read it twice.⏎Then again.")
+        #expect(page.lines == [
+            "paragraph She wrote it down.", "scene-heading int. kitchen - night", "action The kettle is back.", "cue Jonas",
+            "dialogue You could have sent a letter.", "cue Ilse", "parenthetical gently", "dialogue I did.", "action Rain.",
+            "paragraph She read it twice.", "paragraph Then again.",
+        ])
+        #expect(page.section.scenes.map(\.id) == [scene])
+        #expect(page.project.problems() == [])
+        #expect(try page.project.throughFiles().project == page.project)
+    }
+
+    @Test("Return and Tab are those of a screenplay, in every book, but for the way back", arguments: ProjectForm.all.filter { !$0.isScript })
+    func table(_ form: ProjectForm) throws {
+        let film = ProjectForm.named(.screenplay)
+        for kind in film.elements.map(\.kind) where kind != .paragraph {
+            var own = try #require(form.element(kind)), other = try #require(film.element(kind))
+            if kind == .action {
+                #expect(own.emptied == form.usualElement.kind)
+                (own.emptied, other.emptied) = (nil, nil)
+            }
+            #expect(own == other)
+        }
+        for sign in form.signs { #expect(sign.kinds.isDisjoint(with: [.paragraph, .quote, .letter, .verse, .heading])) }
+    }
+
+    @Test("There is one more row, and the others only among the lines of a script")
+    func rows() {
+        let book = ProjectForm.named(.novel), film = ProjectForm.named(.screenplay)
+        #expect(book.elements.map(\.kind) == [.paragraph, .heading, .heading, .quote, .epigraph, .letter, .verse, .action])
+        #expect(book.elements(among: [.paragraph, .quote]) == book.elements && book.elements(among: []) == book.elements)
+        let more: [BlockKind] = [.sceneHeading, .cue, .dialogue, .parenthetical, .transition]
+        for kind in more + [.action] { #expect(book.elements(among: [.paragraph, kind]).map(\.kind) == book.elements.map(\.kind) + more) }
+        #expect(book.elements(among: [.stageDirection]).map(\.kind).dropFirst(8) == [.sceneHeading, .stageDirection, .cue, .dialogue, .parenthetical, .transition])
+        #expect(ProjectForm.named(.verse).elements(among: [.cue]).contains { $0.kind == .action })
+        #expect(film.elements(among: [.cue, .stageDirection]) == film.elements)
+    }
+
+    @Test("Signs mean nothing in the text of a book, and the same as ever among the lines of a script")
+    func signs() throws {
+        var page = try Page(.novel, [(.paragraph, ""), (.action, ""), (.cue, "")])
+        try page.type("int. (")
+        page.go(to: 2)
+        try page.type("(beat)")
+        page.go(to: 1)
+        try page.type("ext. shore")
+        #expect(page.lines == ["paragraph int. (", "scene-heading ext. shore", "parenthetical beat"])
+        #expect(page.section.scenes.count == 1)
+    }
+
+    @Test("A name takes the line below it, and never the text of the book")
+    func mistakes() throws {
+        var page = try Page(.novel, [(.action, "Ilse"), (.action, "I did."), (.action, "Jonas"), (.paragraph, "She read it twice.")])
+        try page.set(.cue, line: 0)
+        try page.set(.cue, line: 2)
+        #expect(page.section.blocks.map(\.kind) == [.cue, .dialogue, .cue, .paragraph])
+        try page.set(.paragraph, line: 0)
+        #expect(page.section.blocks.map(\.kind) == [.paragraph, .action, .cue, .paragraph])
+    }
+
+    @Test("A heading taken back joins no scenes that the author parted")
+    func scenes() throws {
+        var page = try Page(.novel, [(.paragraph, "Fog."), (.sceneHeading, "ext. shore"), (.action, "Gulls.")])
+        try page.project.splitScene(at: 5, in: page.id, ids: &page.ids)
+        #expect(page.scenes == ["Fog.", "ext. shore"])
+        try page.set(.action, line: 1)
+        #expect(page.scenes == ["Fog.", "ext. shore"])
+        let new = try page.project.beginScene(at: page.section.length - 1, in: page.id, ids: &page.ids)
+        #expect(page.scenes.count == 3 && page.section.blocks.last?.kind != .sceneHeading && new == page.section.length - 1)
+    }
+
+    @Test("Made a script, its lines are those of the script, and it comes back as it was")
+    func becomesAScript() throws {
+        let page = try Page(.novel, [(.paragraph, "Fog."), (.sceneHeading, "ext. shore"), (.action, "Gulls."), (.cue, "Ilse"), (.dialogue, "No.")])
+        var play = page
+        try play.project.setForm(.stagePlay, ids: &play.ids)
+        #expect(play.section.blocks.map(\.kind) == [.paragraph, .sceneHeading, .stageDirection, .cue, .dialogue])
+        #expect(play.scenes == ["Fog.", "ext. shore"])
+        try play.project.setForm(.screenplay, ids: &play.ids)
+        #expect(play.section.blocks.map(\.kind) == page.section.blocks.map(\.kind))
+    }
+
+    @Test("After any keys no letter is lost and the scenes are the author's own", arguments: [FormID.novel, .verse])
+    func anyKeys(_ form: FormID) throws {
+        var dice = RepeatableGenerator(seed: 6), page = try Page(form)
+        let elements = ProjectForm.named(form).elements(among: [.stageDirection])
+        for step in 0..<3000 {
+            let length = page.section.length
+            page.caret = page.section.safePosition(Int.random(in: 0..<length, using: &dice))
+            let words = page.section.plainText.filter { $0 != "\n" }, scenes = page.section.scenes.map(\.id)
+            var isSame = true
+            switch Int.random(in: 0..<8, using: &dice) {
+            case 0, 1:
+                try page.type(["int. ", "salt", "(", ")", "🧂 é"].randomElement(using: &dice)!)
+                isSame = false
+            case 2, 3: page.caret = try page.project.splitBlock(at: page.caret, in: page.id, ids: &page.ids)
+            case 4: _ = try page.project.turnLine(at: page.caret, in: page.id, ids: &page.ids)
+            case 5, 6:
+                let end = page.section.safePosition(min(length - 1, page.caret + Int.random(in: 0...20, using: &dice)))
+                try page.project.setElement(elements.randomElement(using: &dice)!, page.caret..<max(page.caret, end), in: page.id, ids: &page.ids)
+            default:
+                let end = page.section.safePosition(min(length - 1, page.caret + Int.random(in: 0...6, using: &dice)))
+                try page.project.type("", replacing: page.caret..<max(page.caret, end), in: page.id, ids: &page.ids)
+                isSame = false
+            }
+            if isSame { #expect(page.section.plainText.filter { $0 != "\n" } == words, "step \(step)") }
+            #expect(page.section.scenes.map(\.id) == scenes, "step \(step)")
+            #expect(page.caret < page.section.length)
+        }
+        #expect(page.project.problems() == [])
+        #expect(try page.project.throughFiles().project == page.project)
+    }
+}
+
 @Suite("What a project is")
 struct ChangingFormTests {
     @Test("An empty page waits for what the form begins with, and nobody has touched the project yet")
@@ -318,7 +438,7 @@ struct ShownWordsTests {
         ProjectForm.named(form).shown(TextBlock(id: BlockID(UUID()), kind: kind, text: text), language: language).plainWords
     }
 
-    @Test("Names, headings and transitions stand in capitals, asides in brackets, and a book shows what was typed")
+    @Test("Names, headings and transitions stand in capitals, asides in brackets, also on a page of script in a book")
     func kinds() {
         #expect(shown(.cue, "Ansgar (o.s.)") == "ANSGAR (O.S.)")
         #expect(shown(.sceneHeading, "int. ferry - night") == "INT. FERRY - NIGHT")
@@ -327,7 +447,10 @@ struct ShownWordsTests {
         #expect(shown(.parenthetical, "to Ilse (softly)") == "(to Ilse (softly))")
         for typed: ExactString in ["(quietly)", " (to Ilse (softly))"] { #expect(shown(.parenthetical, typed) == typed.string) }
         #expect(shown(.parenthetical, "(a) and (b)") == "((a) and (b))")
-        for kind: BlockKind in [.cue, .parenthetical, .sceneHeading] { #expect(shown(kind, "Ansgar", "en", .novel) == "Ansgar") }
+        for form in ProjectForm.all where !form.isScript {
+            let all = [BlockKind.cue, .transition, .sceneHeading, .parenthetical, .action, .dialogue, .paragraph, .quote].map { shown($0, "Ansgar", "en", form.id) }
+            #expect(all == ["ANSGAR", "ANSGAR", "ANSGAR", "(Ansgar)", "Ansgar", "Ansgar", "Ansgar", "Ansgar"], "\(form.id)")
+        }
     }
 
     @Test("Every letter keeps its place, in every language")

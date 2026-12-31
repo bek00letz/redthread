@@ -177,12 +177,12 @@ extension Project {
     public mutating func splitBlock(at position: Int, in id: SectionID, ids: inout IdentityMaker) throws -> Int {
         let rules = ProjectForm.named(form)
         var caret = position + 1
-        if rules.isScript, let block = emptyLine(at: position, in: id), let kind = rules.element(block.kind)?.emptied {
+        if let block = emptyLine(at: position, in: id), let kind = rules.element(block.kind)?.emptied {
             try setElement(rules.element(kind) ?? rules.usualElement, position..<position, in: id, ids: &ids)
             caret = position
         } else {
             try edit(id) { $0.splitBlock(at: position, form: rules, ids: &ids) }
-            if rules.isScript { try beginScenes(in: id, ids: &ids) }
+            try beginScenes(in: id, ids: &ids)
         }
         return caret
     }
@@ -206,7 +206,7 @@ extension Project {
         }
     }
 
-    /// Makes every paragraph a range touches one of the form's elements. In a script what stands below goes along
+    /// Makes every paragraph a range touches one of the form's elements. What is said below a name goes along
     /// (`Script.swift`).
     public mutating func setElement(
         _ element: ProjectForm.TextElement, _ range: Range<Int>, in id: SectionID, ids: inout IdentityMaker
@@ -219,7 +219,7 @@ extension Project {
             }
             return nil
         }
-        if rules.isScript, let before { try linesFollow(from: before, range, in: id, rules, ids: &ids) }
+        if let before { try linesFollow(from: before, range, in: id, rules, ids: &ids) }
     }
 
     /// Says which language the words in a range are in. Nothing is stored where that is already so.
@@ -275,7 +275,7 @@ extension Project {
             return map
         }
         if let map, fragment.origin == self.id { bringBack(fragment.passages, pastedWith: map) }
-        if ProjectForm.named(form).isScript { try beginScenes(in: id, ids: &ids) }
+        try beginScenes(in: id, ids: &ids)
     }
 
     /// Replaces a section's content with what was read back from a view.

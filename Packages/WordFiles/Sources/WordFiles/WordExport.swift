@@ -645,7 +645,7 @@ private struct WordWriter {
             "Transition": "<w:ind w:firstLine=\"0\"/><w:jc w:val=\"right\"/>",
         ]
         // The capitals belong to the style, so the words in the file are those that were typed.
-        let capitals = Set(form.elements.filter { $0.shown == .inCapitals }.compactMap { StyleName.style(for: $0.kind) })
+        let capitals = Set(StyleName.kinds.filter { form.shown($0.kind) == .inCapitals }.map(\.style))
         for name in usedKinds.sorted() {
             xml += style(name, isCustom: name != "Quote", paragraph: looks[name] ?? "<w:ind w:firstLine=\"0\"/>", run: capitals.contains(name) ? "<w:caps/>" : "")
         }

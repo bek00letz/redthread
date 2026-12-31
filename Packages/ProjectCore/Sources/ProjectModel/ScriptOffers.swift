@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a line that is still being typed could go on: with a name that speaks in this script, a place it goes to or a time
+/// How a line that is still being typed could go on: with a name that speaks in this project, a place it goes to or a time
 /// of day it uses. Nothing is ever put in by itself.
 public struct ScriptOffer: Hashable, Sendable {
     /// What it stands for, in the section: the letters typed so far, or none.
@@ -57,8 +57,7 @@ public struct ScriptOffers {
 
     /// - Parameter position: where the caret is. Only at the end of a name or a heading there is something to offer.
     public mutating func offer(at position: Int, in id: SectionID, of project: Project) -> ScriptOffer? {
-        let rules = ProjectForm.named(project.form)
-        guard rules.isScript, let section = project.sections[id] else { return nil }
+        guard let section = project.sections[id] else { return nil }
         var start = 0, found: (scene: [TextBlock], index: Int)?
         search: for blocks in [section.opening] + section.scenes.map(\.blocks) {
             for (index, block) in blocks.enumerated() {
