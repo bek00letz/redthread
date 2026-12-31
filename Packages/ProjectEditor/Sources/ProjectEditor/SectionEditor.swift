@@ -767,6 +767,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         isShowing = false
         showMarks()
         if shown.drawn != marks, !isWaiting { page.needsDisplay = true }
+        if shown.drawn.holes.count > marks.holes.count { page.forgetMarks(in: shown.drawn.holes.map { NSRange($0) }) }
         let oldTitle = titleField.stringValue, oldName = nameLabel.stringValue
         updateTitle()
         if titleField.stringValue != oldTitle || nameLabel.stringValue != oldName {
@@ -1083,7 +1084,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let isAtStart = position == 0 || text.character(at: position - 1) == 0x0A
         let index = isAtStart ? position : position - 1
         guard index < storage.length else { return .none }
-        return (storage.attribute(.textMarks, at: index, effectiveRange: nil) as? AttributeBox<Marks>)?.value ?? .none
+        var marks = (storage.attribute(.textMarks, at: index, effectiveRange: nil) as? AttributeBox<Marks>)?.value ?? .none
+        // That says something about one bracket, and nothing about what is typed beside it.
+        marks.styles = marks.styles.filter(\.isLook)
+        return marks
     }
 
     /// The language marked for what is typed next, or nil for that of the paragraph.
@@ -1268,6 +1272,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var takesElements: Bool { true }
     var sceneStarts: [Int] { shown.drawn.sceneStarts }
     var letters: [Range<Int>] { shown.drawn.letters }
+    var holes: [Range<Int>] { shown.drawn.holes }
+    var ordinaryBrackets: [Range<Int>] { session.project.sections[section]?.blocks.onPage(\.ordinaryBrackets) ?? [] }
+    func setHole(_ isHole: Bool, at position: Int) {
+        changeLooks(isHole ? "This is a hole" : "Not a hole") { project, id, _ in try project.setHole(isHole, at: position, in: id) }
+    }
     /// The marks, while the section they belong to is on the page.
     var shownMarks: MarkedSection? { marks?.section.id == section ? marks : nil }
     /// The language of the text around everything that names none of its own.

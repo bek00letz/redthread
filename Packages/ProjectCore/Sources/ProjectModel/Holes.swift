@@ -63,6 +63,18 @@ extension TextBlock {
     /// Where the holes are, with their brackets, in UTF-16 units. Not those in its footnotes and captions.
     public var holes: [Range<Int>] {
         guard mayHaveHoles else { return [] }
+        let (text, ordinary) = bracketed
+        return Hole.ranges(in: text, kind: kind, isOrdinary: ordinary.contains)
+    }
+
+    /// What would be a hole if the author had not said otherwise.
+    public var ordinaryBrackets: [Range<Int>] {
+        guard inlines.contains(where: Self.isOrdinaryBracket) else { return [] }
+        let (text, ordinary) = bracketed
+        return Hole.ranges(in: text, kind: kind) { _ in false }.filter { ordinary.contains($0.lowerBound) }
+    }
+
+    private var bracketed: (text: [UInt16], ordinary: Set<Int>) {
         var text: [UInt16] = [], ordinary: Set<Int> = []
         for inline in inlines {
             guard case .text(let words, let marks) = inline else {
@@ -73,7 +85,7 @@ extension TextBlock {
             text += words.string.utf16
             if marks.styles.contains(.notAHole) { ordinary.formUnion(start..<text.count) }
         }
-        return Hole.ranges(in: text, kind: kind, isOrdinary: ordinary.contains)
+        return (text, ordinary)
     }
 
     /// Most paragraphs have no bracket, and this is asked at every key.

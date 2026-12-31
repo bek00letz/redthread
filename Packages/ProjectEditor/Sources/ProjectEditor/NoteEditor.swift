@@ -198,6 +198,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
             let start = text.length
             text.append(SectionText.render(block, in: nil, appearance: attributes))
             ShownText.showElements(of: block, in: text, at: start, look)
+            HoleLook.pale(block, in: text, at: start)
         }
         return text
     }
@@ -295,6 +296,8 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
             storage.setAttributes(attributes, range: range)
         }
         storage.endEditing()
+        // The ground of a hole can be on lines whose words are the same.
+        page.needsDisplay = true
     }
 
     // MARK: What the view asks
@@ -429,6 +432,20 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     var sceneStarts: [Int] { [] }
     var sceneGap: CGFloat { 0 }
     var letters: [Range<Int>] { [] }
+    var holes: [Range<Int>] { shown.onPage(\.holes) }
+    var ordinaryBrackets: [Range<Int>] { shown.onPage(\.ordinaryBrackets) }
+    func setHole(_ isHole: Bool, at position: Int) {
+        let caret = page.selectedRange()
+        page.setSelectedRange(NSRange(location: position, length: 1))
+        mark(isHole ? "This is a hole" : "Not a hole") { if isHole { $0.styles.remove(.notAHole) } else { $0.styles.insert(.notAHole) } }
+        page.setSelectedRange(caret)
+    }
+
+    func textView(_ view: NSTextView, menu: NSMenu, for event: NSEvent, at index: Int) -> NSMenu? {
+        let items = page.holeItems(at: index)
+        if !items.isEmpty { menu.insertBelowPaste(items) }
+        return menu
+    }
     var quoteMarks: [ShownText.QuoteMark] { [] }
     var shownMarks: MarkedSection? { nil }
 

@@ -56,6 +56,8 @@ struct ShownText {
         /// Neighbouring paragraphs of one letter are one range.
         var letters: [Range<Int>] = []
         var quoteMarks: [QuoteMark] = []
+        /// What the author left open, with its brackets.
+        var holes: [Range<Int>] = []
     }
 
     private var paragraphs: [Paragraph] = []
@@ -74,7 +76,8 @@ struct ShownText {
         return Drawn(
             sceneStarts: drawn.sceneStarts.filter(wide.contains).map { $0 - start },
             letters: drawn.letters.filter(wide.overlaps).map { let shared = $0.clamped(to: wide); return (shared.lowerBound - start)..<(shared.upperBound - start) },
-            quoteMarks: drawn.quoteMarks.filter { wide.contains($0.position) }.map { var mark = $0; mark.position -= start; return mark }
+            quoteMarks: drawn.quoteMarks.filter { wide.contains($0.position) }.map { var mark = $0; mark.position -= start; return mark },
+            holes: drawn.holes.filter(wide.overlaps).map { ($0.lowerBound - start)..<($0.upperBound - start) }
         )
     }
 
@@ -141,6 +144,7 @@ struct ShownText {
                 look.attributes(header, marks, startsScene: paragraph.startsScene, endsVerse: paragraph.endsVerse, isRightToLeft: isRightToLeft)
             })
             showElements(of: paragraph.block, in: text, at: start, numbers: paragraph.noteNumbers, marks: paragraph.changes?.elements ?? [], look)
+            HoleLook.pale(paragraph.block, in: text, at: start)
             if let marks = paragraph.quotation, let after = marks.after, paragraph.hasNotesAfterQuotation {
                 // The numbers of the notes follow the closing mark, so there has to be room for it before them.
                 // AppKit adds it on the right of a letter, whichever way the text runs.
@@ -212,6 +216,7 @@ struct ShownText {
             }
             position += length
         }
+        drawn.holes = paragraphs.lazy.map(\.block).onPage(\.holes)
         length = position
     }
 

@@ -75,6 +75,15 @@ public struct LanguageChoices: Equatable {
     }
 }
 
+extension NSMenu {
+    /// Puts the app's own items into the menu a right click opens on text, below Cut, Copy and Paste.
+    func insertBelowPaste(_ own: [NSMenuItem]) {
+        let paste = items.lastIndex { $0.action == #selector(NSText.paste(_:)) || $0.action == #selector(NSTextView.pasteAsPlainText(_:)) }
+        let start = paste.map { $0 + 1 } ?? items.count
+        for (offset, item) in ([.separator()] + own).enumerated() { insertItem(item, at: start + offset) }
+    }
+}
+
 extension SectionEditor {
     // MARK: Menu items, shown elsewhere
 
@@ -121,16 +130,15 @@ extension SectionEditor {
 
     /// Adds the app's own items to the menu a right click opens, below Cut, Copy and Paste.
     public func textView(_ view: NSTextView, menu: NSMenu, for event: NSEvent, at index: Int) -> NSMenu? {
-        var items = pageMenuItems()
+        let holes = page.holeItems(at: index), own = pageMenuItems()
+        var items = holes + (holes.isEmpty || own.isEmpty ? [] : [.separator()]) + own
         if let element = page.element(at: page.convert(event.locationInWindow, from: nil))?.element,
            case .picture(let picture) = element.content, session.isEditable, pictures?.isRemoved(picture.asset) != true {
             let own = pictureMenuItems(picture.asset)
             if !own.isEmpty { items += (items.isEmpty ? [] : [.separator()]) + own }
         }
         guard !items.isEmpty else { return menu }
-        let paste = menu.items.lastIndex { $0.action == #selector(NSText.paste(_:)) || $0.action == #selector(NSTextView.pasteAsPlainText(_:)) }
-        let start = paste.map { $0 + 1 } ?? menu.items.count
-        for (offset, item) in ([.separator()] + items).enumerated() { menu.insertItem(item, at: start + offset) }
+        menu.insertBelowPaste(items)
         return menu
     }
 

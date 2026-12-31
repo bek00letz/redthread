@@ -408,7 +408,7 @@ private struct WordWriter {
         let known: Set<InlineStyle> = [
             .strong, .emphasis, .smallCaps, .strikethrough, .underline, .superscript, .subscript,
         ]
-        report.add(.unknownStyles, count: styles.subtracting(known).count)
+        report.add(.unknownStyles, count: styles.filter(\.isLook).subtracting(known).count)
         return inside.isEmpty ? "" : "<w:rPr>\(inside)</w:rPr>"
     }
 
