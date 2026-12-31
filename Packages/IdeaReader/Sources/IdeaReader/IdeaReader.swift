@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 
 /// Sorts what an author said. It never fails: what could not be sorted is left over, with the reason.
 public struct IdeaReader: Sendable {
@@ -19,10 +20,10 @@ public struct IdeaReader: Sendable {
         let all = reading.told.pieces.indices
         guard !reading.told.words.isEmpty else { return reading }
         do {
-            guard let model else { throw IdeaProblem.noModel }
+            guard let model else { throw ModelProblem.noModel }
             try model.check(text)
         } catch {
-            reading.unread = [.init(pieces: all, problem: error as? IdeaProblem ?? .failed)]
+            reading.unread = [.init(pieces: all, problem: error as? ModelProblem ?? .failed)]
             return reading
         }
         var sorter = Sorter(told: reading.told)
@@ -79,12 +80,12 @@ public struct IdeaReader: Sendable {
                 sorter.join(runs)
             }
             sorter.closePart()
-        } catch IdeaProblem.tooLong where part.count > 1 {
+        } catch ModelProblem.tooLong where part.count > 1 {
             let middle = (part.lowerBound + part.upperBound) / 2
             await sort(part.lowerBound..<middle, into: &sorter, &reading)
             await sort(middle..<part.upperBound, into: &sorter, &reading)
         } catch {
-            reading.unread.append(.init(pieces: part, problem: error as? IdeaProblem ?? .failed))
+            reading.unread.append(.init(pieces: part, problem: error as? ModelProblem ?? .failed))
         }
     }
 
@@ -110,7 +111,7 @@ public struct IdeaReader: Sendable {
     }
 
     private func ask(_ question: IdeaQuestion) async throws -> IdeaAnswer {
-        guard let model else { throw IdeaProblem.noModel }
+        guard let model else { throw ModelProblem.noModel }
         return try await model.answer(question)
     }
 }

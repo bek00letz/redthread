@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryFacts
 import StoryMemory
@@ -170,7 +171,7 @@ public struct Recorded: PhraseSorter {
     public var fingerprint: String { recording.model }
     public init(_ recording: Recording) { self.recording = recording }
     public func sort(_ question: PhraseQuestion) async throws -> String {
-        guard let answer = recording.answers[question.about.rawValue]?[question.phrase] else { throw SuggesterProblem.refused }
+        guard let answer = recording.answers[question.about.rawValue]?[question.phrase] else { throw ModelProblem.refused }
         return answer
     }
 }

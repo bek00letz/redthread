@@ -78,26 +78,12 @@ public struct SuggestionRequest: Hashable, Sendable {
     }
 }
 
-/// A language model, wherever it runs. Tests use fakes and recorded answers.
+/// Whoever names people and places, usually a language model. Tests use fakes and recorded answers. Problems are thrown as
+/// `ModelProblem`.
 public protocol NameSuggester: Sendable {
     /// Changes whenever the model or the way it is asked changes, so old answers are not reused.
     var fingerprint: String { get }
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion
-}
-
-/// Why a passage was not read. A suggester throws one of these; any other error counts as `failed`.
-public enum SuggesterProblem: String, Error, Codable, Hashable, Sendable {
-    /// No model was given, or it is switched off, still downloading or out of memory. Asking again at once is no use.
-    case unavailable
-    /// It would not read this passage.
-    case refused
-    case tooSlow
-    /// The answer could not be understood.
-    case unreadable
-    case unsupportedLanguage
-    case failed
-    /// Not asked, because reading was stopped or the model had stopped answering.
-    case notAsked
 }
 
 /// A second reader, such as Draftline's engine. It can support or question a link between names.

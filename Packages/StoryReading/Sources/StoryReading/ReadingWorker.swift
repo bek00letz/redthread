@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryFacts
 import StoryMemory
@@ -162,23 +163,28 @@ actor ReadingWorker {
         case let state: return stop(.without(state))
         }
 
-        let clock = ContinuousClock.now
+        var time = Duration.zero
         do {
-            switch question {
-            case .names(let passage):
-                let answer = try await memory.ask(passage)
-                file.change { $0.memory.keep(answer, about: passage) }
-                renewed.insert(passage.section)
-            case .kind(let phrase):
-                let answer = try await facts.ask(phrase)
-                file.change { $0.facts.keep(answer, about: phrase) }
+            // Other books and the author's own questions may be before it. Waiting is no part of how long an answer takes.
+            try await model.line.turn(.reading) {
+                let clock = ContinuousClock.now
+                switch question {
+                case .names(let passage):
+                    let answer = try await memory.ask(passage)
+                    file.change { $0.memory.keep(answer, about: passage) }
+                    renewed.insert(passage.section)
+                case .kind(let phrase):
+                    let answer = try await facts.ask(phrase)
+                    file.change { $0.facts.keep(answer, about: phrase) }
+                }
+                time = clock.duration(to: .now)
             }
         } catch {
-            return failure(of: question, error)
+            return failure(of: question, ModelProblem(error))
         }
         // What was open when this was asked may be old by now, but the words are the same, so the answer holds.
         remove(question)
-        took(clock.duration(to: .now), question)
+        took(time, question)
         (isNew, trouble, failuresInARow) = (true, nil, 0)
         if saved.duration(to: .now) >= pace.betweenSaves {
             file.save()
@@ -212,7 +218,7 @@ actor ReadingWorker {
         for section in openPhrases.keys where openPhrases[section]?.first?.id == question.id { openPhrases[section]?.removeFirst() }
     }
 
-    private func setAside(_ question: Question, _ problem: SuggesterProblem) {
+    private func setAside(_ question: Question, _ problem: ModelProblem) {
         let id = question.id
         file.change { $0.setAside[id] = problem }
         failed[id] = nil
@@ -221,12 +227,17 @@ actor ReadingWorker {
         isNew = true
     }
 
-    private func failure(of question: Question, _ problem: SuggesterProblem) -> Step {
+    private func failure(of question: Question, _ problem: ModelProblem) -> Step {
         switch problem {
         case .notAsked: return .stopped
-        case .unavailable:
+        case .noModel, .notThisMac, .switchedOff, .downloading, .unavailable:
             trouble = .busy
             return stop(.without(.busy))
+        // A passage is short, so it was the answer that ran on, usually by repeating itself. Builds that people have don't know
+        // the other name for it, and couldn't read the file.
+        case .tooLong:
+            setAside(question, .unreadable)
+            return .passed
         // The same words would get the same answer.
         case .refused, .unreadable, .unsupportedLanguage:
             setAside(question, problem)

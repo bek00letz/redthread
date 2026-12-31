@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryFacts
 import StoryMemory
@@ -16,7 +17,7 @@ struct StoredReading: Codable, Equatable {
     var memory = ReadingCache()
     var facts = FactCache()
     /// Questions the model can't answer, by fingerprint. They are not asked again until the words or the model change.
-    var setAside: [String: SuggesterProblem] = [:]
+    var setAside: [String: ModelProblem] = [:]
     var isPaused = false
 
     init(project: ProjectID) { self.project = project.description }

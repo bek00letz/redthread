@@ -1,5 +1,5 @@
-@testable import AppleSuggester
-import FoundationModels
+@testable import AskingNames
+import LanguageModels
 import StoryMemory
 import Testing
 
@@ -34,9 +34,9 @@ struct PlainLinesTests {
 
     @Test func nobodyIsAnAnswerAndAnApologyIsARefusal() throws {
         #expect(try PlainLines.names(in: "none", of: passage).isEmpty)
-        #expect(throws: SuggesterProblem.refused) { try PlainLines.names(in: "I’m sorry, but I can’t help with that.", of: passage) }
-        #expect(throws: SuggesterProblem.unreadable) { try PlainLines.names(in: "What a story.", of: passage) }
-        #expect(throws: SuggesterProblem.unreadable) { try PlainLines.names(in: "", of: passage) }
+        #expect(throws: ModelProblem.refused) { try PlainLines.names(in: "I’m sorry, but I can’t help with that.", of: passage) }
+        #expect(throws: ModelProblem.unreadable) { try PlainLines.names(in: "What a story.", of: passage) }
+        #expect(throws: ModelProblem.unreadable) { try PlainLines.names(in: "", of: passage) }
     }
 
     @Test func theSecondAnswerOnlyCountsForTheWordsAskedAbout() {
@@ -67,15 +67,5 @@ struct PlainLinesTests {
         #expect(LeftOut.words(in: "it was quiet, and nobody came.", after: [], language: "en").isEmpty)
         // A very long run of capitals is not a list of names.
         #expect(LeftOut.words(in: "so " + (1...60).map { "Ab\($0), Cd\($0) and" }.joined(separator: " "), after: [], language: "en").count == 16)
-    }
-
-    @Test func aSafetyBlockIsARefusal() {
-        func problem(_ error: any Error) -> SuggesterProblem? { AppleSuggester.problem(error) as? SuggesterProblem }
-        let context = LanguageModelSession.GenerationError.Context(debugDescription: "May contain unsafe content")
-        #expect(problem(LanguageModelSession.GenerationError.guardrailViolation(context)) == .refused)
-        #expect(problem(LanguageModelSession.GenerationError.rateLimited(context)) == .unavailable)
-        #expect(problem(LanguageModelSession.GenerationError.exceededContextWindowSize(context)) == .unreadable)
-        #expect(problem(SuggesterProblem.refused) == .refused)
-        #expect(AppleSuggester.problem(CancellationError()) is CancellationError)
     }
 }

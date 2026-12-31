@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryMemory
 
@@ -55,7 +56,7 @@ enum PlainLines {
             guard let word = words.first(where: { line.hasPrefix($0 + " = ") || line.hasPrefix($0 + ": ") }),
                   !result.contains(where: { $0.written == word }) else { continue }
             let said = line.dropFirst(word.count).trimmingCharacters(in: .whitespaces)
-            if said.hasPrefix("="), let known = names.first(where: { $0.written == find(said.dropFirst(), in: passage) }) {
+            if said.hasPrefix("="), let known = names.first(where: { $0.written == Quote.find(said.dropFirst(), in: passage) }) {
                 result.append(.init(word, as: known.kind, form: form(of: word), sameAs: known.sameAs ?? known.written))
             } else if form(of: word) == .name {
                 // It sometimes writes "Rufus = person" for "Rufus: person".
@@ -93,41 +94,18 @@ enum PlainLines {
             }
             understood += 1
             let sides = line[line.index(after: colon)...].components(separatedBy: " = ")
-            guard let written = find(sides[0], in: passage), !names.contains(where: { $0.written == written }) else { continue }
+            guard let written = Quote.find(sides[0], in: passage), !names.contains(where: { $0.written == written }) else { continue }
             // A place is a name or nothing. "The canal" and "barn" are only words for one.
             if kind == .place, !written.contains(where: { $0.isLetter && !$0.isLowercase }) || form(of: written) != .name { continue }
-            let fuller = sides.count > 1 ? find(sides[1], in: passage) : nil
+            let fuller = sides.count > 1 ? Quote.find(sides[1], in: passage) : nil
             names.append(.init(written, kind, form: form(of: written), sameAs: fuller == written ? nil : fuller))
         }
         // The fuller name is a name too, though the model often forgets to list it.
         for name in names {
             if let fuller = name.sameAs, !names.contains(where: { $0.written == fuller }) { names.append(.init(fuller, as: name.kind, form: form(of: fuller))) }
         }
-        guard understood > 0 else { throw isApology(answer) ? SuggesterProblem.refused : SuggesterProblem.unreadable }
+        guard understood > 0 else { throw isApology(answer) ? ModelProblem.refused : ModelProblem.unreadable }
         return names
-    }
-
-    /// The words as the passage has them, if it has them as whole words. Only quotation marks may differ.
-    static func find(_ words: some StringProtocol, in passage: String) -> String? {
-        func plain(_ text: some StringProtocol) -> String { text.replacingOccurrences(of: "’", with: "'") }
-        let wanted = plain(words.trimmingCharacters(in: CharacterSet(charactersIn: " \t\"“”*,;")))
-        guard wanted.contains(where: \.isLetter) else { return nil }
-        // One character stands for one, so the place found also holds in the passage itself.
-        let text = plain(passage)
-        for wanted in [wanted, wanted.hasPrefix("the ") ? "The " + wanted.dropFirst(4) : wanted] {
-            var rest = text.startIndex..<text.endIndex
-            while let found = text.range(of: wanted, range: rest) {
-                let before = found.lowerBound > text.startIndex ? text[text.index(before: found.lowerBound)] : " "
-                let after = found.upperBound < text.endIndex ? text[found.upperBound] : " "
-                if !before.isLetter, !before.isNumber, !after.isLetter, !after.isNumber {
-                    let start = text.distance(from: text.startIndex, to: found.lowerBound)
-                    let first = passage.index(passage.startIndex, offsetBy: start)
-                    return String(passage[first..<passage.index(first, offsetBy: wanted.count)])
-                }
-                rest = text.index(after: found.lowerBound)..<text.endIndex
-            }
-        }
-        return nil
     }
 
     /// "The captain" stands for a name, and "her father" is only known through somebody else.

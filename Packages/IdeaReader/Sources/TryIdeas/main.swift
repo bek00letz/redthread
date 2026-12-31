@@ -6,17 +6,19 @@
 // --held adds the ideas kept aside for the final score. --show prints every reading in full.
 // --replay uses the recorded answers instead of the model. --record also keeps what this Mac's word tagger says,
 // and --words keeps only that, without asking the model.
-import AppleIdeaModel
+import AppleLanguageModel
+import AskingIdeas
 import Foundation
 import IdeaReader
+import LanguageModels
 import PracticeIdeas
 import Synchronization
 
 /// Passes questions on and writes down what comes back.
 final class Recorder: IdeaModel {
-    let inner: AppleIdeaModel
+    let inner: IdeaAsker
     private let entries = Mutex<[Recording.Entry]>([])
-    init(_ inner: AppleIdeaModel) { self.inner = inner }
+    init(_ inner: IdeaAsker) { self.inner = inner }
     var name: String { inner.name }
     var recording: Recording { Recording(model: name, entries: entries.withLock { $0 }) }
     func check(_ text: String) throws { try inner.check(text) }
@@ -26,7 +28,7 @@ final class Recorder: IdeaModel {
             entries.withLock { $0.append(.init(question: question, answer: answer, problem: nil)) }
             return answer
         } catch {
-            entries.withLock { $0.append(.init(question: question, answer: nil, problem: error as? IdeaProblem ?? .failed)) }
+            entries.withLock { $0.append(.init(question: question, answer: nil, problem: error as? ModelProblem ?? .failed)) }
             throw error
         }
     }
@@ -40,7 +42,7 @@ if arguments.contains("--words") {
     exit(0)
 }
 func value(after flag: String) -> String? { arguments.firstIndex(of: flag).map { arguments[$0 + 1] } }
-let recorder = Recorder(AppleIdeaModel(varied: arguments.contains("--varied")))
+let recorder = Recorder(IdeaAsker(SharedModel(AppleModel(varied: arguments.contains("--varied")))))
 if !arguments.contains("--replay") { do { try recorder.check("") } catch {
     print("Apple's model cannot be used here: \(error). Nothing was tried.")
     exit(2)

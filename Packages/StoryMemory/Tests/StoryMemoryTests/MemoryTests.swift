@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import PracticeStories
 import ProjectModel
 import StoryMemory
@@ -454,7 +455,7 @@ import Testing
         let project = try longStory()
         let model = FakeModel(people: Self.people, places: ["Ness"])
         let picky = Asked { request in
-            if request.passage.contains("chapter 3") { throw SuggesterProblem.refused }
+            if request.passage.contains("chapter 3") { throw ModelProblem.refused }
             return try await model.suggest(request)
         }
         let reading = await MemoryReader(suggester: picky).read(project)

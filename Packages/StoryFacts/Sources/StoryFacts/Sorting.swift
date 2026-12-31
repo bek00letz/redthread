@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryMemory
 
@@ -18,7 +19,7 @@ public struct PhraseQuestion: Hashable, Sendable {
 }
 
 /// A language model that says what kind of thing a phrase is. It never sees whose it is and adds no words of its own.
-/// Tests use fakes and recorded answers. Problems are thrown as `SuggesterProblem`.
+/// Tests use fakes and recorded answers. Problems are thrown as `ModelProblem`.
 public protocol PhraseSorter: Sendable {
     /// Changes whenever the model or the way it is asked changes, so old answers are not reused.
     var fingerprint: String { get }

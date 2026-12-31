@@ -1,3 +1,4 @@
+import LanguageModels
 import ProjectModel
 import StoryFacts
 import StoryMemory
@@ -77,7 +78,7 @@ public struct BookReading: Sendable {
 extension BookReading {
     /// - Parameter previous: what is shown now. Identities and order go on from there.
     init(
-        _ project: Project, memory: Reading, time: TimeReading, timeline: Timeline, facts: FactReading, setAside: [String: SuggesterProblem],
+        _ project: Project, memory: Reading, time: TimeReading, timeline: Timeline, facts: FactReading, setAside: [String: ModelProblem],
         model: ModelState, after previous: BookReading?
     ) {
         self.project = project

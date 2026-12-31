@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import PracticeBook
 import ProjectModel
 import ProjectSession
@@ -201,7 +202,7 @@ struct ReadingTests {
                 state.failures.append(.now)
                 return true
             }
-            if fails { throw SuggesterProblem.failed }
+            if fails { throw ModelProblem.failed }
             return Suggestion(names: [])
         }
     }

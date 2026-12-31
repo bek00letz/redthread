@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import Synchronization
 
@@ -18,7 +19,7 @@ public struct ReadingReport: Hashable, Sendable {
     public struct Unread: Hashable, Sendable {
         public var section: SectionID
         public var blocks: [BlockID]
-        public var problem: SuggesterProblem
+        public var problem: ModelProblem
         /// An older answer for these paragraphs was used, checked against the words as they are now.
         public var usedOlderAnswer: Bool
     }
@@ -34,7 +35,7 @@ public struct ReadingReport: Hashable, Sendable {
     public var passedOver: [String] = []
     /// Answers from the author whose words could not be found any more. They are not lost; ask the author.
     public var unplacedAnswers: [AuthorAnswer] = []
-    public var secondOpinionProblem: SuggesterProblem?
+    public var secondOpinionProblem: ModelProblem?
 
     public init() {}
 
@@ -119,18 +120,18 @@ public struct MemoryReader: Sendable {
                 )
                 do {
                     guard isAsking, failures < limits.failuresBeforeStopping, !Task.isCancelled else {
-                        throw isUnavailable ? SuggesterProblem.unavailable : .notAsked
+                        throw isUnavailable ? ModelProblem.unavailable : .notAsked
                     }
                     if suggester != nil { report.asked += 1 }
                     answer = ReadingCache.Answer(passage: passage, asker: asker, suggestion: try await ask(left))
                     failures = 0
                 } catch {
-                    let problem = SuggesterProblem(error)
+                    let problem = ModelProblem(error)
                     open.append(left)
                     switch problem {
-                    case .unavailable: (failures, isUnavailable) = (limits.failuresBeforeStopping, true)
+                    case _ where problem.isWithoutModel: (failures, isUnavailable) = (limits.failuresBeforeStopping, true)
                     case .tooSlow, .failed: failures += 1
-                    case .refused, .unreadable, .unsupportedLanguage, .notAsked: break
+                    default: break
                     }
                     report.unread.append(ReadingReport.Unread(
                         section: left.section, blocks: left.blocks, problem: problem, usedOlderAnswer: known != nil
@@ -148,7 +149,7 @@ public struct MemoryReader: Sendable {
             do {
                 opinions = try await withDeadline(limits.timeForSecondOpinion) { try await secondOpinion.opinions(on: texts) }
             } catch {
-                report.secondOpinionProblem = SuggesterProblem(error)
+                report.secondOpinionProblem = ModelProblem(error)
             }
         }
 
@@ -201,12 +202,12 @@ public struct MemoryReader: Sendable {
     }
 
     /// Asks about one passage. Keep the answer with `ReadingCache.keep`, and the next reading uses it.
-    public func ask(_ passage: OpenPassage) async throws(SuggesterProblem) -> Suggestion {
+    public func ask(_ passage: OpenPassage) async throws(ModelProblem) -> Suggestion {
         guard let suggester else { throw .unavailable }
         do {
             return try await withDeadline(limits.timePerPiece) { try await suggester.suggest(passage.request) }
         } catch {
-            throw SuggesterProblem(error)
+            throw ModelProblem(error)
         }
     }
 
@@ -230,13 +231,6 @@ extension ReadingCache {
     }
 }
 
-extension SuggesterProblem {
-    /// What an error means to a reading.
-    public init(_ error: any Error) {
-        self = error as? SuggesterProblem ?? (error is CancellationError ? .notAsked : .failed)
-    }
-}
-
 // MARK: - Deadline
 
 /// Waits for the work, but not longer than the limit, even if the work never looks at being cancelled.
@@ -249,7 +243,7 @@ public func withDeadline<Value: Sendable>(
     }
     let clock = Task {
         try await Task.sleep(for: limit)
-        race.finish(.failure(SuggesterProblem.tooSlow))
+        race.finish(.failure(ModelProblem.tooSlow))
     }
     defer {
         worker.cancel()

@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryMemory
 import StoryTime
@@ -11,7 +12,7 @@ public struct FactReport: Hashable, Sendable {
     /// Phrases about somebody whose kind is not known, because no model was there or it didn't answer.
     public var unsorted: [Passage] = []
     /// Why, in the order it happened.
-    public var problems: [SuggesterProblem] = []
+    public var problems: [ModelProblem] = []
     /// Languages there is no table for. Nothing was read in them.
     public var unknownLanguages: Set<LanguageTag> = []
     /// Answers from the author whose words could not be found any more. They are not lost; ask the author.
@@ -145,18 +146,18 @@ public struct FactReader: Sendable {
                         let left = OpenPhrase(id: key + reading.cache.sorter, section: page.section, question: question)
                         do {
                             guard isAsking, failures < failuresBeforeStopping, !Task.isCancelled else {
-                                throw sorter == nil ? SuggesterProblem.unavailable : .notAsked
+                                throw sorter == nil ? ModelProblem.unavailable : .notAsked
                             }
                             if sorter != nil { reading.report.asked += 1 }
                             reading.cache.keep(try await ask(left), about: left)
                             failures = 0
                         } catch {
-                            let problem = SuggesterProblem(error)
+                            let problem = ModelProblem(error)
                             if open.insert(left.id).inserted { reading.open.append(left) }
                             switch problem {
-                            case .unavailable: failures = failuresBeforeStopping
+                            case _ where problem.isWithoutModel: failures = failuresBeforeStopping
                             case .tooSlow, .failed: failures += 1
-                            case .refused, .unreadable, .unsupportedLanguage, .notAsked: break
+                            default: break
                             }
                             reading.report.unsorted.append(page.passage(words: phrase.words))
                             if reading.report.problems.last != problem { reading.report.problems.append(problem) }
@@ -183,14 +184,14 @@ public struct FactReader: Sendable {
 
     /// Asks about one phrase. Keep the answer with `FactCache.keep`, and the next reading uses it.
     /// - Returns: the word for a kind, or nothing if it fits none.
-    public func ask(_ phrase: OpenPhrase) async throws(SuggesterProblem) -> String {
+    public func ask(_ phrase: OpenPhrase) async throws(ModelProblem) -> String {
         guard let sorter else { throw .unavailable }
         do {
             let answer = try await withDeadline(timePerPhrase) { try await sorter.sort(phrase.question) }
             // A model that repeats the question would otherwise leave the author's words in the cache.
             return kinds.kind(answer, about: phrase.question.about) == nil ? "" : answer
         } catch {
-            throw SuggesterProblem(error)
+            throw ModelProblem(error)
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryMemory
 
@@ -75,7 +76,7 @@ public struct PassageScore: Sendable {
 
     public init() {}
 
-    public mutating func add(_ passage: PracticePassage, _ answer: Suggestion?, _ problem: SuggesterProblem?) {
+    public mutating func add(_ passage: PracticePassage, _ answer: Suggestion?, _ problem: ModelProblem?) {
         passages += 1
         func simple(_ words: String) -> String { PracticePassage.simple(words) }
         guard let answer else {

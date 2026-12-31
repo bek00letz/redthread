@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import NaturalLanguage
 import PracticeStories
 import ProjectModel
@@ -171,7 +172,7 @@ import Testing
         #expect(first.record.one("Mara")?.kindJudgement == Judgement(.likely, [.plainRules]))
         // Without a model, or where it won't read, it is the same as before the model came to it.
         let none = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
-        let refused = await MemoryReader(suggester: Asked { _ in throw SuggesterProblem.refused }, finder: Self.silent).read(project)
+        let refused = await MemoryReader(suggester: Asked { _ in throw ModelProblem.refused }, finder: Self.silent).read(project)
         #expect(none.record == first.record && refused.record == first.record && refused.report.unread.map(\.problem) == [.refused, .refused])
     }
 

@@ -1,3 +1,4 @@
+import LanguageModels
 import StoryFacts
 import StoryMemory
 import Synchronization
@@ -10,7 +11,7 @@ public final class PracticeSuggester: NameSuggester, Sendable {
         case slow(Duration)
         /// Never answers, and doesn't notice being cancelled.
         case stuck
-        case failing(SuggesterProblem)
+        case failing(ModelProblem)
         /// Names that aren't in the text, no names, and the whole passage as a name.
         case strange
     }

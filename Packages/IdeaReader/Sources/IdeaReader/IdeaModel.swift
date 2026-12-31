@@ -1,11 +1,12 @@
 import Foundation
+import LanguageModels
 
-/// A language model, wherever it runs. It is only ever asked to sort numbered pieces. Any words it sends back
+/// Whoever sorts an idea, usually a language model. It is only ever asked to sort numbered pieces. Any words it sends back
 /// are looked up in what the author said and thrown away if they are not there.
 public protocol IdeaModel: Sendable {
     /// Changes whenever the model or the way it is asked changes.
     var name: String { get }
-    /// Whether it can be asked about text in this language now. Throws an `IdeaProblem` if not.
+    /// Whether it can be asked about text in this language now. Throws a `ModelProblem` if not.
     func check(_ text: String) throws
     func answer(_ question: IdeaQuestion) async throws -> IdeaAnswer
 }
@@ -44,14 +45,4 @@ public struct IdeaAnswer: Codable, Hashable, Sendable {
     public init(things: [Thing] = [], runs: [[Int]] = [], kinds: [String: Kind] = [:]) {
         (self.things, self.runs, self.kinds) = (things, runs, kinds)
     }
-}
-
-/// Why something was not sorted. The text is always kept.
-public enum IdeaProblem: String, Error, Codable, Hashable, Sendable {
-    case noModel, notThisMac, switchedOff, downloading, unsupportedLanguage
-    /// It would not read this part.
-    case refused
-    /// More than it can take at once. The reader asks again with less.
-    case tooLong
-    case busy, unreadable, failed
 }

@@ -1,12 +1,13 @@
 import Foundation
 @testable import IdeaReader
+import LanguageModels
 import PracticeIdeas
 import Testing
 
 /// Answers whatever the test says, and nothing else.
 struct FakeModel: IdeaModel {
     var name = "fake"
-    var problem: IdeaProblem?
+    var problem: ModelProblem?
     var reply: @Sendable (IdeaQuestion) throws -> IdeaAnswer = { _ in IdeaAnswer() }
     func check(_ text: String) throws { if let problem { throw problem } }
     func answer(_ question: IdeaQuestion) async throws -> IdeaAnswer { try reply(question) }
@@ -259,8 +260,8 @@ struct IdeaTests {
         #expect(reading.scenes.map(\.pieces.count) == [2, 2] + Array(repeating: 1, count: 12))
     }
 
-    @Test(arguments: [IdeaProblem.switchedOff, .downloading, .notThisMac, .unsupportedLanguage])
-    func withoutAModelItSaysWhichAndKeepsTheText(problem: IdeaProblem) async {
+    @Test(arguments: [ModelProblem.switchedOff, .downloading, .notThisMac, .unsupportedLanguage])
+    func withoutAModelItSaysWhichAndKeepsTheText(problem: ModelProblem) async {
         let text = "Oren fixes organs. Pia sells them."
         let reading = await IdeaReader.fixed(FakeModel(problem: problem)).read(text)
         #expect(reading.unread == [.init(pieces: 0..<reading.told.pieces.count, problem: problem)])
@@ -273,8 +274,8 @@ struct IdeaTests {
         let reading = await IdeaReader.fixed(FakeModel { question in
             var answer = IdeaAnswer()
             guard case .people(let pieces) = question else { return answer }
-            if pieces.count > 20 { throw IdeaProblem.tooLong }
-            if pieces.contains(where: { $0.contains("forbidden") }) { throw IdeaProblem.refused }
+            if pieces.count > 20 { throw ModelProblem.tooLong }
+            if pieces.contains(where: { $0.contains("forbidden") }) { throw ModelProblem.refused }
             answer.things = [.init("Oren", [1])]
             return answer
         }).read(text)

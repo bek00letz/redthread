@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import PracticeStories
 import ProjectModel
 import StoryMemory
@@ -118,7 +119,7 @@ import Testing
         }
 
         func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
-            guard let entry = recording.entries.first(where: { $0.passage == request.passage }) else { throw SuggesterProblem.failed }
+            guard let entry = recording.entries.first(where: { $0.passage == request.passage }) else { throw ModelProblem.failed }
             if let answer = entry.answer { return answer }
             throw entry.problem ?? .failed
         }
