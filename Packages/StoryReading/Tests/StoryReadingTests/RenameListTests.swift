@@ -18,8 +18,9 @@ struct RenameListTests {
     private func open(_ more: [(kind: BlockKind, text: String)] = []) async throws -> (session: ProjectSession, reader: BookReader) {
         var project = try InventedText.cast(), ids = IdentityMaker()
         let last = try #require(project.outline.sections(in: .body).last), old = try #require(project.sections[last])
-        var scenes = old.scenes
-        scenes[scenes.count - 1].blocks += more.map { TextBlock(header: BlockHeader(id: ids.make(), kind: $0.kind), inlines: [.text(ExactString($0.text), Marks())]) }
+        var scenes = old.scenes, scene = scenes.removeLast()
+        scene = ProjectScene(header: scene.header, blocks: scene.blocks + more.map { TextBlock(header: BlockHeader(id: ids.make(), kind: $0.kind), inlines: [.text(ExactString($0.text), Marks())]) })
+        scenes.append(scene)
         try project.setSection(ProjectSection(header: old.header, scenes: scenes))
         let session = try desk.open(project), reader = BookReader(session, nil)
         try await wait { reader.isAtRest }

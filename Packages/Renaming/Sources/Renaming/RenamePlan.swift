@@ -94,6 +94,11 @@ public struct RenamePlan: Sendable {
         public struct ID: Hashable, Sendable {
             public var place: TextPlace
             public var from: Int
+
+            public init(place: TextPlace, from: Int) {
+                self.place = place
+                self.from = from
+            }
         }
 
         public var id: ID { ID(place: place, from: range.lowerBound) }

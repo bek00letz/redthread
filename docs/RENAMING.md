@@ -65,7 +65,7 @@ The first story was used to make the rules. The second was written before the co
 | Second, first score | Should change (21) | 9 | 11 | 1 | 0 |
 | | Only the author knows (3) | 0 | 3 | 0 | 0 |
 | | Must not change (12) | 0 | 5 | 6 | 1 |
-| Second, now | Should change (21) | 9 | 12 | 0 | 0 |
+| Second, now | Should change (21) | 12 | 9 | 0 | 0 |
 | | Only the author knows (3) | 0 | 3 | 0 | 0 |
 | | Must not change (12) | 0 | 5 | 6 | 1 |
 
@@ -73,12 +73,23 @@ The first story was used to make the rules. The second was written before the co
 
 The second story is no longer unseen. Its first score showed "Miss Hale" left alone, because the memory took it for someone else. A name that differs only by a title is now put to the author. After that, about 65 single sentences were tried, and signs such as "another Marta", "Marta the elder" and "the ferry, Marta" were added. Then a reviewer's own sentences showed "Paris left Paris" as sure and "Aunt Marta" left alone, and the rules about places, sayings and what the memory thinks were made. "A good Christian" was found the same way.
 
-**What those last rules cost.** In the first story "look at these" grew from 13 to 20 of the 38 marked places. In the second it stayed at 20 of 36. In *Pride and Prejudice* (public domain, the copy in `Engine/Fixtures`), with Elizabeth settled, 561 of her 637 places are sure and 76 are to look at. 42 of those are there only for the rules about places and sayings, such as "“How strange!” cried Elizabeth", where the tagger is wrong. Another 7 are there only because an article opens the phrase before the name, as in "your fair daughter Elizabeth". The surname adds 327 places to look at, because she shares it with her family.
+**How much is asked.** Measured on *Pride and Prejudice* (public domain, the copy in `Engine/Fixtures`), after the author said that everyone with this first name is this person. `AskingTests` prints the table. Family members who only have the surname are not counted.
+
+| Name | Places | Asked before | Asked now | Now, in 100 |
+|---|--:|--:|--:|--:|
+| Elizabeth | 634 | 67 | 21 | 3 |
+| Jane | 292 | 37 | 9 | 3 |
+| Charlotte | 85 | 77 | 11 | 13 |
+| Lydia | 170 | 168 | 11 | 6 |
+| Georgiana | 15 | 14 | 14 | 93 |
+
+Before, the tagger's word that a name is a place was enough to ask, and it says so of most Lydias. Now the whole book counts: a name that speaks, nods or cries out at least five times, and is nowhere used as a place or a thing, is somebody. Words right beside the name still count each time. All 309 places that became sure were read one by one, and each is the right person. Georgiana never speaks, and the Mac knows a place by her name, so each of her places is still asked about. Less than that isn't safe: a town by that name would look the same.
 
 ## What it cannot do yet
 
 - A nickname the project doesn't know, and a misspelled name ("Matra"), are not found.
 - The signs that a name is something else are lists of English words and the Mac's own word tagger. What they miss is sure only where the author also said that everyone with this name is one person.
+- A name that is also a well-known place is asked about at every place, until the book shows five times that it is somebody.
 - **A place can still be sure in one case:** the author settled the name, the tagger doesn't know it as a place, and nothing beside it says so. "Chelsea is expensive" and "Devon has red cliffs" are such cases. Of 59 names that are both, tried by themselves, the tagger knew about 40. It also takes about 8 of 61 ordinary names, such as Ida and Olga, for places, and those are always put to the author.
-- More than half of the places that should change in the second story were put to the author, most because the memory was not certain of them. In a long book that is a long list.
+- 9 of the 21 places that should change in the second story were put to the author, most because the memory was not certain of them. In a long book that is a long list.
 - Rhymes are only noticed at the end of a line of verse or beside the word "rhyme". Plays on a name are only noticed when the same word stands close by.

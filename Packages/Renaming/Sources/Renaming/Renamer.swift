@@ -361,9 +361,15 @@ struct Search {
         let form = hit.pattern.form.old
         // A first name and a surname together are one person, unless something says otherwise.
         let isWhole = kind == .known(.person) && hit.pattern.form.role == .full && hit.pattern.words.count > 1 && hit.letters == .same && !notNames.contains(form)
+        // Text nobody reads, such as a hole: nothing is known for or against it, so the author's word and the words themselves decide.
+        func unread() -> (Group, RenamePlan.Entry) {
+            let isAuthors = isWhole || onlyOne.contains(form), isSettled = isAuthors || settled.contains(form)
+            return isSettled && !notNames.contains(form) && doubts.isEmpty ? result(.sure, [isAuthors ? .author : .everyone]) : result(.look, [.notRead] + doubts)
+        }
         switch text.place {
-        case .block:
+        case .block(let id):
             if isPointedOut, doubts.allSatisfy(isAboutWhom) { return result(.sure, [.author]) }
+            if own == nil, !isKnown, blocks[id]?.holes.contains(where: { $0.contains(named.lowerBound) }) ?? false { return unread() }
             guard let own else { return result(.look, (isKnown ? [] : [.notInMemory]) + doubts) }
             let isAuthors = (own.certainty == .certain || isWhole) && !hasLoose(hit.pattern.form), isSettled = isAuthors || settled.contains(form)
             if isSettled, doubts.isEmpty { return result(.sure, [isAuthors ? .author : .everyone]) }
@@ -376,9 +382,7 @@ struct Search {
             return isWhole && !notNames.contains(plain) && sharing(hit.pattern.form).isEmpty ? result(.sure, [.itsOwnName]) : result(.look, [.notRead] + doubts)
         // Nobody reads the notes, so nothing is known against them. What the words themselves leave open is still asked.
         case .sectionNote, .sceneNote, .itemNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
-        default:
-            let isAuthors = isWhole || onlyOne.contains(form), isSettled = isAuthors || settled.contains(form)
-            return isSettled && !notNames.contains(form) && doubts.isEmpty ? result(.sure, [isAuthors ? .author : .everyone]) : result(.look, [.notRead] + doubts)
+        default: return unread()
         }
     }
 

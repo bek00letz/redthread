@@ -16,7 +16,7 @@ struct PlainTests {
     @Test("A plain sentence is no question once the name is settled", arguments: [
         "In the morning Marta walked down to the harbour.", "After the war Marta was a nurse.", "With this answer Marta went home.", "At the end of the week Marta left.",
         "“How strange!” cried Marta.", "“My dear Marta, sit down.”", "“Oh, my dear, dear Marta!”", "She knew that Marta had gone.", "It needed all Marta’s patience.",
-        "They crossed the river, Marta walked on.", "Marta herself said nothing.", "“No,” said Marta. “My coat is wet.”",
+        "They crossed the river, Marta walked on.", "Marta herself said nothing.", "“No,” said Marta. “My coat is wet.”", "Bo slept. [What Marta said to him]",
     ])
     func plain(_ text: String) async throws {
         let plan = try await plan(text)
@@ -24,7 +24,7 @@ struct PlainTests {
     }
 
     @Test("A first name with its surname is that person, though the author said nothing yet", arguments: [
-        "Marta Vance kept the lamp.", "In the morning Marta Vance walked down to the harbour.", "Bo saw Marta Vance’s coat.",
+        "Marta Vance kept the lamp.", "In the morning Marta Vance walked down to the harbour.", "Bo saw Marta Vance’s coat.", "Bo slept. [Marta Vance comes in here]",
     ])
     func whole(_ text: String) async throws { #expect(try await sure(plan(text, settled: [])).count == 1, "\(text)") }
 
@@ -35,7 +35,7 @@ struct PlainTests {
         "It was signed Mrs. Marta Vance.", "Every Marta Vance in the book was dead.", "He won the Marta Vance Prize.", "Marta Vance the elder spoke.",
         "They read “Marta Vance” on the stern.", "In the ferry Marta Vance slept forty men.", "They bought a boat, the Marta Vance, in spring.", "Port Marta Vance was closed.",
         "It was named for her grandmother, Marta Vance, who died young.", "They had named the child after Marta Vance.", "Marta Vance, her grandmother, had driven it.", "Marta Vance had been her great aunt.", "Marta Vance was her mother.",
-        "Marta Vance was built in the spring.", "» No ship leaves without the word of Marta Vance.",
+        "Marta Vance was built in the spring.", "Bo slept. [the ferry Marta Vance leaves]", "» No ship leaves without the word of Marta Vance.",
     ])
     func against(_ text: String) async throws {
         for settled in [[], ["Marta", "Marta Vance"]] as [Set<String>] { #expect(try await sure(plan(text, settled: settled)).isEmpty, "\(text)") }
