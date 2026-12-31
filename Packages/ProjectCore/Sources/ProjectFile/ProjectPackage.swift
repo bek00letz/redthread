@@ -92,6 +92,12 @@ public struct ProjectPackage: Sendable {
     private var late: [String: Arrival] = [:]
     /// What stands in for a part that is still to come: the older one that is in the file, or what was open here.
     private var standIns: [String: StandIn] = [:]
+    /// Parts of which the author said that what is here counts, with the fingerprint of the one that was announced then.
+    public private(set) var passedOver: [String: String] = [:]
+    /// Those of them that came after all, and are in the project now.
+    public private(set) var cameAfterAll: [String: String] = [:]
+    /// The saved state, if every part its list names was there and could be read. Then nothing of it is unseen.
+    public private(set) var wholeState: String?
     private var manifestExtras = JSONObject()
     /// Tells one saved state from another. Nil until the project is first saved.
     public private(set) var savedState: String?
@@ -268,6 +274,7 @@ extension ProjectPackage {
         for path in older.subtracting(damaged) { package.standIns[path] = StandIn(package.current(path)) }
         package.manifestExtras = manifest?.extras ?? JSONObject()
         package.savedState = savedState
+        package.noteWhetherWhole()
         for name in package.missingPictures().sorted(by: { $0.description < $1.description })
         where !package.notices.contains(where: { $0.path == PartPath.asset(name) }) {
             package.notices.append(Notice(.missing, PartPath.asset(name)))
@@ -286,6 +293,8 @@ extension ProjectPackage {
         owned = []
         damaged = []
         standIns = [:]
+        passedOver = [:]
+        wholeState = nil
     }
 
     /// Takes over the file of a copy of this package that was saved in the background, while writing went on
@@ -304,6 +313,11 @@ extension ProjectPackage {
         listed = saved.listed
         absent = saved.absent
         standIns = saved.standIns
+        wholeState = saved.wholeState
+        // What the author decided here is still to be saved.
+        passedOver = saved.passedOver.merging(passedOver) { _, mine in mine }
+            .filter { listed[$0.key]?.fingerprint != $0.value || entries[$0.key] != listed[$0.key] }
+        cameAfterAll.merge(saved.cameAfterAll) { _, new in new }
         manifestExtras = saved.manifestExtras
         late.merge(saved.late) { _, new in new }
         for (path, new) in missed.sorted(by: { $0.key < $1.key })
@@ -404,6 +418,8 @@ extension ProjectPackage {
     public mutating func keepOpenParts(of open: ProjectPackage) {
         guard open.project.id == project.id else { return }
         fillGaps { Self.part($0, of: open.project, open.writing) }
+        cameAfterAll = open.cameAfterAll
+        passOver(open.passedOver)
         settle(knowing: open.readState)
     }
 
@@ -418,15 +434,80 @@ extension ProjectPackage {
         for path in awaited {
             guard announced(path) == read[path] ?? standIns[path]?.fingerprint else { continue }
             if owned.contains(path) {
-                listed[path] = entries[path]
-                standIns[path] = nil
+                makeOrdinary(path)
                 notices.removeAll { $0.path == path && $0.kind == .notAsListed }
                 notices.append(Notice(.changedOutside, path))
             } else if Self.part(path, of: project, writing) != nil {
-                listed[path] = nil
+                makeOrdinary(path)
             }
         }
     }
+
+    /// The same for a project that was closed meanwhile.
+    /// - Parameter state: the last `wholeState` this Mac knew. If the list is still that one, this Mac has read everything
+    ///   it announces, so whatever differs from it came later.
+    public mutating func settle(knowingWhole state: String) {
+        guard savedState == state else { return }
+        settle(knowing: filesListed)
+    }
+
+    private mutating func noteWhetherWhole() {
+        let isWhole = damaged.isEmpty && listed.allSatisfy { !ProjectParts.isPart($0.key) || entries[$0.key] == $0.value }
+        wholeState = isWhole ? savedState : nil
+    }
+
+    /// The list expects nothing here any more but what is here.
+    private mutating func makeOrdinary(_ path: String) {
+        listed[path] = owned.contains(path) ? entries[path] : nil
+        // One that isn't in the file yet is only on this Mac, so it goes on standing in until it is saved.
+        if owned.contains(path) || Self.part(path, of: project, writing) == nil { standIns[path] = nil }
+    }
+
+    /// The author doesn't want to wait any longer: what is here of every part that something is still to come for is the
+    /// ordinary part again. It is so in the file with the next save, and if that fails nothing has changed. A part of
+    /// which nothing is here goes on waiting.
+    public mutating func keepWhatIsHere() {
+        for path in awaited where Self.part(path, of: project, writing) != nil || standIns[path] != nil {
+            passedOver[path] = announced(path)
+        }
+    }
+
+    /// Goes by what the author decided about these parts. The one that was announced can come after all, also with a list
+    /// of its own. What the author kept is a version by then, so it is shown like any other, and `cameAfterAll` says so.
+    public mutating func passOver(_ parts: [String: String]) {
+        passedOver = parts
+        for (path, expected) in parts {
+            if entries[path]?.fingerprint == expected {
+                cameAfterAll[path] = expected
+                if listed[path]?.fingerprint == expected { passedOver[path] = nil } else { makeOrdinary(path) }
+            } else if announced(path) == expected {
+                makeOrdinary(path)
+            } else {
+                continue
+            }
+            notices.removeAll { $0.path == path && [.notAsListed, .stillOnItsWay].contains($0.kind) }
+        }
+    }
+
+    /// Whether a later state of this file has a part that was passed over here, and what is here instead is nowhere in it.
+    public func wouldBeLost(in fresh: ProjectPackage) -> Bool {
+        passedOver.contains { path, expected in
+            guard fresh.entries[path]?.fingerprint == expected, let mine = entries[path], mine.fingerprint != expected else { return false }
+            return fresh.entries[ProjectVersion.storedCopy(mine.fingerprint)] == nil
+        }
+    }
+
+    /// Whether what the author kept can be found among the versions, for each part that came after all.
+    public var hasKeptVersions: Bool {
+        let kept = versions().versions.filter { $0.reason == .replaced }
+        return cameAfterAll.allSatisfy { path, expected in kept.contains { $0.parts[path].map { $0 != expected } ?? false } }
+    }
+
+    /// Whether anything here only stands in for a part that is still to come.
+    public var isWaiting: Bool { !awaited.isEmpty || notices.contains { [.stillOnItsWay, .notAsListed].contains($0.kind) } }
+
+    /// Whether this can't be saved in place because the author wrote where something is still to come.
+    public var isHeldUp: Bool { !awaited.isEmpty && (try? partsToLeave()) == nil }
 
     /// Says of every part that was brought back with the author's own words in it, and that something is still to come
     /// for, that it stands in. So it is the same as before the project was closed.
@@ -661,6 +742,7 @@ extension ProjectPackage {
         let source = try isInPlace ? location.map { Source(listing: try checkUnchanged($0), isAsRead: true) } : findSource()
         if !isInPlace { new.entries = entries.filter { source?.listing.marks[$0.key] != nil } }
         if let source { try new.takeInArrivals(from: source, isInPlace: isInPlace) }
+        if isInPlace { new.passOver(new.passedOver) }
         let left = try isInPlace ? new.partsToLeave() : []
         try step(.checked)
 
@@ -826,10 +908,12 @@ extension ProjectPackage {
         if !isInPlace {
             // What is still on its way goes to the other file.
             new.standIns = [:]
+            new.passedOver = [:]
             let missing = new.missingPictures().map(PartPath.asset)
             new.notices.removeAll { missing.contains($0.path) || [PartPath.manifest, PartPath.project].contains($0.path) }
             new.notices += missing.sorted().map { Notice(.missing, $0) }
         }
+        new.noteWhetherWhole()
         self = new
         try step(.replaced)
     }

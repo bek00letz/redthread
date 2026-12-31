@@ -14,7 +14,7 @@ struct Message: Equatable {
     }
 
     enum Action: Equatable {
-        case goBack, saveCopy, tryAgain, saveNow, lookOver, whereWasI
+        case goBack, saveCopy, keepWhatIsHere, tryAgain, saveNow, lookOver, whereWasI
         case showInFinder(URL)
         case openCopy(UnsavedWriting)
 
@@ -22,6 +22,7 @@ struct Message: Equatable {
             switch self {
             case .goBack: "Go back to last save"
             case .saveCopy: "Save a copy…"
+            case .keepWhatIsHere: "Keep what is here"
             case .tryAgain: "Try again"
             case .saveNow: "Save…"
             case .lookOver: "Look it over"
@@ -44,6 +45,23 @@ struct Message: Equatable {
             symbol: "exclamationmark.triangle", text: "\(problem.title). \(problem.advice)",
             action: problem.needsCopy ? .saveCopy : .tryAgain, isDismissable: false, isProblem: true
         )
+    }
+
+    /// The author wrote in a part that something is still to come for.
+    static func heldUp(_ name: String) -> Message {
+        Message(
+            symbol: "exclamationmark.triangle",
+            text: "\(Quoted.name(name)) can’t be saved yet, because a newer one of a part you wrote in may be on its way. Keep what is here to save it now.",
+            action: .keepWhatIsHere, isDismissable: false, isProblem: true
+        )
+    }
+
+    /// The author had stopped waiting.
+    static func cameAfterAll(_ count: Int, isVersion: Bool) -> Message {
+        let isOne = count == 1, came = isOne ? "A newer part has arrived after all" : "\(count.formatted()) newer parts have arrived after all"
+        return Message(symbol: "clock", text: isVersion
+            ? "\(came). What you had kept is under Older versions."
+            : "\(came), in place of \(isOne ? "the one" : "those") you had kept.")
     }
 
     static let journalStopped = Message(
@@ -175,18 +193,20 @@ struct Message: Equatable {
             let parts = lost == 1 ? "One part of this project" : "\(lost) parts of this project"
             return Message(symbol: "exclamationmark.triangle", text: "\(parts) can’t be read. The rest is here, and what can’t be read is kept in the file.")
         }
-        let late = count([.stillOnItsWay])
+        // One press is for all of them, so one that is late in the other way is counted too.
+        let late = count([.stillOnItsWay]) == 0 ? 0 : count([.stillOnItsWay, .notAsListed])
         if late > 0 {
             return Message(symbol: "clock", text: late == 1
-                ? "One part of this project hasn’t arrived yet. Until it’s here, you see it as this Mac last had it."
-                : "\(late) parts of this project haven’t arrived yet. Until they’re here, you see them as this Mac last had them.")
+                ? "One part of this project hasn’t arrived yet, so you see it as this Mac last had it. Keep what is here to write in it now."
+                : "\(late) parts of this project haven’t arrived yet, so you see them as this Mac last had them. Keep what is here to write in them now.",
+                action: .keepWhatIsHere)
         }
         let older = count([.notAsListed])
         if older > 0 {
             return Message(symbol: "clock", text: older == 1
-                ? "One part of this project may not be the latest. A newer one seems to be on its way. To write in that part now, save a copy."
-                : "\(older) parts of this project may not be the latest. Newer ones seem to be on their way. To write in those parts now, save a copy.",
-                action: .saveCopy)
+                ? "One part of this project may not be the latest. Keep what is here to write in it now."
+                : "\(older) parts of this project may not be the latest. Keep what is here to write in them now.",
+                action: .keepWhatIsHere)
         }
         if count([.notInOutline]) > 0 {
             return Message(symbol: "tray", text: "Some text had lost its place in the project. It’s under Not placed.")
@@ -204,6 +224,8 @@ nonisolated struct MessageError: LocalizedError, Equatable {
     var advice: String
     /// Trying again can't work. A copy somewhere else can.
     var needsCopy = false
+    /// Something else changed the file, or a part of it is still on its way.
+    var isChanged = false
     /// The file is not at its address.
     var isMissing = false
     /// Another running copy of the app has it.
@@ -248,6 +270,7 @@ nonisolated struct MessageError: LocalizedError, Equatable {
         case PackageError.changedOnDisk:
             advice = "It was changed somewhere else. Save a copy to keep both."
             needsCopy = true
+            isChanged = true
         case PackageError.fileIsGone:
             advice = "Its file was moved or deleted. Save a copy to keep your writing."
             needsCopy = true

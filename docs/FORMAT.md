@@ -181,6 +181,10 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 
    **A save in between leaves such a part alone.** The words on their way are newer than those standing in, and nobody here has read them. If the older ones were written there, a sync service could take them for the latest and drop the newer. So the save writes everything else, the list goes on naming the part with the fingerprint it announced, and the bar stays. Only words that have exactly that fingerprint are written. If the author wrote in the part or deleted it, there are two of it, and the save is refused as for any changed file. Their writing is in the journal, and a copy saved elsewhere has all of it. The same goes for the order, the story and the decisions, also in a project that was opened before they arrived. A part that is there and broken, of which nothing stands in, is set aside as before when a new one takes its place.
 
+   **What this Mac knows outlasts closing.** It remembers the last state of the file of which it had read every part (`wholeState`, among what the window remembers). If the list is still that one when the book is opened, nothing unseen is to come, and a part that differs came later. So a chapter put back from a backup on a single Mac never makes anyone wait.
+
+   **The author can stop waiting** ("Keep what is here", `keepWhatIsHere`). What is here of every such part becomes the ordinary one, all in one save, which also keeps it as a version. If the save fails, nothing has changed. This Mac remembers which ones were passed over. If one of them comes after all, it is shown, and a bar says so. If the book is open then, what is on the page is kept as a version first, the same way as when going back to the last save. A part of which nothing is here goes on waiting.
+
    The writing history is left out of this. It only counts words. If the file of a year is late and words are written here, this Mac's count of that year is saved in its place.
 
 **Saving at another place** needs nothing of the old file. It is the way out when that file is gone or was changed, so it takes along what is still there. If another state of the same project is at the new place, that state is kept as a version.
@@ -216,13 +220,15 @@ Before a change that touches much of the project, a named version is saved first
 
 - A book moved to another drive while the app was gone goes on with its unsaved writing if it is opened before the app looks for writing without a file, or by opening it to start the app. Later, that writing is a project of its own.
 - A copy opened from waiting writing has only the pictures that this Mac has. Those that are only in the file come with the file.
-- Something else can change a part and not the list, while the book is closed here. Then nobody can tell that from a part whose newer one is late. It is shown as it is, a bar says so, and it can't be written in until the list and the part agree. That is so after the other Mac saved the book once more, or in a copy.
+- Something else can change a part and not the list, while the book is closed here. If this Mac had read all of that list, the part is an ordinary one, and a bar only says that the file was changed. If it had not, nobody can tell the part from one whose newer state is late. Then a bar offers to keep what is here.
+- An older state of the whole book can be put in the place of the open one, with everything saved. The window then shows the older one, and the newer is only where that file went. The file doesn’t say which state it came from, so an older one looks like a newer one from another Mac. To tell them apart, the list would have to name the state before it, or this Mac would have to remember every state it ever read or wrote. Then the newer one could be kept as a version, as when going back to the last save.
 - If the changed file has no readable list or order, the open book stays as it is, and it can't be saved there until the file is whole.
 
 **What can still go wrong with two Macs.** The app can't prevent these alone, and nothing is done about them yet.
 
 - Both Macs change the same part before they hear of each other, and the sync service puts one over the other instead of keeping both. Words that were already saved and closed on this Mac are then gone with the file. iCloud Drive usually keeps both and says so.
-- The other Mac's list lands on top of a newer one from here. The parts saved here then differ from it, and look like ones whose newer state is still to come. Nothing is written over, but they can't be written in on this Mac until the other one has saved the book again, or in a copy. If this Mac remembered every state it once read, it could tell.
+- The other Mac's list lands on top of a newer one from here. The parts saved here then differ from it, and look like ones whose newer state is still to come. Nothing is written over, and the author can keep what is here. If this Mac remembered every state it once read, it could tell.
+- The author keeps what is here of a part, writes on in it, saves and closes, and then the newer one lands on it. What it was when they decided is a version. What was written in it since is gone with the file, as in the first case.
 
 After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. This happens only if every file the journal knows is as it was in one of the journal's own states: as it was read, or as it was saved from here later. If anything else changed one of them, the journal's side becomes a separate project with its pictures. The two are never mixed.
 

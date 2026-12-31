@@ -503,7 +503,8 @@ struct ReloadGapTests {
         await books.session.close()
         try arriveLate(books)
         let session = try desk.open(books.here), newer = try Data(contentsOf: books.file)
-        #expect(session.text(books.late).hasPrefix("NEWER") && says(session, books.path) == [.notAsListed])
+        // The list is the one this Mac had read all of, so the chapter came later.
+        #expect(session.text(books.late).hasPrefix("NEWER") && says(session, books.path) == [.changedOutside])
         if isSaved {
             try session.type(" MINE", in: books.other)
             try await session.save(to: books.here)
@@ -548,6 +549,215 @@ struct ReloadGapTests {
         try arriveLate(books)
         try reload(books)
         #expect(session.project.sections[books.late] == whole.sections[books.late])
+        await session.close()
+        #expect(isTidy)
+    }
+
+    // MARK: Nothing is to come
+
+    @Test("An older chapter put back from a backup while the book is closed is an ordinary one: this Mac had read all of it", arguments: [false, true])
+    func backupPutBack(isAfterCrash: Bool) async throws {
+        let here = try desk.save(try InventedText.novel(), as: "Novel")
+        var session = try desk.open(here)
+        let late = session.chapters[1], path = "sections/\(late).json", file = here.appending(path: path)
+        let backup = try Data(contentsOf: file), before = session.text(late)
+        try session.type(" SINCE", in: late)
+        try await session.save(to: here)
+        await session.flush()
+        if isAfterCrash { await desk.crash(session) } else { await session.close() }
+        try backup.write(to: file)
+
+        session = try desk.open(here)
+        #expect(session.text(late) == before && says(session, path) == [.changedOutside] && !session.isHeldUp)
+        try session.type(" ON", in: late)
+        try await session.save(to: here)
+        await session.close()
+        let saved = try ProjectPackage.open(here)
+        #expect(saved.notices.isEmpty && saved.project.sections[late]?.plainText.contains("ON") == true)
+        #expect(desk.journals.isEmpty)
+    }
+
+    @Test("A state whose parts were not all here never counts as one this Mac has read")
+    func notWhole() async throws {
+        let books = try books()
+        try arrive(books, older: books.path)
+        try reload(books)
+        try books.session.type(" MINE", in: books.other)
+        try await books.session.save(to: books.here)
+        await books.session.close()
+        let again = try desk.open(books.here)
+        #expect(says(again, books.path) == [.notAsListed])
+        await again.close()
+    }
+
+    // MARK: The author doesn't want to wait
+
+    private func keep(_ books: Books, _ session: ProjectSession) async throws {
+        try await session.keepWhatIsHere(naming: "Kept")
+        #expect(session.package.notices.isEmpty && session.package.awaited.isEmpty && !session.isHeldUp && !session.hasUnsavedChanges)
+        let saved = try ProjectPackage.open(books.here)
+        #expect(saved.project == session.project && saved.notices.isEmpty)
+    }
+
+    private func versionTexts(_ session: ProjectSession, _ id: SectionID) async throws -> [String] {
+        var texts: [String] = []
+        for version in try await session.versions().versions {
+            texts.append(try await session.contents(of: version.version).project.sections[id]?.plainText ?? "")
+        }
+        return texts
+    }
+
+    @Test("Several at once are one save, and all of them can be written in", arguments: Gap.allCases, [false, true])
+    func keepsSeveral(_ gap: Gap, isWrittenIn: Bool) async throws {
+        let books = try books(), session = books.session
+        try changeThere(books) { project, ids in try project.type("NEWER ", replacing: 0..<0, in: session.chapters[2], ids: &ids) }
+        let third = session.chapters[2], older = try Data(contentsOf: books.here.appending(path: "sections/\(third).json"))
+        try arrive(books, without: [books.path], gap)
+        try older.write(to: books.here.appending(path: "sections/\(third).json"))
+        try reload(books)
+        if isWrittenIn {
+            try session.type(" MINE", in: books.late)
+            await #expect(throws: PackageError.changedOnDisk) { try await session.save(to: books.here) }
+            #expect(session.isHeldUp)
+        }
+        var saves = 0
+        session.saveFile = { [unowned session] copy in
+            saves += 1
+            session.saved(try session.file.write(copy, to: books.here, isNewPlace: false), isNamed: true)
+        }
+        try await session.keepWhatIsHere(naming: "Kept")
+        #expect(saves == 1 && !session.hasUnsavedChanges && !session.isHeldUp)
+        #expect(session.package.notices.allSatisfy { $0.kind == .setAside })
+        #expect(session.text(books.late).contains("MINE") == isWrittenIn)
+        try session.type(" ON", in: books.late)
+        try session.type(" ON", in: third)
+        try await session.save(to: books.here)
+        #expect(try ProjectPackage.open(books.here).project == session.project)
+        await session.close()
+        #expect(isTidy)
+        let again = try desk.open(books.here)
+        #expect(says(again, books.path).isEmpty && again.text(third).contains("ON"))
+        await again.close()
+    }
+
+    enum Moment: CaseIterable { case openAndSaved, openAndUnsaved, closed, reopened }
+
+    @Test("The announced one comes after all: it is shown, that is said, and what the author kept is still there", arguments: Moment.allCases, [false, true])
+    func comesAfterAll(_ moment: Moment, isWholeFile: Bool) async throws {
+        let books = try books()
+        var session = books.session
+        try arrive(books, older: books.path)
+        try reload(books)
+        try await keep(books, session)
+        try session.type(" MINE", in: books.late)
+        if moment != .openAndUnsaved { try await session.save(to: books.here) }
+        await session.flush()
+        if moment == .closed || moment == .reopened { await session.close() }
+        if moment == .reopened { session = try desk.open(books.here) }
+        if isWholeFile { try arrive(books, without: []) } else { try arriveLate(books) }
+
+        if moment == .closed {
+            session = try desk.open(books.here)
+        } else {
+            if moment == .openAndUnsaved {
+                await #expect(throws: PackageError.changedOnDisk) { try await session.save(to: books.here) }
+            }
+            let fresh = try ProjectPackage.open(books.here)
+            #expect(session.hasToBeKept(before: fresh) && !session.reload(fresh))
+            #expect(session.text(books.late).contains("MINE"), "Nothing goes from the page before it is kept")
+            try await session.goBack(to: fresh, keeping: "Before the newer part")
+            #expect(try await versionTexts(session, books.late).contains { $0.contains("MINE") })
+        }
+        #expect(session.text(books.late).hasPrefix("NEWER") && says(session, books.path).isEmpty)
+        let isLostWithTheFile = moment == .closed && isWholeFile
+        #expect(session.cameAfterAll?.count == 1 && session.cameAfterAll?.isVersion == !isLostWithTheFile)
+        if !isLostWithTheFile { #expect(try await versionTexts(session, books.late).contains { $0.hasPrefix(books.before.trimmingCharacters(in: .newlines)) }) }
+        // It is an ordinary part from here on, and said once.
+        try session.type(" ON", in: books.late)
+        try await session.save(to: books.here)
+        await session.close()
+        let again = try desk.open(books.here)
+        #expect(again.cameAfterAll == nil && again.package.notices.isEmpty && again.text(books.late).contains("ON"))
+        await again.close()
+        #expect(isTidy)
+    }
+
+    @Test("Another copy of the book, which has the newer one, has nothing to do with it")
+    func keptInOneCopy() async throws {
+        let books = try books(), session = books.session
+        try arrive(books, older: books.path)
+        try reload(books)
+        try await keep(books, session)
+        await session.close()
+        let other = try desk.open(books.there)
+        #expect(other.cameAfterAll == nil && other.text(books.late).hasPrefix("NEWER") && other.package.notices.isEmpty)
+        await other.close()
+        let again = try desk.open(books.here)
+        #expect(again.text(books.late) == books.before && again.package.passedOver.count == 1, "The other copy didn't make it forget")
+        await again.close()
+    }
+
+    @Test("It arrives in the very moment of the press: both are there")
+    func comesWithThePress() async throws {
+        let books = try books(), session = books.session
+        try arrive(books, older: books.path)
+        try reload(books)
+        try arriveLate(books)
+        try await session.keepWhatIsHere(naming: "Kept")
+        #expect(session.text(books.late).hasPrefix("NEWER") && session.package.awaited.isEmpty)
+        #expect(try await versionTexts(session, books.late) == [books.before])
+        await session.close()
+        #expect(isTidy)
+    }
+
+    @Test("The app quits right after the press, or is gone: it is as before, or done, and no word is missing", arguments: [false, true], [0, 1, 2])
+    func quitsAfterPress(isCrash: Bool, hops: Int) async throws {
+        let books = try books(), session = books.session
+        try arrive(books, older: books.path)
+        try reload(books)
+        try session.type(" MINE", in: books.late)
+        let press = Task { try await session.keepWhatIsHere(naming: "Kept") }
+        for _ in 0..<hops { await Task.yield() }
+        if isCrash {
+            await session.flush()
+            if hops == 2 { _ = await press.result }
+            await desk.crash(session)
+        } else {
+            let book = Departure.Book(session) { try await session.save(to: books.here) }
+            #expect(await Departure.prepare([book]).isEmpty)
+            await Departure.close([book])
+        }
+        _ = await press.result
+        let again = try desk.open(books.here)
+        #expect(again.text(books.late).contains("MINE") && desk.folders.unnamedProjects().isEmpty)
+        if says(again, books.path).isEmpty {
+            #expect(try ProjectPackage.open(books.here).notices.isEmpty)
+        } else {
+            #expect(says(again, books.path) == [.notAsListed] && again.hasUnsavedChanges)
+            try await again.keepWhatIsHere(naming: "Kept")
+        }
+        try again.type(" ON", in: books.late)
+        try await again.save(to: books.here)
+        await again.close()
+        #expect(isTidy)
+    }
+
+    @Test("The save fails: nothing has changed, it goes on waiting, and the next press works", arguments: [false, true])
+    func keepingFails(isWrittenIn: Bool) async throws {
+        let books = try books(), session = books.session
+        try arrive(books, older: books.path)
+        try reload(books)
+        if isWrittenIn { try session.type(" MINE", in: books.late) }
+        let onDisk = try Data(contentsOf: books.file), project = session.project
+        session.saveFile = { _ in throw CocoaError(.fileWriteOutOfSpace) }
+        await #expect(throws: VersionFailure.diskIsFull) { try await session.keepWhatIsHere(naming: "Kept") }
+        #expect(try Data(contentsOf: books.file) == onDisk)
+        #expect(session.project == project && says(session, books.path) == [.notAsListed] && session.isHeldUp == isWrittenIn)
+        #expect(session.package.passedOver.isEmpty && session.memory.passedOver.isEmpty && !session.package.hasVersions)
+        await session.flush()
+        #expect(session.isSafe)
+        session.saveFile = nil
+        try await keep(books, session)
         await session.close()
         #expect(isTidy)
     }

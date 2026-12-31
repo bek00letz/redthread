@@ -110,6 +110,8 @@ final class ProjectDocument: NSDocument {
         try super.revert(toContentsOf: url, ofType: typeName)
         // Nothing can be typed between the question above and this.
         guard let package = fresh.withLock({ fresh in defer { fresh = nil }; return fresh }) else { return }
+        // A part the author had stopped waiting for came after all, and what they kept has to be a version first.
+        if session.hasToBeKept(before: package) { return goBack(to: package, session, keeping: "Before the newer part") }
         session.reload(package)
         noteOpenFile()
         refreshEdited()
@@ -121,9 +123,13 @@ final class ProjectDocument: NSDocument {
         do { package = try ProjectPackage.open(url) } catch { throw MessageError(opening: error, name: name) }
         // AppKit compares this before it saves. It is the file as it was just read.
         fileModificationDate = try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+        goBack(to: package, session, keeping: "Before going back to the file")
+    }
+
+    private func goBack(to package: ProjectPackage, _ session: ProjectSession, keeping name: String) {
         Task {
             do throws(VersionFailure) {
-                try await session.goBack(to: package, keeping: "Before going back to the file")
+                try await session.goBack(to: package, keeping: name)
                 window?.saveEnded(nil)
             } catch {
                 if let window = windowForSheet { error.words(.bringingBack(nil), app: Product.name).show(on: window) }
@@ -184,6 +190,20 @@ final class ProjectDocument: NSDocument {
             runModalSavePanel(for: .saveToOperation, delegate: nil, didSave: nil, contextInfo: nil)
         } else {
             saveAs(nil)
+        }
+    }
+
+    /// For parts that something may still be to come for. If the save fails, everything is as it was, and the bar stays.
+    func keepWhatIsHere() {
+        guard let session else { return }
+        Task {
+            do throws(VersionFailure) {
+                try await session.keepWhatIsHere(naming: "What you kept")
+                window?.saveEnded(nil)
+            } catch {
+                if let window = windowForSheet { error.words(.keeping, app: Product.name).show(on: window) }
+            }
+            refreshEdited()
         }
     }
 

@@ -139,7 +139,10 @@ final class ProjectWindowController: NSWindowController {
     func refreshMessages() {
         var messages: [Message] = []
         let isStopped = session.trouble.contains(.journalStopped)
-        if let saveProblem { messages.append(isStopped ? .nothingWorks(saveProblem) : .saveFailed(saveProblem)) }
+        if let saveProblem {
+            let isHeldUp = !isStopped && saveProblem.isChanged && session.isHeldUp
+            messages.append(isStopped ? .nothingWorks(saveProblem) : isHeldUp ? .heldUp(window?.title ?? "") : .saveFailed(saveProblem))
+        }
         if isStopped { messages.append(.journalStopped) }
         if session.isInTrash { messages.append(.inTrash(session.package.location?.deletingPathExtension().lastPathComponent ?? "")) }
         if case .readOnly(let reason) = session.package.access { messages.append(.readOnly(reason)) }
@@ -147,6 +150,7 @@ final class ProjectWindowController: NSWindowController {
         if let note { messages.append(.note(note)) }
         for waiting in session.waiting { messages.append(.waiting(waiting)) }
         if case .broughtBack = session.recovery { messages.append(.broughtBack) }
+        if let came = session.cameAfterAll { messages.append(.cameAfterAll(came.count, isVersion: came.isVersion)) }
         if let notice = Message.notices(session.package.notices) { messages.append(notice) }
         let absence = session.absence
         isAbsenceKnown = absence != nil
@@ -176,6 +180,7 @@ final class ProjectWindowController: NSWindowController {
             split.undoRecovery()
             dismiss(message)
         case .saveCopy: document.saveCopy()
+        case .keepWhatIsHere: document.keepWhatIsHere()
         case .tryAgain, .saveNow: document.save(nil)
         case .lookOver: lookOverChapters(nil)
         case .whereWasI:
