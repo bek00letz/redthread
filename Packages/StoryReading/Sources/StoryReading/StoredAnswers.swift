@@ -216,3 +216,40 @@ extension TimeAnswer {
         }
     }
 }
+
+// MARK: - Family
+
+/// What the author says about two who may be family. It goes by their names, like everything about who is who.
+public struct FamilyAnswer: Hashable, Sendable {
+    public var one: String
+    public var two: String
+    /// If they are none, what they were taken for.
+    public var relation: LikelyTie.Relation
+    public var world: WorldID
+    public var isTrue: Bool
+
+    public init(_ one: String, _ two: String, _ relation: LikelyTie.Relation, in world: WorldID, isTrue: Bool) {
+        (self.one, self.two, self.relation, self.world, self.isTrue) = (one, two, relation, world, isTrue)
+    }
+
+    /// Nil if the decision is about something else, or says something this version does not know.
+    init?(_ decision: Decision) {
+        guard [.related, .notRelated].contains(decision.kind), decision.names.count == 2, let world = decision.world,
+              let relation = LikelyTie.Relation(rawValue: decision.answer.string) else { return nil }
+        self.init(decision.names[0].string, decision.names[1].string, relation, in: world, isTrue: decision.kind == .related)
+    }
+}
+
+extension Project {
+    /// Keeps it in place of what was said about the same two before.
+    @discardableResult
+    mutating func keep(_ answer: FamilyAnswer, ids: inout IdentityMaker) -> DecisionID {
+        for decision in decisions {
+            if let old = FamilyAnswer(decision), old.world == answer.world, Set([old.one, old.two]) == [answer.one, answer.two] { removeDecision(decision.id) }
+        }
+        return addDecision(
+            answer.isTrue ? .related : .notRelated, answer: ExactString(answer.relation.rawValue), names: [ExactString(answer.one), ExactString(answer.two)],
+            in: answer.world, ids: &ids
+        )
+    }
+}

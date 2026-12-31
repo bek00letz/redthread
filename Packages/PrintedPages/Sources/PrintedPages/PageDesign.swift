@@ -98,6 +98,8 @@ public struct PageDesign: Hashable, Sendable {
     public var tallestPicture = 0.75, tallestOrnament = 3.0
     public var furniture: Furniture
     public var looks: [BlockKind: Look]
+    /// Whom or what a motto is from. No kind of paragraph: `ParagraphRules` knows where it is.
+    public var source: Look
 
     /// The usual look of an ordinary paragraph.
     package static let plain = Look { $0.isPlain = false }
@@ -123,7 +125,7 @@ public struct PageDesign: Hashable, Sendable {
             font: "TimesNewRomanPSMT", otherFonts: ["STIXTwoText"], textSize: 12, leading: 24, isJustified: false, hyphenates: false,
             hasOldFigures: false, paragraphs: .indented(36, always: true), sceneSign: "* * *", sceneSignAtEdge: "* * *",
             openingDrop: 4, openingGap: 1, openingName: Look { $0.edge = .centred }, openingTitle: Look { $0.edge = .centred },
-            isNameInSmallCapitals: false, noteScale: 1, furniture: .manuscript, looks: looks(36, scale: 1)
+            isNameInSmallCapitals: false, noteScale: 1, furniture: .manuscript, looks: looks(36, scale: 1), source: source(36, scale: 1)
         )
     }
 
@@ -135,8 +137,13 @@ public struct PageDesign: Hashable, Sendable {
             hasOldFigures: true, paragraphs: .indented(15, always: false), sceneSign: nil, sceneSignAtEdge: "*",
             openingDrop: 4, openingGap: 2, openingName: Look { $0.edge = .centred; $0.after = 0.5 },
             openingTitle: Look { $0.edge = .centred; $0.scale = 2 },
-            isNameInSmallCapitals: true, noteScale: 0.82, furniture: .book, looks: looks(20, scale: 0.95)
+            isNameInSmallCapitals: true, noteScale: 0.82, furniture: .book, looks: looks(20, scale: 0.95), source: source(20, scale: 0.95)
         )
+    }
+
+    /// Below the words of a motto and as far in, at the other edge.
+    private static func source(_ step: Double, scale: Double) -> Look {
+        Look { $0.insets = .init(step * 3, 0); $0.scale = scale; $0.edge = .opposite; $0.before = 0.5; $0.after = 1 }
     }
 
     /// - Parameter step: how far something is set in.

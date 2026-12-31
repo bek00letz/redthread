@@ -32,12 +32,14 @@ struct Form: Sendable {
     var isFromRules = false
     /// What the plain rules take it for. Nil if they don't list it.
     var kindByRules: FoundKind?
+    /// What counts as a title in this book.
+    var titleWords = LanguageRules.titles
 
     var key: String { words.joined(separator: " ") }
 
     // A person's name without its titles and endings: "Dr. Ann Lee" is dr + Ann Lee, and "Old Tom" is Tom.
     // Empty when nothing is left, as in "Mother" or "the captain".
-    var titles: [String] { Array(words.map { $0.lowercased() }.prefix { LanguageRules.titles.contains($0) }) }
+    var titles: [String] { Array(words.map { $0.lowercased() }.prefix { titleWords.contains($0) }) }
     var core: [String] {
         guard form == .name else { return [] }
         var rest = words.dropFirst(titles.count)
@@ -79,6 +81,7 @@ struct Form: Sendable {
     init(derived words: [String], from source: Form) {
         self.words = words
         form = .name
+        titleWords = source.titleWords
         isDerived = true
         isFromRules = source.isFromRules
     }
@@ -115,11 +118,14 @@ struct Forms: Sendable {
     /// Words that this world also writes in lower case.
     private let ordinaryWords: Set<String>
     private var position: [String: Int] = [:]
+    /// Those of every language this world is written in.
+    let titleWords: Set<String>
 
     init(blocks: [ReadBlock], world: WorldID) {
         self.blocks = blocks
         self.world = world
         indices = blocks.indices.filter { blocks[$0].world == world }
+        titleWords = LanguageRules.titles(in: Set(indices.map { blocks[$0].language.description }))
         ordinaryWords = Set(indices.flatMap { blocks[$0].words.lazy.filter(\.isLowercase).map(\.key) })
     }
 
@@ -138,6 +144,7 @@ struct Forms: Sendable {
             index = all.count
             position[form.key] = index
             all.append(form)
+            all[index].titleWords = titleWords
         }
         if case .known(let kind) = kind { all[index].votes[kind, default: 0] += count }
         return index
@@ -205,7 +212,7 @@ struct Forms: Sendable {
             let block = blocks[index]
             for at in block.words.indices.dropLast() {
                 let title = block.words[at], name = block.words[at + 1]
-                guard title.isCapitalised, LanguageRules.titles.contains(title.key.lowercased()), let source = parts[name.key],
+                guard title.isCapitalised, titleWords.contains(title.key.lowercased()), let source = parts[name.key],
                       name.continues(title) else { continue }
                 // "Dr. Ann Lee" and not only "Dr. Ann".
                 let rest = known.first { $0.words[0] == name.key && $0.match(in: block, at: at + 1) != nil }?.words ?? [name.key]

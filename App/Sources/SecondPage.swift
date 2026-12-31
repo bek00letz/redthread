@@ -31,9 +31,8 @@ extension ProjectSplitController {
     }
 
     /// Something that was pasted could not come along whole.
-    func sayLeftBehind(_ words: String) {
-        (view.window?.windowController as? ProjectWindowController)?.say(.leftBehind(words))
-    }
+    func sayLeftBehind(_ words: String) { say(.leftBehind(words)) }
+    func say(_ message: Message) { (view.window?.windowController as? ProjectWindowController)?.say(message) }
 
     func prepare(_ pages: PagesController) {
         pages.leastWidth = { [weak self] in self.map { CGFloat($0.pageRoom) } ?? 0 }

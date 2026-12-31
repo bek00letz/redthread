@@ -18,6 +18,7 @@ final class ProjectSplitController: NSSplitViewController {
     /// Stands in the page's place for a while.
     let pinboard: Pinboard
     let asking: Asking
+    let reading: Reading
     let host = PageHost()
     /// Nil in a project without any chapter.
     private(set) var pages: PagesController?
@@ -56,6 +57,7 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar = SidebarController(folding: session.memory.folding)
         pinboard = Pinboard(session)
         asking = Asking(pinboard.desk)
+        reading = Reading(session)
         inspector = InspectorController(session, model: Product.readingModel, desk: pinboard.desk)
         let known = UserDefaults.standard
         fit = WindowFit(
@@ -97,6 +99,7 @@ final class ProjectSplitController: NSSplitViewController {
         prepareInspector()
         pinboard.prepare(self)
         asking.prepare(self)
+        reading.prepare(self)
 
         sidebar.onOpen = { [weak self] item, isClick in self?.open(item, isClick: isClick) }
         sidebar.onFold = { [weak self] folding in self?.session.memory.folding = folding }
@@ -521,14 +524,20 @@ final class ProjectSplitController: NSSplitViewController {
 
     func followCaret() {
         guard let editor else { return }
-        let isElsewhere = sidebar.marked?.section != editor.section || sidebar.marked?.scene != editor.scene
-        sidebar.mark(editor.section, scene: editor.scene)
+        // Whoever reads the book as pages is where they read. Everything else goes on being about where they write.
+        let (section, scene) = reading.place ?? (editor.section, editor.scene)
+        let isElsewhere = sidebar.marked?.section != section || sidebar.marked?.scene != scene
+        sidebar.mark(section, scene: scene)
         if isElsewhere { if session.attention.state == .writing { isBehind = true } else { showWords() } }
         followInInspector()
     }
 
     func open(_ item: ContentsItem.ID, isClick: Bool) {
         guard let editor, let section = item.section, session.project.sections[section] != nil else { return }
+        // Whoever reads goes on reading there.
+        if reading.turn(to: item) { return isClick ? focusTextFromList() : () }
+        // With the arrow keys they pass by what is on no page. A click leads to where it is written.
+        if reading.isOpen, !isClick { return }
         showPage()
         switch item {
         case .zone: return
@@ -542,7 +551,7 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        isCoveredCommandAvailable(item) ?? isPinboardCommandAvailable(item) ?? isAskingAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
+        isCoveredCommandAvailable(item) ?? isPinboardCommandAvailable(item) ?? isAskingAvailable(item) ?? isReadingAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
 }
 

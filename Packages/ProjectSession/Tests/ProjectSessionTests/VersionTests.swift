@@ -199,6 +199,103 @@ struct VersionTests {
         #expect(try ProjectPackage.open(desk.file("Elsewhere")).versions().versions.count == 2)
     }
 
+    enum Command: CaseIterable { case large, everyWord, wholeVersion, oneChapter, arranged }
+
+    private static func chapter(_ project: Project) -> SectionID { project.outline.sections(in: .body)[0] }
+
+    private func write(_ words: String, _ session: ProjectSession) throws {
+        try session.change("Write") { project, ids in
+            try project.type(words, replacing: 0..<0, in: Self.chapter(project), ids: &ids)
+            return nil
+        }
+    }
+
+    /// Everything that saves a version first, asked for in a task of its own.
+    private func ask(_ command: Command, _ session: ProjectSession, _ old: VersionContents) async throws {
+        switch command {
+        case .large:
+            try await session.largeChange("Rename", keeping: "Before") { project, _ in
+                project.title = "Changed"
+                return nil
+            }
+        case .everyWord:
+            let search = BookSearch(session)
+            search.open(.project, at: nil, isReplacing: true)
+            search.look(for: FindQuery("the"))
+            search.replace(with: "that")
+            try await wait(for: "the plan") { search.plan.map { $0.count > 0 } ?? false }
+            try await search.replaceAll(undoName: { "Replace \($0)" }, keeping: "Before")
+        case .wholeVersion: try await session.restore(old, undoName: "Restore", keeping: "Before")
+        case .oneChapter: try await session.restore(Self.chapter(old.project), from: old, undoName: "Restore", keeping: "Before")
+        case .arranged:
+            var arranged = session.project
+            arranged.title = "Arranged"
+            try await session.adopt(arranged, insteadOf: session.project, name: "Arrange", keeping: "Before")
+        }
+    }
+
+    @Test("Whoever takes it back before the version is in the file gets no change and no version", arguments: Command.allCases, [true, false])
+    func takenBack(_ command: Command, isNamed: Bool) async throws {
+        let session = isNamed ? try novel().session : try desk.new()
+        try write("Over the water to the mill. ", session)
+        let old = try await session.contents(of: try await session.saveVersion(named: "Kept"))
+        try write("More of the ferry. ", session)
+        let before = session.project, undo = session.undoName, place = try #require(session.package.location), file = session.file
+        var task: Task<Void, any Error>?, saves = 0
+        if isNamed {
+            session.saveFile = { copy in
+                saves += 1
+                task?.cancel()
+                session.saved(try file.write(copy, to: place, isNewPlace: false), isNamed: true)
+            }
+        }
+        let there = try ProjectPackage.open(place)
+        task = Task { try await ask(command, session, old) }
+        // A project without a name has nobody in between, so it is taken back at once.
+        if !isNamed { task?.cancel() }
+        await #expect(throws: (any Error).self) { try await task?.value }
+        #expect(session.project == before && session.undoName == undo && saves == (isNamed ? 1 : 0))
+        let now = try ProjectPackage.open(place)
+        #expect(now.savedState == there.savedState && now.versions().versions.map(\.name.string) == ["Kept"])
+
+        // It can be asked for again, and what was written meanwhile is still there to be saved.
+        session.saveFile = nil
+        task = Task { try await ask(command, session, old) }
+        try await task?.value
+        #expect(session.project != before && session.package.versions().versions.map(\.name.string).sorted() == ["Before", "Kept"])
+        session.undo()
+        #expect(session.project == before)
+    }
+
+    @Test("Taken back once the version is there, nothing changes either, and once it is changed it stays so")
+    func takenBackLate() async throws {
+        let (session, url) = try novel(), before = session.project, file = session.file
+        var task: Task<ProjectVersion, any Error>?
+        session.saveFile = { copy in
+            session.saved(try file.write(copy, to: url, isNewPlace: false), isNamed: true)
+            task?.cancel()
+        }
+        task = Task {
+            try await session.largeChange("Rename", keeping: "Before") { project, _ in
+                project.title = "Changed"
+                return nil
+            }
+        }
+        await #expect(throws: VersionFailure.cancelled) { try await task?.value }
+        #expect(session.project == before && session.undoName == nil)
+
+        session.saveFile = nil
+        task = Task {
+            try await session.largeChange("Rename", keeping: "Before") { project, _ in
+                project.title = "Changed"
+                task?.cancel()
+                return nil
+            }
+        }
+        _ = try await task?.value
+        #expect(session.project.title == "Changed" && session.undoName == "Rename")
+    }
+
     @Test("Words written while the version is being saved are in a version before anything changes")
     func writingOn() async throws {
         let (session, url) = try novel()

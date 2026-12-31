@@ -28,13 +28,13 @@ struct RenameTests {
         let story = try Story("Marta Vance sat. Marta slept.", rename: names)
         var entity = try #require(await story.record().entity(story.item))
         entity.names += ["Mrs. Vance", "Marta", "Tilly"].map { FoundName($0, .author) }
-        let forms = Dictionary(NewName(for: entity, to: "Edda van Holm").forms.map { ($0.old, $0) }, uniquingKeysWith: { first, _ in first })
+        let forms = Dictionary(NewName(for: entity, in: StoryRecord(), to: "Edda van Holm").forms.map { ($0.old, $0) }, uniquingKeysWith: { first, _ in first })
         #expect(forms["Marta Vance"]?.new == "Edda van Holm")
         #expect(forms["Marta"]?.new == "Edda" && forms["Vance"]?.new == "van Holm")
         #expect(forms["Mrs. Vance"]?.new == "Mrs. van Holm")
         #expect(forms["Tilly"]?.role == .other && forms["Tilly"]?.new == nil)
         // One new word says nothing about the surname.
-        #expect(NewName(for: entity, to: "Edda").forms.first { $0.old == "Vance" }?.new == nil)
+        #expect(NewName(for: entity, in: StoryRecord(), to: "Edda").forms.first { $0.old == "Vance" }?.new == nil)
     }
 
     @Test("A name of unknown kind is found and renamed whole, and nobody guesses at a first name")
@@ -43,7 +43,7 @@ struct RenameTests {
         let record = await story.record(adding: [.init("Corrin Vale", as: .unknown)])
         let entity = try #require(record.entities.first { $0.label == "Corrin Vale" })
         #expect(entity.kind == .unknown)
-        let name = NewName(for: entity, to: "Edda Holm")
+        let name = NewName(for: entity, in: StoryRecord(), to: "Edda Holm")
         #expect(name.forms == [NameForm(.full, "Corrin Vale", to: "Edda Holm")])
         let plan = Renamer.withKnownWords.plan(name, in: story.project, record: record)
         #expect((plan.sure + plan.look).map(\.new) == ["Edda Holm", "Edda Holm"])

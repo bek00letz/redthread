@@ -57,6 +57,8 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case firstName
     case surname
     case fullerName
+    /// "Lizzy" is a short form of Elizabeth.
+    case shortForm
     case withTitle
     case usedInSameChapter
     case onlyOneInChapter
@@ -221,7 +223,21 @@ public struct MemoryQuestion: Hashable, Sendable, Identifiable {
 extension MemoryQuestion {
     /// Whether somebody is one or several, because of these words.
     public init(isOne id: ItemID, or count: Int = 2, in world: WorldID, evidence: [Passage]) {
-        self.init(id: "shared \(id)", world: world, subject: .shared(id, count), reasons: [.severalShareThisName], evidence: evidence)
+        self.init(.shared(id, count), in: world, [.severalShareThisName], evidence: evidence)
+    }
+
+    /// The one place that gives a question its identity, so that it is the same one whoever asks it.
+    public init(_ subject: Subject, in world: WorldID, _ reasons: [Reason], evidence: [Passage]) {
+        let id = switch subject {
+        case .same(let one, let two): "same \([one, two].map(\.description).sorted().joined(separator: " "))"
+        case .which(let one, let options): "which \(one) \(options.map(\.description).sorted().joined(separator: " "))"
+        case .kind(let one): "kind \(one)"
+        case .shared(let one, _): "shared \(one)"
+        // One for each scene, for which its first open place stands.
+        case .meant: "meant \(evidence.first.map { "\($0.block) \($0.quote)" } ?? "")"
+        case .inside(let inner, let outer): "inside \(inner) \(outer)"
+        }
+        self.init(id: id, world: world, subject: subject, reasons: reasons, evidence: evidence)
     }
 }
 
@@ -235,6 +251,8 @@ public struct StoryRecord: Hashable, Sendable {
     public var shared: [SharedName] = []
     /// Words that several may be behind one card, though nothing says so outright: "Old Tom" beside "Tom".
     public var hints: [ItemID: [Passage]] = [:]
+    /// What counts as a title in the languages of this project, for `PersonName`.
+    public var titleWords = LanguageRules.titles
 
     public init() {}
 

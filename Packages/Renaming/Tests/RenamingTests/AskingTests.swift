@@ -18,7 +18,7 @@ struct AskingTests {
         ] {
             var asked: [String] = [], places = 0
             let story = try Story(text, rename: "\(full) > \(new); \(first) > \(new)", people: "\(full); \(first) = \(full)")
-            let record = await story.record(), entity = try #require(record.entity(story.item)), name = NewName(for: entity, to: new)
+            let record = await story.record(), entity = try #require(record.entity(story.item)), name = NewName(for: entity, in: record, to: new)
             print(first, "is called", entity.names.map(\.text), "beside", record.entities.filter { $0.id != entity.id && $0.names.contains { $0.text.contains(first) } }.map(\.label))
             // As the app does it: if every "Jane" is this one, so is every "Jane Bennet".
             for only in ["", first] {

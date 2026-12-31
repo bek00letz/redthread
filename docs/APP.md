@@ -201,7 +201,7 @@ Words never disappear without a word, however they arrive.
 
 ## Versions
 
-- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
+- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing. It is asked for in a task, and whoever closes the list or presses Escape before the change is made cancels that task: nothing changes, and a save that is under way ends without a version. Only one that was in the file by then stays.
 - **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need. Copies are written in the order they were handed over (`ProjectDocument.leaving`), and each save hears only about its own.
 
 - **An older version is drawn by the page itself.** `ProjectSession(lookingAt:)` has no file and no journal and refuses every change, so `SectionEditor` shows it like any chapter. There is no second renderer.
@@ -345,7 +345,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Pictures are read as sharp as their size on the board needs** (`PinPictures.edges`), and the one before stays until the next is there.
 - **`IncomingReader` reads what is dropped or pasted.** Nothing is fetched from the internet. Words come before a picture of them. Somebody dragged from a list carries the identity of their book, and is a stranger in every other.
 - **`TakingView` stands for somebody,** such as a card in the panel: it answers with a ring before it takes anything. A note in it takes words for itself and passes files and pictures on (`JottingEditor.pass`). `OwnPinsView` shows what belongs to them. Its notes are those of the board, not copies.
-- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageCover.swift` is the one way in and out for whatever does so, the pinboard and the question alike. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
+- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageCover.swift` is the one way in and out for whatever does so, the pinboard, the question and the book as pages alike. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
 - **What the sidebar lists is what can be pinned.** A chapter whose only scene isn't listed is meant as a whole. Beside a scene the panel shows what belongs to it and to its chapter.
 - **Renaming someone** offers the author's own notes as a group of their own (`RenamePlan.ownNotes`), only if there are any, with the words on threads. Clippings, links and PDFs are never changed. Choosing a pinned note in the list shows it on the board.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it, light and dark, narrow and empty.
@@ -361,6 +361,17 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Who is little known** is decided by the reading (`BookReader.littleKnown`): named in four paragraphs or more, in at least two scenes, at most one thing on their card, nothing the author wrote about them. A place only counts if somebody is there in the story (`FactReading.isSomebodyThere`), so a city that is only named never comes up.
 - **`NewNoteView` writes a new note from anywhere in the app.** The first letter pins it, and brings whoever it belongs to into the book in the same undo (`JottingEditor.beforeNew`).
 - **The sentence below the question** is a `QuotedSentence`. Every hole in it is one sign while it is cut out, so a question mark inside a hole doesn't end the sentence, and it is shown as an empty gap in `HoleLook.tint`. VoiceOver says "a hole". If nothing else is in the sentence, it is the one before it in the same scene, or only the chapter.
+
+## Reading as pages
+
+`Packages/ReadingPages` shows the pages of `PrintedPages` in the place of the writing page. `App/Sources/Reading.swift` is its place in the window, with its name and the one command in the View menu. How it is meant is in [DESIGN.md](DESIGN.md#reading-as-pages).
+
+- **Each part that may still change is a file of its own:** the line below the pages (`ReadingStrip`), how pages move (`Turning`, which knows nothing of views), what lies side by side and how large (`Openings`), the pages (`OpenBookView`), the whole book in small (`WholeBookView`).
+- **`Typesetting` lays the book out in the background and keeps it while it is right.** A second visit shows it at once. The first change to the text lets go of it, on another thread. Leaving stops the work. While the author reads, a change is laid out anew and the pages stay until the new ones are there, at the same words.
+- **`PageInk` draws, on a thread of its own,** and only the pages in view, the next ones and those before (`PageImages`). Leaving lets go of all of them. Nothing here hands Core Graphics a closure: it would call it on a thread of its own, and one that belongs to the main actor ends the app.
+- **Where someone reads** is `ReadingController.place`. The sidebar marks it, and "Next chapter" goes by it. What is under In my head stays with the scene they write.
+- **A double click** becomes a `BookPlace` and goes to `write(at:)`, which ends where a click on a quoted sentence does.
+- **`READING_PICTURES=folder swift test`** keeps pictures of it. `MEASURE_READING=1 swift test -c release -Xswiftc -enable-testing --filter MeasureTests` measures it with 100,000 and 300,000 words.
 
 ## Checks
 

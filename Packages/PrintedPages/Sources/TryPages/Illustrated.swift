@@ -23,7 +23,7 @@ struct Illustrated {
         func block(_ words: String) -> TextBlock { TextBlock(id: ids.make(), text: ExactString(words)) }
         try add(.dedication, "", in: .front, [[block("For everyone who counted the rungs")]])
         try add(.epigraph, "", in: .front, [[
-            block("Go out with the tide by all means, but take somebody’s supper with you, so that there is a reason to come back."),
+            TextBlock(id: ids.make(), kind: .epigraph, text: "Go out with the tide by all means, but take somebody’s supper with you, so that there is a reason to come back."),
             block("Saying from Marrow End"),
         ]])
         try add(.part, "The road", in: .body, [])

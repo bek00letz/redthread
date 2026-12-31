@@ -26,8 +26,8 @@ public struct RenameDraft: Hashable, Sendable {
     public init(_ item: ItemID) { self.item = item }
 
     /// Every name they have, and what it becomes.
-    func newName(for entity: StoryEntity) -> NewName {
-        var new = NewName(for: entity, to: name)
+    func newName(for entity: StoryEntity, in record: StoryRecord) -> NewName {
+        var new = NewName(for: entity, in: record, to: name)
         for index in new.forms.indices where new.forms[index].role != .full {
             let form = new.forms[index]
             if let own = forms[form.old] { new.forms[index] = NameForm(form.role, form.old, to: own) }
@@ -41,7 +41,7 @@ public struct RenameDraft: Hashable, Sendable {
     /// Nil as long as there is no new name, or there is nobody by that identity any more.
     func plan(in reading: BookReading, project: Project, _ renamer: Renamer = Renamer()) -> RenamePlan? {
         guard name.contains(where: { !$0.isWhitespace }), let entity = reading.entity(item) else { return nil }
-        let new = newName(for: entity)
+        let new = newName(for: entity, in: reading.record)
         // Also those they weren't asked about yet. The list holds back what is sure for nothing else.
         let settled = new.forms.map(\.old).filter { everyone[$0] != false }
         return renamer.plan(new, in: project, record: reading.record, settled: Set(settled))

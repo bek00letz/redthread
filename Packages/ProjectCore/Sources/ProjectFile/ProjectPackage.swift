@@ -90,6 +90,9 @@ public struct ProjectPackage: Sendable {
     public var picturesInUndo: (@Sendable () -> Set<AssetName>)?
     /// Asked at the last moment before pictures leave the file: whether the open book shows one of them again.
     public var isShownAgain: (@Sendable () -> Bool)?
+    /// Asked at the last moment before the new file takes the place of the old one. If this save isn't wanted any more, it
+    /// ends with a `CancellationError`, and the old file has not been touched.
+    public var isStillWanted: (@Sendable () -> Bool)?
     /// Pictures that another book removed for good, whose places were pasted here. A save writes them down as removed for
     /// as long as this book or one of its versions shows such a place (`PictureRoom.swift`).
     package internal(set) var removedElsewhere: Set<AssetName> = []
@@ -1041,6 +1044,7 @@ extension ProjectPackage {
         // The old file must still be the one this save started from.
         if isInPlace, let location { _ = try checkUnchanged(location) }
         try step(.validated)
+        if let isStillWanted, !isStillWanted() { throw CancellationError() }
         // From here on the pictures are gone. If the author brought one back into the book by now, all of them stay.
         if !new.leaving.isEmpty, let isShownAgain, isShownAgain() { throw PictureDoubt.isShown }
 
@@ -1075,6 +1079,7 @@ extension ProjectPackage {
         new.leaving = []
         new.picturesInUndo = nil
         new.isShownAgain = nil
+        new.isStillWanted = nil
         if !isInPlace {
             // What is still on its way goes to the other file.
             new.standIns = [:]

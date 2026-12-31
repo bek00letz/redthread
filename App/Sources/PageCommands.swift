@@ -39,6 +39,17 @@ import UniformTypeIdentifiers
     }
 }
 
+extension ProjectSession {
+    /// Which pages the author wants. The next time it is the same, for paper, PDFs and reading alike.
+    func remember(_ choice: PageChoice) {
+        guard isEditable, project.pages == nil || PageChoice(project) != choice else { return }
+        _ = try? change("Pages for printing") { project, _ in
+            choice.save(in: &project)
+            return nil
+        }
+    }
+}
+
 /// Printing a project, and saving it as a PDF or an e-book.
 extension ProjectWindowController {
     /// One at a time.
@@ -81,15 +92,6 @@ extension ProjectWindowController {
         renew(message)
     }
 
-    /// The next time it is the same.
-    private func remember(_ choice: PageChoice) {
-        guard session.isEditable, PageChoice(session.project) != choice else { return }
-        _ = try? session.change("Pages for printing") { project, _ in
-            choice.save(in: &project)
-            return nil
-        }
-    }
-
     // MARK: A PDF
 
     private func choosePDF(on window: NSWindow) {
@@ -102,7 +104,7 @@ extension ProjectWindowController {
         panel.isExtensionHidden = false
         panel.beginSheetModal(for: window) { [weak self] answer in
             guard answer == .OK, let url = panel.url else { return }
-            self?.remember(form.choice)
+            self?.session.remember(form.choice)
             self?.makePDF(at: url, form.choice)
         }
     }
@@ -178,7 +180,7 @@ extension ProjectWindowController {
             // It holds the book, with everything in it.
             made.onStart = {}
             if let sending { end(sending) }
-            if isDone { remember(made.choice) }
+            if isDone { session.remember(made.choice) }
             #if DEBUG
             if let file { say(Rehearsal.printed(file)) }
             #endif

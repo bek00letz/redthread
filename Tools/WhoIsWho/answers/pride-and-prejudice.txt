@@ -1,0 +1,67 @@
+# Pride and Prejudice, Jane Austen, 1813
+#
+# Written while who is who was being made, with the app's cards in view, and the rules were made with this novel. So its
+# numbers only show that nothing got worse. Another novel says how good it is.
+
+# A person, and every name the book has for them.
+Elizabeth: Elizabeth Bennet, Miss Eliza Bennet, Miss Lizzy, Lizzie, Mrs. Darcy
+Jane: Jane Bennet, Miss Bennet, Mrs. Bingley
+Lydia: Lydia, Lydia Wickham, London Lydia, Miss Lydia Bennet, Miss Lydia, Mrs. Wickham
+Mary: Mary King
+Kitty: Kitty, Catherine
+Mr. Bennet: Mr. Bennet
+Mrs. Bennet: Mrs. Bennet
+Darcy: Mr. Darcy, Darcy, Mr. Fitzwilliam Darcy
+Bingley: Mr. Bingley, Bingley, Charles
+Caroline: Miss Bingley, Caroline Bingley
+Mrs. Hurst: Mrs. Hurst
+Mr. Hurst: Mr. Hurst
+Collins: Mr. Collins
+Charlotte: Charlotte Lucas, Miss Lucas, Mrs. Collins
+Sir William: Sir William, Sir William Lucas
+Lady Lucas: Lady Lucas
+Maria: Maria Lucas
+Lady Catherine: Lady Catherine de Bourgh, Right Honourable Lady Catherine de Bourgh
+Miss de Bourgh: Miss de Bourgh, De Bourgh
+Sir Lewis: Sir Lewis de Bourgh
+Lady Anne: Lady Anne Darcy
+Georgiana: Georgiana Darcy, Miss Darcy
+Col. Fitzwilliam: Colonel Fitzwilliam
+Wickham: Mr. Wickham, George Wickham, Wickham
+Mr. Gardiner: Mr. Gardiner, Gardiner
+Mrs. Gardiner: Mrs. Gardiner, Gardiner
+Mr. Philips: Mr. Philips
+Mrs. Philips: Mrs. Philips, Philips
+Col. Forster: Colonel Forster
+Mrs. Forster: Mrs. Forster
+Goulding: William Goulding
+
+# Names that are no one person.
+nobody: Bennet, Lucas, William
+
+# Who is family. Said of the end of the book.
+married: Mr. Bennet, Mrs. Bennet
+married: Mr. Gardiner, Mrs. Gardiner
+married: Mr. Philips, Mrs. Philips
+married: Sir William, Lady Lucas
+married: Mr. Hurst, Mrs. Hurst
+married: Col. Forster, Mrs. Forster
+married: Lady Catherine, Sir Lewis
+married: Charlotte, Collins
+married: Jane, Bingley
+married: Elizabeth, Darcy
+married: Lydia, Wickham
+# The first is the parent of all the others.
+parent: Mr. Bennet, Jane, Elizabeth, Mary, Kitty, Lydia
+parent: Mrs. Bennet, Jane, Elizabeth, Mary, Kitty, Lydia
+parent: Sir William, Charlotte, Maria
+parent: Lady Lucas, Charlotte, Maria
+parent: Lady Catherine, Miss de Bourgh
+parent: Sir Lewis, Miss de Bourgh
+parent: Lady Anne, Darcy, Georgiana
+siblings: Jane, Elizabeth, Mary, Kitty, Lydia
+siblings: Mrs. Bennet, Mr. Gardiner, Mrs. Philips
+siblings: Charlotte, Maria
+siblings: Bingley, Caroline, Mrs. Hurst
+siblings: Darcy, Georgiana
+siblings: Lady Catherine, Lady Anne

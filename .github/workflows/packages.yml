@@ -45,7 +45,9 @@ jobs:
           # A pull request is checked as it would be after merging. The commit before that is main.
           fetch-depth: 2
       - name: Test the rule
-        run: python3 Tools/PackageChecks/test_choose.py
+        run: |
+          python3 Tools/PackageChecks/test_choose.py
+          python3 Tools/WhoIsWho/test_run.py
       - name: No test or tool shows a window or uses the clipboard of whoever runs it
         if: ${{ !cancelled() }}
         run: |
