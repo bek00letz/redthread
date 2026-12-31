@@ -20,6 +20,10 @@
 		F10000000000000000000064 /* StoryCards in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000065 /* StoryCards */; };
 		F10000000000000000000067 /* PinboardPage in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000068 /* PinboardPage */; };
 		F10000000000000000000070 /* AskMe in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000071 /* AskMe */; };
+		F100000000000000000000A0 /* ModelPages in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A1 /* ModelPages */; };
+		F100000000000000000000A3 /* OnlineModels in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A4 /* OnlineModels */; };
+		F100000000000000000000A5 /* OnlineClient in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A6 /* OnlineClient */; };
+		F100000000000000000000A7 /* KeychainKeys in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A8 /* KeychainKeys */; };
 		F10000000000000000000076 /* ReadingPages in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000077 /* ReadingPages */; };
 		F1000000000000000000006A /* ListDrops in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000006B /* ListDrops */; };
 		F1000000000000000000009F /* OnlineHelper in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000009E /* OnlineHelper */; };
@@ -111,6 +115,10 @@
 				F10000000000000000000073 /* PrintedPages in Frameworks */,
 				F10000000000000000000067 /* PinboardPage in Frameworks */,
 				F10000000000000000000070 /* AskMe in Frameworks */,
+				F100000000000000000000A0 /* ModelPages in Frameworks */,
+				F100000000000000000000A3 /* OnlineModels in Frameworks */,
+				F100000000000000000000A5 /* OnlineClient in Frameworks */,
+				F100000000000000000000A7 /* KeychainKeys in Frameworks */,
 				F10000000000000000000076 /* ReadingPages in Frameworks */,
 				F1000000000000000000006A /* ListDrops in Frameworks */,
 				F10000000000000000000007 /* InventedText in Frameworks */,
@@ -203,6 +211,10 @@
 				F10000000000000000000074 /* PrintedPages */,
 				F10000000000000000000068 /* PinboardPage */,
 				F10000000000000000000071 /* AskMe */,
+				F100000000000000000000A1 /* ModelPages */,
+				F100000000000000000000A4 /* OnlineModels */,
+				F100000000000000000000A6 /* OnlineClient */,
+				F100000000000000000000A8 /* KeychainKeys */,
 				F10000000000000000000077 /* ReadingPages */,
 				F1000000000000000000006B /* ListDrops */,
 				F10000000000000000000008 /* InventedText */,
@@ -288,6 +300,7 @@
 				F10000000000000000000075 /* XCLocalSwiftPackageReference "../Packages/PrintedPages" */,
 				F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */,
 				F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */,
+				F100000000000000000000A2 /* XCLocalSwiftPackageReference "../Packages/ModelPages" */,
 				F10000000000000000000078 /* XCLocalSwiftPackageReference "../Packages/ReadingPages" */,
 				F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */,
 				F1000000000000000000009D /* XCLocalSwiftPackageReference "../Packages/OnlineModels" */,
@@ -557,6 +570,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/AskMe;
 		};
+		F100000000000000000000A2 /* XCLocalSwiftPackageReference "../Packages/ModelPages" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/ModelPages;
+		};
 		F10000000000000000000078 /* XCLocalSwiftPackageReference "../Packages/ReadingPages" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/ReadingPages;
@@ -636,6 +653,26 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */;
 			productName = AskMe;
+		};
+		F100000000000000000000A1 /* ModelPages */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F100000000000000000000A2 /* XCLocalSwiftPackageReference "../Packages/ModelPages" */;
+			productName = ModelPages;
+		};
+		F100000000000000000000A4 /* OnlineModels */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000009D /* XCLocalSwiftPackageReference "../Packages/OnlineModels" */;
+			productName = OnlineModels;
+		};
+		F100000000000000000000A6 /* OnlineClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000009D /* XCLocalSwiftPackageReference "../Packages/OnlineModels" */;
+			productName = OnlineClient;
+		};
+		F100000000000000000000A8 /* KeychainKeys */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000009D /* XCLocalSwiftPackageReference "../Packages/OnlineModels" */;
+			productName = KeychainKeys;
 		};
 		F10000000000000000000077 /* ReadingPages */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -198,16 +198,19 @@ actor ReadingWorker {
     func begin() { isStarted = true }
 
     /// What waits for the author. Nil if nothing does.
-    var waitingForAuthor: ReadingAmounts? {
-        let waiting = everythingOpen.filter { !mayAsk(aboutTies: $0.isAboutTies) }
-        guard !waiting.isEmpty else { return nil }
+    var waitingForAuthor: ReadingAmounts? { isStarted ? nil : leftForAuthor }
+
+    /// What only the author can let go on, also when they did already and it isn't done.
+    var leftForAuthor: ReadingAmounts? {
+        let left = everythingOpen.filter { access($0)?.waitsForAuthor ?? false }
+        guard !left.isEmpty else { return nil }
         func amount(aboutTies: Bool) -> ReadingAmount? {
-            let some = waiting.filter { $0.isAboutTies == aboutTies }
+            let some = left.filter { $0.isAboutTies == aboutTies }
             return some.isEmpty ? nil : ReadingAmount(
                 chapters: Set(some.map(\.section)).count, words: some.reduce(0) { $0 + Asking.words(in: $1.text) }, questions: some.count
             )
         }
-        return ReadingAmounts(names: amount(aboutTies: false), ties: amount(aboutTies: true), chapters: Set(waiting.map(\.section)).count)
+        return ReadingAmounts(names: amount(aboutTies: false), ties: amount(aboutTies: true), chapters: Set(left.map(\.section)).count)
     }
 
     private var everythingOpen: [Question] {
@@ -217,10 +220,8 @@ actor ReadingWorker {
     }
 
     /// Puts what would be asked next to another model, which only looks at it. Nothing of its answer is kept.
-    func show(to other: ReadingModel) async {
-        let waiting = everythingOpen.filter { !mayAsk(aboutTies: $0.isAboutTies) }
-        // The longest kind of question says most about what goes.
-        switch waiting.first(where: \.isAboutTies) ?? waiting.first {
+    func show(to other: ReadingModel, aboutTies: Bool) async {
+        switch everythingOpen.first(where: { $0.isAboutTies == aboutTies && access($0)?.waitsForAuthor ?? false }) {
         case .names(let open): _ = try? await other.names?.suggest(open.request)
         case .kind(let open): _ = try? await other.phrases?.sort(open.question)
         case .ties(let open): _ = try? await other.ties?.ties(in: open.question)

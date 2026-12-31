@@ -29,6 +29,8 @@ final class SentBooks {
     init(_ models: Models) { self.models = models }
 
     func look() async {
+        // Nothing was ever sent, so the helper isn't even started for whoever only looks at the settings.
+        guard models.hasAdded || !models.titles.isEmpty else { return }
         guard case .yeses(let yeses)? = try? await models.helper.send(.yeses(book: nil)), case .sent(let sent)? = try? await models.helper.send(.sent(book: nil)) else {
             if !Task.isCancelled { problem = "The list of what was sent can’t be read just now." }
             return

@@ -79,7 +79,7 @@ struct Pictures {
     }
 
     @Test func settings() async throws {
-        try keep("4-settings-nothing-added", width: 480) { ModelsSettings(Bench().models).padding(20) }
+        try keep("4-settings-nothing-added") { ModelsSettings(Bench().models) }
         let bench = Bench(Invented.sonnet, Self.long), models = bench.models
         models.choose(.apple, for: .names)
         bench.helper.answer(models: [])
@@ -97,8 +97,8 @@ struct Pictures {
         _ = try await bench.helper.send(.takeBack(book: "book-2", Invented.anthropic.address))
         let books = SentBooks(models)
         await books.look()
-        try keep("4-settings", width: 480) { ModelsSettings(models, books).padding(20) }
-        try keep("4-settings-larger-text", width: 734, scale: 26 / 17) { ModelsSettings(models, books).padding(20) }
+        try keep("4-settings") { ModelsSettings(models, books) }
+        try keep("4-settings-larger-text", scale: 26 / 17) { ModelsSettings(models, books) }
         let entry = try #require(books.entries?.first { !$0.lines.isEmpty })
         try keep("4-what-was-sent") { SentPage(entry: entry) {} }
         var none = entry
@@ -111,7 +111,7 @@ struct Pictures {
             if let problem { bench.models.state.note(problem, model.service.address, model: model.card.id, book: "book-1") }
             return VStack(alignment: .leading, spacing: 12) {
                 Text("People and places").font(.headline)
-                ReadingStrip(ReadingStrip.Content(bench.models, Invented.book, waiting, chapters: 41), Invented.book, bench.models) { _ in }
+                ModelStrip(ModelStrip.Content(bench.models, Invented.book, waiting), Invented.book, bench.models) { _ in }
             }
             .padding(20)
         }

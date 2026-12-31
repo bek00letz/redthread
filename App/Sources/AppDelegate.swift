@@ -187,8 +187,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var isLibraryShown: Bool { madeLibraryWindow?.window?.isVisible == true }
 
-    private lazy var settings = SettingsWindowController()
+    private var madeSettings: SettingsWindowController?
+    private var settings: SettingsWindowController {
+        let window = madeSettings ?? SettingsWindowController()
+        madeSettings = window
+        return window
+    }
     @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
+    func showModels() { settings.show(.models) }
 
     @objc func showLibrary(_ sender: Any?) { libraryWindow.show() }
 
@@ -301,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 for case let window as ProjectWindowController in document.windowControllers { window.applyTextSize() }
             }
             madeLibraryWindow?.applyTextSize()
+            madeSettings?.applyTextSize()
         }
     }
 

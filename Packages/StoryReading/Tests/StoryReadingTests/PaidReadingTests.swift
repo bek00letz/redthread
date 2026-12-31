@@ -165,6 +165,7 @@ final class PaidReadingTests {
         try await wait { reader.isWithoutTies }
         #expect(reader.reading!.model == .ready)
         #expect(reader.waitingForAuthor == nil && paid.seen.asked == 0, "They said so once, and that holds")
+        #expect(await reader.leftForAuthor()?.ties?.questions == 2, "And how much is left can be told")
         isStopped.withLock { $0 = false }
         reader.tryAgain()
         try await wait { reader.isAtRest }
@@ -174,8 +175,11 @@ final class PaidReadingTests {
 
     @Test func theNextQuestionCanBeSeenBefore() async throws {
         let paid = PaidTies(), look = PaidTies(), (_, reader) = try await open(model(paid))
-        await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look))
+        await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look), aboutTies: true)
         #expect((look.seen.asked, paid.seen.asked) == (1, 0))
+        // Names are read without a word here, so there is nothing to show about them.
+        await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look), aboutTies: false)
+        #expect(look.seen.asked == 1)
         #expect(reader.waitingForAuthor?.ties?.questions == 2)
         await reader.close()
     }

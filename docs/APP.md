@@ -363,6 +363,14 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **`NewNoteView` writes a new note from anywhere in the app.** The first letter pins it, and brings whoever it belongs to into the book in the same undo (`JottingEditor.beforeNew`).
 - **The sentence below the question** is a `QuotedSentence`. Every hole in it is one sign while it is cut out, so a question mark inside a hole doesn't end the sentence, and it is shown as an empty gap in `HoleLook.tint`. VoiceOver says "a hole". If nothing else is in the sentence, it is the one before it in the same scene, or only the chapter.
 
+## Models
+
+`Packages/ModelPages` has the pages about language models, and [MODELS.md](MODELS.md) says how they work. In the app they have three places: `ModelReading` (who reads this book, the strip above the list of people, and the sheets), the page Models in Settings, and `OnlineParts`.
+
+- **`OnlineParts` is the only place that makes the real helper's line and the real keychain's keys.** There is one `Models` for all open books. A rehearsal gets one without either and without choices from another time.
+- **`ModelReading` makes the book's reader,** so that it has the right models from the start, and hands it others when the author chooses others.
+- **The strip changes only with the list,** through `PeopleController.refresh`, so nothing moves while the author writes. It isn't made before a model is added.
+
 ## Reading as pages
 
 `Packages/ReadingPages` shows the pages of `PrintedPages` in the place of the writing page. `App/Sources/Reading.swift` is its place in the window, with its name and the one command in the View menu. How it is meant is in [DESIGN.md](DESIGN.md#reading-as-pages).

@@ -1,4 +1,5 @@
 import AppKit
+import ModelPages
 import ProjectEditor
 import StoryCards
 
@@ -16,6 +17,9 @@ final class PeopleListPage: NSViewController {
     let list = SteadyList<CastList.Row>("People and places", height: 46)
     private let heading = PanelHeading("People and places"), button = FooterButton()
     private var words: ReadingWords?
+    /// Who reads. It isn't even made before a model is added.
+    private var strip: ModelStripView?
+    private var belowHeading: NSLayoutConstraint?
 
     override func loadView() {
         list.canChoose = { $0.entry != nil }
@@ -34,13 +38,15 @@ final class PeopleListPage: NSViewController {
         view = NSView()
         button.translatesAutoresizingMaskIntoConstraints = false
         for part in [heading, button, list.scroll] as [NSView] { view.addSubview(part) }
+        let belowHeading = list.scroll.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 4)
+        self.belowHeading = belowHeading
         NSLayoutConstraint.activate([
+            belowHeading,
             heading.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
             heading.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: PanelHeading.margin),
             heading.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: -4),
             button.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: FooterButton.padding - PanelHeading.margin),
             button.bottomAnchor.constraint(equalTo: heading.bottomAnchor, constant: 5),
-            list.scroll.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 4),
             list.scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor), list.scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             list.scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
@@ -58,6 +64,30 @@ final class PeopleListPage: NSViewController {
         case nil: button.show("")
         }
         button.setAccessibilityLabel(words.button == .pause ? "Pause reading" : "Go on reading")
+    }
+
+    /// - Parameter content: nil takes the strip away.
+    func show(_ content: ModelStrip.Content?, _ fill: (ModelStripView, ModelStrip.Content) -> Void) {
+        loadViewIfNeeded()
+        guard let content else {
+            strip?.removeFromSuperview()
+            strip = nil
+            belowHeading?.isActive = true
+            return
+        }
+        if strip == nil {
+            let new = ModelStripView()
+            view.addSubview(new, positioned: .below, relativeTo: list.scroll)
+            belowHeading?.isActive = false
+            NSLayoutConstraint.activate([
+                new.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 4),
+                new.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: PanelHeading.margin),
+                new.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -PanelHeading.margin),
+                list.scroll.topAnchor.constraint(equalTo: new.bottomAnchor, constant: 8),
+            ])
+            strip = new
+        }
+        strip.map { fill($0, content) }
     }
 
     func focus() { if !list.focus() { view.window?.makeFirstResponder(list.table) } }

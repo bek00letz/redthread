@@ -25,9 +25,31 @@ public struct ModelsSettings: View {
     }
 
     @Environment(\.wordScale) private var scale
+    @Environment(\.mostHeight) private var mostHeight
     @State private var notForgotten: Service?
 
     public var body: some View {
+        Scrolling(most: mostHeight) { page }
+            .padding(20)
+            .frame(width: Sheet<EmptyView, EmptyView>.width(scale))
+            .fixedSize(horizontal: false, vertical: true)
+            .atWordScale()
+            .task(id: models.hasAdded) { await books.look() }
+            .sheet(item: $sheet, onDismiss: { Task { await books.look() } }) { sheet in
+                switch sheet {
+                case .adding(let adding): AddModelPage(adding)
+                case .sent(let entry): SentPage(entry: entry) { self.sheet = nil }
+                }
+            }
+            .confirmationDialog("Remove \(leaving?.name ?? "")?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { model in
+                Button("Remove", role: .destructive) { Task { notForgotten = await models.remove(model) ? nil : model.service } }
+            } message: { model in
+                let isLast = !models.choices.added.contains { $0.id != model.id && $0.service.address == model.service.address }
+                Text("What it found stays." + (isLast ? " The key for \(model.service.name) is taken out of your Mac’s keychain." : ""))
+            }
+    }
+
+    private var page: some View {
         VStack(alignment: .leading, spacing: 20) {
             if models.hasAdded {
                 everything
@@ -48,20 +70,6 @@ public struct ModelsSettings: View {
             }
             sent
             Button("Add a model…") { open { Adding(models, onDone: $0) } }.buttonStyle(QuietButtonStyle())
-        }
-        .atWordScale()
-        .task(id: models.hasAdded) { await books.look() }
-        .sheet(item: $sheet, onDismiss: { Task { await books.look() } }) { sheet in
-            switch sheet {
-            case .adding(let adding): AddModelPage(adding)
-            case .sent(let entry): SentPage(entry: entry) { self.sheet = nil }
-            }
-        }
-        .confirmationDialog("Remove \(leaving?.name ?? "")?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { model in
-            Button("Remove", role: .destructive) { Task { notForgotten = await models.remove(model) ? nil : model.service } }
-        } message: { model in
-            let isLast = !models.choices.added.contains { $0.id != model.id && $0.service.address == model.service.address }
-            Text("What it found stays." + (isLast ? " The key for \(model.service.name) is taken out of your Mac’s keychain." : ""))
         }
     }
 

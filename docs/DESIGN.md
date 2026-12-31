@@ -264,7 +264,17 @@ What is there now. The notes in the author's head, rename and the boards are not
 - **What the author said is never dropped in silence.** If the words they said it about are gone, the answer waits as quiet text at the end of the card under "No longer in the text". It has no button. A right click puts it on the words selected on the page, goes to where the old ones were, or lets it go. What has no card, such as a date or somebody who went with the words, waits at the end of the list. It asks for nothing and has no count. A chapter that can’t be opened says nothing about its words, so nothing is called gone because of it.
 - **A list is as wide when it scrolls as when it doesn't,** also with scroll bars always shown. The bar is in the margin beside the rows.
 - **Nothing jumps while the book is read.** The row the author is at stays where it is and the others make room. How far the reading is has its line under the heading, whose room is always kept.
-- **It says what is missing, never as a warning.** No language model on this Mac, a language only partly understood, and chapters that can't be opened are each one quiet sentence below the list. Facts whose paragraph is being read again are a little paler.
+- **It says what is missing, never as a warning.** No language model on this Mac, a language only partly understood, and chapters that can't be opened are each one quiet sentence below the list. Whoever chose another model for names, or none, doesn't hear about the Mac's. Facts whose paragraph is being read again are a little paler.
+
+## Models
+
+[MODELS.md](MODELS.md) says how it works and why.
+
+- **Nobody is shown a choice they didn't look for.** Before a model is added there is a page in Settings with three sentences and a button, and nothing else anywhere.
+- **Where the reading is, one quiet line says who reads,** with Change beside it. Below it is one thing at a time: a button that says how much it would read, or what stopped it and the one or two steps that help.
+- **The question before a book is sent is one page:** what goes, what stays, how much, and what the service says about it. "Not now" is as easy as yes, and Return doesn't press yes.
+- **A key is dots from the first letter on,** and is never shown again, only replaced. The app doesn't read or empty the clipboard.
+- **A model's trouble is never over the page.** It has no colour of alarm, no badge and no sound.
 
 ## Three boards, not one
 

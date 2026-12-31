@@ -1,3 +1,4 @@
+import AppKit
 import OnlineModels
 import StoryReading
 import SwiftUI
@@ -6,7 +7,7 @@ import SwiftUI
 /// or why it stopped and what helps. It is only there once a model was added.
 ///
 /// It is handed what it shows and never changes by itself, so the panel decides when. While the author writes, that is never.
-public struct ReadingStrip: View {
+public struct ModelStrip: View {
     /// All it shows at one moment.
     public struct Content: Hashable, Sendable {
         public var line: String
@@ -14,21 +15,16 @@ public struct ReadingStrip: View {
         public var wholeLine: String
         public var waiting: ReadingAmounts?
         public var trouble: ModelTrouble?
-        /// Read before, so this is only what changed.
-        public var isAgain: Bool
 
-        /// - Parameter chapters: how many the book has.
-        @MainActor public init(_ models: Models, _ book: Book, _ waiting: ReadingAmounts?, chapters: Int) {
+        @MainActor public init(_ models: Models, _ book: Book, _ waiting: ReadingAmounts?) {
             (line, wholeLine) = (models.choices.line(longest: 22), models.choices.line)
             (self.waiting, trouble) = (waiting, models.trouble(in: book.id))
-            isAgain = waiting.map { $0.chapters < chapters } ?? false
         }
 
         /// "Read 3 chapters"
         var button: String? {
             guard let waiting, trouble == nil else { return nil }
-            let words = "Read \(waiting.chapters.formatted()) "
-            return words + (isAgain ? waiting.chapters == 1 ? "new or changed chapter" : "new or changed chapters" : waiting.chapters == 1 ? "chapter" : "chapters")
+            return waiting.chapters == 1 ? "Read 1 chapter" : "Read \(waiting.chapters.formatted()) chapters"
         }
 
         var amount: String? {
@@ -39,8 +35,8 @@ public struct ReadingStrip: View {
 
     public enum Press: Sendable {
         case read(ReadOutcome)
-        /// Twice as much went as the author was told. The question comes again.
-        case askAgain(AddedModel)
+        /// Twice as much went as the author was told, or they took their yes back. The question comes again.
+        case askAgain(AddedModel, hadYes: Bool)
         case anotherKey(AddedModel)
         case goOn(AddedModel)
         case settings
@@ -67,7 +63,7 @@ public struct ReadingStrip: View {
             .words(.subheadline)
             if let trouble = content.trouble {
                 Text(trouble.text).words(.callout).fixedSize(horizontal: false, vertical: true)
-                Flow(spacing: 8) { ForEach(trouble.steps, id: \.self) { step($0, trouble.model) } }
+                Flow(spacing: 8) { ForEach(trouble.steps, id: \.self) { step($0, trouble) } }
             } else if let button = content.button, let waiting = content.waiting {
                 Flow(spacing: 8) {
                     ReadButton(title: button, book: book, waiting: waiting, models: models) { onPress(.read($0)) }
@@ -81,12 +77,13 @@ public struct ReadingStrip: View {
         .accessibilityLabel("Model")
     }
 
-    @ViewBuilder private func step(_ step: OnlineProblem.Step, _ model: AddedModel) -> some View {
+    @ViewBuilder private func step(_ step: OnlineProblem.Step, _ trouble: ModelTrouble) -> some View {
+        let model = trouble.model
         switch step {
         case .pasteKey: Button("Another key…") { onPress(.anotherKey(model)) }.buttonStyle(QuietButtonStyle())
         case .open(let page): Link("Open their site", destination: page).buttonStyle(QuietButtonStyle())
         case .goOn: Button("Go on") { onPress(.goOn(model)) }.buttonStyle(QuietButtonStyle())
-        case .askForYes: Button("Ask me again…") { onPress(.askAgain(model)) }.buttonStyle(QuietButtonStyle())
+        case .askForYes: Button("Ask me again…") { onPress(.askAgain(model, hadYes: trouble.hasYes)) }.buttonStyle(QuietButtonStyle())
         // "Change" stands right above, and does it. The passages are listed below the people.
         case .anotherModel, .showPassages: EmptyView()
         }
@@ -121,6 +118,46 @@ public struct ReadingStrip: View {
             Text(below)
         }
         .tag(choice)
+    }
+}
+
+/// The strip in a panel made of AppKit views. Its height follows its width and what it says, because a hosting view alone
+/// takes the height of words that never wrap.
+public final class ModelStripView: NSView {
+    private let host = NSHostingController(rootView: AnyView(EmptyView()))
+    private lazy var height = heightAnchor.constraint(equalToConstant: 0)
+
+    public init() {
+        super.init(frame: .zero)
+        host.sizingOptions = []
+        host.view.autoresizingMask = [.width, .height]
+        host.view.frame = bounds
+        addSubview(host.view)
+        height.isActive = true
+        translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    /// - Parameter scale: the author's text size, where 1 is the usual one.
+    public func show(_ content: ModelStrip.Content, _ book: Book, _ models: Models, scale: CGFloat, onPress: @escaping (ModelStrip.Press) -> Void) {
+        host.rootView = AnyView(ModelStrip(content, book, models, onPress: onPress).environment(\.wordScale, scale))
+        fit()
+    }
+
+    /// The width is only known now, and the height that follows from it needs another round.
+    public override func layout() {
+        super.layout()
+        fit()
+    }
+
+    private func fit() {
+        guard frame.width > 0 else { return }
+        let new = host.sizeThatFits(in: CGSize(width: frame.width, height: .greatestFiniteMagnitude)).height.rounded(.up)
+        guard height.constant != new else { return }
+        height.constant = new
+        superview?.needsLayout = true
     }
 }
 

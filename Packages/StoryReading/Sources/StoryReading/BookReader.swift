@@ -132,7 +132,11 @@ public final class BookReader {
     public func tryAgain() { start() }
 
     /// Lets another model look at what would be asked next, so that the author can see it before. It isn't sent anywhere.
-    public func showNextQuestion(to other: ReadingModel) async { await worker.show(to: other) }
+    /// - Parameter aboutTies: names and ties may go to different services.
+    public func showNextQuestion(to other: ReadingModel, aboutTies: Bool) async { await worker.show(to: other, aboutTies: aboutTies) }
+
+    /// What is left of what the author has to let go on, also when they did already and something stopped it.
+    public func leftForAuthor() async -> ReadingAmounts? { await worker.leftForAuthor }
 
     private func setPaused(_ isPaused: Bool) {
         guard self.isPaused != isPaused else { return }

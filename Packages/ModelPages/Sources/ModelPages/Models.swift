@@ -28,6 +28,8 @@ public final class Models {
         case choices
         /// Something that stood in the way may be gone, such as a key.
         case access
+        /// A service stopped or answers again.
+        case trouble
     }
 
     private enum Key { static let choices = "Models", titles = "ModelsSentBooks" }
@@ -37,6 +39,7 @@ public final class Models {
         (self.helper, self.keys, self.apple, self.defaults, self.state) = (helper, keys, apple, defaults, state)
         choices = defaults.data(forKey: Key.choices).flatMap { try? JSONDecoder().decode(ModelChoices.self, from: $0) } ?? ModelChoices()
         titles = defaults.dictionary(forKey: Key.titles) as? [String: String] ?? [:]
+        state.observe { [weak self] in Task { @MainActor in self?.tell(.trouble) } }
     }
 
     /// Calls back after every change for as long as the owner lives.
@@ -130,9 +133,11 @@ public struct ModelTrouble: Hashable, Sendable {
     public var text: String
     public var steps: [OnlineProblem.Step]
     public var model: AddedModel
+    /// There is a yes, and as much went as it was for.
+    public var hasYes: Bool
 
     init(_ problem: OnlineProblem, _ model: AddedModel, gaveUp: Bool) {
         (text, steps) = problem.words(model.service, model: model.name, gaveUp: gaveUp)
-        self.model = model
+        (self.model, hasYes) = (model, problem == .amountReached)
     }
 }

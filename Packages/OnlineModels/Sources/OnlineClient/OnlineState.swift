@@ -24,8 +24,21 @@ public final class OnlineState: Sendable {
 
     private let halts = Mutex([Scope: Halt]())
     private let now: @Sendable () -> Date
+    private let observer = Mutex<(@Sendable () -> Void)?>(nil)
 
     public init(now: @escaping @Sendable () -> Date = { Date() }) { self.now = now }
+
+    /// Calls back, on any thread, whenever something stops or goes on. One place in the app listens, and tells the others.
+    public func observe(_ tell: @escaping @Sendable () -> Void) { observer.withLock { $0 = tell } }
+
+    private func change(_ body: (inout sending [Scope: Halt]) -> Void) {
+        let isNew = halts.withLock { halts in
+            let before = halts
+            body(&halts)
+            return halts != before
+        }
+        if isNew { observer.withLock { $0 }?() }
+    }
 
     /// Why nothing is asked now, or nil.
     public func halt(_ address: ServiceAddress, model: String, book: String) -> Halt? {
@@ -37,7 +50,7 @@ public final class OnlineState: Sendable {
 
     /// The author did something about it: said yes, pasted a key, added credit, or chose "Go on".
     public func goOn(_ address: ServiceAddress) {
-        halts.withLock { halts in
+        change { halts in
             halts = halts.filter { scope, _ in
                 switch scope {
                 case .service(let place), .model(let place, _), .book(let place, _): place != address
@@ -47,7 +60,7 @@ public final class OnlineState: Sendable {
     }
 
     func answered(_ address: ServiceAddress, model: String, book: String) {
-        halts.withLock { halts in
+        change { halts in
             for scope in [Scope.service(address), .model(address, model), .book(address, book)] { halts[scope] = nil }
         }
     }
@@ -64,7 +77,7 @@ public final class OnlineState: Sendable {
              .otherAddress, .notNoted, .noHelper, .failed: scope = .service(address)
         }
         let time = now()
-        halts.withLock { halts in
+        change { halts in
             var halt = Halt(problem: problem)
             if !problem.isStanding {
                 // Being offline isn't the service's doing, and it goes on whenever the Mac is back.

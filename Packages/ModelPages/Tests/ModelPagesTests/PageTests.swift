@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import LanguageModels
+import OffScreen
 import OnlineClient
 import OnlineModels
 import StoryReading
@@ -12,8 +14,8 @@ import Testing
     private let bench = Bench(Invented.sonnet)
     private var models: Models { bench.models }
 
-    private func strip(_ waiting: ReadingAmounts?, chapters: Int = 41, _ pressed: @escaping (ReadingStrip.Press) -> Void = { _ in }) -> Shown {
-        Shown(ReadingStrip(ReadingStrip.Content(models, Invented.book, waiting, chapters: chapters), Invented.book, models, onPress: pressed).padding(20), width: 300)
+    private func strip(_ waiting: ReadingAmounts?, _ pressed: @escaping (ModelStrip.Press) -> Void = { _ in }) -> Shown {
+        Shown(ModelStrip(ModelStrip.Content(models, Invented.book, waiting), Invented.book, models, onPress: pressed).padding(20), width: 300)
     }
 
     @Test func readingAsksFirstAndThenOnlySaysHowMuch() async throws {
@@ -39,7 +41,7 @@ import Testing
         // The next time there is nothing to ask.
         outcome = nil
         let next = self.strip(ReadingAmounts(ties: ReadingAmount(chapters: 1, words: 800, questions: 1), chapters: 1)) { if case .read(let one) = $0 { outcome = one } }
-        try next.press("Read 1 new or changed chapter")
+        try next.press("Read 1 chapter")
         try await wait { outcome != nil }
         guard case .read = outcome else { Issue.record("\(String(describing: outcome))"); return }
         #expect(!bench.helper.told.suffix(2).contains("sayYes"))
@@ -61,7 +63,7 @@ import Testing
         let both = ReadingAmounts(names: ReadingAmount(chapters: 3, words: 900, questions: 9), ties: ReadingAmount(chapters: 3, words: 1_000, questions: 3), chapters: 3)
         #expect(models.amounts(both).map(\.model.service.name) == ["OpenAI", "Anthropic"])
         var outcome: ReadOutcome?
-        try strip(both) { if case .read(let one) = $0 { outcome = one } }.press("Read 3 new or changed chapters")
+        try strip(both) { if case .read(let one) = $0 { outcome = one } }.press("Read 3 chapters")
         for name in ["OpenAI", "Anthropic"] {
             try await wait { outcome != nil }
             guard case .ask(let consent) = outcome else { Issue.record("\(String(describing: outcome))"); return }
@@ -112,6 +114,45 @@ import Testing
         #expect(models.trouble(in: "book-2") == nil)
     }
 
+    @Test func afterTwiceAsMuchTheQuestionIsAboutWhatIsLeft() throws {
+        let left = ReadingAmounts(ties: ReadingAmount(chapters: 2, words: 5_000, questions: 2), chapters: 2)
+        let again = try #require(Consent(again: Invented.book, to: Invented.sonnet, hadYes: true, left, models))
+        #expect(again.title == "Go on sending “The Salt Ferry” to Anthropic?" && again.words == "About 5,000 words")
+        #expect(Consent(again: Invented.book, to: Invented.small, hadYes: true, left, models) == nil, "Nothing goes there")
+    }
+
+    /// The panel hears of it without asking.
+    @Test func whateverStopsAServiceIsTold() async throws {
+        let owner = NSObject()
+        var told = 0
+        models.observe(owner) { if $0 == .trouble { told += 1 } }
+        models.state.note(.noCredit, Invented.anthropic.address, model: "claude-sonnet", book: "book-1")
+        try await wait { told == 1 }
+        models.goOn(Invented.anthropic.address)
+        try await wait { told == 2 }
+        models.goOn(Invented.anthropic.address)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(told == 2, "Nothing changed")
+    }
+
+    @Test func theStripIsAsTallAsItsWords() {
+        let view = ModelStripView(), window = OffScreenSeenWindow(NSSize(width: 400, height: 600)), room = NSView()
+        window.contentView = room
+        room.addSubview(view)
+        let width = view.widthAnchor.constraint(equalToConstant: 360)
+        NSLayoutConstraint.activate([width, view.topAnchor.constraint(equalTo: room.topAnchor), view.leadingAnchor.constraint(equalTo: room.leadingAnchor)])
+        func height(_ wide: CGFloat, _ scale: CGFloat = 1) -> CGFloat {
+            width.constant = wide
+            view.show(ModelStrip.Content(models, Invented.book, Invented.waiting), Invented.book, models, scale: scale) { _ in }
+            // The width comes with one pass, and the height that follows from it with the next. AppKit makes both before it draws.
+            for _ in 0..<2 { room.layoutSubtreeIfNeeded() }
+            return view.frame.height
+        }
+        let wide = height(360), narrow = height(180), large = height(360, 2)
+        #expect(wide > 40 && narrow > wide && large > wide, "\(wide) \(narrow) \(large)")
+        #expect(height(360) == wide)
+    }
+
     @Test func whatWasSentIsAddedUpAndCanBeStopped() async throws {
         _ = try await bench.helper.send(.sayYes(book: "book-1", Invented.anthropic, words: 1_000))
         bench.helper.answer(models: [])
@@ -130,6 +171,12 @@ import Testing
         #expect(books.entries?.first?.below == "No longer to Anthropic, 12 words so far")
         guard case .yeses(let yeses) = try await bench.helper.send(.yeses(book: nil)) else { return }
         #expect(yeses.isEmpty)
+    }
+
+    @Test func lookingAtTheSettingsStartsNothing() async {
+        let bench = Bench()
+        await SentBooks(bench.models).look()
+        #expect(bench.helper.told.isEmpty)
     }
 
     @Test func settingsAreShortUntilAModelIsAdded() {

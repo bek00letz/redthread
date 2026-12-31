@@ -66,6 +66,22 @@ public struct Consent: Hashable, Sendable, Identifiable {
     }
 }
 
+extension Consent {
+    /// The question once more, about what is left: twice the amount went, or the yes was taken back.
+    /// - Parameter hadYes: it still stands, and only the amount is new.
+    @MainActor public init?(again book: Book, to model: AddedModel, hadYes: Bool, _ left: ReadingAmounts?, _ models: Models) {
+        guard let part = left.flatMap({ left in models.amounts(left).first { $0.model.service.address == model.service.address } }) else { return nil }
+        self.init(book, to: part.model, for: part.jobs, part.amount, isAgain: hadYes)
+    }
+
+    /// One question of this book exactly as it would go to this service.
+    @MainActor public func example(from reader: BookReader) async -> ModelQuestion? {
+        let looking = Looking(model)
+        await reader.showNextQuestion(to: looking.reading, aboutTies: jobs.contains(.ties))
+        return looking.question
+    }
+}
+
 /// Before reading starts: which services have no yes for this book yet, and what each would get.
 extension Models {
     /// Everything that would go to a service, together.
@@ -86,20 +102,20 @@ extension Models {
 }
 
 /// Stands in for a model, and only writes down what it was asked. So the author sees one question exactly as it would go.
-public final class Looking: LanguageModel {
+final class Looking: LanguageModel {
     private let seen = Mutex<ModelQuestion?>(nil)
-    public let card: ModelCard
+    let card: ModelCard
 
     /// - Parameter model: the one that would be asked, because it decides how much goes at once.
-    public init(_ model: AddedModel) {
+    init(_ model: AddedModel) {
         let holds = model.card.holds
         card = holds.map { ModelCard(name: model.name, version: "looking", holds: $0) } ?? ModelCard(name: model.name, version: "looking")
     }
 
-    public var question: ModelQuestion? { seen.withLock { $0 } }
-    public var reading: ReadingModel { ReadingModel(SharedModel(self), asksForTies: true) }
-    public func problem(in language: LanguageTag?) -> ModelProblem? { nil }
-    public func answer(_ question: ModelQuestion) async throws -> String {
+    var question: ModelQuestion? { seen.withLock { $0 } }
+    var reading: ReadingModel { ReadingModel(SharedModel(self), asksForTies: true) }
+    func problem(in language: LanguageTag?) -> ModelProblem? { nil }
+    func answer(_ question: ModelQuestion) async throws -> String {
         seen.withLock { $0 = question }
         throw ModelProblem.notAsked
     }

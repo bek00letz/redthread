@@ -58,7 +58,7 @@ final class ProjectSplitController: NSSplitViewController {
         pinboard = Pinboard(session)
         asking = Asking(pinboard.desk)
         reading = Reading(session)
-        inspector = InspectorController(session, model: Product.readingModel, desk: pinboard.desk)
+        inspector = InspectorController(session, desk: pinboard.desk)
         let known = UserDefaults.standard
         fit = WindowFit(
             sidebar: SidebarFit(

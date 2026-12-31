@@ -6,6 +6,8 @@
 	<string>$(PROJECT_FILE_EXTENSION)</string>
 	<key>ProjectIdentifierPrefix</key>
 	<string>$(PRODUCT_IDENTIFIER_PREFIX)</string>
+	<key>OnlineHelperIdentifier</key>
+	<string>$(ONLINE_HELPER_IDENTIFIER)</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
