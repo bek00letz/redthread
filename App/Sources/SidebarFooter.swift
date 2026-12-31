@@ -172,13 +172,13 @@ final class SidebarFooter: NSView {
 class FooterButton: NSButton {
     static let padding: CGFloat = 6
 
-    init() {
+    init(height: CGFloat = 24) {
         super.init(frame: .zero)
         isBordered = false
         focusRingType = .default
         title = ""
         translatesAutoresizingMaskIntoConstraints = false
-        heightAnchor.constraint(equalToConstant: 24).isActive = true
+        heightAnchor.constraint(equalToConstant: height).isActive = true
         setContentCompressionResistancePriority(.required, for: .horizontal)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }

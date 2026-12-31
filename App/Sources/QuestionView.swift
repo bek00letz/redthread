@@ -67,7 +67,7 @@ final class QuestionView: NSView {
             // In the column of the "…" beside the name.
             close.topAnchor.constraint(equalTo: edge.bottomAnchor, constant: 6),
             close.trailingAnchor.constraint(equalTo: trailingAnchor, constant: FooterButton.padding - PanelHeading.margin),
-            close.widthAnchor.constraint(equalToConstant: CloseButton.size), close.heightAnchor.constraint(equalToConstant: CloseButton.size),
+            close.widthAnchor.constraint(equalToConstant: CloseButton.size),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor), scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
             stack.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor), stack.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
@@ -156,6 +156,11 @@ private final class AnswerButton: NSButton {
 
 private final class CloseButton: FooterButton {
     static let size: CGFloat = 28
+    init() { super.init(height: Self.size) }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
     var onPress: () -> Void = {} { didSet { (target, action) = (self, #selector(press)) } }
     @objc private func press() { if !NSEvent.isSecondClick { onPress() } }
 }
