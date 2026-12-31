@@ -49,7 +49,7 @@ Each has a sentence saying what is wrong and one saying what to do: a password, 
 What is inside a `.pages` file is Apple's own, described nowhere, and changes with Pages. Reading it ourselves could lose words without anyone noticing. So **Pages makes a Word copy, and that goes through the same reader.** `PagesDesk` in `WordOpening` has the procedure, `PagesLink` asks the real Pages with Apple events, and tests have a stand-in.
 
 1. The document is copied to a folder of our own, from iCloud first if it is there. **Pages only ever opens that copy,** so the document can't be changed, and one the author has open is not disturbed. A password shows in the file, and is told before Pages is started.
-2. Pages is started out of sight if it isn't running. macOS asks the author once.
+2. Pages is started hidden if it isn't running. macOS asks the author once.
 3. Pages says which words are in the text, in boxes and in shapes. Then it makes the Word copy, closes ours without saving, and is quit if it was started for this and holds nothing else.
 4. **What Pages says is in the document is compared with the copy** (`WordManuscript.check`), letters and digits only. A passage that is missing goes into the report with its words.
 
@@ -67,9 +67,12 @@ What is inside a `.pages` file is Apple's own, described nowhere, and changes wi
 - macOS asked one question, whether the app may control Pages.
 - Pages never became the app in front. It was gone again where it had been closed, and kept its document where it had been open.
 
+**Accepted:** a window of Pages may be seen for a moment while it makes the copy.
+
+**A version for the Mac App Store would leave Pages out:** the two Apple event rights in `App.entitlements` and in the check in `app.yml`, the document type "Pages document" and `NSAppleEventsUsageDescription` in `Info.plist`, and `PagesLink` with the way to it in `WordOpener`.
+
 **Still open:**
 
-- **Whether a window of Pages can be seen.** The author saw one, and it isn't known when. If it was the script making the document, nothing is wrong. But macOS promises less than it seems: `hides` has an app hide itself once, after it starts, and Apple says a hidden app may show itself again at any time. **If Pages is already open and not hidden, nothing in our code hides the window of our copy.** The script now watches for every window.
 - **Text boxes.** Pages wouldn't make one from a script. Someone has to make the document by hand and give it to the script.
 - **Comments and tracked changes,** for the same reason.
 - **A whole book:** how long it takes, and whether headings and footnotes come along.
