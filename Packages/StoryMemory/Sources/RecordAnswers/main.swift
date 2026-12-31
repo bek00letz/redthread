@@ -3,7 +3,7 @@
 //
 //   swift run -c release RecordAnswers
 //
-// It writes Tests/StoryMemoryTests/Fixtures/recorded-<story>.json. Existing recordings are replaced only when
+// It writes Tests/StoryMemoryTests/Fixtures/recorded-<story>.json, and one for the marked passages. Existing recordings are replaced only when
 // every passage got an answer or a refusal.
 import AppleSuggester
 import Foundation
@@ -31,25 +31,6 @@ final class Recorder: NameSuggester {
     }
 }
 
-if let sets = CommandLine.arguments.firstIndex(of: "--passages").map({ CommandLine.arguments[($0 + 1)...] }) {
-    for set in sets where !set.hasPrefix("--") {
-        for isTyped in CommandLine.arguments.contains("--plain") ? [false] : [true, false] {
-            let suggester = AppleSuggester(isTyped: isTyped), start = ContinuousClock.now
-            var score = PassageScore()
-            for passage in try PracticePassage.all() where passage.set == set {
-                do { score.add(passage, try await suggester.suggest(passage.request), nil) } catch {
-                    print("  \(passage.name): \(error)")
-                    score.add(passage, nil, error as? SuggesterProblem ?? .failed)
-                }
-            }
-            print(PassageScore.head)
-            print(score.line("\(isTyped ? "Typed" : "Plain"), \(set)"))
-            print(score.details.joined(separator: "\n"), ContinuousClock.now - start)
-        }
-    }
-    exit(0)
-}
-
 guard CommandLine.arguments.count == 1 else {
     print("Asks Apple's on-device model about the practice stories and keeps its answers for the tests. Takes a few minutes and no options.")
     exit(64)
@@ -73,5 +54,17 @@ for story in try PracticeStory.all() {
         continue
     }
     try encoder.encode(recorder.recording).write(to: PracticeStory.recording(of: story.name))
+}
+let recorder = Recorder()
+var score = PassageScore()
+for passage in try PracticePassage.all() {
+    do { score.add(passage, try await recorder.suggest(passage.request), nil) } catch { score.add(passage, nil, error as? SuggesterProblem ?? .failed) }
+}
+print(PassageScore.head + "\n" + score.line("All passages"))
+if recorder.recording.entries.allSatisfy({ [nil, .refused, .unreadable].contains($0.problem) }) {
+    try encoder.encode(recorder.recording).write(to: PracticeStory.recording(of: "passages"))
+} else {
+    print("  Not recorded, because some passages were never answered. Try again later.")
+    isWhole = false
 }
 exit(isWhole ? 0 : 1)

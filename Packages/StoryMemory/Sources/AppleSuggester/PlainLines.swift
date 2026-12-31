@@ -50,7 +50,6 @@ enum PlainLines {
 
     /// Adds what the second answer says about the words it was asked about, and nothing else.
     static func adding(_ answer: String, about words: [String], to names: [Suggestion.Name], of passage: String) -> [Suggestion.Name] {
-        if ProcessInfo.processInfo.environment["SHOW_LINES"] != nil { print("     +", words, answer.replacingOccurrences(of: "\n", with: "; ")) }
         var result = names
         for line in answer.split(whereSeparator: \.isNewline) {
             guard let word = words.first(where: { line.hasPrefix($0 + " = ") || line.hasPrefix($0 + ": ") }),
@@ -95,7 +94,6 @@ enum PlainLines {
             if let fuller = name.sameAs, !names.contains(where: { $0.written == fuller }) { names.append(.init(fuller, name.kind, form: form(of: fuller))) }
         }
         guard understood > 0 else { throw isApology(answer) ? SuggesterProblem.refused : SuggesterProblem.unreadable }
-        if ProcessInfo.processInfo.environment["SHOW_LINES"] != nil { print("    ", answer.replacingOccurrences(of: "\n", with: "; ")) }
         return names
     }
 

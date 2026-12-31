@@ -9,6 +9,8 @@ enum LeftOut {
     private static let most = 16
     /// In these every noun has a capital, so a capital says little.
     private static let capitalNouns: Set<String> = ["de", "lb"]
+    /// The point after these does not end a sentence or a name.
+    private static let shortened: Set<String> = ["Mr", "Mrs", "Ms", "Dr", "St", "Prof", "Sgt", "Capt", "Lt", "Col", "Gen", "Rev", "Fr", "Hr"]
 
     static func words(in passage: String, after names: [Suggestion.Name], language: String) -> [String] {
         let named = names.flatMap { ranges(of: $0.written, in: passage) }
@@ -30,7 +32,9 @@ enum LeftOut {
             let isName = [.personalName, .placeName, .organizationName].contains(tag)
             // A capital at the beginning of a sentence says nothing by itself.
             guard isName || (!needsTag && !opensSentence(range.lowerBound, in: passage)) else { return close() }
-            if let open = run, passage[open.upperBound..<range.lowerBound] == " " { run = open.lowerBound..<range.upperBound } else {
+            let between = run.map { passage[$0.upperBound..<range.lowerBound] }
+            let isOne = between == " " || (between == ". " && shortened.contains(String(passage[run!].split(separator: " ").last ?? "")))
+            if let open = run, isOne { run = open.lowerBound..<range.upperBound } else {
                 close()
                 run = range
             }
