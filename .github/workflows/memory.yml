@@ -1,16 +1,7 @@
 name: Story memory
 
+# Only by hand. packages.yml does this now, all packages on one Mac. Kept until that has proven itself.
 on:
-  pull_request:
-    paths: &paths
-      - "Packages/StoryMemory/**"
-      - "Packages/ProjectCore/Package.swift"
-      - "Packages/ProjectCore/Sources/**"
-      - "Fixtures/Stories/**"
-      - ".github/workflows/memory.yml"
-  push:
-    branches: [main]
-    paths: *paths
   workflow_dispatch:
 
 permissions:

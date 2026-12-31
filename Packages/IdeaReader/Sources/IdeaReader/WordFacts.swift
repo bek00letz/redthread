@@ -1,5 +1,6 @@
 import Foundation
 import NaturalLanguage
+import StoryMemory
 
 /// What this Mac knows about the words of a text.
 public struct WordFacts: Codable, Hashable, Sendable {
@@ -15,8 +16,7 @@ public protocol WordReader: Sendable {
     func facts(about text: String) -> WordFacts
 }
 
-/// The Mac's own word tagger. It has data for some languages only. macOS fetches the data when it wants to, so
-/// two Macs with the same system may differ.
+/// What the Mac's own word tagger says, asked as every other part of the app asks it (`WordTagger`).
 public struct MacWords: WordReader {
     public init() {}
 
@@ -29,21 +29,7 @@ public struct MacWords: WordReader {
     }
 
     public func facts(about text: String) -> WordFacts {
-        guard let language = Self.language(of: text) else { return WordFacts(language: nil, verbs: nil) }
-        let whole = text.startIndex..<text.endIndex
-        guard NLTagger.availableTagSchemes(for: .word, language: language).contains(.lexicalClass) else {
-            return WordFacts(language: language.rawValue, verbs: nil)
-        }
-        let tagger = NLTagger(tagSchemes: [.lexicalClass])
-        tagger.string = text
-        tagger.setLanguage(language, range: whole)
-        var verbs: [Int] = [], knowsWords = false
-        tagger.enumerateTags(in: whole, unit: .word, scheme: .lexicalClass, options: [.omitWhitespace, .omitPunctuation]) { tag, range in
-            if tag == .verb { verbs.append(range.lowerBound.utf16Offset(in: text)) }
-            if let tag, tag != .otherWord { knowsWords = true }
-            return true
-        }
-        // Without its data the tagger still answers, but calls every word "other".
-        return WordFacts(language: language.rawValue, verbs: knowsWords ? verbs : nil)
+        guard let language = Self.language(of: text)?.rawValue else { return WordFacts(language: nil, verbs: nil) }
+        return WordFacts(language: language, verbs: MacTagger().words(.verb, in: text, language: language))
     }
 }

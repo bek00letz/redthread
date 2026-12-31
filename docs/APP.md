@@ -4,6 +4,7 @@
 |---|---|---|
 | `Packages/ProjectCore` | The project, its file, text to and from AppKit | Windows, sessions |
 | `Packages/ProjectSession` | One open project: every edit, undo, journal, saving in the background, recovery, versions, names in the sidebar. Also the library: which projects this Mac knows | Views |
+| `Packages/StoryReading` | Reading the open project in the background: when, what is known from it, the answers, the cache on this Mac. See [READING.md](READING.md) | Views |
 | `Packages/ProjectEditor` | The page for one section | Files, the sidebar |
 | `App` | Windows, sidebar, menus, messages, which projects are open | How text is changed or saved |
 
@@ -116,7 +117,7 @@
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), what was found by reading each book (`Readings`), and which files were open (`Open.json`).
 
 ## When something goes wrong
 
@@ -131,4 +132,6 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 
 ## Checks
 
-`.github/workflows/app.yml` tests the packages, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).
+`.github/workflows/packages.yml` tests every other package a change can affect, all on one Mac. `Tools/PackageChecks/choose.py` works out which, from the Package.swift files, so a new package needs no workflow of its own.
+
+`.github/workflows/app.yml` tests ProjectSession and ProjectEditor, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).

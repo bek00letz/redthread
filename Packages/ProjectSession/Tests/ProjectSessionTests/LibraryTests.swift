@@ -195,11 +195,15 @@ struct LibraryTests {
         await #expect(throws: LibraryFailure.isOpen) { try await library.moveToTrash(entry.id, at: entry.url) }
         await desk.crash(second)
         await #expect(throws: LibraryFailure.isElsewhere(entry.url!)) { try await library.moveToTrash(entry.id, at: url) }
+        let reading = try desk.noteReading(one.id)
         try await library.moveToTrash(entry.id, at: entry.url)
+        #expect(FileManager.default.fileExists(atPath: reading.path), "The other copy still has a use for it")
         #expect(FileManager.default.fileExists(atPath: url.path) && !FileManager.default.fileExists(atPath: copy.path))
         #expect(library.projects.count == 1 && !library.projects[0].hasTwin)
         #expect(try everything(in: desk.folders.journals) == journals, "Unsaved writing waits in case the file returns")
         await first.close()
+        try await library.moveToTrash(library.projects[0].id, at: url)
+        #expect(!FileManager.default.fileExists(atPath: reading.path))
     }
 
     @Test("Each kind of trouble is told apart, and never hides the others")
@@ -341,8 +345,10 @@ struct LibraryTests {
         await #expect(throws: LibraryFailure.isOpen) { try await library.moveToTrash(item.id, at: nil) }
 
         await desk.crash(session)
+        let reading = try desk.noteReading(session.project.id)
         try await library.moveToTrash(item.id, at: nil)
         #expect(library.projects.isEmpty && desk.folders.unnamedProjects().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: reading.path))
         let thrown = try ProjectPackage.open(desk.url.appending(path: ".Trash/Draft.project"))
         #expect(thrown.project == session.project)
     }

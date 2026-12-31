@@ -307,6 +307,10 @@ public final class ProjectLibrary {
         }
         try result.get()
         await forget(file)
+        // A second copy of the same project still has a use for it.
+        if let project = ProjectID(entry.project), !entries.values.contains(where: { $0.project == entry.project }) {
+            try? FileManager.default.removeItem(at: folders.reading(project))
+        }
     }
 
     /// The newest writing may be only in the journal, so it goes into the file before the file goes to the Trash.
@@ -337,7 +341,7 @@ public final class ProjectLibrary {
         }
         if let journal = try result.get() {
             await JournalKeeper(journal).close(removing: true)
-            for leftover in [folders.draftFolder(id), folders.place(id)] { try? FileManager.default.removeItem(at: leftover) }
+            for leftover in [folders.draftFolder(id), folders.place(id), folders.reading(id)] { try? FileManager.default.removeItem(at: leftover) }
         }
         await lookAtUnnamed()
     }

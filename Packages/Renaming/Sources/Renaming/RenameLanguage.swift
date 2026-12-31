@@ -1,4 +1,5 @@
 import Foundation
+import StoryMemory
 
 /// What renaming knows about one language. Another language is another value of this type, not more code.
 /// Without one, everything in that language is put to the author.
@@ -7,6 +8,9 @@ public struct RenameLanguage: Sendable {
     public var code: String
     /// Names change their endings, as in Romanian "Martei". Nothing in such a language is ever sure.
     public var namesTakeEndings = false
+    /// Words whose kind is known, to find out whether the tagger has data for this language. Without any, or with one
+    /// wrong answer, nothing is sure unless the author points at it.
+    public var knownAnswers: [KnownWord]
     /// The endings that make a family of a surname, and the letters after which the second is used.
     public var plural: (usual: String, afterHiss: String, hisses: [String]) = ("", "", [])
     /// The article before a consonant and before a vowel, and beginnings of words that sound other than they look.
@@ -32,7 +36,10 @@ public struct RenameLanguage: Sendable {
     public var numbers: Set<String> = [], letters: Set<String> = [], spelling: Set<String> = [], beforeLetters: Set<String> = [], rhymes: Set<String> = []
     public var namesakes: Set<String> = [], and: Set<String> = []
 
-    public init(code: String) { self.code = code }
+    public init(code: String) {
+        self.code = code
+        knownAnswers = KnownWord.table[code] ?? []
+    }
 
     private static func list(_ words: String) -> Set<String> { Set(words.split(separator: " ").map(String.init)) }
 
