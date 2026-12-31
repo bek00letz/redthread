@@ -91,4 +91,72 @@ struct SidebarRulesTests {
         fit.show(in: 900, page: 460)
         #expect(fit.fitted(in: 900, page: 460) == 240)
     }
+
+    // MARK: Both sides of the window
+
+    private func both(sidebar: Double = 240, inspector: Double = 270) -> WindowFit {
+        WindowFit(sidebar: SidebarFit(width: sidebar), inspector: SidebarFit(width: inspector))
+    }
+
+    @Test("The panel on the right is closed at first, and then nothing else changes")
+    func closedAtFirst() {
+        var fit = WindowFit(), alone = SidebarFit()
+        for window in stride(from: 380.0, to: 1600, by: 7) {
+            #expect(fit.fitted(in: window, page: 460) == alone.fitted(in: window, page: 460).map { [.sidebar: $0] } ?? [:])
+        }
+    }
+
+    @Test("The page always keeps its room, whatever the window's size")
+    func pageFirst() {
+        for last in WindowFit.Side.allCases {
+            var fit = both()
+            fit.show(last, in: 1600, page: 460)
+            for window in stride(from: 1600.0, to: 380, by: -3) {
+                let widths = fit.fitted(in: window, page: 460)
+                if !widths.isEmpty { #expect(window - widths.values.reduce(0, +) >= 460) }
+                #expect(widths.values.allSatisfy { $0 >= SidebarFit.least })
+                #expect(widths.count == (window >= 460 + 380 ? 2 : window >= 460 + 190 ? 1 : 0), "\(window)")
+                if widths.count == 1 { #expect(widths[last] != nil, "The one asked for last stays") }
+            }
+            // With room again, both are as wide as the author made them.
+            #expect(fit.fitted(in: 1600, page: 460) == [.sidebar: 240, .inspector: 270])
+        }
+    }
+
+    @Test("Where there is room for one, asking for the other exchanges them, and neither is closed for good")
+    func exchange() {
+        var fit = both()
+        #expect(fit.fitted(in: 700, page: 460) == [.inspector: 240])
+        fit.show(.sidebar, in: 700, page: 460)
+        #expect(fit.fitted(in: 700, page: 460) == [.sidebar: 240])
+        fit.show(.inspector, in: 700, page: 460)
+        #expect(fit.fitted(in: 700, page: 460) == [.inspector: 240])
+        // Closed by hand, it leaves its room to the sidebar.
+        fit.hide(.inspector, in: 700, page: 460)
+        #expect(fit.fitted(in: 700, page: 460) == [.sidebar: 240])
+        #expect(fit.fitted(in: 1600, page: 460) == [.sidebar: 240])
+    }
+
+    @Test("In the smallest window one of them can be had anyway, never both")
+    func smallest() {
+        var fit = both()
+        #expect(fit.fitted(in: 380, page: 460) == [:])
+        fit.show(.sidebar, in: 380, page: 460)
+        #expect(fit.fitted(in: 380, page: 460) == [.sidebar: 190])
+        fit.show(.inspector, in: 380, page: 460)
+        #expect(fit.fitted(in: 380, page: 460) == [.inspector: 190])
+        fit.hide(.inspector, in: 380, page: 460)
+        #expect(fit.fitted(in: 380, page: 460) == [:])
+        #expect(fit.fitted(in: 1600, page: 460).count == 2, "Sending it away there was not a wish for wide windows")
+    }
+
+    @Test("Opened for a moment in a narrow window, the panel is closed in a wide one as before")
+    func onlyForAMoment() {
+        var fit = WindowFit()
+        fit.show(.inspector, in: 380, page: 460)
+        #expect(fit.fitted(in: 380, page: 460) == [.inspector: 190])
+        fit.hide(.inspector, in: 380, page: 460)
+        #expect(fit.inspector.isHidden)
+        #expect(fit.fitted(in: 1600, page: 460) == [.sidebar: 240])
+    }
 }

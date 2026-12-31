@@ -24,6 +24,8 @@ public final class ProjectSession {
             case coloring(LabelID)
             /// The words of a footnote.
             case noting(FootnoteID)
+            /// What the author has in their head about a scene.
+            case jotting(NoteOwner)
             /// One row of the sidebar goes up or down step by step.
             case moving(Moved)
         }
@@ -237,6 +239,15 @@ public final class ProjectSession {
         _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false,
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
+        try change(name, run: run, at: place, isWriting: isWriting, jotting: nil, body)
+    }
+
+    /// - Parameter owner: whose note in the author's head changes. It isn't writing, and still work on that scene.
+    @discardableResult
+    func change(
+        _ name: String, run: Run?, at place: Place?, isWriting: Bool, jotting owner: NoteOwner?,
+        _ body: (inout Project, inout IdentityMaker) throws -> Place?
+    ) throws -> Place? {
         guard isEditable else { throw PackageError.readOnly }
         let previous = project
         var changed = previous
@@ -260,6 +271,7 @@ public final class ProjectSession {
             }
             if isWriting { history.countLatest(in: &package.writing, now: changed, on: clock.today) }
         }
+        if isWriting || owner != nil { rememberWork(at: after, jotting: owner) }
         if let run {
             let length = (self.run?.length ?? 0) + abs(run.end - run.start)
             self.run = (run, length, .now)

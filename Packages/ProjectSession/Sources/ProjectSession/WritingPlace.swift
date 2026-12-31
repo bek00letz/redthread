@@ -50,6 +50,12 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public var place: WritingPlace?
     /// What the author opened and closed in the sidebar.
     public var folding = Folding()
+    /// The author opened the panel on the right. It is closed at first.
+    public var isInspectorOpen = false
+    /// The scenes worked on lately, newest first.
+    public internal(set) var recent: [WorkedOn] = []
+    /// The author sent away the line about a long absence, which began on this day.
+    var absencePutAway = ""
 
     public init() {}
 

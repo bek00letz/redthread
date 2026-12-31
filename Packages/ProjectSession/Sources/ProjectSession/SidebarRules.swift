@@ -43,12 +43,15 @@ public struct Folding: Codable, Hashable, Sendable {
     }
 }
 
-/// Whether there is room for the sidebar, and how much of it.
+/// Whether there is room for the sidebar, and how much of it. The panel on the right follows the same rule, and `WindowFit`
+/// has both.
 ///
 /// The page comes first: when it would get too tight to write in, the sidebar goes away, and it is back as soon as
 /// both fit. What the author chose is never lost to a narrow window.
 public struct SidebarFit: Hashable, Sendable {
     public static let least = 190.0, usual = 240.0, most = 380.0
+    /// The panel on the right holds text to read and to write, so it is a little wider.
+    public static let usualInspector = 270.0
 
     /// What the author chose by dragging.
     public var width: Double
@@ -56,6 +59,8 @@ public struct SidebarFit: Hashable, Sendable {
     public private(set) var isHidden: Bool
     /// The author asked for it although there is no room. This lasts until there is.
     public private(set) var isShownAnyway = false
+    /// What `isHidden` was before the author asked for it where there is no room.
+    private var wasHidden = false
 
     public init(width: Double = usual, isHidden: Bool = false) {
         self.width = min(max(width, Self.least), Self.most)
@@ -75,15 +80,67 @@ public struct SidebarFit: Hashable, Sendable {
         return isShownAnyway ? Self.least : nil
     }
 
-    /// The author asked for the sidebar.
+    /// The author asked for it.
     public mutating func show(in window: Double, page: Double) {
+        wasHidden = isHidden
         isHidden = false
         isShownAnyway = window - page < Self.least
     }
 
     /// The author sent it away. In a window without room for it, that only undoes asking for it.
     public mutating func hide(in window: Double, page: Double) {
-        if window - page >= Self.least { isHidden = true }
+        if window - page >= Self.least { isHidden = true } else if isShownAnyway { isHidden = wasHidden }
         isShownAnyway = false
     }
+
+    /// Something else was asked for, and there isn't room for both.
+    mutating func giveWay() { isShownAnyway = false }
+}
+
+/// The room for both sides of a window: the sidebar, and the panel on the right.
+///
+/// The page comes first here too. Where there is room for only one of them, the one the author asked for last stays. The
+/// other is not closed: it is back as soon as there is room again.
+public struct WindowFit: Hashable, Sendable {
+    public enum Side: CaseIterable, Sendable { case sidebar, inspector }
+
+    public private(set) var sidebar: SidebarFit
+    public private(set) var inspector: SidebarFit
+    private var last = Side.inspector
+
+    public init(sidebar: SidebarFit = SidebarFit(), inspector: SidebarFit = SidebarFit(width: SidebarFit.usualInspector, isHidden: true)) {
+        self.sidebar = sidebar
+        self.inspector = inspector
+    }
+
+    public subscript(side: Side) -> SidebarFit {
+        get { side == .sidebar ? sidebar : inspector }
+        set { if side == .sidebar { sidebar = newValue } else { inspector = newValue } }
+    }
+
+    /// How wide each is now. One that is away is missing.
+    public mutating func fitted(in window: Double, page: Double) -> [Side: Double] {
+        var widths: [Side: Double] = [:]
+        guard !sidebar.isHidden, !inspector.isHidden else {
+            for side in Side.allCases { widths[side] = self[side].fitted(in: window, page: page) }
+            return widths
+        }
+        let other: Side = last == .sidebar ? .inspector : .sidebar
+        guard window - page >= SidebarFit.least * 2 else {
+            self[other].giveWay()
+            widths[last] = self[last].fitted(in: window, page: page)
+            return widths
+        }
+        // What was there already keeps its width for as long as it can, so that opening one doesn't push the other about.
+        widths[other] = self[other].fitted(in: window, page: page + SidebarFit.least)
+        widths[last] = self[last].fitted(in: window, page: page + (widths[other] ?? 0))
+        return widths
+    }
+
+    public mutating func show(_ side: Side, in window: Double, page: Double) {
+        last = side
+        self[side].show(in: window, page: page)
+    }
+
+    public mutating func hide(_ side: Side, in window: Double, page: Double) { self[side].hide(in: window, page: page) }
 }
