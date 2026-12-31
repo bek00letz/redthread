@@ -8,6 +8,8 @@ public struct PracticeStory: Sendable {
     public struct Mark: Hashable, Sendable {
         public var isPerson: Bool
         public var isTitle: Bool
+        /// Has a name, and is neither a person nor a place: a boat, a dog, a firm.
+        public var isThing = false
         public var who: String
         public var block: BlockID
         public var range: Range<Int>
@@ -29,9 +31,21 @@ public struct PracticeStory: Sendable {
         return try PracticeStory(name: "cut-rope", chapters: files.map { try String(contentsOf: $0, encoding: .utf8) })
     }
 
-    public static func second() throws -> PracticeStory {
-        let text = try String(contentsOf: fixtures.appending(path: "second-story.txt"), encoding: .utf8)
-        return try PracticeStory(name: "second-story", chapters: ("\n" + text).components(separatedBy: "\n# ").dropFirst().map {
+    /// Openings of three novels in the public domain, and a page in two alphabets. Marked for the engine.
+    public static func novels() throws -> [PracticeStory] {
+        try ["dracula-chapter-1", "pride-and-prejudice-chapter-3", "treasure-island-chapter-7", "two-alphabets"].map { name in
+            try PracticeStory(name: name, chapters: [String(contentsOf: root.appending(path: "Engine/Fixtures/names/\(name).txt"), encoding: .utf8)])
+        }
+    }
+
+    public static func second() throws -> PracticeStory { try marked("second-story") }
+
+    /// Kept for one score of the finder of names, taken once that was done.
+    public static func third() throws -> PracticeStory { try marked("third-story") }
+
+    private static func marked(_ name: String) throws -> PracticeStory {
+        let text = try String(contentsOf: fixtures.appending(path: "\(name).txt"), encoding: .utf8)
+        return try PracticeStory(name: name, chapters: ("\n" + text).components(separatedBy: "\n# ").dropFirst().map {
             $0.drop { $0 != "\n" }.trimmingCharacters(in: .newlines)
         })
     }
@@ -44,10 +58,10 @@ public struct PracticeStory: Sendable {
     public static func recording(of story: String) -> URL { fixtures.appending(path: "recorded-\(story).json") }
 
     /// Chapters of paragraphs with an empty line between them. Marks look like `{p:id|words}`.
-    public init(name: String, chapters: [String]) throws {
+    public init(name: String, chapters: [String], language: LanguageTag = "en") throws {
         self.name = name
         var ids = IdentityMaker(Dice(seed: 7))
-        var project = Project(id: ids.make())
+        var project = Project(id: ids.make(), language: language)
         var marks: [Mark] = []
         for chapter in chapters {
             let id = try project.addSection(role: .chapter, ids: &ids)
@@ -72,7 +86,7 @@ public struct PracticeStory: Sendable {
             let words = String(rest[rest.index(after: bar)..<close]), kind = rest[rest.index(after: open)..<colon]
             let start = plain.utf16.count
             marks.append(Mark(
-                isPerson: kind != "l", isTitle: kind == "t", who: String(rest[rest.index(after: colon)..<bar]),
+                isPerson: kind != "l" && kind != "o", isTitle: kind == "t", isThing: kind == "o", who: String(rest[rest.index(after: colon)..<bar]),
                 block: block, range: start..<(start + words.utf16.count), words: words
             ))
             plain += words

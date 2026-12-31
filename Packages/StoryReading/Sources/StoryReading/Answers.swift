@@ -83,11 +83,13 @@ extension BookReader {
 
     /// Makes an item of the project out of somebody the reading found, under the same identity, so that notes can be
     /// kept with it and it no longer depends on this Mac. Only names the author has confirmed come along.
-    public func confirm(_ id: ItemID) throws {
+    /// - Parameter kind: what the author says it is. What was found may be unknown, or wrong.
+    public func confirm(_ id: ItemID, as kind: EntityKind) throws {
         guard let entity = reading?.entity(id) else { throw AnswerProblem.wordsChanged }
         guard session.project.item(entity.id) == nil else { return }
-        try session.change(entity.kind == .person ? "Add person" : "Add place") { project, _ in
-            try project.addItem(ExactString(entity.label), id: entity.id, foundAs: entity.kind == .person ? .person : .place, in: entity.world)
+        let (name, finding): (String, Finding) = switch kind { case .person: ("Add person", .person); case .place: ("Add place", .place) }
+        try session.change(name) { project, _ in
+            try project.addItem(ExactString(entity.label), id: entity.id, foundAs: finding, in: entity.world)
             try project.updateItem(entity.id) { item in
                 item.otherNames = entity.names.dropFirst().filter { $0.judgement.certainty == .certain }.map { .init(ExactString($0.text)) }
             }

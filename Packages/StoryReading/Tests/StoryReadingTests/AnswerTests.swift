@@ -68,7 +68,7 @@ struct AnswerTests {
                 ["Elizabeth Ardle poured the tea. Later we heard Bess sing."], [.init("Elizabeth Ardle", .person), .init("Bess", .person, sameAs: "Elizabeth Ardle")]
             )
             let reading = try await settle(reader, reply) { isWho($0) { if case .same = $0 { true } else { false } } }
-            #expect(reading.record.entities.filter { $0.kind == .person }.count == (reply == .yes ? 1 : 2))
+            #expect(reading.record.entities.filter { $0.kind == .known(.person) }.count == (reply == .yes ? 1 : 2))
             await reader.close()
         }
     }
@@ -92,7 +92,7 @@ struct AnswerTests {
             let reader = try await open(["They spoke of Ostrey. Then Ostrey was gone."], [.init("Ostrey", .person), .init("Ostrey", .place)])
             let reading = try await settle(reader, reply) { isWho($0) { if case .kind = $0 { true } else { false } } }
             switch reply {
-            case .kind(let kind): #expect(reading.record.entities.first?.kind == kind)
+            case .kind(let kind): #expect(reading.record.entities.first?.kind == .known(kind))
             default: #expect(reading.record.entities.isEmpty)
             }
             await reader.close()
@@ -197,13 +197,24 @@ struct AnswerTests {
     @Test func somebodyConfirmedNoLongerDependsOnThisMac() async throws {
         let reader = try await open(["Oskar Lind sang. Oskar slept."], [.init("Oskar Lind", .person), .init("Oskar", .person, sameAs: "Oskar Lind")])
         let oskar = try #require(reader.reading?.order.first)
-        try reader.confirm(oskar)
-        try reader.confirm(oskar)
+        try reader.confirm(oskar, as: .person)
+        try reader.confirm(oskar, as: .person)
         let item = try #require(reader.session.project.item(oskar))
         // "Oskar" is only likely his, so it is not the author's word.
         #expect(item.name == "Oskar Lind" && item.otherNames.isEmpty && item.foundAs == .person && reader.session.project.items.count == 1)
         let without = try await readingFromNothing(reader.session.project, nil)
         #expect(without.entity(oskar)?.mentions.isEmpty == false)
+        await reader.close()
+    }
+
+    @Test func whatIsConfirmedIsWhatTheAuthorSaysItIs() async throws {
+        let reader = try await open(["They spoke of Ostrey. Then Ostrey was gone."], [.init("Ostrey", .person), .init("Ostrey", .place)])
+        let ostrey = try #require(reader.reading?.order.first)
+        #expect(reader.reading?.entity(ostrey)?.kind == .unknown)
+        try reader.confirm(ostrey, as: .place)
+        #expect(reader.session.project.item(ostrey)?.foundAs == .place && reader.session.undoName == "Add place")
+        try await wait { reader.isAtRest }
+        #expect(reader.reading?.entity(ostrey)?.kind == .known(.place) && reader.questions.isEmpty)
         await reader.close()
     }
 

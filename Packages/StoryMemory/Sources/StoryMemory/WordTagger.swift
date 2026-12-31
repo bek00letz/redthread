@@ -51,6 +51,18 @@ public struct KnownWord: Sendable {
         "pt": sentence("O menino andava devagar.", noun: "menino", verb: "andava"),
     ]
 
+    /// Whether the Mac tells names from other words, asked the same way. Its data for that comes apart from the rest.
+    public static let names: [String: [KnownWord]] = [
+        "en": [.init("Paris is small.", "Paris", .placeName), .init("“No,” said Peter.", "Peter", .personalName)],
+        "fr": [.init("Elle habite à Paris avec Pierre.", "Paris", .placeName), .init("Elle habite à Paris avec Pierre.", "Pierre", .personalName)],
+        "de": [.init("Sie wohnt in Berlin bei Peter.", "Berlin", .placeName), .init("Sie wohnt in Berlin bei Peter.", "Peter", .personalName)],
+        "es": [.init("Ella vive en Madrid con Pedro.", "Madrid", .placeName), .init("Ella vive en Madrid con Pedro.", "Pedro", .personalName)],
+        "it": [.init("Lei vive a Roma con Pietro.", "Roma", .placeName), .init("Lei vive a Roma con Pietro.", "Pietro", .personalName)],
+        "pt": [.init("Ela mora em Lisboa com Pedro.", "Lisboa", .placeName), .init("Ela mora em Lisboa com Pedro.", "Pedro", .personalName)],
+        "ru": [.init("Она живёт в Москве с Петром.", "Москве", .placeName)],
+        "tr": [.init("Ahmet Ankara'da yaşıyor.", "Ahmet", .personalName)],
+    ]
+
     private static func sentence(_ text: String, noun: String, verb: String) -> [KnownWord] {
         [.init(text, noun, .noun), .init(text, verb, .verb)]
     }

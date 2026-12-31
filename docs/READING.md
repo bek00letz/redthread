@@ -20,7 +20,7 @@ It listens to the session and closes with it. **App:** make one for a project th
 - **Every key stops the model at once.** The question under way is lost and asked again later. Plain code that is already running ends its step away from the main thread.
 - **An answer from the author is read at once,** because they are looking at the card.
 - **The chapter the author is in comes first,** then its neighbours. New answers go into a result after five seconds or more, so that working out never takes more than about a tenth of the time.
-- **The model waits** in Low Power Mode, below 20 percent of battery without a cable, and when the Mac is hot. What plain rules can find is still found, after a longer pause.
+- **The model waits** in Low Power Mode, below 20 percent of battery without a cable, and when the Mac is hot. What plain rules can find about names, facts and dates is still found, after a longer pause.
 - It goes on where it stopped after quitting. Closing waits for no reading.
 
 ## One result
@@ -35,17 +35,17 @@ It listens to the session and closes with it. **App:** make one for a project th
 
 `progress` is nil unless the whole takes half a minute or more, so a changed scene never shows it. It gives a share, chapters read, a guess at the time left, and the reason if it is waiting. The share never goes back. `pause` and `resume` hold for the project on this Mac.
 
-Plain rules without a model take seconds and show no progress.
+Plain rules take seconds and show no progress.
 
 ## Who reads
 
-`reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. With anything but "ready" the plain search goes on alone and the text not read is in `gaps`.
+**Plain rules come first, a model adds to them.** The first result has the names the rules find in the whole book ([MEMORY.md](MEMORY.md#rules-first)), the dates and the facts. A model then reads passage by passage and adds what they missed. Nobody who is shown goes because of what it says or leaves out, and everyone keeps their card and their place in the list.
 
-**Without a model nobody is found** except the people and places the author added or confirmed. Dates are found all the same.
+`reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. It changes nothing about what the rules find. `gaps` lists what no model has read as it is now, also where the rules found somebody.
 
 A model is a value of `ReadingModel`: something that names, something that sorts phrases, and its state. Another model is another value. `secondOpinion` is the place for the engine. Neither is built.
 
-What the model refuses is not asked again until the words or the model change. What fails twice waits for the next launch. After three failures in a row it rests for a minute.
+What the model refuses is not asked again until the words or the model change. What fails is asked a second time, and what fails twice waits for the next launch. After three failures in a row it rests for a minute.
 
 ## Answers
 
@@ -62,7 +62,7 @@ What the model refuses is not asked again until the words or the model change. W
 | Whose is this? | says nothing about anyone | `misread` |
 | Two facts, or two dates, that don't fit | both are right | `still-fits` |
 
-`later` is remembered until the project closes. `confirm` makes somebody an item of the project under the same identity. `reading.lostAnswers` are answers whose words are gone; **App:** ask, and take them back with `forget`.
+`later` is remembered until the project closes. `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is. `reading.lostAnswers` are answers whose words are gone; **App:** ask, and take them back with `forget`.
 
 ### What the format has no place for
 
@@ -82,7 +82,7 @@ For the author to decide. All fit as decisions of new kinds, in a minor version.
 
 ## The file on this Mac
 
-One file for each project in `Readings`, with a version. It holds names, the identity each was given, one word for the kind of each phrase, and fingerprints of passages. No sentences. A damaged file, or one of another version or project, is read again from nothing.
+One file for each project in `Readings`, with a version. It holds names, words that look like one and how often each is used how, the identity each was given, one word for the kind of each phrase, and fingerprints of passages. No sentences. A damaged file, or one of another version or project, is read again from nothing.
 
 It goes when the project is thrown away, with a name or without. Taking a project off the library's list leaves it, like the caret's place, because that can be undone.
 
@@ -94,12 +94,13 @@ An invented book of 154,549 words in 40 chapters, optimised build, on an Apple s
 |---|--:|
 | Longest turn of the main thread, typing while it reads | 0.4 to 3.6 ms in seven runs |
 | The same, typing with no reading | 0.2 to 1.1 ms |
-| First reading without a model, nobody known yet | 4 s |
-| First reading with a model that takes no time | 12 s |
+| First reading without a model, names by plain rules | 6 s |
+| The same, longest turn of the main thread while typing | 0.3 ms |
+| First reading with a model that takes no time | 10 to 12 s |
 | Opening it again | 5 to 7 s |
 | From the last key to the new result, with all pauses | 8 s |
 | Memory | 113 to 144 MB |
-| File on this Mac | 1 MB |
+| File on this Mac | 1.5 MB |
 
 A turn lasts from the main thread waking up until it has nothing left to do. It leaves out how long macOS takes to wake it. Seen from another thread, with that included, single waits of 16 and 19 ms came up while reading, and of 8 ms with no reading at all.
 

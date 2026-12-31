@@ -5,6 +5,18 @@ import Testing
 
 /// What the words of one sentence are taken to mean.
 struct FindingTests {
+    @Test func anAgeBesideANameOfUnknownKindBelongsToNobody() async throws {
+        let story = try Story(["So they met Ada there. Ada was nine that winter."])
+        func owner(_ kind: FoundKind) async -> [Who?] {
+            let record = await MemoryReader(suggester: Namer(names: [.init("Ada", as: kind)])).read(story.project).record
+            #expect(record.entities.count == 1)
+            return TimeReader().read(story.project, record: record).expressions.filter { $0.meaning == .age(9...9) }.map(\.who)
+        }
+        let known = await owner(.known(.person)), unknown = await owner(.unknown)
+        #expect(known.count == 1 && known.allSatisfy { $0 != nil })
+        #expect(unknown == [nil])
+    }
+
     static func found(_ text: String, _ names: [String] = [], language: LanguageTag = "en", _ languages: [TimeLanguage] = [.english]) async throws -> [TimeExpression] {
         // The memory doubts a name that only starts sentences.
         let story = try Story([([text] + names.map { "so \($0)" }).joined(separator: "\n\n")], language: language)
@@ -129,6 +141,21 @@ struct FindingTests {
     ])
     func whatIsAJourney(_ text: String, _ event: TimeExpression.Event?) async throws {
         #expect(try await Self.found(text, ["Ada", "Bo"]).first?.event == event)
+    }
+
+    /// The same whether the memory knows the place, only knows that it is a name, or has never heard of it.
+    @Test(arguments: [FoundKind.known(.place), .unknown, nil])
+    func whatTheMemoryKnowsOfAPlaceChangesNothing(_ kind: FoundKind?) async throws {
+        func read(_ text: String, _ place: String) async throws -> TimeReading {
+            let story = try Story([text, "So they spoke of Ada, and of \(place)."])
+            let names = [Suggestion.Name("Ada", .person)] + (kind.map { [.init(place, as: $0)] } ?? [])
+            let record = await MemoryReader(suggester: Namer(names: names), finder: nil).read(story.project).record
+            return TimeReader().read(story.project, record: record)
+        }
+        #expect(try await read("Ada left for Ulm on 3 April 1911.", "Ulm").expressions.map(\.event) == [.left])
+        #expect(try await read("Ada reached Ulm on 3 April 1911.", "Ulm").expressions.map(\.event) == [.arrived])
+        #expect(try await read("He lived in 1911 Harbour Road until the end.", "Harbour Road").expressions.allSatisfy { $0.judgement.certainty == .question })
+        #expect(try await read("He lived at 1911 Mill Lane.", "Mill Lane").unread.map(\.otherUse) == [.house])
     }
 
     @Test func whoGivesBirthIsNotBorn() async throws {
