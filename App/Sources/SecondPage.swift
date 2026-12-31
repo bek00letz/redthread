@@ -29,7 +29,7 @@ extension ProjectSplitController {
         pages.leastWidth = { [weak self] in self.map { CGFloat($0.pageRoom) } ?? 0 }
         pages.setShare(CGFloat(session.memory.leftShare))
         pages.onTurn = { [weak self] in self?.authorTurned() }
-        pages.onClose = { [weak self] in self?.closeSecondPage() }
+        pages.onClose = { [weak self] in self?.close($0) }
         pages.onShare = { [weak self, weak pages] in if let pages { self?.session.memory.leftShare = Double(pages.share) } }
         pages.acceptDrops([.sidebarRow]) { [weak self] _ in
             self?.sidebar.dragging?.id.section != nil
@@ -42,7 +42,7 @@ extension ProjectSplitController {
 
     /// The author is on the other page now. All that speaks of their page follows.
     private func authorTurned() {
-        if let left = pages?.other { keyboard?.forget(left.view) }
+        if let left = pages?.other { keyboard?.setAside(left.view) }
         authorMoved()
     }
 
@@ -95,6 +95,20 @@ extension ProjectSplitController {
 
     // MARK: Closing, and going from one to the other
 
+    /// The button of a page closes that page. If the author was in it, they go on in the other one.
+    private func close(_ page: SectionEditor) {
+        guard let pages, let other = pages.other else { return }
+        if page === pages.writing {
+            let hadKeyboard = keyboard?.isIn(pages.view) == true
+            pages.turn(to: other)
+            if hadKeyboard { enter(other) }
+        }
+        closeSecondPage()
+    }
+
+    /// To where the author last was on this page, in its title or in its text.
+    private func enter(_ page: SectionEditor) { if keyboard?.takeUp(page.view) != true { page.focus() } }
+
     /// Closes the page the author is not writing in, whichever side it is on. So they stay where they are.
     func closeSecondPage() {
         guard let pages, let other = pages.other else { return }
@@ -118,7 +132,7 @@ extension ProjectSplitController {
     @objc func goToOtherPage(_ sender: Any?) {
         guard let pages, let other = pages.other else { return NSSound.beep() }
         pages.turn(to: other)
-        other.focus()
+        enter(other)
     }
 
     /// The row the author is at in the list goes beside, and the page they came from is again as it was. Going through the

@@ -12,7 +12,10 @@ final class BesideTests: AppTestCase {
     private var right: XCUIElement { side("right") }
     /// The one page, or whichever comes first.
     private var only: XCUIElement { window.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "Text of")).firstMatch }
-    private var closing: XCUIElement { window.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Close page")).firstMatch }
+    /// The button that closes a page.
+    private func closing(_ name: String) -> XCUIElement {
+        window.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Close \(name) page")).firstMatch
+    }
     private func row(_ name: String) -> XCUIElement { app.outlines.staticTexts[name].firstMatch }
     private func words(_ page: XCUIElement) -> String { page.value as? String ?? "" }
 
@@ -115,13 +118,29 @@ final class BesideTests: AppTestCase {
         openLetter()
         right.click()
         app.typeText("Mine. ")
-        wait("The button is on the other one now") { self.closing.label.contains("The crossing") }
-        closing.click()
+        closing("left").click()
         assertGoes(left, "The left page")
         app.typeText("Still mine. ")
         wait("The author's page stayed") { self.words(self.only).contains("Mine. Still mine. ") }
         toggle()
         wait("The one that was closed is back, on its side") { self.left.exists && self.left.label.contains("The crossing") }
+    }
+
+    func testClosingTheAuthorsPageLeadsToWhereTheyWereInTheOther() {
+        launch("beside closing mine", room)
+        app.typeText("First. ")
+        openLetter()
+        let place = closing("right").frame
+        right.click()
+        app.typeText("Second. ")
+        XCTAssertEqual(closing("right").frame, place, "The button moved")
+        XCTAssertTrue(closing("left").exists, "Each page has its own")
+        closing("right").click()
+        assertGoes(right, "The page that was closed")
+        app.typeText("Third. ")
+        wait("The keyboard went on where it was in the other page") { self.words(self.only).contains("First. Third. ") }
+        toggle()
+        wait("The one that was closed is back, on its side") { self.right.exists && self.words(self.right).contains("Second. ") }
     }
 
     // MARK: Room
@@ -246,7 +265,8 @@ final class BesideTests: AppTestCase {
     func testAccessibilityAudit() throws {
         launch("beside audit", room)
         openLetter()
-        XCTAssertTrue(closing.label.contains("A letter under the chair"), "The button has to say what it closes")
+        XCTAssertTrue(closing("right").label.contains("A letter under the chair"), "The button has to say what it closes")
+        XCTAssertTrue(closing("left").label.contains("The crossing"), "The button has to say what it closes")
         XCTAssertTrue(window.splitters["Between the pages"].firstMatch.exists, "The line has no name")
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .parentChild, .action]) { issue in
             print("AUDIT \(issue.auditType) \(issue.compactDescription) \(issue.element?.debugDescription.prefix(200) ?? "")")

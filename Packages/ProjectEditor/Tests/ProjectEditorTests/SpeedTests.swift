@@ -55,6 +55,7 @@ struct SpeedTests {
     private func typing(on bench: Bench, _ situation: String) throws {
         bench.window.orderFrontRegardless()
         DrawCounter.watch(bench)
+        if let other = bench.pages.other { AskedToDraw.watch(other.page) }
         #expect(bench.text.split(whereSeparator: \.isWhitespace).count >= 20_000)
         for (name, position) in [("start", 40), ("middle", bench.current.length / 2), ("end", bench.current.length - 1)] {
             bench.select(bench.safe(position))
@@ -62,6 +63,7 @@ struct SpeedTests {
             bench.draw()
             let letters = Array("and the lamps went out one by one along the wall ")
             let before = bench.current.length, drawn = DrawCounter.count
+            var placed = 0
             let times = measure(240) { index in
                 let letter = String(letters[index % letters.count])
                 let event = NSEvent.keyEvent(
@@ -72,8 +74,11 @@ struct SpeedTests {
                 // What a key press does: the view interprets it, the project changes, the page is laid out and drawn.
                 bench.page.interpretKeyEvents([event])
                 bench.draw()
+                if bench.pages.other?.areLinesWaiting == false { placed += 1 }
             }
             bench.check(name)
+            // As long as somebody types elsewhere in the same chapter, the page being read is left alone.
+            if bench.pages.other?.section == bench.editor.section { #expect(placed == 0) }
             // Otherwise this would have measured nothing.
             #expect(bench.current.length == before + 240)
             #expect(DrawCounter.count >= drawn + 240, "\(DrawCounter.count - drawn) of 240 letters were drawn")
@@ -254,17 +259,49 @@ enum DrawCounter {
     }
 }
 
+/// Hears when the page being read has to be drawn anew. In a window outside an app, AppKit itself doesn't say.
+private final class AskedToDraw: WritingView {
+    static var isAsked = true
+
+    static func watch(_ page: WritingView) {
+        isAsked = true
+        object_setClass(page, AskedToDraw.self)
+    }
+
+    override var needsDisplay: Bool {
+        get { super.needsDisplay }
+        set { if newValue { Self.isAsked = true }; super.needsDisplay = newValue }
+    }
+
+    override func setNeedsDisplay(_ rect: NSRect) {
+        if rect.intersects(visibleRect) { Self.isAsked = true }
+        super.setNeedsDisplay(rect)
+    }
+
+    override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
+        if owner?.isDrawnLater != true, rect.intersects(visibleRect) { Self.isAsked = true }
+        super.setNeedsDisplay(rect, avoidAdditionalLayout: flag)
+    }
+}
+
 extension Bench {
     /// Draws everything in view into a picture. A window outside an app draws nothing by itself. The real one
     /// draws only the lines that changed, so this measures more work than typing causes.
     fileprivate func draw() {
-        for editor in pages.pages {
-            let page = editor.page
-            page.layoutSubtreeIfNeeded()
-            let area = page.visibleRect
-            if canvas?.size != area.size { canvas = page.bitmapImageRepForCachingDisplay(in: area) }
-            if let canvas { page.cacheDisplay(in: area, to: canvas) }
+        // The page being read is drawn only when it asks for it, as in a real window.
+        if let other = pages.other, AskedToDraw.isAsked {
+            draw(other.page)
+            AskedToDraw.isAsked = false
         }
+        draw(page)
+    }
+
+    private func draw(_ page: WritingView) {
+        page.viewWillDraw()
+        page.layoutSubtreeIfNeeded()
+        let area = page.visibleRect
+        if canvas?.size != area.size { canvas = page.bitmapImageRepForCachingDisplay(in: area) }
+        if let canvas { page.cacheDisplay(in: area, to: canvas) }
     }
 }
 

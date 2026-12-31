@@ -67,6 +67,17 @@ struct ShownText {
     private(set) var drawn = Drawn()
     private(set) var length = 0
 
+    /// What is drawn in a part of the page besides its words, counted from where that part begins.
+    func drawn(in part: Range<Int>) -> Drawn {
+        // One letter further on both sides, because an edge that begins or ends right there is drawn otherwise.
+        let start = part.lowerBound, wide = (start - 1)..<(part.upperBound + 1)
+        return Drawn(
+            sceneStarts: drawn.sceneStarts.filter(wide.contains).map { $0 - start },
+            letters: drawn.letters.filter(wide.overlaps).map { let shared = $0.clamped(to: wide); return (shared.lowerBound - start)..<(shared.upperBound - start) },
+            quoteMarks: drawn.quoteMarks.filter { wide.contains($0.position) }.map { var mark = $0; mark.position -= start; return mark }
+        )
+    }
+
     /// What the paragraphs were made from.
     private struct Source: Equatable { var section: ProjectSection, language: LanguageTag, notesBefore: Int, changes: MarkedSection? }
     private var source: Source?

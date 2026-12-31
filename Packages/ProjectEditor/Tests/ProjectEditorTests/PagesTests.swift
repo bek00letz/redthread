@@ -16,8 +16,9 @@ struct PagesTests {
         return try Bench(project, section: all[0], size: size, beside: isSame ? all[0] : all[1])
     }
 
-    /// Where a character is in the window, measured from the top.
+    /// Where a character is in the window, measured from the top. Whoever asks for that asks for the lines first.
     private func height(of position: Int, on editor: SectionEditor) -> CGFloat {
+        editor.placeLines()
         let line = editor.layout.lineFragmentRect(forGlyphAt: editor.layout.glyphIndexForCharacter(at: position), effectiveRange: nil)
         return line.minY + editor.page.topMargin - editor.scrollView.contentView.bounds.minY
     }
@@ -30,7 +31,7 @@ struct PagesTests {
         editor.scrollView.reflectScrolledClipView(clip)
     }
 
-    @Test("Typing above what is read on the other page does not move it, and is seen there at once")
+    @Test("Typing above what is read on the other page does not move it")
     func readingStays() throws {
         let bench = try bench(isSame: true), other = try #require(bench.pages.other)
         scroll(other, to: 9000)
@@ -46,6 +47,140 @@ struct PagesTests {
         while bench.session.history.past.count > 1, bench.session.undo() {}
         #expect(abs(height(of: 9000, on: other) - before) < 1)
         bench.check()
+    }
+
+    @Test("What is typed out of view is there at once for whoever reads, copies or looks for it, and its lines when somebody looks")
+    func linesWait() throws {
+        let bench = try bench(isSame: true), other = try #require(bench.pages.other)
+        scroll(other, to: 9000)
+        other.page.setSelectedRange(NSRange(location: 9000, length: 40))
+        bench.select(20)
+        bench.type("x")
+        let before = height(of: 9001, on: other)
+        #expect(abs(before - 100) < 1)
+        for word in 0..<40 {
+            bench.type("lantern\(word) ")
+            #expect(other.areLinesWaiting)
+            // Every way to the words that does not ask where they are.
+            #expect(other.page.accessibilityValue() == bench.text)
+            #expect(other.page.accessibilitySelectedText() == (bench.text as NSString).substring(with: other.page.selectedRange()))
+            #expect(other.page.accessibilityString(for: NSRange(location: 20, length: 200)) == (bench.text as NSString).substring(with: NSRange(location: 20, length: 200)))
+        }
+        let copied = NSPasteboard(name: .init("copied-\(UUID().uuidString)"))
+        copied.declareTypes([.string], owner: nil)
+        #expect(other.page.writeSelection(to: copied, type: .string))
+        #expect(copied.string(forType: .string) == (bench.text as NSString).substring(with: other.page.selectedRange()))
+        // Copying asked for the lines too. After more letters, so does anyone who asks where something is.
+        for look in 0..<9 {
+            bench.type("and more ")
+            #expect(other.areLinesWaiting)
+            switch look {
+            case 0: _ = other.page.accessibilityVisibleCharacterRange()
+            case 1: _ = other.page.hitTest(NSPoint(x: 10, y: 10))
+            case 2: other.page.viewWillDraw()
+            case 3: bench.window.setContentSize(NSSize(width: 1290 + look, height: 700)); bench.window.layoutIfNeeded()
+            case 4: _ = other.page.characterIndexForInsertion(at: other.page.visibleRect.origin)
+            case 5: _ = other.page.accessibilityFrame(for: other.page.selectedRange())
+            case 6: other.page.setSelectedRange(NSRange(location: other.page.selectedRange().location, length: 30))
+            case 7: other.go(to: other.selection)
+            default: bench.pages.turn(to: other)
+            }
+            #expect(!other.areLinesWaiting, "\(look)")
+            #expect(abs(height(of: other.page.selectedRange().location, on: other) - before) < 1, "\(look)")
+        }
+        bench.check()
+    }
+
+    @Test("Scrolling the other page while lines are waiting goes exactly as far as it was scrolled")
+    func scrollingWhileWaiting() throws {
+        let bench = try bench(isSame: true), other = try #require(bench.pages.other), clip = other.scrollView.contentView
+        scroll(other, to: 9000)
+        bench.select(20)
+        for word in 0..<40 { bench.type("lantern\(word) ") }
+        #expect(other.areLinesWaiting)
+        let position = bench.current.length - 1 - (other.storage.length - 1 - 9000) + (bench.text as NSString).range(of: "lantern39 ").upperBound - 20
+        clip.scroll(to: NSPoint(x: 0, y: clip.bounds.minY + 60))
+        #expect(!other.areLinesWaiting)
+        #expect(abs(height(of: position, on: other) - 40) < 1)
+    }
+
+    @Test("What is typed in view is seen at once")
+    func linesInView() throws {
+        let bench = try bench(isSame: true), other = try #require(bench.pages.other)
+        scroll(other, to: 9000)
+        bench.select(9100)
+        bench.type("lantern")
+        #expect(!other.areLinesWaiting)
+        // A new paragraph far above changes nothing in view.
+        bench.select(20)
+        bench.page.insertNewline(nil)
+        #expect(other.areLinesWaiting)
+        bench.check()
+    }
+
+    @Test("What is drawn beside the words in view is compared from where the view begins")
+    func drawnInView() throws {
+        let bench = try bench(isSame: true), starts = bench.editor.shown.drawn.sceneStarts
+        let first = try #require(starts.first)
+        let part = (first - 10)..<(first + 200), before = bench.editor.shown.drawn(in: part)
+        #expect(before.sceneStarts.contains(10))
+        bench.select(20)
+        bench.type("four")
+        #expect(bench.editor.shown.drawn(in: (part.lowerBound + 4)..<(part.upperBound + 4)) == before)
+        #expect(bench.editor.shown.drawn(in: part) != before)
+    }
+
+    @Test("The lines are placed by themselves once the hands rest")
+    func resting() async throws {
+        let bench = try bench(isSame: true), other = try #require(bench.pages.other)
+        scroll(other, to: 9000)
+        bench.select(20)
+        bench.type("lantern ")
+        #expect(other.areLinesWaiting)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(!other.areLinesWaiting && abs(height(of: 9008, on: other) - 100) < 1)
+    }
+
+    @Test("Scrolled all the way down, the last lines of a short chapter are still there", arguments: [320, 420, 700, 1200], [17, 26])
+    func bottom(_ windowHeight: Int, _ textSize: Int) throws {
+        let project = try InventedText.novel()
+        let short = try #require(project.sections.values.filter { $0.header.role == .chapter }.min { $0.length < $1.length })
+        let bench = try Bench(project, section: short.id, size: NSSize(width: 1300, height: CGFloat(windowHeight)), beside: short.id)
+        for editor in bench.pages.pages {
+            editor.textSize = CGFloat(textSize)
+            // As much as the toolbar and a message cover.
+            bench.pages.view.additionalSafeAreaInsets.top = 110
+            bench.window.layoutIfNeeded()
+            let clip = editor.scrollView.contentView
+            let end = clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: 100_000), size: clip.bounds.size)).origin
+            clip.scroll(to: end)
+            let last = editor.layout.lineFragmentUsedRect(forGlyphAt: editor.layout.numberOfGlyphs - 1, effectiveRange: nil)
+            let shown = last.offsetBy(dx: 0, dy: editor.page.topMargin - clip.bounds.minY)
+            #expect(shown.minY >= clip.contentInsets.top && shown.maxY <= clip.bounds.height, "\(shown) under \(clip.contentInsets.top)")
+        }
+    }
+
+    @Test("The words on the capsule have the same room on both sides, in every size and language", arguments: [
+        "Open beside", "Open here", "Als zweite Seite daneben öffnen", "開く", "Открыть рядом", "افتح بجانبها", "fjord Yy",
+    ], [13, 17, 26, 40])
+    func capsule(_ words: String, _ textSize: Int) throws {
+        let pill = PillLabel()
+        pill.show(words, textSize: CGFloat(textSize))
+        pill.frame.size = pill.size(in: 2000)
+        pill.appearance = NSAppearance(named: .aqua)
+        let map = try #require(pill.bitmapImageRepForCachingDisplay(in: pill.bounds))
+        pill.cacheDisplay(in: pill.bounds, to: map)
+        // A letter brings a little room of its own along, most of all in Japanese, so it is not the same to the point.
+        let scale = CGFloat(map.pixelsWide) / pill.bounds.width, edge = Int(pill.bounds.height / 2 * scale)
+        func isWord(_ x: Int) -> Bool {
+            (0..<map.pixelsHigh).contains { y in (map.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)?.redComponent ?? 0) > 0.85 && (map.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.9 }
+        }
+        let columns = (0..<map.pixelsWide).filter(isWord)
+        let left = CGFloat(try #require(columns.first)) / scale, right = CGFloat(map.pixelsWide - 1 - (try #require(columns.last))) / scale
+        #expect(edge > 0 && abs(left - right) <= max(2.5, CGFloat(textSize) * 0.16), "\(left) and \(right)")
+        #expect(min(left, right) >= 11)
+        // With less room it stays inside, and ends in an ellipsis.
+        #expect(pill.size(in: 40).width == 40)
     }
 
     @Test("Letters typed on one side leave the caret and the selection of the other on the same words")
@@ -151,22 +286,25 @@ struct PagesTests {
         #expect(abs(right.place.topDistance - distance) < 1)
     }
 
-    @Test("Two pages stand side by side with a line between them, and the one with the keyboard can't be closed by its strip")
+    @Test("Two pages stand side by side with a line between them, and each has a button that closes it, always in the same place")
     func standing() throws {
         let bench = try bench(), left = bench.editor, right = try #require(bench.pages.other)
         let slots = bench.pages.view.subviews.compactMap { $0 as? PageSlot }
         #expect(slots.map(\.frame.width) == [650, 649] && slots.map(\.frame.minX) == [0, 651])
         #expect(slots.map(\.strip.isWritten) == [true, false])
-        #expect(slots.map(\.strip.closing.isEnabled) == [false, true])
+        let buttons = slots.map(\.strip.closing.frame)
+        #expect(buttons[0] == buttons[1])
+        #expect(slots[0].strip.closing.accessibilityLabel()?.hasPrefix("Close left page") == true)
+        #expect(slots[1].strip.closing.accessibilityLabel()?.hasPrefix("Close right page") == true)
         #expect(left.page.accessibilityLabel()?.hasSuffix(", left page") == true)
         #expect(right.page.accessibilityLabel()?.hasSuffix(", right page") == true)
         bench.pages.turn(to: right)
         #expect(slots.map(\.strip.isWritten) == [false, true])
-        #expect(slots.map(\.strip.closing.isEnabled) == [true, false])
-        var closed = 0
-        bench.pages.onClose = { closed += 1 }
-        slots[0].strip.closing.performClick(nil)
-        #expect(closed == 1)
+        #expect(slots.map(\.strip.closing.frame) == buttons && slots.allSatisfy { !$0.strip.closing.isHidden && $0.strip.closing.alphaValue == 1 })
+        var closed: [SectionEditor] = []
+        bench.pages.onClose = { closed.append($0) }
+        for slot in slots { slot.strip.closing.performClick(nil) }
+        #expect(closed.map(ObjectIdentifier.init) == [left, right].map(ObjectIdentifier.init))
         bench.pages.removeOther()
         bench.window.layoutIfNeeded()
         #expect(bench.editor === right && bench.pages.other == nil && !bench.pages.isOtherShown)
@@ -204,7 +342,7 @@ struct PagesTests {
         bench.type("Any change. ")
         scroll(other, to: 5000)
         #expect(strip.name.alphaValue == 1 && strip.name.stringValue == other.heading && !other.heading.isEmpty)
-        #expect(strip.closing.accessibilityLabel() == "Close page, \(other.heading)")
+        #expect(strip.closing.accessibilityLabel() == "Close right page, \(other.heading)")
     }
 
     @Test("The line between the pages goes where it is dragged, never too far, and says where it is")

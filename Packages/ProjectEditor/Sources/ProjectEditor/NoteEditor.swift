@@ -340,6 +340,9 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
 
     func leaveUpwards() {}
     func widthDidChange() {}
+    func placeLines() {}
+    var areLinesWaiting: Bool { false }
+    var isDrawnLater: Bool { false }
     func openNote(at position: Int) -> Bool { false }
     var sceneStarts: [Int] { [] }
     var sceneGap: CGFloat { 0 }

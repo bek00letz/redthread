@@ -68,7 +68,7 @@ The coordinator's brief; the details are proposals the author can overrule.
 - **Dropping can't be taken for moving.** A chapter moves only inside the list, where a line shows its new place. Over the page, the half it would open in is tinted and says "Open beside". The left half does nothing.
 - **Opening leaves the cursor where it is.** A click on the other page, or ⌥⌘P, goes there.
 - **A thin line in the accent colour under the strip of a page says that it has the keyboard.** The strip names the chapter once its title is scrolled away. The other page has only a hairline there.
-- **The close button is on the page without the keyboard,** because that is the one that goes. So whichever page the author is in stays, and the button never closes what they are writing.
+- **Each page has its own close button, always in the same place,** and it closes that page. If the author was in it, they go on in the other one, where they last were. ⌃⌘P closes the page without the keyboard, so whoever writes stays where they are.
 - **Only where both have a comfortable width.** The sidebar and the inspector make room. If that isn't enough, one sentence says so, and the page is there as soon as the window is wide enough. In a narrower window ⌥⌘P changes from one to the other.
 - **The line between them** can be dragged as far as both keep their width. A double-click makes them equal.
 

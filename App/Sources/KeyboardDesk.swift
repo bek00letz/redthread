@@ -74,8 +74,35 @@ final class KeyboardDesk: NSObject {
         if let before, before !== last, isThere(before) { window.makeFirstResponder(before) } else { giveBack() }
     }
 
-    /// The author no longer writes in there. What they do next is about somewhere else, so the keyboard goes there.
-    func forget(_ view: NSView) { if let last, last.isDescendant(of: view) { self.last = nil } }
+    /// Where the author was in a part of the window they left.
+    private final class Aside {
+        weak var place: (any PlaceToType)?
+        let selection: NSRange?
+        init(_ place: any PlaceToType, _ selection: NSRange?) { (self.place, self.selection) = (place, selection) }
+    }
+
+    private let aside = NSMapTable<NSView, Aside>.weakToStrongObjects()
+
+    /// The author no longer writes in there. What they do next is about somewhere else, so the keyboard goes there, until
+    /// they come back.
+    func setAside(_ view: NSView) {
+        guard let last, last.isDescendant(of: view) else { return }
+        aside.setObject(Aside(last, selection), forKey: view)
+        self.last = nil
+        selection = nil
+    }
+
+    /// The author is back in there, where they last were.
+    /// - Returns: false if they were never there, or that place is gone.
+    func takeUp(_ view: NSView) -> Bool {
+        guard let was = aside.object(forKey: view), let place = was.place, isThere(place) else { return false }
+        aside.removeObject(forKey: view)
+        (last, selection) = (place, was.selection)
+        giveBack()
+        return holder === place
+    }
+
+    func isIn(_ view: NSView) -> Bool { isNobodys || holder?.isDescendant(of: view) == true }
 
     // MARK: Who has it
 
@@ -100,7 +127,7 @@ final class KeyboardDesk: NSObject {
     func neverNobodys() { if isNobodys, !hasPopover { giveBack() } }
 
     /// Something is about to go. If the author was in it, they write on where they were before.
-    func leave(_ view: NSView) { if isNobodys || holder?.isDescendant(of: view) == true { giveBack(from: view) } }
+    func leave(_ view: NSView) { if isIn(view) { giveBack(from: view) } }
 
     /// - Parameter view: what is being left, which can't be where the keyboard goes.
     func giveBack(from view: NSView? = nil) {

@@ -20,8 +20,8 @@ public final class PagesController: NSViewController {
     public var leastWidth: () -> CGFloat = { 0 }
     /// The author went from one page to the other.
     public var onTurn: () -> Void = {}
-    /// The author wants the page they are not writing in to go.
-    public var onClose: () -> Void = {}
+    /// The author wants this page to go.
+    public var onClose: (SectionEditor) -> Void = { _ in }
     /// The author moved the line between the pages.
     public var onShare: () -> Void = {}
 
@@ -54,7 +54,7 @@ public final class PagesController: NSViewController {
         let page = slot.page
         page.isWritten = { [weak self, weak page] in self.map { $0.writing === page } ?? true }
         page.onHeading = { [weak slot] in slot?.strip.follow(isAnimated: true) }
-        slot.strip.onClose = { [weak self] in self?.onClose() }
+        slot.strip.onClose = { [weak self, weak page] in if let page { self?.onClose(page) } }
         addChild(page)
     }
 
@@ -91,6 +91,7 @@ public final class PagesController: NSViewController {
         guard page !== writing, let index = slots.firstIndex(where: { $0.page === page }) else { return }
         writing.finishTyping()
         writing.session.endRun()
+        page.placeLines()
         writingIndex = index
         if isOtherShown { mark(isAnimated: isAnimated) } else { arrange(isAnimated: isAnimated) }
         onTurn()
@@ -232,6 +233,7 @@ public final class PagesController: NSViewController {
             let x = self.container.convert(info.draggingLocation, from: nil).x
             return self.zone(at: x)
         }
+        container.textSize = { [weak self] in self?.writing.textSize ?? PageLook.usualSize }
         container.onDrop = { [weak self] info in
             guard let self, canOpen(info) else { return false }
             let x = self.container.convert(info.draggingLocation, from: nil).x
@@ -327,6 +329,7 @@ final class PagesView: NSView {
     var onLayout: () -> Void = {}
     var zone: ((any NSDraggingInfo) -> (frame: NSRect, name: String)?)?
     var onDrop: ((any NSDraggingInfo) -> Bool)?
+    var textSize: () -> CGFloat = { PageLook.usualSize }
     private let target = DropTarget()
 
     override init(frame: NSRect) {
@@ -355,7 +358,7 @@ final class PagesView: NSView {
             target.hide()
             return []
         }
-        target.show(zone.name, at: zone.frame, in: self)
+        target.show(zone.name, at: zone.frame, in: self, textSize: textSize())
         return .generic
     }
 

@@ -2,7 +2,7 @@ import AppKit
 import ProjectSession
 
 /// The strip above each of two pages. It says which one has the keyboard, names the chapter once its title is out of view,
-/// and closes the page the author is not in.
+/// and closes its page.
 final class PageStrip: NSView {
     static let height: CGFloat = 24
 
@@ -71,18 +71,13 @@ final class PageStrip: NSView {
         if isShown { isHidden = false }
         self.isShown = isShown
         self.isWritten = isWritten
-        closing.isEnabled = isShown && !isWritten
-        closing.setAccessibilityElement(!isWritten)
         change(isAnimated) { [self] in
             fade(self, to: isShown ? 1 : 0, $0)
             fade(mark, to: isWritten ? 1 : 0, $0)
-            fade(closing, to: isWritten ? 0 : 1, $0)
         } then: { [weak self] in
             guard let self else { return }
             self.isHidden = !self.isShown
-            self.closing.isHidden = self.isWritten
         }
-        if !isWritten { closing.isHidden = false }
         follow(isAnimated: isAnimated)
     }
 
@@ -90,7 +85,8 @@ final class PageStrip: NSView {
         guard let page else { return }
         name.stringValue = page.heading
         name.textColor = isWritten ? .labelColor : .secondaryLabelColor
-        closing.setAccessibilityLabel(page.heading.isEmpty ? "Close page" : "Close page, \(page.heading)")
+        // The same chapter can be on both pages, so its name alone would not say which one goes.
+        closing.setAccessibilityLabel(["Close \(page.side.isEmpty ? "page" : page.side)", page.heading].filter { !$0.isEmpty }.joined(separator: ", "))
         needsLayout = true
         change(isAnimated && !isHidden) { [self] in
             fade(name, to: page.isTitleInView ? 0 : 1, $0)
@@ -202,9 +198,7 @@ final class PageDivider: NSView {
 
 /// Shows where a chapter that is being dragged would open.
 final class DropTarget: NSView {
-    private let label = NSTextField(labelWithString: "")
-    /// Behind the words, which stand over those of the page.
-    private let pill = ColorView()
+    let label = PillLabel()
 
     init() {
         super.init(frame: .zero)
@@ -212,10 +206,7 @@ final class DropTarget: NSView {
         layer?.cornerCurve = .continuous
         layer?.cornerRadius = 12
         layer?.borderWidth = 2
-        label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        label.textColor = .textBackgroundColor
-        pill.color = PageColor.line
-        for view in [pill, label] as [NSView] { addSubview(view) }
+        addSubview(label)
     }
 
     @available(*, unavailable)
@@ -231,17 +222,16 @@ final class DropTarget: NSView {
 
     override func layout() {
         super.layout()
-        let fit = label.intrinsicContentSize, size = NSSize(width: ceil(fit.width), height: ceil(fit.height))
+        let size = label.size(in: bounds.width - 16)
         label.frame = NSRect(
             x: ((bounds.width - size.width) / 2).rounded(), y: ((bounds.height - size.height) / 2).rounded(),
             width: size.width, height: size.height
         )
-        pill.frame = label.frame.insetBy(dx: -12, dy: -6)
-        pill.layer?.cornerRadius = pill.frame.height / 2
     }
 
-    func show(_ name: String, at frame: NSRect, in view: NSView) {
-        label.stringValue = name
+    /// - Parameter textSize: that of the page. Somebody who reads large letters there needs larger ones here.
+    func show(_ name: String, at frame: NSRect, in view: NSView, textSize: CGFloat) {
+        label.show(name, textSize: textSize)
         let isNew = superview == nil || alphaValue == 0
         if superview == nil { view.addSubview(self) }
         self.frame = frame.insetBy(dx: 8, dy: 8)
@@ -262,5 +252,38 @@ final class DropTarget: NSView {
             Motion.settle(context, 0.2)
             animator().alphaValue = alpha
         }
+    }
+}
+
+/// A few words on a capsule in the accent colour, over whatever is behind them. It measures the words as it draws them, so
+/// they have the same room on both sides, in every size and language. AppKit's label cut off the end of a last letter.
+final class PillLabel: NSView {
+    private var words = NSAttributedString()
+    private var margin = NSSize.zero
+
+    override var isFlipped: Bool { true }
+
+    func show(_ text: String, textSize: CGFloat) {
+        let size = max(NSFont.systemFontSize, (textSize * 0.76).rounded()), style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        style.alignment = .center
+        words = NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: NSColor.textBackgroundColor, .paragraphStyle: style,
+        ])
+        margin = NSSize(width: size.rounded(), height: (size * 0.45).rounded())
+        needsDisplay = true
+    }
+
+    /// As wide as the words need, or as there is room for.
+    func size(in width: CGFloat) -> NSSize {
+        let size = words.size()
+        return NSSize(width: min(ceil(size.width) + margin.width * 2, max(0, width)), height: ceil(size.height) + margin.height * 2)
+    }
+
+    override func draw(_ rect: NSRect) {
+        PageColor.line.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+        // A hair wider than measured, so rounding never cuts a letter. Being centred, it is the same on both sides.
+        words.draw(with: bounds.insetBy(dx: margin.width - 1, dy: margin.height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 }
