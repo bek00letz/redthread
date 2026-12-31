@@ -49,6 +49,9 @@ enum MainMenu {
             item("Save…", #selector(NSDocument.save(_:)), "s"),
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move to…", #selector(NSDocument.move(_:))),
+            .separator(),
+            item("Save a version…", #selector(ProjectWindowController.saveVersion(_:)), "s", [.command, .option]),
+            item("Older versions", #selector(ProjectWindowController.showVersions(_:)), "v", [.command, .control]),
         ])
 
         let checker = #selector(NSText.checkSpelling(_:))

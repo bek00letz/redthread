@@ -69,6 +69,8 @@ public final class ProjectSession {
     public private(set) var package: ProjectPackage
     public private(set) var history = ProjectHistory()
     public let recovery: OpenedProject.Recovery
+    /// Only shows something, such as an older version. It has no file and no journal, and nothing can be written in it.
+    public let isOnlyLooking: Bool
     /// True until the author gives the project a name and place.
     public private(set) var isUnnamed: Bool
     public private(set) var trouble: Set<Trouble> = []
@@ -111,6 +113,7 @@ public final class ProjectSession {
         _ opened: OpenedProject, recoveredName: String = "Recovered writing", ids: IdentityMaker = IdentityMaker()
     ) {
         package = opened.package
+        isOnlyLooking = false
         recovery = opened.recovery
         isUnnamed = opened.isUnnamed
         memory = opened.memory
@@ -128,8 +131,32 @@ public final class ProjectSession {
         }
     }
 
+    /// Something to look at on the page, drawn by the same code as writing. Nothing of it reaches the disk.
+    public init(lookingAt project: Project, folders: WorkFolders) {
+        package = ProjectPackage(project: project)
+        isOnlyLooking = true
+        recovery = .nothing
+        isUnnamed = true
+        memory = WindowMemory()
+        self.folders = folders
+        file = FileKeeper(safeFolder: folders.arriving)
+        journal = JournalKeeper(nil)
+        recordedProject = project
+        ids = IdentityMaker()
+        savedProject = project
+        isClosed = true
+    }
+
+    /// Shows something else in the same place. Only for a session that looks.
+    public func look(at project: Project) {
+        guard isOnlyLooking, project != self.project else { return }
+        let previous = self.project
+        package.project = project
+        tell(.edit, previous: previous)
+    }
+
     public var project: Project { package.project }
-    public var isEditable: Bool { package.access == .editable }
+    public var isEditable: Bool { !isOnlyLooking && package.access == .editable }
 
     /// Whether the file is behind what is here. A new project nobody wrote in has nothing to lose.
     public var hasUnsavedChanges: Bool { savedProject != project }

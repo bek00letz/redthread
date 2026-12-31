@@ -72,6 +72,13 @@ struct Message: Equatable {
         }
     }
 
+    static func versionSaved(_ name: String) -> Message {
+        Message(
+            symbol: "checkmark.circle",
+            text: name.isEmpty ? "The version is saved. It’s under Older versions." : "\(Quoted.name(name)) is saved. It’s under Older versions."
+        )
+    }
+
     static let broughtBack = Message(
         symbol: "clock.arrow.circlepath", text: "Your latest writing wasn’t saved last time. It’s back.", action: .goBack
     )

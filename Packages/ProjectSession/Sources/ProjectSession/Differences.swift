@@ -135,7 +135,7 @@ public struct ProjectDifference: Hashable, Sendable {
     }
 
     /// The newer order, with everything that is gone after whatever it used to follow.
-    private static func merged(_ before: [SectionID], _ after: [SectionID]) -> [SectionID] {
+    static func merged(_ before: [SectionID], _ after: [SectionID]) -> [SectionID] {
         let isThere = Set(after)
         var gone: [SectionID?: [SectionID]] = [:], last: SectionID?
         for id in before {

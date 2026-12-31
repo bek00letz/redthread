@@ -1,5 +1,6 @@
 import AppKit
 import ProjectModel
+import ProjectSession
 
 /// What the page asks of its editor. Everything that changes words goes through these.
 @MainActor
@@ -27,6 +28,8 @@ protocol WritingViewOwner: AnyObject {
     /// The letters somebody in the story wrote, each as one range.
     var letters: [Range<Int>] { get }
     var quoteMarks: [ShownText.QuoteMark] { get }
+    /// What was cut and added since an older version.
+    var shownMarks: MarkedSection? { get }
     var look: PageLook { get }
 }
 
@@ -258,6 +261,11 @@ final class WritingView: NSTextView {
                 let center = x + CGFloat(step) * size * 4
                 NSBezierPath(ovalIn: NSRect(x: center - size / 2, y: y - size / 2, width: size, height: size)).fill()
             }
+            if let mark = owner.shownMarks?.sceneBreaks[start] {
+                let words = ChangeLook.note(mark, owner.look), width = words.size().width
+                words.draw(at: NSPoint(x: x - width / 2, y: y + size * 2))
+                (effectiveAppearance.isHighContrast ? NSColor.labelColor : NSColor.tertiaryLabelColor).setFill()
+            }
         }
     }
 
@@ -276,6 +284,23 @@ final class WritingView: NSTextView {
             let edge = NSRect(x: origin.x + width, y: origin.y + first.minY, width: width, height: last.maxY - first.minY)
             NSBezierPath(roundedRect: edge, xRadius: width / 2, yRadius: width / 2).fill()
         }
+    }
+
+    // MARK: Reading aloud
+
+    /// What was cut and added since an older version is said in words.
+    override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+        let text = super.accessibilityAttributedString(for: range)
+        guard let text, let stretches = owner?.shownMarks?.stretches, !stretches.isEmpty else { return text }
+        let spoken = NSMutableAttributedString(attributedString: text)
+        for stretch in stretches {
+            guard let part = NSRange(stretch.range).intersection(range), part.length > 0, part.upperBound - range.location <= spoken.length else { continue }
+            spoken.addAttribute(.accessibilityAnnotationTextAttribute, value: [[
+                NSAccessibility.AnnotationAttributeKey.label: stretch.mark.word,
+                NSAccessibility.AnnotationAttributeKey.location: NSAccessibilityAnnotationPosition.fullRange.rawValue,
+            ] as [NSAccessibility.AnnotationAttributeKey: Any]], range: NSRange(location: part.location - range.location, length: part.length))
+        }
+        return spoken
     }
 
     override func setFrameSize(_ size: NSSize) {

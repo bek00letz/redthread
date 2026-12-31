@@ -48,6 +48,25 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private var nextMarks: Marks?
     /// Where the author was in the sections they left.
     private var visited: [SectionID: WritingPlace] = [:]
+    /// What was cut and added since, when an older version is on the page. Its section is shown instead of the one the
+    /// project has. Only for a session that looks.
+    public var marks: MarkedSection? {
+        willSet { if isViewLoaded, newValue != marks { placeBeforeMarks = place } }
+        didSet {
+            guard let before = placeBeforeMarks else { return }
+            placeBeforeMarks = nil
+            update()
+            layOutPage()
+            // The words come and go around the line that is being read.
+            show(section, at: before)
+        }
+    }
+    private var placeBeforeMarks: WritingPlace?
+
+    private func shownSection(_ id: SectionID) -> ProjectSection? {
+        if let marks, session.isOnlyLooking, marks.section.id == id { return marks.section }
+        return session.project.sections[id]
+    }
 
     public init(session: ProjectSession, section: SectionID, clipboard: Clipboard, textSize: CGFloat = PageLook.usualSize) {
         self.session = session
@@ -137,10 +156,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     private func fill() {
-        guard let section = session.project.sections[section] else { return }
+        guard let section = shownSection(section) else { return }
         isShowing = true
         shown.fill(storage, with: section, language, look)
         isShowing = false
+        showMarks()
         pending = nil
         touched = nil
         isComposing = false
@@ -151,7 +171,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     private func updateTitle() {
-        let title = session.project.sections[section]?.title.string ?? "", name = nameOfSection(section)
+        let title = shownSection(section)?.title.string ?? "", name = nameOfSection(section)
         if titleField.stringValue != title { titleField.stringValue = title }
         titleField.setName(name)
         // With a title of its own, the chapter's number moves to the small line above, which is always there.
@@ -267,7 +287,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Shows a section at a remembered place, with the same line at the top.
     public func show(_ id: SectionID, at place: WritingPlace?) {
-        guard let new = session.project.sections[id] else { return }
+        guard let new = shownSection(id) else { return }
         loadViewIfNeeded()
         finishTyping()
         if id != section || storage.length != new.length {
@@ -304,7 +324,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Brings a scene of the shown section into view, with the caret at its first word.
     public func reveal(_ scene: SceneID) {
-        guard let current = session.project.sections[section],
+        guard let current = shownSection(section),
               let block = current.scenes.first(where: { $0.id == scene })?.blocks.first,
               let position = current.position(of: block.id)
         else { return }
@@ -331,7 +351,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Where the author is now, to come back to.
     public var place: WritingPlace {
         let selection = page.selectedRange()
-        guard let current = session.project.sections[section] else {
+        guard let current = shownSection(section) else {
             return WritingPlace(section: section, caret: .init(block: BlockID(UUID()), offset: 0))
         }
         let top = topLine()
@@ -364,7 +384,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// The scene the caret is in, or nil in a section's opening.
     public var scene: SceneID? {
-        guard let current = session.project.sections[section] else { return nil }
+        guard let current = shownSection(section) else { return nil }
         let block = current.location(at: page.selectedRange().location).block
         return current.scenes.first { $0.blocks.contains { $0.id == block } }?.id
     }
@@ -430,7 +450,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Makes the page show what the project has.
     private func update() {
-        guard let current = session.project.sections[section] else { return }
+        guard let current = shownSection(section) else { return }
         let composing = page.hasMarkedText() ? page.markedRange() : nil
         isShowing = true
         isUpToDate = true
@@ -438,6 +458,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         shown.update(storage, to: current, language, look, touched: touched, composing: composing)
         touched = nil
         isShowing = false
+        showMarks()
         if shown.drawn != marks { page.needsDisplay = true }
         let oldTitle = titleField.stringValue, oldName = nameLabel.stringValue
         updateTitle()
@@ -776,12 +797,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     var sceneStarts: [Int] { shown.drawn.sceneStarts }
     var letters: [Range<Int>] { shown.drawn.letters }
+    /// The marks, while the section they belong to is on the page.
+    var shownMarks: MarkedSection? { marks?.section.id == section ? marks : nil }
     /// The language of the text around everything that names none of its own.
     private var language: LanguageTag { session.project.language(of: section) }
     var quoteMarks: [ShownText.QuoteMark] { shown.drawn.quoteMarks }
     var sceneGap: CGFloat { look.sceneGap }
     /// What the page would look like if it were opened now. Tests compare it with what is there.
-    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look) } }
+    var freshText: NSAttributedString? { shownSection(section).map { ShownText.render($0, language, look) } }
     var scrollView: NSScrollView { scroll }
     var titleView: NSTextField { titleField }
 }

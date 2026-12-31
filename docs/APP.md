@@ -54,6 +54,12 @@
 - **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
 - **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need. Copies are written in the order they were handed over (`ProjectDocument.leaving`), and each save hears only about its own.
 
+- **An older version is drawn by the page itself.** `ProjectSession(lookingAt:)` has no file and no journal and refuses every change, so `SectionEditor` shows it like any chapter. There is no second renderer.
+- **`MarkedSection` is one chapter with both texts in it.** It is an ordinary section plus the ranges that were cut and added, only to look at. Never put it into a project.
+- **The marks are looks of the layout** (`ChangeMarks`), never attributes of the text, so nothing that is copied carries them. Colour is never the only sign, and VoiceOver hears "cut" and "added".
+- **Looking back stands in the window in place of the writing** (`VersionsController`). The writing keeps its page behind it, which is why leaving returns to the same line.
+- **Every failure and every kind of change has its words in `VersionWords`.** A new one does not compile without them.
+
 ## Where things are kept
 
 Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), and which files were open (`Open.json`).

@@ -1,0 +1,134 @@
+import Foundation
+import ProjectFile
+import ProjectModel
+
+extension VersionFailure {
+    /// What was being done when it went wrong.
+    public enum Attempt: Hashable, Sendable {
+        case saving, looking
+        /// A chapter by its name, or nil for the whole project.
+        case bringingBack(String?)
+    }
+
+    /// Whatever was about to change did not change, and the words say so wherever the author could wonder.
+    public func words(_ attempt: Attempt, app: String) -> Explanation {
+        let title = switch attempt {
+        case .saving: "The version wasn’t saved"
+        case .looking: "The versions can’t be shown"
+        case .bringingBack(let name?): "\(Quoted.name(name)) wasn’t brought back"
+        case .bringingBack(nil): "The version wasn’t brought back"
+        }
+        // Bringing back starts with a version of what is there now. That is usually what failed.
+        let calm = switch attempt {
+        case .saving: "Your writing is safe in \(app)."
+        case .looking: "Nothing is lost. Your writing is still here."
+        case .bringingBack: "Nothing was changed."
+        }
+        let advice = switch self {
+        case .readOnly: "This project can only be read here. Save a copy of it to change something."
+        case .fileIsGone: "The project’s file isn’t where it was. Put it back, or save the project again, and try once more."
+        case .driveIsAway: "The drive with the project isn’t connected. Connect it and try again."
+        case .changedElsewhere: "Another Mac or app changed the file in the meantime. Save the project first, then try again."
+        case .diskIsFull: "The disk is full. Make some room and try again."
+        case .notAllowed: "The Mac doesn’t allow changes to the file. Check in the Finder that it isn’t locked."
+        case .keptChanging: "The text kept changing while it was being saved. Pause for a moment, then try again."
+        case .notSaved: "The file couldn’t be written. Try again in a moment, or save the project somewhere else."
+        case .damaged(let parts):
+            parts.count == 1
+                ? "One chapter of this version can’t be read, and it would be lost. You can bring back the others one by one."
+                : parts.isEmpty
+                    ? "Part of this version can’t be read, and it would be lost. You can bring back its chapters one by one."
+                    : "\(parts.count) chapters of this version can’t be read, and they would be lost. You can bring back the others one by one."
+        case .noSuchSection: "It isn’t in this version, or it can’t be read there."
+        }
+        return Explanation(title, "\(calm) \(advice)")
+    }
+}
+
+extension SavedVersion {
+    /// A version always has something to be called by.
+    public var shownName: String {
+        let name = SectionNames.line(name)
+        if !name.isEmpty { return name }
+        return switch reason {
+        case .author: "Saved version"
+        case .beforeRestore: "Before bringing something back"
+        case .beforeChange: "Before a large change"
+        default: "Version"
+        }
+    }
+
+    /// The day, the time and the words. Nothing is made up when a part cannot be read.
+    public func facts(now: Date = .now) -> String {
+        let when = LibraryProject.words(for: date, now: now)
+        guard let words else { return "\(when) · Part of it can’t be read" }
+        return "\(when) · \(words == 1 ? "1 word" : "\(words.formatted()) words")"
+    }
+}
+
+extension ProjectDifference.Section {
+    /// What to call it in a list of chapters.
+    public var name: String {
+        guard let label = after ?? before else { return "" }
+        return label.title.isEmpty ? label.name : "\(label.name) · \(label.title)"
+    }
+
+    /// Everything that changed since the older state, in one line. The most telling comes first.
+    public var words: String {
+        let parts = Change.allInOrder.filter(changes.contains).map { change -> String in
+            switch change {
+            case .added: "written since"
+            case .removed: "not in the project any more"
+            case .unreadable: "can’t be compared, because one of the two can’t be read"
+            case .text: "other text"
+            case .renamed:
+                if let before, !before.title.isEmpty { "was called \(Quoted.name(before.title))" } else { "had no title" }
+            case .moved:
+                if let before, before.name != after?.name { "moved, was \(before.name)" } else { "moved" }
+            case .notes: "other notes"
+            case .label: "another label"
+            case .target: "another word target"
+            case .details: "other details"
+            }
+        }
+        let line = parts.joined(separator: ", ")
+        return line.prefix(1).uppercased() + line.dropFirst()
+    }
+}
+
+extension ProjectDifference.Section.Change {
+    static let allInOrder: [Self] = [.added, .removed, .unreadable, .text, .renamed, .moved, .notes, .label, .target, .details]
+}
+
+extension ProjectDifference {
+    /// What changed about the whole project, or nil if nothing did.
+    public var projectWords: String? {
+        let parts = Detail.allInOrder.filter(project.contains).map { detail in
+            switch detail {
+            case .title: "the title"
+            case .author: "the author’s name"
+            case .language: "the language"
+            case .form: "the kind of book"
+            case .labels: "the list of labels"
+            case .targets: "the word targets"
+            case .story: "the notes about the story"
+            case .other: "other details"
+            }
+        }
+        return parts.isEmpty ? nil : "Also different: \(parts.formatted(.list(type: .and)))."
+    }
+}
+
+extension ProjectDifference.Detail {
+    static let allInOrder: [Self] = [.title, .author, .form, .language, .labels, .targets, .story, .other]
+}
+
+extension MarkedSection.Mark {
+    /// For VoiceOver, and wherever colour alone would have to say it.
+    public var word: String {
+        switch self {
+        case .cut: "cut"
+        case .added: "added"
+        }
+    }
+}

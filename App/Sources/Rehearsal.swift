@@ -79,7 +79,7 @@ enum Rehearsal {
         }
         let url = Product.folders.root.appending(path: "The Salt Ferry.\(Product.fileExtension)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
-        var package = ProjectPackage(project: project)
+        var package = sample == "versions" ? try InventedText.novelWithVersions() : ProjectPackage(project: project)
         try package.save(to: url)
         var file = url, values = URLResourceValues()
         values.hasHiddenExtension = true

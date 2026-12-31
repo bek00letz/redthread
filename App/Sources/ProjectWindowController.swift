@@ -6,7 +6,13 @@ import ProjectSession
 /// One window for one project: what is in it on the left, the page on the right.
 final class ProjectWindowController: NSWindowController {
     let session: ProjectSession
-    private let split: ProjectSplitController
+    let split: ProjectSplitController
+    /// Set while the author looks back at older versions.
+    var versions: VersionsController?
+    let versionsToolbar = VersionsToolbar()
+    private(set) var writingToolbar: NSToolbar?
+    /// Said once, for a moment.
+    private var passing: Message?
     /// What the + button opens.
     private let adding = WritingMenu(.adding, title: "Add")
     private var saveProblem: MessageError?
@@ -37,6 +43,7 @@ final class ProjectWindowController: NSWindowController {
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         window.toolbar = toolbar
+        writingToolbar = toolbar
         placeWindow(window)
         split.onMessage = { [weak self] message in self?.act(message) }
         split.onPutAway = { [weak self] message in
@@ -83,7 +90,10 @@ final class ProjectWindowController: NSWindowController {
     }
 
     func rememberPlace() { split.rememberPlace() }
-    func applyTextSize() { split.applyTextSize() }
+    func applyTextSize() {
+        split.applyTextSize()
+        versions?.applyTextSize()
+    }
 
     // MARK: Messages
 
@@ -95,12 +105,25 @@ final class ProjectWindowController: NSWindowController {
         refreshMessages()
     }
 
+    /// Something that went well. It goes away by itself.
+    func say(_ message: Message) {
+        passing = message
+        putAway.removeAll { $0 == message }
+        refreshMessages()
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            if passing == message { passing = nil }
+            refreshMessages()
+        }
+    }
+
     /// One message at a time, the most important first.
     func refreshMessages() {
         var messages: [Message] = []
         if let saveProblem { messages.append(.saveFailed(saveProblem)) }
         if session.trouble.contains(.journalStopped) { messages.append(.journalStopped) }
         if case .readOnly(let reason) = session.package.access { messages.append(.readOnly(reason)) }
+        if let passing { messages.append(passing) }
         if let note { messages.append(.note(note)) }
         if case .broughtBack = session.recovery { messages.append(.broughtBack) }
         if let notice = Message.notices(session.package.notices) { messages.append(notice) }
