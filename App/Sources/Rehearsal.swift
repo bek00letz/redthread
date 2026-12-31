@@ -70,8 +70,13 @@ enum Rehearsal {
         // Control, Option, Command and a digit make the window that many hundred points wide. 0 stands for 1300, which holds
         // the sidebar and two pages.
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.modifierFlags.isSuperset(of: [.control, .option, .command]),
-                  let digit = event.charactersIgnoringModifiers.flatMap({ Double($0) }), let window = event.window
+            guard event.modifierFlags.isSuperset(of: [.control, .option, .command]) else { return event }
+            // With T, somebody puts the file in the Trash in Finder.
+            if event.charactersIgnoringModifiers?.lowercased() == "t" {
+                if let file = (event.window?.windowController?.document as? NSDocument)?.fileURL { try? FileManager.default.trashItem(at: file, resultingItemURL: nil) }
+                return nil
+            }
+            guard let digit = event.charactersIgnoringModifiers.flatMap({ Double($0) }), let window = event.window
             else { return event }
             var frame = window.frame
             frame.size.width = max(window.minSize.width, digit == 0 ? 1300 : digit * 100)

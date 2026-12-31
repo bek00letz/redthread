@@ -28,6 +28,7 @@ final class ProjectWindowController: NSWindowController {
     private var saveProblem: MessageError?
     private let queue: MessageQueue<Message>
     private let watch: WritingWatch
+    private(set) var alone: PageAlone?
     /// The author has been away for a while and hasn't written since.
     private var isAbsenceKnown = false
     private let note: Message.Note?
@@ -55,6 +56,7 @@ final class ProjectWindowController: NSWindowController {
         }
         window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
         window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
+        alone = PageAlone(window, split) { [weak self] in self?.queue.shown.map { $0.kind != .news } ?? false }
         window.minSize = NSSize(width: 380, height: 320)
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed
@@ -139,6 +141,8 @@ final class ProjectWindowController: NSWindowController {
     }
 
     private func show(_ message: Message?) {
+        // Words at risk are never faded, and bring everything back at once.
+        if let message, message.kind != .news { alone?.comeBack() }
         split.show(message)
         // Once is enough. "Look over chapters and scenes" in the File menu is the way back.
         if message?.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }

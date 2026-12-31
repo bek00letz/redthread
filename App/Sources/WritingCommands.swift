@@ -225,6 +225,17 @@ enum RowStep {
 final class ProjectWindow: NSWindow {
     var onStep: (RowStep) -> Void = { _ in }
     var keyboard: KeyboardDesk?
+    var isAskedByKeyboardAccess = false
+
+    override func accessibilityChildren() -> [Any]? {
+        noteWhoAsks()
+        return super.accessibilityChildren()
+    }
+
+    nonisolated override var accessibilityFocusedUIElement: Any? {
+        MainActor.assumeIsolated { noteWhoAsks() }
+        return super.accessibilityFocusedUIElement
+    }
 
     override func sendEvent(_ event: NSEvent) {
         // No letter is lost, whatever closed a moment ago.

@@ -107,7 +107,7 @@ final class KeyboardDesk: NSObject {
     // MARK: Who has it
 
     /// The view with the keyboard. For a field that is the field, not the editor all fields share.
-    private var holder: NSView? {
+    var holder: NSView? {
         guard let view = window?.firstResponder as? NSView else { return nil }
         if let editor = view as? NSTextView, editor.isFieldEditor { return editor.delegate as? NSView ?? view }
         return view
