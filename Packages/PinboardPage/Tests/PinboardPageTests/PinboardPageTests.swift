@@ -48,6 +48,22 @@ struct PinboardPageTests {
         #expect(table.pins.isEmpty)
     }
 
+    @Test("VoiceOver finds everything that is pinned, by its name, from the page down")
+    func spoken() throws {
+        /// Everything it comes by on its way, as the names it says.
+        func said(_ element: Any) -> [String] {
+            guard let element = element as? any NSAccessibilityProtocol else { return [] }
+            let own = element.isAccessibilityElement() ? [element.accessibilityLabel(), element.accessibilityValue() as? String].compactMap(\.self).filter { !$0.isEmpty } : []
+            return own + (element.accessibilityChildren() ?? []).flatMap(said)
+        }
+        #expect(said(table.page.view).contains("Nothing pinned yet"))
+        _ = try pin(.note("Who buys the oil?"))
+        _ = try desk.show(table.ilse)
+        let all = said(table.page.view)
+        #expect(all.first == "Pinboard" && table.board.accessibilityRole() == .layoutArea)
+        #expect(all.contains("Note, Who buys the oil?") && all.contains { $0.hasPrefix("Ilse Brandt") } && !all.contains("Nothing pinned yet"), "\(all)")
+    }
+
     @Test("Given to somebody's card on the board, it belongs to them, and lies where it lay")
     func giving() throws {
         let note = try pin(.note("Counts boats")), card = try #require(try desk.show(table.ilse)), before = try #require(table.pins.first).at

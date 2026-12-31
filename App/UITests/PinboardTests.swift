@@ -4,7 +4,8 @@ import XCTest
 /// Pinning something, giving it to somebody, and finding back to the page. Every word is invented.
 final class PinboardTests: AppTestCase {
     private var window: XCUIElement { app.windows.firstMatch }
-    private var board: XCUIElement { window.descendants(matching: .any)["Pinboard"].firstMatch }
+    /// By its kind as well. Once something is pinned, the row in the sidebar has the same name and comes first.
+    private var board: XCUIElement { window.layoutAreas["Pinboard"].firstMatch }
     private var entry: XCUIElement { window.buttons["PinboardRow"].firstMatch }
 
     /// Something on the board or on a card, by the beginning of what VoiceOver says of it.
@@ -129,11 +130,16 @@ final class PinboardTests: AppTestCase {
         thing("Tobin", in: list).click()
         assertComes(card, "His card")
     }
-    /// Once it is said that the red hair is Tobin's, it doesn't match the black hair two scenes later.
+    /// Once it is said that the red hair is Tobin's, it doesn't match the black hair in the next chapter. A card asks one thing
+    /// at a time: that comes when it is opened again.
     private func sayWhoseHairItIs() {
         let yes = window.buttons["Yes"].firstMatch
         assertComes(yes, "Whether the red hair is Tobin’s")
         yes.click()
+        assertComes(thing("red hair, You said so", in: card), "What they said, read into the card")
+        window.buttons["Back to People and places"].firstMatch.click()
+        assertComes(thing("Tobin", in: list), "Tobin in the list")
+        thing("Tobin", in: list).click()
         assertComes(window.buttons["Both are right"].firstMatch, "The two sentences that don’t match")
     }
     /// From the menu beside the name on a card.
