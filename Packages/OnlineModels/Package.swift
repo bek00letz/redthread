@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "OnlineModels", targets: ["OnlineModels"]),
         .library(name: "OnlineHelper", targets: ["OnlineHelper"]),
         .library(name: "OnlineClient", targets: ["OnlineClient"]),
+        .library(name: "KeychainKeys", targets: ["KeychainKeys"]),
     ],
     dependencies: [
         .package(path: "../LanguageModels"),
@@ -23,6 +24,8 @@ let package = Package(
         .target(name: "OnlineClient", dependencies: [
             "OnlineModels", .product(name: "LanguageModels", package: "LanguageModels"), .product(name: "ProjectCore", package: "ProjectCore"),
         ]),
+        // The real keychain. It has no tests and none may use it: macOS could ask whoever runs them for a password.
+        .target(name: "KeychainKeys", dependencies: ["OnlineClient", "OnlineModels"]),
         // Nothing here reaches a network. Every answer is recorded from the services' own pages or invented.
         .testTarget(name: "OnlineModelsTests", dependencies: ["OnlineModels", "OnlineHelper", "OnlineClient"]),
     ],
