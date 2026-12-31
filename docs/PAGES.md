@@ -51,6 +51,7 @@ How a project becomes pages for paper, a PDF and later the Pages view, and how i
 ## Front and back matter
 
 - **A title page, a dedication, a motto and the name of a part without text** have only their few words on them, a third of the way down. In a book nothing else is on such a page, no number either, and its back stays empty. So does the page before the first chapter, if that would begin on the left.
+- **The source of a motto stands apart where the project knows it:** half a line below, at the other edge. That is an ordinary paragraph below words that were made a motto, a quote or a verse, which is what Return gives after a motto. If every line is ordinary text, nobody knows which one is the source, and all are set alike. `ParagraphRules` decides, for pages and e-books.
 - Everything else, such as a foreword or thanks, looks like a chapter, with the line above its title as on the writing page.
 - A manuscript leaves no sheet empty and numbers every one but the title page.
 

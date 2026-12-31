@@ -24,10 +24,24 @@ package struct ParagraphRules {
     /// The next paragraph is the first of a chapter or scene.
     package private(set) var startsPiece = true
     private var previous: PageDesign.Look?, previousKind: BlockKind?
+    /// What the source of a motto looks like, for the style sheet of an e-book. No paragraph of a project has this kind.
+    package static let source: BlockKind = "source"
+    private var isInSource = false
 
     package init(_ design: PageDesign) { self.design = design }
 
+    /// The words of a motto were made a motto, a quote or a verse, and this ordinary paragraph below them was not: that is
+    /// whom or what it is from. If all of it is ordinary, nobody knows which line that would be, and it is all set alike.
+    private func isSource(_ block: TextBlock) -> Bool {
+        usual == .epigraph && block.kind == .paragraph && (isInSource || [.epigraph, .quote, .verse].contains(previousKind))
+    }
+
     package func place(_ block: TextBlock) -> Place {
+        if isSource(block) {
+            var place = Place(kind: Self.source, look: design.source)
+            place.above = isInSource ? 0 : design.source.before
+            return place
+        }
         let own = block.kind, kind = own == .paragraph ? usual ?? own : design.looks[own] == nil ? .paragraph : own
         let look = design.look(kind, level: block.header.level), isSame = previousKind == own
         var place = Place(kind: kind, look: look)
@@ -46,14 +60,16 @@ package struct ParagraphRules {
     }
 
     /// The paragraph is there, and the next one follows it.
-    package mutating func passed(_ block: TextBlock, _ place: Place) { (previous, previousKind, startsPiece) = (place.look, block.kind, false) }
+    package mutating func passed(_ block: TextBlock, _ place: Place) {
+        (previous, previousKind, startsPiece, isInSource) = (place.look, block.kind, false, isSource(block))
+    }
 
     /// There was nothing but pictures in it. Text below a picture under the title still begins the chapter.
     package mutating func passedPictures() {
-        if !startsPiece { (previous, previousKind) = (PageDesign.Look(), nil) }
+        if !startsPiece { (previous, previousKind, isInSource) = (PageDesign.Look(), nil, false) }
     }
 
-    package mutating func beginPiece() { (startsPiece, previous, previousKind) = (true, nil, nil) }
+    package mutating func beginPiece() { (startsPiece, previous, previousKind, isInSource) = (true, nil, nil, false) }
 }
 
 extension TextBlock {

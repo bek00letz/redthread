@@ -39,7 +39,7 @@ struct EBookStyle {
             ".notes { margin-top: \(lines(2)); font-size: \(Self.em(design.noteScale)) }",
             ".notes aside:first-child { border-top: thin solid; padding-top: \(lines(0.5)) }",
         ]
-        let kinds = [(BlockKind.paragraph, PageDesign.plain)] + design.looks.sorted { $0.key.name.string < $1.key.name.string }.map { ($0.key, $0.value) }
+        let kinds = [(BlockKind.paragraph, PageDesign.plain)] + design.looks.sorted { $0.key.name.string < $1.key.name.string }.map { ($0.key, $0.value) } + [(ParagraphRules.source, design.source)]
         for (kind, look) in kinds { rules += self.rules(kind, look) }
         return rules.joined(separator: "\n") + "\n"
     }
