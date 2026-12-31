@@ -15,7 +15,7 @@ struct ScoreTests {
         for (title, outcome) in [("Should change", Story.Outcome.changes), ("Only the author knows", .onlyTheAuthorKnows), ("Must not change", .stays)] {
             var counts = [0, 0, 0, 0]
             for mark in story.marks where mark.outcome == outcome {
-                let lists = [plan.sure, plan.look, plan.leftAlone], group = lists.firstIndex { entry(mark, in: $0) != nil } ?? 3
+                let lists = [plan.sure + plan.ownNotes, plan.look, plan.leftAlone], group = lists.firstIndex { entry(mark, in: $0) != nil } ?? 3
                 counts[group] += 1
                 let found = group < 3 ? entry(mark, in: lists[group]) : nil
                 if group == 0, outcome != .changes || found?.new != mark.new { wrong += 1 }

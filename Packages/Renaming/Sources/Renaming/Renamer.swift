@@ -20,8 +20,8 @@ public struct Renamer: Sendable {
 
     /// - Parameters:
     ///   - record: the memory's latest reading. Without one nobody is known, and little is sure.
-    ///   - settled: forms of which the author just said, while they looked at the list, that everyone written this way is
-    ///     this one. The same as the answer `.onlyOne`, which is kept with the change.
+    ///   - settled: forms of which everyone written this way is this one, as the author just said, or as they are asked. What is
+    ///     sure for nothing but this has the reason `.everyone`, so it can be held back until they answered.
     public func plan(_ name: NewName, in project: Project, record: StoryRecord, settled: Set<String> = []) -> RenamePlan {
         var search = Search(name, project, record, languages, tagger(), settled: settled)
         search.lookAround()
@@ -29,15 +29,20 @@ public struct Renamer: Sendable {
         for text in project.texts {
             for (group, entry) in search.entries(in: text) {
                 switch group {
+                case .sure where entry.place.isNote: plan.ownNotes.append(entry)
                 case .sure: plan.sure.append(entry)
                 case .look: plan.look.append(entry)
                 case .leftAlone: plan.leftAlone.append(entry)
                 }
             }
         }
-        plan.nearby = search.nearby(plan.sure + plan.look)
+        plan.nearby = search.nearby(plan.sure + plan.ownNotes + plan.look)
         return plan
     }
+}
+
+extension TextPlace {
+    fileprivate var isNote: Bool { switch self { case .sectionNote, .sceneNote, .itemNote: true; default: false } }
 }
 
 /// One form of the name, ready to be looked for.
@@ -138,7 +143,7 @@ struct Search {
         }
         self.known = known
         var pointedElsewhere: Set<Passage> = [], isSomeoneElses: [String: Set<String>] = [:]
-        var pointedOut: Set<Passage> = [], onlyOne = settled, notNames: Set<String> = []
+        var pointedOut: Set<Passage> = [], onlyOne: Set<String> = [], notNames: Set<String> = []
         for answer in project.authorAnswers {
             switch answer {
             case .mention(let passage, let id) where project.item(id)?.id ?? id == name.item: pointedOut.insert(passage)
@@ -353,14 +358,15 @@ struct Search {
         doubts += self.doubts(hit, named, text, words, language)
         others.formUnion(sharing(hit.pattern.form))
         if !others.isEmpty { doubts.append(.sharedWith(record.entities.map(\.id).filter(others.contains))) }
+        let form = hit.pattern.form.old
+        // A first name and a surname together are one person, unless something says otherwise.
+        let isWhole = kind == .known(.person) && hit.pattern.form.role == .full && hit.pattern.words.count > 1 && hit.letters == .same && !notNames.contains(form)
         switch text.place {
         case .block:
             if isPointedOut, doubts.allSatisfy(isAboutWhom) { return result(.sure, [.author]) }
             guard let own else { return result(.look, (isKnown ? [] : [.notInMemory]) + doubts) }
-            // A first name and a surname together are one person, unless something says otherwise.
-            let isWhole = kind == .known(.person) && hit.pattern.form.role == .full && hit.pattern.words.count > 1 && hit.letters == .same
-            let isSettled = own.certainty == .certain || settled.contains(hit.pattern.form.old) || isWhole && !notNames.contains(hit.pattern.form.old)
-            if isSettled, doubts.isEmpty { return result(.sure, [.author]) }
+            let isAuthors = (own.certainty == .certain || isWhole) && !hasLoose(hit.pattern.form), isSettled = isAuthors || settled.contains(form)
+            if isSettled, doubts.isEmpty { return result(.sure, [isAuthors ? .author : .everyone]) }
             return result(.look, (isSettled ? [] : [.memory(own)]) + doubts)
         case .itemName(let id), .itemOtherName(let id, _):
             let isWhole = range == 0..<plain.utf16.count
@@ -368,9 +374,11 @@ struct Search {
         case .decisionName:
             let isWhole = range == 0..<plain.utf16.count
             return isWhole && !notNames.contains(plain) && sharing(hit.pattern.form).isEmpty ? result(.sure, [.itsOwnName]) : result(.look, [.notRead] + doubts)
+        // Nobody reads the notes, so nothing is known against them. What the words themselves leave open is still asked.
+        case .sectionNote, .sceneNote, .itemNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
         default:
-            let isSettled = onlyOne.contains(hit.pattern.form.old) && !notNames.contains(hit.pattern.form.old)
-            return isSettled && doubts.isEmpty ? result(.sure, [.author]) : result(.look, [.notRead] + doubts)
+            let isAuthors = isWhole || onlyOne.contains(form), isSettled = isAuthors || settled.contains(form)
+            return isSettled && !notNames.contains(form) && doubts.isEmpty ? result(.sure, [isAuthors ? .author : .everyone]) : result(.look, [.notRead] + doubts)
         }
     }
 
@@ -395,9 +403,14 @@ struct Search {
         settled.contains(form.old) && !cards.contains(other) && record.entity(other)?.names.allSatisfy { $0.text == form.old } ?? false
     }
 
+    /// Whether there are such others, so that only the author's word about everyone makes a place sure.
+    private func hasLoose(_ form: NameForm) -> Bool {
+        settled.contains(form.old) && record.entities.contains { $0.world == world && $0.id != name.item && $0.names.contains { $0.text == form.old } && isNobodyElse($0.id, form) }
+    }
+
     /// Others who have this name. Unless the author said that it is one person's, also as part of a longer one.
     private func sharing(_ form: NameForm) -> [ItemID] {
-        let words = Words.read(form.old).map(\.key), isSettled = onlyOne.contains(form.old)
+        let words = Words.read(form.old).map(\.key), isSettled = onlyOne.contains(form.old) || settled.contains(form.old)
         return record.entities.filter { entity in
             entity.world == world && entity.id != name.item && !ownCards.contains(entity.id) && !isNobodyElse(entity.id, form) && entity.names.contains { other in
                 let theirs = Words.read(other.text).map(\.key)

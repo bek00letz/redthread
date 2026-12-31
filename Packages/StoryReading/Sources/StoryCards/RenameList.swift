@@ -7,7 +7,7 @@ import StoryReading
 /// What the author said so far about a new name for somebody or somewhere. Nothing of it is kept before they press the button.
 public struct RenameDraft: Hashable, Sendable {
     public enum Answer: Hashable, Sendable { case change, keep }
-    public enum Group: Hashable, Sendable { case look, sure, notes, stays }
+    public enum Group: Hashable, Sendable { case look, sure, notes, nearby }
 
     public let item: ItemID
     /// The new name.
@@ -16,6 +16,8 @@ public struct RenameDraft: Hashable, Sendable {
     public var forms: [String: String] = [:]
     /// Spellings of which they said whether everyone written this way is this one.
     public var everyone: [String: Bool] = [:]
+    /// Names somebody else has already, and whether that is the same person or place.
+    public var isSame: [String: Bool] = [:]
     /// By place.
     public var answers: [RenamePlan.Entry.ID: Answer] = [:]
     /// Groups they opened or closed.
@@ -33,16 +35,50 @@ public struct RenameDraft: Hashable, Sendable {
         return new
     }
 
-    private static func words(_ form: String) -> Set<Substring> { Set(form.split(whereSeparator: \.isWhitespace)) }
+    /// Whether the author said that everyone with this name is this one. If every "Marta" is, so is every "Marta Vance".
+    func isEvery(_ form: String) -> Bool { everyone.contains { $0.value && $0.key.isPart(of: form) } }
 
     /// Nil as long as there is no new name, or there is nobody by that identity any more.
     public func plan(in reading: BookReading, project: Project, _ renamer: Renamer = Renamer()) -> RenamePlan? {
         guard name.contains(where: { !$0.isWhitespace }), let entity = reading.entity(item) else { return nil }
-        let new = newName(for: entity), said = everyone.filter(\.value).keys.map { Self.words($0) }
-        // If every "Marta" is this one, so is every "Marta Vance".
-        let settled = new.forms.map(\.old).filter { form in said.contains { $0.isSubset(of: Self.words(form)) } }
+        let new = newName(for: entity)
+        // Also those they weren't asked about yet. The list holds back what is sure for nothing else.
+        let settled = new.forms.map(\.old).filter { isEvery($0) || everyone[$0] != false }
         return renamer.plan(new, in: project, record: reading.record, settled: Set(settled))
     }
+
+    /// The author wrote on while the list was open. An answer holds where the sentence still reads the same.
+    public mutating func follow(from old: Project, to new: Project) {
+        guard !answers.isEmpty, old != new else { return }
+        let wanted = Set(answers.keys.map(\.place))
+        func texts(_ project: Project) -> [TextPlace: ExactString] {
+            Dictionary(project.texts.filter { wanted.contains($0.place) }.map { ($0.place, $0.text) }) { first, _ in first }
+        }
+        let was = texts(old), now = texts(new)
+        answers = Dictionary(answers.compactMap { id, answer in
+            guard let was = was[id.place], let now = now[id.place], let from = Self.follow(id.from, was, now) else { return nil }
+            return (.init(place: id.place, from: from), answer)
+        }) { first, _ in first }
+    }
+
+    private static func follow(_ at: Int, _ old: ExactString, _ new: ExactString) -> Int? {
+        if old == new { return at }
+        let was = Array(old.string.utf16), now = Array(new.string.utf16)
+        let head = zip(was, now).prefix { $0 == $1 }.count
+        let tail = min(zip(was.reversed(), now.reversed()).prefix { $0 == $1 }.count, min(was.count, now.count) - head)
+        guard at < was.count, at < head || at >= was.count - tail else { return nil }
+        let to = at < head ? at : at + now.count - was.count
+        func sentence(_ at: Int, _ text: ExactString) -> String {
+            let found = FoundSentence(around: at..<at + 1, in: text)
+            return found.before + found.words + found.after
+        }
+        return sentence(at, old) == sentence(to, new) ? to : nil
+    }
+}
+
+extension String {
+    /// "Marta" is part of "Marta Vance".
+    fileprivate func isPart(of other: String) -> Bool { Set(split(whereSeparator: \.isWhitespace)).isSubset(of: Set(other.split(whereSeparator: \.isWhitespace))) }
 }
 
 /// The places where a name stands, as they will read once it is another one: first those only the author can decide, then the
@@ -62,6 +98,13 @@ public struct RenameList: Sendable {
         public var places: String
     }
 
+    /// Somebody has the new name already.
+    public struct Taken: Hashable, Sendable {
+        public var name: String
+        public var question: String
+        public var answer: Bool?
+    }
+
     public struct Chapter: Hashable, Sendable {
         public var group: RenameDraft.Group
         public var section: SectionID?
@@ -77,7 +120,7 @@ public struct RenameList: Sendable {
         public var sentence: FoundSentence
         /// "Title", where it isn't in the text.
         public var spot: String?
-        /// Why the author has to look at it, or why it stays.
+        /// Why the author has to look at it.
         public var reason: String?
         /// Nil as long as they haven't said anything about one that only they can decide.
         public var answer: RenameDraft.Answer?
@@ -86,20 +129,21 @@ public struct RenameList: Sendable {
     }
 
     public enum Row: Hashable, Sendable, Identifiable {
-        case heading(Heading), everyone(Everyone), chapter(Chapter), place(Place)
-        /// Something else that stays, in a sentence.
+        case heading(Heading), taken(Taken), everyone(Everyone), chapter(Chapter), place(Place)
+        /// A small line below the others, such as what stays as it is.
         case note(String)
 
         public enum ID: Hashable, Sendable {
-            case heading(RenameDraft.Group), everyone(String), chapter(RenameDraft.Group, SectionID?), place(RenamePlan.Entry.ID), note(String)
+            case heading(RenameDraft.Group), taken(String), everyone(String), chapter(RenameDraft.Group, SectionID?), place(RenameDraft.Group, RenamePlan.Entry.ID), note(String)
         }
 
         public var id: ID {
             switch self {
             case .heading(let one): .heading(one.group)
+            case .taken(let one): .taken(one.name)
             case .everyone(let one): .everyone(one.form)
             case .chapter(let one): .chapter(one.group, one.section)
-            case .place(let one): .place(one.id)
+            case .place(let one): .place(one.group, one.id)
             case .note(let words): .note(words)
             }
         }
@@ -124,88 +168,171 @@ public struct RenameList: Sendable {
     public private(set) var nothing: String?
     /// Said beside the button.
     public private(set) var remark: String?
-    public private(set) var button = "Change"
+    public private(set) var button = "Change everywhere"
+    /// Nothing is left that has to be said before anything can change.
+    public private(set) var canChange = false
+    private let draft: RenameDraft
+    private let plan: RenamePlan?
+    private let world: WorldID?
+    /// The names somebody has, and whoever has the new one already.
+    private var others: [StoryEntity] = [], taken: StoryEntity?
+    /// The sentences that change or wait, and how often each comes. For `hasNews`.
+    private var seen: [String: Int] = [:]
 
+    /// - Parameter chapter: what a section is called.
     public init(_ draft: RenameDraft, _ plan: RenamePlan?, in reading: BookReading, project: Project, chapter: (SectionID) -> String) {
         let entity = reading.entity(draft.item), old = entity?.label ?? ""
         title = "Rename \(old)"
+        (self.draft, self.plan, world) = (draft, plan, entity?.world)
         guard let entity, let plan else {
             nothing = "Type the new name. Every place is shown here before anything changes."
             return
         }
+        others = reading.record.entities.filter { $0.id != entity.id && $0.world == entity.world && $0.isNamed }
         forms = plan.name.forms.filter { $0.role != .full }.map { Form(old: $0.old, new: $0.new ?? "") }
+        let order = Dictionary(project.texts.enumerated().map { ($1.place, $0) }) { first, _ in first }
+        let texts = Dictionary(project.texts.map { ($0.place, $0.text) }) { first, _ in first }
+        let titles = Dictionary(uniqueKeysWithValues: project.outline.all.map { ($0, chapter($0)) })
+        let called = reading.called(entity) { titles[$0] ?? "" }
+
+        // What is sure only if everyone with this name is this one waits for one answer, and isn't asked place by place.
         let isOwn = { (entry: RenamePlan.Entry) in entry.reasons == [.itsOwnName] }
-        let (own, sure) = (plan.sure.filter(isOwn), plan.sure.filter { !isOwn($0) })
-        // What only waits for one answer about everyone with this name isn't asked place by place.
-        let waiting = Dictionary(grouping: plan.look.filter { Self.isOnlyLikely($0) }) { $0.form(of: plan.name) ?? "" }.filter { draft.everyone[$0.key] == nil && $0.value.count > 1 && !$0.key.isEmpty }
-        let look = plan.look.filter { entry in !Self.isOnlyLikely(entry) || waiting[entry.form(of: plan.name) ?? ""] == nil }
+        let isHeld = { (entry: RenamePlan.Entry) in entry.reasons == [.everyone] && !draft.isEvery(entry.form(of: plan.name)) }
+        let own = plan.sure.filter(isOwn), sure = plan.sure.filter { !isOwn($0) && !isHeld($0) }, held = plan.sure.filter(isHeld)
+        let written = Set(held.map { $0.form(of: plan.name) })
+        // "Marta" also stands for "Miss Marta".
+        let grouped = Dictionary(grouping: held) { entry in
+            let form = entry.form(of: plan.name)
+            return written.filter { $0.isPart(of: form) }.min { ($0.count, $0) < ($1.count, $1) } ?? form
+        }
+        let asked = grouped.filter { $0.value.count > 1 }.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }
+        let look = (plan.look + grouped.values.filter { $0.count == 1 }.joined()).sorted {
+            (order[$0.place] ?? 0, $0.range.lowerBound) < (order[$1.place] ?? 0, $1.range.lowerBound)
+        }
 
         func answer(_ entry: RenamePlan.Entry, _ group: RenameDraft.Group) -> RenameDraft.Answer? {
-            entry.new == nil ? .keep : draft.answers[entry.id] ?? (group == .look ? nil : group == .stays ? .keep : .change)
+            entry.new == nil ? .keep : draft.answers[entry.id] ?? (group == .look ? nil : .change)
         }
-        let groups: [(RenameDraft.Group, [RenamePlan.Entry])] = [
-            (.look, look), (.sure, sure.filter { !$0.isNote }), (.notes, sure.filter(\.isNote)), (.stays, plan.leftAlone),
-        ]
+        let groups: [(group: RenameDraft.Group, entries: [RenamePlan.Entry])] = [(.look, look), (.sure, sure), (.notes, plan.ownNotes)]
         changes = own + groups.flatMap { group, entries in entries.filter { answer($0, group) == .change } }
         count = changes.count - own.count
-        open = look.count { answer($0, .look) == nil } + waiting.values.reduce(0) { $0 + $1.count }
+        let waiting = asked.flatMap(\.value) + look.filter { answer($0, .look) == nil }
+        open = waiting.count
 
-        let texts = Dictionary(project.texts.map { ($0.place, $0.text) }) { first, _ in first }
         let changing = Dictionary(grouping: changes, by: \.place)
-        let titles = Dictionary(uniqueKeysWithValues: project.outline.all.map { ($0, chapter($0)) })
-        for (group, entries) in groups {
-            let asked = group == .look ? waiting.sorted { $0.key.count > $1.key.count } : []
-            if entries.isEmpty, asked.isEmpty, group != .stays || changes.isEmpty { continue }
-            let isUsuallyOpen = switch group {
-            case .look: true
-            // With nothing to decide, the places themselves are what there is to see.
-            case .sure, .notes: look.isEmpty && waiting.isEmpty
-            case .stays: false
+        func sentence(_ place: TextPlace, _ range: Range<Int>) -> FoundSentence? {
+            texts[place].map { text in
+                // A longer stretch, such as "a Marta", is shown as it is now.
+                let near = (changing[place] ?? []).filter { $0.range == range || !$0.range.overlaps(range) }
+                return FoundSentence(around: range, in: text, near.map { ($0.range, $0.new ?? "") })
             }
-            let isOpen = isUsuallyOpen != draft.turned.contains(group)
-            rows.append(.heading(.init(group: group, title: Self.title(group), count: entries.count + asked.reduce(0) { $0 + $1.value.count }, isOpen: isOpen)))
-            guard isOpen else { continue }
-            for (form, places) in asked {
-                rows.append(.everyone(.init(form: form, question: "Is “\(form)” always \(reading.called(entity) { titles[$0] ?? "" })?", places: "\(places.count.formatted()) places")))
-            }
-            if group == .stays { rows.append(.note("Older versions of the book keep the name they have.")) }
+        }
+        /// - Parameter answers: how many of these places change. Nil where there is nothing to answer.
+        func add(_ group: RenameDraft.Group, _ places: [(section: SectionID?, place: Place)]) {
             var last: SectionID??
-            for entry in entries {
-                if last != .some(entry.section) {
-                    last = .some(entry.section)
-                    let own = entries.filter { $0.section == entry.section }
-                    rows.append(.chapter(.init(group: group, section: entry.section, title: entry.section.map { titles[$0] ?? "" } ?? "Elsewhere", places: own.map(\.id), ticked: own.count { answer($0, group) == .change })))
+            for (section, place) in places {
+                if last != .some(section) {
+                    last = .some(section)
+                    let here = places.filter { $0.section == section }
+                    rows.append(.chapter(.init(group: group, section: section, title: section.map { titles[$0] ?? "" } ?? "Elsewhere", places: here.map(\.place.id), ticked: here.count { $0.place.answer == .change })))
                 }
-                guard let text = texts[entry.place] else { continue }
-                rows.append(.place(.init(
-                    group: group, id: entry.id, sentence: FoundSentence(around: entry.range, in: text, (changing[entry.place] ?? []).map { ($0.range, $0.new ?? "") }),
-                    spot: Self.spot(entry.place), reason: group == .look || group == .stays ? Self.reason(entry, old, in: reading) : nil,
-                    answer: answer(entry, group), canChange: entry.new != nil
-                )))
+                rows.append(.place(place))
             }
         }
-        if count > 0 { button = "Change \(count.formatted())" } else if open == 0, !own.isEmpty { button = "Change card" }
-        if groups.allSatisfy({ $0.1.isEmpty }), waiting.isEmpty {
-            rows = []
-            nothing = own.isEmpty ? "“\(old)” isn’t anywhere in this project." : "“\(old)” isn’t in the text of the book, so only the card gets the new name."
+        /// - Returns: whether what is in it is to be shown.
+        func head(_ group: RenameDraft.Group, _ count: Int, isUsuallyOpen: Bool) -> Bool {
+            let isOpen = isUsuallyOpen != draft.turned.contains(group)
+            rows.append(.heading(.init(group: group, title: Self.title(group), count: count, isOpen: isOpen)))
+            return isOpen
         }
-        if open > 0 { remark = open == 1 ? "1 place waits for you. Until then it stays as it is." : "\(open.formatted()) places wait for you. Until then they stay as they are." }
+
+        let new = plan.name.forms.first { $0.role == .full }?.new ?? ""
+        taken = others.first { $0.names.contains { $0.text == new } }
+        if let taken, count + open + own.count > 0 {
+            let thing = entity.kind == .known(.place) ? "place" : "person"
+            rows.append(.taken(.init(name: new, question: "Is \(reading.called(taken) { titles[$0] ?? "" }) the same \(thing)?", answer: draft.isSame[new])))
+        }
+        for (group, entries) in groups {
+            let asked = group == .look ? asked : []
+            if entries.isEmpty, asked.isEmpty { continue }
+            // With nothing to decide, the places themselves are what there is to see.
+            guard head(group, entries.count + asked.reduce(0) { $0 + $1.value.count }, isUsuallyOpen: group == .look || look.isEmpty && open == 0) else { continue }
+            for (form, places) in asked {
+                let question = form == called ? "Is every “\(form)” this \(entity.kind == .known(.place) ? "place" : "person")?" : "Is “\(form)” always \(called)?"
+                rows.append(.everyone(.init(form: form, question: question, places: "\(places.count.formatted()) places")))
+            }
+            add(group, entries.compactMap { entry in
+                sentence(entry.place, entry.range).map {
+                    (entry.section, Place(group: group, id: entry.id, sentence: $0, spot: Self.spot(entry.place), reason: group == .look ? Self.reason(entry, old, in: reading) : nil, answer: answer(entry, group), canChange: entry.new != nil))
+                }
+            })
+        }
+        // What the new name breaks around it. Nothing of it changes, so there is nothing to tick.
+        var met: Set<RenamePlan.Entry.ID> = []
+        let near = plan.nearby.compactMap { one -> (section: SectionID?, place: Place)? in
+            guard let place = one.place, let words = sentence(place, one.range), met.insert(.init(place: place, from: one.range.lowerBound)).inserted else { return nil }
+            return (one.section, Place(group: .nearby, id: .init(place: place, from: one.range.lowerBound), sentence: words, spot: Self.spot(place), reason: Self.words(one.kind), answer: nil, canChange: false))
+        }
+        let alike = plan.nearby.compactMap { one -> String? in
+            guard case .similarName(let id) = one.kind, let other = reading.entity(id) else { return nil }
+            return "\(other.label) has a name that is nearly the same."
+        }
+        if near.count + alike.count > 0, count + open > 0, head(.nearby, near.count + alike.count, isUsuallyOpen: false) {
+            rows += alike.map { .note($0) }
+            add(.nearby, near)
+        }
+
+        if groups.allSatisfy(\.entries.isEmpty), asked.isEmpty {
+            nothing = own.isEmpty ? "“\(old)” isn’t anywhere in this project." : "“\(old)” isn’t in the text of the book, so only the card gets the new name."
+            if !own.isEmpty { button = "Change card" }
+        }
+        let gone = project.outline.all.filter { project.sections[$0] == nil }.map { titles[$0] ?? "" }
+        if gone.count == 1 { rows.append(.note("“\(gone[0])” can’t be read right now, so it keeps the name it has.")) }
+        if gone.count > 1 { rows.append(.note("\(gone.count.formatted()) chapters can’t be read right now, so they keep the name they have.")) }
+        if nothing == nil { rows.append(.note("Older versions of the book keep the name they have.")) }
+
+        let isUnsaid = taken != nil && draft.isSame[new] == nil
+        canChange = !isUnsaid && (count > 0 || nothing != nil && !own.isEmpty)
+        if isUnsaid, !changes.isEmpty || open > 0 {
+            remark = "Somebody or somewhere has this name already. Say first whether they are the same."
+        } else if open > 0 {
+            remark = open == 1 ? "1 place waits for you. Until then it stays as it is." : "\(open.formatted()) places wait for you. Until then they stay as they are."
+        }
+        for entry in changes + waiting {
+            guard let text = texts[entry.place] else { continue }
+            let one = FoundSentence(around: entry.range, in: text)
+            seen["\(one.before)|\(one.words)|\(one.after)|\(entry.new ?? "")", default: 0] += 1
+        }
     }
 
-    public var canChange: Bool { count > 0 || open == 0 && !changes.isEmpty }
+    /// Whether a place changes or waits here that wasn't in the other list, so the author has not seen it.
+    public func hasNews(since other: RenameList) -> Bool { seen.contains { $0.value > other.seen[$0.key] ?? 0 } }
+}
 
+extension RenameList {
     // MARK: Words
-
-    private static func isOnlyLikely(_ entry: RenamePlan.Entry) -> Bool {
-        entry.new != nil && entry.reasons.allSatisfy { if case .memory = $0 { true } else { false } }
-    }
 
     static func title(_ group: RenameDraft.Group) -> String {
         switch group {
         case .look: "To check"
         case .sure: "Sure"
         case .notes: "Your notes"
-        case .stays: "Stays as it is"
+        case .nearby: "May no longer fit"
+        }
+    }
+
+    private static func words(_ kind: Nearby.Kind) -> String {
+        switch kind {
+        case .article: "“A” or “an” before the name"
+        case .letters: "About the letters of a name"
+        case .spelledOut: "The old name, spelled out"
+        case .initials: "The old initials"
+        case .rhyme: "The old name may rhyme here"
+        case .wordplay: "The old name is also a word here"
+        case .namesake: "Somebody with the same name"
+        case .order: "Names in alphabetical order"
+        case .alreadyWritten: "The new name is here already"
+        case .sameName, .similarName: "Somebody else’s name"
         }
     }
 
@@ -233,7 +360,7 @@ public struct RenameList: Sendable {
         func name(_ id: ItemID) -> String? { reading.entity(id)?.label }
         return switch reason {
         case .author, .itsOwnName, .notRead: nil
-        case .memory: (9, "Probably \(own)")
+        case .everyone, .memory: (9, "Probably \(own)")
         case .notInMemory: (8, "Not clear who is meant")
         case .sharedWith(let others): (0, others.compactMap(name).first.map { "\($0) has this name too" } ?? "Somebody else has this name too")
         case .family: (1, "The whole family")
@@ -252,6 +379,7 @@ public struct RenameList: Sendable {
         case .joined: (4, "Joined to another word")
         case .inItalics: (4, "In italics, like the name of a ship or a book")
         case .inQuotes: (4, "In quotation marks")
+        case .quoted: (4, "In a quote")
         case .marksInside: (5, "Bold or italic begins inside the word")
         case .acrossALine: (5, "Goes across two lines")
         case .writtenDifferently: (5, "Written differently")
@@ -265,21 +393,64 @@ public struct RenameList: Sendable {
         case .date: (0, "A date")
         case .kept: (0, "You keep this name")
         case .outsideTheStory: (0, "Outside the story")
-        case .quoted: (0, "In a quote")
         case .anotherWorld: (0, "In another world")
         }
     }
 }
 
-extension RenamePlan.Entry {
-    /// The author's own notes are no text of the book.
-    var isNote: Bool {
-        switch place {
-        case .sectionNote, .sceneNote, .itemNote: true
-        default: false
+extension RenameList {
+    // MARK: Changing it
+
+    /// Changes everything the author agreed to, and keeps what they said about the names. Call it inside `ProjectSession.largeChange`.
+    /// Throws, and changes nothing, if the project is no longer the one the list was made for.
+    public func apply(to project: inout Project, ids: inout IdentityMaker) throws {
+        guard let plan, let world, canChange else { throw RenamePlan.Failure.projectChanged }
+        let isSomebodyElse = taken != nil && draft.isSame[plan.name.forms.first { $0.role == .full }?.new ?? ""] == false
+        try plan.apply(changes, to: &project) { project in
+            guard isSomebodyElse, let taken else { return }
+            // Two with one name from now on. Only while their names still differ is it known which of them is meant where.
+            let names = Set(plan.name.forms.compactMap(\.new))
+            for mention in taken.mentions where names.contains(mention.passage.quote.string) && project.stillReads(mention.passage) {
+                project.keep(.mention(mention.passage, is: taken.id), called: taken.label, ids: &ids)
+            }
+            for passage in changes.compactMap(\.passage) { project.keep(.mention(passage, is: plan.name.item), ids: &ids) }
+        }
+        if isSomebodyElse { return }
+        // "Every Marta is this one" holds for the new name as well, unless it is part of somebody else's.
+        let everyone = plan.name.forms.filter { draft.isEvery($0.old) || $0.role == .full && taken != nil }.compactMap(\.new)
+        for name in everyone where !others.contains(where: { other in other.id != taken?.id && other.names.contains { name.isPart(of: $0.text) } }) {
+            project.keep(.onlyOne(name, in: world), ids: &ids)
         }
     }
 
+    /// What they are called afterwards and what they were called, so that their card is found again.
+    public var names: [String] { [plan?.name.forms.first { $0.role == .full }].compactMap { $0 }.flatMap { [$0.new, $0.old].compactMap { $0 } } }
+}
+
+extension ProjectSession {
+    /// The new name everywhere, as one undo, after saving a version. Nothing changes if the project is no longer what the list shows.
+    /// - Returns: how many places in the book have changed.
+    @discardableResult
+    public func rename(_ list: RenameList, undoName name: String, keeping version: String) async throws -> Int {
+        // A version for something that can't be done would only be in the way.
+        var trial = project, ids = IdentityMaker()
+        try list.apply(to: &trial, ids: &ids)
+        try await largeChange(name, keeping: version) { project, ids in
+            try list.apply(to: &project, ids: &ids)
+            return nil
+        }
+        await flush()
+        return list.count
+    }
+}
+
+extension RenamePlan.Entry {
     /// Which of the names it is.
-    func form(of name: NewName) -> String? { name.forms.filter { old == $0.old || old.hasPrefix($0.old + "'") || old.hasPrefix($0.old + "’") }.max { $0.old.count < $1.old.count }?.old }
+    func form(of name: NewName) -> String {
+        // "Marta’s", and "MARTA" in a heading.
+        let written = old.lowercased()
+        return name.forms.map(\.old).filter { form in
+            written == form.lowercased() || ["'", "’"].contains { written.hasPrefix(form.lowercased() + $0) }
+        }.max { $0.count < $1.count } ?? old
+    }
 }

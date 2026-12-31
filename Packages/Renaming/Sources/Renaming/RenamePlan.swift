@@ -9,6 +9,8 @@ public struct RenamePlan: Sendable {
         // Sure
         /// The author settled that these words mean this person or place.
         case author
+        /// Everyone written this way is this one, and nothing else makes it sure: see `settled` in `Renamer.plan`.
+        case everyone
         /// The name on its own card, or in an answer about it.
         case itsOwnName
 
@@ -116,6 +118,9 @@ public struct RenamePlan: Sendable {
     public let name: NewName
     /// In reading order, as the others. The app may tick these from the start.
     public internal(set) var sure: [Entry] = []
+    /// In the author's own notes: about a scene, a person or a place, and on the pinboard. The app may tick these from the start
+    /// as well, and shows them apart, because they are no text of the book.
+    public internal(set) var ownNotes: [Entry] = []
     /// Only the author can say.
     public internal(set) var look: [Entry] = []
     /// Seen and not touched, with the reason. The author can still tick one.
@@ -131,8 +136,10 @@ public struct RenamePlan: Sendable {
     }
 
     /// Applies the entries the author agreed to, all or none. Call it inside `ProjectSession.largeChange`.
-    public func apply(_ entries: [Entry], to project: inout Project) throws {
+    /// - Parameter before: what else belongs to the change and speaks of the words as they still are, such as who is meant by them.
+    public func apply(_ entries: [Entry], to project: inout Project, before: (inout Project) -> Void = { _ in }) throws {
         guard project == self.project else { throw Failure.projectChanged }
+        before(&project)
         let texts = Dictionary(project.texts.map { ($0.place, $0.text) }, uniquingKeysWith: { first, _ in first })
         try project.rename(entries.compactMap { entry in
             guard let new = entry.new, let was = texts[entry.place] else { return nil }
