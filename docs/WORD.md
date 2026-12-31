@@ -98,6 +98,8 @@ Real heading styles, scene breaks, footnotes, pictures, title and author. The fi
 - Invisible bookmarks mark where sections and scenes begin. They hold no words.
 - **Quotes** go out with their quotation marks as real characters, by the same rule as on the page. They have a character style of their own, "Quotation Mark", so bringing the file back in leaves them out again. Words typed beside them in Word stay. If the paragraph is no longer a quote, the marks stay too.
 
+- **Scripts** have a style for each kind of line. A name's capitals belong to its style, so the words in the file are those that were typed. The brackets around an aside go out and come back like quotation marks. A scene that begins with its heading has no sign before it ([SCRIPTS.md](SCRIPTS.md)).
+
 ## Out and in again
 
 Text comes back exactly, byte by byte. So do titles, parts, chapters, scenes, kinds of text, marks, links, footnotes, pictures, descriptions and captions. These do not:
