@@ -70,6 +70,9 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.labels = { [weak self] in self?.session.project.labels ?? [] }
         sidebar.footer.filters = { WritingMenu.filters(session.project.labels) }
         sidebar.footer.onShowAll = { [weak self] in self?.show(only: nil) }
+        words.name = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
+        words.onOpen = { [weak self] in self?.open(.section($0), isClick: true) }
+        words.onNewDay = { [weak self] in self?.showWords() }
         sidebar.footer.onCount = { [weak self] in self?.showWordCount(nil) }
         bar.onAct = { [weak self] message in self?.onMessage(message) }
         bar.onPutAway = { [weak self] message in self?.onPutAway(message) }
@@ -280,7 +283,7 @@ final class ProjectSplitController: NSSplitViewController {
         if isElsewhere { showWords() }
     }
 
-    private func open(_ item: ContentsItem.ID, isClick: Bool) {
+    func open(_ item: ContentsItem.ID, isClick: Bool) {
         guard let editor, let section = item.section, session.project.sections[section] != nil else { return }
         switch item {
         case .zone: return

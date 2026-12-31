@@ -98,7 +98,12 @@ enum Rehearsal {
                 try project.updateSection(id) { $0.title = InventedText.longTitle }
             }
         }
-        var package = sample == "versions" ? try InventedText.novelWithVersions() : ProjectPackage(project: project)
+        var package = switch sample {
+        case "versions": try InventedText.novelWithVersions()
+        case "history", "long history": try InventedText.novelWithHistory()
+        default: ProjectPackage(project: project)
+        }
+        if sample == "long history" { package.writing = InventedText.longHistory(in: package.project) }
         for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
         let url = try file(package, named: value("RehearsalName") ?? "The Salt Ferry", in: Product.folders.root)
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in

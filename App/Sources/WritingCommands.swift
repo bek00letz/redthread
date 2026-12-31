@@ -188,7 +188,7 @@ extension ProjectSplitController {
         case #selector(setRowLabel(_:)), #selector(showOnly(_:)), #selector(showEveryRow(_:)):
             return menuItem.map(isLabelAvailable)
         case #selector(editLabels(_:)): return session.isEditable
-        case #selector(showWordCount(_:)): return true
+        case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)): return true
         case #selector(showPreviousChapter(_:)): return neighbour(-1) != nil
         case #selector(showNextChapter(_:)): return neighbour(1) != nil
         default: return nil

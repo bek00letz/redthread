@@ -55,6 +55,16 @@ Decided by the author from drawings.
 - Names and colours are the author's, chosen the same way as for board kinds.
 - **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. No progress bar and no celebration.
 
+## The writing history
+
+How much was written each day and where in the book. Off to the side, for the author only.
+
+- **It is behind "Today" in the word count,** and "Writing history" in the View menu opens it directly. Both share one small panel: it is looked at for a moment and goes when the author writes on. A window of its own would have to be put away, and with two books open nobody would know whose it is. The price is that it can't stay open beside the page.
+- **A list of days, newest first, by month.** Each day has two columns of numbers, written and deleted. A click opens the day to its chapters, and a click on a chapter goes there. What was deleted since is one line, "No longer in the book".
+- **Nothing is judged.** The two numbers stand side by side in the same colour. There is no minus and no sum, so a day of revising is a day like any other. Days without writing are not there. No streaks, averages, charts, praise or missed targets.
+- **The panel keeps its size while it is open,** as wide as the longest date in the author's language.
+- An empty list says why in one sentence. In a book from a Word file it says that those words came from elsewhere.
+
 ## The library
 
 Decided by the author from drawings: a list, read from top to bottom.

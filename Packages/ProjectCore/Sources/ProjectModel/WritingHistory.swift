@@ -37,6 +37,29 @@ public struct CalendarDay: Hashable, Sendable, Comparable, CustomStringConvertib
         }.joined(separator: "-")
     }
 
+    /// The middle of the day in Greenwich, which is the same day in every calendar computation done there.
+    private var noon: Date {
+        Self.greenwich.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? .distantPast
+    }
+
+    private static let greenwich: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
+
+    /// How many days it was before another. Negative if it came after it.
+    public func days(until other: CalendarDay) -> Int {
+        Self.greenwich.dateComponents([.day], from: noon, to: other.noon).day ?? 0
+    }
+
+    /// A moment on this day in a place, for writing the date the way people there do.
+    public func date(in timeZone: TimeZone) -> Date {
+        var calendar = Self.greenwich
+        calendar.timeZone = timeZone
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? noon
+    }
+
     public static func < (left: CalendarDay, right: CalendarDay) -> Bool {
         (left.year, left.month, left.day) < (right.year, right.month, right.day)
     }
@@ -47,7 +70,7 @@ public struct WrittenWords: Hashable, Sendable {
     public let day: CalendarDay
     public let sections: [SectionID: WordChange]
 
-    package init(day: CalendarDay, sections: [SectionID: WordChange]) {
+    public init(day: CalendarDay, sections: [SectionID: WordChange]) {
         self.day = day
         self.sections = sections
     }
@@ -112,6 +135,18 @@ public struct WritingHistory: Hashable, Sendable {
             }
         }
         return total
+    }
+
+    /// Everything at once: for each day, what was written in which section. Asking for one day after the other would
+    /// go through all the years each time.
+    public var byDay: [CalendarDay: [SectionID: WordChange]] {
+        var found: [CalendarDay: [SectionID: WordChange]] = [:]
+        for year in years.values {
+            for (id, section) in year.sections {
+                for (day, entry) in section.days where entry.words != WordChange() { found[day, default: [:]][id] = entry.words }
+            }
+        }
+        return found
     }
 
     public mutating func count(_ written: WrittenWords) { apply(written, 1) }

@@ -35,6 +35,7 @@ enum MainMenu {
         [
             item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
             item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
+            item("Writing history", #selector(ProjectSplitController.showWritingHistory(_:))),
         ] + [.separator()] + rows + [
             .separator(),
             item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
