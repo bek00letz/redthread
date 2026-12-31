@@ -20,7 +20,7 @@ public final class OwnPinsView: NSView {
     public var onReveal: (PinID) -> Void = { _ in }
     private let desk: PinboardDesk
     private var session: ProjectSession { desk.session }
-    private var subject: Subject?
+    private var subjects: [Subject] = []
     private(set) var entries: [Entry] = []
     private(set) var rows: [PinRow] = []
     private let heading: NSTextField?, scroll = NSScrollView(), stack = Stack()
@@ -61,17 +61,17 @@ public final class OwnPinsView: NSView {
 
     public override var isFlipped: Bool { true }
 
-    public func show(_ subject: Subject?) {
-        let isAnother = subject != self.subject
-        self.subject = subject
+    /// - Parameter others: what belongs to these is here as well, below, such as what belongs to the chapter a scene is in.
+    public func show(_ subject: Subject?, with others: [Subject] = []) {
+        let all = subject.map { [$0] + others.filter { $0 != subject } } ?? [], isAnother = all != subjects
+        subjects = all
         if isAnother { panel.close() }
         refresh(isAtOnce: isAnother)
     }
 
     public var textSize: CGFloat = PageLook.usualSize { didSet { if textSize != oldValue { fill() } } }
 
-    static func entries(of subject: Subject?, in project: Project) -> [Entry] {
-        guard let subject else { return [] }
+    static func entries(of subject: Subject, in project: Project) -> [Entry] {
         var notes: [Entry] = [], others: [Entry] = []
         if subject.form == .item, let item = project.item(ItemID(subject.uuid)), !item.note.isEmpty { notes.append(.own(item.id, item.note.string)) }
         for pin in project.belongings.pins(of: subject) {
@@ -83,7 +83,9 @@ public final class OwnPinsView: NSView {
     /// - Parameter isAtOnce: for somebody else, as they are shown.
     public func refresh(isAtOnce: Bool = false) {
         guard isAtOnce || session.attention.allows(.onApp) else { return }
-        let new = Self.entries(of: subject, in: session.project)
+        // One note can belong to several of them.
+        var seen: Set<Entry> = []
+        let new = subjects.flatMap { Self.entries(of: $0, in: session.project) }.filter { seen.insert($0).inserted }
         guard new != entries else { return }
         entries = new
         fill()

@@ -18,13 +18,19 @@ public struct SubjectLook: Equatable {
         (self.name, self.kind, self.line, self.icon, self.color) = (name, kind, line, icon, color)
     }
 
+    /// Somebody the reading found, whom the book doesn't have yet. They look as they will once it has them.
+    public init(found name: String, _ subject: Subject, _ finding: Finding, in project: Project) {
+        let kind = project.kind(of: subject, finding: finding)
+        self.init(name: name, kind: kind?.name.string ?? "", icon: kind?.icon.name.string ?? "tag", color: kind?.color.chosen ?? Self.sceneColor)
+    }
+
     /// Text of the book isn't a kind of its own, so it has the quietest of the colours.
     static let sceneIcon = "text.alignleft", chapterIcon = "book.closed"
     static var sceneColor: NSColor { Pastel.sand.choice.chosen }
 
     /// Nil for what isn't in the book.
     /// - Parameter contents: what the sidebar calls everything.
-    init?(_ subject: Subject, in project: Project, _ contents: Contents) {
+    public init?(_ subject: Subject, in project: Project, _ contents: Contents) {
         switch subject.form {
         case .item:
             guard let item = project.item(ItemID(subject.uuid)) else { return nil }

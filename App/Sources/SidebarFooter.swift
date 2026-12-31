@@ -18,7 +18,7 @@ final class SidebarFooter: NSView {
     private let filter = FooterButton()
     private let filterMark = LabelMark(), filterText = NSTextField(labelWithString: "")
     private let showAll = FooterButton()
-    private let filterLine: NSStackView
+    private let filterLine: NSStackView, all = NSStackView()
     private var words: WordLine?
 
     override init(frame: NSRect) {
@@ -59,7 +59,7 @@ final class SidebarFooter: NSView {
         let countLine = NSStackView(views: [count, filter])
         countLine.spacing = 4
 
-        let all = NSStackView(views: [filterLine, countLine])
+        for part in [filterLine, countLine] { all.addArrangedSubview(part) }
         all.orientation = .vertical
         all.spacing = 0
         all.translatesAutoresizingMaskIntoConstraints = false
@@ -89,10 +89,18 @@ final class SidebarFooter: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() { layer?.backgroundColor = RowLook.tint.cgColor }
 
-    private static let inset: CGFloat = 8
+    static let inset: CGFloat = 8
     /// Digits of one width, so that the line stands still while the author writes.
     static var font: NSFont {
         .monospacedDigitSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .regular)
+    }
+
+    // MARK: A place of its own
+
+    /// A row above the words, for a place in the window that is no part of the text. It can come and go.
+    func add(_ row: NSView) {
+        all.insertArrangedSubview(row, at: 0)
+        row.widthAnchor.constraint(equalTo: all.widthAnchor).isActive = true
     }
 
     // MARK: Words

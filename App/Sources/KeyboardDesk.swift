@@ -86,6 +86,8 @@ final class KeyboardDesk: NSObject {
     /// The author no longer writes in there. What they do next is about somewhere else, so the keyboard goes there, until
     /// they come back.
     func setAside(_ view: NSView) {
+        // Where they were before that is no longer the last place.
+        aside.removeObject(forKey: view)
         guard let last, last.isDescendant(of: view) else { return }
         aside.setObject(Aside(last, selection), forKey: view)
         self.last = nil

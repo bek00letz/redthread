@@ -54,7 +54,7 @@ final class ProjectWindowController: NSWindowController {
             // While looking back the rows are out of sight, so nothing may move them.
             if versions == nil { split.stepRow(step) } else { NSSound.beep() }
         }
-        window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
+        window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.placeForKeyboard }
         window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
         alone = PageAlone(window, split) { [weak self] in self?.queue.shown.map { $0.kind != .news } ?? false }
         window.minSize = NSSize(width: 380, height: 320)
@@ -308,7 +308,7 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
 
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
-        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): isWriting && split.editor != nil && session.isEditable
+        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): isWriting && split.editor != nil && !split.pinboard.isOpen && session.isEditable
         default: true
         }
     }

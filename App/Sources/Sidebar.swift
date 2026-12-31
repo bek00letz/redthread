@@ -39,6 +39,8 @@ final class SidebarController: NSViewController {
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }
+    /// Puts on a dragged row what else it is, for the pinboard.
+    var onCarry: (ContentsItem.ID, NSPasteboardItem) -> Void = { _, _ in }
     /// What VoiceOver offers for a row: opening it beside, and the same moves, because it can't drag.
     var spokenMoves: (ContentsItem.ID) -> [NSAccessibilityCustomAction] = { _ in [] }
 
@@ -115,7 +117,12 @@ final class SidebarController: NSViewController {
         outline.action = #selector(clicked)
         outline.onLeave = { [weak self] in self?.onLeave() }
         // After the keyboard has moved on, not while it is moving.
-        outline.onRest = { [weak self] in DispatchQueue.main.async { self?.tidy() } }
+        outline.onRest = { [weak self] in
+            DispatchQueue.main.async {
+                self?.tidy()
+                self?.markAgain()
+            }
+        }
         outline.setAccessibilityLabel("Contents")
         prepareForEditing()
 
@@ -334,12 +341,24 @@ final class SidebarController: NSViewController {
         return nil
     }
 
+    /// The author is at none of the rows, because something else stands in the page's place.
+    var isElsewhere = false { didSet { if isElsewhere != oldValue { markAgain() } } }
+
+    private func markAgain() { if isElsewhere || outline.selectedRow < 0, let marked { mark(marked.section, scene: marked.scene) } }
+
     /// Marks where the author is. A chapter stays marked as a whole until a scene in it was chosen.
     /// - Parameter isChoice: the scene itself is meant, not only the chapter it is in.
     func mark(_ section: SectionID, scene: SceneID?, isChoice: Bool = false) {
         marked = (section, scene)
         if naming != nil { return }
         follow(section)
+        // Someone who goes through the list with the keyboard has to see where they are in it.
+        if isElsewhere, view.window?.firstResponder !== outline {
+            isQuiet = true
+            outline.deselectAll(nil)
+            isQuiet = false
+            return
+        }
         var target = find(rows, .section(section))
         var isScene = isChoice
         if let selected = outline.item(atRow: outline.selectedRow) as? Row, case .scene(_, in: section) = selected.item.id {
@@ -381,7 +400,10 @@ final class SidebarController: NSViewController {
     }
 
     /// Hands the arrow keys to the list.
-    func focus() { view.window?.makeFirstResponder(outline) }
+    func focus() {
+        view.window?.makeFirstResponder(outline)
+        markAgain()
+    }
 
     private func canOpen(_ row: Row) -> Bool { row.item.id.section != nil }
 }

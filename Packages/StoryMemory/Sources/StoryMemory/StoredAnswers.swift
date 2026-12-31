@@ -77,7 +77,7 @@ extension StoryRecord {
 }
 
 extension EntityKind {
-    fileprivate var finding: Finding {
+    public var finding: Finding {
         switch self {
         case .person: .person
         case .place: .place

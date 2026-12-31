@@ -48,6 +48,7 @@ enum MainMenu {
             item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
             item("Writing history", #selector(ProjectSplitController.showWritingHistory(_:))),
             people(),
+            item(Pinboard.name, #selector(ProjectSplitController.togglePinboard(_:)), "b", [.command, .control]),
         ] + (hasHoles ? [item("Holes", #selector(ProjectSplitController.showHoles(_:)))] : []) + [
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),
         ] + (rows.isEmpty ? [] : [.separator()] + rows) + [

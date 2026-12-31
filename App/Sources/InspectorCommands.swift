@@ -35,7 +35,8 @@ extension ProjectSplitController {
         inspector.people.authorMoved()
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
-        inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) })
+        let chapter = editor.map { Subject.section($0.section) }
+        inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) }, [owner.map(pinboard.subject), chapter].compactMap(\.self))
         if inspector.isShowingLastPlaces { inspector.lastPlaces.keep { session.project.section(of: $0.id) != nil } }
     }
 
@@ -95,6 +96,7 @@ extension ProjectSplitController {
     /// one after the other. After a click on a button it can still be on the page, whose caret is somewhere else.
     private func look(at place: ProjectSession.Place) {
         rememberPlace()
+        showPage()
         if isOnPage(view.window?.firstResponder as? NSView) { inspector.people.focus() }
         editor?.look(at: place)
     }
@@ -102,6 +104,7 @@ extension ProjectSplitController {
     /// The author wants to change these words.
     private func write(after place: ProjectSession.Place) {
         rememberPlace()
+        showPage()
         editor?.write(after: place)
         focusTextFromList()
     }

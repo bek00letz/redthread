@@ -19,6 +19,7 @@ extension ProjectSplitController {
     @objc func addSection(_ sender: Any?) {
         guard let offer = (sender as? NSMenuItem)?.representedObject as? ProjectForm.Offer else { return }
         guard let there = session.project.existing(offer) else { return add(offer) }
+        showPage()
         rememberPlace()
         editor?.show(there)
         editor?.focus()
@@ -27,6 +28,7 @@ extension ProjectSplitController {
     @objc func newChapter(_ sender: Any?) { add(ProjectForm.named(session.project.form).usualSection) }
 
     private func add(_ offer: ProjectForm.Offer) {
+        showPage()
         editor?.finishTyping()
         rememberPlace()
         do {
@@ -173,6 +175,7 @@ extension ProjectSplitController {
 
     private func step(_ change: Int) {
         guard let next = neighbour(change) else { return }
+        showPage()
         editor?.show(next)
         editor?.focus()
     }

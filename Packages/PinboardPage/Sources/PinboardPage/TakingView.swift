@@ -44,6 +44,10 @@ public class TakingView: NSView {
         ring.frame = bounds
     }
 
+    /// What can be dropped here, for a view inside that passes it on.
+    public var types: [NSPasteboard.PasteboardType] { desk.reader.types }
+    public func bringsFile(_ drag: any NSDraggingInfo) -> Bool { desk.reader.bringsFile(drag.draggingPasteboard) }
+
     // MARK: Pins from the board
 
     /// - Parameter place: in the window. Nil when nothing is held any more.
