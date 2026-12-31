@@ -219,19 +219,19 @@ extension LibraryListController {
         return [first, second].filter { !$0.isEmpty }
     }
 
-    func menu(for id: LibraryProject.ID) -> NSMenu {
-        let menu = NSMenu()
+    func items(for id: LibraryProject.ID) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
         withProject(id) { _, project in
             for (index, group) in offers(project).enumerated() {
-                if index > 0 { menu.addItem(.separator()) }
+                if index > 0 { items.append(.separator()) }
                 for offer in group {
                     let item = MenuAction { [weak self] in self?.withProject(id, offer.act) }.item(offer.title, offer.key)
                     item.subtitle = offer.note
-                    menu.addItem(item)
+                    items.append(item)
                 }
             }
         }
-        return menu
+        return items
     }
 
     func spokenActions(_ id: LibraryProject.ID) -> [NSAccessibilityCustomAction] {
@@ -262,12 +262,7 @@ extension LibraryListController {
 extension LibraryListController: NSMenuDelegate, NSMenuItemValidation {
     /// The menu of the row that was clicked on with the other button.
     func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        guard projects.indices.contains(table.clickedRow) else { return }
-        for item in self.menu(for: projects[table.clickedRow].id).items {
-            item.menu?.removeItem(item)
-            menu.addItem(item)
-        }
+        menu.items = projects.indices.contains(table.clickedRow) ? items(for: projects[table.clickedRow].id) : []
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

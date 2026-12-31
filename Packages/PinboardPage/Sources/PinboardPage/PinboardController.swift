@@ -97,7 +97,7 @@ public final class PinboardController: NSViewController, InPlaceOfPage, BoardOwn
         desk.sight = { [weak self] in self.flatMap { $0.isShown && $0.board.visible.width > 0 ? $0.board.visible : nil } }
         refresh()
         // Once the pins are there. An empty board has nothing far from its middle to look at.
-        if let last = session.memory.pinboard { board.viewport = BoardViewport(center: CGPoint(x: last.x, y: last.y), zoom: last.zoom) }
+        board.open(at: session.memory.pinboard.map { BoardViewport(center: CGPoint(x: $0.x, y: $0.y), zoom: $0.zoom) })
     }
 
     func disappear() {
@@ -116,14 +116,7 @@ public final class PinboardController: NSViewController, InPlaceOfPage, BoardOwn
     /// Where the author looks, for the next time.
     public func rememberPlace() {
         guard isShown, !desk.pins.isEmpty else { return }
-        let now = board.viewport
-        session.memory.pinboard = PinboardPlace(x: now.center.x, y: now.center.y, zoom: now.zoom)
-    }
-
-    public override func viewDidLayout() {
-        super.viewDidLayout()
-        let safe = view.safeAreaInsets
-        if board.covered.top != safe.top || board.covered.left != safe.left || board.covered.right != safe.right { board.covered = safe }
+        session.memory.pinboard = board.chosenViewport.map { PinboardPlace(x: $0.center.x, y: $0.center.y, zoom: $0.zoom) }
     }
 
     public func focus() { view.window?.makeFirstResponder(board) }

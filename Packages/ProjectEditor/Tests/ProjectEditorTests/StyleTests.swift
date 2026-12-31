@@ -129,7 +129,8 @@ struct StyleTests {
         for form in ProjectForm.all {
             for element in form.elements {
                 let sample = look.sample(of: element, in: LanguageTag(name: "en"))
-                #expect(sample.text.string.contains(element.title))
+                // A scene heading or a name shows its capitals here as well.
+                #expect(sample.text.string.localizedCaseInsensitiveContains(element.title))
                 #expect(sample.text.size().width + sample.indent < 170, "\(element.title)")
                 #expect(sample.text.size().height < 40, "\(element.title)")
             }

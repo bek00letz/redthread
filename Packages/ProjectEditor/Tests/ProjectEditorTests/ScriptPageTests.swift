@@ -142,6 +142,10 @@ struct ScriptPageTests {
     @Test("Control-Tab leaves the page, also from a line where Tab means something")
     func leaving() throws {
         let bench = try bench(.screenplay, [(.action, "")])
+        // Somewhere to go to, also on a Mac where Tab only goes to fields and not to buttons.
+        let field = NSTextField(string: "")
+        bench.window.contentView?.addSubview(field)
+        bench.page.nextKeyView = field
         let event = try #require(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: .control, timestamp: 0, windowNumber: bench.window.windowNumber, context: nil,
             characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48

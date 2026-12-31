@@ -82,7 +82,7 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         isShown = true
         refresh()
         // Once everybody is there. An empty board has nothing far from its middle to look at.
-        if let last = session.memory.people { board.viewport = BoardViewport(center: CGPoint(x: last.x, y: last.y), zoom: last.zoom) }
+        board.open(at: session.memory.people.map { BoardViewport(center: CGPoint(x: $0.x, y: $0.y), zoom: $0.zoom) })
     }
 
     func disappear() {
@@ -101,14 +101,7 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         desk.remember()
         // A board that draws itself anew is seen as a whole again.
         guard !session.memory.stood.isEmpty else { return session.memory.people = nil }
-        let now = board.viewport
-        session.memory.people = PinboardPlace(x: now.center.x, y: now.center.y, zoom: now.zoom)
-    }
-
-    public override func viewDidLayout() {
-        super.viewDidLayout()
-        let safe = view.safeAreaInsets
-        if board.covered.top != safe.top || board.covered.left != safe.left || board.covered.right != safe.right { board.covered = safe }
+        session.memory.people = board.chosenViewport.map { PinboardPlace(x: $0.center.x, y: $0.center.y, zoom: $0.zoom) }
     }
 
     public func focus() { view.window?.makeFirstResponder(board) }

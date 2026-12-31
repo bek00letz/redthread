@@ -497,6 +497,9 @@ final class SidebarOutline: DropOutline {
     /// further in, there is room for the mark of a label beside the arrow.
     func start(ofLevel level: Int) -> CGFloat { 33 + CGFloat(max(0, level - 1)) * indentationPerLevel }
 
+    /// A right click where there is no row opens nothing.
+    override func menu(for event: NSEvent) -> NSMenu? { super.menu(for: event)?.unlessEmpty }
+
     /// With Option, a click is about the second page. The list keeps out of it: nothing is chosen in it, and the keyboard
     /// stays where the author writes.
     override func mouseDown(with event: NSEvent) {

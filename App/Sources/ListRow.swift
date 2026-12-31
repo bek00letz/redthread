@@ -29,6 +29,9 @@ final class RowWords: NSTextField {
 /// A list that Escape leaves at any moment.
 class LeavableTable: NSTableView {
     override func keyDown(with event: NSEvent) { if !passesOnEscape(event) { super.keyDown(with: event) } }
+
+    /// A right click where there is no row opens nothing.
+    override func menu(for event: NSEvent) -> NSMenu? { super.menu(for: event)?.unlessEmpty }
 }
 
 /// And one that Return opens.

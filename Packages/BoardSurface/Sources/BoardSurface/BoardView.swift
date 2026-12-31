@@ -18,7 +18,9 @@ public final class BoardView: NSView {
             plan.textSize = textSize
             canvas.forgetFaces()
             // What was seen at actual size still is.
-            if hasLooked { glide = nil; place(camera.zoomed(to: camera.zoom * textSize / oldValue, at: middle)) }
+            guard hasLooked else { return }
+            glide = nil
+            place(byItself ?? camera.zoomed(to: camera.zoom * textSize / oldValue, at: middle))
         }
     }
     /// From here on every word on a card is shown.
@@ -37,10 +39,6 @@ public final class BoardView: NSView {
             placeEmptyView()
         }
     }
-    /// The part of the view that something else covers, such as a toolbar.
-    public var covered = NSEdgeInsetsZero {
-        didSet { margins = Margins(top: covered.top, left: covered.left, bottom: covered.bottom, right: covered.right) }
-    }
 
     // What the canvas draws. Everything is worked out before it does.
     var plan = Plan()
@@ -52,8 +50,8 @@ public final class BoardView: NSView {
     /// The thread that says all its words while the pointer rests on it.
     var saidThread: BoardID?
     var guides: [Guide] = []
-    var hand = Hand.free
-    var nudge: (ids: Set<BoardID>, by: CGVector)?
+    var hand = Hand.free { didSet { if hand.isFree, !oldValue.isFree { showNews() } } }
+    var nudge: (ids: Set<BoardID>, by: CGVector)? { didSet { if nudge == nil, oldValue != nil { showNews() } } }
     var isHoldingSpace = false
     var showsKeyboard = false
     var settling = Settling()
@@ -64,13 +62,20 @@ public final class BoardView: NSView {
 
     let canvas = Canvas()
     let scroll = PanView()
-    private let paper = Paper()
+    private let paper = Paper(), free = FreeSpace()
+    /// The part of the view that something else covers: a toolbar, or a panel on either side.
     private(set) var margins = Margins()
     private var extent = CGRect.zero
     private var isPlacing = false
     /// Asked for before the view had a size.
-    private var wanted: BoardViewport?
+    private var wanted: BoardViewport?, sought: BoardID?
     private var hasLooked = false
+    /// Who says what is in sight. Until the author moves the view, the board does, and what fits stays in sight whatever happens
+    /// around it. From then on it is their view, and isn't moved back.
+    private enum Sight { case beginning, everything, theirs }
+    private var sight = Sight.beginning
+    /// What came to the board since the view last went by itself.
+    private var news: Set<BoardID> = []
     private(set) var glide: ViewportGlide?
     private var link: CADisplayLink?
     private var lastTick: CFTimeInterval?
@@ -102,6 +107,15 @@ public final class BoardView: NSView {
             view.frame = bounds
             addSubview(view)
         }
+        // AppKit lays nothing out again when only what lies over a view changes. This view has the size of what is free, so it hears of it.
+        free.isHidden = true
+        free.changed = { [weak self] in self?.lookAround() }
+        free.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(free)
+        NSLayoutConstraint.activate([
+            free.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor), free.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor),
+            free.leftAnchor.constraint(equalTo: safeAreaLayoutGuide.leftAnchor), free.rightAnchor.constraint(equalTo: safeAreaLayoutGuide.rightAnchor),
+        ])
         scroll.moved = { [weak self] in self?.didScroll() }
         scroll.pinched = { [weak self] in self?.pinch(by: $0, at: $1, $2) }
         scroll.askedCloser = { [weak self] in self?.lookCloser(at: $0) }
@@ -141,7 +155,9 @@ public final class BoardView: NSView {
         if !picks.isSubset(of: known) { setPicked(picks.intersection(known), tells: true) }
         if work.map({ !known.contains($0.id) }) == true { endWork() }
         placeEmptyView()
+        news = news.union(known.subtracting(before.keys)).intersection(plan.ids)
         if hasLooked { place(glide?.now ?? camera.viewport, keepsPlace: true) } else { lookForTheFirstTime() }
+        showNews()
         NSAccessibility.post(element: self, notification: .layoutChanged)
     }
 
@@ -208,13 +224,23 @@ public final class BoardView: NSView {
 
     // MARK: Looking
 
-    /// Where the author looks. Read it to remember it, and set it to go back there. Until it is set, everything is in sight,
-    /// or of a large board the beginning, as small as it can still be read.
+    /// The board comes into sight: where the author left it, or else with everything on it. Of a large board that is the beginning,
+    /// as small as it can still be read.
+    public func open(at place: BoardViewport?) {
+        if let place { return viewport = place }
+        (sight, glide, wanted) = (.beginning, nil, nil)
+        if hasLooked { self.place(beginning) } else { lookForTheFirstTime() }
+    }
+
+    /// Where the author moved the view to, to remember it for `open`. Nil while the board shows by itself what fits.
+    public var chosenViewport: BoardViewport? { sight == .theirs ? viewport : nil }
+
+    /// Where the author looks. Setting it is the same as moving there by hand.
     public var viewport: BoardViewport {
         get { wanted ?? glide?.to ?? camera.viewport }
         set {
             guard newValue.isSound else { return }
-            glide = nil
+            (glide, sight) = (nil, .theirs)
             if hasLooked { place(newValue) } else { wanted = newValue; lookForTheFirstTime() }
         }
     }
@@ -227,9 +253,20 @@ public final class BoardView: NSView {
     }
 
     /// As when it is seen for the first time.
-    public func lookFromTheBeginning() { go(to: beginning) }
+    public func lookFromTheBeginning() { go(to: beginning, .beginning) }
 
     private var beginning: BoardViewport { camera.beginning(plan.bounds ?? .zero, least: readable, actual: textSize, margins: margins) }
+
+    private var everything: BoardViewport { camera.fitting(plan.bounds ?? .zero, actual: textSize, margins: margins) }
+
+    /// Where the board looks as long as the author hasn't moved it.
+    private var byItself: BoardViewport? {
+        switch sight {
+        case .beginning: beginning
+        case .everything: everything
+        case .theirs: nil
+        }
+    }
 
     private func lookForTheFirstTime() {
         guard camera.size.width > 0, camera.size.height > 0, wanted != nil || !contents.things.isEmpty else { return }
@@ -237,6 +274,61 @@ public final class BoardView: NSView {
         let start = wanted ?? beginning
         wanted = nil
         place(start)
+        if let sought, let rect = room(of: sought) { place(camera.revealing(rect, margins: margins)) }
+        sought = nil
+    }
+
+    private func room(of id: BoardID) -> CGRect? { plan.frame(of: id) ?? plan.route(of: id)?.bounds }
+
+    /// The view has another size, or something else lies over it: a panel that comes or goes, or a toolbar.
+    private func surroundings(_ size: CGSize, _ new: Margins) {
+        let isResized = size != camera.size, looked = goal.visibleFree(margins)
+        (margins, camera.size) = (new, size)
+        placeEmptyView()
+        // A window that is being made larger or smaller takes the board along. Nothing else throws it aside.
+        if hasLooked { keepInSight(looked, isResized: isResized) } else { lookForTheFirstTime() }
+    }
+
+    /// Where the view is going, or is.
+    private var goal: Camera {
+        var there = camera
+        there.viewport = glide?.to ?? camera.viewport
+        return there
+    }
+
+    /// Goes to where the board looks by itself, if anything of that isn't in sight. Nothing moves that doesn't have to, because the
+    /// author may be about to click there. What was picked and in sight stays in sight.
+    /// - Parameter looked: what was in sight before.
+    private func keepInSight(_ looked: CGRect, isResized: Bool = false) {
+        var there = goal
+        if let all = byItself, isResized || !stillShows(there, all) { there.viewport = all }
+        let kept = picks.compactMap(room).filter { looked.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+        if let all = kept.dropFirst().reduce(kept.first, { $0?.union($1) }), there.isRoomy(for: all, margins) || kept.count == 1 {
+            there.viewport = there.revealing(all, margins: margins)
+        }
+        // What nobody has seen yet is there at once.
+        if isResized || !canMove || !canvas.wasDrawn {
+            glide = nil
+            place(there.viewport, keepsPlace: true)
+        } else if there.viewport != goal.viewport {
+            glide = ViewportGlide(from: camera.viewport, to: there.viewport)
+            run()
+        }
+    }
+
+    /// Somebody was found in the book, or something came from elsewhere, and it is out of sight. A board that still looks by itself
+    /// shows them. It waits for the hand to let go.
+    func showNews() {
+        guard hasLooked, hand.isFree, nudge == nil, !news.isEmpty else { return }
+        let looked = goal.visibleFree(margins), isHidden = news.compactMap(plan.frame).contains { !looked.contains($0) }
+        news = []
+        if isHidden, byItself != nil { keepInSight(looked) }
+    }
+
+    /// Whether everything the board would show by itself is in sight from there as well, and as large.
+    private func stillShows(_ there: Camera, _ goal: BoardViewport) -> Bool {
+        guard abs(there.zoom - goal.zoom) < 0.0001, let all = plan.bounds, there.isRoomy(for: all, margins) else { return false }
+        return there.revealing(all, margins: margins) == there.viewport
     }
 
     /// - Parameter keepsPlace: the board may have become smaller. What is looked at stays in sight all the same.
@@ -263,12 +355,20 @@ public final class BoardView: NSView {
     /// Two fingers, the scroll bars, or the board gliding on after them.
     private func didScroll() {
         guard !isPlacing, hasLooked, camera.size.width > 0 else { return }
-        glide = nil
-        let shown = scroll.contentView.bounds
+        let shown = scroll.contentView.bounds, from = camera.visible.origin
+        // AppKit puts the view on whole pixels when it comes into a window. That is nobody's hand.
+        guard abs(shown.minX - (from.x - extent.minX) * camera.zoom) > 0.51 || abs(shown.minY - (from.y - extent.minY) * camera.zoom) > 0.51 else { return }
+        (glide, sight) = (nil, .theirs)
         camera.viewport.center = CGPoint(x: shown.midX / camera.zoom + extent.minX, y: shown.midY / camera.zoom + extent.minY)
         placeWork()
         followHand()
         canvas.needsDisplay = true
+    }
+
+    /// The hand drags the board, or holds something at its edge.
+    func handMoved(to viewport: BoardViewport) {
+        sight = .theirs
+        place(viewport)
     }
 
     /// What the scroll view asks before it springs back from an edge.
@@ -283,8 +383,10 @@ public final class BoardView: NSView {
     }
 
     /// Goes there on a spring that any other movement takes over from.
-    func go(to goal: BoardViewport) {
+    private func go(to goal: BoardViewport, _ sight: Sight = .theirs) {
         guard hasLooked else { return }
+        // Nobody moved anything if it is there already.
+        if sight != .theirs || goal != viewport { self.sight = sight }
         var there = camera
         there.viewport = BoardViewport(center: goal.center, zoom: limits.clamp(goal.zoom))
         let goal = there.held(in: Camera.extent(of: plan.bounds, in: camera.size))
@@ -299,18 +401,15 @@ public final class BoardView: NSView {
 
     /// Brings a thing or a thread into sight, if it isn't.
     public func reveal(_ id: BoardID) {
-        guard let rect = plan.frame(of: id) ?? plan.route(of: id)?.bounds else { return }
+        guard hasLooked else { return sought = id }
+        guard let rect = room(of: id) else { return }
         var camera = camera
         camera.viewport = viewport
         go(to: camera.revealing(rect, margins: margins))
     }
 
     /// The part of the board that is in sight and not covered.
-    public var visible: CGRect {
-        let shown = CGRect(x: margins.left, y: margins.top, width: max(bounds.width - margins.left - margins.right, 0), height: max(bounds.height - margins.top - margins.bottom, 0))
-        let from = camera.toBoard(shown.origin)
-        return CGRect(x: from.x, y: from.y, width: shown.width / camera.zoom, height: shown.height / camera.zoom)
-    }
+    public var visible: CGRect { camera.visibleFree(margins) }
 
     /// Where the pointer is on the board. Nil if it is elsewhere.
     public var pointed: CGPoint? {
@@ -344,7 +443,7 @@ public final class BoardView: NSView {
     @objc public func zoomIn(_ sender: Any?) { step(closer: true) }
     @objc public func zoomOut(_ sender: Any?) { step(closer: false) }
     @objc public func zoomToActualSize(_ sender: Any?) { go(to: camera.zoomed(to: textSize, at: middle)) }
-    @objc public func zoomToFit(_ sender: Any?) { go(to: camera.fitting(plan.bounds ?? .zero, actual: textSize, margins: margins)) }
+    @objc public func zoomToFit(_ sender: Any?) { go(to: everything, .everything) }
 
     enum PinchPhase { case begins, goesOn, ends }
 
@@ -352,7 +451,7 @@ public final class BoardView: NSView {
     func pinch(by part: CGFloat, at place: CGPoint, _ phase: PinchPhase) {
         guard hasLooked else { return }
         if phase == .begins || !isPinching {
-            glide = nil
+            (glide, sight) = (nil, .theirs)
             (isPinching, rawZoom) = (true, camera.zoom)
         }
         rawZoom = min(max(rawZoom * max(1 + part, 0.1), limits.lowest / 8), limits.highest * 8)
@@ -373,7 +472,7 @@ public final class BoardView: NSView {
     func lookCloser(at place: CGPoint) {
         guard case .thing(let id) = plan.hit(place, camera), let frame = plan.frame(of: id) else { return zoomToFit(nil) }
         let close = camera.fitting(frame, actual: textSize, margins: margins)
-        go(to: abs(camera.zoom - close.zoom) < 0.01 ? camera.fitting(plan.bounds ?? .zero, actual: textSize, margins: margins) : close)
+        if abs(camera.zoom - close.zoom) < 0.01 { zoomToFit(nil) } else { go(to: close) }
     }
 
     /// The zoom changes from one moment to the next. Fingers that stay on the trackpad and don't move are at rest.
@@ -448,7 +547,7 @@ public final class BoardView: NSView {
             var viewport = camera.viewport
             viewport.center.x += pull.dx * step / camera.zoom
             viewport.center.y += pull.dy * step / camera.zoom
-            place(viewport)
+            handMoved(to: viewport)
             followHand()
         }
     }
@@ -497,11 +596,17 @@ public final class BoardView: NSView {
 
     public override func layout() {
         super.layout()
+        lookAround()
+    }
+
+    /// Takes in how large the view is, and what lies over it.
+    private func lookAround() {
+        // The scroll view tells of its own new size as well. That is nobody's hand.
+        isPlacing = true
         for view in [canvas, scroll] as [NSView] where view.frame != bounds { view.frame = bounds }
-        placeEmptyView()
-        guard camera.size != bounds.size else { return }
-        camera.size = bounds.size
-        if hasLooked { place(camera.viewport, keepsPlace: true) } else { lookForTheFirstTime() }
+        isPlacing = false
+        let safe = safeAreaInsets, new = Margins(top: safe.top, left: safe.left, bottom: safe.bottom, right: safe.right)
+        if camera.size != bounds.size || margins != new { surroundings(bounds.size, new) } else { placeEmptyView() }
     }
 
     private func placeEmptyView() {
@@ -524,6 +629,7 @@ public final class BoardView: NSView {
 
     public override func viewWillMove(toWindow new: NSWindow?) {
         super.viewWillMove(toWindow: new)
+        canvas.wasDrawn = false
         if new == nil { letGo() }
     }
 
@@ -564,6 +670,21 @@ extension BoardView: NSViewToolTipOwner {
         case .thread(let id): return spokenName(ofThread: id) ?? ""
         case .ground: return ""
         }
+    }
+}
+
+/// Lies where nothing else covers the board, and says when that is elsewhere.
+private final class FreeSpace: NSView {
+    var changed: () -> Void = {}
+    override func setFrameSize(_ size: NSSize) {
+        let isNew = size != frame.size
+        super.setFrameSize(size)
+        if isNew { changed() }
+    }
+    override func setFrameOrigin(_ origin: NSPoint) {
+        let isNew = origin != frame.origin
+        super.setFrameOrigin(origin)
+        if isNew { changed() }
     }
 }
 

@@ -274,9 +274,9 @@ final class QuoteView: NSView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        let items = more(), menu = NSMenu()
-        menu.items = items
-        return items.isEmpty ? nil : menu
+        let menu = NSMenu()
+        menu.items = more()
+        return menu.unlessEmpty
     }
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { NSAccessibilityCustomAction.doing(more()) }

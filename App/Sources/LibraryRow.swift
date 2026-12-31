@@ -21,7 +21,7 @@ final class LibraryCell: NSTableCellView, ListCell {
 
     var onHelp: () -> Void = {}
     var onStop: () -> Void = {}
-    var makeMenu: () -> NSMenu = { NSMenu() }
+    var makeMenu: () -> [NSMenuItem] = { [] }
     var spokenActions: () -> [NSAccessibilityCustomAction] {
         get { title.actions }
         set { title.actions = newValue }
@@ -189,9 +189,7 @@ final class LibraryCell: NSTableCellView, ListCell {
     }
 
     @objc private func press() { if canStop { onStop() } else { onHelp() } }
-    @objc private func showMore() {
-        makeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: more.isFlipped ? more.bounds.maxY + 4 : -4), in: more)
-    }
+    @objc private func showMore() { NSMenu.open(makeMenu(), below: more) }
 }
 
 /// The title of a row. For VoiceOver this is the row, so what can be done with it is found here.

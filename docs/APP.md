@@ -119,6 +119,7 @@ What is meant is in [SCRIPTS.md](SCRIPTS.md).
 
 - **Everything that can be typed as a sign has a button.** Aa opens the text styles (`StylesController`), New scene is a button of its own, + adds sections.
 - **The styles behind Aa are items of the Format menu,** made by the same functions in `WritingMenu`, and the page answers for their state as it does for the menu. How each looks comes from `PageLook.sample`.
+- **A menu with nothing in it doesn't open.** AppKit would show a small white dot. Lists ask `NSMenu.unlessEmpty` in `menu(for:)`, and buttons open theirs with `NSMenu.open(_:below:)`.
 - **The same panel opens at the cursor,** by its command or from the menu of a right click, with New scene in it. `StylesController.toggle` takes where to open it, and nothing else differs. It never opens by itself.
 - **Its shortcut is not decided.** Only `WritingMenu.showStyles` knows it.
 - **No button takes words away.** With words selected, New scene begins with them.
@@ -337,6 +338,8 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **The board does nothing by itself.** It never opens, moves or arranges anything. A double click, Return and Delete only ask.
 - **`Plain` is arithmetic without a view:** the camera, the routes of threads, lining up, what is under the pointer. It is tested without a window.
 - **`Canvas` keeps the picture it drew last** and draws only the strip that came into sight or the part that changed. While the zoom changes it scales that picture, and the sharp one is drawn a little in every frame once the fingers rest, then fades in. Many things that move together slide over the rest as one picture (`Flock`). So no frame draws a large board anew while anything moves. Whatever changes how something looks has to say so with `renew`. Tests compare each of these with a picture drawn anew.
+- **Who says what is in sight is `BoardView.sight`.** Until the author moves the view, the board does: whatever changes around it (`lookAround`) or comes to it (`showNews`), all that fits stays in sight, and nothing moves that doesn't have to. After that it is their view. Only that one is remembered (`chosenViewport`, `open(at:)`). What is picked never ends up under a panel in either.
+- **What lies over a board is read by the board itself,** from the safe area. AppKit lays nothing out again when only that changes, so the hidden `FreeSpace` tells of it.
 - **Scrolling is Apple's,** with an empty view in the scroll view and the canvas behind it. The zoom is ours, because the canvas has to know it at every moment.
 - **Larger text is seen from closer by.** `textSize` says what actual size is, so cards, the room between them and their words grow together, and positions stay as the author made them. The app has to set it from its own text size: macOS tells its text size setting only to Apple's apps.
 - **A thread that only passes a card** has a gap on both sides of it, so it isn't taken for tied. From the keyboard, T starts a thread at what is picked; `Keys.swift` lists every key.

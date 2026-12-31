@@ -138,11 +138,7 @@ final class WordsCell: NSTableCellView, ListCell {
         more.contentTintColor = quiet
     }
 
-    @objc private func showMore() {
-        let menu = NSMenu()
-        menu.items = makeMenu?() ?? []
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: more.isFlipped ? more.bounds.maxY + 4 : -4), in: more)
-    }
+    @objc private func showMore() { NSMenu.open(makeMenu?() ?? [], below: more) }
 }
 
 /// A heading between rows, or a remark after them.

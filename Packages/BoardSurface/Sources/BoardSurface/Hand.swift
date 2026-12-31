@@ -152,7 +152,7 @@ extension BoardView {
             viewport.center.x -= (place.x - last.x) / camera.zoom
             viewport.center.y -= (place.y - last.y) / camera.zoom
             hand = .panning(last: place)
-            self.place(viewport)
+            handMoved(to: viewport)
         case .pressed(let press):
             // A hand that only clicks trembles a little.
             guard hypot(place.x - press.place.x, place.y - press.place.y) > 3 else { return }
@@ -398,6 +398,7 @@ extension BoardView {
         case .thing(let id), .thread(let id): if !picks.contains(id) { setPicked([id], lead: id, tells: true) }
         case .ground: setPicked([], tells: true)
         }
-        return owner?.board(self, menuFor: picks, at: camera.toBoard(place))
+        // AppKit shows a menu with nothing in it as a small white dot.
+        return owner?.board(self, menuFor: picks, at: camera.toBoard(place)).flatMap { $0.items.isEmpty ? nil : $0 }
     }
 }

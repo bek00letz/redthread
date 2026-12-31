@@ -249,15 +249,8 @@ final class CardPage: NSViewController {
         return [.sectionHeader(title: "Add “\(words.short)” to")] + kinds(card.kinds, [words])
     }
 
-    private func open(_ items: [NSMenuItem], from button: NSButton) {
-        let menu = NSMenu()
-        menu.autoenablesItems = true
-        menu.items = items
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.isFlipped ? button.bounds.maxY + 4 : -4), in: button)
-    }
-
-    @objc private func showAdding() { open(addingItems, from: add) }
-    @objc private func showMore() { open(moreItems, from: more) }
+    @objc private func showAdding() { NSMenu.open(addingItems, below: add) }
+    @objc private func showMore() { NSMenu.open(moreItems, below: more) }
 
     private var moreItems: [NSMenuItem] {
         let corrections = (card?.corrections ?? []).map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }

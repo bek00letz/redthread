@@ -224,7 +224,7 @@ extension BoardView {
     private func step(_ direction: Direction) -> Bool {
         endNudge()
         guard let from = lead ?? picks.first(where: { plan.index(of: $0) != nil }), plan.index(of: from) != nil else {
-            guard let id = plan.nearest(to: camera.viewport.center) else { return false }
+            guard let id = plan.nearest(to: camera.toBoard(middle)) else { return false }
             glideTo(id)
             return true
         }
