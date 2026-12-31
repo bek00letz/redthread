@@ -75,10 +75,10 @@ struct Message: Equatable {
         }
     }
 
-    static func replaced(_ count: Int) -> Message {
+    static func replaced(_ count: Int, isRemoved: Bool = false) -> Message {
         Message(
             symbol: "checkmark.circle",
-            text: "\(count == 1 ? "1 place was" : "\(count.formatted()) places were") replaced. What was there before is under Older versions."
+            text: "\(count == 1 ? "1 place was" : "\(count.formatted()) places were") \(isRemoved ? "removed" : "replaced"). What was there before is under Older versions."
         )
     }
 

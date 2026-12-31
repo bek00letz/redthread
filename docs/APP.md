@@ -47,6 +47,7 @@
 ## Footnotes and pictures
 
 - **Each is one character in the text,** U+FFFC, and `PageElement` is what is seen of it. So selecting, deleting, copying and undo need no rules of their own.
+- **A long word makes a title smaller before it breaks** (`PageTitle.fit`). The size is the largest at which the longest word fits on a line, and never less than that of the text. Titles of ordinary words always have the full size, so it doesn't change while they are typed. A word too long even then is hyphenated by the rules of the chapter's language.
 - **A chapter's number is not said twice.** Titles such as “Chapter 1: The lamp”, “IV” or “Prologue” say which part they are, so the small line above them stays empty; its place is kept and nothing moves. `HeadingWords` in ProjectModel decides, for the page as for finding chapters in a Word file, and `SectionNames.beside` and `full` are the only way to put a name next to a title. The title itself is never changed, and where the two numbers differ only the author's shows.
 - **A footnote's number is counted, never saved,** through the whole book in reading order. `SectionEditor` keeps the count of each section.
 - **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
@@ -121,6 +122,7 @@
 - **`FindPattern` is the one answer to what matches.** Curly and straight quotation marks are the same, and so are curly and straight apostrophes, accents typed as one character or as two, and spaces that don't break. «These» are only found as themselves. A plain letter finds the accented one, an accented letter only itself. `FindTests` compares it with a slow, plain search over random text.
 - **What isn't searched:** notes, descriptions of pictures and what was kept of joined scenes, because none of it could be shown.
 - **`BookSearch` holds what is looked for, what was found and where the author is.** The bar and the list both show it, so they can't disagree. When the project changes, the current place and what was unticked go along with the text.
+- **Without a decision there is no `ReplacePlan`.** An empty field is none: the author types new words or ticks “Remove the words” (`BookSearch.isRemoving`).
 - **`ReplacePlan` is the preview and the order.** The list draws its sentences from it, and `ProjectSession.replaceAll` does exactly it, through `Project.rename`: every paragraph has to read as it did in the preview, or nothing changes. It is a `largeChange`, so a version is saved first and it doesn't count as writing.
 - **The bar isn't AppKit's `NSTextFinder`.** That compares letters in its own way, sees the text of one view, and replaces by typing into it. Titles, footnotes, the look of what is replaced and the version from before would all be missing.
 - **A search ends when something else takes the writing's place** (`ProjectSplitController.putAway`): older versions, or looking over chapters and scenes.

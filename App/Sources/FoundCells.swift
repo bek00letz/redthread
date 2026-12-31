@@ -45,7 +45,7 @@ final class FoundChapterCell: NSTableCellView, ListCell {
         self.count.stringValue = count.formatted()
         check.isHidden = tick == nil
         check.state = tick ?? .on
-        check.setAccessibilityLabel("Replace all in \(name)")
+        check.setAccessibilityLabel("Include all in \(name)")
     }
 
     func dress(_ place: RowLook.Place, isInHand: Bool) {
@@ -119,7 +119,7 @@ final class FoundCell: NSTableCellView, ListCell {
         check.isEnabled = !isAlreadySo
         isLeftOut = tick == .off || isAlreadySo
         let whole = sentence.before + sentence.words + sentence.after
-        check.setAccessibilityLabel("Replace in: \(whole)")
+        check.setAccessibilityLabel("Include: \(whole)")
         words.toolTip = whole
         dress()
     }

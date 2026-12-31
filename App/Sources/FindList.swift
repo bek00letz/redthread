@@ -17,7 +17,7 @@ final class FindListController: NSViewController {
     private var search: BookSearch? { owner?.search }
     private var isMarking = false
 
-    private let field = FindField(), new = ReplaceField()
+    private let field = FindField(), new = ReplaceField(), removing = ReplaceLine()
     private let status = NSTextField(labelWithString: "")
     private let replaceSwitch = ReplaceSwitch()
     private let table = NSTableView(), scroll = NSScrollView()
@@ -39,7 +39,8 @@ final class FindListController: NSViewController {
         // Return never replaces everywhere at once. That is what the button is for.
         new.onReturn = { [weak self] in self?.owner?.step(true) }
         new.onClose = { [weak self] in self?.owner?.close() }
-        new.isHidden = true
+        removing.onRemove = { [weak self] in self?.search?.remove($0) }
+        for part in [new, removing] { part.isHidden = true }
 
         status.font = SidebarFooter.font
         status.textColor = RowLook.quiet
@@ -55,7 +56,7 @@ final class FindListController: NSViewController {
         done.setContentCompressionResistancePriority(.required, for: .horizontal)
         let line = NSStackView(views: [status, replaceSwitch, done])
         line.spacing = 6
-        head.setViews([field, line, new], in: .top)
+        head.setViews([field, line, new, removing], in: .top)
         head.orientation = .vertical
         head.alignment = .width
         head.spacing = 8
@@ -90,7 +91,7 @@ final class FindListController: NSViewController {
         every.allowsMixedState = true
         every.target = self
         every.action = #selector(toggleEvery)
-        every.setAccessibilityLabel("Replace all of them")
+        every.setAccessibilityLabel("Include all of them")
         replace.target = self
         replace.action = #selector(replaceTicked)
         replace.setAccessibilityIdentifier("ReplaceTicked")
@@ -162,7 +163,8 @@ final class FindListController: NSViewController {
 
     private func showButton(_ search: BookSearch) {
         let count = search.plan?.count ?? 0, places = search.result.matches.count
-        replace.title = count == 0 ? "Replace" : "Replace \(count.formatted())"
+        replace.title = count == 0 ? search.verb : "\(search.verb) \(count.formatted())"
+        removing.show(search)
         replace.isEnabled = count > 0 && !search.isAtWork
         replace.toolTip = search.plan?.summary
         every.isEnabled = places > 0 && !search.isAtWork
@@ -171,7 +173,7 @@ final class FindListController: NSViewController {
 
     private func showReplacing(_ isShown: Bool) {
         guard new.isHidden == isShown else { return }
-        let parts = [new, foot, footEdge].compactMap { $0 as NSView? }
+        let parts = [new, removing, foot, footEdge].compactMap { $0 as NSView? }
         guard view.window?.isVisible == true, !Motion.isReduced else { return parts.forEach { $0.isHidden = !isShown } }
         NSAnimationContext.runAnimationGroup { context in
             Motion.settle(context, 0.25)

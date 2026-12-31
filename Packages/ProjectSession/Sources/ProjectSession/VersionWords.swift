@@ -9,7 +9,7 @@ extension VersionFailure {
         /// A chapter by its name, or nil for the whole project.
         case bringingBack(String?)
         /// Words that were found.
-        case replacing
+        case replacing, removing
         /// The chapters and scenes, as they were arranged on a copy.
         case arranging
     }
@@ -22,6 +22,7 @@ extension VersionFailure {
         case .bringingBack(let name?): "\(Quoted.name(name)) wasn’t brought back"
         case .bringingBack(nil): "The version wasn’t brought back"
         case .replacing: "The words weren’t replaced"
+        case .removing: "The words weren’t removed"
         case .arranging: "The chapters and scenes weren’t changed"
         }
         // Bringing back starts with a version of what is there now. That is usually what failed.
@@ -29,7 +30,7 @@ extension VersionFailure {
         case .saving: "Your writing is safe in \(app)."
         case .looking: "Nothing is lost. Your writing is still here."
         case .bringingBack: "Nothing was changed."
-        case .replacing: "Nothing was changed."
+        case .replacing, .removing: "Nothing was changed."
         case .arranging: "Your book is as it was."
         }
         let advice = switch self {

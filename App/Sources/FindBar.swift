@@ -12,7 +12,7 @@ final class FindBarController: NSSplitViewItemAccessoryViewController {
     private let steps = NSSegmentedControl()
     private let replaceSwitch = ReplaceSwitch()
     private let one = NSButton(title: "Replace", target: nil, action: nil), all = NSButton(title: "Replace all", target: nil, action: nil)
-    private let preview = NSTextField(labelWithString: "")
+    private let line = ReplaceLine()
     private let replacing = NSStackView()
     private var statusWidth: NSLayoutConstraint?
 
@@ -20,6 +20,7 @@ final class FindBarController: NSSplitViewItemAccessoryViewController {
         field.onLook = { [weak self] in self?.owner?.look($0) }
         field.onStep = { [weak self] in self?.owner?.step($0) }
         field.onClose = { [weak self] in self?.owner?.close() }
+        line.onRemove = { [weak self] in self?.owner?.search.remove($0) }
         new.onChange = { [weak self] in self?.owner?.search.replace(with: $0) }
         new.onReturn = { [weak self] in self?.owner?.replaceCurrent() }
         new.onClose = { [weak self] in self?.owner?.close() }
@@ -61,14 +62,7 @@ final class FindBarController: NSSplitViewItemAccessoryViewController {
         let fields = NSStackView(views: [new, one, all])
         fields.spacing = 8
 
-        preview.font = .preferredFont(forTextStyle: .subheadline)
-        preview.textColor = .secondaryLabelColor
-        preview.lineBreakMode = .byTruncatingTail
-        preview.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        preview.setAccessibilityIdentifier("ReplacePreview")
-        // It keeps its room when there is nothing to say, so that the page below never moves while the author types.
-        preview.heightAnchor.constraint(equalToConstant: ceil(preview.font?.boundingRectForFont.height ?? 14)).isActive = true
-        replacing.setViews([fields, preview], in: .top)
+        replacing.setViews([fields, line], in: .top)
         replacing.orientation = .vertical
         replacing.alignment = .leading
         replacing.spacing = 4
@@ -80,7 +74,7 @@ final class FindBarController: NSSplitViewItemAccessoryViewController {
         rows.spacing = 8
         rows.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
         for row in [finding, replacing] { row.widthAnchor.constraint(equalTo: rows.widthAnchor, constant: -24).isActive = true }
-        for row in [fields, preview] as [NSView] { row.widthAnchor.constraint(equalTo: replacing.widthAnchor).isActive = true }
+        for row in [fields, line] as [NSView] { row.widthAnchor.constraint(equalTo: replacing.widthAnchor).isActive = true }
         view = rows
         view.setAccessibilityElement(true)
         view.setAccessibilityRole(.group)
@@ -114,12 +108,12 @@ final class FindBarController: NSSplitViewItemAccessoryViewController {
         replaceSwitch.state = search.isReplacing ? .on : .off
         new.show(search.replacement)
         let count = search.plan?.count ?? 0
-        one.isEnabled = !search.result.matches.isEmpty && !search.isAtWork
+        one.title = search.verb
+        all.title = "\(search.verb) all"
+        one.isEnabled = search.plan != nil && !search.result.matches.isEmpty && !search.isAtWork
         all.isEnabled = count > 0 && !search.isAtWork
-        all.toolTip = count == 0 ? nil : "Replaces \(count == 1 ? "1 place" : "\(count.formatted()) places") in \(name)"
-        let words = search.plan?.summary ?? ""
-        preview.stringValue = words
-        preview.toolTip = words
+        all.toolTip = count == 0 ? nil : "\(search.verb)s \(count == 1 ? "1 place" : "\(count.formatted()) places") in \(name)"
+        line.show(search)
         showReplacing(search.isReplacing)
     }
 

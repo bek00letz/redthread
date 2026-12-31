@@ -123,13 +123,51 @@ struct BookSearchTests {
         #expect(session.project == before && !search.isAtWork)
     }
 
+    @Test func anEmptyFieldDecidesNothing() async throws {
+        search.open(.project, at: at(0), isReplacing: true)
+        search.look(for: FindQuery("tide"))
+        await settle { search.result.matches.count == 14 }
+        #expect(search.plan == nil && search.verb == "Replace")
+        #expect(FoundSentence(0, in: search.result, search.plan).state == .found)
+        let before = session.project
+        #expect(try await search.replaceAll(undoName: { "\($0)" }, keeping: "Before") == 0)
+        #expect(session.project == before)
+
+        // Typing something and deleting it again leaves it at that.
+        search.replace(with: "wave")
+        #expect(search.plan?.count == 14)
+        search.replace(with: "")
+        #expect(search.plan == nil)
+
+        search.remove(true)
+        #expect(search.plan?.count == 14 && search.verb == "Remove" && search.versionName == "Before removing “tide”")
+        #expect(search.plan?.summary == "“tide” is removed, “Tide” is removed, “TIDE” is removed")
+        #expect(FoundSentence(0, in: search.result, search.plan).state == .takenOut)
+        // New words are the end of removing, and so is putting the replacing away.
+        search.replace(with: "wave")
+        #expect(!search.isRemoving && search.verb == "Replace")
+        search.remove(true)
+        #expect(!search.isRemoving)
+        search.replace(with: "")
+        search.remove(true)
+        search.show(isReplacing: false)
+        search.show(isReplacing: true)
+        #expect(search.plan == nil)
+
+        search.remove(true)
+        #expect(try await search.replaceAll(undoName: { "\(search.verb) \($0)" }, keeping: search.versionName) == 14)
+        #expect(session.undoName == "Remove 14")
+        await settle { search.result.matches.isEmpty }
+        session.undo()
+        #expect(session.project == before)
+    }
+
     @Test func saysWhatIsGoingOn() async throws {
         #expect(search.status == "")
         search.open(.project, at: at(0), isReplacing: true)
         search.look(for: FindQuery("tide"))
         await settle { search.result.matches.count == 14 }
         #expect(search.status == "14 found")
-        #expect(search.plan?.summary == "“tide” is taken out, “Tide” is taken out, “TIDE” is taken out")
         search.replace(with: "wave")
         #expect(search.plan?.summary == "“tide” becomes “wave”, “Tide” becomes “Wave”, “TIDE” becomes “WAVE”")
         let note = try #require(search.result.matches.firstIndex { if case .footnote = $0.text.kind { true } else { false } })

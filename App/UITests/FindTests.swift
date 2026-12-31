@@ -108,6 +108,31 @@ final class FindTests: AppTestCase {
         assertComes(app.popovers.staticTexts["0 written"].firstMatch, "No written words")
     }
 
+    /// An empty field decides nothing. Taking the words out is asked for, shown, and then done.
+    func testRemovingInTheProject() {
+        start()
+        let before = text
+        app.typeKey("f", modifierFlags: [.command, .shift])
+        assertComes(field, "The list")
+        app.typeText("tide")
+        wait("All of them") { self.status == "14 found" }
+        window.descendants(matching: .any)["ReplaceSwitch"].firstMatch.click()
+        assertComes(replacement, "The field for the new words")
+        let button = window.buttons["ReplaceTicked"].firstMatch
+        assertComes(button, "The button")
+        XCTAssertFalse(button.isEnabled, "Nothing is decided yet")
+        XCTAssertEqual(button.title, "Replace")
+        keep("replace-list-undecided")
+        window.checkBoxes["RemoveWords"].firstMatch.click()
+        assertComes(window.buttons["Remove 14"].firstMatch, "The button that says what it does")
+        keep("remove-list")
+        window.buttons["Remove 14"].firstMatch.click()
+        wait("None is left") { !self.text.lowercased().contains("tide") }
+        assertComes(window.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "14 places were removed")).firstMatch, "The word that it is done")
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo") { self.text == before }
+    }
+
     /// While the keyboard is in a field, Undo is about the words in it. The book could change out of sight.
     func testUndoInAFieldLeavesTheBookAlone() {
         start()

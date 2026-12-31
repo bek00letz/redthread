@@ -25,7 +25,10 @@ extension BookSearch {
     }
 
     /// What the version from before a replacement is called.
-    public var versionName: String { "Before replacing \(Quoted.name(Self.short(query.words)))" }
+    public var versionName: String { "Before \(isRemoving ? "removing" : "replacing") \(Quoted.name(Self.short(query.words)))" }
+
+    /// What the buttons and Undo call it.
+    public var verb: String { isRemoving ? "Remove" : "Replace" }
 
     nonisolated fileprivate static func short(_ words: String) -> String {
         let line = SectionNames.line(words)
@@ -43,7 +46,7 @@ extension ReplacePlan {
         if all.isEmpty { return "Everything already reads like that." }
         let shown = all.prefix(4).map { old, new in
             let old = Quoted.name(BookSearch.short(old))
-            return new.isEmpty ? "\(old) is taken out" : "\(old) becomes \(Quoted.name(BookSearch.short(new)))"
+            return new.isEmpty ? "\(old) is removed" : "\(old) becomes \(Quoted.name(BookSearch.short(new)))"
         }
         let rest = all.count - shown.count
         return shown.joined(separator: ", ") + (rest > 0 ? ", and \(rest) more" : "")

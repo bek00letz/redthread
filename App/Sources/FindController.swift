@@ -176,19 +176,20 @@ final class FindController {
     func replaceCurrent() {
         split.editor?.finishTyping()
         let latest = split.session.history.past.last?.id
-        do throws(VersionFailure) { try search.replaceCurrent(undoName: "Replace", from: wentElsewhere) } catch { explain(error) }
+        do throws(VersionFailure) { try search.replaceCurrent(undoName: search.verb, from: wentElsewhere) } catch { explain(error) }
         // Without a change it only went to the next place.
         if split.session.history.past.last?.id != latest { UndoDesk.shared.offer(split.session) }
     }
 
     func replaceAll() {
         split.editor?.finishTyping()
+        let verb = search.verb, isRemoving = search.isRemoving
         Task {
             do throws(VersionFailure) {
-                let count = try await search.replaceAll(undoName: { "Replace \($0.formatted())" }, keeping: search.versionName)
+                let count = try await search.replaceAll(undoName: { "\(verb) \($0.formatted())" }, keeping: search.versionName)
                 guard count > 0 else { return }
                 UndoDesk.shared.offer(split.session)
-                (split.view.window?.windowController as? ProjectWindowController)?.say(.replaced(count))
+                (split.view.window?.windowController as? ProjectWindowController)?.say(.replaced(count, isRemoved: isRemoving))
             } catch {
                 explain(error)
             }
@@ -196,7 +197,7 @@ final class FindController {
     }
 
     private func explain(_ failure: VersionFailure) {
-        if let window = split.view.window { failure.words(.replacing, app: Product.name).show(on: window) }
+        if let window = split.view.window { failure.words(search.isRemoving ? .removing : .replacing, app: Product.name).show(on: window) }
     }
 
     // MARK: The words every app on the Mac looks for

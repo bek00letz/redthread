@@ -26,12 +26,15 @@ public final class BookSearch {
     public private(set) var scope: BookFinder.Scope?
     public private(set) var query = FindQuery()
     public private(set) var replacement = ""
+    /// The author chose to take the words out. An empty field alone decides nothing.
+    public private(set) var isRemoving = false
     public private(set) var isReplacing = false
     public private(set) var result = FindResult(FindQuery())
     /// What the author unticked in the list.
     public private(set) var leftOut: Set<FindMatch.ID> = []
     public private(set) var current: Int?
-    /// What replacing would do now, or nil if it wasn't asked for.
+    /// What replacing would do now. Nil if it wasn't asked for, or nothing was said yet about what comes in place of the
+    /// words.
     public private(set) var plan: ReplacePlan?
     public private(set) var isLate = false
     public private(set) var isAtWork = false
@@ -81,6 +84,7 @@ public final class BookSearch {
         current = nil
         isLate = false
         isReplacing = false
+        isRemoving = false
         plan = nil
         onChange(.found)
         let finder = finder
@@ -146,7 +150,7 @@ public final class BookSearch {
             current = nil
             if goes, case .page? = scope { current = nearest(to: start, isForward: true) }
         }
-        plan = isReplacing ? ReplacePlan(new, with: replacement, leftOut: leftOut) : nil
+        plan = planned
         onChange(isSame ? .followed : .found)
         if isArriving || !isSame, let currentMatch { onArrive(currentMatch) }
         isArriving = false
@@ -194,12 +198,21 @@ public final class BookSearch {
     public func show(isReplacing: Bool) {
         guard isReplacing != self.isReplacing else { return }
         self.isReplacing = isReplacing && session.isEditable
+        isRemoving = false
         planAnew()
     }
 
     public func replace(with words: String) {
         guard words != replacement else { return }
         replacement = words
+        isRemoving = false
+        planAnew()
+    }
+
+    /// Takes the words out, with nothing in their place. New words are the end of that.
+    public func remove(_ isRemoving: Bool) {
+        guard isRemoving != self.isRemoving, isReplacing, replacement.isEmpty else { return }
+        self.isRemoving = isRemoving
         planAnew()
     }
 
@@ -209,8 +222,13 @@ public final class BookSearch {
     }
 
     private func planAnew() {
-        plan = isReplacing ? ReplacePlan(result, with: replacement, leftOut: leftOut) : nil
+        plan = planned
         onChange(.planned)
+    }
+
+    private var planned: ReplacePlan? {
+        guard isReplacing, isRemoving || !replacement.isEmpty else { return nil }
+        return ReplacePlan(result, with: replacement, leftOut: leftOut)
     }
 
     /// Replaces the current one and goes on to the next. If the author isn't at one, it only goes there.
