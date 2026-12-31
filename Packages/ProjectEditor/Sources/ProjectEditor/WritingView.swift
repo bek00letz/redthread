@@ -270,7 +270,10 @@ final class WritingView: NSTextView {
     }
 
     override func draw(_ rect: NSRect) {
+        // AppKit leaves drawing cut off at the edges of the text, and a frame around the first word reaches past them.
+        NSGraphicsContext.saveGraphicsState()
         super.draw(rect)
+        NSGraphicsContext.restoreGraphicsState()
         // On top, because the colour of a selection may reach past the words.
         guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty else { return }
         let visible = characters(in: rect, layoutManager, textContainer)

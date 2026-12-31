@@ -25,7 +25,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     let clipboard: Clipboard
     /// Owns the layout. A text view made by hand does not keep its storage alive.
     let storage = NSTextStorage()
-    let layout = NSLayoutManager()
+    let layout: NSLayoutManager = PageLayout()
     let page: WritingView
     private let scroll = NSScrollView()
     private let titleField = PageTitle()

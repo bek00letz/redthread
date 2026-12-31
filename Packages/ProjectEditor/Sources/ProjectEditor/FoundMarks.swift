@@ -173,6 +173,22 @@ extension WritingView {
     }
 }
 
+/// The words that were found last are selected, so that the cursor is there afterwards. While the keyboard is in the
+/// field, the frame alone says where they are. The grey of a resting selection behind it would only be in the way.
+final class PageLayout: NSLayoutManager {
+    override func fillBackgroundRectArray(_ rects: UnsafePointer<NSRect>, count: Int, forCharacterRange range: NSRange, color: NSColor) {
+        // AppKit draws on the main thread, without saying so.
+        nonisolated(unsafe) let view = firstTextView
+        let isFramed = MainActor.assumeIsolated {
+            guard let page = view as? WritingView, page.window?.firstResponder !== page, page.selectedRange().length > 0 else { return false }
+            let selection = page.selectedRange()
+            return NSIntersectionRange(range, selection).length > 0
+                && page.owner?.foundMarks.words.contains { $0.isCurrent && NSRange($0.range) == selection } == true
+        }
+        if !isFramed { super.fillBackgroundRectArray(rects, count: count, forCharacterRange: range, color: color) }
+    }
+}
+
 extension WritingViewOwner {
     /// Only the page has any. A footnote is open while the author writes in it.
     var foundMarks: FoundMarks { FoundMarks() }
