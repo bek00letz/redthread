@@ -7,7 +7,7 @@ import StoryTime
 import Testing
 
 struct ScoreTests {
-    static let stories = ["first-story"]
+    static let stories = ["first-story", "second-story"]
 
     @Test func scores() async throws {
         var lines = ["# Facts in the practice stories", ""]

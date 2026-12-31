@@ -1,0 +1,16 @@
+{
+  "answers" : {
+    "person" : {
+      "carried a pocket watch" : "belongings",
+      "collected keys" : "things or animals they own or carry",
+      "had a Tarn accent and a Tarn way of counting change" : "origin",
+      "had a weak heart" : "body",
+      "had perfect pitch" : "talent",
+      "kept the keys in a biscuit tin under her bed" : "belongings",
+      "kept the stove going" : "a job",
+      "kept the tin" : "belongings",
+      "was thirty-six" : "age"
+    }
+  },
+  "model" : "apple-on-device/12586622/27.2"
+}
