@@ -45,6 +45,16 @@ When a tradeoff comes up between shipping fast and getting these details right, 
 - Never ask the author to write the same thing twice.
 - No accounts, analytics or telemetry.
 
+## Nothing gets between the author and the page
+
+- While someone types, nothing appears, moves, counts or changes colour outside their sentence, except when words are at risk.
+- What isn't urgent waits for a pause, and leaves at the first letter.
+- The app never opens a question, a card or a board by itself.
+- A feature stays out of sight until it is first used.
+- The writing window has five buttons and one line of text. Another permanent button has to be a good one, and the author decides whether it is.
+
+The whole list is at the top of [docs/DESIGN.md](docs/DESIGN.md).
+
 ## Sizes on the Mac
 
 Use standard Mac control sizes, with the whole row or button clickable. The 44pt minimum applies to touch, on iPad.

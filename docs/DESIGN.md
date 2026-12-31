@@ -8,7 +8,7 @@ Decided by the author: the worry is not how many things the app can do, but drow
 2. **What isn't urgent waits** for the next opening or until it is asked for, and leaves at the first letter.
 3. **The app never opens a question, a card or a board by itself.**
 4. **A feature is invisible until it is first used.**
-5. **The writing window has five buttons and one line of text.** Something new replaces one of them, or lives in the side panel or in one separate room for the story.
+5. **The writing window has five buttons and one line of text.** Something new replaces one of them, or lives in the side panel or in one separate room for the story. Another button isn't forbidden, but it has to be a good one: useful in most writing sessions, with no better home, and the author has seen it and said yes.
 
 What follows from them:
 
