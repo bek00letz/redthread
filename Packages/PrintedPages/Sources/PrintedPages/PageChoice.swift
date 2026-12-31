@@ -55,6 +55,9 @@ public struct PageChoice: Hashable, Sendable {
         }
     }
 
+    /// Both in a few words.
+    public var shortName: String { "\(kind == .book ? "Book" : "Manuscript"), \(Self.name(of: size))" }
+
     public var explanation: String {
         kind == .book ? "Set like a printed book, with the chapter at the top." : "Double spaced, with author, title and number on every page."
     }

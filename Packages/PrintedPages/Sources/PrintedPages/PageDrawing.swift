@@ -5,16 +5,17 @@ import ProjectModel
 
 /// Draws pages, for paper, a PDF or the screen. Use one for many pages: it keeps the fonts.
 public final class PageDrawing {
-    private let book: PrintedPages, fonts: Fonts
+    let book: PrintedPages, fonts: Fonts
     private let ink: PictureInk
     private var last: (text: Int, attributed: NSAttributedString)?
     /// A picture that was there when the pages were laid out can't be read any more. Its place is empty.
     public private(set) var hasLostPicture = false
 
-    public init(_ book: PrintedPages) {
+    /// - Parameter dots: how many to an inch a picture needs, for a screen. Nil for paper and PDFs.
+    public init(_ book: PrintedPages, dots: Double? = nil) {
         self.book = book
         fonts = Fonts(book.design)
-        ink = PictureInk(book.pictures)
+        ink = PictureInk(book.pictures, dots: dots)
     }
 
     /// - Parameters:
@@ -66,7 +67,7 @@ public final class PageDrawing {
         if isRead { CGPDFContextEndTag(context) }
     }
 
-    private func attributed(_ text: Int) -> NSAttributedString {
+    func attributed(_ text: Int) -> NSAttributedString {
         if let last, last.text == text { return last.attributed }
         let made = fonts.attributed(book.texts[text])
         last = (text, made)

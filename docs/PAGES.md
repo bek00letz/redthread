@@ -1,6 +1,6 @@
 # Pages
 
-How a project becomes pages for paper, a PDF and later the Pages view, and how it becomes an e-book. The code is in `Packages/PrintedPages`. It has no interface and needs nothing beyond what macOS brings. How pages look was decided in [DESIGN.md](DESIGN.md#pages-on-paper). Rules for the app are marked **App**.
+How a project becomes pages for paper, a PDF and the screen, and how it becomes an e-book. The code is in `Packages/PrintedPages`. Reading them on the screen is in `Packages/ReadingPages`, see [APP.md](APP.md#reading-as-pages). `PrintedPages` has no interface and needs nothing beyond what macOS brings. How pages look was decided in [DESIGN.md](DESIGN.md#pages-on-paper). Rules for the app are marked **App**.
 
 ## One layout
 
@@ -8,7 +8,7 @@ How a project becomes pages for paper, a PDF and later the Pages view, and how i
 
 - **A design is data:** size, margins, font, first lines set in or gaps, even or ragged edges, signs between scenes. `PageDesign.manuscript` and `.book` are the two there are.
 - **What goes on a page follows Word files:** the same order, the same scenes left out because nothing is written in them, the same marks around quotes. Nothing from Not placed or the pinboard, no notes, labels or scene titles (`OnlyTheBookTests`, see [WORD.md](WORD.md#making-one)).
-- **Every line knows its paragraph and the place in it,** so a click on a page can lead to the text.
+- **Every line knows its paragraph and the place in it,** so a click on a page can lead to the text. `BookPlace.swift` has the way there and back: the page of a place in the text, and the word at a point of a page. `BookSource` is everything that decides what pages show, for whoever keeps some and asks whether they are still right.
 - **`PageMaker` works on a thread of its own, one book after the other.** Asking for a font can wait for another program of macOS. With several books at once on the threads Swift shares between tasks, all of them waited and nothing went on, which the first tests ran into. Both kinds of work stop when their task is cancelled. A PDF is only there once it is complete.
 - **App:** `report` has a sentence for everything the pages don't show. `losses` has only what is missing; the print window says it above the button, before any paper is used.
 - **The line above a title** comes from `SectionRole.lineAboveTitle`, for paper and for the writing page. Footnotes are counted through the whole book in both.
@@ -72,4 +72,4 @@ No page begins with the last line of a paragraph or ends with the first one of t
 
 ## Not yet
 
-The page layout of scripts (reported), printed contents, the cover of an e-book, the Pages view.
+The page layout of scripts (reported), printed contents, the cover of an e-book.

@@ -72,11 +72,13 @@ final class PictureInk {
     /// An ornament comes again and again. A photo hardly ever does, and takes a lot of room.
     private var small: [Key: CGImage] = [:]
     private static let smallEdge = 600
+    private let dots: Double?
 
-    init(_ reader: @escaping PictureReader) { self.reader = reader }
+    /// - Parameter dots: to an inch, for a screen. Nil for paper.
+    init(_ reader: @escaping PictureReader, dots: Double? = nil) { (self.reader, self.dots) = (reader, dots) }
 
     func image(_ picture: SetPicture) -> CGImage? {
-        let key = Key(name: picture.asset, edge: max(1, Int((max(picture.width, picture.height) / 72 * Self.sharpest).rounded(.up))))
+        let key = Key(name: picture.asset, edge: max(1, Int((max(picture.width, picture.height) / 72 * (dots ?? Self.sharpest)).rounded(.up))))
         if let known = small[key] { return known }
         guard let made = make(key) else { return nil }
         if max(made.width, made.height) <= Self.smallEdge { small[key] = made }
@@ -86,7 +88,7 @@ final class PictureInk {
     private func make(_ key: Key) -> CGImage? {
         guard let data = try? reader(key.name), let drawn = DrawnPicture(data, longest: key.edge) else { return nil }
         // A photo stays packed as one. Every dot of it on its own would make a PDF ten times as large.
-        guard drawn.isPhoto, let photo = drawn.photo(quality: 0.9), let provider = CGDataProvider(data: photo as CFData) else { return drawn.image }
+        guard dots == nil, drawn.isPhoto, let photo = drawn.photo(quality: 0.9), let provider = CGDataProvider(data: photo as CFData) else { return drawn.image }
         return CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) ?? drawn.image
     }
 }
