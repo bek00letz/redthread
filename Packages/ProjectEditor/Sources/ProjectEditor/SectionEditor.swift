@@ -257,9 +257,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         widthDidChange()
     }
 
-    /// Changes the layout while the line at the top stays where it is.
+    /// Changes the layout while the line at the top stays where it is. At the very top that is the title, which may need
+    /// more lines now, so there the page stays as it is.
     private func keepingLine(_ change: () -> Void) {
-        let top = topLine()
+        let top = visibleTop > 0 ? topLine() : nil
         isLayingOut = true
         change()
         if let top { scrollTo(top.position, distance: top.distance) }

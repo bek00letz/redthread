@@ -406,6 +406,19 @@ struct PageTests {
         later.check()
     }
 
+    @Test("A page at its top stays there when the title needs more lines")
+    func topOfThePage() throws {
+        let bench = try Bench(try InventedText.novel(), size: NSSize(width: 900, height: 500))
+        bench.editor.show(try #require(bench.session.project.sections.values.first { $0.title == "The crossing" }).id)
+        bench.window.layoutIfNeeded()
+        let clip = bench.editor.scrollView.contentView, height = bench.editor.titleView.frame.height
+        #expect(clip.bounds.minY == -clip.contentInsets.top)
+        bench.window.setContentSize(NSSize(width: 190, height: 500))
+        bench.window.layoutIfNeeded()
+        #expect(bench.editor.titleView.frame.height > height)
+        #expect(clip.bounds.minY == -clip.contentInsets.top)
+    }
+
     @Test("Nothing is cut off or scrolls sideways, however narrow or wide the window is")
     func widths() throws {
         for width in [240.0, 420, 900, 2600] {
