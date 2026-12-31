@@ -270,7 +270,7 @@ struct LookingTests {
         board.advance(by: 0.05)
         #expect(board.camera.zoom > 4)
         board.advance(by: 1)
-        #expect(board.camera.zoom == 4 && !board.isPassing)
+        #expect(board.camera.zoom == 4 && !board.isZooming)
     }
 
     @Test("The keyboard zooms in steps, two at once also while the first is on its way")

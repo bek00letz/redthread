@@ -166,8 +166,10 @@ extension BoardView {
     }
 
     /// Those that may move, or none when the owner says no.
-    func movable(_ ids: Set<BoardID>) -> Set<BoardID> {
+    /// - Parameter asks: the owner too, who is only asked when the hand really starts.
+    func movable(_ ids: Set<BoardID>, asks: Bool = true) -> Set<BoardID> {
         let ids = ids.filter { id in plan.index(of: id).map { !contents.things[$0].isFixed } ?? false }
+        guard asks else { return ids }
         return ids.isEmpty || owner?.board(self, mayMove: ids) == false ? [] : ids
     }
 

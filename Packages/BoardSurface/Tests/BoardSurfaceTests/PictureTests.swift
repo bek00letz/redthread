@@ -17,7 +17,7 @@ struct PictureTests {
         ))
         map.size = size
         // Until every word is sharp.
-        repeat { board.canvas.cacheDisplay(in: board.canvas.bounds, to: map) } while !board.canvas.faces.behind.isEmpty
+        repeat { board.canvas.cacheDisplay(in: board.canvas.bounds, to: map) } while !board.canvas.isFinished
         if let name, let folder = ProcessInfo.processInfo.environment["BOARD_PICTURES"] {
             try map.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "\(name).png"))
         }
@@ -60,7 +60,7 @@ struct PictureTests {
         func same(_ what: String) throws {
             let size = board.bounds.size
             let map = try #require(board.canvas.bitmapImageRepForCachingDisplay(in: board.canvas.bounds))
-            repeat { board.canvas.cacheDisplay(in: board.canvas.bounds, to: map) } while !board.canvas.faces.behind.isEmpty
+            repeat { board.canvas.cacheDisplay(in: board.canvas.bounds, to: map) } while !board.canvas.isFinished
             board.canvas.renew()
             let anew = try #require(board.canvas.bitmapImageRepForCachingDisplay(in: board.canvas.bounds))
             board.canvas.cacheDisplay(in: board.canvas.bounds, to: anew)

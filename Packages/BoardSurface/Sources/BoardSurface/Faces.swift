@@ -193,65 +193,39 @@ final class Faces {
     private var kept: [BoardID: (looks: Looks, image: CGImage)] = [:]
     private var signs: [Sign: CGImage] = [:]
     private var appearance: NSAppearance.Name?
-    /// How much time new pictures may take before the board is shown with the ones there are.
-    var most: Duration = .milliseconds(5)
-    private var spent: Duration = .zero
-    /// While the zoom changes, and until everything is sharp again. Otherwise nothing is ever shown half done.
-    private var mayWait = false
-    private var hasCaughtUp = true
-    /// These are still shown at another size, a little blurred, and wait for their turn.
-    private(set) var behind: [BoardID] = []
-    private(set) var drawn = 0
+    private var asked: Set<BoardID> = []
 
     func forget() {
         (kept, signs) = ([:], [:])
         icons.forget()
     }
 
-    func begin(in appearance: NSAppearance, isPassing: Bool) {
-        mayWait = isPassing || mayWait && !(behind.isEmpty && hasCaughtUp)
-        hasCaughtUp = !isPassing
+    func begin(in appearance: NSAppearance) {
         if self.appearance != appearance.name { forget() }
         self.appearance = appearance.name
-        (spent, behind) = (.zero, [])
+        // As many as fill the view a few times over. What wasn't needed since the last time goes.
+        if kept.count > 600 {
+            kept = kept.filter { asked.contains($0.key) }
+            asked = []
+        }
     }
 
-    func keepOnly(_ ids: Set<BoardID>) {
-        if kept.count > ids.count { kept = kept.filter { ids.contains($0.key) } }
-    }
-
-    /// - Parameter isPassing: the size is about to change again, so one that is there already will do.
-    func image(
-        of thing: BoardThing, _ detail: Detail, zoom: CGFloat, screen: CGFloat, isPassing: Bool, space: CGColorSpace, _ drawing: FaceDrawing
-    ) -> CGImage? {
+    func image(of thing: BoardThing, _ detail: Detail, zoom: CGFloat, _ sheet: Sheet, _ drawing: FaceDrawing) -> CGImage? {
         let size = thing.frame.standardized.size
         // Nothing on a screen needs more than this, and a large picture seen from close by would take a lot of memory.
-        let scale = min(zoom * screen, 4096 / max(size.width, size.height, 1))
+        let scale = min(zoom * sheet.screen, 4096 / max(size.width, size.height, 1))
         if detail == .sign {
             let sign = Sign(thing.face, size, scale)
             if let image = signs[sign] { return image }
             if signs.count > 200 { signs = [:] }
-            let image = picture(of: thing.face, size, scale, detail, zoom, space, drawing)
+            let image = picture(of: thing.face, size, scale, detail, zoom, sheet.space, drawing)
             signs[sign] = image
             return image
         }
+        asked.insert(thing.id)
         let looks = Looks(detail: detail, scale: scale, size: size, face: Face(thing.face))
-        if let old = kept[thing.id] {
-            if old.looks == looks { return old.image }
-            var same = looks
-            (same.scale, same.detail) = (old.looks.scale, old.looks.detail)
-            if same == old.looks, mayWait, spent > most || isPassing && old.looks.detail == detail {
-                if !isPassing { behind.append(thing.id) }
-                return old.image
-            }
-        } else if mayWait, spent > most {
-            // Its icon and its colour, until there is time for the words.
-            if !isPassing { behind.append(thing.id) }
-            return image(of: thing, .sign, zoom: zoom, screen: screen, isPassing: isPassing, space: space, drawing)
-        }
-        let start = ContinuousClock.now
-        defer { spent += start.duration(to: .now) }
-        let image = picture(of: thing.face, size, scale, detail, zoom, space, drawing)
+        if let old = kept[thing.id], old.looks == looks { return old.image }
+        let image = picture(of: thing.face, size, scale, detail, zoom, sheet.space, drawing)
         kept[thing.id] = image.map { (looks, $0) }
         return image
     }
@@ -266,7 +240,6 @@ final class Faces {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
         drawing.draw(face, size: size, detail, zoom: zoom)
         NSGraphicsContext.current = before
-        drawn += 1
         return context.makeImage()
     }
 }

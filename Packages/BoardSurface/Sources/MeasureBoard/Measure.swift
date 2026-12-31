@@ -30,11 +30,11 @@ import PracticeBoard
         func views(_ zoom: CGFloat, _ name: String) {
             let middle = CGPoint(x: 4_000, y: 2_300)
             board.viewport = BoardViewport(center: middle, zoom: zoom)
-            board.canvas.faces.forget()
+            board.canvas.forgetFaces()
             board.canvas.renew()
             let shown = board.plan.things(touching: board.camera.visible).count, threads = board.plan.threads(touching: board.camera.visible).count
             note("\(name): \(shown) things and \(threads) threads, first picture", [time { canvas.draw(board) }])
-            while !board.canvas.faces.behind.isEmpty { canvas.draw(board) }
+            while !board.canvas.isFinished { canvas.draw(board) }
             note("\(name): moving the view", (1...60).map { step in
                 board.viewport = BoardViewport(center: CGPoint(x: middle.x + CGFloat(step) * 9, y: middle.y + CGFloat(step) * 4), zoom: zoom)
                 return time { canvas.draw(board) }

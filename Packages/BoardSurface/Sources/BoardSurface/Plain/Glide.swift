@@ -67,6 +67,13 @@ struct Settling: Equatable {
         return start.mapValues { CGVector(dx: $0.dx * left, dy: $0.dy * left) }
     }
 
+    /// All of them, when they go the same way.
+    var together: (ids: Set<BoardID>, by: CGVector)? {
+        guard fresh.isEmpty, let way = start.first?.value, start.values.allSatisfy({ abs($0.dx - way.dx) < 0.01 && abs($0.dy - way.dy) < 0.01 }) else { return nil }
+        let left = Spring.remaining(after: time)
+        return (Set(start.keys), CGVector(dx: way.dx * left, dy: way.dy * left))
+    }
+
     /// How strongly a new thing is drawn.
     var strength: CGFloat { 1 - Spring.remaining(after: time) }
 }

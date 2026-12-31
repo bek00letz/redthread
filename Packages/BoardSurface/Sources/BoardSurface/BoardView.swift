@@ -7,7 +7,7 @@ import AppKit
 public final class BoardView: NSView {
     public weak var owner: BoardOwner?
     public var look = BoardLook() {
-        didSet { canvas.faces.forget(); canvas.renew() }
+        didSet { canvas.forgetFaces() }
     }
     public private(set) var contents = BoardContents()
     /// Things and threads. Setting it doesn't tell the owner, who knows already.
@@ -58,6 +58,7 @@ public final class BoardView: NSView {
     private var lastTick: CFTimeInterval?
     private var work: (id: BoardID, room: NSView)?
     var isPinching = false
+    private var isPinchPaused = false
     private var rawZoom: CGFloat = 1
     /// How often the owner showed something, to know whether it did while it was told of a move.
     private(set) var edition = 0
@@ -138,7 +139,7 @@ public final class BoardView: NSView {
         var away = settling.away
         if case .moving(let move) = hand { for id in move.ids { away[id] = move.by } }
         if let nudge { for id in nudge.ids { away[id] = nudge.by } }
-        canvas.renew(plan.place(away))
+        canvas.renew(plan.place(away), isMoving: true)
         if !settling.isDone { canvas.renew(settling.fresh.compactMap(plan.room)) }
         placeWork()
         canvas.needsDisplay = true
@@ -269,8 +270,9 @@ public final class BoardView: NSView {
         }
         rawZoom = min(max(rawZoom * max(1 + part, 0.1), limits.lowest / 8), limits.highest * 8)
         self.place(camera.zoomed(to: limits.soften(rawZoom), at: place))
+        if phase == .ends { isPinching = false }
+        pinchGoesOn()
         guard phase == .ends else { return }
-        isPinching = false
         canvas.needsDisplay = true
         let held = limits.clamp(camera.zoom)
         if held != camera.zoom {
@@ -287,8 +289,29 @@ public final class BoardView: NSView {
         go(to: abs(camera.zoom - close.zoom) < 0.01 ? camera.fitting(plan.bounds ?? .zero, margins: margins) : close)
     }
 
-    /// The zoom is about to change again, so nothing is drawn anew for it.
-    var isPassing: Bool { isPinching || glide.map { abs($0.to.zoom - camera.zoom) > 0.0001 } == true }
+    /// The zoom changes from one moment to the next. Fingers that stay on the trackpad and don't move are at rest.
+    var isZooming: Bool { isPinching && !isPinchPaused || glide.map { abs($0.to.zoom - camera.zoom) > 0.0001 } == true }
+
+    /// Nothing moves, so there is time to draw ahead.
+    var isResting: Bool { !isZooming && glide == nil && settling.isDone && hand.isFree && nudge == nil }
+
+    /// Everything that moves at this moment, if it all goes the same way.
+    var together: (ids: Set<BoardID>, by: CGVector)? {
+        if !settling.isDone { return held.isEmpty ? settling.together : nil }
+        if case .moving(let move) = hand { return (move.ids, move.by) }
+        return nudge
+    }
+
+    private func pinchGoesOn() {
+        isPinchPaused = false
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(pinchPauses), object: nil)
+        if isPinching { perform(#selector(pinchPauses), with: nil, afterDelay: 0.12, inModes: [.common]) }
+    }
+
+    @objc func pinchPauses() {
+        isPinchPaused = true
+        canvas.needsDisplay = true
+    }
 
     // MARK: Moving
 
@@ -425,8 +448,7 @@ public final class BoardView: NSView {
 
     @objc private func displayOptionsChanged() {
         if !canMove { arrive() }
-        canvas.faces.forget()
-        canvas.renew()
+        canvas.forgetFaces()
     }
 
     // MARK: Picking
@@ -437,6 +459,7 @@ public final class BoardView: NSView {
         guard new != picks else { return }
         canvas.renew(new.symmetricDifference(picks).compactMap(plan.room))
         picks = new
+        canvas.expect(movable(new, asks: false))
         NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
         if tells { owner?.board(self, didPick: new) }
     }

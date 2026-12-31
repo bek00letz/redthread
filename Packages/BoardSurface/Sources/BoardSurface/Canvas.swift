@@ -2,14 +2,32 @@ import AppKit
 
 /// Draws what is in sight, and nothing else. It lies behind the scroll view and is always as large as the view.
 ///
-/// It keeps the picture it drew last. When the view moves, that picture moves with it and only the strip that came into
-/// sight is drawn. When something changes, only that part is drawn. So a frame costs about the same however much there is.
+/// Drawing a large board takes longer than a frame may, so most frames only use what was drawn before:
+///
+/// - **The view moves:** the picture moves with it, and only the strip that came into sight is drawn.
+/// - **Something changes:** only that part is drawn.
+/// - **The zoom changes:** the picture is scaled, over a small one of the whole board for what it doesn't reach. When the
+///   zoom rests, a sharp one is drawn a little in every frame, and takes over when it is finished.
+/// - **Many things move together:** they are drawn once, and slide over the rest. See `Flock`.
 final class Canvas: NSView {
     weak var board: BoardView?
-    let faces = Faces()
-    private let kept = KeptPicture()
+    private let painter = Painter()
+    private var shown = Picture()
+    /// The sharp picture for a new zoom, until it is finished.
+    private var next: Picture?
+    /// All of the board, as large as the view. Drawn when nothing else is going on.
+    private let whole = Picture()
+    private var isWholeCurrent = false
+    private let wholePainter = Painter()
+    private let flock = Flock()
+    /// Where a frame is put together from several pictures.
+    private let stage = Picture()
     /// What changed since, on the board. Nil is everything.
     private var changed: [CGRect]?
+    private var isWaiting = false
+
+    /// How long the quiet work may take in one frame, so that it is never noticed.
+    var slice: Duration = .milliseconds(4)
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { true }
@@ -17,19 +35,45 @@ final class Canvas: NSView {
     /// Everything looks different.
     func renew() {
         changed = nil
+        isWholeCurrent = false
+        whole.forget()
+        flock.forget()
         needsDisplay = true
     }
 
     /// Only these parts of the board do.
-    func renew(_ parts: [CGRect]) {
+    /// - Parameter isMoving: only because things are on their way, and not because they look different.
+    func renew(_ parts: [CGRect], isMoving: Bool = false) {
         guard !parts.isEmpty else { return }
+        if !isMoving || board?.together.map({ $0.ids.count <= Flock.few }) ?? true { flock.forget() }
         changed? += parts
+        whole.stale += parts
+        // Past a point it is quicker to draw everything than to look through the list.
+        if let count = changed?.count, count > 400 { changed = nil }
+        if whole.stale.count > 400 { whole.forget() }
+        isWholeCurrent = false
         needsDisplay = true
     }
 
+    /// What things look like changed, and not only where they are.
+    func forgetFaces() {
+        painter.faces.forget()
+        wholePainter.faces.forget()
+        renew()
+    }
+
+    /// Those that will move together if anything is dragged. They are drawn ahead of time.
+    func expect(_ ids: Set<BoardID>) {
+        flock.expect(ids)
+        needsDisplay = true
+    }
+
+    /// Nothing is left to be drawn sharper, or ahead of time.
+    var isFinished: Bool { changed?.isEmpty == true && next == nil && !(hasQuietWork && board?.isResting == true) }
+
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        renew()
+        forgetFaces()
     }
 
     override func viewDidChangeBackingProperties() {
@@ -39,99 +83,109 @@ final class Canvas: NSView {
 
     override func draw(_ dirty: NSRect) {
         guard let board, let context = NSGraphicsContext.current?.cgContext else { return }
-        let look = board.look, camera = board.camera
-        guard camera.size.width > 0, camera.size.height > 0 else {
+        let look = board.look
+        guard board.camera.size.width > 0, board.camera.size.height > 0 else {
             look.groundColor.setFill()
             return bounds.fill()
         }
-        let screen = window?.backingScaleFactor ?? 2, space = window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        faces.begin(in: effectiveAppearance, isPassing: board.isPassing)
-        drawKept(board, camera, screen, space, context)
-        drawHelp(board, camera, look, screen)
-        faces.keepOnly(Set(board.plan.things(touching: camera.visible.insetBy(dx: -camera.visible.width / 2, dy: -camera.visible.height / 2)).map { board.plan.ids[$0] }))
-        // The rest of the sharp pictures, a few at a time.
-        if !faces.behind.isEmpty {
-            changed? += faces.behind.compactMap(board.plan.frame)
-            DispatchQueue.main.async { [weak self] in self?.needsDisplay = true }
-        }
+        let sheet = Sheet(screen: window?.backingScaleFactor ?? 2, space: window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!)
+        painter.begin(board, effectiveAppearance)
+        frame(board, Picture.onWholePixels(board.camera, sheet.screen), sheet).show(in: context)
+        drawHelp(board, board.camera, look, sheet.screen)
+        guard board.isResting else { return }
+        quietWork(board, sheet)
+        if !isFinished { again() }
     }
 
-    private func drawKept(_ board: BoardView, _ camera: Camera, _ screen: CGFloat, _ space: CGColorSpace, _ context: CGContext) {
-        let all = CGRect(origin: .zero, size: camera.size), plan = board.plan
-        if board.isPassing, let old = kept.camera, let image = kept.image, changed != nil, (0.6...1.7).contains(camera.zoom / old.zoom) {
-            // The size changes from one moment to the next. The picture there is grows with it, and only what it doesn't
-            // cover is drawn.
-            let there = camera.toView(old.visible)
-            let parts = [
-                CGRect(x: 0, y: 0, width: all.width, height: there.minY), CGRect(x: 0, y: there.maxY, width: all.width, height: all.maxY - there.maxY),
-                CGRect(x: 0, y: there.minY, width: there.minX, height: there.height),
-                CGRect(x: there.maxX, y: there.minY, width: all.maxX - there.maxX, height: there.height),
-            ].filter { $0.width > 0 && $0.height > 0 }.map { $0.insetBy(dx: -1, dy: -1) }
-            for part in parts { paint(part, plan, camera, board, context, screen, space) }
-            context.interpolationQuality = .low
-            context.drawUpright(image, in: there)
-            return
+    /// The picture for this frame.
+    private func frame(_ board: BoardView, _ camera: Camera, _ sheet: Sheet) -> Picture {
+        if !board.isZooming, let moving = board.together, moving.ids.count > Flock.few {
+            next = nil
+            // It is drawn anew when they have arrived.
+            changed = nil
+            flock.compose(moving.ids, moving.by, camera, sheet, painter, onto: stage)
+            return stage
         }
-        let camera = kept.onWholePixels(camera, screen)
-        var parts = kept.move(to: camera, screen, space) ?? [all]
-        if let changed {
-            let around = 26 / camera.zoom
-            parts += changed.map { camera.toView($0.insetBy(dx: -around, dy: -around)).integral.intersection(all) }.filter { !$0.isEmpty }
-        } else {
-            parts = [all]
+        let isSameZoom = shown.camera.map { $0.zoom == camera.zoom } ?? false
+        if shown.camera?.size == camera.size, !isSameZoom || next != nil {
+            if board.isZooming {
+                next = nil
+                return scaled(camera, sheet)
+            }
+            // When something else happens already, there is no time to wait for the sharp one.
+            if changed?.isEmpty == true, board.hand.isFree {
+                let sharp = next ?? Picture()
+                next = sharp
+                sharp.move(to: camera, sheet)
+                guard sharp.fill(within: slice, { painter.paint($0, camera, sheet, into: $1) }) else { return scaled(camera, sheet) }
+                (shown, next) = (sharp, nil)
+                return shown
+            }
+            next = nil
         }
+        shown.move(to: camera, sheet)
+        if let changed { shown.ask(for: changed.map { view($0, camera) }) } else { shown.askForAll() }
         changed = []
-        parts = Self.joined(parts, in: all)
-        if !parts.isEmpty, let into = kept.context {
-            let before = NSGraphicsContext.current
-            NSGraphicsContext.current = NSGraphicsContext(cgContext: into, flipped: true)
-            into.saveGState()
-            into.scaleBy(x: screen, y: screen)
-            for part in parts { paint(part, plan, camera, board, into, screen, space) }
-            into.restoreGState()
-            NSGraphicsContext.current = before
-        }
-        guard let image = kept.image else { return }
-        context.saveGState()
-        context.interpolationQuality = .none
-        // There is nothing to see through it.
-        context.setBlendMode(.copy)
-        context.drawUpright(image, in: CGRect(x: 0, y: 0, width: CGFloat(image.width) / screen, height: CGFloat(image.height) / screen))
-        context.restoreGState()
+        shown.fill(within: nil) { painter.paint($0, camera, sheet, into: $1) }
+        return shown
     }
 
-    /// Parts that share most of their room are drawn as one, and too many as everything. Each is drawn by itself, because
-    /// cutting out a plain rectangle is far quicker than cutting out several at once.
-    static func joined(_ parts: [CGRect], in all: CGRect) -> [CGRect] {
-        func size(_ rect: CGRect) -> CGFloat { rect.width * rect.height }
-        guard parts.count <= 60 else { return [all] }
-        var result: [CGRect] = []
-        for part in parts {
-            var part = part
-            while let index = result.firstIndex(where: { size($0.union(part)) <= (size($0) + size(part)) * 1.1 }) { part = part.union(result.remove(at: index)) }
-            result.append(part)
-        }
-        return result.reduce(0) { $0 + size($1) } > size(all) ? [all] : result
+    /// Where a part of the board is seen, with the rings and shadows around it.
+    private func view(_ part: CGRect, _ camera: Camera) -> CGRect {
+        camera.toView(part.insetBy(dx: -Painter.around(camera), dy: -Painter.around(camera)))
     }
 
-    /// Everything that touches this part of the view, and nothing outside it.
-    private func paint(_ part: CGRect, _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ screen: CGFloat, _ space: CGColorSpace) {
-        let look = board.look, around = 26 / camera.zoom
-        context.saveGState()
-        context.clip(to: part)
-        look.groundColor.setFill()
-        context.fill(part)
-        let near = CGRect(origin: camera.toBoard(part.origin), size: CGSize(width: part.width / camera.zoom, height: part.height / camera.zoom))
-            .insetBy(dx: -around, dy: -around)
-        drawThreads(plan.threads(touching: near), plan, camera, board, context, screen)
-        drawThings(plan.things(touching: near), plan, camera, board, context, screen, space)
-        context.restoreGState()
+    /// What was drawn before, larger or smaller.
+    private func scaled(_ camera: Camera, _ sheet: Sheet) -> Picture {
+        stage.prepare(camera, sheet)
+        if let old = shown.camera, !camera.toView(old.visible).insetBy(dx: 1, dy: 1).contains(CGRect(origin: .zero, size: camera.size)) {
+            painter.ground(stage)
+            if whole.isUsable { stage.lay(whole, scaledTo: camera) }
+        }
+        stage.lay(shown, scaledTo: camera)
+        return stage
+    }
+
+    // MARK: Ahead of time
+
+    private var needsWhole: Bool {
+        guard let board, let all = board.plan.bounds, let camera = shown.camera else { return false }
+        return !camera.visible.contains(all)
+    }
+
+    private var hasQuietWork: Bool { needsWhole && !isWholeCurrent || flock.isWaiting }
+
+    /// A little of what may be needed soon. Only while nothing on the board moves.
+    private func quietWork(_ board: BoardView, _ sheet: Sheet) {
+        guard next == nil, changed?.isEmpty == true else { return }
+        if flock.isWaiting { return flock.prepare(Picture.onWholePixels(board.camera, sheet.screen), sheet, painter, within: slice) }
+        guard needsWhole, !isWholeCurrent, let all = board.plan.bounds else { return }
+        var camera = board.camera
+        camera.viewport = camera.fitting(all)
+        // A thing moved a little further out is no reason to draw all of it again.
+        if let old = whole.camera, old.size == camera.size, old.visible.contains(all), old.zoom > camera.zoom * 0.7 { camera = old }
+        camera = Picture.onWholePixels(camera, sheet.screen)
+        wholePainter.begin(board, effectiveAppearance)
+        whole.move(to: camera, sheet)
+        whole.ask(for: whole.stale.map { view($0, camera) })
+        whole.stale = []
+        isWholeCurrent = whole.fill(within: slice) { wholePainter.paint($0, camera, sheet, into: $1) }
+        whole.isUsable = whole.isUsable || isWholeCurrent
+    }
+
+    private func again() {
+        guard !isWaiting else { return }
+        isWaiting = true
+        DispatchQueue.main.async { [weak self] in
+            self?.isWaiting = false
+            self?.needsDisplay = true
+        }
     }
 
     /// What is only there while the hand is: lines, frames and the thread being drawn. Always on top, and never kept.
     private func drawHelp(_ board: BoardView, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {
         for id in Set([board.hovered, board.tying?.goal].compactMap(\.self)).subtracting(board.picked) {
-            if let frame = board.plan.frame(of: id) { ring(camera.toView(frame), camera.zoom, look, isPicked: id != board.hovered || board.tying != nil) }
+            if let frame = board.plan.frame(of: id) { Painter.ring(camera.toView(frame), camera.zoom, look, isPicked: id != board.hovered || board.tying != nil) }
         }
         if let tying = board.tying {
             let thread = NSBezierPath(cgPath: tying.path)
@@ -154,121 +208,6 @@ final class Canvas: NSView {
         for guide in board.guides { draw(guide, camera, look) }
         if let frame = board.framed { drawFrame(camera.toView(frame), look) }
         if board.showsKeyboard { drawKeyboard(look) }
-    }
-
-    // MARK: Threads
-
-    private func drawThreads(_ shown: [Int], _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ screen: CGFloat) {
-        let look = board.look, zoom = camera.zoom
-        context.saveGState()
-        context.translateBy(x: camera.size.width / 2, y: camera.size.height / 2)
-        context.scaleBy(x: zoom, y: zoom)
-        context.translateBy(x: -camera.viewport.center.x, y: -camera.viewport.center.y)
-        context.setLineJoin(.round)
-        for index in shown {
-            guard let route = plan.routes[index] else { continue }
-            let thread = plan.threads[index], style = thread.style
-            // Never thinner than can be seen.
-            let width = max(style.width, 0.75 / zoom), color = look.color(style.color)
-            if board.picked.contains(thread.id) {
-                context.setLineCap(.round)
-                context.setLineDash(phase: 0, lengths: [])
-                context.setStrokeColor(look.accent.withAlphaComponent(0.45).cgColor)
-                context.setLineWidth(width + 8 / zoom)
-                context.addPath(route.path)
-                context.strokePath()
-            }
-            context.setStrokeColor(color.cgColor)
-            context.setLineWidth(width)
-            // Dashes as fine as the eye can't tell apart are only slow.
-            if style.isDashed, zoom > 0.3 {
-                context.setLineCap(.butt)
-                context.setLineDash(phase: 0, lengths: [5, 4])
-            } else {
-                context.setLineCap(.round)
-                context.setLineDash(phase: 0, lengths: [])
-            }
-            context.addPath(route.path)
-            context.strokePath()
-            context.setLineDash(phase: 0, lengths: [])
-            for (end, place) in [(thread.from, route.points[0]), (thread.to, route.points[route.points.count - 1])] where end.thing == nil {
-                // An open ring: this ties into nothing yet.
-                let radius = max(style.width * 0.8 + 2.5, 2.5 / zoom), ring = CGRect(x: place.x - radius, y: place.y - radius, width: 2 * radius, height: 2 * radius)
-                context.setFillColor(look.groundColor.cgColor)
-                context.setLineWidth(max(2, 1 / zoom))
-                context.addEllipse(in: ring)
-                context.drawPath(using: .fillStroke)
-            }
-        }
-        context.restoreGState()
-        if zoom >= 0.62 { for index in shown { drawLabel(index, plan, camera, look, screen) } }
-    }
-
-    private func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {
-        guard let label = plan.threads[index].label, !label.isEmpty, let route = plan.routes[index] else { return }
-        let text = NSAttributedString(string: label, attributes: [
-            .font: NSFont.systemFont(ofSize: 11 * camera.zoom, weight: .medium), .foregroundColor: look.ink,
-        ])
-        let size = text.size(), middle = onPixel(route.middle, camera, screen), edge = 5 * camera.zoom
-        let box = CGRect(x: middle.x - size.width / 2 - edge, y: middle.y - size.height / 2 - edge / 4, width: size.width + 2 * edge, height: size.height + edge / 2)
-        guard box.intersects(bounds) else { return }
-        look.groundColor.setFill()
-        NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2).fill()
-        text.draw(at: CGPoint(x: middle.x - size.width / 2, y: middle.y - size.height / 2))
-    }
-
-    /// The nearest whole point of the screen, where words are sharp. Counted from the middle of the board, so it is the same
-    /// one wherever the view is.
-    private func onPixel(_ place: CGPoint, _ camera: Camera, _ screen: CGFloat) -> CGPoint {
-        let still = camera.toView(CGPoint.zero)
-        func whole(_ place: CGFloat, _ still: CGFloat) -> CGFloat { ((place * camera.zoom * screen).rounded() + (still * screen).rounded()) / screen }
-        return CGPoint(x: whole(place.x, still.x), y: whole(place.y, still.y))
-    }
-
-    // MARK: Things
-
-    private func drawThings(
-        _ shown: [Int], _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ screen: CGFloat, _ space: CGColorSpace
-    ) {
-        let look = board.look, held = board.held, isPassing = board.isPassing
-        let drawing = FaceDrawing(look: look, appearance: effectiveAppearance, icons: faces.icons)
-        // Lifted off the board. Among many, or from far away, nobody sees it, and it takes long to draw.
-        let isLifted = held.count <= 12 && camera.zoom > 0.3
-        func draw(_ index: Int, isHeld: Bool) {
-            let thing = board.contents.things[index]
-            var rect = camera.toView(plan.frames[index])
-            if !isPassing { rect.origin = onPixel(plan.frames[index].origin, camera, screen) }
-            let shown = rect.size
-            if thing.id != board.workedOn {
-                context.saveGState()
-                if board.settling.fresh.contains(thing.id) { context.setAlpha(board.settling.strength) }
-                if isHeld, isLifted {
-                    context.setShadow(offset: CGSize(width: 0, height: -5 * screen), blur: 14 * screen, color: NSColor.black.withAlphaComponent(0.28).cgColor)
-                }
-                let detail = Detail(zoom: camera.zoom, shown: shown)
-                if let image = faces.image(of: thing, detail, zoom: camera.zoom, screen: screen, isPassing: isPassing, space: space, drawing) {
-                    let sharp = CGSize(width: CGFloat(image.width) / screen, height: CGFloat(image.height) / screen)
-                    let isSharp = !isPassing && abs(sharp.width - shown.width) * screen <= 1 && abs(sharp.height - shown.height) * screen <= 1
-                    if isSharp { rect.size = sharp }
-                    context.interpolationQuality = isSharp ? .none : .low
-                    context.drawUpright(image, in: rect)
-                }
-                context.restoreGState()
-            }
-            if board.picked.contains(thing.id) { ring(CGRect(origin: rect.origin, size: shown), camera.zoom, look, isPicked: true) }
-        }
-        for index in shown where !held.contains(plan.ids[index]) { draw(index, isHeld: false) }
-        // What the hand holds is above the rest.
-        for index in shown where held.contains(plan.ids[index]) { draw(index, isHeld: true) }
-    }
-
-    private func ring(_ rect: CGRect, _ zoom: CGFloat, _ look: BoardLook, isPicked: Bool) {
-        let gap = isPicked ? look.ringGap + look.ring / 2 : 0
-        let corner = min(look.corner * zoom, rect.height / 3, rect.width / 3) + gap
-        let ring = NSBezierPath(roundedRect: rect.insetBy(dx: -gap, dy: -gap), xRadius: corner, yRadius: corner)
-        ring.lineWidth = isPicked ? look.ring : 1
-        (isPicked ? look.accent : look.ink.withAlphaComponent(0.6)).setStroke()
-        ring.stroke()
     }
 
     // MARK: Help
@@ -297,92 +236,5 @@ final class Canvas: NSView {
         edge.lineWidth = 2.5
         look.accent.setStroke()
         edge.stroke()
-    }
-}
-
-/// Memory that lives as long as anything shows it.
-private final class Pixels {
-    let start: UnsafeMutableRawPointer
-    let count: Int
-
-    init(count: Int) {
-        self.count = count
-        start = .allocate(byteCount: count, alignment: 64)
-        memset(start, 0, count)
-    }
-
-    deinit { start.deallocate() }
-}
-
-/// The picture of the board as it was drawn last, in the pixels of the screen.
-@MainActor
-private final class KeptPicture {
-    private(set) var context: CGContext?
-    private(set) var camera: Camera?
-    private var pixels: Pixels?
-    private var screen: CGFloat = 0
-    private var space: CGColorSpace?
-
-    /// Shows the pixels themselves and not a copy, which would cost more than everything else in a frame. So it is only
-    /// good until something is drawn again.
-    var image: CGImage? {
-        guard let context, let pixels, let space else { return nil }
-        let owner = Unmanaged.passRetained(pixels)
-        guard let provider = CGDataProvider(dataInfo: owner.toOpaque(), data: pixels.start, size: pixels.count, releaseData: { owner, _, _ in
-            owner.map { Unmanaged<Pixels>.fromOpaque($0).release() }
-        }) else {
-            owner.release()
-            return nil
-        }
-        return CGImage(
-            width: context.width, height: context.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: context.bytesPerRow, space: space,
-            bitmapInfo: context.bitmapInfo, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
-        )
-    }
-
-    /// Where the top left corner is, counted in pixels from the middle of the board.
-    private func corner(_ camera: Camera, _ screen: CGFloat) -> (x: CGFloat, y: CGFloat) {
-        ((camera.viewport.center.x * camera.zoom - camera.size.width / 2) * screen, (camera.viewport.center.y * camera.zoom - camera.size.height / 2) * screen)
-    }
-
-    /// The same view, not more than half a pixel away, so a picture can move without being drawn again.
-    func onWholePixels(_ camera: Camera, _ screen: CGFloat) -> Camera {
-        var camera = camera
-        let corner = corner(camera, screen)
-        camera.viewport.center.x = (corner.x.rounded() / screen + camera.size.width / 2) / camera.zoom
-        camera.viewport.center.y = (corner.y.rounded() / screen + camera.size.height / 2) / camera.zoom
-        return camera
-    }
-
-    /// Moves what is there to where it is seen now.
-    /// - Returns: the parts of the view that are still empty, or nil when all of it is.
-    func move(to new: Camera, _ screen: CGFloat, _ space: CGColorSpace) -> [CGRect]? {
-        let width = Int((new.size.width * screen).rounded(.up)), height = Int((new.size.height * screen).rounded(.up))
-        let old = camera, isSame = context?.width == width && context?.height == height && self.screen == screen && self.space == space
-        (camera, self.screen, self.space) = (new, screen, space)
-        guard isSame, let context, let pixels, let old, old.size == new.size, old.zoom == new.zoom else {
-            if !isSame {
-                let row = (width * 4 + 63) / 64 * 64, new = Pixels(count: row * height)
-                pixels = new
-                context = CGContext.forScreen(width, height, space, new.start, row)
-            }
-            return nil
-        }
-        let from = corner(old, screen), to = corner(new, screen)
-        let wayX = (to.x - from.x).rounded(), wayY = (to.y - from.y).rounded()
-        guard abs(wayX) < CGFloat(width), abs(wayY) < CGFloat(height) else { return nil }
-        let x = Int(wayX), y = Int(wayY)
-        guard x != 0 || y != 0 else { return [] }
-        let bytes = pixels.start, row = context.bytesPerRow, length = (width - abs(x)) * 4
-        // From the end that is written over first.
-        for step in 0..<(height - abs(y)) {
-            let target = y >= 0 ? step : height - 1 - step
-            memmove(bytes + target * row + max(-x, 0) * 4, bytes + (target + y) * row + max(x, 0) * 4, length)
-        }
-        let size = CGSize(width: CGFloat(width) / screen, height: CGFloat(height) / screen), across = CGFloat(abs(x)) / screen, down = CGFloat(abs(y)) / screen
-        var empty: [CGRect] = []
-        if x != 0 { empty.append(CGRect(x: x > 0 ? size.width - across : 0, y: 0, width: across, height: size.height)) }
-        if y != 0 { empty.append(CGRect(x: x < 0 ? across : 0, y: y > 0 ? size.height - down : 0, width: size.width - across, height: down)) }
-        return empty
     }
 }

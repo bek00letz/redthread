@@ -182,3 +182,12 @@ extension BoardThread.End {
         if case .thing(let id, _) = self { id } else { nil }
     }
 }
+
+extension BoardThread {
+    private func ends(in ids: Set<BoardID>) -> Int { [from.thing, to.thing].count { $0.map(ids.contains) ?? false } }
+
+    func isTied(to ids: Set<BoardID>) -> Bool { ends(in: ids) > 0 }
+
+    /// Whether one end goes along when these move, and the other stays. Also when that one is loose.
+    func isCrossing(_ ids: Set<BoardID>) -> Bool { ends(in: ids) == 1 }
+}

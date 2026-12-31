@@ -1,0 +1,197 @@
+import AppKit
+
+/// Draws a part of the board as it is at this moment.
+@MainActor
+final class Painter {
+    /// What belongs in the picture. Everything, unless several pictures are laid on top of each other.
+    enum Layer {
+        case everything
+        case groundWithout(Set<BoardID>)
+        case threadsWithin(Set<BoardID>)
+        case thingsWithout(Set<BoardID>)
+        case things(Set<BoardID>)
+    }
+
+    let faces = Faces()
+    private weak var board: BoardView?
+    private var appearance = NSAppearance.currentDrawing()
+
+    func begin(_ board: BoardView, _ appearance: NSAppearance) {
+        (self.board, self.appearance) = (board, appearance)
+        faces.begin(in: appearance)
+    }
+
+    /// How far a ring or a shadow reaches past its thing, on the board.
+    static func around(_ camera: Camera) -> CGFloat { 26 / camera.zoom }
+
+    /// Everything that touches this part of the view, and nothing outside it.
+    func paint(_ part: CGRect, _ camera: Camera, _ sheet: Sheet, into context: CGContext, _ layer: Layer = .everything) {
+        guard let board else { return }
+        let plan = board.plan, around = Self.around(camera)
+        context.saveGState()
+        context.clip(to: part)
+        let near = CGRect(origin: camera.toBoard(part.origin), size: CGSize(width: part.width / camera.zoom, height: part.height / camera.zoom))
+            .insetBy(dx: -around, dy: -around)
+        func ground() {
+            board.look.groundColor.setFill()
+            context.fill(part)
+        }
+        func threads(_ belongs: (BoardThread) -> Bool = { _ in true }) {
+            drawThreads(plan.threads(touching: near).filter { belongs(plan.threads[$0]) }, plan, camera, board, context, sheet.screen)
+        }
+        func things(_ belongs: (BoardID) -> Bool = { _ in true }) {
+            drawThings(plan.things(touching: near).filter { belongs(plan.ids[$0]) }, plan, camera, board, context, sheet)
+        }
+        switch layer {
+        case .everything:
+            ground()
+            threads()
+            things()
+        case .groundWithout(let ids):
+            ground()
+            threads { !$0.isTied(to: ids) }
+        case .threadsWithin(let ids):
+            context.clear(part)
+            threads { $0.isTied(to: ids) && !$0.isCrossing(ids) }
+        case .thingsWithout(let ids):
+            context.clear(part)
+            things { !ids.contains($0) }
+        case .things(let ids):
+            context.clear(part)
+            things { ids.contains($0) }
+        }
+        context.restoreGState()
+    }
+
+    /// Only the threads that change while these things move.
+    func crossing(_ ids: Set<BoardID>, _ camera: Camera, _ sheet: Sheet, into picture: Picture) {
+        guard let board, let context = picture.context else { return }
+        let around = Self.around(camera), plan = board.plan
+        let shown = plan.threads(touching: camera.visible.insetBy(dx: -around, dy: -around)).filter { plan.threads[$0].isCrossing(ids) }
+        guard !shown.isEmpty else { return }
+        let before = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        context.saveGState()
+        context.scaleBy(x: sheet.screen, y: sheet.screen)
+        drawThreads(shown, plan, camera, board, context, sheet.screen)
+        context.restoreGState()
+        NSGraphicsContext.current = before
+    }
+
+    /// Nothing but the ground.
+    func ground(_ picture: Picture) {
+        guard let board, let context = picture.context else { return }
+        context.setFillColor(board.look.groundColor.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
+    }
+
+    // MARK: Threads
+
+    func drawThreads(_ shown: [Int], _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ screen: CGFloat) {
+        guard !shown.isEmpty else { return }
+        let look = board.look, zoom = camera.zoom
+        context.saveGState()
+        context.translateBy(x: camera.size.width / 2, y: camera.size.height / 2)
+        context.scaleBy(x: zoom, y: zoom)
+        context.translateBy(x: -camera.viewport.center.x, y: -camera.viewport.center.y)
+        context.setLineJoin(.round)
+        for index in shown {
+            guard let route = plan.routes[index] else { continue }
+            let thread = plan.threads[index], style = thread.style
+            // Never thinner than can be seen.
+            let width = max(style.width, 0.75 / zoom), color = look.color(style.color)
+            if board.picked.contains(thread.id) {
+                context.setLineCap(.round)
+                context.setLineDash(phase: 0, lengths: [])
+                context.setStrokeColor(look.accent.withAlphaComponent(0.45).cgColor)
+                context.setLineWidth(width + 8 / zoom)
+                context.addPath(route.path)
+                context.strokePath()
+            }
+            context.setStrokeColor(color.cgColor)
+            context.setLineWidth(width)
+            // Dashes as fine as the eye can't tell apart are only slow.
+            if style.isDashed, zoom > 0.3 {
+                context.setLineCap(.butt)
+                context.setLineDash(phase: 0, lengths: [5, 4])
+            } else {
+                context.setLineCap(.round)
+                context.setLineDash(phase: 0, lengths: [])
+            }
+            context.addPath(route.path)
+            context.strokePath()
+            context.setLineDash(phase: 0, lengths: [])
+            for (end, place) in [(thread.from, route.points[0]), (thread.to, route.points[route.points.count - 1])] where end.thing == nil {
+                // An open ring: this ties into nothing yet.
+                let radius = max(style.width * 0.8 + 2.5, 2.5 / zoom), ring = CGRect(x: place.x - radius, y: place.y - radius, width: 2 * radius, height: 2 * radius)
+                context.setFillColor(look.groundColor.cgColor)
+                context.setLineWidth(max(2, 1 / zoom))
+                context.addEllipse(in: ring)
+                context.drawPath(using: .fillStroke)
+            }
+        }
+        context.restoreGState()
+        if zoom >= 0.62 { for index in shown { drawLabel(index, plan, camera, look, screen) } }
+    }
+
+    func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {
+        guard let label = plan.threads[index].label, !label.isEmpty, let route = plan.routes[index] else { return }
+        let text = NSAttributedString(string: label, attributes: [
+            .font: NSFont.systemFont(ofSize: 11 * camera.zoom, weight: .medium), .foregroundColor: look.ink,
+        ])
+        let size = text.size(), middle = onPixel(route.middle, camera, screen), edge = 5 * camera.zoom
+        let box = CGRect(x: middle.x - size.width / 2 - edge, y: middle.y - size.height / 2 - edge / 4, width: size.width + 2 * edge, height: size.height + edge / 2)
+        guard box.intersects(CGRect(origin: .zero, size: camera.size)) else { return }
+        look.groundColor.setFill()
+        NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2).fill()
+        text.draw(at: CGPoint(x: middle.x - size.width / 2, y: middle.y - size.height / 2))
+    }
+
+    /// The nearest whole point of the screen, where words are sharp. Counted from the middle of the board, so it is the same
+    /// one wherever the view is.
+    func onPixel(_ place: CGPoint, _ camera: Camera, _ screen: CGFloat) -> CGPoint {
+        let still = camera.toView(CGPoint.zero)
+        func whole(_ place: CGFloat, _ still: CGFloat) -> CGFloat { ((place * camera.zoom * screen).rounded() + (still * screen).rounded()) / screen }
+        return CGPoint(x: whole(place.x, still.x), y: whole(place.y, still.y))
+    }
+
+    // MARK: Things
+
+    func drawThings(_ shown: [Int], _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ sheet: Sheet) {
+        let look = board.look, held = board.held, screen = sheet.screen
+        let drawing = FaceDrawing(look: look, appearance: appearance, icons: faces.icons)
+        // Lifted off the board. Among many, or from far away, nobody sees it, and it takes long to draw.
+        let isLifted = held.count <= Flock.few && camera.zoom > 0.3
+        func draw(_ index: Int, isHeld: Bool) {
+            let thing = board.contents.things[index]
+            let shown = camera.toView(plan.frames[index]).size, place = onPixel(plan.frames[index].origin, camera, screen)
+            if thing.id != board.workedOn {
+                context.saveGState()
+                if board.settling.fresh.contains(thing.id) { context.setAlpha(board.settling.strength) }
+                if isHeld, isLifted {
+                    context.setShadow(offset: CGSize(width: 0, height: -5 * screen), blur: 14 * screen, color: NSColor.black.withAlphaComponent(0.28).cgColor)
+                }
+                if let image = faces.image(of: thing, Detail(zoom: camera.zoom, shown: shown), zoom: camera.zoom, sheet, drawing) {
+                    let sharp = CGSize(width: CGFloat(image.width) / screen, height: CGFloat(image.height) / screen)
+                    let isSharp = abs(sharp.width - shown.width) * screen <= 1 && abs(sharp.height - shown.height) * screen <= 1
+                    context.interpolationQuality = isSharp ? .none : .low
+                    context.drawUpright(image, in: CGRect(origin: place, size: isSharp ? sharp : shown))
+                }
+                context.restoreGState()
+            }
+            if board.picked.contains(thing.id) { Self.ring(CGRect(origin: place, size: shown), camera.zoom, look, isPicked: true) }
+        }
+        for index in shown where !held.contains(plan.ids[index]) { draw(index, isHeld: false) }
+        // What the hand holds is above the rest.
+        for index in shown where held.contains(plan.ids[index]) { draw(index, isHeld: true) }
+    }
+
+    static func ring(_ rect: CGRect, _ zoom: CGFloat, _ look: BoardLook, isPicked: Bool) {
+        let gap = isPicked ? look.ringGap + look.ring / 2 : 0
+        let corner = min(look.corner * zoom, rect.height / 3, rect.width / 3) + gap
+        let ring = NSBezierPath(roundedRect: rect.insetBy(dx: -gap, dy: -gap), xRadius: corner, yRadius: corner)
+        ring.lineWidth = isPicked ? look.ring : 1
+        (isPicked ? look.accent : look.ink.withAlphaComponent(0.6)).setStroke()
+        ring.stroke()
+    }
+}
