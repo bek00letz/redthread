@@ -21,8 +21,6 @@ public struct SharedName: Hashable, Sendable {
     public var opening: Mention.Spot?
     /// The words that brought somebody in: "his grandson Tom".
     public var introductions: [ItemID: Passage] = [:]
-    /// They only share a part of their names, such as Ann Lee and Ann Moe.
-    public var hasFullerNames = false
 
     /// Everyone and everything this is about.
     public var all: [ItemID] { people + [rest].compactMap(\.self) }

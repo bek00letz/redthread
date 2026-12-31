@@ -166,7 +166,7 @@ public struct FactReader: Sendable {
                     kind = kinds.kind(reading.cache.answers[key]!, about: phrase.about).flatMap { phrase.allowed?.contains($0) ?? true ? $0 : nil }
                 }
                 guard let kind, kinds.contains(where: { $0.kind == kind && $0.about == phrase.about }) else { continue }
-                found.append(fact(phrase, kind, on: page))
+                found.append(fact(phrase, kind, on: page, record))
             }
         }
         found += containments(record, reading.finders)
@@ -298,12 +298,18 @@ public struct FactReader: Sendable {
 
     // MARK: Facts
 
-    private func fact(_ phrase: Phrase, _ kind: FactKind, on page: Page) -> Fact {
+    private func fact(_ phrase: Phrase, _ kind: FactKind, on page: Page, _ record: StoryRecord) -> Fact {
         let words = page.passage(words: phrase.words)
         var owner: Who?, candidates: [Who] = []
         switch phrase.owner {
         case .one(let who): owner = who
-        case .open(let list): candidates = list
+        case .open(let list):
+            for who in list {
+                // Where it isn't sure which of two with the same name is meant, it may be either.
+                guard case .item(let id) = who, !page.tokens.contains(where: { $0.name?.item == id && $0.name?.isSure == true }) else { candidates.append(who); continue }
+                candidates += record.whoMayBeMeant(by: id).map(Who.item)
+            }
+            candidates = candidates.enumerated().filter { !candidates[..<$0.offset].contains($0.element) }.map(\.element)
         }
         return Fact(
             id: .init(block: page.block, words: words.quote, number: 0, owner: owner), section: page.section, world: page.world, owner: owner,

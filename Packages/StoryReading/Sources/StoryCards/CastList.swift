@@ -7,7 +7,7 @@ public struct CastList: Hashable, Sendable {
     public struct Entry: Hashable, Sendable, Identifiable {
         public let id: ItemID
         public let name: String
-        /// "First in Chapter 1 · The crossing"
+        /// "First in Chapter 1 · The crossing", and before it what tells somebody from another with the same name.
         public let line: String
         public let kind: FoundKind
     }
@@ -53,19 +53,10 @@ public struct CastList: Hashable, Sendable {
         }
         rows = [FoundKind.known(.person), .known(.place), .unknown].flatMap { kind -> [Row] in
             let entries = all.filter { $0.kind == kind }.map { entity in
-                Entry(
-                    id: entity.id, name: entity.title, line: entity.mentions.first.map { "First in \(chapter($0.section))" } ?? "Not in the text yet",
-                    kind: kind
-                )
+                let place = entity.mentions.first.map { "First in \(chapter($0.section))" } ?? "Not in the text yet"
+                return Entry(id: entity.id, name: reading.title(entity), line: [reading.difference(entity), place].compactMap(\.self).joined(separator: " · "), kind: kind)
             }
             return entries.isEmpty ? [] : [.heading(CardWords.heading(kind))] + entries.map(Row.entry)
         } + gone + remarks
     }
-}
-
-extension StoryEntity {
-    /// The name on a line of its own: "Ilse", "The captain".
-    var title: String { isNamed ? label : label.prefix(1).uppercased() + label.dropFirst() }
-    /// The same inside a sentence. Words that are no name are the author's, so they are quoted.
-    var called: String { isNamed ? label : CardWords.quoted(label) }
 }

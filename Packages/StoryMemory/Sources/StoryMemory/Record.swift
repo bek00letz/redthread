@@ -218,6 +218,13 @@ public struct MemoryQuestion: Hashable, Sendable, Identifiable {
     public var evidence: [Passage]
 }
 
+extension MemoryQuestion {
+    /// Whether somebody is one or two, because of these words.
+    public init(isOne id: ItemID, in world: WorldID, evidence: [Passage]) {
+        self.init(id: "shared \(id)", world: world, subject: .shared(id), reasons: [.severalShareThisName], evidence: evidence)
+    }
+}
+
 /// Everything known about who and where. A cache: it can always be worked out again from the text and the
 /// author's answers, so it never goes into the project file.
 public struct StoryRecord: Hashable, Sendable {
@@ -232,6 +239,15 @@ public struct StoryRecord: Hashable, Sendable {
     public init() {}
 
     public func sharedName(of id: ItemID) -> SharedName? { shared.first { $0.all.contains(id) } }
+
+    /// Everyone who may be meant where only this one was found: all who share the name, if it isn't sure who that is.
+    public func whoMayBeMeant(by id: ItemID) -> [ItemID] {
+        if let shared = sharedName(of: id) { return shared.people }
+        for question in questions where question.reasons.contains(.severalShareThisName) {
+            if case .which(id, let options) = question.subject { return options }
+        }
+        return [id]
+    }
 
     public func entity(_ id: ItemID) -> StoryEntity? { entities.first { $0.id == id } }
 
