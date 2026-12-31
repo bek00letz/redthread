@@ -10,6 +10,19 @@ protocol WritingViewOwner: AnyObject {
     /// - Parameter range: what is about to be replaced, if it is one piece.
     func viewWillEdit(_ range: NSRange?)
     func insertParagraphBreak()
+    /// - Returns: false if Tab is an ordinary Tab here.
+    func pressTab() -> Bool
+    /// Whether the page itself shows what is about to be typed.
+    func isShownAlready(_ text: String) -> Bool
+    /// A letter was typed, and AppKit is done with it.
+    func viewDidType(_ text: String)
+    /// A name or a place in grey behind the caret.
+    var offered: ShownOffer? { get }
+    @discardableResult
+    func takeOffer() -> Bool
+    func forgetOffer()
+    /// What the lines of a script are, for someone who can't see how they stand.
+    func scriptLines(in range: NSRange) -> [(Range<Int>, String)]
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool
     func pastePlain(from board: NSPasteboard)
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool
@@ -183,8 +196,23 @@ class WritingView: CheckedView {
 
     override func insertText(_ string: Any, replacementRange: NSRange) {
         forgetBracket()
+        let isTyped = !hasMarkedText() && replacementRange.location == NSNotFound
+        if isTyped, let text = string as? String, owner?.isShownAlready(text) == true { return }
         super.insertText(string, replacementRange: replacementRange)
         owner?.viewDidEdit()
+        if isTyped, let text = string as? String { owner?.viewDidType(text) }
+    }
+
+    /// In a script, Tab leads on. A letter that is still being composed keeps it for its input method. Control-Tab leaves
+    /// the page, as in every text.
+    override func insertTab(_ sender: Any?) {
+        if hasMarkedText() || owner?.pressTab() != true { super.insertTab(sender) }
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        owner?.forgetOffer()
+        return true
     }
 
     override func insertNewline(_ sender: Any?) { owner?.insertParagraphBreak() }
@@ -287,6 +315,7 @@ class WritingView: CheckedView {
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let isPlain = event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control])
+        if isPlain, isOffer(at: point), owner?.takeOffer() == true { return }
         if isPlain, event.clickCount == 1, let (position, element) = element(at: point) {
             if case .note = element.content, owner?.pressNote(at: position) == true { return }
             // The first click selects it. From then on it can be dragged like selected words.
@@ -402,13 +431,14 @@ class WritingView: CheckedView {
         NSGraphicsContext.saveGraphicsState()
         super.draw(rect)
         NSGraphicsContext.restoreGraphicsState()
+        drawOffer()
         // On top, because the colour of a selection may reach past the words.
         guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawChanges(.cut, owner, visible)
         drawFound(.over, owner)
         for mark in owner.quoteMarks where NSLocationInRange(mark.position, visible) {
-            owner.look.quoteMark(mark.words, isRightToLeft: mark.isRightToLeft)
+            owner.look.quoteMark(mark.words, around: mark.kind, isRightToLeft: mark.isRightToLeft)
                 .draw(with: NSRect(origin: place(of: mark, owner.look, layoutManager, textContainer).baseline, size: .zero), options: [])
         }
     }
@@ -417,12 +447,12 @@ class WritingView: CheckedView {
     func place(
         of mark: ShownText.QuoteMark, _ look: PageLook, _ layoutManager: NSLayoutManager, _ container: NSTextContainer
     ) -> (baseline: NSPoint, width: CGFloat) {
-        let width = look.width(ofQuoteMark: mark.words), origin = textContainerOrigin
+        let width = look.width(ofQuoteMark: mark.words, around: mark.kind), origin = textContainerOrigin
         let glyph = layoutManager.glyphIndexForCharacter(at: mark.position)
         let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
         let point = layoutManager.location(forGlyphAt: glyph)
         // The edges of the column a quote is set in.
-        let inset = container.lineFragmentPadding + look.indent
+        let inset = container.lineFragmentPadding + look.inset(ofMarkAround: mark.kind)
         let left = line.minX + inset, right = line.maxX - inset
         // The mark stands on this side of x if the text runs from left to right, else on the other.
         var x: CGFloat
@@ -490,10 +520,12 @@ class WritingView: CheckedView {
 
     // MARK: Reading aloud
 
-    /// What was cut and added since an older version, and what was found, is said in words.
+    /// What was cut and added since an older version, and what was found, is said in words. So is what a line of a script
+    /// is. A name is read as the name it is, because its capitals are only drawn.
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
         let text = super.accessibilityAttributedString(for: range)
-        let marks = (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
+        let marks = (owner?.scriptLines(in: range) ?? [])
+            + (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
             + (owner?.foundMarks.words ?? []).map { ($0.range, $0.isCurrent ? "found, current" : "found") }
             + (owner?.holes ?? []).map { ($0, "hole") }
             + [owner?.foundMarks.looked].compactMap { $0.map { ($0, "marked") } }

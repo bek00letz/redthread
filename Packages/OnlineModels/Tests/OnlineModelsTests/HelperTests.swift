@@ -33,20 +33,48 @@ struct HelperTests {
 
     @Test func noBookIsNoYes() async {
         let helper = await helper(network, notebook)
-        _ = await helper.reply(to: .sayYes(book: "", Invented.anthropic))
+        _ = await helper.reply(to: .sayYes(book: "", Invented.anthropic, words: 1_000))
         #expect(await helper.reply(to: Invented.ask(Invented.anthropic, for: Errand(book: "", job: "ties"))) == .problem(.noYes))
         #expect(network.sent.isEmpty)
     }
 
     @Test func aYesCanBeTakenBackAndStaysOtherwise() async {
         let first = await helper(network, notebook, yesTo: Invented.anthropic)
-        #expect(await first.reply(to: .yeses(book: "book-1")) == .yeses([Yes(book: "book-1", address: Invented.anthropic.address, given: Invented.day)]))
+        #expect(await first.reply(to: .yeses(book: "book-1")) == .yeses([Yes(book: "book-1", address: Invented.anthropic.address, given: Invented.day, left: 2_000)]))
         // The helper is started anew by macOS all the time.
         let second = Helper(network, notebook)
         #expect(await second.reply(to: Invented.ask(Invented.anthropic)) == .answer("Wenna", Used(read: 25, written: 7)))
         #expect(await second.reply(to: .takeBack(book: "book-1", Invented.anthropic.address)) == .done)
         #expect(await second.reply(to: Invented.ask(Invented.anthropic)) == .problem(.noYes))
         #expect(network.sent.count == 1)
+    }
+
+    /// The page has eight words, and with ten shown there is room for two of them.
+    @Test func itStopsAtTwiceTheAmountShown() async {
+        let first = await helper(network, notebook), again = Invented.ask(Invented.anthropic)
+        #expect(OnlineQuestion.words(in: Invented.page) == 8)
+        #expect(await first.reply(to: .sayYes(book: "book-1", Invented.anthropic, words: 10)) == .done)
+        for _ in 0..<2 { #expect(await first.reply(to: again) == .answer("Wenna", Used(read: 25, written: 7))) }
+        #expect(await first.reply(to: again) == .problem(.amountReached))
+        // A new start of the helper forgets nothing.
+        let second = Helper(network, notebook, now: { Invented.day })
+        #expect(await second.reply(to: again) == .problem(.amountReached))
+        #expect(network.sent.count == 2)
+
+        // The author saw the new amount. What was left doesn't add up.
+        for _ in 0..<2 { #expect(await second.reply(to: .readOn(book: "book-1", Invented.anthropic.address, words: 4)) == .done) }
+        #expect(await second.reply(to: again) == .answer("Wenna", Used(read: 25, written: 7)))
+        #expect(await second.reply(to: again) == .problem(.amountReached))
+        #expect(network.sent.count == 3)
+    }
+
+    @Test func readingOnIsNoYes() async {
+        let helper = await helper(network, notebook, yesTo: Invented.anthropic)
+        #expect(await helper.reply(to: .readOn(book: "book-1", Invented.openAI.address, words: 100)) == .problem(.noYes))
+        #expect(await helper.reply(to: .readOn(book: "book-2", Invented.anthropic.address, words: 100)) == .problem(.noYes))
+        #expect(await helper.reply(to: Invented.ask(Invented.openAI)) == .problem(.noYes))
+        #expect(Yes.most(shown: -5) == 0 && Yes.most(shown: .max) == .max)
+        #expect(network.sent.isEmpty)
     }
 
     @Test func aYesNobodyCanReadIsNone() async {
@@ -96,7 +124,7 @@ struct HelperTests {
     @Test func aYesThatCouldNotBeWrittenIsNone() async {
         notebook.isFull = true
         let helper = await helper(network, notebook)
-        #expect(await helper.reply(to: .sayYes(book: "book-1", Invented.anthropic)) == .problem(.notNoted))
+        #expect(await helper.reply(to: .sayYes(book: "book-1", Invented.anthropic, words: 1_000)) == .problem(.notNoted))
         #expect(await helper.reply(to: Invented.ask(Invented.anthropic)) == .problem(.noYes))
         #expect(network.sent.isEmpty)
     }

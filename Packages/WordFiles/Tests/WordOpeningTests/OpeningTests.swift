@@ -154,7 +154,7 @@ struct OpeningTests {
         let first = try #require(project.outline[.body].first?.section)
         try project.updateSection(first) { $0.note = "Private" }
         let usual = try WordExport.make(from: project) { _ in Data() }
-        #expect(usual.report.count(.privateNotes) == 1 && usual.surprises(in: "Boat") == nil)
+        #expect(usual.report.count(.privateNotes) == 1 && usual.report.surprises(in: "Boat") == nil)
         #expect(WordExport.neverIncluded.contains("Not placed"))
         for sign in ["* * *", "***", "#", "⁂"] { #expect(WordStructure.isSign(sign), "It has to be understood when it is opened again") }
     }

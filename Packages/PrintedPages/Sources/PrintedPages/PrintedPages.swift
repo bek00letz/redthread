@@ -9,6 +9,7 @@ public struct PrintedPages: Sendable {
     public let design: PageDesign
     public let title: String, author: String
     let language: LanguageTag
+    private let form: ProjectForm
     /// Every paragraph, title and sign on the pages.
     public private(set) var texts: [SetText] = []
     public private(set) var pages: [PrintedPage] = []
@@ -41,7 +42,7 @@ public struct PrintedPages: Sendable {
         language = project.language
         font = fonts.used
         if fonts.isMissing { report.add(.missingFont, design.font) }
-        if [.screenplayPages, .stagePlayPages].contains(ProjectForm.named(project.form).pageLayout) { report.add(.scripts) }
+        form = ProjectForm.named(project.form)
 
         if contents.needsTitlePage { addTitles(fonts) }
         for zone in [OutlineZone.front, .body, .back] {
@@ -61,11 +62,11 @@ public struct PrintedPages: Sendable {
 
     // MARK: Pages
 
-    private mutating func addPages(_ rows: [Paginator.Row], notes: [[SetLine]], _ first: PrintedPage.Kind, _ section: SectionID?, isNumbered: Bool) {
+    private mutating func addPages(_ composer: Composer, _ first: PrintedPage.Kind, _ section: SectionID?, isNumbered: Bool) {
         let paginator = Paginator(
             height: design.textHeight, leading: design.leading, noteLeading: design.leading * design.noteScale, noteGap: design.leading
         )
-        let all = paginator.pages(rows, notes: notes)
+        let all = paginator.pages(composer.rows, notes: composer.notes, speeches: composer.speeches, paragraphs: composer.paragraphs)
         // A chapter that was one picture, which is gone.
         if all.isEmpty { return }
         // The back of a page with only a few words stays empty, and the text of a book begins on the right.
@@ -79,6 +80,7 @@ public struct PrintedPages: Sendable {
             var page = PrintedPage(kind: kind, section: section, isRight: !design.isBound || pages.count.isMultiple(of: 2))
             // Sheets get mixed up, so every one of a manuscript has its number. A book leaves such pages alone.
             page.number = isNumbered && !(design.isBound && [.display, .picture].contains(kind)) ? numbered + 1 : nil
+            if design.furniture == .script(numbersFirst: false), page.number == 1 { page.number = nil }
             // The pages of a book are counted from its first one, the sheets of a manuscript from the first one with text.
             if isNumbered || design.isBound { numbered += 1 }
             page.lines = made.lines + made.notes
@@ -98,7 +100,7 @@ public struct PrintedPages: Sendable {
     private var noteCount = 0
 
     private mutating func addTitles(_ fonts: Fonts) {
-        var composer = Composer(design, language, fonts, sizes, texts, report)
+        var composer = Composer(design, form, language, fonts, sizes, texts, report)
         composer.drop(design.displayDrop)
         composer.add(plain: title, design.openingTitle, language, nil)
         composer.drop(1)
@@ -106,13 +108,13 @@ public struct PrintedPages: Sendable {
         name.scale = 1
         composer.add(plain: author, name, language, nil)
         (texts, report) = (composer.texts, composer.report)
-        addPages(composer.rows, notes: [], .display, nil, isNumbered: false)
+        addPages(composer, .display, nil, isNumbered: false)
     }
 
     private mutating func add(_ section: BookSection, _ fonts: Fonts) throws {
         let language = section.language
         // Handed over and back, not copied: a book has many paragraphs.
-        var composer = Composer(design, language, fonts, sizes, texts, report)
+        var composer = Composer(design, form, language, fonts, sizes, texts, report)
         texts = []
         (composer.rules.isCentred, composer.rules.usual) = (section.isCentred, section.usualKind)
         composer.section = section.id
@@ -125,11 +127,12 @@ public struct PrintedPages: Sendable {
         try composer.add(section.opening, language)
         for (index, scene) in section.scenes.enumerated() {
             if index > 0 { composer.addSceneBreak() }
+            if let name = section.sceneNames[index] { composer.add(sceneName: name, language) }
             try composer.add(scene.blocks, language)
         }
         (texts, report, sizes) = (composer.texts, composer.report, composer.sizes)
         let before = pages.count
-        addPages(composer.rows, notes: composer.notes, section.isDisplay ? .display : .opening, section.id, isNumbered: !section.isTitlePage)
+        addPages(composer, section.isDisplay ? .display : .opening, section.id, isNumbered: !section.isTitlePage)
         guard let start = pages[before...].firstIndex(where: { $0.kind != .blank }) else { return }
         chapters.append(Chapter(section: section.id, name: section.nameInContents, page: start, depth: section.depth))
     }

@@ -106,6 +106,15 @@
 - **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and its line stays where it is on screen.
 - **Deleting asks nothing.** Undo says what comes back. Deleting a part leaves its chapters.
 
+## Scripts
+
+What is meant is in [SCRIPTS.md](SCRIPTS.md).
+
+- **Capitals and brackets are drawn over the stored words** (`ShownText`), as quotation marks are. Nothing reads them back from the page.
+- **Tab, signs and names go through the project** like Return: `Project.turnLine`, `sign(before:in:)` and `ScriptOffers`. The page only asks, and an ordinary Tab is what is left when they say no.
+- **What is offered is drawn, never put in the text** (`ScriptLines.swift`), so it can't be selected, saved or undone. It is worked out only once the cursor has come to rest after a letter.
+- **`KindRow` is the quiet line of an empty project.** The File menu and that line call the same `ProjectSession.setForm`.
+
 ## Buttons
 
 - **Everything that can be typed as a sign has a button.** Aa opens the text styles (`StylesController`), New scene is a button of its own, + adds sections.
@@ -189,7 +198,7 @@ Words never disappear without a word, however they arrive.
 
 - **Every file is opened in one place,** `DocumentController`, whether it comes from the menu, the Dock, the Finder or the library. A project becomes a document. Anything else goes to `WordOpener`, one file at a time, and is only ever read.
 - **Files from other writing apps can be chosen too,** so the app can say how to get a Word file out of them. In grey they would say nothing. `WordFileError` has the words, with a menu path only where it is certain.
-- **Pages documents open the same way.** Pages makes a Word copy of them first ([WORD.md](WORD.md#pages-documents)). `BookSource` has every word that differs between the two, and travels with the book into its report. The window that shows the wait says what Pages is doing, and after 20 seconds offers to show Pages, in case it has a question.
+- **Pages documents open the same way.** Pages makes a Word copy of them first ([WORD.md](WORD.md#pages-documents)). So do Fountain files, without Pages. `BookSource` has every word that differs between them, and travels with the book into its report. The window that shows the wait says what Pages is doing, and after 20 seconds offers to show Pages, in case it has a question.
 - **Quitting** first closes what Pages has open for the app, for five seconds at most.
 - **Looking over works on a copy** (`Arrangement`), before the book exists and after the author has written in it. Every step is one of the project's own changes on the text as it is, so words written since simply go along. Nothing is worked out again from the file.
 - **On an open book the copy is taken over by `ProjectSession.adopt`:** a version first, one undo, nothing counted as written. If the book changed in the meantime it refuses and says so.
@@ -377,6 +386,14 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Who is little known** is decided by the reading (`BookReader.littleKnown`): named in four paragraphs or more, in at least two scenes, at most one thing on their card, nothing the author wrote about them. A place only counts if somebody is there in the story (`FactReading.isSomebodyThere`), so a city that is only named never comes up.
 - **`NewNoteView` writes a new note from anywhere in the app.** The first letter pins it, and brings whoever it belongs to into the book in the same undo (`JottingEditor.beforeNew`).
 - **The sentence below the question** is a `QuotedSentence`. Every hole in it is one sign while it is cut out, so a question mark inside a hole doesn't end the sentence, and it is shown as an empty gap in `HoleLook.tint`. VoiceOver says "a hole". If nothing else is in the sentence, it is the one before it in the same scene, or only the chapter.
+
+## Models
+
+`Packages/ModelPages` has the pages about language models, and [MODELS.md](MODELS.md) says how they work. In the app they have three places: `ModelReading` (who reads this book, the strip above the list of people, and the sheets), the page Models in Settings, and `OnlineParts`.
+
+- **`OnlineParts` is the only place that makes the real helper's line and the real keychain's keys.** There is one `Models` for all open books. A rehearsal gets one without either and without choices from another time.
+- **`ModelReading` makes the book's reader,** so that it has the right models from the start, and hands it others when the author chooses others.
+- **The strip changes only with the list,** through `PeopleController.refresh`, so nothing moves while the author writes. It isn't made before a model is added.
 
 ## Reading as pages
 

@@ -21,7 +21,7 @@ final class DocumentController: NSDocumentController {
 
     override func beginOpenPanel(_ panel: NSOpenPanel, forTypes types: [String]?, completionHandler: @escaping (Int) -> Void) {
         panel.allowedContentTypes = OpenableFiles.projects + OpenableFiles.texts
-        panel.message = "Choose a project, or a Word or Pages document to make a book from."
+        panel.message = "Choose a project, or a Word, Pages or Fountain file to make a book from."
         super.beginOpenPanel(panel, forTypes: nil, completionHandler: completionHandler)
     }
 }
@@ -29,21 +29,23 @@ final class DocumentController: NSDocumentController {
 /// What can be chosen or dropped to be opened.
 enum OpenableFiles {
     static let word = UTType("org.openxmlformats.wordprocessingml.document") ?? .data
+    /// Scripts as plain text, for saving one.
+    static let fountain = UTType(filenameExtension: BookSource.fountainEndings[0], conformingTo: .plainText) ?? .plainText
     static var projects: [UTType] { [UTType(Product.projectType)].compactMap { $0 } }
 
     /// Pages has two kinds, a folder and a single file. macOS knows both, also on a Mac without Pages.
-    private static let pages = ["com.apple.iwork.pages.pages", "com.apple.iwork.pages.sffpages"].compactMap { UTType($0) }
+    private static let pages = ["com.apple.iwork.pages.pages", "com.apple.iwork.pages.sffpages"]
 
-    private static let endings = ["docx", "docm", "dotx", "doc", "rtf", "rtfd", "odt", "pages", "gdoc", "scriv", "pdf", "txt", "md"]
-    /// Word files, Pages documents, and what else people have their books in. That can't be opened, but choosing it says
+    private static let endings = ["docx", "docm", "dotx", "doc", "rtf", "rtfd", "odt", "pages", "gdoc", "scriv", "pdf", "txt", "md"] + BookSource.fountainEndings
+    /// Word files, Pages documents, Fountain files, and what else people have their books in. That can't be opened, but choosing it says
     /// how to get a Word file out of it. In grey it would say nothing.
-    static let texts = [word] + pages + endings.compactMap { UTType(filenameExtension: $0) }
+    static let texts = [word] + (pages + BookSource.fountainTypes).compactMap { UTType($0) } + endings.compactMap { UTType(filenameExtension: $0) }
 
     static func isProject(_ url: URL) -> Bool { url.pathExtension.lowercased() == Product.fileExtension.lowercased() }
     static func isText(_ url: URL) -> Bool { endings.contains(url.pathExtension.lowercased()) }
 }
 
-/// Makes books from Word files and Pages documents, one after the other. They are only ever read.
+/// Makes books from Word files, Pages documents and Fountain files, one after the other. They are only ever read.
 final class WordOpener {
     static let shared = WordOpener()
     static let choiceKey = "OpeningWordFiles"
@@ -136,7 +138,7 @@ final class WordOpener {
         }
         let reading = Task.detached(priority: .userInitiated) {
             switch source {
-            case .word: return try Found(ReadFile(from: url))
+            case .word, .fountain: return try Found(ReadFile(from: url))
             case .pages:
                 return try Found(ReadFile(await desk.copy(of: url, tell), name: name))
             }
@@ -176,7 +178,7 @@ final class WordOpener {
     private func explain(_ error: any Error, _ name: String, _ source: BookSource) {
         NSApp.activate()
         switch source {
-        case .word: WordFileError(error).words(for: name).show()
+        case .word, .fountain: WordFileError(error).words(for: name).show()
         case .pages:
             let failure = PagesFailure(error), alert = failure.words(for: name, app: Product.name).alert
             if let way = failure.way {

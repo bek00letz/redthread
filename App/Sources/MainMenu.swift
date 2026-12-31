@@ -1,4 +1,5 @@
 import AppKit
+import ProjectSession
 
 /// The menu bar. Every command of the app is here, with its shortcut. Only what exists is listed.
 enum MainMenu {
@@ -27,6 +28,13 @@ enum MainMenu {
         let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         holder.submenu = NSMenu(title: title)
         holder.submenu?.items = items
+        return holder
+    }
+
+    /// The same for one that makes its own items.
+    private static func menu(_ inside: WritingMenu) -> NSMenuItem {
+        let holder = NSMenuItem(title: inside.menu.title, action: nil, keyEquivalent: "")
+        holder.submenu = inside.menu
         return holder
     }
 
@@ -67,7 +75,7 @@ enum MainMenu {
 
     private static let recent = RecentMenu()
     private static let format = WritingMenu(.format, title: "Format"), section = WritingMenu(.section, title: "Section")
-    private static let view = WritingMenu(.view, title: "View")
+    private static let view = WritingMenu(.view, title: "View"), kind = WritingMenu(.kind, title: SectionNames.kindOfProject)
 
     static func make() -> NSMenu {
         let bar = NSMenu()
@@ -99,10 +107,12 @@ enum MainMenu {
             item("Save…", #selector(NSDocument.save(_:)), "s"),
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move to…", #selector(NSDocument.move(_:))),
+            menu(kind),
             menu("Export", [
                 item("Word…", #selector(ProjectWindowController.exportWord(_:)), "e", [.command, .shift]),
                 item("PDF…", #selector(ProjectWindowController.exportPDF(_:))),
                 item("EPUB…", #selector(ProjectWindowController.exportEBook(_:))),
+                item("Fountain…", #selector(ProjectWindowController.exportFountain(_:))),
             ]),
             .separator(),
             item("Save a version…", #selector(ProjectWindowController.saveVersion(_:)), "s", [.command, .option]),

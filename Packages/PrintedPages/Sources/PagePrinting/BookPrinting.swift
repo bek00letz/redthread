@@ -123,7 +123,7 @@ final class ChoicesInPrintWindow: NSViewController, NSPrintPanelAccessorizing {
     func keyPathsForValuesAffectingPreview() -> Set<String> { ["preview"] }
 
     func localizedSummaryItems() -> [[NSPrintPanel.AccessorySummaryKey: String]] {
-        var items = [[NSPrintPanel.AccessorySummaryKey.itemName: "Pages", .itemDescription: PageChoice.name(of: form.choice.kind)]]
+        var items = [[NSPrintPanel.AccessorySummaryKey.itemName: "Pages", .itemDescription: form.choice.name]]
         if form.choice.kind == .book { items.append([.itemName: "Size", .itemDescription: PageChoice.name(of: form.choice.size)]) }
         return items
     }

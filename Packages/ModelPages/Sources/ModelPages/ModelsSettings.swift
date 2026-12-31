@@ -1,0 +1,177 @@
+import OnlineModels
+import SwiftUI
+
+/// Settings > Models. Whoever never added one sees two sentences and a button.
+public struct ModelsSettings: View {
+    let models: Models
+    @State private var books: SentBooks
+    @State private var sheet: Open?
+    @State private var leaving: AddedModel?
+
+    private enum Open: Identifiable {
+        case adding(Adding), sent(SentBooks.Entry)
+        var id: String { switch self { case .adding(let adding): "\(ObjectIdentifier(adding))"; case .sent(let entry): entry.id } }
+    }
+
+    public init(_ models: Models) {
+        self.models = models
+        _books = State(initialValue: SentBooks(models))
+    }
+
+    /// With the list there already, for tests.
+    init(_ models: Models, _ books: SentBooks) {
+        self.models = models
+        _books = State(initialValue: books)
+    }
+
+    @Environment(\.wordScale) private var scale
+    @Environment(\.mostHeight) private var mostHeight
+    @State private var notForgotten: Service?
+
+    public var body: some View {
+        Scrolling(most: mostHeight) { page }
+            .padding(20)
+            .frame(width: Sheet<EmptyView, EmptyView>.width(scale))
+            .fixedSize(horizontal: false, vertical: true)
+            .atWordScale()
+            .task(id: models.hasAdded) { await books.look() }
+            .sheet(item: $sheet, onDismiss: { Task { await books.look() } }) { sheet in
+                switch sheet {
+                case .adding(let adding): AddModelPage(adding)
+                case .sent(let entry): SentPage(entry: entry) { self.sheet = nil }
+                }
+            }
+            .confirmationDialog("Remove \(leaving?.name ?? "")?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { model in
+                Button("Remove", role: .destructive) { Task { notForgotten = await models.remove(model) ? nil : model.service } }
+            } message: { model in
+                let isLast = !models.choices.added.contains { $0.id != model.id && $0.service.address == model.service.address }
+                Text("What it found stays." + (isLast ? " The key for \(model.service.name) is taken out of your Mac’s keychain." : ""))
+            }
+    }
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            if models.hasAdded {
+                everything
+                jobs
+                added
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Your book is read on this Mac").words(.headline, .semibold)
+                    Text(models.hasApple ? "Plain rules and Apple’s model find people and places, and nothing leaves this Mac." : "Plain rules find people and places, and nothing leaves this Mac.")
+                        .foregroundStyle(Color.quiet)
+                    Text("With a key of your own, a stronger model can find more. You are asked before a book is sent.").foregroundStyle(Color.quiet)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if let notForgotten {
+                Text("The key for \(notForgotten.name) couldn’t be taken out of your keychain. You can delete it in the app Keychain Access.")
+                    .words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+            sent
+            Button("Add a model…") { open { Adding(models, onDone: $0) } }.buttonStyle(QuietButtonStyle())
+        }
+    }
+
+    private func open(_ make: (@escaping () -> Void) -> Adding) { sheet = .adding(make { sheet = nil }) }
+
+    // MARK: Who does what
+
+    private var everything: some View {
+        Rows {
+            ChoiceRow(title: "For everything", below: "Used wherever nothing else is chosen") {
+                Picker("For everything", selection: Binding(get: { models.choices.everything }, set: { models.chooseForEverything($0) })) {
+                    if models.hasApple { Text("Apple’s model").tag(ModelChoice.apple) }
+                    ForEach(models.choices.added) { Text($0.name).tag(ModelChoice.added($0.id)) }
+                    Text("No model").tag(ModelChoice.nobody)
+                }
+            }
+        }
+    }
+
+    private var jobs: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Heading("Different for some jobs")
+            Rows {
+                ForEach(Job.allCases, id: \.self) { job in
+                    ChoiceRow(title: job.name, below: job.needs) { JobPicker(job: job, models: models) }
+                }
+            }
+        }
+    }
+
+    private var added: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Heading("Added")
+            Rows {
+                ForEach(models.choices.added) { model in
+                    HStack(spacing: 12) {
+                        TwoLines(title: model.name, below: model.isGoodForTies ? model.service.name : "\(model.service.name) · Not good enough for ties", lines: 2)
+                        Spacer(minLength: 8)
+                        Menu {
+                            Button("Use another key…") { open { Adding(models, newKeyFor: model, onDone: $0) } }
+                            Button("Remove…", role: .destructive) { leaving = model }
+                        } label: { Label("More for \(model.name)", systemImage: "ellipsis").labelStyle(.iconOnly).frame(width: 28, height: 28).contentShape(.rect) }
+                            .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: What went where
+
+    @ViewBuilder private var sent: some View {
+        if let entries = books.entries, !entries.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Heading("Books that may be sent")
+                Rows {
+                    ForEach(entries) { entry in
+                        HStack(spacing: 8) {
+                            TwoLines(title: entry.book.title, below: entry.below, lines: 2).monospacedDigit()
+                            Spacer(minLength: 8)
+                            Button("What was sent") { sheet = .sent(entry) }.layoutPriority(1).accessibilityLabel("What was sent of \(entry.book.title)")
+                            if entry.isAllowed {
+                                Button("Stop") { Task { await books.stop(entry) } }.layoutPriority(1).help("Nothing more of this book goes there").accessibilityLabel("Stop sending \(entry.book.title)")
+                            }
+                        }
+                        .buttonStyle(QuietButtonStyle())
+                    }
+                }
+            }
+        }
+        if let problem = books.problem, models.hasAdded { Text(problem).words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true) }
+    }
+}
+
+/// What it is on the left, and what is chosen on the right. All menus are equally wide, whatever stands in them.
+private struct ChoiceRow<Choice: View>: View {
+    let title: String, below: String
+    @Environment(\.wordScale) private var scale
+    @ViewBuilder let choice: Choice
+
+    var body: some View {
+        HStack(spacing: 16) {
+            TwoLines(title: title, below: below)
+            Spacer(minLength: 0)
+            choice.labelsHidden().truncationMode(.middle).frame(width: (200 * min(max(scale, 1), 1.6)).rounded())
+        }
+    }
+}
+
+struct JobPicker: View {
+    let job: Job
+    let models: Models
+
+    var body: some View {
+        Picker(job.name, selection: Binding(get: { models.choices.own(job) }, set: { models.choose($0, for: job) })) {
+            Text("Same as above").tag(ModelChoice?.none)
+            Divider()
+            if job.canBeApples, models.hasApple { Text("Apple’s model").tag(ModelChoice?.some(.apple)) }
+            ForEach(models.choices.added) { model in
+                Text(job == .ties && !model.isGoodForTies ? "\(model.name) (not good enough)" : model.name).tag(ModelChoice?.some(.added(model.id)))
+            }
+            Text("No model").tag(ModelChoice?.some(.nobody))
+        }
+    }
+}

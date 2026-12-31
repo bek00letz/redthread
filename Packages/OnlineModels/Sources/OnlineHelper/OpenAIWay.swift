@@ -10,7 +10,7 @@ struct OpenAIWay: Talking {
     private var thinking: Int { isCopy ? 4_000 : 16_000 }
 
     private struct Listing: Decodable {
-        struct Model: Decodable { var id: String }
+        struct Model: Decodable { var id: String, created: Int? }
         var data: [Model]
         var has_more: Bool?
         var last_id: String?
@@ -41,8 +41,14 @@ struct OpenAIWay: Talking {
 
     func models(in data: Data) throws(OnlineProblem) -> (models: [OnlineCard], next: String?) {
         guard let listing = try? JSONDecoder().decode(Listing.self, from: data) else { throw .unreadable }
-        return (listing.data.map { OnlineCard(id: $0.id) }, listing.has_more == true ? listing.last_id : nil)
+        // Their list has no order, and nobody looks for an old one first.
+        let newest = listing.data.enumerated().sorted { ($1.element.created ?? 0, $0.offset) < ($0.element.created ?? 0, $1.offset) }.map(\.element.id)
+        let writers = newest.filter { id in !Self.others.contains(where: id.lowercased().contains) }
+        return ((writers.isEmpty ? newest : writers).map { OnlineCard(id: $0) }, listing.has_more == true ? listing.last_id : nil)
     }
+
+    /// Models for sound, pictures and search stand in the same list, and it doesn't say which they are.
+    private static let others = ["embed", "whisper", "tts", "dall-e", "image", "audio", "realtime", "moderation", "transcribe", "sora"]
 
     func asking(_ question: OnlineQuestion, _ model: OnlineCard) -> Letter {
         let most = min(question.mostTokens + thinking, model.mostTokens ?? .max)

@@ -31,9 +31,18 @@ public struct FactCache: Codable, Hashable, Sendable {
     /// The word for the kind of each phrase, by a fingerprint of the question. The same words are never asked about twice.
     var answers: [String: String] = [:]
     /// Which sorter gave them.
-    var sorter = ""
+    public internal(set) var sorter = ""
+    /// What another sorter said, for phrases this one wasn't asked about yet. Nil if there is nothing.
+    var older: [String: String]?
 
     public init() {}
+
+    /// Another sorter is asked again, and this is what it said earlier. What it wasn't asked about keeps the answers from here.
+    public mutating func bringBack(_ earlier: FactCache) {
+        let here = answers.merging(older ?? [:]) { first, _ in first }
+        self = earlier
+        older = here.isEmpty ? nil : here
+    }
 
     /// Keeps what the model said about a phrase.
     public mutating func keep(_ answer: String, about phrase: OpenPhrase) { answers[Self.key(phrase.question)] = answer }

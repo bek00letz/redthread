@@ -18,9 +18,8 @@ public struct PageReport: Hashable, Sendable {
             case .removedPictures: ("One picture was removed from the project earlier. Only its caption is \(there).", "# pictures were removed from the project earlier. Only their captions are \(there).")
             case .picturesInNotes: ("One picture inside a footnote isn’t shown.", "# pictures inside footnotes aren’t shown.")
             case .unknownElements: ("Something from a newer version of the app isn’t shown.", "# things from a newer version of the app aren’t shown.")
-            case .scripts:
-                isPaper ? ("The script has plain pages, not yet those of its trade.", "The script has plain pages, not yet those of its trade.")
-                    : ("The script looks plain, not yet as it does in its trade.", "The script looks plain, not yet as it does in its trade.")
+            // Only an e-book: its pages have no size, and those of a screenplay need one.
+            case .scripts: ("The screenplay looks plain, because an e-book has no pages of one size.", "The screenplay looks plain, because an e-book has no pages of one size.")
             case .unknownKinds: ("One paragraph of a kind this version doesn’t know looks like ordinary text.", "# paragraphs of a kind this version doesn’t know look like ordinary text.")
             case .unknownStyles: ("One text style this version doesn’t know isn’t shown. The words are there.", "# text styles this version doesn’t know aren’t shown. The words are there.")
             case .missingFont: ("The font of the pages isn’t on this Mac, so another one stands in and pages may end elsewhere.", "Fonts of the pages aren’t on this Mac, so others stand in and pages may end elsewhere.")

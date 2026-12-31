@@ -11,8 +11,8 @@ import Testing
 import WordFiles
 @testable import PagePrinting
 
-/// What the author keeps for themselves never leaves the project with the book: not on paper, nor in a PDF, an e-book or a
-/// Word file, unless a Word file is asked for it. A new place where the author can write something belongs into `Kept`.
+/// What the author keeps for themselves never leaves the project with the book: not on paper, nor in a PDF, an e-book, a
+/// Fountain file or a Word file, unless a Word file is asked for it. A new place where the author can write something belongs into `Kept`.
 @MainActor @Suite struct OnlyTheBookTests {
     /// A book with an invented word of its own in every place there is.
     private struct Kept {
@@ -179,6 +179,14 @@ import WordFiles
             guard !file.data.starts(with: Data("%PDF".utf8)) else { continue }
             let pictures = try ZipReader(file.data, parts: 1000).entries.keys.filter { $0.contains(/\.(jpe?g|png|pdf|tiff?)$/) }
             #expect(pictures.count == sample.shown.count, "\(file.name): \(pictures.sorted())")
+        }
+        // Plain text has no footnotes and no pictures with captions. It lacks those three of each, and all that is private.
+        for form in [FormID.novel, .screenplay, .stagePlay] {
+            var script = project
+            script.form = form
+            let text = FountainExport.make(from: script).text.lowercased()
+            #expect(sample.given.count { !text.contains($0) } == 6)
+            #expect(sample.kept.filter(text.contains) == [], "A Fountain file has these")
         }
     }
 

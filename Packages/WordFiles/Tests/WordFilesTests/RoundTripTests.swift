@@ -302,6 +302,32 @@ struct RoundTripTests {
         #expect(shown.count == 1 && back[0].plainText == "הגאות שלנו.\u{FFFC}")
     }
 
+    @Test("a script goes out in its capitals and brackets and comes back as it was typed")
+    func scripts() throws {
+        for form in [FormID.screenplay, .stagePlay, .novel] {
+            var ids = IdentityMaker.repeatable(11), project = Project(id: ids.make(), language: "en", form: form)
+            let id = try project.addSection(role: ProjectForm.named(form).bodyRoles[0], ids: &ids)
+            func scene(_ aside: ExactString) -> ProjectScene {
+                let lines: [(BlockKind, ExactString)] = [(.sceneHeading, "int. harbour - night"), (.cue, "Ansgar"), (.parenthetical, aside), (.dialogue, "Stand.")]
+                return ProjectScene(id: ids.make(), blocks: lines.map { TextBlock(id: ids.make(), kind: $0.0, text: $0.1) })
+            }
+            try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [scene("quietly"), scene("(typed (twice))")]))
+            let data = try WordExport.make(from: project, options: .init(page: .a4)) { _ in Data() }.data, file = try ZipReader(data, limits: .standard)
+            let words = String(decoding: try #require(try file.read("word/document.xml", limit: 1 << 20)), as: UTF8.self)
+            let styles = String(decoding: try #require(try file.read("word/styles.xml", limit: 1 << 20)), as: UTF8.self)
+            let shown = words.components(separatedBy: "<w:t xml:space=\"preserve\">").dropFirst().map { $0.components(separatedBy: "</w:t>")[0] }.joined(separator: "|")
+            // The name is as it was typed, so a search in Word finds it. Its style shows it in capitals.
+            // In a novel the next scene is one because the author said so, and not because of its heading.
+            #expect(shown == "int. harbour - night|Ansgar|(|quietly|)|Stand.|\(form == .novel ? "* * *|" : "")int. harbour - night|Ansgar|(typed (twice))|Stand.")
+            let capitals = styles.components(separatedBy: "<w:style ").filter { $0.contains("<w:caps/>") }.map { $0.components(separatedBy: "w:styleId=\"")[1].prefix { $0 != "\"" } }
+            #expect(capitals == (form == .stagePlay ? ["Cue"] : ["Cue", "SceneHeading"]))
+            let manuscript = try WordManuscript.read(data), back = try manuscript.makeProject(manuscript.structure(), form: form, ids: &ids).project
+            let section = try #require(back.inOrder.first)
+            #expect(section.scenes.map { $0.blocks.map(\.plainText) } == project.sections[id]!.scenes.map { $0.blocks.map(\.plainText) })
+            #expect(section.scenes.map { $0.blocks.map(\.kind) } == project.sections[id]!.scenes.map { $0.blocks.map(\.kind) })
+        }
+    }
+
     @Test("words typed in Word beside a quote's marks stay, and so do marks once it is no quote")
     func editedQuotes() throws {
         var ids = IdentityMaker.repeatable(10)

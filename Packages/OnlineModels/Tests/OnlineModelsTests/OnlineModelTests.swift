@@ -44,6 +44,18 @@ struct OnlineModelTests {
         await #expect(throws: Never.self) { try await model.answer(question) }
     }
 
+    @Test func theChaptersAreNotedAndNotSent() async throws {
+        let network = InventedNetwork(.init(body: Invented.message("Wenna")))
+        let helper = await helper(network, yesTo: Invented.anthropic)
+        let model = OnlineModel(
+            Invented.model, at: Invented.anthropic, for: Invented.errand, helper: Direct(helper: helper), keys: InventedKeys(Invented.key(Invented.anthropic)), state: OnlineState()
+        )
+        _ = try await Asking.$chapters.withValue(["chapter-7"]) { try await model.answer(question) }
+        guard case .sent(let sent) = await helper.reply(to: .sent(book: Invented.errand.book)) else { return #expect(Bool(false)) }
+        #expect(sent.map(\.errand.chapters) == [["chapter-7"]])
+        #expect(!String(decoding: network.sent[0].httpBody ?? Data(), as: UTF8.self).contains("chapter-7"))
+    }
+
     @Test func withoutAYesOnlyThatBookStops() async {
         let network = InventedNetwork(.init(body: Invented.message("Wenna")))
         let state = OnlineState(now: { [clock] in clock.now }), model = await model(network, yes: false, state: state)

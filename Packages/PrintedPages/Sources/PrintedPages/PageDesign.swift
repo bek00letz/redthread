@@ -1,8 +1,8 @@
 import Foundation
 import ProjectModel
 
-/// Everything that decides how pages look. All of it is data: a manuscript and a book differ only in what stands here,
-/// and so will a screenplay.
+/// Everything that decides how pages look. All of it is data: a manuscript, a book, a screenplay and a play differ only in
+/// what stands here.
 ///
 /// Lengths are in points, 72 to an inch, unless they say otherwise.
 public struct PageDesign: Hashable, Sendable {
@@ -51,6 +51,10 @@ public struct PageDesign: Hashable, Sendable {
         public var before = 0.0, after = 0.0
         /// Never the last thing on a page.
         public var staysWithNext = false
+        /// Never the first thing on a page, because it ends what is above it.
+        public var staysWithLast = false
+        /// Below one of these there is no room above it.
+        public var joins: Set<BlockKind> = []
 
         public struct Pair: Hashable, Sendable {
             public var start: Double, end: Double
@@ -66,6 +70,8 @@ public struct PageDesign: Hashable, Sendable {
         case manuscript
         /// The title of the book on the left page, that of the chapter on the right one. Only a number where a chapter opens.
         case book
+        /// Only a number, with a full stop. The first page of a screenplay has none.
+        case script(numbersFirst: Bool)
     }
 
     public var size: Size
@@ -86,8 +92,9 @@ public struct PageDesign: Hashable, Sendable {
     public var paragraphs: Paragraphs
     /// The sign between two scenes, or nil for an empty line.
     public var sceneSign: String?
-    /// What an empty line turns into at the top or foot of a page, where nobody would see it.
-    public var sceneSignAtEdge: String
+    /// What an empty line turns into at the top or foot of a page, where nobody would see it. Nil where the heading of the
+    /// next scene says it anyway.
+    public var sceneSignAtEdge: String?
     /// Empty lines above the title of a chapter, and between it and the text.
     public var openingDrop: Double, openingGap: Double
     public var openingName: Look, openingTitle: Look
@@ -100,6 +107,9 @@ public struct PageDesign: Hashable, Sendable {
     public var looks: [BlockKind: Look]
     /// Whom or what a motto is from. No kind of paragraph: `ParagraphRules` knows where it is.
     public var source: Look
+    /// A name and what is said below it stay together. Where a page ends in the middle, it ends after a sentence, says that there
+    /// is more, and the next one begins with the name.
+    public var keepsSpeeches = false
 
     /// The usual look of an ordinary paragraph.
     package static let plain = Look { $0.isPlain = false }
@@ -116,7 +126,7 @@ public struct PageDesign: Hashable, Sendable {
     public var textWidth: Double { size.width - margins.inner - margins.outer }
     public var textHeight: Double { size.height - margins.top - margins.bottom }
 
-    // MARK: The two that there are
+    // MARK: Those that there are
 
     /// Double spaced, ragged, on the paper of an office: for an editor, an agent, or a reader with a pencil.
     public static func manuscript(_ size: Size) -> PageDesign {
@@ -141,6 +151,58 @@ public struct PageDesign: Hashable, Sendable {
         )
     }
 
+    /// The block of text of every script, in the same place on any paper. So a page ends at the same word everywhere, and what
+    /// is a minute on one is a minute on the other.
+    private static let scriptWidth = 432.0, scriptHeight = 648.0
+    /// Paper such a page can fill. On any other it keeps its size.
+    package static func holdsScript(_ paper: Size) -> Bool {
+        (scriptWidth + 144...scriptWidth + 216).contains(paper.width) && (scriptHeight + 108...scriptHeight + 396).contains(paper.height)
+    }
+
+    private static func script(_ size: Size, _ change: (inout PageDesign) -> Void) -> PageDesign {
+        var design = manuscript(size)
+        design.margins = Margins(inner: 108, outer: size.width - 108 - scriptWidth, top: 72, bottom: size.height - 72 - scriptHeight)
+        (design.sceneSign, design.sceneSignAtEdge, design.openingDrop, design.keepsSpeeches) = (nil, nil, 0, true)
+        design.paragraphs = .gap(1)
+        change(&design)
+        return design
+    }
+
+    /// Courier, 54 lines, everything where people who make films look for it.
+    public static func screenplay(_ size: Size) -> PageDesign {
+        script(size) {
+            ($0.font, $0.otherFonts, $0.leading) = ("Courier", ["CourierNewPSMT"], 12)
+            $0.furniture = .script(numbersFirst: false)
+            let told = Look { $0.isPlain = false; $0.edge = .ragged; $0.before = 1; $0.after = 1 }
+            $0.looks.merge([
+                .sceneHeading: Look { $0.edge = .ragged; $0.before = 1; $0.after = 1; $0.staysWithNext = true },
+                .action: told, .stageDirection: told,
+                .cue: Look { $0.edge = .ragged; $0.insets = .init(158.4, 0); $0.before = 1; $0.staysWithNext = true },
+                .parenthetical: Look { $0.edge = .ragged; $0.insets = .init(115.2, 144); $0.staysWithNext = true; $0.joins = [.cue, .dialogue] },
+                .dialogue: Look { $0.edge = .ragged; $0.insets = .init(72, 108); $0.after = 1; $0.joins = [.cue, .parenthetical] },
+                .transition: Look { $0.edge = .opposite; $0.before = 1; $0.after = 1; $0.staysWithLast = true },
+            ]) { $1 }
+        }
+    }
+
+    /// Names in the middle, setting and directions in the right half, what is said across the page.
+    public static func stagePlay(_ size: Size) -> PageDesign {
+        script(size) {
+            $0.leading = 14.4
+            $0.furniture = .script(numbersFirst: true)
+            let told = Look { $0.edge = .ragged; $0.insets = .init(216, 0); $0.before = 1; $0.after = 1 }
+            $0.looks.merge([
+                .heading: Look { $0.edge = .centred; $0.before = 1; $0.after = 1; $0.staysWithNext = true },
+                .sceneHeading: Look { $0.edge = .ragged; $0.insets = .init(216, 0); $0.before = 1; $0.after = 1; $0.staysWithNext = true },
+                .stageDirection: told, .action: told,
+                .cue: Look { $0.edge = .centred; $0.before = 1; $0.staysWithNext = true },
+                .parenthetical: Look { $0.edge = .centred; $0.staysWithNext = true; $0.joins = [.cue, .dialogue] },
+                .dialogue: Look { $0.edge = .ragged; $0.after = 1; $0.joins = [.cue, .parenthetical] },
+                .transition: Look { $0.edge = .opposite; $0.before = 1; $0.after = 1; $0.staysWithLast = true },
+            ]) { $1 }
+        }
+    }
+
     /// Below the words of a motto and as far in, at the other edge.
     private static func source(_ step: Double, scale: Double) -> Look {
         Look { $0.insets = .init(step * 3, 0); $0.scale = scale; $0.edge = .opposite; $0.before = 0.5; $0.after = 1 }
@@ -155,7 +217,7 @@ public struct PageDesign: Hashable, Sendable {
             .epigraph: Look { $0.insets = .init(step * 3, 0); $0.scale = scale; $0.edge = .ragged; $0.before = 0.5; $0.after = 1 },
             .letter: Look { $0.insets = set; $0.isPlain = false; $0.before = 0.5; $0.after = 0.5 },
             .verse: Look { $0.insets = .init(step, 0); $0.edge = .ragged; $0.turnover = step; $0.before = 0.5; $0.after = 0.5 },
-            // Readable until scripts get pages of their own.
+            // For a page of script inside a novel, and for a play as an e-book.
             .sceneHeading: Look { $0.edge = .ragged; $0.isBold = true; $0.before = 1; $0.after = 0.5; $0.staysWithNext = true },
             .action: Look { $0.edge = .ragged; $0.after = 0.5 },
             .cue: Look { $0.insets = .init(step * 4, 0); $0.edge = .ragged; $0.before = 0.5; $0.staysWithNext = true },

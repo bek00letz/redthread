@@ -1,7 +1,5 @@
-import AppleReading
 import Foundation
 import ProjectSession
-import StoryReading
 
 /// What the product is called and how its files are named. All of it comes from Config/Product.xcconfig,
 /// through the app's Info.plist.
@@ -24,13 +22,8 @@ nonisolated enum Product {
         return WorkFolders(root: root, fileExtension: fileExtension, trash: .system)
     }()
 
-    /// What helps with reading the book. A rehearsal goes without, so that it finds the same on every Mac.
-    @MainActor static var readingModel: ReadingModel? {
-        #if DEBUG
-        if Rehearsal.folderName != nil { return Rehearsal.model }
-        #endif
-        return .apple
-    }
+    /// The helper inside the app that alone goes online.
+    static let onlineHelper = text("OnlineHelperIdentifier")
 
     private static func text(_ key: String) -> String {
         guard let text = Bundle.main.object(forInfoDictionaryKey: key) as? String, !text.isEmpty else {

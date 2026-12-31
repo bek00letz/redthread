@@ -14,6 +14,8 @@ public struct WordStructure: Hashable, Sendable {
         case ornament(String)
         case rule
         case blankLine
+        /// In a script every scene has one.
+        case sceneHeading
         /// The file names this place itself, because it was made by an export.
         case marked
 
@@ -26,6 +28,7 @@ public struct WordStructure: Hashable, Sendable {
             case .ornament(let sign): "A line with only “\(sign)”"
             case .rule: "A line across the page"
             case .blankLine: "A blank line"
+            case .sceneHeading: "Begins with a scene heading"
             case .marked: "Marked in the file"
             }
         }
@@ -132,6 +135,7 @@ extension WordStructure {
 extension WordManuscript {
     /// Suggests chapters and scenes from headings, page breaks, blank lines and ornaments.
     public func structure() -> WordStructure {
+        if let statedStructure { return statedStructure }
         var finder = StructureFinder(drafts: drafts, isOurs: isOurs, namesSceneBreaks: namesSceneBreaks)
         return finder.find()
     }

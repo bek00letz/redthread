@@ -33,7 +33,8 @@ import Testing
     @Test(arguments: ProjectForm.all.map(\.id)) func sameWordsOutAsIn(_ form: FormID) throws {
         for seed in 0..<40 {
             var maker = RandomBook(seed: UInt64(seed))
-            let project = try maker.make(form), design = seed.isMultiple(of: 2) ? PageDesign.manuscript(.letter) : .book(.a5)
+            let rules = ProjectForm.named(form), project = try maker.make(form)
+            let design = rules.isScript ? form == .stagePlay ? PageDesign.stagePlay(.a4) : .screenplay(.a4) : seed.isMultiple(of: 2) ? .manuscript(.letter) : .book(.a5)
             let book = try PrintedPages(project, design: design, pictures: RandomBook.picture)
             var found: [BlockID: String] = [:], titles: [SectionID: String] = [:]
             for line in book.pages.flatMap(\.lines) {
@@ -41,7 +42,13 @@ import Testing
                 if let block = text.block { found[block, default: ""] += words } else if let section = text.section { titles[section, default: ""] += words }
             }
             let expected = blocks(project)
-            for block in expected { #expect(letters(found[block.id] ?? "") == letters(block.plainText), "seed \(seed)") }
+            for block in expected {
+                // A name of a script stands in capitals, one for each letter.
+                let shown = block.pieces(nil, in: rules, block.header.language ?? project.language).map { if case .words(let words, _, _) = $0 { words } else { "" } }.joined()
+                let isCapital = rules.shown(block.kind) == .inCapitals
+                #expect(letters(found[block.id] ?? "").utf16.count == letters(block.plainText).utf16.count, "seed \(seed)")
+                #expect(isCapital || letters(found[block.id] ?? "") == letters(shown), "seed \(seed)")
+            }
             #expect(Set(found.keys).isSubset(of: expected.map(\.id)), "seed \(seed)")
             for zone in [OutlineZone.front, .body, .back] {
                 for id in project.outline.sections(in: zone) {
@@ -57,9 +64,14 @@ import Testing
         for seed in 100..<160 {
             var maker = RandomBook(seed: UInt64(seed))
             let project = try maker.make(.novel), book = try PrintedPages(project, design: .book(.a5), pictures: RandomBook.picture)
-            let written = Dictionary(uniqueKeysWithValues: blocks(project).map { ($0.id, Array($0.plainText.utf16)) })
+            let rules = ProjectForm.named(.novel), written = Dictionary(uniqueKeysWithValues: blocks(project).map { ($0.id, $0) })
             for text in book.texts {
-                guard let block = text.block, let own = written[block] else { continue }
+                guard let id = text.block, let block = written[id] else { continue }
+                // A name on a page of script stands in capitals, those of its language, each in the place of its letter.
+                let isCapital = rules.shown(block.kind) == .inCapitals
+                let seen = isCapital ? TextBlock(header: block.header, inlines: rules.shown(block, language: text.language)) : block
+                let own = Array(seen.plainText.utf16)
+                #expect(own.count == block.plainText.utf16.count, "seed \(seed)")
                 for run in text.runs {
                     guard let source = run.source else { continue }
                     let there = String(decoding: own[source..<source + run.range.count], as: UTF16.self)

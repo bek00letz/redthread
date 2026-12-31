@@ -44,6 +44,8 @@ public struct OnlineModel: LanguageModel {
         let key: ServiceKey?
         do { key = try await keys.key(for: service.address) } catch { throw OnlineProblem.keyNotRead }
         guard let key else { throw OnlineProblem.noKey }
+        var errand = errand
+        errand.chapters = Asking.chapters
         switch try await helper.send(.ask(question, service, key, model: model, for: errand)) {
         case .answer(let answer, _): return answer
         case .problem(let problem): throw problem
@@ -61,7 +63,7 @@ extension ModelProblem {
         case .tooLong: .tooLong
         case .cutOff, .unreadable: .unreadable
         case .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
-             .modelGone, .noYes, .otherAddress, .notNoted, .noHelper, .failed: .unavailable
+             .modelGone, .noYes, .amountReached, .otherAddress, .notNoted, .noHelper, .failed: .unavailable
         }
     }
 }

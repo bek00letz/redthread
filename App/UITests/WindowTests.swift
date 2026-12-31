@@ -655,7 +655,7 @@ final class WindowTests: AppTestCase {
         }
         launch("open styles play", ["RehearsalSample": "play", "RehearsalLook": "light"])
         openStyles()
-        XCTAssertTrue(style("Dialogue").exists)
+        XCTAssertTrue(style("Line").exists)
         XCTAssertFalse(style("Quote").exists)
         Thread.sleep(forTimeInterval: 0.6)
         keepScreen("text-styles-open-play")

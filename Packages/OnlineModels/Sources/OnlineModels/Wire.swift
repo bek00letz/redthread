@@ -7,10 +7,11 @@ package enum Wire: Codable, Sendable {
     case models(Service, Key)
     case tryOut(Service, Key, model: OnlineCard)
     case ask(OnlineQuestion, Service, Key, model: OnlineCard, errand: Errand)
-    case sayYes(book: String, Service)
+    case sayYes(book: String, Service, words: Int)
+    case readOn(book: String, ServiceAddress, words: Int)
     case takeBack(book: String, ServiceAddress)
-    case yeses(book: String)
-    case sent(book: String)
+    case yeses(book: String?)
+    case sent(book: String?)
     /// The caller no longer waits for what it asked on this line. macOS tells the other side only after the answer is
     /// there, and until then the question would go on.
     case stop
@@ -21,7 +22,8 @@ package enum Wire: Codable, Sendable {
         case .models(let service, let key): .models(service, packed(key))
         case .tryOut(let service, let key, let model): .tryOut(service, packed(key), model: model)
         case .ask(let question, let service, let key, let model, let errand): .ask(question, service, packed(key), model: model, errand: errand)
-        case .sayYes(let book, let service): .sayYes(book: book, service)
+        case .sayYes(let book, let service, let words): .sayYes(book: book, service, words: words)
+        case .readOn(let book, let address, let words): .readOn(book: book, address, words: words)
         case .takeBack(let book, let address): .takeBack(book: book, address)
         case .yeses(let book): .yeses(book: book)
         case .sent(let book): .sent(book: book)
@@ -35,7 +37,8 @@ package enum Wire: Codable, Sendable {
         case .models(let service, let key): return unpacked(key).map { .models(service, $0) }
         case .tryOut(let service, let key, let model): return unpacked(key).map { .tryOut(service, $0, model: model) }
         case .ask(let question, let service, let key, let model, let errand): return unpacked(key).map { .ask(question, service, $0, model: model, for: errand) }
-        case .sayYes(let book, let service): return .sayYes(book: book, service)
+        case .sayYes(let book, let service, let words): return .sayYes(book: book, service, words: words)
+        case .readOn(let book, let address, let words): return .readOn(book: book, address, words: words)
         case .takeBack(let book, let address): return .takeBack(book: book, address)
         case .yeses(let book): return .yeses(book: book)
         case .sent(let book): return .sent(book: book)

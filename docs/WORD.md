@@ -1,6 +1,6 @@
 # Word files
 
-The code is in `Packages/WordFiles`: `WordFiles` reads and writes the files, `WordOpening` has everything about opening one that needs no window. The screens are described in [APP.md](APP.md#word-files). Rules for the app are marked **App**.
+The code is in `Packages/WordFiles`: `WordFiles` reads and writes the files, Fountain files among them ([SCRIPTS.md](SCRIPTS.md#fountain-and-final-draft)), `WordOpening` has everything about opening one that needs no window. The screens are described in [APP.md](APP.md#word-files). Rules for the app are marked **App**.
 
 ## Bringing one in
 
@@ -43,6 +43,10 @@ One line for each kind of thing: left out, changed or kept. Each has a count, a 
 ### Files that cannot be read
 
 Each has a sentence saying what is wrong and one saying what to do: a password, a missing end, damage, another kind of file, or far too large. Limits are in `ReadingLimits`. Nothing is written to disk while reading, and nothing is ever fetched.
+
+## Fountain files
+
+A script as plain text becomes the same `WordManuscript` as a Word file, so everything after reading is the same. Its structure is stated by the file and never guessed. What is special about it is in [SCRIPTS.md](SCRIPTS.md#fountain-and-final-draft).
 
 ## Pages documents
 
@@ -93,10 +97,12 @@ What is inside a `.pages` file is Apple's own, described nowhere, and changes wi
 Real heading styles, scene breaks, footnotes, pictures, title and author. The file names no person but the project's author, no time, no Mac and no app. The same project always gives the same bytes.
 
 - **Never without asking:** notes, decisions and scene titles. Each has its own option, off by default.
-- **Never at all:** Not placed, the pinboard and the story record, and no picture that is only there. `OnlyTheBookTests` in PrintedPages puts a word of its own into every such place and looks for it in all four kinds of file: paper, PDF, e-book and Word. A new place to write something belongs in it.
+- **Never at all:** Not placed, the pinboard and the story record, and no picture that is only there. `OnlyTheBookTests` in PrintedPages puts a word of its own into every such place and looks for it in every kind of file: paper, PDF, e-book, Word and Fountain. A new place to write something belongs in it.
 - **Photos** lose hidden details such as where they were taken and whose camera it was. The picture itself is not touched ([APP.md](APP.md#copying-and-pasting)).
 - Invisible bookmarks mark where sections and scenes begin. They hold no words.
 - **Quotes** go out with their quotation marks as real characters, by the same rule as on the page. They have a character style of their own, "Quotation Mark", so bringing the file back in leaves them out again. Words typed beside them in Word stay. If the paragraph is no longer a quote, the marks stay too.
+
+- **Scripts** have a style for each kind of line. A name's capitals belong to its style, so the words in the file are those that were typed. The brackets around an aside go out and come back like quotation marks. A scene that begins with its heading has no sign before it ([SCRIPTS.md](SCRIPTS.md)).
 
 ## Out and in again
 

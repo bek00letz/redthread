@@ -33,7 +33,7 @@ struct RandomProject {
     ]
 
     mutating func make() throws -> Project {
-        let form = dice.pick([FormID.novel, .novel, .storyCollection, .essays, .verse, .stagePlay])
+        let form = dice.pick([FormID.novel, .novel, .storyCollection, .essays, .verse, .stagePlay, .screenplay])
         var project = Project(
             id: ids.make(), title: dice.chance(80) ? "The Salt & Ferry" : "", author: dice.chance(70) ? "A. Writer" : "",
             language: dice.pick(["en", "en", "ru", "ro", "he", "en-GB", "en-US"]), form: form

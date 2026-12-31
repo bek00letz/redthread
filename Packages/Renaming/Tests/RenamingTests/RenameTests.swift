@@ -51,6 +51,22 @@ struct RenameTests {
 
     // MARK: What becomes of the words
 
+    /// The page shows MARTA. The book says "Marta", so it is a name like any other.
+    @Test("The names above the lines of a script are renamed as they were typed, also in a novel", arguments: [FormID.screenplay, .novel])
+    func inAScript(_ form: FormID) async throws {
+        var story = try Story("Marta Vance waits.\nMarta\nI said no.\nMarta (V.O.)\nNever.", rename: names, only: settled, form: form)
+        let kinds: [BlockKind] = [.action, .cue, .dialogue, .cue, .dialogue]
+        for id in story.project.outline.all {
+            var section = try #require(story.project.sections[id])
+            let old = section.blocks
+            #expect(old.count == kinds.count)
+            section = ProjectSection(header: section.header, opening: zip(old, kinds).map { TextBlock(id: $0.id, kind: $1, text: ExactString($0.plainText)) })
+            try story.project.setSection(section)
+        }
+        let plan = await story.plan()
+        #expect(plan.sure.filter { $0.passage != nil }.map(\.new) == ["Edda Holm", "Edda", "Edda"])
+    }
+
     @Test("Possessives, capitals and the kind of apostrophe are kept")
     func newWords() async throws {
         #expect(try await sure("Then Marta’s hat fell, and Marta's coat.") == ["Edda’s", "Edda's"])

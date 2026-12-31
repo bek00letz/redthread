@@ -58,7 +58,7 @@ The author has seen pictures of the first pages and is happy with them. First li
 
 The rest is a proposal the author can overrule:
 
-- **Two kinds of pages.** Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
+- **Two kinds of pages,** and a script has its own ([SCRIPTS.md](SCRIPTS.md#pages)). Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
 - **The letters of a book are STIX Two Text,** those of a manuscript Times New Roman.
 - **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet. The small line on the writing page follows the same rule. Neither says "Story 2" or "Dedication": a book doesn't. The sidebar still does.
 - **A title page is made from title and author** if there is none, or if nothing is written on it yet. It has no number.
@@ -100,7 +100,7 @@ Chosen by the author, for writing on when something isn't known yet: a name, a s
 
 Asked for by the author: everything that can be typed as a sign, such as `***`, also has a button. Nobody needs to know the signs. The arrangement is the coordinator's proposal.
 
-- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
+- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu. In a page of script inside a book there are a few rows more ([SCRIPTS.md](SCRIPTS.md#a-script-inside-a-novel)).
 - **New scene** is a button of its own beside it, because it is used most.
 - **+** adds parts of the book, and only that: no scene, which has its own button, and nothing the book has already. The Section menu has those.
 - **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
@@ -178,7 +178,8 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 - **"Don't ask again" can be undone** in the app's settings.
 - If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
 - **A Pages document opens in the same way.** Pages has to be on the Mac: it makes a Word copy out of sight, and the author allows that once. Pages never comes to the front by itself, and one that was open stays as it was.
-- The Word or Pages document is never changed. The list of what didn't come across can be read and copied.
+- **A Fountain file opens in the same way,** counted in scenes instead of chapters.
+- The file itself is never changed. The list of what didn't come across can be read and copied.
 - **At first only the marks in the file count:** headings, chapter names, new pages, signs such as `***`, rare blank lines. Nothing has read the story yet. Once the memory has, it can offer places that might begin a new scene, such as a jump in time or a change of place. It offers them only in the view for looking over, with the reason, and never splits anything itself.
 
 **Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.
@@ -264,7 +265,17 @@ What is there now. The notes in the author's head, rename and the boards are not
 - **What the author said is never dropped in silence.** If the words they said it about are gone, the answer waits as quiet text at the end of the card under "No longer in the text". It has no button. A right click puts it on the words selected on the page, goes to where the old ones were, or lets it go. What has no card, such as a date or somebody who went with the words, waits at the end of the list. It asks for nothing and has no count. A chapter that can’t be opened says nothing about its words, so nothing is called gone because of it.
 - **A list is as wide when it scrolls as when it doesn't,** also with scroll bars always shown. The bar is in the margin beside the rows.
 - **Nothing jumps while the book is read.** The row the author is at stays where it is and the others make room. How far the reading is has its line under the heading, whose room is always kept.
-- **It says what is missing, never as a warning.** No language model on this Mac, a language only partly understood, and chapters that can't be opened are each one quiet sentence below the list. Facts whose paragraph is being read again are a little paler.
+- **It says what is missing, never as a warning.** No language model on this Mac, a language only partly understood, and chapters that can't be opened are each one quiet sentence below the list. Whoever chose another model for names, or none, doesn't hear about the Mac's. Facts whose paragraph is being read again are a little paler.
+
+## Models
+
+[MODELS.md](MODELS.md) says how it works and why.
+
+- **Nobody is shown a choice they didn't look for.** Before a model is added there is a page in Settings with three sentences and a button, and nothing else anywhere.
+- **Where the reading is, one quiet line says who reads,** with Change beside it. Below it is one thing at a time: a button that says how much it would read, or what stopped it and the one or two steps that help.
+- **The question before a book is sent is one page:** what goes, what stays, how much, and what the service says about it. "Not now" is as easy as yes, and Return doesn't press yes.
+- **A key is dots from the first letter on,** and is never shown again, only replaced. The app doesn't read or empty the clipboard.
+- **A model's trouble is never over the page.** It has no colour of alarm, no badge and no sound.
 
 ## Three boards, not one
 

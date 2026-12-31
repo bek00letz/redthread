@@ -1,6 +1,6 @@
 # The model connection
 
-How the app connects to a language model. Decided by the author on 31 December 2026. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built, and of step 3 everything that doesn't depend on which model answers. No model is asked for ties yet. Of step 2 the part nobody sees is built: the helper, two ways of talking, and the code for keys. The app doesn't use it yet, and no service was ever asked. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
+How the app connects to a language model. Decided by the author on 31 December 2026. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built, and so is step 2 with the rows per job. Of step 3 everything is built that doesn't depend on which model answers. No service was ever asked, the code for the keychain was never run, and the helper never started inside a signed app. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
 
 **In short**
 
@@ -18,7 +18,7 @@ How the app connects to a language model. Decided by the author on 31 December 2
 4. **The app may be signed with a certificate** this Mac already has. That happens when a build is installed. Its name is never in the repository.
 5. **Online comes before models on this Mac.**
 
-Six pictures go with this, each light and dark: adding a model, the key, the yes, a model for each job, no credit left, and the quick change. They are drawn from real views off screen, with invented words, and kept outside the repository.
+Six pictures go with this, each light and dark: adding a model, the key, the yes, a model for each job, no credit left, and the quick change. They are drawn from real views off screen, with invented words, and kept outside the repository. The views the app has now draw themselves the same way: `Pictures` in the tests of `Packages/ModelPages`.
 
 ## 1. The jobs
 
@@ -55,6 +55,10 @@ Nothing is asked at first launch. Without a model everything works as today.
 | Another service | Gives its address, a key, a name | The same |
 
 - **The try-out** uses a page we invented. It checks that names come back, that quotes stand in the text, and how long it took. So "It works" means it works for this job, not only that something answered. For an online model it costs a fraction of a cent.
+- **Three steps for whoever has a key:** the service, the key, Add. The app looks as soon as a key is pasted, takes the newest model and tries it, so nothing else has to be chosen. A second model of the same service uses the key that is there.
+- **"Another service" has a Check button** in place of looking by itself, because a key must never go to an address that is only half typed.
+- **The first model added does everything** from then on, as docs/PRODUCT.md says, and nothing is sent before a book has its yes. One that isn't good enough for ties leaves them to plain rules, unless it is chosen for them by hand. The next models stand ready until they are chosen.
+- **Removing a model** never puts another paid one in its place. Its key goes too, unless another model needs it.
 - **The key** lives in the Mac's keychain. It is never in the book's file, the settings file, a log or an error message. After it is pasted it can be replaced or removed, not shown.
 - **Before keys: a signing certificate.** The app is signed without one today, though this Mac has suitable ones. As far as Apple's notes tell, macOS then takes each new build for a different app, and would ask for permission to read the key after every update. Not tried, because that would have made this Mac ask.
 
@@ -76,12 +80,13 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 
 ## 3. Consent
 
-**What is asked:** "Send this book to Anthropic?" **When:** the first time a job would send text of this book there, not when a key is added. **Once per:** book and service. It holds for all jobs, on this Mac.
+**What is asked:** "Send this book to Anthropic?" **When:** the first time the author presses "Read 41 chapters" for this book and service, not when a key is added or a model is chosen. **Once per:** book and service. It holds for all jobs, on this Mac.
 
 - Another service, another book or a copy of the book asks again. Another model of the same service doesn't.
 - Once per job would be five questions about the same text going to the same place. People stop reading those.
 - It isn't in the book's file, so nobody else's Mac inherits the yes. docs/FORMAT.md already says so.
 - Return doesn't press "Send and read".
+- With names at one service and ties at another there are two questions, one after the other, and nothing is sent before both have a yes.
 - An idea typed in before there is a book has its own small question.
 - **What goes:** the text of chapters, and for ties the names already known. **What doesn't:** notes, pinboard, title, the author's name, the names of files. Notes can be added later, with a question of their own.
 - The yes can be taken back at any time. What was sent can't be.
@@ -129,16 +134,16 @@ This is worked out, not measured: 200,000 to 260,000 tokens to read and 30,000 t
 
 - Every answer is kept with a fingerprint of its passage. Only changed passages are read again. This is how reading works today.
 - One reading for five jobs, as in part 1.
-- Online reading starts with a button: "Read 3 changed chapters". A day of rewriting is then one reading, not thirty.
+- Online reading starts with a button: "Read 3 chapters", with the words that would go beside it. A day of rewriting is then one reading, not thirty.
 - Anthropic and OpenAI take half the price if an answer may take up to a day. Good for a first reading, later. Anthropic keeps such questions for 29 days.
 - Counting tokens at a service would send the text. So the app estimates by itself, a little too high.
 
 ## 5. Choosing per job
 
 - **The default** is in Settings, under Models: one choice for everything. Below it one row per job, which says "Same as above" until it is changed.
-- **The quick change** is where the job is. People and places says in its quiet line "Names read by Apple's model", with Change beside it. The boards have the same line. Wording and critique have it in their own panel. It opens a menu: same as everything else, the models already added, no model, Models…
+- **The quick change** is where the job is. People and places says in a quiet line "Names by Apple's model, ties by Claude Sonnet 5.6", with Change beside it. The boards get the same line, and wording and critique have it in their own panel, once a model reads for them. **The line is only there once a model was added.** Whoever never wants one sees nothing new except a page in Settings. It opens a menu: same as everything else, the models already added, no model, Models…
 - No new button in the window or toolbar, and nothing on the page.
-- The menu says for each model whether it is on this Mac or online. Choosing an online one for a book without a yes shows the question of part 3.
+- The menu says for each model whether it is on this Mac or online. Choosing an online one sends nothing and asks nothing. The button to read comes, and that asks.
 - A model that failed the try-out for a job is still there, with "Not good enough for ties" below it.
 - A choice holds for all books. Whether a book may be sent is a matter of that book.
 
@@ -161,7 +166,7 @@ public protocol LanguageModel: Sendable {
 - **Stopping:** each key press stops reading on this Mac, as today. Online it lets the one question finish, since it is paid already.
 - **Trying again:** as today. A second time at once, then a rest. The service's own waiting time wins.
 - **One question at a time** per model, for all open books together. The author's own comes before reading. Waiting doesn't count as a slow answer.
-- **What is kept:** the answer, the fingerprint of the passage, the job and the model, in the same file as before, to the letter. With a second model its answers have to come beside, not in place of the old ones. That comes with the rest of step 2. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
+- **What is kept:** the answer, the fingerprint of the passage, the job and the model, in the same file as before, to the letter. The answers of a second model stand beside the old ones, and those of the first are there again when the author goes back. Until a new model has read a passage, what the one before found there stays. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
 - **No sentences in that file.** docs/READING.md promises it. A quote is kept as its place in the passage and read from the book again.
 
 **Go or Swift: Swift.** docs/PLAN.md has decided it already: the app has the models and the keys, and the engine gets neither keys nor network. Looking again gives the same answer.
@@ -178,14 +183,20 @@ public protocol LanguageModel: Sendable {
 
 **The helper** is built. Its inside is `OnlineHelper` in `Packages/OnlineModels`, and `App/OnlineHelper` makes a program of it. The check of the built app fails if the app itself gets the network, or the helper anything more than that.
 
-- **It can be told seven things:** list a service's models, try one out, ask a question about a book, note a yes, take one back, and show the yeses and what was sent. Words of a book leave only with a question. The try-out has its own invented page, and whoever calls can't put in another.
+- **It can be told eight things:** list a service's models, try one out, ask a question about a book, note a yes, note that the author wants more read, take a yes back, and show the yeses and what was sent. Words of a book leave only with a question. The try-out has its own invented page, and whoever calls can't put in another.
 - **It keeps the yes itself,** by book and address, so nobody can claim to have one. That and the list of what was sent are two files in its own folder. It has no right to any other. A yes that can't be read is no yes.
-- **What it can't know** is whether the author clicked. The app may note a yes only at their click, in one place. That place comes with the interface.
+- **What it can't know** is whether the author clicked. So the app has one place that notes a yes, `ConsentButton.swift` in `Packages/ModelPages`, behind the button of the question. `Tools/PackageChecks/one_place.py` fails if anything else does, and holds the same for the network and the keychain.
 - **It notes first and sends then.** If noting fails, nothing is sent.
 - **A key belongs to an address.** The helper sends it nowhere else, and doesn't follow a service that sends it on.
 - **Services' own error texts stay in the helper,** because some repeat what was sent. The app gets the reason as one of a fixed list (`OnlineProblem`), and has its own words for each.
+- **It stops at twice the amount** the author was shown, counted in words and before each question. Then the app asks again, about what is left.
 - **Stopping** ends the question at the service too.
 - **`OnlineModel`** is the app's side: a `LanguageModel` like Apple's. `OnlineState` remembers why nothing is asked, for a service, a model or a book. A wrong key waits for the author. Busy waits a minute, or as long as the service says, and gives up after three more tries. Being offline never gives up.
+
+**The pages** are in `Packages/ModelPages`: `Models` (who does what, for all open books together), `Adding`, `ConsentPage`, `ModelsSettings`, `SentPage` and `ModelStrip`. They have no network and no keychain. `App/Sources/OnlineParts.swift` hands both in, and `ModelReading.swift` puts them where the reading is.
+
+- **Text size:** the app hands in its own, because macOS tells its setting only to Apple's apps. A sheet gets wider with it, and where the screen ends its words scroll and its buttons stay. The words inside the Mac's own menus keep their size.
+- **A long name of a model** is cut in its middle in the strip and in menus, and stands in full where there is room, for VoiceOver, and in the note under the pointer.
 
 **Keys** are behind `KeyStore`. `KeychainKeys` is the real one. It is compiled and was never run. The entries stay on this Mac and don't go to iCloud. They are in the older of the Mac's two keychains, because the newer one needs a profile from Apple besides the certificate.
 
@@ -230,9 +241,9 @@ public protocol LanguageModel: Sendable {
 | | Step | What the author has after it |
 | --- | --- | --- |
 | 1 | The boundary, with Apple's model behind it and the three jobs moved onto it | Nothing new. It must find the same as before |
-| 2 | Certificate, keychain, the helper, the yes, what was sent, adding a model, the try-out, Anthropic and one more. Built: all that isn't seen | Online models |
+| 2 | Certificate, keychain, the helper, the yes, what was sent, adding a model, the try-out, Anthropic and one more. Built, and never tried with a real key | Online models |
 | 3 | Ties for the People board, measured on a public-domain novel. Built: the question, the check, the way in, the author's answers, the measuring ([FACTS.md](FACTS.md#who-is-what-to-whom)). Open: a model that is good enough | **A People board with people in it** |
-| 4 | The rows per job, other services, traits and facts in the same reading | Choice |
+| 4 | The rows per job (built), other services with a name of their own, traits and facts in the same reading | Choice |
 | 5 | Ollama and LM Studio | A stronger model with nothing sent, on a Mac that can run one |
 | 6 | Ask me something, wording, critique, each with a proposal of its own | |
 
@@ -257,7 +268,7 @@ Online comes before local, because the author wants to choose among services, an
 - How many ties any model finds. That is what step 3 measures, and the whole order leans on it.
 - The cost, until one real novel is read.
 - How the keychain behaves, with and without a certificate. The code for it was never run.
-- Whether the helper starts inside the signed app. The way to it was tested with both ends in one program, and the app with it was only built.
+- Whether the helper starts inside the signed app. The way to it was tested with both ends in one program, and the app with it was only built. So nobody has yet pressed these buttons in the app itself, only off screen in tests.
 - Whether real services answer as their pages say. All answers in the tests are invented in the shape of those pages.
 - What Ollama does with a text that is too long. Its pages don't say.
 - Whether a local model at 8 billion parts is good enough in languages other than English.

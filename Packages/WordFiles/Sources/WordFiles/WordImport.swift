@@ -26,10 +26,10 @@ public struct WordImport: Sendable {
 extension WordManuscript {
     /// Makes the project, divided the way the author agreed to.
     public func makeProject(
-        _ structure: WordStructure, title: String? = nil, author: String? = nil, form: FormID = .novel,
+        _ structure: WordStructure, title: String? = nil, author: String? = nil, form: FormID? = nil,
         ids: inout IdentityMaker
     ) throws -> WordImport {
-        var builder = ProjectBuilder(manuscript: self, structure: structure, form: form)
+        var builder = ProjectBuilder(manuscript: self, structure: structure, form: form ?? self.form)
         return try builder.build(title: title, author: author, ids: &ids)
     }
 }
@@ -352,7 +352,7 @@ extension WordStructure.Reason {
     fileprivate var isSign: Bool {
         switch self {
         case .ornament, .rule, .blankLine: true
-        case .heading, .wording, .newPage, .marked: false
+        case .heading, .wording, .newPage, .sceneHeading, .marked: false
         }
     }
 }

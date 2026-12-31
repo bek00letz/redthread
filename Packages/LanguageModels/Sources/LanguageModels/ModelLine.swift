@@ -3,9 +3,10 @@ import Synchronization
 /// A model, and the line before it. Whoever asks the same model shares this value, or two would ask at once.
 public struct SharedModel: Sendable {
     public let model: any LanguageModel
-    public let line = ModelLine()
+    public let line: ModelLine
 
-    public init(_ model: any LanguageModel) { self.model = model }
+    /// - Parameter line: of the same model, if it is already asked for something else.
+    public init(_ model: any LanguageModel, line: ModelLine = ModelLine()) { (self.model, self.line) = (model, line) }
 }
 
 /// One at a time. What the author asks for themselves comes before any reading in the background, and otherwise whoever

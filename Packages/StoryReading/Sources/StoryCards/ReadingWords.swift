@@ -5,6 +5,9 @@ import StoryReading
 /// How far the reading is, and what is missing, in words. Never a warning: what the rules find is there either way.
 public struct ReadingWords: Hashable, Sendable {
     public enum Button: Hashable, Sendable { case pause, goOn }
+    /// Whose job the names are. Only about the Mac's own model is there something to say here: what stops another one stands
+    /// where it was chosen, and nothing is missing for whoever wants none.
+    public enum NamesBy: Hashable, Sendable { case theMac, another, nobody }
 
     /// Below the heading while the book is read for the first time. Empty when there is nothing to say.
     public private(set) var line = ""
@@ -14,7 +17,7 @@ public struct ReadingWords: Hashable, Sendable {
 
     /// - Parameters:
     ///   - language: what a language is called.
-    public init(_ reading: BookReading?, _ progress: ReadingProgress?, isPaused: Bool, language: (LanguageTag) -> String) {
+    public init(_ reading: BookReading?, _ progress: ReadingProgress?, isPaused: Bool, namesBy: NamesBy = .theMac, language: (LanguageTag) -> String) {
         guard let reading else {
             remarks = ["Reading your book…"]
             return
@@ -38,7 +41,7 @@ public struct ReadingWords: Hashable, Sendable {
             let isReading = progress != nil || reading.model == .ready && !reading.isComplete
             remarks = [isReading ? "No people or places so far." : "No people or places yet. They show up here as you write."]
         }
-        remarks += Self.missing(in: reading, language)
+        remarks += Self.missing(in: reading, namesBy, language)
     }
 
     /// For a project that can only be looked at, which is not read.
@@ -50,10 +53,10 @@ public struct ReadingWords: Hashable, Sendable {
 
     private init() {}
 
-    private static func missing(in reading: BookReading, _ name: (LanguageTag) -> String) -> [String] {
+    private static func missing(in reading: BookReading, _ namesBy: NamesBy, _ name: (LanguageTag) -> String) -> [String] {
         var lines: [String] = []
         let some = "A few people and places may be missing."
-        if !reading.isComplete {
+        if namesBy == .theMac, !reading.isComplete {
             switch reading.model {
             case .ready: break
             case .none, .notOnThisMac: lines.append("This Mac has no language model to help with reading. \(some)")

@@ -570,6 +570,9 @@ struct CardTests {
             #expect(words().remarks.count == 1, "\(state)")
         }
         #expect(words().remarks[0].contains("Romanian"))
+        for other in [ReadingWords.NamesBy.another, .nobody] {
+            #expect(ReadingWords(reading, nil, isPaused: false, namesBy: other) { _ in "Romanian" }.remarks.isEmpty, "The Mac’s model has nothing to do with it")
+        }
         reading.model = .ready
         #expect(words().remarks.isEmpty && words().line.isEmpty && words().button == nil)
         func progress(_ waiting: Waiting?) -> ReadingProgress {
