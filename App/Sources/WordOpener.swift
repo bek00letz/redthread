@@ -29,17 +29,17 @@ final class DocumentController: NSDocumentController {
 /// What can be chosen or dropped to be opened.
 enum OpenableFiles {
     static let word = UTType("org.openxmlformats.wordprocessingml.document") ?? .data
-    /// Scripts as plain text. The app declares the type itself, because macOS doesn't know it.
-    static let fountain = UTType(filenameExtension: BookSource.fountainEnding, conformingTo: .plainText) ?? .plainText
+    /// Scripts as plain text, for saving one.
+    static let fountain = UTType(filenameExtension: BookSource.fountainEndings[0], conformingTo: .plainText) ?? .plainText
     static var projects: [UTType] { [UTType(Product.projectType)].compactMap { $0 } }
 
     /// Pages has two kinds, a folder and a single file. macOS knows both, also on a Mac without Pages.
-    private static let pages = ["com.apple.iwork.pages.pages", "com.apple.iwork.pages.sffpages"].compactMap { UTType($0) }
+    private static let pages = ["com.apple.iwork.pages.pages", "com.apple.iwork.pages.sffpages"]
 
-    private static let endings = ["docx", "docm", "dotx", "doc", "rtf", "rtfd", "odt", "pages", "gdoc", "scriv", "pdf", "txt", "md", BookSource.fountainEnding]
+    private static let endings = ["docx", "docm", "dotx", "doc", "rtf", "rtfd", "odt", "pages", "gdoc", "scriv", "pdf", "txt", "md"] + BookSource.fountainEndings
     /// Word files, Pages documents, Fountain files, and what else people have their books in. That can't be opened, but choosing it says
     /// how to get a Word file out of it. In grey it would say nothing.
-    static let texts = [word] + pages + endings.compactMap { UTType(filenameExtension: $0) }
+    static let texts = [word] + (pages + BookSource.fountainTypes).compactMap { UTType($0) } + endings.compactMap { UTType(filenameExtension: $0) }
 
     static func isProject(_ url: URL) -> Bool { url.pathExtension.lowercased() == Product.fileExtension.lowercased() }
     static func isText(_ url: URL) -> Bool { endings.contains(url.pathExtension.lowercased()) }

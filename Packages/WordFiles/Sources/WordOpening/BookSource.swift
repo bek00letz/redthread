@@ -6,10 +6,15 @@ public enum BookSource: String, Hashable, Sendable, Codable, CaseIterable {
     case word, pages, fountain
 
     public init(_ file: URL) {
-        self = file.pathExtension.lowercased() == Self.fountainEnding ? .fountain : PagesFile.isOne(file) ? .pages : .word
+        self = Self.fountainEndings.contains(file.pathExtension.lowercased()) ? .fountain : PagesFile.isOne(file) ? .pages : .word
     }
 
-    public static let fountainEnding = "fountain"
+    /// The second is the older one, from when these rules were called Screenplay Markdown. The first is what the app writes.
+    public static let fountainEndings = ["fountain", "spmd"]
+    /// The rules name no type for the files, so every app has its own: Highland the first, Beat the others. Whichever of them
+    /// is on a Mac says what the files there are, and the Finder goes by that. The app declares the first one itself, for a
+    /// Mac without them.
+    public static let fountainTypes = ["com.quoteunquoteapps.fountain", "io.fountain", "fi.KAPITAN.fountain"]
 
     /// "Word file".
     public var name: String {

@@ -59,6 +59,8 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.quoteunquoteapps.fountain</string>
+				<string>io.fountain</string>
+				<string>fi.KAPITAN.fountain</string>
 			</array>
 		</dict>
 	</array>
@@ -80,6 +82,7 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>fountain</string>
+					<string>spmd</string>
 				</array>
 			</dict>
 		</dict>

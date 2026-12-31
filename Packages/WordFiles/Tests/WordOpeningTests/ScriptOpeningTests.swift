@@ -34,9 +34,23 @@ struct ScriptOpeningTests {
     @Test("the ending says what it is, in every sentence about it")
     func source() {
         #expect(BookSource(URL(filePath: "/a/Ferry.FOUNTAIN")) == .fountain && BookSource(URL(filePath: "/a/Ferry.docx")) == .word)
+        #expect(BookSource(URL(filePath: "/a/Ferry.spmd")) == .fountain && BookSource(URL(filePath: "/a/Ferry.txt")) == .word)
         #expect(BookSource.fountain.openingTitle == "Opening a Fountain file")
         #expect(BookSource.fountain.reportNote == "The Fountain file itself is unchanged. This list stays with the book, on this Mac.")
         #expect(BookSource.word.reportNote == "The Word file itself is unchanged. This list stays with the book, on this Mac.")
+    }
+
+    /// Another app on the Mac may own the type. The Finder then offers this one only if it names that type too.
+    @Test("the Finder is told the same types and endings as the open panel")
+    func types() throws {
+        let file = URL(filePath: #filePath).appending(path: "../../../../../App/Support/Info.plist").standardizedFileURL
+        let info = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any])
+        let documents = try #require(info["CFBundleDocumentTypes"] as? [[String: Any]])
+        let one = try #require(documents.first { $0["CFBundleTypeName"] as? String == BookSource.fountain.name })
+        #expect(one["LSItemContentTypes"] as? [String] == BookSource.fountainTypes)
+        let declared = try #require(info["UTImportedTypeDeclarations"] as? [[String: Any]]), own = try #require(declared.first)
+        #expect(declared.count == 1 && own["UTTypeIdentifier"] as? String == BookSource.fountainTypes[0])
+        #expect((own["UTTypeTagSpecification"] as? [String: [String]])?["public.filename-extension"] == BookSource.fountainEndings)
     }
 
     @Test("from the disk, and what isn't one")
