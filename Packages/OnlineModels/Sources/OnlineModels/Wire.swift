@@ -10,8 +10,8 @@ package enum Wire: Codable, Sendable {
     case sayYes(book: String, Service, words: Int)
     case readOn(book: String, ServiceAddress, words: Int)
     case takeBack(book: String, ServiceAddress)
-    case yeses(book: String)
-    case sent(book: String)
+    case yeses(book: String?)
+    case sent(book: String?)
     /// The caller no longer waits for what it asked on this line. macOS tells the other side only after the answer is
     /// there, and until then the question would go on.
     case stop

@@ -1,0 +1,91 @@
+import Foundation
+import LanguageModels
+import OnlineModels
+import StoryReading
+import Testing
+@testable import ModelPages
+
+@MainActor struct ChoiceTests {
+    @Test func whoeverNeverAddsOneHasApples() {
+        let choices = ModelChoices()
+        #expect(choices.doing(.names) == .apple)
+        #expect(choices.doing(.ties) == .nobody, "Apple’s was measured and isn’t good enough")
+        #expect(choices.line == "Names by Apple’s model, ties by plain rules")
+        let model = Bench().models.readingModel(for: "book-1")
+        #expect(model.names != nil && model.ties == nil && !model.access.waitsForAuthor)
+    }
+
+    @Test func theFirstOneDoesEverythingAndTheNextStandsReady() {
+        var choices = ModelChoices()
+        choices.add(Invented.sonnet)
+        #expect(Job.allCases.allSatisfy { choices.doing($0) == .added(Invented.sonnet.id) })
+        #expect(choices.line == "Read by Claude Sonnet 5.6")
+        choices.add(Invented.small)
+        #expect(choices.everything == .added(Invented.sonnet.id))
+        #expect(choices.working == [Invented.sonnet])
+
+        choices.choose(.apple, for: .names)
+        #expect(choices.line == "Names by Apple’s model, ties by Claude Sonnet 5.6")
+        // Whatever everything else is, this stays until the author says "Same as above".
+        choices.everything = .nobody
+        #expect((choices.doing(.names), choices.doing(.ties)) == (.apple, .nobody))
+        choices.choose(nil, for: .names)
+        #expect(choices.line == "Read by plain rules only")
+    }
+
+    @Test func oneThatIsNotGoodEnoughDoesTiesOnlyWhenToldTo() {
+        var choices = ModelChoices()
+        choices.add(Invented.small)
+        #expect((choices.doing(.names), choices.doing(.ties)) == (.added(Invented.small.id), .nobody))
+        choices.choose(.added(Invented.small.id), for: .ties)
+        #expect(choices.doing(.ties) == .added(Invented.small.id))
+    }
+
+    @Test func removingOneNeverChoosesAnotherPaidOne() async throws {
+        let bench = Bench(Invented.sonnet, Invented.small), models = bench.models
+        try await bench.keys.keep(ServiceKey(Invented.secret, for: Invented.anthropic.address)!)
+        models.choose(.added(Invented.sonnet.id), for: .ties)
+        await models.remove(Invented.sonnet)
+        #expect(models.choices.everything == .apple && models.choices.own(.ties) == nil)
+        #expect(await bench.keys.all.isEmpty, "Nothing needs the key any more")
+    }
+
+    @Test func theKeyStaysAsLongAsAnotherModelNeedsIt() async throws {
+        let other = AddedModel(OnlineCard(id: "claude-small"), at: Invented.anthropic), bench = Bench(Invented.sonnet, other)
+        try await bench.keys.keep(ServiceKey(Invented.secret, for: Invented.anthropic.address)!)
+        await bench.models.remove(other)
+        #expect(await bench.keys.all.count == 1)
+    }
+
+    @Test func choicesAreThereAfterTheNextStart() {
+        let bench = Bench(Invented.sonnet)
+        bench.models.choose(.apple, for: .names)
+        #expect(bench.again().choices == bench.models.choices)
+        bench.defaults.set(Data("[".utf8), forKey: "Models")
+        #expect(bench.again().choices == ModelChoices(), "What can’t be read is as if nothing was chosen")
+    }
+
+    /// One question at a time for each model, whatever book or job it is for.
+    @Test func booksShareTheLineOfAModel() {
+        let models = Bench(Invented.sonnet).models, one = models.readingModel(for: "book-1"), two = models.readingModel(for: "book-2")
+        #expect(one.access.line === two.access.line && one.access.line === one.tiesAccess.line)
+        #expect(one.access.waitsForAuthor && one.tiesAccess.waitsForAuthor)
+        #expect(one.names?.fingerprint == two.names?.fingerprint)
+    }
+
+    /// The helper stops at twice what the author was told, so both have to count alike.
+    @Test func whatIsShownIsCountedLikeWhatIsSent() {
+        for text in ["", "Wenna climbed the well-worn stairs.", "他们在灯塔上等着。", TryOut.page] { #expect(Asking.words(in: text) == OnlineQuestion.words(in: text)) }
+        #expect(Asking.words(in: "他们在灯塔上等着。") > 1)
+    }
+
+    @Test func aTryOutShowsWhetherAModelIsGoodForTies() {
+        func result(_ answer: String) -> TryOutResult { TryOutResult(answer, after: .milliseconds(4_200)) }
+        let good = result(Invented.good.replacing("\\n", with: "\n"))
+        #expect(good.isGoodForTies)
+        #expect(good.words == "Tried on a page we made up, in 4 seconds. It found 3 ties, and every quote stands in the text. Nothing of yours was sent.")
+        #expect(!result("Corin | brother | Wenna Tarrow | Her brother Corin").isGoodForTies)
+        #expect(!result("Corin | brother | Wenna Tarrow | Her brother Corin\nIsolde Pask | wife | Corin | his dear wife\nWenna | works for | Captain Drewe | He paid Wenna").isGoodForTies)
+        #expect(result("I would be happy to help.").words.contains("didn’t say who is what"))
+    }
+}

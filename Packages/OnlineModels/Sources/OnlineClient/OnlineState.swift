@@ -52,7 +52,8 @@ public final class OnlineState: Sendable {
         }
     }
 
-    func note(_ problem: OnlineProblem, _ address: ServiceAddress, model: String, book: String) {
+    /// Something went wrong there, and how long nothing more is asked follows from it.
+    public func note(_ problem: OnlineProblem, _ address: ServiceAddress, model: String, book: String) {
         let scope: Scope
         switch problem {
         // About these words and not about the service, which did answer.

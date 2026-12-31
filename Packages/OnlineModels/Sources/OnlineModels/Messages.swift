@@ -46,8 +46,9 @@ public enum OnlineRequest: Sendable {
     /// The author said yes before, and now wants so many words read. It is no yes by itself.
     case readOn(book: String, ServiceAddress, words: Int)
     case takeBack(book: String, ServiceAddress)
-    case yeses(book: String)
-    case sent(book: String)
+    /// Of one book, or of all if there is none named.
+    case yeses(book: String?)
+    case sent(book: String?)
 }
 
 public enum OnlineReply: Codable, Hashable, Sendable {

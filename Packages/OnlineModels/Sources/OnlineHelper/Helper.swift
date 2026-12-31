@@ -34,9 +34,9 @@ public actor Helper {
                 try noting { try memory.forbid(book, address) }
                 return .done
             case .yeses(let book):
-                return .yeses(try noting { try memory.yeses().filter { $0.book == book } })
+                return .yeses(try noting { try memory.yeses().filter { book == nil || $0.book == book } })
             case .sent(let book):
-                return .sent(try noting { try memory.sent().filter { $0.errand.book == book } })
+                return .sent(try noting { try memory.sent().filter { book == nil || $0.errand.book == book } })
             }
         } catch {
             return .problem(error)

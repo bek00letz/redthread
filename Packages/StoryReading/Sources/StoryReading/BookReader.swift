@@ -24,7 +24,7 @@ public final class BookReader {
     /// The author pressed Pause. It holds for this project on this Mac until they go on.
     public private(set) var isPaused = false
     /// What a model that is paid or online would be asked, as soon as the author says so. Nil if nothing waits for that.
-    public private(set) var waitingForAuthor: ReadingAmount?
+    public private(set) var waitingForAuthor: ReadingAmounts?
     /// The model for ties can't be asked just now. For the one for names, `reading.model` says so.
     public private(set) var isWithoutTies = false
 
@@ -233,7 +233,7 @@ public final class BookReader {
         tell(.progress)
     }
 
-    private func show(waiting: ReadingAmount?, isWithoutTies: Bool) {
+    private func show(waiting: ReadingAmounts?, isWithoutTies: Bool) {
         guard (waitingForAuthor, self.isWithoutTies) != (waiting, isWithoutTies) else { return }
         (waitingForAuthor, self.isWithoutTies) = (waiting, isWithoutTies)
         tell(.progress)

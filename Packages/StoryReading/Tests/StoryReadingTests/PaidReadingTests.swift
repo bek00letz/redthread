@@ -78,7 +78,8 @@ final class PaidReadingTests {
         let paid = PaidTies(), (session, reader) = try await open(model(paid))
         #expect(paid.seen.asked == 0)
         #expect(Set(reader.reading!.record.entities.map(\.label)).isSuperset(of: ["Mara Voss", "Tobin Hale"]), "What is free is read by itself")
-        let waiting = try #require(reader.waitingForAuthor)
+        let waiting = try #require(reader.waitingForAuthor?.ties)
+        #expect(reader.waitingForAuthor?.names == nil)
         #expect((waiting.chapters, waiting.questions) == (2, 2))
         #expect(waiting.words >= session.project.wordCount)
 
@@ -119,7 +120,7 @@ final class PaidReadingTests {
         reader.readNow()
         try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
         reader.use(model(second))
-        try await wait { reader.isAtRest && reader.waitingForAuthor?.questions == 2 }
+        try await wait { reader.isAtRest && reader.waitingForAuthor?.ties?.questions == 2 }
         #expect(ties(reader) == ["uncle"], "It stays until the other one has said something")
         reader.readNow()
         try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
@@ -175,7 +176,7 @@ final class PaidReadingTests {
         let paid = PaidTies(), look = PaidTies(), (_, reader) = try await open(model(paid))
         await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look))
         #expect((look.seen.asked, paid.seen.asked) == (1, 0))
-        #expect(reader.waitingForAuthor?.questions == 2)
+        #expect(reader.waitingForAuthor?.ties?.questions == 2)
         await reader.close()
     }
 }

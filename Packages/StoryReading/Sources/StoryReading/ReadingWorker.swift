@@ -24,6 +24,18 @@ public struct ReadingAmount: Hashable, Sendable {
     /// How many words would leave this Mac, or be paid for. Counted as whoever sends them does.
     public var words: Int
     public var questions: Int
+
+    public init(chapters: Int, words: Int, questions: Int) { (self.chapters, self.words, self.questions) = (chapters, words, questions) }
+}
+
+/// The same for each job, because each may have a model of its own.
+public struct ReadingAmounts: Hashable, Sendable {
+    public var names: ReadingAmount?
+    public var ties: ReadingAmount?
+    /// In how many chapters anything waits.
+    public var chapters: Int
+
+    public init(names: ReadingAmount? = nil, ties: ReadingAmount? = nil, chapters: Int) { (self.names, self.ties, self.chapters) = (names, ties, chapters) }
 }
 
 /// Does the reading, away from the main thread.
@@ -186,10 +198,16 @@ actor ReadingWorker {
     func begin() { isStarted = true }
 
     /// What waits for the author. Nil if nothing does.
-    var waitingForAuthor: ReadingAmount? {
+    var waitingForAuthor: ReadingAmounts? {
         let waiting = everythingOpen.filter { !mayAsk(aboutTies: $0.isAboutTies) }
         guard !waiting.isEmpty else { return nil }
-        return ReadingAmount(chapters: Set(waiting.map(\.section)).count, words: waiting.reduce(0) { $0 + Asking.words(in: $1.text) }, questions: waiting.count)
+        func amount(aboutTies: Bool) -> ReadingAmount? {
+            let some = waiting.filter { $0.isAboutTies == aboutTies }
+            return some.isEmpty ? nil : ReadingAmount(
+                chapters: Set(some.map(\.section)).count, words: some.reduce(0) { $0 + Asking.words(in: $1.text) }, questions: some.count
+            )
+        }
+        return ReadingAmounts(names: amount(aboutTies: false), ties: amount(aboutTies: true), chapters: Set(waiting.map(\.section)).count)
     }
 
     private var everythingOpen: [Question] {
