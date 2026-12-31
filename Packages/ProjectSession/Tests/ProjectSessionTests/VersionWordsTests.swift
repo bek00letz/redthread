@@ -1,4 +1,5 @@
 import Foundation
+import ProjectFile
 import ProjectModel
 import Testing
 
@@ -91,6 +92,17 @@ import Testing
             #expect(Set(words.map(\.advice)).count == words.count)
             #expect(words.allSatisfy { !$0.advice.contains("NSCocoa") && !$0.title.isEmpty })
         }
+    }
+
+    @Test func anyErrorIsToldForWhatItIs() {
+        for failure in Self.failures { #expect(VersionFailure(failure) == failure) }
+        #expect(VersionFailure(CocoaError(.fileWriteOutOfSpace)) == .diskIsFull)
+        #expect(VersionFailure(CocoaError(.fileWriteNoPermission)) == .notAllowed)
+        #expect(VersionFailure(PackageError.fileIsGone) == .fileIsGone)
+        guard case .notSaved(let what) = VersionFailure(CocoaError(.coderInvalidValue)) else {
+            return #expect(Bool(false), "Anything else is a file that wasn't saved")
+        }
+        #expect(!what.isEmpty, "What went wrong is kept")
     }
 
     @Test func everyKindOfDifferenceHasItsOwnWords() {
