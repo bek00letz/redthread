@@ -59,6 +59,21 @@ struct CardTests {
         #expect(other.littleKnown.map(\.name) == ["Vell"])
     }
 
+    @Test("Nobody is asked about while the book says things that may be about them")
+    func whatMayBeTheirsIsSomething() async throws {
+        let (session, reader) = try await open()
+        let section = try #require(session.project.outline.sections(in: .body).first { session.project.sections[$0]?.plainText.contains("Ilse Brandt kept") ?? false })
+        let start = try #require(session.project.sections[section]?.plainText.onlyPlace(of: "Ilse Brandt kept")).lowerBound
+        // With a gull before her, "She had grey eyes" is a question.
+        try session.type("Begun A gull. ", replacing: start..<start, in: section)
+        try await wait { reader.isAtRest && reader.isCurrent }
+        let ilse = try #require(reader.reading?.record.entities.first { $0.label == "Ilse Brandt" })
+        #expect(reader.reading?.facts(about: ilse.id).count == 1)
+        #expect(reader.littleKnown.map(\.name) == ["Vell"])
+        try reader.leaveAlone(#require(reader.littleKnown.first).id)
+        #expect(reader.littleKnown.isEmpty)
+    }
+
     private func chapter(_ session: ProjectSession) -> (SectionID) -> String {
         { Contents(session.project).fullName(of: $0, in: session.project) }
     }

@@ -49,6 +49,8 @@ public struct FactReading: Sendable {
 
     /// What a card shows about one person or place.
     public func facts(about who: Who) -> [Fact] { facts.filter { $0.owner == who } }
+    /// What may be said about them, for all anybody knows.
+    public func questions(about who: Who) -> [Fact] { questions.filter { $0.candidates.contains(who) } }
 
     /// What somebody is to another, once it is known how they are family.
     /// - Parameter isParent: of a parent and a child, whether the first one is the parent.
@@ -68,7 +70,7 @@ public struct FactReading: Sendable {
             if isNear { near.append(page) }
         }
         guard !near.isEmpty else { return [] }
-        let about = facts(about: who) + questions.filter { $0.candidates.contains(who) }
+        let about = facts(about: who) + questions(about: who)
         return kinds.filter { row in
             guard row.about == .place, row.isSense, !about.contains(where: { $0.kind == row.kind }) else { return false }
             // "A narrow wooden building" says what it is, and how it looks.

@@ -183,5 +183,10 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
         onGo(question.raisedBy, question.section)
     }
 
+    /// With nothing to ask, the page itself has the keyboard, and nobody else would make a command of Escape.
+    public override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { onLeave() } else { super.keyDown(with: event) }
+    }
+
     public override func cancelOperation(_ sender: Any?) { onLeave() }
 }

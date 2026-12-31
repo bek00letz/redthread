@@ -51,7 +51,7 @@ import Testing
     }
 
     @Test func theFormAsksForNothingElse() {
-        let form = PageChoiceView(PageChoice(.manuscript, .letter), .saving)
+        let german = Locale(identifier: "de_DE"), form = PageChoiceView(PageChoice(.manuscript, .letter), .saving, in: german)
         var told: [PageChoice] = []
         form.onChange = { told.append($0) }
         #expect(form.shown == ["Manuscript", "Double spaced, with author, title and number on every page.", "US Letter"])
@@ -65,7 +65,12 @@ import Testing
         #expect(told.count == 4)
         #expect(form.fittingSize == size, "Nothing moves in the window around it")
 
-        let printing = PageChoiceView(PageChoice(.manuscript, .a4), .printing)
+        // The usual size of the region isn't another choice.
+        let american = PageChoiceView(PageChoice(.manuscript, .letter), .saving, in: Locale(identifier: "en_US"))
+        american.pick("Book pages")
+        #expect(american.choice == PageChoice(.book, .digest))
+
+        let printing = PageChoiceView(PageChoice(.manuscript, .a4), .printing, in: german)
         #expect(printing.shown.count == 2, "The paper is chosen above")
         let room = printing.fittingSize
         printing.pick("Book pages")
@@ -91,16 +96,26 @@ import Testing
         }
     }
 
-    @Test func aBookPageStandsInTheMiddleOfItsSheet() async throws {
-        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
-        defer { try? FileManager.default.removeItem(at: url) }
+    /// Every page is where it is in the PDF, in the middle of its sheet, left and right ones alike. No printer prints to the
+    /// edge of its paper, and the strip it leaves differs from one to the next: that must not move anything.
+    @Test(arguments: [PageChoice(.manuscript, .a4), PageChoice(.book, .a5), PageChoice(.book, .digest)])
+    func aPageStandsInTheMiddleOfItsSheet(_ choice: PageChoice) async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf"), alone = url.appendingPathExtension("pdf")
+        defer { for made in [url, alone] { try? FileManager.default.removeItem(at: made) } }
         var project = try book()
-        PageChoice(.book, .a5).save(in: &project)
-        let file = try printed(try await BookPrinting(project, pictures: none, settings: settings(url)), url)
-        let sheet = try #require(file.page(at: 3)), words = try #require(sheet.selection(for: sheet.bounds(for: .mediaBox))).bounds(for: sheet)
-        #expect(abs(sheet.bounds(for: .mediaBox).width - 595.28) < 1)
-        // An A5 page is 88 points in from each side of A4, and has margins of its own.
-        #expect(words.minX > 88 + 40 && words.maxX < 595 - 88 - 40)
+        choice.save(in: &project)
+        try await PageMaker.shared.write(PageMaker.shared.pages(of: project, design: choice.design, pictures: none), to: alone)
+        let file = try printed(try await BookPrinting(project, pictures: none, settings: settings(url)), url), pages = try #require(PDFDocument(url: alone))
+        #expect(file.pageCount == pages.pageCount && file.pageCount > 4)
+        func words(_ page: PDFPage) throws -> NSRect { try #require(page.selection(for: page.bounds(for: .mediaBox))).bounds(for: page) }
+        for index in 0..<file.pageCount {
+            let sheet = try #require(file.page(at: index)), page = try #require(pages.page(at: index)), size = choice.design.size
+            #expect(abs(sheet.bounds(for: .mediaBox).width - 595.28) < 1)
+            // The page behind the title is empty.
+            if (page.string ?? "").isEmpty, (sheet.string ?? "").isEmpty { continue }
+            let there = try words(page).offsetBy(dx: (595.28 - size.width) / 2, dy: (841.89 - size.height) / 2), here = try words(sheet)
+            #expect(abs(here.minX - there.minX) < 0.5 && abs(here.minY - there.minY) < 0.5 && abs(here.maxX - there.maxX) < 0.5 && abs(here.maxY - there.maxY) < 0.5, "page \(index + 1): \(here), not \(there)")
+        }
     }
 
     /// Whoever chooses something and presses Print at once gets what they chose.

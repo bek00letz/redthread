@@ -62,10 +62,12 @@ final class RenameTests: AppTestCase {
         assertGoes(list, "The list")
         wait("The question has the new name") { question.value as? String == "What did Vera Lind lose" }
         wait("And so has the note") { note.value as? String == "Vera Lind lost a key" }
+        // All chapters with their titles.
+        wait("The hole has it too") { self.window.identifier.contains("Begun [what did Vera Lind lose]. ") }
+        let book = window.identifier
         app.typeText(" twice")
         wait("The keyboard is in the note again") { note.value as? String == "Vera Lind lost a key twice" }
-        // All chapters with their titles.
-        XCTAssertTrue(window.identifier.contains("Begun [what did Vera Lind lose]. ") && !window.identifier.contains("twice"), "Nothing of it is in the book")
+        XCTAssertEqual(window.identifier, book, "Nothing of it is in the book")
     }
 
     func testEscapeKeepsNothing() {

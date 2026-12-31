@@ -180,6 +180,8 @@ final class RenameController {
         let new = shown.list, item = shown.draft.item
         // Before the change: the next reading may be there before the file is saved, and the card has to know the new name by then.
         people.follow(item, names: new.names)
+        // And until then everything that is known of them stands under the new name.
+        if let names = new.newNames { reader?.expect(names) }
         changing = Task {
             var problem: VersionFailure?
             do { try await session.rename(new, undoName: "Rename everywhere", keeping: "Before renaming \(Quoted.name(new.oldName))") } catch { problem = VersionFailure(error) }

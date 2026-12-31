@@ -5,7 +5,8 @@ import StoryTime
 
 /// Everything known about a book, all of it from one state of the text.
 ///
-/// It never changes. The next reading is another value, so a screen that keeps to one never shows a mix of two.
+/// It never changes. The next reading is another value, so a screen that keeps to one never shows a mix of two. So is the
+/// same reading once somebody got a new name (`NewNames`).
 public struct BookReading: Sendable {
     /// Paragraphs the model hasn't read as they are now.
     public struct Gap: Hashable, Sendable {
@@ -25,7 +26,7 @@ public struct BookReading: Sendable {
     /// The project as it was read.
     public let project: Project
     /// People and places, what is inside what, and nothing the author hasn't confirmed as more than likely.
-    public let record: StoryRecord
+    public internal(set) var record: StoryRecord
     /// Dates and ages, and where they are in time.
     public let timeline: Timeline
     /// What the book says about people and places.
@@ -49,6 +50,8 @@ public struct BookReading: Sendable {
     let putOff: [BookQuestion.ID: DecisionID]
     /// Which identity those have now who were found to be somebody else.
     let successors: [ItemID: ItemID]
+    /// Who is whose family. An answer goes by names, and somebody can have another one before the next reading.
+    var families: [(one: ItemID, two: ItemID, answer: FamilyAnswer)]
     /// The section of every paragraph, also of those in footnotes and captions.
     let homes: [BlockID: SectionID]
 
@@ -70,21 +73,9 @@ public struct BookReading: Sendable {
     /// Whom the author said to be family of somebody, or who is by name like "Mrs. John Vance", and what they are to them.
     public func family(of id: ItemID) -> [(id: ItemID, relative: Relative, answer: FamilyAnswer)] {
         let id = current(id)
-        let said = project.decisions.compactMap(FamilyAnswer.init)
-        let byName = facts.marriages.compactMap { tie -> FamilyAnswer? in
-            guard let one = record.entity(tie.one)?.label, let two = record.entity(tie.two)?.label,
-                  // The author's word counts, whatever they said the two are.
-                  !said.contains(where: { $0.world == tie.world && Set([$0.one, $0.two]) == [one, two] }) else { return nil }
-            return FamilyAnswer(one, two, tie.relation, in: tie.world, isTrue: true)
-        }
-        return (said + byName).filter(\.isTrue).compactMap { answer in
-            func who(_ name: String) -> ItemID? {
-                let all = record.entities(named: name, in: answer.world), exact = all.filter { $0.label == name }
-                return all.count == 1 ? all[0].id : exact.count == 1 ? exact[0].id : nil
-            }
-            guard let one = who(answer.one), let two = who(answer.two), one != two, [one, two].contains(id) else { return nil }
-            let other = one == id ? two : one
-            return (other, facts.relative(other, of: id, answer.relation, isParent: other == one), answer)
+        return families.filter { [$0.one, $0.two].contains(id) }.map { tie in
+            let other = tie.one == id ? tie.two : tie.one
+            return (other, facts.relative(other, of: id, tie.answer.relation, isParent: other == tie.one), tie.answer)
         }
     }
     public func facts(about id: ItemID) -> [Fact] { facts.facts(about: .item(current(id))) }
@@ -109,6 +100,7 @@ extension BookReading {
         spellings = memory.record.spellings
         self.timeline = timeline
         self.facts = facts
+        families = Self.families(project, record, facts)
         self.model = model
         gaps = memory.open.map { open in
             let reason: Gap.Reason = switch setAside[open.id] {
@@ -162,6 +154,24 @@ extension BookReading {
             before = entity.id
         }
         self.order = order
+    }
+
+    private static func families(_ project: Project, _ record: StoryRecord, _ facts: FactReading) -> [(one: ItemID, two: ItemID, answer: FamilyAnswer)] {
+        let said = project.decisions.compactMap(FamilyAnswer.init)
+        let byName = facts.marriages.compactMap { tie -> FamilyAnswer? in
+            guard let one = record.entity(tie.one)?.label, let two = record.entity(tie.two)?.label,
+                  // The author's word counts, whatever they said the two are.
+                  !said.contains(where: { $0.world == tie.world && Set([$0.one, $0.two]) == [one, two] }) else { return nil }
+            return FamilyAnswer(one, two, tie.relation, in: tie.world, isTrue: true)
+        }
+        return (said + byName).filter(\.isTrue).compactMap { answer in
+            func who(_ name: String) -> ItemID? {
+                let all = record.entities(named: name, in: answer.world), exact = all.filter { $0.label == name }
+                return all.count == 1 ? all[0].id : exact.count == 1 ? exact[0].id : nil
+            }
+            guard let one = who(answer.one), let two = who(answer.two), one != two else { return nil }
+            return (one, two, answer)
+        }
     }
 }
 
