@@ -24,7 +24,53 @@ enum PlainLines {
         place: Fennick
         """
 
-    static func suggestion(from answer: String, about passage: String) throws -> Suggestion {
+    static let secondInstructions = """
+        You read fiction. You get a passage, a list of the people and places found in it, and some other words from it. \
+        Say what each of those words is in the passage. One on each line, in one of these four ways, and nothing else:
+        word = name from the list
+        word: person
+        word: place
+        word: neither
+        Use the first way for another way of writing somebody on the list, such as a first name, a surname or a nickname.
+
+        For example, for the passage:
+        Dr. Ysmay Thole left Fennick on Monday. “Maisie,” said Captain Rudd, but Thole did not turn round. Orla slept.
+        List: Dr. Ysmay Thole, Captain Rudd, Fennick
+        Words: Monday, Maisie, Thole, Orla
+        you write:
+        Monday: neither
+        Maisie = Dr. Ysmay Thole
+        Thole = Dr. Ysmay Thole
+        Orla: person
+        """
+
+    static func secondQuestion(_ passage: String, _ names: [Suggestion.Name], _ words: [String]) -> String {
+        "Passage:\n\(passage)\n\nList: \(names.map(\.written).joined(separator: ", "))\nWords: \(words.joined(separator: ", "))"
+    }
+
+    /// Adds what the second answer says about the words it was asked about, and nothing else.
+    static func adding(_ answer: String, about words: [String], to names: [Suggestion.Name], of passage: String) -> [Suggestion.Name] {
+        if ProcessInfo.processInfo.environment["SHOW_LINES"] != nil { print("     +", words, answer.replacingOccurrences(of: "\n", with: "; ")) }
+        var result = names
+        for line in answer.split(whereSeparator: \.isNewline) {
+            guard let word = words.first(where: { line.hasPrefix($0 + " = ") || line.hasPrefix($0 + ": ") }),
+                  !result.contains(where: { $0.written == word }) else { continue }
+            let said = line.dropFirst(word.count).trimmingCharacters(in: .whitespaces)
+            if said.hasPrefix("="), let known = names.first(where: { $0.written == find(said.dropFirst(), in: passage) }) {
+                result.append(.init(word, known.kind, form: form(of: word), sameAs: known.sameAs ?? known.written))
+            } else if form(of: word) == .name {
+                // It sometimes writes "Rufus = person" for "Rufus: person".
+                switch said.drop(while: { ":= ".contains($0) }) {
+                case "person": result.append(.init(word, .person))
+                case "place": result.append(.init(word, .place))
+                default: break
+                }
+            }
+        }
+        return result
+    }
+
+    static func names(in answer: String, of passage: String) throws -> [Suggestion.Name] {
         var names: [Suggestion.Name] = [], understood = 0
         for line in answer.split(whereSeparator: \.isNewline) {
             let line = line.drop { !$0.isLetter }
@@ -44,9 +90,13 @@ enum PlainLines {
             let fuller = sides.count > 1 ? find(sides[1], in: passage) : nil
             names.append(.init(written, kind, form: form(of: written), sameAs: fuller == written ? nil : fuller))
         }
+        // The fuller name is a name too, though the model often forgets to list it.
+        for name in names {
+            if let fuller = name.sameAs, !names.contains(where: { $0.written == fuller }) { names.append(.init(fuller, name.kind, form: form(of: fuller))) }
+        }
         guard understood > 0 else { throw isApology(answer) ? SuggesterProblem.refused : SuggesterProblem.unreadable }
         if ProcessInfo.processInfo.environment["SHOW_LINES"] != nil { print("    ", answer.replacingOccurrences(of: "\n", with: "; ")) }
-        return Suggestion(names: names)
+        return names
     }
 
     /// The words as the passage has them, if it has them as whole words. Only quotation marks may differ.

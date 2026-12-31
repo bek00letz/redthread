@@ -42,9 +42,15 @@ public struct AppleSuggester: NameSuggester {
             guard isTyped else {
                 // Apple's stricter safety filter always reads a typed answer, whatever this app asks for. It stops
                 // ordinary fiction, so the answer is plain text.
-                return try PlainLines.suggestion(from: await session.respond(
-                    to: "Passage:\n\(request.passage)", options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 600)
-                ).content, about: request.passage)
+                func ask(_ session: LanguageModelSession, _ question: String) async throws -> String {
+                    try await session.respond(to: question, options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 600)).content
+                }
+                let names = try PlainLines.names(in: try await ask(session, "Passage:\n\(request.passage)"), of: request.passage)
+                let words = LeftOut.words(in: request.passage, after: names, language: request.language.description)
+                guard !words.isEmpty else { return Suggestion(names: names) }
+                let second = LanguageModelSession(model: model, instructions: PlainLines.secondInstructions)
+                let more = try await ask(second, PlainLines.secondQuestion(request.passage, names, words))
+                return Suggestion(names: PlainLines.adding(more, about: words, to: names, of: request.passage))
             }
             return try await session.respond(
                 to: "Passage:\n\(request.passage)", generating: Answer.self,
