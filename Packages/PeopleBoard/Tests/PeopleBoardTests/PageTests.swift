@@ -104,10 +104,32 @@ import Testing
         #expect(!stage.board.contents.threads.contains { $0.label == "friends" } && !stage.board.contents.threads.isEmpty)
     }
 
-    /// The window tests look at this book, on a Mac without a model.
+    /// The window tests look at this book, on a Mac without a model. They find everybody by what VoiceOver says, and write a few
+    /// letters into it on their way.
     @Test func theSampleHasAFamily() async throws {
         let stage = try await Stage([], [], hasModel: false, book: InventedText.cast())
-        #expect(try stage.board.contents.things.contains { try $0.id == stage.name("Tobin") } && stage.board.contents.threads.contains { $0.name?.contains("Tobin") == true })
+        func check() throws {
+            stage.page.refresh()
+            let people = stage.board.contents.things.map(\.spokenName), lines = stage.board.contents.threads.compactMap(\.name)
+            for name in ["Tobin", "Ilse Brandt", "Greta Holm"] { #expect(people.count { $0.hasPrefix("\(name), Person") } == 1, "\(people)") }
+            #expect(lines.count { $0.contains("are siblings") } == 1 && lines.allSatisfy { !$0.contains("friends") && !$0.contains("rival") }, "\(lines)")
+        }
+        try check()
+        try stage.type("Begun [why].########")
+        try await stage.settle()
+        try check()
+        let line = try #require(stage.board.contents.threads.first { $0.name?.contains("are siblings") == true }), greta = try stage.name("Greta Holm")
+        #expect(stage.page.board(stage.board, mayTie: greta, to: nil))
+        let paper = try #require(stage.page.paper(for: line.id)), place = try #require(paper.parts.first?.places.first)
+        #expect(paper.parts.count == 1 && stage.desk.chapter(place.section) == "Chapter 1")
+        // The words can be followed however often a letter was written behind them.
+        let section = try #require(stage.session.project.sections[place.section]), behind = try #require(PagePlaces(section).range(of: place.passage)).upperBound
+        try stage.session.change("Typing") { project, ids in
+            try project.type("#", replacing: behind..<behind, in: place.section, ids: &ids)
+            return nil
+        }
+        try await stage.settle()
+        try check()
     }
 
     // MARK: Going on from there

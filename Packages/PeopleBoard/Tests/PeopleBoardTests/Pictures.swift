@@ -113,6 +113,13 @@ struct Pictures {
         paper.view.appearance = NSAppearance(named: appearance)
         try write(paper.view, "3-words", look)
 
+        // Smaller and smaller, down to where names can't be read any more. Words stay whole until then.
+        small.board.picked = [try small.name("Perrin Quill")]
+        small.page.board(small.board, didPick: small.board.picked)
+        for (index, zoom) in [0.7, 0.45, 0.32].enumerated() {
+            small.board.viewport = BoardViewport(center: small.board.viewport.center, zoom: zoom)
+            try write(small.page.view, "8-smaller-\(index + 1)", look)
+        }
         let families = try await Books.families(appearance)
         families.board.zoomToFit(nil)
         families.board.picked = [try families.name(Crowd.names(1)[0])]

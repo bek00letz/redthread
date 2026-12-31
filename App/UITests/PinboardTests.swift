@@ -107,8 +107,7 @@ final class PinboardTests: AppTestCase {
     // MARK: Where every letter goes
 
     private let whole = ["RehearsalSample": "cast", "RehearsalBook": "whole"]
-    /// All chapters with their titles. The page shows only one of them.
-    private var book: String { window.identifier }
+    private var book: String { wholeBook }
     private var list: XCUIElement { window.tables["PeopleAndPlaces"].firstMatch }
     private var card: XCUIElement { window.tables["Card"].firstMatch }
     /// A sentence the question on a card quotes. Where two don't match, one click leads to its words, to change them. In any
@@ -146,14 +145,6 @@ final class PinboardTests: AppTestCase {
     private func chooseOnCard(_ title: String) {
         window.buttons["CardMore"].firstMatch.click()
         choose(inOpenMenu: NSPredicate(format: "title BEGINSWITH %@", title), title)
-    }
-
-    /// What was before the one letter that `after` has more, or nil if that isn't all there is between them.
-    private func words(before letter: Character, putInto before: String, giving after: String) -> String? {
-        let start = zip(before, after).prefix { $0 == $1 }.count
-        var expected = before
-        expected.insert(letter, at: expected.index(expected.startIndex, offsetBy: start))
-        return expected == after ? String(before.prefix(start)) : nil
     }
 
     func testATitlePageComesWhileTheBoardStays() {
@@ -246,15 +237,6 @@ final class PinboardTests: AppTestCase {
         XCTAssertEqual(book, before, "Something was written into the book")
     }
 
-    private enum Lands {
-        /// On the board, in a list, a field or a note: anywhere but in the book.
-        case nowhere
-        /// Right behind the last letter of the author.
-        case whereTheyWrote
-        /// In a chapter they went to.
-        case onThePage
-    }
-
     private var done: XCUIElement { window.buttons["Done"].firstMatch }
     private func ask() {
         choose("View", "Ask me something")
@@ -322,6 +304,7 @@ final class PinboardTests: AppTestCase {
 
     /// Goes every way into the board, the question, the pages and those of the panel, and out again. After each comes one letter at once, as from
     /// someone who doesn't look, and then the whole book is compared. A new way in or out belongs here.
+    /// The board of people has its own in `BoardTests`.
     func testOneLetterAfterEveryWayInAndOut() {
         launch("pinboard ways", whole)
         let begun = "Begun [why]."
@@ -330,7 +313,7 @@ final class PinboardTests: AppTestCase {
         let start = book, sidebar = window.outlines.firstMatch, head = window.descendants(matching: .any)["InYourHead"].firstMatch
         let ground = CGVector(dx: 0.3, dy: 0.7), note = thing("Note, #", in: board)
 
-        let ways: [(name: String, lands: Lands, go: () -> Void)] = [
+        let ways: [Way] = [
             ("the board, from the menu", .nowhere, { self.choose("View", "Pinboard") }),
             ("back, from the menu", .whereTheyWrote, { self.choose("View", "Pinboard") }),
             ("the board, with its shortcut", .nowhere, toggleBoard),
@@ -477,19 +460,7 @@ final class PinboardTests: AppTestCase {
             ("a search, from the pages", .nowhere, { self.read(); self.app.typeKey("f", modifierFlags: .command) }),
             ("a search, from the board", .nowhere, { self.openBoard(); self.app.typeKey("f", modifierFlags: .command) }),
         ]
-        for way in ways {
-            XCTContext.runActivity(named: way.name) { _ in
-                way.go()
-                let before = book
-                app.typeText("#")
-                guard way.lands != .nowhere else { return XCTAssertEqual(book, before, "After \(way.name) a letter went into the book") }
-                wait("After \(way.name) the letter is in the book") { self.book != before }
-                let words = words(before: "#", putInto: before, giving: book)
-                XCTAssertNotNil(words, "After \(way.name) more than one letter changed")
-                guard way.lands == .whereTheyWrote, let words else { return }
-                XCTAssertTrue(words.hasSuffix("#") || words.hasSuffix(begun), "After \(way.name) the letter is somewhere else, after: \(words.suffix(30))")
-            }
-        }
+        walk(ways, begun)
         XCTAssertEqual(book.replacingOccurrences(of: "#", with: ""), start, "Everything else is as it was")
     }
 }

@@ -8,9 +8,23 @@ final class BoardTests: AppTestCase {
     private var board: XCUIElement { window.layoutAreas["People"].firstMatch }
     private var entry: XCUIElement { window.buttons["BoardRow"].firstMatch }
     private var card: XCUIElement { window.tables["Card"].firstMatch }
+    private var book: String { wholeBook }
 
-    /// Somebody on the board, by the beginning of what VoiceOver says of them.
-    private func thing(_ name: String) -> XCUIElement { board.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch }
+    /// Somebody on the board, by what VoiceOver says of them. A line begins with a name as well, and so does a row in the panel.
+    private func thing(_ name: String) -> XCUIElement { board.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "\(name), Person")).firstMatch }
+    /// A line on the board, by a word of its sentence. macOS may give the first word somebody types a capital.
+    private func line(_ word: String) -> XCUIElement { board.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", word)).firstMatch }
+    /// Only in the small panel. The card beside the board has words of the same kind.
+    private func button(_ words: String) -> XCUIElement { app.popovers.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
+    private func openBoard() {
+        entry.click()
+        assertComes(board, "The board")
+    }
+    /// To the nearest, with the keyboard. That is the same thread as one drawn with the pointer.
+    private func tie(_ name: String) {
+        choose("Tie to somebody", fromMenuOf: thing(name))
+        app.typeKey(.return, modifierFlags: [])
+    }
     private func middle(of element: XCUIElement) -> XCUICoordinate { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }
     private func escape() { app.typeKey(.escape, modifierFlags: []) }
 
@@ -47,10 +61,10 @@ final class BoardTests: AppTestCase {
         assertComes(card, "Their card in the panel")
         XCTAssertTrue(board.exists, "Beside the board")
         // What a line says is in the book, and one click leads there.
-        let line = board.buttons.matching(NSPredicate(format: "label CONTAINS 'Tobin'")).firstMatch
+        let line = line("are siblings")
         assertComes(line, "The line to Ilse")
         choose("Show the words", fromMenuOf: line)
-        let go = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Go to these words'")).firstMatch
+        let go = button("Go to these words")
         assertComes(go, "The way to the words")
         keep("Board, the words behind a line")
         go.click()
@@ -77,5 +91,88 @@ final class BoardTests: AppTestCase {
         XCTAssertEqual(tobin.frame.midY - thing("Ilse Brandt").frame.midY, away, accuracy: 3)
         app.typeKey("z", modifierFlags: .command)
         wait("One undo puts them back") { abs(tobin.frame.midY - self.thing("Ilse Brandt").frame.midY) < abs(away) - 50 || abs(tobin.frame.midY - before.midY) < 3 }
+    }
+
+    func testTheAuthorSaysWhatTwoAre() {
+        launch("board ties", ["RehearsalSample": "cast"])
+        assertComes(entry, "The entry")
+        openBoard()
+        assertComes(thing("Greta Holm"), "Greta")
+        tie("Greta Holm")
+        choose(inOpenMenu: "Friends")
+        assertComes(line("are friends"), "The line")
+        keep("Board, two friends")
+        // The line is picked, and Return shows what it says.
+        app.typeKey(.return, modifierFlags: [])
+        let no = button("That’s not right")
+        assertComes(no, "The way to say no")
+        no.click()
+        assertGoes(line("are friends"), "The line")
+
+        tie("Greta Holm")
+        choose(inOpenMenu: "Own word…")
+        assertComes(app.popovers.textFields.firstMatch, "The field")
+        app.typeText("rival\r")
+        assertComes(line("rival"), "The line with their own word")
+        app.typeKey("z", modifierFlags: .command)
+        assertGoes(line("rival"), "The line, with one undo")
+    }
+
+    /// The same walk as in `PinboardTests`, for the board of people: one letter at once after every way in and out.
+    func testOneLetterAfterEveryWayInAndOut() {
+        launch("board ways", ["RehearsalSample": "cast", "RehearsalBook": "whole"])
+        let begun = "Begun [why]."
+        app.typeText(begun)
+        wait("The author wrote") { self.book.contains(begun) }
+        assertComes(entry, "The entry")
+        let start = book, sidebar = window.outlines.firstMatch, pinboard = window.layoutAreas["Pinboard"].firstMatch
+        let pages = window.descendants(matching: .any)["ReadingPages"].firstMatch
+        func words() {
+            assertComes(line("are siblings"), "The line")
+            choose("Show the words", fromMenuOf: line("are siblings"))
+            assertComes(button("Go to these words"), "The words")
+        }
+        walk([
+            ("the board, from the menu", .nowhere, { self.choose("View", "Board") }),
+            ("back, from the menu", .whereTheyWrote, { self.choose("View", "Board") }),
+            ("the board, from the sidebar", .nowhere, openBoard),
+            ("back, with Escape", .whereTheyWrote, escape),
+            ("the words behind a line", .nowhere, { self.openBoard(); words() }),
+            ("the words put away", .nowhere, { self.escape(); self.assertGoes(self.button("Go to these words"), "The words"); self.assertComes(self.board, "The board") }),
+            // The line is still picked. Letting go of it is a step of its own.
+            ("the line let go of", .nowhere, { self.escape(); self.assertComes(self.board, "The board") }),
+            ("back, once nothing is picked", .whereTheyWrote, escape),
+            ("what two are, and then not", .nowhere, {
+                self.openBoard()
+                self.assertComes(self.thing("Greta Holm"), "Greta")
+                self.tie("Greta Holm")
+                self.wait("The list") { self.app.menuItems["Brother or sister"].firstMatch.exists }
+                self.escape()
+            }),
+            ("a word of their own", .nowhere, {
+                self.tie("Greta Holm")
+                self.choose(inOpenMenu: "Own word…")
+                self.assertComes(self.app.popovers.textFields.firstMatch, "The field")
+            }),
+            ("no word after all", .nowhere, { self.escape(); self.assertGoes(self.app.popovers.textFields.firstMatch, "The field") }),
+            ("somebody’s card, with a click", .nowhere, { self.thing("Tobin").click(); self.assertComes(self.card, "The card") }),
+            // Below everybody, where there is only ground.
+            ("a click on the ground", .nowhere, { self.board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.96)).click() }),
+            ("back, beside a card", .whereTheyWrote, escape),
+            ("the pinboard, from the board", .nowhere, { self.openBoard(); self.choose("View", "Pinboard"); self.assertComes(pinboard, "The pinboard") }),
+            ("the board, from the pinboard", .nowhere, { self.openBoard(); self.assertGoes(pinboard, "The pinboard") }),
+            ("back from both", .whereTheyWrote, { self.choose("View", "Board") }),
+            ("a question, from the board", .nowhere, { self.openBoard(); self.choose("View", "Ask me something"); self.assertGoes(self.board, "The board") }),
+            ("the board, from a question", .nowhere, openBoard),
+            ("back from the board, which came after a question", .whereTheyWrote, escape),
+            ("the pages, from the board", .nowhere, { self.openBoard(); self.choose("View", "Read as pages"); self.assertComes(pages, "The pages") }),
+            ("the board, from the pages", .nowhere, openBoard),
+            ("back from the board, which came after the pages", .whereTheyWrote, escape),
+            ("the next chapter, from the board", .onThePage, { self.openBoard(); self.app.typeKey(.downArrow, modifierFlags: [.command, .option]) }),
+            ("a chapter, from the board", .onThePage, { self.openBoard(); sidebar.staticTexts["The lamp"].firstMatch.click() }),
+            ("the words, followed to the page", .onThePage, { self.openBoard(); words(); self.button("Go to these words").click(); self.assertGoes(self.board, "The board") }),
+            ("a search, from the board", .nowhere, { self.openBoard(); self.app.typeKey("f", modifierFlags: .command) }),
+        ], begun)
+        XCTAssertEqual(book.replacingOccurrences(of: "#", with: ""), start, "Everything else is as it was")
     }
 }
