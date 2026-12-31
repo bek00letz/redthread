@@ -104,7 +104,7 @@ import Testing
         let line = try #require(stage.page.lines.lines.first { $0.value.contains { $0.relation == .siblings } }), reading = try #require(stage.reader.reading)
         let card = try #require(StoryCard(edda, in: reading, questions: [], follow: stage.reader.place, chapter: stage.desk.chapter))
         let paper = try #require(stage.page.paper(for: line.key))
-        #expect(paper.parts.count == 1 && card.corrections.contains { $0.answer == .family(paper.parts[0].no!) }, "\(card.corrections.map(\.title))")
+        #expect(paper.parts.count == 1 && card.corrections.contains { $0.answer == .family(stage.page.answer(paper.parts[0].no!, isTrue: false)!) }, "\(card.corrections.map(\.title))")
         _ = paper.view
         #expect(paper.buttons.last?.words == "That’s not right" && paper.buttons.last?.accessibilityLabel()?.contains("Edda Lund") == true)
         paper.buttons.last?.onPress()

@@ -359,6 +359,9 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **`PeopleLines` works the lines out from where people stand now.** Children hang from the line between their parents (`BoardThread.End.knot`). A line between two says everything they are to each other, and has a question mark if that can't all be so.
 - **`BookReading.openPlaces` are those without a name,** such as "Isolde’s father", as long as nobody with a name is that.
 - **Setting a tie right is the card's own answer** (`FamilyAnswer`, through `BookReader.keep`), so there is one place in the file and one undo. "That’s not right" stands below the sentence a line says. A thread drawn from one to another, or begun with T, opens a short menu (`Tying.swift`) and is itself never kept.
+- **Whoever got another name while something was open is still meant.** `PeopleBoardController.current` goes by `BookReading.current`, for a menu, a paper, a thread being drawn and what is picked. `closed()` lets go of what was picked, as on the pinboard.
+- **What a model supposes is no line, whichever model it is.** It is a question on the card until the author says yes.
+- **In a script it counts scenes and not chapters,** because a film is one script (`PeopleCast.Part`).
 - **It is worked out only while it can be seen.** Closed, it only follows new names, so that everybody is found where they stood.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it.
 

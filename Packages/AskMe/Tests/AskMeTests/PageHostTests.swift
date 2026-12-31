@@ -28,7 +28,7 @@ private final class Room {
         people = PeopleBoardController(PeopleDesk(evening.session, BookReader(evening.session, model: nil)))
         reading = ReadingController(evening.session)
         window = OffScreenSeenWindow(NSSize(width: 900, height: 700))
-        let host = host, reading = reading, all = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 700)), room = window
+        let host = host, reading = reading, board = board, people = people, all = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 700)), room = window
         host.view.frame = NSRect(x: 200, y: 0, width: 700, height: 700)
         host.view.autoresizingMask = [.width, .height]
         list.frame = NSRect(x: 0, y: 0, width: 200, height: 700)
@@ -43,6 +43,8 @@ private final class Room {
         host.onCover = { [weak host] in
             if host?.cover !== evening.page { evening.page.closed() }
             if host?.cover !== reading { reading.closed() }
+            if host?.cover !== board { board.closed() }
+            if host?.cover !== people { people.closed() }
         }
         reading.whereTheyWrote = { box.pages?.writing.place }
         reading.onLeave = { [weak host] in host?.uncover(isToWrite: true) }

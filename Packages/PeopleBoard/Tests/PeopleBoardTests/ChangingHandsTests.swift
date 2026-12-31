@@ -72,6 +72,68 @@ import Testing
         #expect(try stage.desk.places[OnBoard(stage.id("Tom"))] == there && stage.desk.places.count == 2)
     }
 
+    // MARK: Another name while something is open
+
+    /// Another name brings another identity. A menu, a thread or a paper that was open meanwhile still means the same people, and
+    /// whoever is picked stays picked.
+    @Test func whateverWasOpenStillMeansTheSamePeople() async throws {
+        let stage = try await Books.small(), page = stage.page, edda = try stage.name("Edda Lund"), tobin = try stage.name("Tobin"), before = try stage.id("Tobin")
+        func item(_ menu: NSMenu?, _ title: String) throws -> NSMenuItem { try #require(menu?.items.first { $0.title.hasPrefix(title) }, "\(title)") }
+        func press(_ item: NSMenuItem) { _ = item.target?.perform(item.action, with: item) }
+        stage.board.picked = [tobin]
+        page.board(stage.board, didPick: [tobin])
+        let menu = page.board(stage.board, menuFor: [tobin], at: .zero), ties = page.tieMenu(edda, tobin)
+        let line = try #require(page.lines.lines.first { $0.value.count == 1 && $0.value[0].ties.count == 1 && $0.value[0].ties[0].both.contains(before) }).key
+        let paper = try #require(page.paper(for: line)), said = try #require(paper.parts[0].no)
+
+        try stage.renameEverywhere("Tobin", "Rasmus")
+        try await stage.settle()
+        page.refresh()
+        let now = try stage.id("Rasmus"), rasmus = try stage.name("Rasmus")
+        #expect(now != before && stage.reader.reading?.record.entity(before) == nil, "Or there is nothing to test")
+        #expect(page.current(tobin) == rasmus && page.lines.lines[page.current(line)] != nil && stage.board.picked == [rasmus])
+        press(try item(menu, "Open the card"))
+        #expect(stage.opened.last.map { stage.reader.reading?.current($0) } == now)
+        press(try item(ties, "Friends"))
+        #expect(stage.session.project.decisions.last?.kind == .related)
+        try await stage.settle()
+        page.refresh()
+        #expect(stage.reader.reading?.ties.contains { $0.both == [now, (try? stage.id("Edda Lund")) ?? now] && $0.relation == .friends } == true)
+        #expect(page.board(stage.board, mayTie: edda, to: tobin), "A thread that is being drawn")
+        let other = said.one == before ? said.two : said.one
+        func isThere() -> Bool { stage.reader.reading?.ties.contains { $0.both == [now, other] && $0.relation == said.relation } == true }
+        #expect(isThere())
+        page.say(said, isTrue: false)
+        #expect(stage.session.project.decisions.last?.kind == .notRelated)
+        try await stage.settle()
+        page.refresh()
+        #expect(!isThere(), "\(said.relation)")
+    }
+
+    /// The same as on the pinboard: nothing is picked when they come back, so one Escape leads out again.
+    @Test func whoeverComesBackFindsNothingPicked() async throws {
+        let stage = try await Books.small()
+        var timesLeft = 0
+        stage.page.onLeave = { timesLeft += 1 }
+        func escape() throws {
+            stage.board.keyDown(with: try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1B}",
+                charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
+            )))
+        }
+        stage.page.reveal(try stage.id("Tobin"))
+        try escape()
+        #expect(stage.board.picked.isEmpty && timesLeft == 0, "One step at a time")
+        stage.page.reveal(try stage.id("Tobin"))
+        #expect(stage.board.contents.threads.contains { $0.style == .tie })
+        stage.page.disappear()
+        stage.page.closed()
+        stage.page.appear()
+        #expect(stage.board.picked.isEmpty && !stage.board.contents.threads.contains { $0.style == .tie })
+        try escape()
+        #expect(timesLeft == 1)
+    }
+
     // MARK: Typing in a long book
 
     /// What a letter costs in a book of 150,000 words, with the board made and closed behind the page. Takes a while, so it only

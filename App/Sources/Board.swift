@@ -17,6 +17,7 @@ final class Board {
     private var desk: PeopleDesk?
     /// Made when it is opened for the first time.
     private var page: PeopleBoardController?
+    private var wasOpen = false
     var isOpen: Bool { page != nil && split?.host.cover === page }
     var hasSomebody: Bool { desk?.hasSomebody ?? false }
 
@@ -53,7 +54,12 @@ final class Board {
         split?.cover(with: page)
     }
 
-    func coverChanged() { updateRow() }
+    func coverChanged() {
+        if wasOpen, !isOpen { page?.closed() }
+        wasOpen = isOpen
+        updateRow()
+    }
+
     func rememberPlace() { if isOpen { page?.rememberPlace() } }
 }
 

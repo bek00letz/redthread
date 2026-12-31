@@ -10,7 +10,7 @@ import StoryReading
 /// same place in the book, so it makes no difference where it was given.
 extension PeopleBoardController {
     /// Who was there to begin with, and has a name to be known by from now on.
-    private func person(_ id: BoardID) -> PeopleCast.Person? { people[id].flatMap { $0.id.relative == nil && !$0.isOpen ? $0 : nil } }
+    private func person(_ id: BoardID) -> PeopleCast.Person? { people[current(id)].flatMap { $0.id.relative == nil && !$0.isOpen ? $0 : nil } }
 
     public func board(_ board: BoardView, mayTie from: BoardID, to: BoardID?) -> Bool {
         guard desk.session.isEditable, person(from) != nil else { return false }
@@ -18,7 +18,7 @@ extension PeopleBoardController {
     }
 
     public func board(_ board: BoardView, didTie from: BoardID, to: BoardID) {
-        guard let menu = tieMenu(from, to), let rect = board.place(of: to) else { return }
+        guard let menu = tieMenu(from, to), let rect = board.place(of: current(to)) else { return }
         showMenu(menu, CGPoint(x: rect.minX, y: rect.maxY + 4))
     }
 
@@ -40,7 +40,7 @@ extension PeopleBoardController {
     }
 
     private func askForWord(_ one: ItemID, _ two: ItemID, in world: WorldID, _ first: String, _ second: String, beside id: BoardID) {
-        guard let rect = board.place(of: id)?.intersection(board.bounds), !rect.isNull else { return }
+        guard let rect = board.place(of: current(id))?.intersection(board.bounds), !rect.isNull else { return }
         panel.open(wordField(one, two, in: world, first, second), .beside(rect, of: board, .maxY))
     }
 
@@ -56,18 +56,21 @@ extension PeopleBoardController {
     }
 
     private func add(_ tie: Tie) {
-        guard let answer = answer(tie, isTrue: true) else { return NSSound.beep() }
-        said = tie
-        say(answer)
+        say(tie, isTrue: true)
     }
 
-    /// Nil if one of them isn't in the book any more.
+    /// Nil if one of them isn't in the book any more. Whoever got another name while the menu or the paper was open is meant all
+    /// the same, by the name they have now.
     func answer(_ tie: Tie, isTrue: Bool) -> FamilyAnswer? {
-        let names = [tie.one, tie.two].compactMap { desk.reader.reading?.entity($0)?.label }
-        return names.count == 2 ? FamilyAnswer(tie, called: names, isTrue: isTrue) : nil
+        guard let one = desk.reader.reading?.entity(tie.one), let two = desk.reader.reading?.entity(tie.two), one.id != two.id else { return nil }
+        var tie = tie
+        (tie.one, tie.two) = (one.id, two.id)
+        return FamilyAnswer(tie, called: [one.label, two.label], isTrue: isTrue)
     }
 
-    func say(_ answer: FamilyAnswer) {
+    func say(_ tie: Tie, isTrue: Bool) {
+        guard let answer = answer(tie, isTrue: isTrue) else { return NSSound.beep() }
+        if isTrue { said = answer.tie }
         desk.session.attention.turned()
         attempt { try desk.reader.keep(answer) }
         refresh()

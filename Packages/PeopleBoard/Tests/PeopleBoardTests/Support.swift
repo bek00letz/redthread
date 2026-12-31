@@ -12,14 +12,15 @@ import Testing
 @testable import PeopleBoard
 
 /// Names whoever is on a list, and nobody else.
-private struct Listed: NameSuggester {
-    let fingerprint = "listed", names: [String]
+struct Listed: NameSuggester {
+    let fingerprint = "listed"
+    let names: [String]
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion { Suggestion(names: names.filter(request.passage.contains).map { .init($0, .person) }) }
 }
 
 /// Says the same ties wherever it finds their words.
 struct ToldTies: TieSuggester {
-    let fingerprint = "told", room = 100_000
+    var fingerprint = "told", room = 100_000
     let ties: [SaidTie]
     func ties(in question: TieQuestion) async throws -> [SaidTie] { ties.filter { question.passage.contains($0.quote) } }
 }
@@ -132,14 +133,25 @@ final class Stage {
     }
 
     func rename(_ old: String, _ new: String) throws {
+        let changes = changes(old, new)
         try session.change("Rename") { project, _ in
-            try project.rename(project.texts.compactMap { text in
-                let all = text.text.string, parts = all.ranges(of: old).map { range in
-                    Project.NameChange.Part(range.lowerBound.utf16Offset(in: all)..<range.upperBound.utf16Offset(in: all), ExactString(new))
-                }
-                return parts.isEmpty ? nil : .init(text.place, was: text.text, parts: parts)
-            })
+            try project.rename(changes)
             return nil
+        }
+    }
+
+    /// As the app does it, which tells the reading before.
+    func renameEverywhere(_ old: String, _ new: String) throws {
+        try reader.expect(#require(NewNames(id(old), [(old, new)], changes(old, new))))
+        try rename(old, new)
+    }
+
+    private func changes(_ old: String, _ new: String) -> [Project.NameChange] {
+        session.project.texts.compactMap { text in
+            let all = text.text.string, parts = all.ranges(of: old).map { range in
+                Project.NameChange.Part(range.lowerBound.utf16Offset(in: all)..<range.upperBound.utf16Offset(in: all), ExactString(new))
+            }
+            return parts.isEmpty ? nil : .init(text.place, was: text.text, parts: parts)
         }
     }
 }

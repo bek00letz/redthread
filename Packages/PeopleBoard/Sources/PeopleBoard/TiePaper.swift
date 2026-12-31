@@ -2,6 +2,7 @@ import AppKit
 import ProjectEditor
 import ProjectModel
 import ProjectSession
+import StoryFacts
 import StoryReading
 
 /// What a line on the board says, in a sentence, with the words of the book that say so and the way to them.
@@ -19,17 +20,17 @@ final class TiePaper: NSViewController, KeyboardKeeper {
         let isAuthors: Bool
         let places: [Place]
         /// What the author says with "That’s not right", as on the card. Nil where there is nothing to say no to.
-        var no: FamilyAnswer?
+        var no: Tie?
     }
 
     static let width: CGFloat = 320, go = "Go to these words", no = "That’s not right"
     /// As many as can be read at a glance. The card has all of them.
     private static let most = 3
     let parts: [Part]
-    private let onGo: (Place) -> Void, onNo: (FamilyAnswer) -> Void
+    private let onGo: (Place) -> Void, onNo: (Tie) -> Void
     private(set) var buttons: [QuietButton] = []
 
-    init(_ parts: [Part], onGo: @escaping (Place) -> Void, onNo: @escaping (FamilyAnswer) -> Void) {
+    init(_ parts: [Part], onGo: @escaping (Place) -> Void, onNo: @escaping (Tie) -> Void) {
         (self.parts, self.onGo, self.onNo) = (parts, onGo, onNo)
         super.init(nibName: nil, bundle: nil)
     }

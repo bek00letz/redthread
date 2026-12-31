@@ -1,5 +1,7 @@
 import BoardSurface
 import CoreGraphics
+import Foundation
+import ProjectModel
 import StoryFacts
 import StoryReading
 
@@ -47,7 +49,7 @@ struct PeopleLines {
             let child = line.two, end = frame(child)!
             if let pair = pair(child), let middle = middles[pair] {
                 guard done.insert(child).inserted, let both = parents[child] else { continue }
-                let id = BoardID("\(Self.id(of: pair)) \(Self.id(child))"), two = pair.sorted { Self.name($0) < Self.name($1) }
+                let id = Self.id(of: child, below: pair), two = pair.sorted { Self.name($0) < Self.name($1) }
                 let (_, side, shape) = Self.hang(from: middle, end)
                 threads.append(BoardThread(
                     id, from: .knot(in: Self.id(of: pair), between: Self.id(two[0]), Self.id(two[1])), to: .thing(Self.id(child), side: side), shape: shape, style: .family,
@@ -128,6 +130,23 @@ struct PeopleLines {
     private static func id(of pair: Set<OnBoard>) -> BoardID { BoardID(pair.map(name).sorted().joined(separator: " & ")) }
     private static func id(of line: PeopleCast.Line) -> BoardID { id(of: [line.one, line.two]) }
     private static func name(_ pair: Set<OnBoard>) -> String { id(of: pair).name }
+    private static func id(of child: OnBoard, below pair: Set<OnBoard>) -> BoardID { BoardID("\(name(pair)) \(name(child))") }
+
+    /// The name of the same one, two or three of them, with the identities they have now.
+    static func id(_ old: BoardID, now current: (ItemID) -> ItemID) -> BoardID {
+        var all: [OnBoard] = []
+        for word in old.name.split(separator: " ") where word != "&" {
+            if let person = UUID(uuidString: String(word)) { all.append(OnBoard(current(ItemID(person)))) } else if let last = all.indices.last {
+                all[last].relative = [all[last].relative, String(word)].compactMap(\.self).joined(separator: " ")
+            }
+        }
+        return switch all.count {
+        case 1: id(all[0])
+        case 2: id(of: Set(all))
+        case 3: id(of: all[2], below: Set(all.prefix(2)))
+        default: old
+        }
+    }
 }
 
 extension Sequence where Element: Hashable {

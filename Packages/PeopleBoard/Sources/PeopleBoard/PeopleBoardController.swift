@@ -92,6 +92,9 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         (isShown, said) = (false, nil)
     }
 
+    /// The author left the board. Whatever was picked is let go of, so that a day later one Escape leads back to the page.
+    public func closed() { board.picked = [] }
+
     /// Where the author looks and where everybody stands, for the next time.
     public func rememberPlace() {
         guard isShown, !people.isEmpty else { return }
@@ -127,7 +130,12 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         desk.update()
         lines = PeopleLines(desk.cast.lines, desk.places)
         people = Dictionary(desk.cast.people.map { (PeopleLines.id($0.id), $0) }, uniquingKeysWith: { first, _ in first })
+        let picked = Set(board.picked.map(current))
         show()
+        if board.picked != picked {
+            board.picked = picked.filter { people[$0] != nil || lines.lines[$0] != nil }
+            show()
+        }
         // What the author has just said two of them are is what they look at, wherever the two stand now.
         guard let said, let line = lines.lines.first(where: { $0.value.contains { line in line.ties.contains { $0.isSame(as: said) } } })?.key else { return }
         self.said = nil
@@ -136,8 +144,15 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         board.reveal(line)
     }
 
+    /// Who or what is meant by something that was here a moment ago. Another name brings another identity, and a menu that is open
+    /// meanwhile, a thread that is being drawn, or what is picked, still has the one from before.
+    func current(_ id: BoardID) -> BoardID {
+        guard people[id] == nil, lines.lines[id] == nil, let reading = reader.reading else { return id }
+        return PeopleLines.id(id, now: reading.current)
+    }
+
     /// One person is picked: the others say how much they have in common with them.
-    private var picked: PeopleCast.Person? { board.picked.count == 1 ? board.picked.first.flatMap { people[$0] }.flatMap { $0.chapters.isEmpty ? nil : $0 } : nil }
+    private var picked: PeopleCast.Person? { board.picked.count == 1 ? board.picked.first.flatMap { people[$0] }.flatMap { $0.parts.isEmpty ? nil : $0 } : nil }
 
     private func show() {
         let dead = reader.dead, picked = picked
@@ -160,13 +175,12 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
     private func detail(of person: PeopleCast.Person, _ picked: PeopleCast.Person?, isAsked: Bool) -> String {
         if person.id.relative != nil { return "Not named yet" }
         if let picked, picked.id != person.id {
-            let count = person.chapters.intersection(picked.chapters).count
-            return count == 0 ? "No chapter in common" : count == 1 ? "1 chapter in common" : "\(count) chapters in common"
+            return "\(desk.cast.count(person.parts.intersection(picked.parts))) in common"
         }
         if let difference = person.difference { return difference }
         // What is only supposed is never drawn. Their card asks about it.
         if isAsked { return "A question on the card" }
-        return person.chapters.isEmpty ? "Not in the text yet" : person.chapters.count == 1 ? "In 1 chapter" : "In \(person.chapters.count) chapters"
+        return person.parts.isEmpty ? "Not in the text yet" : "In \(desk.cast.count(person.parts))"
     }
 
     /// Shows somebody who is there, with a ring around them.
@@ -184,18 +198,20 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
     }
 
     public func board(_ board: BoardView, mayMove things: Set<BoardID>) -> Bool { session.isEditable }
-    public func board(_ board: BoardView, didMove move: BoardMove) { attempt { try desk.move(move.things.compactMap { people[$0]?.id }, by: move.by) } }
+    public func board(_ board: BoardView, didMove move: BoardMove) { attempt { try desk.move(move.things.compactMap { people[current($0)]?.id }, by: move.by) } }
     public func board(_ board: BoardView, didPick picked: Set<BoardID>) { show() }
     public func board(_ board: BoardView, didClick id: BoardID) { open(id) }
     public func board(_ board: BoardView, asksToOpen id: BoardID) { open(id) }
 
     private func open(_ id: BoardID) {
+        let id = current(id)
         // Whose mother it is has the card on which the book's words are.
         if let person = people[id] { onOpenCard(person.id.person) } else { openWords(of: id) }
     }
 
     /// The words of the book that say what a line says.
     func openWords(of id: BoardID) {
+        let id = current(id)
         guard let paper = paper(for: id), let rect = board.place(of: id)?.intersection(board.bounds), !rect.isNull else { return }
         panel.open(paper, .beside(rect, of: board, .maxY))
     }
@@ -210,7 +226,7 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
                     let now = reader.place(of: quote)
                     guard let section = now.section, let words = now.passage, let sentence = reading.sentence(around: quote) else { return nil }
                     return TiePaper.Place(sentence: sentence, chapter: desk.chapter(section), passage: words, section: section)
-                }, no: session.isEditable ? tie.flatMap { answer($0, isTrue: false) } : nil)
+                }, no: session.isEditable ? tie : nil)
             }
         }
         // A brother and a sister have one mother, and she is said once.
@@ -218,9 +234,9 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
         return TiePaper(parts.filter { seen.insert($0.sentence).inserted }, onGo: { [weak self] place in
             self?.panel.close()
             self?.onGo(place.passage, place.section)
-        }, onNo: { [weak self] answer in
+        }, onNo: { [weak self] tie in
             self?.panel.close()
-            self?.say(answer)
+            self?.say(tie, isTrue: false)
         })
     }
 
