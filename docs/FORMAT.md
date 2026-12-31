@@ -209,7 +209,7 @@ Before a change that touches much of the project, a named version is saved first
 - **A chapter the journal says nothing about had not arrived.** Only one it says was deleted is taken out.
 - **A record cut short by a crash is ignored,** and the others count. Any other damage costs only the records it is in, and the whole journal is copied to `Set aside` before its place is used again, with the pictures beside it.
 - **A journal that can't be read is not an empty one.** It is left where it is and tried again next time. Until then it follows its file through every save and rename, so no copy of the project is taken for it.
-- **Each journal says which file it is for:** its address, and which file it is: the drive, the number the drive gave it, and when it was made. That stays when the file is moved. On drives that give the number of a deleted file to the next one, such as FAT32, it counts only while there still is something at the old address. Two copies of one project therefore keep their own writing. Journals from before the number and the fingerprints were written down are still read.
+- **Each journal says which file it is for:** its address, and which file it is: the drive, the number the drive gave it, and when it was made. That stays when the file is moved. On drives that give the number of a deleted file to the next one, such as FAT32, it counts only while there still is something at the old address. A drive that got another name is still the same one, and the address goes along. Two copies of one project therefore keep their own writing. Journals from before the number and the fingerprints were written down are still read.
 - **A journal in use is locked,** also for another running copy of the app. The lock ends with the app.
 
 **What can still be other than expected.** Nothing here loses writing.
@@ -243,7 +243,7 @@ One rule, in `JournalClaims.claim`, and everything that finds a journal asks it.
 
 - **It fits** if every file the journal knows is as it was in one of the journal's own states, as above.
 - **Writing that waits can be opened as a copy.** It stays for its file as well and comes back there.
-- **A journal that has nothing new is no unsaved writing.** It counts only if its file is gone. If the file was gone when the project was closed, the journal says so (`last copy`), and the next launch makes a project of it.
+- **A journal that has nothing new is no unsaved writing.** It counts only if its file is gone. If the file was gone when the project was closed, or another project stood in its place, the journal says so (`last copy`), and the next launch makes a project of it.
 - **Journals from before these things were written down:** a file known only by its address is looked for in the library and in its folder. Whether anything is new in them follows from the fingerprint of the file's list: a list made of the journal's parts has it only if the file had all of them.
 
 **App:** open the journal, recover, reset, then record as they write. `ProjectSession` does all of this, and the journal is written before every save.
