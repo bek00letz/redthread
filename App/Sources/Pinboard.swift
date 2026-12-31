@@ -76,24 +76,26 @@ final class Pinboard: PinboardGuide {
             isOpen = true
             split.host.cover(with: page)
             say()
-        }
-        page.focus()
+        } else { page.focus() }
         if let pin { page.reveal(pin) }
     }
 
-    /// Back to the page, for someone who wants something there.
-    func close() {
-        guard isOpen else { return }
-        isOpen = false
-        split?.host.cover(with: nil)
-        updateRow()
-        say()
-    }
+    /// Back to the page, for someone who wants something there. If the keyboard was on the board, it is where the author wrote
+    /// from now on, and whoever wants it elsewhere can see that. In a list it stays.
+    func close() { close(isToWrite: false) }
 
     /// Back to where the author wrote.
-    func leave() {
+    func leave() { close(isToWrite: true) }
+
+    private func close(isToWrite: Bool) {
         guard isOpen, let split else { return }
-        close()
+        let hadKeyboard = split.keyboard?.isIn(page.view) == true
+        isOpen = false
+        split.host.cover(with: nil)
+        updateRow()
+        say()
+        // Whatever was open on the board gives it back only when the board goes.
+        guard isToWrite || hadKeyboard || split.keyboard?.isIn(page.view) == true else { return }
         if let pages = split.pages, split.keyboard?.takeUp(pages.view) == true { return }
         split.focusText()
     }
@@ -199,7 +201,7 @@ extension ProjectSplitController {
     func showPage() { pinboard.close() }
 
     /// Where the keyboard goes if the author wrote nowhere else, or that place is gone.
-    var placeForKeyboard: NSView? { pinboard.isOpen ? pinboard.page.board : editor?.placeToType }
+    var placeForKeyboard: NSView? { host.cover?.placeForKeyboard ?? editor?.placeToType }
 
     /// Beside the pinboard, where things can be dropped on it. The keyboard stays there.
     func showCard(of id: ItemID) {

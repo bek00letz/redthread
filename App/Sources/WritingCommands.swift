@@ -259,12 +259,14 @@ final class ProjectWindow: NSWindow {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        // No letter is lost, whatever closed a moment ago.
+        // No letter is lost or written out of sight, whatever closed a moment ago.
         if event.type == .keyDown { keyboard?.neverNobodys() }
         super.sendEvent(event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // Paste and Cut come here first.
+        keyboard?.neverNobodys()
         if super.performKeyEquivalent(with: event) { return true }
         guard let step = RowStep(event) else { return false }
         onStep(step)

@@ -6,7 +6,7 @@ import ProjectSession
 
 /// The pinboard in the place of the page. It shows what the book has pinned and turns what the author's hand does into calls to
 /// the desk. It is worked out only while it can be seen.
-public final class PinboardController: NSViewController, BoardOwner, NSMenuItemValidation, @preconcurrency NSServicesMenuRequestor {
+public final class PinboardController: NSViewController, InPlaceOfPage, BoardOwner, NSMenuItemValidation, @preconcurrency NSServicesMenuRequestor {
     public let board = BoardView()
     public let desk: PinboardDesk
     let pictures: PinPictures
@@ -122,6 +122,7 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
     }
 
     public func focus() { view.window?.makeFirstResponder(board) }
+    public var placeForKeyboard: NSView? { board }
 
     /// Letters grow and shrink with those on the page.
     public var textSize: CGFloat = PageLook.usualSize { didSet { board.textSize = textSize / PageLook.usualSize } }

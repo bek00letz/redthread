@@ -3,7 +3,7 @@ import ProjectEditor
 import ProjectModel
 
 /// One line to fill in, in a small panel. Return and a click anywhere else keep it, Escape doesn't.
-final class WordsField: NSViewController, SmallPanelContent, NSTextFieldDelegate {
+final class WordsField: NSViewController, SmallPanelContent, KeyboardKeeper, NSTextFieldDelegate {
     private let heading: String, hint: String
     private var done: ((String?) -> Void)?
     let field = NSTextField()
@@ -36,10 +36,7 @@ final class WordsField: NSViewController, SmallPanelContent, NSTextFieldDelegate
         view = stack
     }
 
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        view.window?.makeFirstResponder(field)
-    }
+    func focus() { view.window?.makeFirstResponder(field) }
 
     private func finish(_ words: String?) {
         let done = self.done
@@ -60,7 +57,7 @@ final class WordsField: NSViewController, SmallPanelContent, NSTextFieldDelegate
 }
 
 /// All the words of a clipping, to read and to copy.
-final class ReadingPage: NSViewController {
+final class ReadingPage: NSViewController, KeyboardKeeper {
     private let words: String, source: String
 
     init(_ words: String, _ source: String) {
@@ -91,11 +88,14 @@ final class ReadingPage: NSViewController {
         preferredContentSize = scroll.frame.size
         view = scroll
     }
+
+    /// To scroll and to copy, and so that Delete isn't about the clipping behind it.
+    func focus() { view.window?.makeFirstResponder((view as? NSScrollView)?.documentView) }
 }
 
 /// "Belongs to…": a field that finds a name, and everybody and everything below it. Whoever it belongs to already is ticked,
 /// and choosing them again takes that back.
-final class OwnerPage: NSViewController, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
+final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     private let all: [SubjectChoice], chosen: Set<Subject>
     private var done: ((Subject?) -> Void)?
     private(set) var shown: [SubjectChoice]
@@ -155,10 +155,7 @@ final class OwnerPage: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
         find("")
     }
 
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        view.window?.makeFirstResponder(field)
-    }
+    func focus() { view.window?.makeFirstResponder(field) }
 
     func find(_ words: String) {
         let words = words.trimmingCharacters(in: .whitespaces)

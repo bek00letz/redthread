@@ -14,7 +14,7 @@ import StoryReading
 ///
 /// While the author writes, nothing here moves, changes or asks. It comes up to date when they turn to the app, which
 /// `WritingAttention` knows, and not before.
-final class PeopleController: NSViewController {
+final class PeopleController: NSViewController, KeyboardKeeper {
     /// Nil in a project that can only be looked at.
     let reader: BookReader?
     private let session: ProjectSession
@@ -202,21 +202,9 @@ final class PeopleController: NSViewController {
         let hadKeyboard = hasKeyboard
         for other in pages where other !== page { other.view.isHidden = true }
         page.view.isHidden = false
-        if hadKeyboard {
-            focus()
-            // A list takes the keyboard for itself once more when a click in it is done. By then it is out of sight.
-            DispatchQueue.main.async { [weak self] in self?.neverOutOfSight() }
-        }
+        // A list takes it for itself once more when a click in it is done. By then it is out of sight, and `KeyboardDesk` asks here.
+        if hadKeyboard { focus() }
         page.view.fadeIn()
-    }
-
-    /// With the keyboard in a page nobody sees, Escape would leave that one and the page in view would stay.
-    private func neverOutOfSight() {
-        guard hasKeyboard, (view.window?.firstResponder as? NSView)?.isHiddenOrHasHiddenAncestor == true, !view.isHiddenOrHasHiddenAncestor else { return }
-        #if DEBUG
-        Rehearsal.note("the keyboard was in a page out of sight")
-        #endif
-        focus()
     }
 
     // MARK: What the author does

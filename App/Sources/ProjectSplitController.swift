@@ -367,7 +367,7 @@ final class ProjectSplitController: NSSplitViewController {
     private func source(of drag: any NSDraggingInfo) -> SectionEditor? { pages?.pages.first { $0.isSource(of: drag) } }
 
     /// Where the author is working: the page, or what stands in its place.
-    func focusText() { if pinboard.isOpen { pinboard.page.focus() } else { editor?.focus() } }
+    func focusText() { if let cover = host.cover { cover.focus() } else { editor?.focus() } }
     /// Now, so that the letter after a key isn't lost. And once more, because a list takes the keyboard for itself while it
     /// handles a click, also after it has said what was clicked.
     func focusTextFromList() {
@@ -550,7 +550,7 @@ final class PageHost: NSViewController {
     }
 
     /// What stands in the page's place for a while. The page is only hidden, so everything on it stays as it was.
-    private var cover: NSViewController?
+    private(set) var cover: (any InPlaceOfPage)?
 
     func show(_ page: NSViewController?) {
         loadViewIfNeeded()
@@ -563,7 +563,8 @@ final class PageHost: NSViewController {
         hidePage()
     }
 
-    func cover(with other: NSViewController?) {
+    /// It has the keyboard at once, so the next letter isn't written into the page behind it.
+    func cover(with other: (any InPlaceOfPage)?) {
         guard other !== cover else { return }
         let old = cover
         cover = other
@@ -572,6 +573,7 @@ final class PageHost: NSViewController {
         old?.view.removeFromSuperview()
         old?.removeFromParent()
         for shown in view.subviews where !shown.isHidden { shown.fadeIn() }
+        other?.focus()
     }
 
     private func hidePage() { for part in view.subviews where part !== cover?.view { part.isHidden = cover != nil } }

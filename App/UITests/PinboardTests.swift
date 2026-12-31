@@ -61,4 +61,44 @@ final class PinboardTests: AppTestCase {
         app.typeKey("z", modifierFlags: .command)
         wait("One undo") { !self.thing("Note, Afraid of gulls, belongs", in: self.board).exists }
     }
+
+    /// A letter goes where the author looks: never into the book behind the board, and never to the list something came from.
+    func testNoLetterGoesAstray() {
+        launch("pinboard keyboard", ["RehearsalSample": "cast"])
+        app.typeText("Begun. ")
+        let before = text
+        choose("View", "Pinboard")
+        // Not waiting for anything: the next key can come at once.
+        app.typeText("q")
+        assertComes(board, "The board")
+        app.typeKey("c", modifierFlags: [.command, .control])
+        let list = window.tables["PeopleAndPlaces"].firstMatch, tobin = thing("Tobin", in: list)
+        assertComes(tobin, "Tobin in the list")
+        func pinTobin() {
+            tobin.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.3, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)))
+            assertComes(thing("Tobin", in: board), "His card on the board")
+        }
+        pinTobin()
+        app.typeKey(.delete, modifierFlags: [])
+        assertGoes(thing("Tobin", in: board), "What was just let go there")
+        XCTAssertTrue(tobin.exists, "Only the card on the board is gone")
+        pinTobin()
+
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7)).doubleClick()
+        app.typeText("Afraid of gulls")
+        app.typeKey(.escape, modifierFlags: [])
+        thing("Note, Afraid of gulls", in: board).rightClick()
+        app.menuItems["Belongs to…"].firstMatch.click()
+        app.typeText("Tobin\r")
+        assertComes(thing("Note, Afraid of gulls, belongs to Tobin", in: board), "That it is his, as typed right after the command")
+        app.typeText("q")
+        assertComes(board, "The board, which still has the keyboard")
+
+        choose("View", "Pinboard")
+        assertGoes(board, "The board")
+        XCTAssertEqual(text, before, "Nothing typed on the board is in the book")
+        app.typeText("Then. ")
+        wait("They write on where they were") { self.text.contains("Begun. Then. ") }
+    }
 }

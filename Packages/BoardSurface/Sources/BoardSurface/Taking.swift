@@ -28,6 +28,9 @@ extension BoardView {
         let (id, answer) = answer(to: sender)
         takingOn = nil
         guard !answer.isEmpty else { return false }
-        return owner?.board(self, take: sender, on: id, at: camera.toBoard(convert(sender.draggingLocation, from: nil))) ?? false
+        guard owner?.board(self, take: sender, on: id, at: camera.toBoard(convert(sender.draggingLocation, from: nil))) == true else { return false }
+        // What was let go here is picked now. In the list it came from, Delete would be about the row.
+        window?.makeFirstResponder(self)
+        return true
     }
 }
