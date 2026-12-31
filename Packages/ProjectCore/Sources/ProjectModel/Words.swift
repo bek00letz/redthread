@@ -22,9 +22,10 @@ package enum Words {
 }
 
 extension TextBlock {
-    /// Everything in the paragraph that is read, footnotes and captions included.
+    /// Everything in the paragraph that counts: footnotes and captions too, but no hole, because its words are none of
+    /// the book's.
     fileprivate var readText: String {
-        inlines.reduce(into: "") { result, inline in
+        inlinesOutsideHoles.reduce(into: "") { result, inline in
             switch inline {
             case .text(let text, _): result += text.string
             case .footnote(let footnote): result += "\n" + footnote.content.map(\.readText).joined(separator: "\n") + "\n"

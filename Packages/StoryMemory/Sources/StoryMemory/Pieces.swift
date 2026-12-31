@@ -87,7 +87,7 @@ public enum Pieces {
             func add(_ blocks: [TextBlock], in outer: LanguageTag, opens: Bool) {
                 for (index, block) in blocks.enumerated() {
                     let own = block.header.language ?? outer
-                    let text = block.plainText
+                    let text = block.textToRead
                     result.append(ReadBlock(
                         id: block.id, section: id, chapter: chapter, world: world, language: own,
                         text: text, words: Words.read(text), kind: block.kind, opensPiece: opens && index == 0

@@ -39,7 +39,7 @@ struct Finder {
         self.section = section
         self.world = world
         self.block = block.id
-        tokens = Tokens(text, ready, names: names)
+        tokens = Tokens(block.textToRead, ready, names: names)
         tellings = Self.tellings(tokens.all, block.kind, isAside: isAside, ready)
     }
 

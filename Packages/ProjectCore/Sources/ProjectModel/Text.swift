@@ -209,7 +209,7 @@ public struct TextBlock: Hashable, Sendable, Identifiable {
     package static func canonical(_ inlines: [Inline]) -> [Inline] {
         var result: [Inline] = []
         result.reserveCapacity(inlines.count)
-        for inline in inlines {
+        for inline in inlines.contains(where: isOrdinaryBracket) ? inlines.flatMap(withoutStrayMarks) : inlines {
             guard case .text(let raw, let marks) = inline else {
                 result.append(inline)
                 continue
@@ -279,6 +279,7 @@ public struct TextBlock: Hashable, Sendable, Identifiable {
             if case .text(_, let marks) = inline { found = marks }
             offset += inline.length
         }
+        found.styles.remove(.notAHole)
         return found
     }
 }
