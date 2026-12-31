@@ -119,6 +119,7 @@ final class SidebarController: NSViewController {
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false
+        footer.behind = outline
         let back = TintView()
         back.onExit = { [weak self] in self?.tidy() }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
@@ -130,8 +131,9 @@ final class SidebarController: NSViewController {
             view.translatesAutoresizingMaskIntoConstraints = false
             back.addSubview(view)
         }
-        var rules = [scroll, landing].flatMap { view in [
-            view.topAnchor.constraint(equalTo: back.topAnchor), view.bottomAnchor.constraint(equalTo: footer.topAnchor),
+        // The list goes on behind the footer, so that a row dragged to the edge of the window still scrolls it.
+        var rules = [(scroll, back.bottomAnchor), (landing, footer.topAnchor)].flatMap { (view: NSView, bottom) in [
+            view.topAnchor.constraint(equalTo: back.topAnchor), view.bottomAnchor.constraint(equalTo: bottom),
             view.leadingAnchor.constraint(equalTo: back.leadingAnchor), view.trailingAnchor.constraint(equalTo: back.trailingAnchor),
         ] }
         rules += [
@@ -145,13 +147,13 @@ final class SidebarController: NSViewController {
         view = back
     }
 
-    /// Below the toolbar, with a little air above the first heading.
+    /// Below the toolbar, with a little air above the first heading, and down to the footer.
     override func viewDidLayout() {
         super.viewDidLayout()
-        let top = view.safeAreaInsets.top + 8, clip = scroll.contentView
-        guard scroll.contentInsets.top != top else { return }
+        let top = view.safeAreaInsets.top + 8, bottom = footer.frame.height + 8, clip = scroll.contentView
+        guard scroll.contentInsets.top != top || scroll.contentInsets.bottom != bottom else { return }
         let wasAtTop = clip.bounds.minY <= -scroll.contentInsets.top + 1
-        scroll.contentInsets = NSEdgeInsets(top: top, left: 0, bottom: 8, right: 0)
+        scroll.contentInsets = NSEdgeInsets(top: top, left: 0, bottom: bottom, right: 0)
         scroll.scrollerInsets = NSEdgeInsets(top: -8, left: 0, bottom: -8, right: 0)
         guard wasAtTop else { return }
         clip.scroll(to: NSPoint(x: clip.bounds.minX, y: -top))

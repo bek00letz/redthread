@@ -81,11 +81,31 @@ final class SidebarFooter: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    /// The rows of a long list pass behind it.
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = RowLook.tint.cgColor }
+
     private static let inset: CGFloat = 8
     /// Digits of one width, so that the line stands still while the author writes.
     static var font: NSFont {
         .monospacedDigitSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .regular)
     }
+
+    // MARK: Dragging
+
+    /// The list, which goes on behind the footer. What is dragged over the footer is dragged over the list, so that it
+    /// scrolls at the edge of the window, as every list does. AppKit would stop at the footer.
+    weak var behind: NSView? { didSet { registerForDraggedTypes(behind?.registeredDraggedTypes ?? []) } }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { behind?.draggingEntered(sender) ?? [] }
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { behind?.draggingUpdated(sender) ?? [] }
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { behind?.draggingExited(sender) }
+    override func draggingEnded(_ sender: any NSDraggingInfo) { behind?.draggingEnded(sender) }
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { behind?.prepareForDragOperation(sender) ?? false }
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { behind?.performDragOperation(sender) ?? false }
+    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) { behind?.concludeDragOperation(sender) }
+    override func updateDraggingItemsForDrag(_ sender: (any NSDraggingInfo)?) { behind?.updateDraggingItemsForDrag(sender) }
+    override func wantsPeriodicDraggingUpdates() -> Bool { behind?.wantsPeriodicDraggingUpdates() ?? true }
 
     // MARK: Words
 
