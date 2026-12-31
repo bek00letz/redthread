@@ -53,6 +53,7 @@ enum MainMenu {
             item("Smaller text", #selector(AppDelegate.makeTextSmaller(_:)), "-"),
             item("Actual size", #selector(AppDelegate.makeTextUsual(_:)), "0"),
             .separator(),
+            item("Show only the page while writing", #selector(AppDelegate.toggleOnlyPage(_:))),
             item("Enter full screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ]
     }
