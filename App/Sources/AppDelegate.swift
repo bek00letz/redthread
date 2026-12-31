@@ -319,6 +319,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        // Pages are as large as there is room for them, and the size of their letters is that of the printed book.
+        let isReading = ProjectSplitController.inFront?.reading.isOpen == true
+        switch item.action {
+        case #selector(makeTextBigger(_:)), #selector(makeTextSmaller(_:)), #selector(makeTextUsual(_:)): if isReading { return false }
+        default: break
+        }
         switch item.action {
         case #selector(makeTextBigger(_:)): return textSize != PageLook.sizes.last
         case #selector(makeTextSmaller(_:)): return textSize != PageLook.sizes.first
