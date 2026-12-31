@@ -50,6 +50,13 @@ import Testing
         #expect(await bench.keys.all.isEmpty, "Nothing needs the key any more")
     }
 
+    @Test func aKeyThatCantBeTakenOutIsSaid() async throws {
+        let bench = Bench(Invented.sonnet)
+        await bench.keys.fail(.notAllowed)
+        #expect(await !bench.models.remove(Invented.sonnet))
+        #expect(!bench.models.hasAdded)
+    }
+
     @Test func theKeyStaysAsLongAsAnotherModelNeedsIt() async throws {
         let other = AddedModel(OnlineCard(id: "claude-small"), at: Invented.anthropic), bench = Bench(Invented.sonnet, other)
         try await bench.keys.keep(ServiceKey(Invented.secret, for: Invented.anthropic.address)!)

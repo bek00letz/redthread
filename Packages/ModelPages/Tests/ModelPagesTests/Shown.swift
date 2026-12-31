@@ -2,15 +2,16 @@ import AppKit
 import OffScreen
 import SwiftUI
 import Testing
+@testable import ModelPages
 
 /// A page in a window that is on no screen.
 @MainActor final class Shown {
     let window: NSWindow, host: NSHostingView<AnyView>
 
-    init(_ page: some View, width: CGFloat? = nil, _ appearance: NSAppearance.Name = .aqua, size: DynamicTypeSize = .large) {
+    init(_ page: some View, width: CGFloat? = nil, _ appearance: NSAppearance.Name = .aqua, scale: CGFloat = 1) {
         // SwiftUI makes what VoiceOver reads only once somebody asks for it. This tells only the program the tests run in.
         NSApplication.shared.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
-        host = NSHostingView(rootView: AnyView(page.frame(width: width).dynamicTypeSize(size)))
+        host = NSHostingView(rootView: AnyView(page.frame(width: width).environment(\.wordScale, scale)))
         window = OffScreenSeenWindow(NSSize(width: 100, height: 100))
         window.appearance = NSAppearance(named: appearance)
         window.contentView = host

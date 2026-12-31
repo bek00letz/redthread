@@ -41,6 +41,15 @@ struct TalkingTests {
         #expect(await reply(Invented.anthropic, .init(status: status, body: body)) == .problem(problem))
     }
 
+    /// OpenAI's list has no order, and models for sound and pictures stand in it without a word about it.
+    @Test func theNewestModelsComeFirstAndOnlyThoseThatWrite() async {
+        let list = [("lamp-1", 10), ("lamp-image-2", 40), ("lamp-3", 30), ("text-embedding-lamp", 50), ("lamp-2", 20)]
+        let body = "{\"data\":[" + list.map { "{\"id\":\"\($0)\",\"created\":\($1)}" }.joined(separator: ",") + "]}"
+        let reply = await helper(InventedNetwork(.init(body: body)), yesTo: nil).reply(to: .models(Invented.openAI, Invented.key(Invented.openAI)))
+        guard case .models(let models) = reply else { Issue.record("\(reply)"); return }
+        #expect(models.map(\.id) == ["lamp-3", "lamp-2", "lamp-1"])
+    }
+
     @Test(arguments: [
         (401, openAI("invalid_request_error", code: "invalid_api_key"), OnlineProblem.wrongKey),
         // "Too fast" and "no credit" have the same number.

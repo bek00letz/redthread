@@ -18,9 +18,6 @@ public struct AddModelPage: View {
             case .details: details
             }
         }
-        .padding(20)
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
         .animation(isMotionReduced ? nil : .spring(duration: 0.3), value: adding.stage)
         .animation(isMotionReduced ? nil : .spring(duration: 0.3), value: adding.words?.title)
         .onDisappear { adding.clear() }
@@ -29,35 +26,36 @@ public struct AddModelPage: View {
     // MARK: Which service
 
     private var services: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SheetTitle(title: "Add a model", below: "A model reads along and suggests. You decide, and nothing here needs one.")
-            if let use = adding.appleUse {
-                VStack(alignment: .leading, spacing: 6) {
-                    Heading("On this Mac. Nothing leaves it.")
-                    Rows(lineStart: 48) {
-                        HStack(spacing: 12) {
-                            Sign(name: "desktopcomputer")
-                            TwoLines(title: "Apple’s model", below: "Comes with macOS. Good for names and short passages.")
-                            Spacer(minLength: 8)
-                            Text(use).font(.callout).foregroundStyle(Color.quiet)
+        Sheet {
+            VStack(alignment: .leading, spacing: 16) {
+                SheetTitle(title: "Add a model", below: "A model reads along and suggests. You decide, and nothing here needs one.")
+                if let use = adding.appleUse {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Heading("On this Mac. Nothing leaves it.")
+                        Rows(haveSigns: true) {
+                            HStack(spacing: 12) {
+                                Sign(name: "desktopcomputer")
+                                TwoLines(title: "Apple’s model", below: "Comes with macOS. Good for names and short passages.")
+                                Spacer(minLength: 8)
+                                Text(use).words(.callout).foregroundStyle(Color.quiet)
+                            }
+                            .accessibilityElement(children: .combine)
                         }
-                        .accessibilityElement(children: .combine)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Heading("Online, with a key of your own. You are asked before a book is sent.")
+                    Rows(haveSigns: true) {
+                        ForEach(adding.services, id: \.address) { service in
+                            ServiceRow(sign: "network", name: service.name, below: Self.models[service.address] ?? "") { adding.choose(service) }
+                        }
+                        ServiceRow(sign: "ellipsis.circle", name: "Another service", below: "Most others work too, with their address and a key") { adding.choose(nil) }
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Heading("Online, with a key of your own. You are asked before a book is sent.")
-                Rows(lineStart: 48) {
-                    ForEach(adding.services, id: \.address) { service in
-                        ServiceRow(sign: "network", name: service.name, below: Self.models[service.address] ?? "") { adding.choose(service) }
-                    }
-                    ServiceRow(sign: "ellipsis.circle", name: "Another service", below: "Most others work too, with their address and a key") { adding.choose(nil) }
-                }
-            }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { adding.cancel() }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
-            }
+        } foot: {
+            Spacer()
+            Button("Cancel", role: .cancel) { adding.cancel() }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
         }
     }
 
@@ -67,49 +65,50 @@ public struct AddModelPage: View {
     // MARK: The key and the model
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                SheetTitle(title: title, below: introduction)
-                if let page = adding.service?.keysPage { Link("Open the page for keys", destination: page).buttonStyle(WordsButtonStyle()) }
-            }
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 10) {
-                if adding.isOther {
-                    row("Name") { TextField("Name", text: $adding.name, prompt: Text("Shown in the app")).focused($focus, equals: .name) }
-                    row("Address") {
-                        VStack(alignment: .leading, spacing: 4) {
-                            TextField("Address", text: $adding.address, prompt: Text(verbatim: "https://models.example/v1")).focused($focus, equals: .address)
-                            if !adding.address.isEmpty, adding.currentService == nil { note("Only secure addresses work. They begin with https.") }
+        Sheet {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    SheetTitle(title: title, below: introduction)
+                    if let page = adding.service?.keysPage { Link("Open the page for keys", destination: page).buttonStyle(WordsButtonStyle()) }
+                }
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 10) {
+                    if adding.isOther {
+                        row("Name") { TextField("Name", text: $adding.name, prompt: Text("Shown in the app")).focused($focus, equals: .name) }
+                        row("Address") {
+                            VStack(alignment: .leading, spacing: 4) {
+                                TextField("Address", text: $adding.address, prompt: Text(verbatim: "https://models.example/v1")).focused($focus, equals: .address)
+                                if !adding.address.isEmpty, adding.currentService == nil { note("Only secure addresses work. They begin with https.") }
+                            }
                         }
                     }
-                }
-                row("Key") {
-                    if adding.usesKeptKey {
-                        HStack {
-                            Text("In your Mac’s keychain")
-                            Spacer()
-                            Button("Use another") { adding.useAnotherKey(); focus = .key }.buttonStyle(WordsButtonStyle())
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: 4) {
-                            // Dots from the first letter on. It is emptied when it was kept, and never filled again.
-                            SecureField("Key", text: $adding.key, prompt: Text("Paste it here")).focused($focus, equals: .key).onSubmit { adding.again() }
-                            note("Kept in your Mac’s keychain. Never in a book.")
+                    row("Key") {
+                        if adding.usesKeptKey {
+                            HStack {
+                                Text("In your Mac’s keychain")
+                                Spacer()
+                                Button("Use another") { adding.useAnotherKey(); focus = .key }.buttonStyle(WordsButtonStyle())
+                            }
+                        } else {
+                            VStack(alignment: .leading, spacing: 4) {
+                                // Dots from the first letter on. It is emptied when it was kept, and never filled again.
+                                SecureField("Key", text: $adding.key, prompt: Text("Paste it here")).focused($focus, equals: .key).onSubmit { adding.again() }
+                                note("Kept in your Mac’s keychain. Never in a book.")
+                            }
                         }
                     }
+                    if !adding.found.isEmpty, !adding.isReplacing { row("Model") { modelMenu } }
                 }
-                if !adding.found.isEmpty, !adding.isReplacing { row("Model") { modelMenu } }
+                .textFieldStyle(.roundedBorder)
+                if let words = adding.words { result(words).transition(.opacity) }
             }
-            .textFieldStyle(.roundedBorder)
-            if let words = adding.words { result(words).transition(.opacity) }
-            HStack {
-                if !adding.isReplacing { Button("Back") { adding.back() }.buttonStyle(QuietButtonStyle()).disabled(adding.isAdding) }
-                Spacer()
-                Button("Cancel", role: .cancel) { adding.cancel() }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
-                if adding.isOther, adding.found.isEmpty {
-                    Button("Check") { adding.again() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!adding.canCheck)
-                } else {
-                    Button(adding.isReplacing ? "Replace" : "Add") { adding.add() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!adding.canAdd)
-                }
+        } foot: {
+            if !adding.isReplacing { Button("Back") { adding.back() }.buttonStyle(QuietButtonStyle()).disabled(adding.isAdding) }
+            Spacer()
+            Button("Cancel", role: .cancel) { adding.cancel() }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
+            if adding.isOther, adding.found.isEmpty {
+                Button("Check") { adding.again() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!adding.canCheck)
+            } else {
+                Button(adding.isReplacing ? "Replace" : "Add") { adding.add() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!adding.canAdd)
             }
         }
         .onAppear { focus = adding.isOther ? .name : .key }
@@ -136,7 +135,7 @@ public struct AddModelPage: View {
     }
 
     private func note(_ words: String) -> some View {
-        Text(words).font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+        Text(words).words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
     }
 
     /// The Mac's own menu: with forty in it, typing the first letters finds one. As wide as the field, and a longer name is cut in
@@ -155,7 +154,7 @@ public struct AddModelPage: View {
     }
 
     private func result(_ words: (title: String, text: String)) -> some View {
-        Rows(lineStart: 48) {
+        Rows(haveSigns: true) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 switch adding.check {
                 case .looking, .trying: AfterAMoment { ProgressView().controlSize(.small) }.frame(width: 24)
@@ -190,7 +189,7 @@ private struct ServiceRow: View {
                 Sign(name: sign)
                 TwoLines(title: name, below: below)
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(Color.quiet).accessibilityHidden(true)
+                Image(systemName: "chevron.forward").words(.caption1, .semibold).foregroundStyle(Color.quiet).accessibilityHidden(true)
             }
             // 24 for the words and 10 above and below, which `Rows` adds, make a target of 44.
             .frame(minHeight: 24)

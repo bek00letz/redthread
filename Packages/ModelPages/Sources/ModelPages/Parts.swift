@@ -1,3 +1,4 @@
+import AppKit
 import ProjectEditor
 import SwiftUI
 
@@ -5,6 +6,68 @@ import SwiftUI
     static let quiet = Color(nsColor: RowLook.quiet)
     /// The accent as a line or a sign. Lavender itself is too pale for that on white.
     static let sign = Color(nsColor: PageColor.line)
+}
+
+// MARK: Text size
+
+public extension EnvironmentValues {
+    /// The app's own text size, where 1 is the usual one. macOS tells its setting only to Apple's apps, so the app hands this in.
+    @Entry var wordScale: CGFloat = 1
+    /// How tall a page may get before it scrolls. Whoever shows it knows the screen.
+    @Entry var mostHeight: CGFloat = 640
+}
+
+extension View {
+    /// One of the Mac's text styles at the author's size.
+    func words(_ style: NSFont.TextStyle, _ weight: Font.Weight = .regular) -> some View { modifier(Words(style: style, weight: weight)) }
+    /// Everything on a page that doesn't say otherwise, controls as well.
+    func atWordScale() -> some View { modifier(Scaled()) }
+}
+
+private struct Words: ViewModifier {
+    @Environment(\.wordScale) private var scale
+    let style: NSFont.TextStyle, weight: Font.Weight
+    func body(content: Content) -> some View { content.font(.system(size: (NSFont.preferredFont(forTextStyle: style).pointSize * scale).rounded(), weight: weight)) }
+}
+
+private struct Scaled: ViewModifier {
+    @Environment(\.wordScale) private var scale
+    func body(content: Content) -> some View { content.words(.body).controlSize(scale > 1.5 ? .extraLarge : scale > 1.2 ? .large : .regular) }
+}
+
+/// A page of its own: what it says, and its buttons below. It gets wider with larger text, and where the screen ends the words
+/// scroll and the buttons stay in reach.
+struct Sheet<Content: View, Foot: View>: View {
+    @ViewBuilder let content: Content
+    @ViewBuilder let foot: Foot
+    @Environment(\.wordScale) private var scale
+    @Environment(\.mostHeight) private var mostHeight
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Scrolling(most: mostHeight - 90 * scale) { content }
+            HStack(spacing: 8) { foot }
+        }
+        .padding(20)
+        .frame(width: Self.width(scale))
+        .fixedSize(horizontal: false, vertical: true)
+        .atWordScale()
+    }
+
+    static func width(_ scale: CGFloat) -> CGFloat { (480 * min(max(scale, 1), 1.6)).rounded() }
+}
+
+/// As tall as what is in it, up to a point, and from there on it scrolls.
+struct Scrolling<Content: View>: View {
+    let most: CGFloat
+    @ViewBuilder let content: Content
+    var body: some View {
+        // Focus rings reach out of a field, and a scroll view would cut them off.
+        ScrollView { content.frame(maxWidth: .infinity, alignment: .leading).padding(4) }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: max(most, 160))
+            .padding(-4)
+    }
 }
 
 /// The one button a sheet is about, in the app's accent. Whoever chose another one in System Settings gets theirs.
@@ -23,17 +86,18 @@ private struct Drawn: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.self) private var environment
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
-    @ScaledMetric(relativeTo: .body) private var height = 28.0
+    @Environment(\.wordScale) private var scale
 
     var body: some View {
         let look = RowLook(.title, .chosenWithKeyboard, in: NSAppearance(named: environment.colorScheme == .dark ? .darkAqua : .aqua)!)
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         configuration.label
             .fontWeight(.medium)
-            .lineLimit(1)
+            .multilineTextAlignment(.center)
             .foregroundStyle(isMain ? Color(nsColor: look.words) : .primary)
             .padding(.horizontal, 14)
-            .frame(minWidth: 64, minHeight: height)
+            .padding(.vertical, 4)
+            .frame(minWidth: 64, minHeight: (28 * scale).rounded())
             .background(isMain ? AnyShapeStyle(Color(nsColor: look.background)) : AnyShapeStyle(.quaternary), in: shape)
             .overlay { shape.fill(.primary).opacity(configuration.isPressed ? 0.14 : isPointedAt ? 0.06 : 0) }
             .opacity(isEnabled ? 1 : 0.45)
@@ -53,7 +117,9 @@ struct WordsButtonStyle: ButtonStyle {
 
 /// Rows on one ground, with hairlines between them.
 struct Rows<Content: View>: View {
-    var lineStart: CGFloat = 12
+    /// Each begins with a `Sign`, and the lines between them begin after it.
+    var haveSigns = false
+    @Environment(\.wordScale) private var scale
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -61,7 +127,7 @@ struct Rows<Content: View>: View {
             Group(subviews: content) { rows in
                 ForEach(rows) { row in
                     row.padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-                    if row.id != rows.last?.id { Divider().padding(.leading, lineStart) }
+                    if row.id != rows.last?.id { Divider().padding(.leading, haveSigns ? 24 + Sign.width(scale) : 12) }
                 }
             }
         }
@@ -74,7 +140,7 @@ struct Heading: View {
     let words: String
     init(_ words: String) { self.words = words }
     var body: some View {
-        Text(words).font(.subheadline.weight(.semibold)).foregroundStyle(Color.quiet).accessibilityAddTraits(.isHeader)
+        Text(words).words(.subheadline, .semibold).foregroundStyle(Color.quiet).accessibilityAddTraits(.isHeader)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -88,7 +154,7 @@ struct TwoLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).fontWeight(.medium).lineLimit(lines).truncationMode(.middle).help(lines == nil ? "" : title)
-            if !below.isEmpty { Text(below).font(.callout).foregroundStyle(Color.quiet) }
+            if !below.isEmpty { Text(below).words(.callout).foregroundStyle(Color.quiet) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -102,7 +168,7 @@ struct SheetTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(title).words(.title2, .semibold).accessibilityAddTraits(.isHeader)
             if !below.isEmpty { Text(below).foregroundStyle(Color.quiet) }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -111,7 +177,9 @@ struct SheetTitle: View {
 
 struct Sign: View {
     let name: String
-    var body: some View { Image(systemName: name).font(.title3).foregroundStyle(Color.sign).frame(width: 24).accessibilityHidden(true) }
+    @Environment(\.wordScale) private var scale
+    static func width(_ scale: CGFloat) -> CGFloat { (24 * max(scale, 1)).rounded() }
+    var body: some View { Image(systemName: name).words(.title3).foregroundStyle(Color.sign).frame(width: Self.width(scale)).accessibilityHidden(true) }
 }
 
 /// Shows its content only after a moment, so that nothing flashes, and keeps its room.

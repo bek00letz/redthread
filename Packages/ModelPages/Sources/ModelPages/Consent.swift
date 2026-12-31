@@ -51,6 +51,9 @@ public struct Consent: Hashable, Sendable, Identifiable {
         return (max((number + step / 2) / step, 1) * step).formatted()
     }
 
+    /// When somebody last read the pages behind `privacyPage`. Whoever changes the words below changes this.
+    private static let lookedUp = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 12))!
+
     /// What the service says it does with a text, in our words, from the page behind `privacyPage`.
     var promise: (text: String, page: URL?) {
         let said = switch service.address {
@@ -59,7 +62,7 @@ public struct Consent: Hashable, Sendable, Identifiable {
         default: ""
         }
         if said.isEmpty { return ("We don’t know what this service does with your text. Look on its site before you go on.", nil) }
-        return ("\(said) Looked up on 31 December 2026.", service.privacyPage)
+        return ("\(said) Looked up on \(Self.lookedUp.formatted(date: .long, time: .omitted)).", service.privacyPage)
     }
 }
 

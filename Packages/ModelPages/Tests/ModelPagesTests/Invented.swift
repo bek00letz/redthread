@@ -68,7 +68,7 @@ actor PretendKeys: KeyStore {
     func fail(_ problem: KeyProblem?) { self.problem = problem }
     func key(for address: ServiceAddress) throws(KeyProblem) -> ServiceKey? { all[address] }
     func keep(_ key: ServiceKey) throws(KeyProblem) { if let problem { throw problem } else { all[key.address] = key } }
-    func forget(_ address: ServiceAddress) { all[address] = nil }
+    func forget(_ address: ServiceAddress) throws(KeyProblem) { if let problem { throw problem } else { all[address] = nil } }
 }
 
 enum Invented {

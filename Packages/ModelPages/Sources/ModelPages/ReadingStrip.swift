@@ -10,6 +10,8 @@ public struct ReadingStrip: View {
     /// All it shows at one moment.
     public struct Content: Hashable, Sendable {
         public var line: String
+        /// The same with the whole names, where a long one was cut.
+        public var wholeLine: String
         public var waiting: ReadingAmounts?
         public var trouble: ModelTrouble?
         /// Read before, so this is only what changed.
@@ -17,7 +19,8 @@ public struct ReadingStrip: View {
 
         /// - Parameter chapters: how many the book has.
         @MainActor public init(_ models: Models, _ book: Book, _ waiting: ReadingAmounts?, chapters: Int) {
-            (line, self.waiting, trouble) = (models.choices.line, waiting, models.trouble(in: book.id))
+            (line, wholeLine) = (models.choices.line(longest: 22), models.choices.line)
+            (self.waiting, trouble) = (waiting, models.trouble(in: book.id))
             isAgain = waiting.map { $0.chapters < chapters } ?? false
         }
 
@@ -55,24 +58,25 @@ public struct ReadingStrip: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(content.line).lineLimit(2).truncationMode(.middle).foregroundStyle(Color.quiet).help(content.line)
+                Text(content.line).foregroundStyle(Color.quiet).help(content.wholeLine).accessibilityLabel(content.wholeLine)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Menu("Change") { choices }.menuStyle(.button).buttonStyle(WordsButtonStyle()).menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel("Change who reads")
             }
-            .font(.subheadline)
+            .words(.subheadline)
             if let trouble = content.trouble {
-                Text(trouble.text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(trouble.text).words(.callout).fixedSize(horizontal: false, vertical: true)
                 Flow(spacing: 8) { ForEach(trouble.steps, id: \.self) { step($0, trouble.model) } }
             } else if let button = content.button, let waiting = content.waiting {
                 Flow(spacing: 8) {
                     ReadButton(title: button, book: book, waiting: waiting, models: models) { onPress(.read($0)) }
-                    if let amount = content.amount { Text(amount).font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet) }
+                    if let amount = content.amount { Text(amount).words(.subheadline).monospacedDigit().foregroundStyle(Color.quiet) }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .atWordScale()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Model")
     }

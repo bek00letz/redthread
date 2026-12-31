@@ -142,6 +142,23 @@ import Testing
         #expect(full.says("More for Claude Sonnet 5.6"))
     }
 
+    /// Whatever the size of the words, a sheet fits on the screen, and its buttons with it.
+    @Test func aSheetScrollsBeforeItLeavesTheScreen() {
+        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting.ties!)
+        func height(_ scale: CGFloat) -> CGFloat {
+            Shown(ConsentPage(consent, Invented.waiting, models, example: { nil }, onDone: { _ in }, onCancel: {}).environment(\.mostHeight, 700), scale: scale).host.fittingSize.height
+        }
+        #expect(height(1) < 600)
+        #expect(height(37 / 17) > 600 && height(37 / 17) <= 700)
+    }
+
+    @Test func aLongNameIsCutInTheStripAndReadInFull() {
+        var choices = ModelChoices()
+        choices.add(AddedModel(OnlineCard(id: "x", name: "tarrow-labs/lamplighter-instruct-extended-2026-12-14"), at: Invented.copy))
+        #expect(choices.line(longest: 22) == "Read by tarrow\u{2011}labs\u{2060}…\u{2060}2026\u{2011}12\u{2011}14")
+        #expect(choices.line.hasSuffix("lamplighter-instruct-extended-2026-12-14"))
+    }
+
     @Test func aBookThatWasNeverSentIsWrittenDownNowhere() {
         models.isCalled(Invented.book)
         #expect(models.titles.isEmpty)

@@ -93,7 +93,16 @@ public struct ModelChoices: Codable, Hashable, Sendable {
     }
 
     /// The quiet line where the reading is.
-    public var line: String {
+    public var line: String { line(longest: .max) }
+
+    /// - Parameter longest: a longer name is cut in its middle, because names of models differ least there.
+    func line(longest: Int) -> String {
+        func name(_ choice: ModelChoice) -> String {
+            let whole = self.name(choice)
+            if whole.count <= longest { return whole }
+            // What is left of it stays on one line: a hyphen that doesn't break, and nothing breaks beside the dots.
+            return (whole.prefix(longest / 2) + "\u{2060}…\u{2060}" + whole.suffix(longest - longest / 2 - 1)).replacing("-", with: "\u{2011}")
+        }
         let names = doing(.names), ties = doing(.ties)
         if names == ties { return names == .nobody ? "Read by plain rules only" : "Read by \(name(names))" }
         func part(_ job: String, _ choice: ModelChoice) -> String { "\(job) by \(choice == .nobody ? "plain rules" : name(choice))" }

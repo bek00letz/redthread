@@ -5,10 +5,10 @@ import SwiftUI
 public struct ModelsSettings: View {
     let models: Models
     @State private var books: SentBooks
-    @State private var sheet: Sheet?
+    @State private var sheet: Open?
     @State private var leaving: AddedModel?
 
-    private enum Sheet: Identifiable {
+    private enum Open: Identifiable {
         case adding(Adding), sent(SentBooks.Entry)
         var id: String { switch self { case .adding(let adding): "\(ObjectIdentifier(adding))"; case .sent(let entry): entry.id } }
     }
@@ -24,6 +24,9 @@ public struct ModelsSettings: View {
         _books = State(initialValue: books)
     }
 
+    @Environment(\.wordScale) private var scale
+    @State private var notForgotten: Service?
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             if models.hasAdded {
@@ -32,16 +35,21 @@ public struct ModelsSettings: View {
                 added
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Your book is read on this Mac").font(.headline)
+                    Text("Your book is read on this Mac").words(.headline, .semibold)
                     Text(models.hasApple ? "Plain rules and Apple’s model find people and places, and nothing leaves this Mac." : "Plain rules find people and places, and nothing leaves this Mac.")
                         .foregroundStyle(Color.quiet)
                     Text("With a key of your own, a stronger model can find more. You are asked before a book is sent.").foregroundStyle(Color.quiet)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
+            if let notForgotten {
+                Text("The key for \(notForgotten.name) couldn’t be taken out of your keychain. You can delete it in the app Keychain Access.")
+                    .words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            }
             sent
             Button("Add a model…") { open { Adding(models, onDone: $0) } }.buttonStyle(QuietButtonStyle())
         }
+        .atWordScale()
         .task(id: models.hasAdded) { await books.look() }
         .sheet(item: $sheet, onDismiss: { Task { await books.look() } }) { sheet in
             switch sheet {
@@ -50,7 +58,7 @@ public struct ModelsSettings: View {
             }
         }
         .confirmationDialog("Remove \(leaving?.name ?? "")?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { model in
-            Button("Remove", role: .destructive) { Task { await models.remove(model) } }
+            Button("Remove", role: .destructive) { Task { notForgotten = await models.remove(model) ? nil : model.service } }
         } message: { model in
             let isLast = !models.choices.added.contains { $0.id != model.id && $0.service.address == model.service.address }
             Text("What it found stays." + (isLast ? " The key for \(model.service.name) is taken out of your Mac’s keychain." : ""))
@@ -114,9 +122,9 @@ public struct ModelsSettings: View {
                         HStack(spacing: 8) {
                             TwoLines(title: entry.book.title, below: entry.below, lines: 2).monospacedDigit()
                             Spacer(minLength: 8)
-                            Button("What was sent") { sheet = .sent(entry) }.accessibilityLabel("What was sent of \(entry.book.title)")
+                            Button("What was sent") { sheet = .sent(entry) }.layoutPriority(1).accessibilityLabel("What was sent of \(entry.book.title)")
                             if entry.isAllowed {
-                                Button("Stop") { Task { await books.stop(entry) } }.help("Nothing more of this book goes there").accessibilityLabel("Stop sending \(entry.book.title)")
+                                Button("Stop") { Task { await books.stop(entry) } }.layoutPriority(1).help("Nothing more of this book goes there").accessibilityLabel("Stop sending \(entry.book.title)")
                             }
                         }
                         .buttonStyle(QuietButtonStyle())
@@ -124,20 +132,21 @@ public struct ModelsSettings: View {
                 }
             }
         }
-        if let problem = books.problem, models.hasAdded { Text(problem).font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true) }
+        if let problem = books.problem, models.hasAdded { Text(problem).words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true) }
     }
 }
 
 /// What it is on the left, and what is chosen on the right. All menus are equally wide, whatever stands in them.
 private struct ChoiceRow<Choice: View>: View {
     let title: String, below: String
+    @Environment(\.wordScale) private var scale
     @ViewBuilder let choice: Choice
 
     var body: some View {
         HStack(spacing: 16) {
             TwoLines(title: title, below: below)
             Spacer(minLength: 0)
-            choice.labelsHidden().truncationMode(.middle).frame(width: 200)
+            choice.labelsHidden().truncationMode(.middle).frame(width: (200 * min(max(scale, 1), 1.6)).rounded())
         }
     }
 }

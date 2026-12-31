@@ -66,11 +66,12 @@ public final class Models {
     public func choose(_ choice: ModelChoice?, for job: Job) { change { $0.choose(choice, for: job) } }
     public func chooseForEverything(_ choice: ModelChoice) { change { $0.everything = choice } }
 
-    /// Its key goes as well, unless another model needs it.
-    public func remove(_ model: AddedModel) async {
+    /// Its key goes as well, unless another model needs it. False if the keychain kept it.
+    @discardableResult public func remove(_ model: AddedModel) async -> Bool {
         change { $0.remove(model.id) }
-        guard !choices.added.contains(where: { $0.service.address == model.service.address }) else { return }
-        try? await keys.forget(model.service.address)
+        guard !choices.added.contains(where: { $0.service.address == model.service.address }) else { return true }
+        do { try await keys.forget(model.service.address) } catch { return false }
+        return true
     }
 
     /// The author did something about a service, so it is asked again.

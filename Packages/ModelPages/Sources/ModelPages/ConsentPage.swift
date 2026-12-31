@@ -35,39 +35,37 @@ public struct ConsentPage: View {
 
     public var body: some View {
         Group { if isLooking { whatIsSent } else { asking } }
-            .padding(20)
-            .frame(width: 480)
-            .fixedSize(horizontal: false, vertical: true)
             .animation(isMotionReduced ? nil : .spring(duration: 0.3), value: isLooking)
     }
 
     private var asking: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SheetTitle(title: consent.title, below: consent.purpose)
-            Rows(lineStart: 48) {
-                point("text.book.closed", "The text goes", consent.goes)
-                point("house", "The rest stays", "Your notes, the pinboard, the title and your name are not sent.")
-                point("scalemass", consent.words, consent.tokens, consent.service.pricesPage.map { ("\(consent.service.name)’s prices today", $0) })
-                point("hand.raised", "What \(consent.service.name) says", consent.promise.text, consent.promise.page.map { ("Read it on their site", $0) })
-            }
-            Text("Your yes holds for this book and this service, on this Mac. You can stop at any time, but what was sent can’t be called back.")
-                .font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
-            if let problem {
-                Label(problem.words(consent.service, model: consent.model.name).text, systemImage: "exclamationmark.circle").fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Button("See what is sent") {
-                    Task {
-                        question = await example()
-                        isLooking = true
-                    }
+        Sheet {
+            VStack(alignment: .leading, spacing: 16) {
+                SheetTitle(title: consent.title, below: consent.purpose)
+                Rows(haveSigns: true) {
+                    point("text.book.closed", "The text goes", consent.goes)
+                    point("house", "The rest stays", "Your notes, the pinboard, the title and your name are not sent.")
+                    point("scalemass", consent.words, consent.tokens, consent.service.pricesPage.map { ("\(consent.service.name)’s prices today", $0) })
+                    point("hand.raised", "What \(consent.service.name) says", consent.promise.text, consent.promise.page.map { ("Read it on their site", $0) })
                 }
-                .buttonStyle(WordsButtonStyle())
-                Spacer()
-                Button("Not now", role: .cancel, action: onCancel).buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
-                ConsentButton(consent: consent, waiting: waiting, models: models) { outcome in
-                    if case .problem(let problem, _) = outcome { self.problem = problem } else { onDone(outcome) }
+                Text("Your yes holds for this book and this service, on this Mac. You can stop at any time, but what was sent can’t be called back.")
+                    .words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+                if let problem {
+                    Label(problem.words(consent.service, model: consent.model.name).text, systemImage: "exclamationmark.circle").fixedSize(horizontal: false, vertical: true)
                 }
+            }
+        } foot: {
+            Button("See what is sent") {
+                Task {
+                    question = await example()
+                    isLooking = true
+                }
+            }
+            .buttonStyle(WordsButtonStyle())
+            Spacer()
+            Button("Not now", role: .cancel, action: onCancel).buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
+            ConsentButton(consent: consent, waiting: waiting, models: models) { outcome in
+                if case .problem(let problem, _) = outcome { self.problem = problem } else { onDone(outcome) }
             }
         }
     }
@@ -77,7 +75,7 @@ public struct ConsentPage: View {
             Sign(name: sign)
             VStack(alignment: .leading, spacing: 4) {
                 TwoLines(title: title, below: words)
-                if let link { Link(link.words, destination: link.page).buttonStyle(WordsButtonStyle()).font(.callout) }
+                if let link { Link(link.words, destination: link.page).buttonStyle(WordsButtonStyle()).words(.callout) }
             }
         }
     }
@@ -85,29 +83,27 @@ public struct ConsentPage: View {
     // MARK: One question in full
 
     private var whatIsSent: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SheetTitle(title: "What is sent", below: "The next question, word for word. The others look the same, with other parts of your book.")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let question {
-                        Heading("What the app wants to know")
-                        Text(question.instructions)
-                        Heading("What is from your book")
-                        Text(question.text)
-                    } else { Text("There is nothing to send just now.") }
-                }
-                .font(.callout)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
+        Sheet {
+            VStack(alignment: .leading, spacing: 16) {
+                SheetTitle(title: "What is sent", below: "The next question, word for word. The others look the same, with other parts of your book.")
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let question {
+                            Heading("What the app wants to know")
+                            Text(question.instructions)
+                            Heading("What is from your book")
+                            Text(question.text)
+                        } else { Text("There is nothing to send just now.") }
+                    }
+                    .words(.callout)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                .background(.quinary, in: .rect(cornerRadius: 10, style: .continuous))
             }
-            .frame(height: 320)
-            .background(.quinary, in: .rect(cornerRadius: 10, style: .continuous))
-            HStack {
-                Spacer()
-                Button("Back") { isLooking = false }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
-            }
+        } foot: {
+            Spacer()
+            Button("Back") { isLooking = false }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
         }
     }
 }

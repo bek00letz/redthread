@@ -13,12 +13,17 @@ import Testing
 struct Pictures {
     private static let long = AddedModel(OnlineCard(id: "long", name: "tarrow-labs/lamplighter-instruct-extended-thinking-preview-2026-12-14"), at: Invented.copy, isGoodForTies: false)
 
+    /// Adding a model empties itself as soon as its page goes, and the next picture is of the same one.
+    private static var kept: [Shown] = []
+
     /// Light and dark, each on the ground it has in the app.
-    private func keep(_ name: String, width: CGFloat? = nil, isPanel: Bool = false, size: DynamicTypeSize = .large, _ page: () -> some View) throws {
+    private func keep(_ name: String, width: CGFloat? = nil, isPanel: Bool = false, scale: CGFloat = 1, _ page: () -> some View) throws {
         let folder = try #require(ProcessInfo.processInfo.environment["BOARD_PICTURES"])
         for (look, word) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             let ground = Color(nsColor: isPanel ? RowLook.tint : .windowBackgroundColor)
-            try Shown(page().background(ground), width: width, look, size: size).draw("built-\(name)-\(word)", in: folder)
+            let shown = Shown(page().background(ground), width: width, look, scale: scale)
+            Self.kept.append(shown)
+            try shown.draw("built-\(name)-\(word)", in: folder)
         }
     }
 
@@ -56,7 +61,7 @@ struct Pictures {
             helper.answer { ($0.httpMethod == "GET" ? #"{"data":[\#(list)]}"# : message).isEmpty ? (500, "") : (200, $0.httpMethod == "GET" ? #"{"data":[\#(list)]}"# : message) }
         }
         try keep("2-forty-models-long-name") { AddModelPage(many) }
-        try keep("2-key-works-larger-text", size: .accessibility1) { AddModelPage(works) }
+        try keep("2-key-works-larger-text", scale: 26 / 17) { AddModelPage(works) }
     }
 
     @Test func theQuestion() throws {
@@ -68,6 +73,7 @@ struct Pictures {
         try keep("3-the-yes-unknown-service-long-name") {
             page(Consent(Book(id: "b", title: "The Salt Ferry, or What the Tide Left on the Steps of Marrow End"), to: Self.long, for: [.names, .ties], Invented.waiting.ties!), problem: .notNoted)
         }
+        try keep("3-the-yes-largest-text", scale: 37 / 17) { page(consent) }
         let question = ModelQuestion("You read fiction. You get a passage and the people in it.\nSay how they are tied to each other.", about: "Passage:\n\(TryOut.page)\n\nPeople:\nWenna Tarrow, Wenna\nCorin", mostTokens: 9)
         try keep("3-what-is-sent") { page(consent, showing: question) }
     }
@@ -92,7 +98,7 @@ struct Pictures {
         let books = SentBooks(models)
         await books.look()
         try keep("4-settings", width: 480) { ModelsSettings(models, books).padding(20) }
-        try keep("4-settings-larger-text", width: 480, size: .accessibility1) { ModelsSettings(models, books).padding(20) }
+        try keep("4-settings-larger-text", width: 734, scale: 26 / 17) { ModelsSettings(models, books).padding(20) }
         let entry = try #require(books.entries?.first { !$0.lines.isEmpty })
         try keep("4-what-was-sent") { SentPage(entry: entry) {} }
         var none = entry
@@ -119,6 +125,7 @@ struct Pictures {
             try keep("5-\(name)", width: 300, isPanel: true) { strip(Bench(Invented.sonnet), Invented.waiting, problem) }
         }
         try keep("5-long-name-narrow", width: 240, isPanel: true) { strip(Bench(Self.long), nil, .modelGone, Self.long) }
-        try keep("5-no-credit-larger-text", width: 300, isPanel: true, size: .accessibility1) { strip(Bench(Invented.sonnet), Invented.waiting, .noCredit) }
+        try keep("5-read-largest-text", width: 260, isPanel: true, scale: 37 / 17) { strip(Bench(Invented.sonnet), Invented.waiting) }
+        try keep("5-no-credit-larger-text", width: 300, isPanel: true, scale: 26 / 17) { strip(Bench(Invented.sonnet), Invented.waiting, .noCredit) }
     }
 }
