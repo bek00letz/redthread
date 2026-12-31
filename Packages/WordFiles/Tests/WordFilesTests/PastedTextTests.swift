@@ -74,6 +74,8 @@ struct PastedTextTests {
         var quiet: Set<WordReport.Subject> = [.macros, .documentDetails]
         // These belong to making a Word file.
         quiet.formUnion([.unplacedSections, .unwrittenScenes, .emptySections, .privateDecisions, .storyRecord, .unknownElements, .unknownStyles, .controlCharacters])
+        // And these to Fountain files. Nobody pastes one as a file.
+        quiet.formUnion([.scriptNotes, .setAside, .synopses, .scriptSections, .sceneNumbers, .footnotesWithoutPlace, .picturesWithoutPlace])
         #expect((report.leftBehind == nil) == (report.lines[0].outcome != .leftOut || quiet.contains(subject)), "\(subject)")
     }
 

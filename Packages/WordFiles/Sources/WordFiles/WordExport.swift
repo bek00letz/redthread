@@ -662,7 +662,7 @@ private struct WordWriter {
 }
 
 extension OutlineNode {
-    fileprivate var count: Int { children.reduce(1) { $0 + $1.count } }
+    var count: Int { children.reduce(1) { $0 + $1.count } }
 }
 
 extension TextBlock {

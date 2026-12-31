@@ -25,7 +25,9 @@ public struct ReadFile: Sendable {
     private let structure: WordStructure
 
     public init(from file: URL) throws {
-        self.init(try WordManuscript.read(from: file), name: file.deletingPathExtension().lastPathComponent)
+        let source = BookSource(file)
+        let manuscript = source == .fountain ? try WordManuscript.readFountain(from: file) : try WordManuscript.read(from: file)
+        self.init(manuscript, name: file.deletingPathExtension().lastPathComponent, source: source)
     }
 
     /// What Pages made of a document, compared with what it says is in it.
@@ -73,7 +75,7 @@ public struct ReadFile: Sendable {
         var ids = IdentityMaker()
         // Whoever the file names is often only the owner of the Mac it was written on, so that is not taken for the author.
         let made = try manuscript.makeProject(
-            divided, title: manuscript.ownTitle ?? name, author: manuscript.isExported ? nil : "", ids: &ids
+            divided, title: manuscript.ownTitle ?? name, author: manuscript.ownAuthor ?? "", ids: &ids
         )
         let findings = Findings(divided, made, in: manuscript, keepsBlanks: structure.asksAboutBlankLines && structure.answerNo == .keep)
         return NewBook(project: made.project, pictures: made.pictures, report: made.report, findings: findings, file: name, source: source)

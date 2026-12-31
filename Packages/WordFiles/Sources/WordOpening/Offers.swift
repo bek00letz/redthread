@@ -26,18 +26,19 @@ extension Arrangement {
             )]
         }
         var offers: [Offer] = []
+        let heading = "A scene heading always begins a scene. Make it another kind of line first"
         if rows.count > 1 {
             let canJoin = canJoin(rows)
             offers.append(Offer(
                 command: .join, title: "Join into one",
-                help: canJoin ? "They become one, in this order" : "Only neighbors of the same kind can become one", isEnabled: canJoin
+                help: canJoin ? "They become one, in this order" : rows.dropFirst().contains(where: keepsItsBeginning) ? heading : "Only neighbors of the same kind can become one", isEnabled: canJoin
             ))
         } else {
             let isScene = if case .scene = first { true } else { false }
             let target = joinName(first)
             offers.append(Offer(
                 command: .join, title: isScene ? "Join with scene above" : "Join with \(chapterName) above",
-                help: target.map { "It goes on where \($0) ends" } ?? "There is nothing above it to join it with", isEnabled: target != nil
+                help: target.map { "It goes on where \($0) ends" } ?? (keepsItsBeginning(first) ? heading : "There is nothing above it to join it with"), isEnabled: target != nil
             ))
             if isScene {
                 let can = canBecomeChapter(first)

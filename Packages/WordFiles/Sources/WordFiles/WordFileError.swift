@@ -16,6 +16,8 @@ public enum WordFileError: Error, Hashable, Sendable {
     case damaged
     /// Far larger or more tangled than a book can be. Usually made to cause trouble.
     case tooLarge
+    /// Something else than plain text, whatever its name says.
+    case notFountain
 
     /// One sentence saying what is wrong.
     public var message: String {
@@ -36,6 +38,7 @@ public enum WordFileError: Error, Hashable, Sendable {
         case .cutOff: "The end of this file is missing."
         case .damaged: "This file is damaged."
         case .tooLarge: "This file is too large to open."
+        case .notFountain: "This is not a Fountain file."
         }
     }
 
@@ -58,6 +61,7 @@ public enum WordFileError: Error, Hashable, Sendable {
         case .cutOff: "Download or copy it again. If that does not help, look for an older copy."
         case .damaged: "Open it in Word, which can sometimes repair it, save a copy, and open the copy here."
         case .tooLarge: "Open it in Word, split it into smaller files, and open them one at a time."
+        case .notFountain: "Fountain files are plain text. If another app made this one, look there for a way to export it as Fountain."
         }
     }
 }
