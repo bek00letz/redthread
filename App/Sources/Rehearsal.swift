@@ -95,6 +95,24 @@ enum Rehearsal {
         var package = sample == "versions" ? try InventedText.novelWithVersions() : ProjectPackage(project: project)
         for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
         let url = try file(package, named: value("RehearsalName") ?? "The Salt Ferry", in: Product.folders.root)
+        if sample == "away" { return leave(url) }
+        show(url)
+    }
+
+    /// Somebody wrote in it with this app, on this Mac, and has not been back since.
+    private static func leave(_ url: URL) {
+        Task {
+            do {
+                let session = ProjectSession(try OpenedProject.open(url, folders: Product.folders))
+                try InventedText.workAndLeave(session)
+                session.saved(try session.file.write(await session.snapshot(), to: url, isNewPlace: false), isNamed: true)
+                await session.close()
+            } catch { fatalError("The sample can't be made: \(error)") }
+            show(url)
+        }
+    }
+
+    private static func show(_ url: URL) {
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
             if let error { fatalError("\(error)") }
         }

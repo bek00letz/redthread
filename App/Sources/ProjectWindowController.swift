@@ -25,6 +25,8 @@ final class ProjectWindowController: NSWindowController {
     private(set) var titleRoom: TitleRoom?
     private var saveProblem: MessageError?
     private var putAway: [Message] = []
+    /// The author has been away for a while and hasn't written since.
+    private var isAbsenceKnown = false
     private let note: Message.Note?
 
     init(_ session: ProjectSession, note: Message.Note?) {
@@ -62,13 +64,14 @@ final class ProjectWindowController: NSWindowController {
         split.onMessage = { [weak self] message in self?.act(message) }
         split.onPutAway = { [weak self] message in
             self?.putAway.append(message)
+            if message.action == .whereWasI { self?.session.putAwayAbsence() }
             if message.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }
             self?.refreshMessages()
         }
         window.layoutIfNeeded()
-        titleRoom = TitleRoom(window, sidebar: split.splitViewItems[0], of: split.splitView)
+        titleRoom = TitleRoom(window, sides: [split.splitViewItems[0], split.splitViewItems[2]], of: split.splitView)
         titleRoom?.update()
-        session.observe(self) { [weak self] _ in self?.updateButtons() }
+        session.observe(self) { [weak self] _ in self?.projectDidChange() }
         split.start()
         refreshMessages()
     }
@@ -145,8 +148,17 @@ final class ProjectWindowController: NSWindowController {
         if let note { messages.append(.note(note)) }
         if case .broughtBack = session.recovery { messages.append(.broughtBack) }
         if let notice = Message.notices(session.package.notices) { messages.append(notice) }
+        let absence = session.absence
+        isAbsenceKnown = absence != nil
+        if let absence { messages.append(.absence(since: session.words(for: absence))) }
         if let arrival, !arrival.isPutAway { messages.append(.arrived(arrival.words)) }
         split.show(messages.first { !putAway.contains($0) })
+    }
+
+    private func projectDidChange() {
+        updateButtons()
+        // As soon as the author writes, they know where they are.
+        if isAbsenceKnown, session.absence == nil { refreshMessages() }
     }
 
     private func act(_ message: Message) {
@@ -160,6 +172,7 @@ final class ProjectWindowController: NSWindowController {
         case .saveCopy: document.saveAs(nil)
         case .tryAgain, .saveNow: document.save(nil)
         case .lookOver: lookOverChapters(nil)
+        case .whereWasI: split.showLastPlaces(nil)
         case .showInFinder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case nil: break
         }
@@ -179,16 +192,18 @@ extension ProjectWindowController: NSWindowDelegate {
         split.fitSidebar()
     }
     func windowDidMove(_ notification: Notification) { window?.saveFrame(usingName: "Project") }
+    /// A Mac can stay awake with the project open for longer than the author stays away.
+    func windowDidBecomeKey(_ notification: Notification) { if !isAbsenceKnown, session.absence != nil { refreshMessages() } }
     func windowDidResignKey(_ notification: Notification) { rememberPlace() }
     func windowWillClose(_ notification: Notification) { rememberPlace() }
 }
 
 extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations {
     private static let styles = NSToolbarItem.Identifier("Styles"), scene = NSToolbarItem.Identifier("Scene")
-    private static let add = NSToolbarItem.Identifier("Add")
+    private static let add = NSToolbarItem.Identifier("Add"), inspector = NSToolbarItem.Identifier("Inspector")
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.styles, Self.scene, .space, Self.add]
+        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.styles, Self.scene, .space, Self.add, .inspectorTrackingSeparator, .flexibleSpace, Self.inspector]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -207,6 +222,9 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
             let item = button(identifier, command.title, WritingMenu.sceneSymbol, MainMenu.tip(command), command.action)
             item.isHidden = !usesScenes
             return item
+        case Self.inspector:
+            let command = MainMenu.inspector()
+            return button(identifier, "Inspector", "sidebar.trailing", MainMenu.tip(command, "Show or hide the inspector"), command.action)
         case Self.add: break
         default: return nil
         }

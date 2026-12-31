@@ -46,6 +46,19 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 - Later the help with wording lives here too: "Another word", "Another way to say this".
 - Pointing at a button shows its name and shortcut. In a narrow window the buttons stay, and the title gives way.
 
+## In my head, and Where was I?
+
+The coordinator's brief; the arrangement is a proposal the author can overrule.
+
+- **The inspector is the panel at the right,** in the colour of the sidebar. ⌥⌘I or its button shows it. For now it has one thing: "In my head", with the name of the scene below, and one free text.
+- **It can't be taken for the book.** The page is paper with the book's letters. The note is on the tint, in the letters of the Mac, a little smaller. Empty, it says "What you picture here. It stays out of the book."
+- ⌥⌘→ goes into the note, as ⌥⌘← goes to the sidebar. Escape goes back to the page. Opening the panel leaves the cursor where it is.
+- **The sidebar has no sign for a scene with a note.** A row already has a label and the sign for not written. One more on some rows would make the others look unfinished, and a note is not a task. It shows as soon as the author is in the scene.
+- **After a week away, one line above the page** says when they last wrote, with the button "Where was I?". It says a date and not how long that is, and it never opens anything by itself. It slides away with the first letter, and the words being read stay where they are.
+- **"Where was I?" takes the place of the note** and lists three scenes at most: the name, the author's last sentences in the book's letters, and their note in the Mac's. A click goes there to write. The arrow keys only look, and Return goes there to write. "In my head" at the top, or Escape, leads back.
+- No summary, praise, counts or streaks.
+- **In a narrow window** the sidebar and the inspector take turns, and the page keeps its room for as long as it can. At 380 points the panel takes half.
+
 ## Labels and word count
 
 Decided by the author from drawings.

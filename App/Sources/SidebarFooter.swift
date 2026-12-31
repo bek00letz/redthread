@@ -44,6 +44,8 @@ final class SidebarFooter: NSView {
         count.alphaValue = 0
         count.target = self
         count.action = #selector(openCount)
+        // It finds shorter words for a narrow sidebar, and must not make the window wider before it could.
+        count.setContentCompressionResistancePriority(.init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1), for: .horizontal)
         count.setAccessibilityIdentifier("WordCount")
         count.setAccessibilityHelp("Shows more counts, and targets")
         filter.imagePosition = .imageOnly

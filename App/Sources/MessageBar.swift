@@ -5,6 +5,8 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
     var onAct: (Message) -> Void = { _ in }
     var onPutAway: (Message) -> Void = { _ in }
     private var message: Message?
+    /// On its way out.
+    var isLeaving = false
 
     private let icon = NSImageView()
     private let text = NSTextField(wrappingLabelWithString: "")
@@ -33,9 +35,9 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
             view.setContentHuggingPriority(.required, for: .horizontal)
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
-        let row = NSStackView(views: [icon, text, button, close])
-        row.spacing = 10
-        row.alignment = .centerY
+        // The bar never makes the window wider. The page can be as narrow as the sidebar.
+        button.setContentCompressionResistancePriority(.init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1), for: .horizontal)
+        let row = MessageRow(icon, text, button, close)
         row.edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 12)
         close.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
         close.heightAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
@@ -66,4 +68,40 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
 
     @objc private func act() { if let message { onAct(message) } }
     @objc private func putAway() { if let message { onPutAway(message) } }
+}
+
+/// One line. Where that is too narrow for the words and the button, the button goes below the words.
+private final class MessageRow: NSStackView {
+    private let line: NSStackView
+    private let button: NSButton
+    private static let leastWords: CGFloat = 150
+
+    init(_ icon: NSView, _ text: NSView, _ button: NSButton, _ close: NSView) {
+        line = NSStackView(views: [icon, text, button, close])
+        line.spacing = 10
+        line.alignment = .centerY
+        self.button = button
+        super.init(frame: .zero)
+        orientation = .vertical
+        alignment = .leading
+        spacing = 6
+        addArrangedSubview(line)
+        // Below the words, the line still goes from one edge to the other.
+        line.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor).isActive = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        super.layout()
+        // The icon, the close button and the space between them.
+        let others = 24 + 20 + line.spacing * 3 + edgeInsets.left + edgeInsets.right
+        let isBelow = button.superview === self
+        let isNarrow = !button.isHidden && bounds.width < button.intrinsicContentSize.width + Self.leastWords + others
+        guard isNarrow != isBelow, bounds.width > 0 else { return }
+        button.removeFromSuperview()
+        if isNarrow { addArrangedSubview(button) } else { line.insertArrangedSubview(button, at: 2) }
+        super.layout()
+    }
 }

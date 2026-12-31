@@ -22,6 +22,22 @@
 - **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered.
 - **Double-click, or Rename in a menu, names a row in place.** Return keeps the name, Escape doesn't. While someone types there, the list doesn't change under them.
 
+## The inspector
+
+- **`WindowFit` shares out the window.** The page comes first, as with the sidebar. Where only one side fits, the one asked for last stays, and the other is back when there is room. In a window too narrow for either, the one asked for is shown anyway at 190 points, half of the smallest window. AppKit would make the window grow for it, so `ProjectSplitController` holds its width while a side comes.
+- **Open or closed is remembered per project,** its width for all of them. It is closed at first.
+- **"In my head" is the scene's `note`.** Text outside every scene, such as a dedication, has the note of its section. `Project.note(of:)` also shows the notes of what was joined into a scene, below its own, and the first change makes them one. So no note is ever out of sight (`HeadNoteTests`).
+- **`JottingEditor` hands every letter to the project,** also in the middle of composing a character. There is nothing that could be lost or land on another scene when the caret moves on. Letters typed in one go are one undo, and Undo leads to the scene the note belongs to. A note counts no words.
+- **What comes later about a scene goes on `ScenePage`,** below the note.
+
+## Where was I?
+
+- **Seven days after the last writing,** `ProjectSession.absence` has the day, and the bar above the page says it. It is looked at when a project opens and when its window comes to the front. Writing ends it, and so does the close button, for that absence. A book never written in here has none.
+- **The project knows days and chapters, not scenes.** So which scenes were worked on, and where in them, is kept on this Mac in `WindowMemory.recent`, twelve at most.
+- **With two Macs,** each knows the scenes written on it. For a chapter with newer writing from the other Mac there is only what the file says: the chapter and the day. Then the chapter is named, and the end of its last written scene has to do. Days on which only a note was written on the other Mac are not known.
+- **`lastPlaces` finds scenes where they are now:** moved, joined or set aside. Deleted ones are left out. The sentences are cut out of the text as it is, never put into other words.
+- For a later format: the day and the last place of each scene, in the writing history. Then every Mac would know the same.
+
 ## Adding, naming, moving
 
 - **The form decides what is offered.** `ProjectForm.offers` says what can be added and where it belongs, `elements` how text can look and what Return leads to. `WritingMenu` only shows them. A new form is a new row in the table.
@@ -41,7 +57,8 @@
 - **No button takes words away.** With words selected, New scene begins with them.
 - **What a button says when pointed at comes from its menu item** (`MainMenu.tip`), so a changed shortcut is changed in one place.
 - **In a narrow window the title gives way,** not the buttons. AppKit would do the opposite, so `TitleRoom` tries the
-  title at each width and hides it if a button would have to go.
+  title at each width and hides it if a button would have to go. With the inspector open the buttons of the page stay
+  over the page for as long as they fit there.
 
 ## Footnotes and pictures
 
@@ -116,7 +133,7 @@
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and the scenes worked on last (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
 
 ## When something goes wrong
 

@@ -12,7 +12,7 @@ struct Message: Equatable {
     }
 
     enum Action: Equatable {
-        case goBack, saveCopy, tryAgain, saveNow, lookOver
+        case goBack, saveCopy, tryAgain, saveNow, lookOver, whereWasI
         case showInFinder(URL)
 
         var title: String {
@@ -22,6 +22,7 @@ struct Message: Equatable {
             case .tryAgain: "Try again"
             case .saveNow: "Save…"
             case .lookOver: "Look it over"
+            case .whereWasI: MainMenu.lastPlaces
             case .showInFinder: "Show in Finder"
             }
         }
@@ -84,6 +85,11 @@ struct Message: Equatable {
 
     /// Quiet, because nothing has to be done about it.
     static func arrived(_ words: String) -> Message { Message(symbol: "doc.text", text: words, action: .lookOver) }
+
+    /// After a while away. Only a date, because nobody needs to be told how long that is.
+    static func absence(since day: String) -> Message {
+        Message(symbol: "bookmark", text: "You last wrote here on \(day).", action: .whereWasI)
+    }
 
     static let rearranged = Message(
         symbol: "checkmark.circle", text: "The chapters and scenes are changed. The book as it was before is under Older versions."

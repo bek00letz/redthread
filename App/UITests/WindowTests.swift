@@ -562,7 +562,7 @@ final class WindowTests: AppTestCase {
             launch("narrow buttons", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalName": name])
             let window = app.windows.firstMatch.frame
             var last = window.minX
-            for (label, button) in [("Text styles", button("Text styles")), ("New scene", button("New scene")), ("Add", addButton)] {
+            for (label, button) in [("Text styles", button("Text styles")), ("New scene", button("New scene")), ("Add", addButton), ("Inspector", button("Inspector"))] {
                 XCTAssertTrue(button.exists, "\(label) is not in the toolbar beside \(name)")
                 guard button.exists else { continue }
                 let frame = button.frame

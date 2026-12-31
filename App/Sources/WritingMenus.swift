@@ -135,6 +135,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             MainMenu.item("Previous chapter", #selector(ProjectSplitController.showPreviousChapter(_:)), "\u{F700}", [.command, .option]),
             MainMenu.item("Next chapter", #selector(ProjectSplitController.showNextChapter(_:)), "\u{F701}", [.command, .option]),
             MainMenu.item("Choose in the sidebar", #selector(ProjectSplitController.goToSidebar(_:)), "\u{F702}", [.command, .option]),
+            MainMenu.item("In my head", #selector(ProjectSplitController.writeInMyHead(_:)), "\u{F703}", [.command, .option]),
         ]
     }
 

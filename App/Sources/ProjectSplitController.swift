@@ -3,8 +3,8 @@ import ProjectEditor
 import ProjectModel
 import ProjectSession
 
-/// Holds the sidebar and the page together. The commands are in `WritingCommands`, the bar above the page in
-/// `ProjectMessages`.
+/// Holds the sidebar, the page and the inspector together. The commands are in `WritingCommands` and `InspectorCommands`,
+/// the bar above the page in `ProjectMessages`.
 final class ProjectSplitController: NSSplitViewController {
     let session: ProjectSession
     var contents: Contents
@@ -14,19 +14,22 @@ final class ProjectSplitController: NSSplitViewController {
     var counting: Task<Void, Never>?
     let words: WordsPanel
     let sidebar: SidebarController
+    let inspector: InspectorController
     private let host = PageHost()
     var editor: SectionEditor?
     let bar = MessageBarController()
     private var sidebarItem: NSSplitViewItem?
     var pageItem: NSSplitViewItem?
-    private var fit = SidebarFit(
-        width: UserDefaults.standard.object(forKey: Remembered.width) as? Double ?? SidebarFit.usual,
-        isHidden: UserDefaults.standard.bool(forKey: Remembered.isHidden)
-    )
-    /// The window's width when the sidebar was last fitted to it.
+    private var inspectorItem: NSSplitViewItem?
+    private var fit: WindowFit
+    /// The window's width when the sides were last fitted to it.
     private var fittedWidth: CGFloat?
-    var isSidebarShown = true
-    private var isSidebarMoving = false
+    private var shownSides: Set<WindowFit.Side> = [.sidebar]
+    var isSidebarShown: Bool { shownSides.contains(.sidebar) }
+    var isInspectorShown: Bool { shownSides.contains(.inspector) }
+    private var areSidesMoving = false
+    /// Keeps the window as wide as it is.
+    private var heldWidth: NSLayoutConstraint?
     private var updating: DispatchWorkItem?
     private var remembering: DispatchWorkItem?
 
@@ -38,8 +41,19 @@ final class ProjectSplitController: NSSplitViewController {
         contents = Contents(session.project)
         words = WordsPanel(session)
         sidebar = SidebarController(folding: session.memory.folding)
+        inspector = InspectorController(session)
+        let known = UserDefaults.standard
+        fit = WindowFit(
+            sidebar: SidebarFit(
+                width: known.object(forKey: Remembered.width) as? Double ?? SidebarFit.usual, isHidden: known.bool(forKey: Remembered.isHidden)
+            ),
+            inspector: SidebarFit(
+                width: known.object(forKey: Remembered.inspectorWidth) as? Double ?? SidebarFit.usualInspector,
+                isHidden: !session.memory.isInspectorOpen
+            )
+        )
         super.init(nibName: nil, bundle: nil)
-        // The sidebar comes and goes by one rule, `SidebarFit`, in full screen too.
+        // Both sides come and go by one rule, `WindowFit`, in full screen too.
         minimumThicknessForInlineSidebars = 0
 
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
@@ -53,6 +67,16 @@ final class ProjectSplitController: NSSplitViewController {
         page.minimumThickness = SidebarFit.least
         addSplitViewItem(page)
         pageItem = page
+        let inspectorItem = NSSplitViewItem(inspectorWithViewController: inspector)
+        inspectorItem.minimumThickness = SidebarFit.least
+        inspectorItem.maximumThickness = SidebarFit.most
+        inspectorItem.canCollapseFromWindowResize = false
+        // It takes its room from the page. The window stays as wide as the author made it.
+        inspectorItem.collapseBehavior = .preferResizingSiblingsWithFixedSplitView
+        inspectorItem.isCollapsed = true
+        addSplitViewItem(inspectorItem)
+        self.inspectorItem = inspectorItem
+        prepareInspector()
 
         sidebar.onOpen = { [weak self] item, isClick in self?.open(item, isClick: isClick) }
         sidebar.onFold = { [weak self] folding in self?.session.memory.folding = folding }
@@ -77,10 +101,10 @@ final class ProjectSplitController: NSSplitViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    // MARK: The sidebar's width
+    // MARK: The width of the sides
 
     private enum Remembered {
-        static let width = "SidebarWidth", isHidden = "SidebarIsHidden"
+        static let width = "SidebarWidth", isHidden = "SidebarIsHidden", inspectorWidth = "InspectorWidth"
     }
 
     private var pageRoom: Double {
@@ -90,68 +114,118 @@ final class ProjectSplitController: NSSplitViewController {
         return page + bar
     }
 
-    /// Gives the sidebar the room there is for it. Called whenever that may have changed.
+    private func item(_ side: WindowFit.Side) -> NSSplitViewItem? { side == .sidebar ? sidebarItem : inspectorItem }
+    private func panel(_ side: WindowFit.Side) -> NSView { side == .sidebar ? sidebar.view : inspector.view }
+
+    /// Gives the sidebar and the inspector the room there is for them. Called whenever that may have changed.
     func fitSidebar() {
-        guard let sidebarItem, view.bounds.width > 0 else { return }
-        // It is on its way. Where it ends is looked at again when it gets there.
-        if isSidebarMoving { return }
-        let width = fit.fitted(in: view.bounds.width, page: pageRoom)
+        // They are on their way. Where that ends is looked at again when they get there.
+        guard inspectorItem != nil, view.bounds.width > 0, !areSidesMoving else { return }
+        let widths = fit.fitted(in: view.bounds.width, page: pageRoom)
         fittedWidth = view.bounds.width
-        if (width != nil) != isSidebarShown { return moveSidebar(sidebarItem, isShown: width != nil) }
-        guard let width else { return }
+        if Set(widths.keys) != shownSides { return moveSides(to: widths) }
         view.layoutSubtreeIfNeeded()
-        if abs(sidebar.view.frame.width - width) > 0.5 { splitView.setPosition(width, ofDividerAt: 0) }
+        place(widths)
     }
 
-    private func moveSidebar(_ item: NSSplitViewItem, isShown: Bool) {
-        isSidebarShown = isShown
-        if !isShown, let focused = view.window?.firstResponder as? NSView, focused.isDescendant(of: sidebar.view) {
+    private func place(_ widths: [WindowFit.Side: Double]) {
+        for (side, width) in widths where abs(panel(side).frame.width - width) > 0.5 {
+            if side == .sidebar {
+                splitView.setPosition(width, ofDividerAt: 0)
+            } else {
+                splitView.setPosition(splitView.bounds.width - width - splitView.dividerThickness, ofDividerAt: 1)
+            }
+        }
+    }
+
+    private func moveSides(to widths: [WindowFit.Side: Double]) {
+        let new = Set(widths.keys), leaving = shownSides.subtracting(new), coming = new.subtracting(shownSides)
+        shownSides = new
+        if let focused = view.window?.firstResponder as? NSView, leaving.contains(where: { focused.isDescendant(of: panel($0)) }) {
             editor?.focus()
         }
+        if coming.contains(.inspector) { followInInspector() }
         guard view.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            item.isCollapsed = !isShown
+            // Those that leave go first, so that the window never has to hold all of them.
+            for side in leaving { item(side)?.isCollapsed = true }
+            hold(coming, at: widths)
+            for side in coming { item(side)?.isCollapsed = false }
+            view.layoutSubtreeIfNeeded()
+            letGo(coming)
             return fitSidebar()
         }
-        isSidebarMoving = true
+        areSidesMoving = true
+        hold(coming, at: widths)
         NSAnimationContext.runAnimationGroup { _ in
-            item.animator().isCollapsed = !isShown
+            for side in leaving { item(side)?.animator().isCollapsed = true }
+            for side in coming { item(side)?.animator().isCollapsed = false }
         } completionHandler: { [weak self] in
             MainActor.assumeIsolated {
-                self?.isSidebarMoving = false
+                self?.letGo(coming)
+                self?.areSidesMoving = false
                 self?.fitSidebar()
             }
         }
     }
 
-    private func rememberSidebar() {
-        UserDefaults.standard.set(fit.width, forKey: Remembered.width)
-        UserDefaults.standard.set(fit.isHidden, forKey: Remembered.isHidden)
+    /// AppKit brings a panel back as wide as it last was, and lets the window grow for it. Here the page makes room, and
+    /// the window stays as the author made it.
+    private func hold(_ sides: Set<WindowFit.Side>, at widths: [WindowFit.Side: Double]) {
+        for side in sides { item(side)?.maximumThickness = widths[side] ?? SidebarFit.most }
+        let width = view.widthAnchor.constraint(equalToConstant: view.bounds.width)
+        // Whoever sets the size of the window in the meantime still wins.
+        width.priority = .init(999)
+        width.isActive = true
+        heldWidth = width
+    }
+
+    private func letGo(_ sides: Set<WindowFit.Side>) {
+        for side in sides { item(side)?.maximumThickness = SidebarFit.most }
+        heldWidth?.isActive = false
+        heldWidth = nil
+    }
+
+    private func rememberSides() {
+        let known = UserDefaults.standard
+        known.set(fit.sidebar.width, forKey: Remembered.width)
+        known.set(fit.sidebar.isHidden, forKey: Remembered.isHidden)
+        known.set(fit.inspector.width, forKey: Remembered.inspectorWidth)
+        // The sidebar is the same in every window. The inspector belongs to the one it was opened in.
+        session.memory.isInspectorOpen = !fit.inspector.isHidden
     }
 
     override func splitViewDidResizeSubviews(_ notification: Notification) {
         super.splitViewDidResizeSubviews(notification)
         // Only a drag is a choice. Everything else is the window finding room.
-        guard let sidebarItem, NSApp.currentEvent?.type == .leftMouseDragged, view.window?.inLiveResize == false,
-              !isSidebarMoving, view.bounds.width == fittedWidth else { return }
-        if sidebarItem.isCollapsed {
-            if isSidebarShown { fit.hide(in: view.bounds.width, page: pageRoom) }
-        } else {
-            if !isSidebarShown { fit.show(in: view.bounds.width, page: pageRoom) }
-            fit.width = sidebar.view.frame.width
+        guard NSApp.currentEvent?.type == .leftMouseDragged, view.window?.inLiveResize == false,
+              !areSidesMoving, view.bounds.width == fittedWidth else { return }
+        for side in WindowFit.Side.allCases {
+            guard let item = item(side) else { return }
+            let wasShown = shownSides.contains(side)
+            if item.isCollapsed {
+                if wasShown { fit.hide(side, in: view.bounds.width, page: pageRoom) }
+                shownSides.remove(side)
+            } else {
+                if !wasShown { fit.show(side, in: view.bounds.width, page: pageRoom) }
+                shownSides.insert(side)
+                fit[side].width = panel(side).frame.width
+                if !wasShown, side == .inspector { followInInspector() }
+            }
         }
-        isSidebarShown = !sidebarItem.isCollapsed
-        rememberSidebar()
+        rememberSides()
     }
 
-    override func toggleSidebar(_ sender: Any?) {
-        if isSidebarShown {
-            fit.hide(in: view.bounds.width, page: pageRoom)
+    func toggle(_ side: WindowFit.Side) {
+        if shownSides.contains(side) {
+            fit.hide(side, in: view.bounds.width, page: pageRoom)
         } else {
-            fit.show(in: view.bounds.width, page: pageRoom)
+            fit.show(side, in: view.bounds.width, page: pageRoom)
         }
-        rememberSidebar()
+        rememberSides()
         fitSidebar()
     }
+
+    override func toggleSidebar(_ sender: Any?) { toggle(.sidebar) }
 
     /// Shows the project where the author left it. Called once the window has its size.
     func start() {
@@ -195,7 +269,11 @@ final class ProjectSplitController: NSSplitViewController {
 
     func focusText() { editor?.focus() }
     func applyTextSize() {
-        if let size = AppDelegate.shared?.textSize { editor?.textSize = size }
+        if let size = AppDelegate.shared?.textSize {
+            editor?.textSize = size
+            inspector.jotting.textSize = size
+            inspector.lastPlaces.textSize = size
+        }
         fitSidebar()
     }
 
@@ -219,6 +297,7 @@ final class ProjectSplitController: NSSplitViewController {
         if project.sections.isEmpty {
             editor = nil
             host.show(nil)
+            followInInspector()
         } else if editor == nil, let first = firstToWrite {
             makeEditor(first)
         }
@@ -246,10 +325,18 @@ final class ProjectSplitController: NSSplitViewController {
 
     /// Where the words the author was at are now, after a change that moved them.
     func go(to place: ProjectSession.Place) {
+        show(place)
+        editor?.focus()
+    }
+
+    /// - Parameter isInTheMiddle: for somewhere the author has not been for a while, with what they wrote before it above.
+    func show(_ place: ProjectSession.Place, isInTheMiddle: Bool = false) {
         guard let editor, let section = session.project.sections[place.section] else { return }
         let caret = section.spot(at: min(place.range.lowerBound, section.length))
-        editor.show(place.section, at: WritingPlace(section: place.section, caret: caret, selected: place.range.count))
-        editor.focus()
+        editor.show(place.section, at: WritingPlace(
+            section: place.section, caret: caret, selected: place.range.count, top: isInTheMiddle ? caret : nil,
+            topDistance: isInTheMiddle ? host.view.safeAreaRect.height / 2 : 0
+        ))
     }
 
     func rememberPlace() {
@@ -263,6 +350,7 @@ final class ProjectSplitController: NSSplitViewController {
         let isElsewhere = sidebar.marked?.section != editor.section || sidebar.marked?.scene != editor.scene
         sidebar.mark(editor.section, scene: editor.scene)
         if isElsewhere { showWords() }
+        followInInspector()
     }
 
     private func open(_ item: ContentsItem.ID, isClick: Bool) {
