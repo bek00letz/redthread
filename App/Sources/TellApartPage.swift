@@ -18,7 +18,7 @@ final class TellApartPage: NSViewController {
     let list = SteadyList<NamesakeList.Row>("Places", height: 48)
     private(set) var shown: NamesakeList?
     let keep = NSButton(title: "Keep apart", target: nil, action: nil)
-    private let back = FooterButton(), heading = PanelHeading("", .title3), edge = NSBox()
+    private let back = FooterButton(), heading = PanelHeading("", .title3, lines: 3), edge = NSBox()
     private let explanation = NSTextField(wrappingLabelWithString: ""), remark = NSTextField(wrappingLabelWithString: "")
 
     override func loadView() {
@@ -192,7 +192,8 @@ private final class NamesakeChapterCell: NSTableCellView, ListCell {
     init() {
         super.init(frame: .zero)
         title.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .body).pointSize, weight: .medium)
-        title.maximumNumberOfLines = 2
+        title.maximumNumberOfLines = 4
+        title.cell?.truncatesLastVisibleLine = true
         line.font = .preferredFont(forTextStyle: .subheadline)
         line.isSpoken = false
         arrow.symbolConfiguration = .init(pointSize: 10, weight: .semibold)

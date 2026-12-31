@@ -106,7 +106,7 @@ final class PanelHeading: NSStackView {
     /// Where words begin, in the lists as well.
     static let margin: CGFloat = 20
 
-    init(_ words: String, _ style: NSFont.TextStyle = .headline) {
+    init(_ words: String, _ style: NSFont.TextStyle = .headline, lines: Int = 1) {
         title = NSTextField(labelWithString: words)
         super.init(frame: .zero)
         title.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: style).pointSize, weight: .semibold)
@@ -117,6 +117,11 @@ final class PanelHeading: NSStackView {
             label.lineBreakMode = .byTruncatingTail
             label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
             addArrangedSubview(label)
+        }
+        if lines > 1 {
+            title.maximumNumberOfLines = lines
+            title.lineBreakMode = .byWordWrapping
+            title.cell?.truncatesLastVisibleLine = true
         }
         line.isHidden = true
         orientation = .vertical
