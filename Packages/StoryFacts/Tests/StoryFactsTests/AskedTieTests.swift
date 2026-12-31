@@ -75,6 +75,33 @@ struct AskedTieTests {
         #expect(reading.relative(desk.id("Mara"), of: desk.id("Tom"), in: tie) == Relative(word: "godfather", isOfOther: false))
     }
 
+    // MARK: Scripts
+
+    /// A cue says who speaks, and only its style tells it from a line of the text.
+    @Test func aModelIsToldWhoSpeaks() async throws {
+        let desk = try await Desk("THE MILL\n\nMara\n\nquietly\n\nYou stood godfather to me.\n\nTom\n\nI did.", kinds: [.sceneHeading, .cue, .parenthetical, .dialogue, .cue, .dialogue])
+        let model = LineModel(lines: ["Tom | godfather | Mara | stood godfather to me", "Tom | friend | Mara | Mara: You stood"])
+        let reading = try await read(desk, model)
+        #expect(model.asked.texts.first?.contains("Mara:\n(quietly)\nYou stood godfather to me.\nTom:\nI did.") == true, "\(model.asked.texts)")
+        // The colon isn't the book's, so nothing with it is a quote.
+        #expect(TieTests.gist(desk, reading) == ["Tom godfather Mara?: stood godfather to me"])
+    }
+
+    /// Wherever a long scene is cut, no speech loses its speaker.
+    @Test func aSpeechKeepsItsSpeakerWhereASceneIsCut() async throws {
+        var ids = IdentityMaker(Dice(seed: 9)), project = Project(id: ids.make(), title: "Trial", form: .screenplay)
+        let id = try project.addSection(role: .script, ids: &ids)
+        let blocks = (0..<120).flatMap { number -> [TextBlock] in
+            let words = ExactString("I counted lamp number \(number) before noon and wrote it down, and then once more for luck.")
+            return [TextBlock(id: ids.make(), kind: .cue, text: number.isMultiple(of: 2) ? "Mara" : "Tom")]
+                + (0..<4).map { _ in TextBlock(id: ids.make(), kind: .dialogue, text: words) }
+        }
+        try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [ProjectScene(id: ids.make(), blocks: blocks)]))
+        let parts = await parts(project, await record(project), LineModel(card: ModelCard(name: "practice", version: "1", holds: 4_096), lines: []))
+        #expect(parts.count > 3)
+        #expect(parts.allSatisfy { $0.question.passage.hasPrefix("Mara:\n") || $0.question.passage.hasPrefix("Tom:\n") }, "\(parts.map { $0.question.passage.prefix(30) })")
+    }
+
     /// Rules and model side by side.
     @Test func theSameTieFromBothIsOne() async throws {
         let desk = try await Desk("Mara’s brother Tom was late. Mara had shared a cradle with Tom.")

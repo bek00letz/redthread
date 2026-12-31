@@ -54,6 +54,19 @@ public struct OpenTies: Hashable, Sendable, Identifiable {
         var start = 0
         var text: String
         var people: [[String]] = []
+        var kind = BlockKind.paragraph
+
+        /// As a model gets it. A cue is only a name on a line of its own, and without its style nobody could tell that this one
+        /// says the lines below it. Quotes are looked for in `text`, so the signs never count as the book's.
+        var shown: String {
+            switch kind {
+            case .cue: text + ":"
+            case .parenthetical: text.hasPrefix("(") ? text : "(\(text))"
+            default: text
+            }
+        }
+        /// Said by whoever the cue above it names.
+        var hasSpeakerAbove: Bool { kind == .dialogue || kind == .parenthetical }
     }
 }
 
@@ -139,7 +152,7 @@ extension OpenTies {
             for part in cut(lines, limit) {
                 let people = named(in: part, upTo: suggester.room - limit)
                 guard people.count > 1 else { continue }
-                let passage = part.map { $0.text.replacingOccurrences(of: "\u{FFFC}", with: "") }.joined(separator: "\n"), tag = first.source.tag
+                let passage = part.map { $0.shown.replacingOccurrences(of: "\u{FFFC}", with: "") }.joined(separator: "\n"), tag = first.source.tag
                 let id = fingerprint(tag.description, passage, people.map { $0.joined(separator: "\n") }.joined(separator: "\n\n"), suggester.fingerprint)
                 result.append(OpenTies(id: id, section: first.section, question: TieQuestion(passage: passage, people: people, language: tag), lines: part))
             }
@@ -159,7 +172,7 @@ extension OpenTies {
             let people = here.map(\.item).reduce(into: [ItemID]()) { if !$0.contains($1) { $0.append($1) } }
             return Line(block: page.block, start: range.lowerBound, text: text.words(at: range), people: people.map { item in
                 here.filter { $0.item == item }.map { text.words(at: $0.range) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-            })
+            }, kind: page.kind)
         }
         guard text.utf8.count > limit else { return [line(0..<text.utf16.count)] }
         // A paragraph that is longer than a part has to be cut as well, between sentences.
@@ -174,7 +187,7 @@ extension OpenTies {
     }
 
     private static func cut(_ lines: [Line], _ limit: Int) -> [[Line]] {
-        let sizes = lines.map { $0.text.utf8.count + 1 }
+        let sizes = lines.map { $0.shown.utf8.count + 1 }
         var parts: [[Line]] = [], start = 0
         while start < lines.count {
             var end = start, size = 0, half = start
@@ -189,7 +202,10 @@ extension OpenTies {
             // Whoever is "his sister" at the beginning of a part was named just before.
             var overlap = next, before = 0
             while overlap - 1 > start, next - overlap < 3, before + sizes[overlap - 1] <= limit / 8 { overlap -= 1; before += sizes[overlap] }
-            start = overlap
+            // A speech that goes on takes the name of its speaker along, unless that is far above.
+            var cue = overlap, above = 0
+            while cue > start, lines[cue].hasSpeakerAbove, above <= limit / 8 { cue -= 1; above += sizes[cue] }
+            start = cue > start && lines[cue].kind == .cue ? cue : overlap
         }
         return parts
     }
