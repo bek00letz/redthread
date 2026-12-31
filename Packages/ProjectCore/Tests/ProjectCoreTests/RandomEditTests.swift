@@ -37,7 +37,7 @@ struct RandomEditTests {
         if Self.onlySeed == nil {
             // Proof that the sessions really did all of this.
             for step in [
-                "type", "delete", "cut", "copy", "paste", "element", "mark", "kind of paragraph", "split scene",
+                "type", "delete", "cut", "set loose", "copy", "paste", "element", "mark", "kind of paragraph", "split scene",
                 "join scene", "move scene", "describe scene", "duplicate scene", "add section", "split section",
                 "join section", "move section", "duplicate section", "delete section", "describe section", "add item",
                 "join items", "nest item", "add kind", "change kind", "remove kind", "assign kind", "decide", "undo", "redo",

@@ -298,12 +298,32 @@ extension RandomSession {
     mutating func cutText() throws {
         let section = anySection()
         let range = anyRange(in: section)
+        if project.sections.count < 10, chance(25), project.canSetLoose(range, in: section.id) { return try setLoose(range, in: section) }
         note("cut", "\(range)")
         var taken = Fragment.nothing
         try change(range, in: section, inserting: .nothing, mayDropScenes: true) { project, ids in
             taken = try project.cut(range, in: section.id, ids: &ids)
         }
         clipboard = taken
+    }
+
+    private mutating func setLoose(_ range: Range<Int>, in section: ProjectSection) throws {
+        note("set loose", "\(range)")
+        func letters() -> [UInt16: Int] {
+            project.sections.values.flatMap(\.blocks).flatMap { $0.plainText.utf16 }
+                .filter { Unicode.Scalar($0)?.properties.isWhitespace != true }.reduce(into: [:]) { $0[$1, default: 0] += 1 }
+        }
+        /// Footnotes and pictures, with their identities.
+        func elements() -> Set<Inline> {
+            Set(project.sections.values.flatMap(\.blocks).flatMap(\.inlines).filter { if case .text = $0 { false } else { true } })
+        }
+        let before = letters(), records = project.sceneRecords, things = elements()
+        let result = try project.setLoose(range, in: section.id, ids: &ids)
+        if letters() != before { throw failure("setting words loose changed them") }
+        if !records.isSubset(of: project.sceneRecords) { throw failure("setting words loose lost a title or note") }
+        if elements() != things { throw failure("setting words loose changed a footnote or picture") }
+        if result.holders.contains(where: { project.sections[$0]?.looseScene == nil }) { throw failure("a loose scene is none") }
+        if result.caret >= project.sections[section.id]?.length ?? 0 { throw failure("the caret is outside") }
     }
 
     mutating func copyText() throws {
