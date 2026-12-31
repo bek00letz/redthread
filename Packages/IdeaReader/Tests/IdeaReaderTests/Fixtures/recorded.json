@@ -2,6 +2,9 @@
   "entries" : [
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -24,6 +27,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -46,6 +52,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -68,6 +77,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -93,6 +105,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -115,6 +130,34 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "lighthouse" : "place",
+          "lighthouse keeper" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "A lighthouse keeper finds out that the ship she has been signalling every night sank forty years ago."
+          ],
+          "words" : [
+            "lighthouse keeper",
+            "lighthouse"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -170,6 +213,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -207,6 +253,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -260,6 +309,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -300,6 +352,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -335,6 +390,51 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Halvik" : "place",
+          "Oren" : "person",
+          "Pia" : "person",
+          "dad" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "So there's this guy Oren who fixes church organs,",
+            "right, and he gets a call from his brother.",
+            "No, wait, his sister.",
+            "His sister Pia. She says their dad's old workshop is being sold",
+            "and he has to come and clear it out.",
+            "He drives up to Halvik,",
+            "it's this tiny harbour town,",
+            "everything smells of tar.",
+            "And when he opens the workshop there's a half-built organ in there that nobody ever knew",
+            "about. I think the dad was deaf by then?",
+            "Yeah, the dad was going deaf.",
+            "So who was it for.",
+            "Anyway in the end Oren finishes it and plays it with the doors open",
+            "and the whole harbour can hear it."
+          ],
+          "words" : [
+            "Oren",
+            "Pia",
+            "dad",
+            "Halvik"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -375,6 +475,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -402,6 +505,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -434,6 +540,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -469,6 +578,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -495,6 +607,42 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Jory" : "person",
+          "Oren" : "person",
+          "Pia" : "person",
+          "harbour" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Oh and Pia is the one who's buying the workshop,",
+            "that's the twist,",
+            "she's been behind it the whole time.",
+            "And there's a kid,",
+            "Jory, who hangs around the harbour and helps Oren carry the pipes."
+          ],
+          "words" : [
+            "Pia",
+            "Jory",
+            "Oren",
+            "harbour"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -539,6 +687,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -575,6 +726,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -635,6 +789,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -670,6 +827,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -700,6 +860,46 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Delphine" : "person",
+          "Madame Roux" : "person",
+          "beach" : "place",
+          "kitchen" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "It ends with Delphine burning the recipe book on the beach,",
+            "I know that much.",
+            "The middle is the competition,",
+            "she wins it with a soup that isn't hers.",
+            "Oh, and before that,",
+            "way before, she's nineteen and washing dishes in Madame Roux's kitchen",
+            "and she copies the recipes out at night.",
+            "And right after the competition Madame Roux turns up at the restaurant and orders the soup",
+            "and says nothing."
+          ],
+          "words" : [
+            "Delphine",
+            "Madame Roux",
+            "beach",
+            "kitchen"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -740,6 +940,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -783,6 +986,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -823,6 +1029,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -856,6 +1065,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -884,6 +1096,44 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Anna" : "person",
+          "dock" : "place",
+          "ferry" : "place",
+          "the neighbour" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "There are two Annas.",
+            "Anna Berg runs the ferry and the other Anna,",
+            "the little one,",
+            "is her neighbour's daughter who's eight and never speaks.",
+            "One morning little Anna is just sitting on the ferry before it opens.",
+            "Anna Berg takes her across and back all day and doesn't ask.",
+            "Then the neighbour comes running down to the dock screaming because she thought the girl had drowned."
+          ],
+          "words" : [
+            "Anna",
+            "the neighbour",
+            "ferry",
+            "dock"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -931,6 +1181,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -961,6 +1214,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -997,6 +1253,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1031,6 +1290,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1059,6 +1321,44 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "boy" : "person",
+          "man" : "person",
+          "old woman" : "person",
+          "train station" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "I keep seeing this old woman who rents out umbrellas at a train station.",
+            "She never tells anyone her name.",
+            "A man in a good coat rents one on a dry day and she knows,",
+            "she just knows,",
+            "he isn't going to bring it back.",
+            "A week later it's returned by a boy she has never seen before,",
+            "and there's a letter rolled up inside it."
+          ],
+          "words" : [
+            "old woman",
+            "man",
+            "boy",
+            "train station"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1096,6 +1396,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1147,6 +1450,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1169,6 +1475,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1195,6 +1504,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1222,6 +1534,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1262,6 +1577,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1310,6 +1628,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1350,6 +1671,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1388,6 +1712,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1411,6 +1738,46 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "ballroom" : "place",
+          "bar" : "place",
+          "basement" : "place",
+          "dam" : "place",
+          "hotel" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "It's a hotel built into an old dam.",
+            "The water side has no windows,",
+            "the valley side is all glass.",
+            "The lifts are slow and they hum.",
+            "In the basement there's a ballroom that's always a bit damp,",
+            "and at the very top the bar,",
+            "where you can feel the turbines in your drink."
+          ],
+          "words" : [
+            "hotel",
+            "basement",
+            "dam",
+            "ballroom",
+            "bar"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1462,6 +1829,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1496,6 +1866,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1543,6 +1916,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1583,6 +1959,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1617,6 +1996,50 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Constance" : "person",
+          "Mr. Abara" : "person",
+          "student" : "person",
+          "waiting room" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "A play, one set,",
+            "three people.",
+            "It's the waiting room of a vet,",
+            "middle of the night.",
+            "There's Constance,",
+            "who is the receptionist and has given her notice,",
+            "there's Mr. Abara with a parrot in a box,",
+            "and a student who won't say what's in her bag.",
+            "Act one they just wait.",
+            "The power goes out and the parrot starts repeating things,",
+            "private things, in Constance's voice.",
+            "Second act, the student opens the bag.",
+            "I don't know what's in it yet."
+          ],
+          "words" : [
+            "Constance",
+            "Mr. Abara",
+            "student",
+            "waiting room"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1654,6 +2077,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1687,6 +2113,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1724,6 +2153,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1758,6 +2190,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1788,6 +2223,44 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Corvo" : "place",
+          "Lidia" : "person",
+          "her mother" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "This one's real,",
+            "it's about the summer I worked at my aunt Lidia's bakery in Corvo",
+            "when I was fifteen.",
+            "She got up at three every morning and sang.",
+            "I burned an entire batch of rolls on my first day",
+            "and she ate one in front of the customers and said it was how her mother made them.",
+            "What I didn't know then was that she'd already sold the place.",
+            "She told me on the last night,",
+            "sitting on flour sacks."
+          ],
+          "words" : [
+            "Lidia",
+            "her mother",
+            "Corvo"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1830,6 +2303,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1858,6 +2334,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1904,6 +2383,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1942,6 +2424,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -1970,6 +2455,44 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Pell Street" : "place",
+          "Teodora Winn" : "person",
+          "his dauhgter" : "person",
+          "jugde" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "ok so theres a jugde,",
+            "Teodora Winn, and she gets a leter evry year on the same day from a man she sentanced.",
+            "he allways thanks her.",
+            "then one year the leter doesnt come and she goes looking for him.",
+            "she finds his dauhgter insted,",
+            "runing a laundrette in Pell Street.",
+            "the dauhgter says he never lernt to write"
+          ],
+          "words" : [
+            "Teodora Winn",
+            "his dauhgter",
+            "jugde",
+            "Pell Street"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2026,6 +2549,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2062,6 +2588,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2121,6 +2650,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2160,6 +2692,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2188,6 +2723,44 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "casimir" : "person",
+          "lute" : "person",
+          "salt flats" : "place",
+          "village" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "okay so its about two brothers casimir and lute and they build kites like huge ones",
+            "and there is this contest on the salt flats every spring and casimir always wins",
+            "and one year lute cuts his brothers line right in the middle of it",
+            "and the kite just goes",
+            "and they chase it for two days across the flats in a van and they dont talk",
+            "and then they find it on the roof of a school in some village",
+            "and the kids have painted it"
+          ],
+          "words" : [
+            "casimir",
+            "lute",
+            "salt flats",
+            "village"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2234,6 +2807,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2277,6 +2853,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2326,6 +2905,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2361,6 +2943,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2392,6 +2977,49 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Mathis" : "person",
+          "Solène" : "person",
+          "atelier" : "place",
+          "rivière" : "place",
+          "rue des Tanneurs" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "C'est l'histoire d'une horlogère,",
+            "Solène, qui répare les montres des morts.",
+            "Un jour un homme lui apporte une montre qui tourne à l'envers.",
+            "Elle la garde une nuit dans son atelier,",
+            "rue des Tanneurs,",
+            "et le matin elle a rajeuni d'un an.",
+            "Avant tout ça,",
+            "il faut dire qu'elle avait perdu son fils,",
+            "Mathis, à la rivière.",
+            "À la fin elle doit choisir si elle rend la montre ou pas."
+          ],
+          "words" : [
+            "Solène",
+            "Mathis",
+            "atelier",
+            "rue des Tanneurs",
+            "rivière"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2476,6 +3104,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2553,6 +3184,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2636,6 +3270,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2731,6 +3368,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2808,6 +3448,87 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Bastian Orr" : "person",
+          "Fitch" : "person",
+          "Josepha" : "person",
+          "Rosalind" : "person",
+          "The father" : "person",
+          "Upper Tarn" : "place",
+          "Wilhelmina" : "person",
+          "barn" : "place",
+          "sewing tin" : "neither",
+          "truck" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Right, so, this is the big one,",
+            "I've had it in my head for years and I've never said it out loud,",
+            "so bear with me.",
+            "It's about a family who run a travelling cinema.",
+            "Not now, in the fifties,",
+            "they've got a truck and a projector and a white sheet and they go round the villages.",
+            "The father is called Bastian Orr and he's charming and hopeless with money.",
+            "The mother, Wilhelmina,",
+            "everybody calls her Mina,",
+            "she's the one who actually runs the projector.",
+            "And there are two children,",
+            "Rosalind who's sixteen,",
+            "and Fitch who's nine and collects the ticket stubs.",
+            "The first thing that happens,",
+            "the opening, is a night in a village called Upper Tarn.",
+            "It's raining and they put the sheet up inside a barn instead.",
+            "Halfway through the film the picture burns,",
+            "you know how old film burns,",
+            "that brown hole spreading out,",
+            "and everybody laughs because they think it's part of it.",
+            "But Mina sees something in the frame just before it burns.",
+            "She sees her own sister.",
+            "Who's supposed to have died before the war.",
+            "Well, not died,",
+            "disappeared. Nobody says died.",
+            "So that's Josepha,",
+            "the sister.",
+            "I want her to be a kind of absence all the way through.",
+            "Then the next morning Mina cuts the burned piece out and keeps it in her sewing tin,",
+            "and she doesn't tell Bastian.",
+            "She tells Rosalind,",
+            "though. No, actually,",
+            "she doesn't tell anyone,",
+            "Rosalind finds it.",
+            "Rosalind finds the piece of film in the sewing tin when she's looking for a button.",
+            "That's better.",
+            "What's the truck like.",
+            "The truck is green and it's called the Duchess and it breaks down constantly."
+          ],
+          "words" : [
+            "Bastian Orr",
+            "Wilhelmina",
+            "Rosalind",
+            "Fitch",
+            "Josepha",
+            "The father",
+            "Upper Tarn",
+            "barn",
+            "sewing tin",
+            "truck"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2918,6 +3639,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -2987,6 +3711,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -3239,6 +3966,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -3312,6 +4042,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -3372,6 +4105,78 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Bastian" : "person",
+          "Greave" : "place",
+          "Mr. Lovage" : "person",
+          "Mrs. Pomfret" : "person",
+          "city" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "It smells of petrol and oranges because Bastian once bought four hundred oranges to sell and couldn't.",
+            "I love the truck.",
+            "A lot of the book is just them in the truck.",
+            "Then there's a man who starts following them.",
+            "Or it seems like he's following them.",
+            "He turns up at three showings in three different villages,",
+            "always at the back,",
+            "always leaves before the lights go up.",
+            "Fitch notices first,",
+            "because of the stubs,",
+            "he keeps the stubs in order and he sees that the same seat has been,",
+            "no, they don't have seats,",
+            "it's a barn.",
+            "He notices that the man always tears his ticket the same way,",
+            "in a little triangle.",
+            "His name is Mr. Lovage.",
+            "We don't find that out until much later.",
+            "They get to the town of Greave,",
+            "which has a real cinema,",
+            "the Alhambra, with red seats and a balcony and an owner called Mrs. Pomfret who hates them,",
+            "because they take her customers.",
+            "Bastian tries to charm her and it doesn't work.",
+            "It really doesn't work,",
+            "she calls the police and they get their projector taken away.",
+            "So they're stuck in Greave with no projector and no money.",
+            "That's the end of the first part,",
+            "I think.",
+            "In Greave Rosalind gets a job at the Alhambra,",
+            "selling ices, behind her father's back.",
+            "And she meets the projectionist's boy,",
+            "Emlyn, and he shows her how the reels come in,",
+            "in tins with labels,",
+            "from a place in the city,",
+            "a distributor.",
+            "And so she shows him the piece of film.",
+            "And he knows what it's from.",
+            "It isn't from the film they were showing at all.",
+            "Somebody spliced it in.",
+            "Oh, I forgot,"
+          ],
+          "words" : [
+            "Bastian",
+            "Mr. Lovage",
+            "Mrs. Pomfret",
+            "Greave",
+            "city"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
           [
             1,
@@ -3473,6 +4278,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -3594,6 +4402,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -3667,6 +4478,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -3830,6 +4644,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -3898,6 +4715,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -3958,6 +4778,72 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Mina" : "person",
+          "city" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "before they ever get to Greave there's a scene at a river where Fitch nearly drowns,",
+            "and Mr. Lovage pulls him out and then walks off without a word,",
+            "soaking wet.",
+            "That's important because it means he isn't a villain.",
+            "So that has to come before Greave.",
+            "Then Mina goes to the city.",
+            "On her own,",
+            "on a train,",
+            "she's never been on a train by herself.",
+            "She goes to the distributor,",
+            "which is this basement full of tins,",
+            "floor to ceiling,",
+            "and a clerk who's half asleep.",
+            "She asks who had that reel before them.",
+            "And the clerk looks in the book and says a name and it's Lovage.",
+            "Meanwhile Bastian has a plan to steal the projector back from the police station,",
+            "which goes about as well as you'd think.",
+            "It's funny,",
+            "that bit, it should be really funny.",
+            "He gets stuck in a window.",
+            "Fitch has to go and get Mrs. Pomfret,",
+            "of all people,",
+            "and she laughs so much she lets them have the projector back.",
+            "So she turns out all right.",
+            "When Mina comes back she doesn't tell them what she found,",
+            "she just says they're going to do a showing in Upper Tarn again.",
+            "Same barn.",
+            "And she puts the piece of film back in.",
+            "She splices it back in with the burn and everything.",
+            "And they show it,",
+            "and Mr. Lovage is there at the back,",
+            "and when the face comes up he stands up.",
+            "And he doesn't leave before the lights go up this time.",
+            "And then they talk,",
+            "Mina and Mr. Lovage,",
+            "sitting in the truck,",
+            "with the smell of oranges.",
+            "He was married to Josepha.",
+            "He's been putting her into films for ten years,"
+          ],
+          "words" : [
+            "Mina",
+            "city"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
           [
             1,
@@ -4019,6 +4905,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4099,6 +4988,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4161,6 +5053,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4229,6 +5124,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4656,6 +5554,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4729,6 +5630,67 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Alhambra" : "place",
+          "Emlyn" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "one frame here and one frame there,",
+            "in every reel that passed through his hands,",
+            "hoping someone who knew her would see it.",
+            "That's it,",
+            "that's the thing the whole book is going towards.",
+            "I get goosebumps.",
+            "I don't know if Josepha is alive.",
+            "I go back and forth.",
+            "I think the last scene is just the family driving,",
+            "and Rosalind is at the wheel for the first time,",
+            "and Mina's in the back with the projector,",
+            "and there's an address on a piece of paper on the dashboard.",
+            "And we don't see whose it is.",
+            "We just see the road.",
+            "What else.",
+            "There should be a dog,",
+            "maybe. Bastian would definitely have a dog.",
+            "I don't know its name.",
+            "And there's something about Rosalind wanting to stay in Greave with Emlyn and not going,",
+            "there has to be a goodbye there,",
+            "behind the Alhambra by the bins,",
+            "not romantic at all.",
+            "That's before the last showing obviously.",
+            "And I want each part to start with a description of a film that doesn't exist.",
+            "Just a paragraph.",
+            "Like a poster would describe it.",
+            "I haven't got any of those yet.",
+            "The feeling is,",
+            "it's warm,",
+            "it's dusty,",
+            "it's a bit like a circus book but without any circus.",
+            "It's about how people disappear and how you keep them.",
+            "I don't want it to be sad.",
+            "Well. A bit sad."
+          ],
+          "words" : [
+            "Emlyn",
+            "Alhambra"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4795,6 +5757,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4858,6 +5823,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4919,6 +5887,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -4986,6 +5957,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5028,6 +6002,66 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Dorrit" : "person",
+          "Imke" : "person",
+          "Mr. Quill" : "person",
+          "lifeguard's room" : "place",
+          "sisters" : "person",
+          "swimming pool" : "place",
+          "tiles" : "neither",
+          "town" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Okay. Two sisters,",
+            "Imke and Dorrit,",
+            "inherit a swimming pool.",
+            "Like an actual public pool,",
+            "in a town called Vessen,",
+            "closed for years.",
+            "Dorrit wants to sell it and Imke moves in,",
+            "she literally sleeps in the lifeguard's room.",
+            "The first time she fills it the water comes out black.",
+            "There's an old swimming teacher,",
+            "Mr. Quill, who still has a key and still comes every morning",
+            "and sits on the edge with his feet in nothing.",
+            "Before the water,",
+            "sorry, before she fills it,",
+            "she finds all the lost property,",
+            "forty years of single shoes and goggles,",
+            "and she lays it all out on the tiles.",
+            "Then people start coming to get their things.",
+            "And at the end Dorrit comes,",
+            "and she's come for her own goggles,",
+            "from when she was six."
+          ],
+          "words" : [
+            "Imke",
+            "Dorrit",
+            "Mr. Quill",
+            "sisters",
+            "town",
+            "lifeguard's room",
+            "swimming pool",
+            "tiles"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5064,6 +6098,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5098,6 +6135,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5126,6 +6166,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5157,6 +6200,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5184,6 +6230,45 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Haddow" : "person",
+          "Mr. Quill" : "person",
+          "council" : "neither",
+          "council man" : "person",
+          "pool" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "I forgot to say,",
+            "Mr. Quill taught both of them to swim.",
+            "And the old teacher dies before the pool opens,",
+            "so they fill it for the funeral.",
+            "Also there's a council man,",
+            "Haddow, who keeps measuring things."
+          ],
+          "words" : [
+            "Mr. Quill",
+            "Haddow",
+            "council man",
+            "pool",
+            "council"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5228,6 +6313,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5264,6 +6352,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5298,6 +6389,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5330,6 +6424,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5357,6 +6454,45 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "daughters" : "person",
+          "deep sea" : "place",
+          "ex husband" : "person",
+          "fish" : "neither",
+          "woman" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "so um a woman who translates for the deep sea miners gets sent down herself",
+            "because the interpreter down there stopped answering and",
+            "when she gets there hes fine hes just sitting there and he says he didnt stop answering you",
+            "stopped asking and then uh",
+            "oh yeah before she goes down her ex husband brings her their daughters drawing of a fish",
+            "and that fish is real its down there she sees it at the end"
+          ],
+          "words" : [
+            "woman",
+            "ex husband",
+            "fish",
+            "daughters",
+            "deep sea"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5381,6 +6517,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5405,6 +6544,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5434,6 +6576,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5461,6 +6606,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5484,6 +6632,35 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "man" : "person",
+          "roads" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Something about a man who paints the white lines on roads",
+            "and starts painting them where he wants to go."
+          ],
+          "words" : [
+            "man",
+            "roads"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5551,6 +6728,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5603,6 +6783,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5650,6 +6833,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5690,6 +6876,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5725,6 +6914,51 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Sabine" : "person",
+          "Young Matei" : "person",
+          "the bride's family" : "person",
+          "wedding" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "It's a wedding,",
+            "and the groom and his grandfather are both called Matei.",
+            "The grandfather hasn't spoken to the bride's family since a football match.",
+            "No, a card game.",
+            "A card game in 1974,",
+            "he lost a horse.",
+            "So at the dinner somebody puts a pack of cards on the table,",
+            "and everyone goes quiet.",
+            "Old Matei plays the bride's uncle for the horse.",
+            "The horse has been dead for thirty years.",
+            "Young Matei and the bride,",
+            "Sabine, go outside,",
+            "and I think they leave,",
+            "but I'm not sure whether that's before or after the game ends."
+          ],
+          "words" : [
+            "Young Matei",
+            "Sabine",
+            "the bride's family",
+            "wedding"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5760,6 +6994,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5793,6 +7030,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5839,6 +7079,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5871,6 +7114,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5898,6 +7144,45 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Harrow Lane" : "place",
+          "Her granddaughter" : "person",
+          "Oda Brandt" : "person",
+          "Pim" : "person",
+          "lock museum" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "A retired locksmith called Oda Brandt finds her neighbour dead in his kitchen,",
+            "stabbed, and every lock in the house is one she fitted herself.",
+            "The police think it's her.",
+            "Her granddaughter Pim doesn't.",
+            "It ends in the lock museum in Harrow Lane where the real killer has to open a safe",
+            "with her watching."
+          ],
+          "words" : [
+            "Oda Brandt",
+            "Pim",
+            "Her granddaughter",
+            "lock museum",
+            "Harrow Lane"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5940,6 +7225,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -5982,6 +7270,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6024,6 +7315,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6062,6 +7356,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6092,6 +7389,50 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "cemetery" : "place",
+          "guy" : "person",
+          "his brother" : "person",
+          "hospital" : "place",
+          "petrol station" : "place",
+          "woman" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "ok so there's this guy,",
+            "not sure about his name yet,",
+            "he drives a night bus.",
+            "every night the same woman gets on at the hospital and gets off at the cemetery.",
+            "he follows her once.",
+            "turns out she's the one who digs the graves.",
+            "they start eating together at 4am at a petrol station.",
+            "his brother comes back from prison somewhere in there.",
+            "i don't know how it ends"
+          ],
+          "words" : [
+            "guy",
+            "his brother",
+            "woman",
+            "hospital",
+            "cemetery",
+            "petrol station"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6130,6 +7471,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6158,6 +7502,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6191,6 +7538,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6223,6 +7573,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6250,6 +7603,41 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Lien" : "person",
+          "Mai" : "person",
+          "lighthouse" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "It's 2061 and Lien runs a lighthouse nobody needs.",
+            "A boat arrives with her sister Mai who has been dead for twenty years.",
+            "Before that, when they were kids,",
+            "there was the storm,",
+            "and Lien let go of her hand.",
+            "In the last scene they turn the light off together."
+          ],
+          "words" : [
+            "Lien",
+            "Mai",
+            "lighthouse"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6276,6 +7664,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6302,6 +7693,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6326,6 +7720,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6355,6 +7752,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6379,6 +7779,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6413,6 +7816,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6446,6 +7852,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6484,6 +7893,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6513,6 +7925,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6538,6 +7953,41 @@
     },
     {
       "answer" : {
+        "kinds" : {
+          "Old Tomas" : "person",
+          "mill" : "place",
+          "the priest" : "person",
+          "young Tomas" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Old Tomas owned the mill and young Tomas burned it down.",
+            "Young Tomas is his grandson.",
+            "The old man knows and tells the insurance people it was the wind.",
+            "At the funeral young Tomas tells the priest."
+          ],
+          "words" : [
+            "Old Tomas",
+            "young Tomas",
+            "the priest",
+            "mill"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6573,6 +8023,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6606,6 +8059,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6656,6 +8112,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6686,6 +8145,9 @@
     },
     {
       "answer" : {
+        "kinds" : {
+
+        },
         "runs" : [
 
         ],
@@ -6709,7 +8171,3253 @@
           ]
         }
       }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Bettina" : "person",
+          "Mr Okafor" : "person",
+          "her husband" : "person",
+          "room" : "place",
+          "waiting room" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Two acts, one room,",
+            "a waiting room at a vet's.",
+            "Bettina has a parrot that repeats what her husband said the night he left.",
+            "Mr Okafor has an empty carrier.",
+            "In act two the vet comes out and the parrot says something nobody expected."
+          ],
+          "words" : [
+            "Bettina",
+            "Mr Okafor",
+            "her husband",
+            "waiting room",
+            "room"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Something"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Funny"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Short"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Letters"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Something about forgiveness.",
+            "Quiet, funny in places,",
+            "short chapters.",
+            "Maybe letters."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "letters"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Something about forgiveness.",
+            "Quiet, funny in places,",
+            "short chapters.",
+            "Maybe letters."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "short chapters"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Maybe letters"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Something about forgiveness.",
+            "Quiet, funny in places,",
+            "short chapters.",
+            "Maybe letters."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              4
+            ],
+            "words" : "Forgiveness"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Something about forgiveness.",
+            "Quiet, funny in places,",
+            "short chapters.",
+            "Maybe letters."
+          ],
+          "listed" : [
+            "Something",
+            "Funny",
+            "Short",
+            "Letters"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "No idea what to do with the letters yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Something about forgiveness.",
+            "Quiet, funny in places,",
+            "short chapters.",
+            "Maybe letters."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "forgiveness" : "neither",
+          "funny" : "neither",
+          "letters" : "neither",
+          "short" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Something about forgiveness.",
+            "Quiet, funny in places,",
+            "short chapters.",
+            "Maybe letters."
+          ],
+          "words" : [
+            "funny",
+            "short",
+            "letters",
+            "forgiveness"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Rain"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Grey mornings"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Feeling"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Rain, mostly.",
+            "Grey mornings, the smell of wet wool,",
+            "a feeling that something was decided a long time ago and nobody wrote it down."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "rainy"
+          },
+          {
+            "pieces" : [
+              2,
+              3
+            ],
+            "words" : "town"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Rain, mostly.",
+            "Grey mornings, the smell of wet wool,",
+            "a feeling that something was decided a long time ago and nobody wrote it down."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Rain, mostly"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Grey mornings, the smell of wet wool"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "a feeling that something was decided a long time ago and nobody wrote it down"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Rain, mostly.",
+            "Grey mornings, the smell of wet wool,",
+            "a feeling that something was decided a long time ago and nobody wrote it down."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3
+            ],
+            "words" : "Neighbours"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Rain, mostly.",
+            "Grey mornings, the smell of wet wool,",
+            "a feeling that something was decided a long time ago and nobody wrote it down."
+          ],
+          "listed" : [
+            "Rain",
+            "Grey mornings",
+            "Feeling"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "a feeling that something was decided a long time ago and nobody wrote it down."
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Rain, mostly.",
+            "Grey mornings, the smell of wet wool,",
+            "a feeling that something was decided a long time ago and nobody wrote it down."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Grey mornings" : "neither",
+          "Rain" : "neither",
+          "feeling" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Rain, mostly.",
+            "Grey mornings, the smell of wet wool,",
+            "a feeling that something was decided a long time ago and nobody wrote it down."
+          ],
+          "words" : [
+            "Rain",
+            "Grey mornings",
+            "feeling"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Party"
+          },
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Music"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "um so its more of a feeling really like when the party is over",
+            "and the music is still going tender but a bit cruel and i want it to be short"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "um so its more of a feeling really like when the party is over",
+            "and the music is still going tender but a bit cruel and i want it to be short"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "a party ends"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "a song plays"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "um so its more of a feeling really like when the party is over",
+            "and the music is still going tender but a bit cruel and i want it to be short"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "um so its more of a feeling really like when the party is over",
+            "and the music is still going tender but a bit cruel and i want it to be short"
+          ],
+          "listed" : [
+            "Party",
+            "Music"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "No idea what he wants yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "um so its more of a feeling really like when the party is over",
+            "and the music is still going tender but a bit cruel and i want it to be short"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "music" : "neither",
+          "party" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "um so its more of a feeling really like when the party is over",
+            "and the music is still going tender but a bit cruel and i want it to be short"
+          ],
+          "words" : [
+            "party",
+            "music"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "words" : "Anna"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Jealousy. Heat.",
+            "Long silences at dinner.",
+            "Everything polite and nothing true.",
+            "Past tense, I think."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              4
+            ],
+            "words" : "towns"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "streets"
+          },
+          {
+            "pieces" : [
+              3,
+              4
+            ],
+            "words" : "buildings"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "rooms"
+          },
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "landscapes"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Jealousy. Heat.",
+            "Long silences at dinner.",
+            "Everything polite and nothing true.",
+            "Past tense, I think."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Jealousy. Heat."
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Long silences at dinner."
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Jealousy. Heat.",
+            "Long silences at dinner.",
+            "Everything polite and nothing true.",
+            "Past tense, I think."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "words" : "Anna"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Jealousy. Heat.",
+            "Long silences at dinner.",
+            "Everything polite and nothing true.",
+            "Past tense, I think."
+          ],
+          "listed" : [
+            "Anna"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Past tense, I think"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Jealousy. Heat.",
+            "Long silences at dinner.",
+            "Everything polite and nothing true.",
+            "Past tense, I think."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Letter writer"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Lonely one"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Magic maker"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Kind thing"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "It should read like a letter you were never meant to find.",
+            "Loneliness, but warm.",
+            "Maybe a little magic,",
+            "the kind nobody remarks on."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "letter"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "magic"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "It should read like a letter you were never meant to find.",
+            "Loneliness, but warm.",
+            "Maybe a little magic,",
+            "the kind nobody remarks on."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "It should read like a letter you were never meant to find"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Maybe a little magic,"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "the kind nobody remarks on."
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "It should read like a letter you were never meant to find.",
+            "Loneliness, but warm.",
+            "Maybe a little magic,",
+            "the kind nobody remarks on."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "It should read like a letter you were never meant to find.",
+            "Loneliness, but warm.",
+            "Maybe a little magic,",
+            "the kind nobody remarks on."
+          ],
+          "listed" : [
+            "Letter writer",
+            "Lonely one",
+            "Magic maker",
+            "Kind thing"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "No idea what he wants yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "It should read like a letter you were never meant to find.",
+            "Loneliness, but warm.",
+            "Maybe a little magic,",
+            "the kind nobody remarks on."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "letter" : "neither",
+          "magic" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "It should read like a letter you were never meant to find.",
+            "Loneliness, but warm.",
+            "Maybe a little magic,",
+            "the kind nobody remarks on."
+          ],
+          "words" : [
+            "letter",
+            "magic"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              4
+            ],
+            "words" : "Grief"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Big chapters"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "What if grief was loud?",
+            "Not sad, loud.",
+            "I don't have a story yet,",
+            "only that.",
+            "Big chapters, no quotation marks."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              4
+            ],
+            "words" : "towns"
+          },
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "streets"
+          },
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "buildings"
+          },
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "rooms"
+          },
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "landscapes"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "What if grief was loud?",
+            "Not sad, loud.",
+            "I don't have a story yet,",
+            "only that.",
+            "Big chapters, no quotation marks."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "Grief was loud"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Big chapters, no quotation marks"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "What if grief was loud?",
+            "Not sad, loud.",
+            "I don't have a story yet,",
+            "only that.",
+            "Big chapters, no quotation marks."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              4,
+              5
+            ],
+            "words" : "The neighbours"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "What if grief was loud?",
+            "Not sad, loud.",
+            "I don't have a story yet,",
+            "only that.",
+            "Big chapters, no quotation marks."
+          ],
+          "listed" : [
+            "Grief",
+            "Big chapters"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "I don't have a story yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "What if grief was loud?",
+            "Not sad, loud.",
+            "I don't have a story yet,",
+            "only that.",
+            "Big chapters, no quotation marks."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Big chapters" : "neither",
+          "grief" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "What if grief was loud?",
+            "Not sad, loud.",
+            "I don't have a story yet,",
+            "only that.",
+            "Big chapters, no quotation marks."
+          ],
+          "words" : [
+            "grief",
+            "Big chapters"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Quelque chose de doux et de triste"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Un dimanche soir"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Beaucoup de silence"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Un peu d'humour"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Pas encore d'histoire"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Quelque chose de doux et de triste,",
+            "comme un dimanche soir.",
+            "Beaucoup de silence,",
+            "un peu d'humour.",
+            "Pas encore d'histoire."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Quelque chose de doux et de triste,",
+            "comme un dimanche soir.",
+            "Beaucoup de silence,",
+            "un peu d'humour.",
+            "Pas encore d'histoire."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Beaucoup de silence"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "un peu d'humour"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Quelque chose de doux et de triste,",
+            "comme un dimanche soir.",
+            "Beaucoup de silence,",
+            "un peu d'humour.",
+            "Pas encore d'histoire."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Quelque chose de doux et de triste,",
+            "comme un dimanche soir.",
+            "Beaucoup de silence,",
+            "un peu d'humour.",
+            "Pas encore d'histoire."
+          ],
+          "listed" : [
+            "Quelque chose de doux et de triste",
+            "Un dimanche soir",
+            "Beaucoup de silence",
+            "Un peu d'humour",
+            "Pas encore d'histoire"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Pas encore d'histoire"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Quelque chose de doux et de triste,",
+            "comme un dimanche soir.",
+            "Beaucoup de silence,",
+            "un peu d'humour.",
+            "Pas encore d'histoire."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Beaucoup de silence" : "neither",
+          "Pas encore d'histoire" : "neither",
+          "Quelque chose de doux et de triste" : "neither",
+          "un dimanche soir" : "place",
+          "un peu d'humour" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Quelque chose de doux et de triste,",
+            "comme un dimanche soir.",
+            "Beaucoup de silence,",
+            "un peu d'humour.",
+            "Pas encore d'histoire."
+          ],
+          "words" : [
+            "Quelque chose de doux et de triste",
+            "un dimanche soir",
+            "Beaucoup de silence",
+            "un peu d'humour",
+            "Pas encore d'histoire"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3,
+              4
+            ],
+            "words" : "Beekeeper"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Something tender and slow,",
+            "lots of weather.",
+            "All I know is there's a beekeeper,",
+            "and she has stopped sleeping."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "beehive"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "fields"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Something tender and slow,",
+            "lots of weather.",
+            "All I know is there's a beekeeper,",
+            "and she has stopped sleeping."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Something tender and slow"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "lots of weather"
+          },
+          {
+            "pieces" : [
+              3,
+              4
+            ],
+            "words" : "All I know is there's a beekeeper"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Something tender and slow,",
+            "lots of weather.",
+            "All I know is there's a beekeeper,",
+            "and she has stopped sleeping."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "The neighbour"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Something tender and slow,",
+            "lots of weather.",
+            "All I know is there's a beekeeper,",
+            "and she has stopped sleeping."
+          ],
+          "listed" : [
+            "Beekeeper"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "No idea what she wants yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Something tender and slow,",
+            "lots of weather.",
+            "All I know is there's a beekeeper,",
+            "and she has stopped sleeping."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "beekeeper" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Something tender and slow,",
+            "lots of weather.",
+            "All I know is there's a beekeeper,",
+            "and she has stopped sleeping."
+          ],
+          "words" : [
+            "beekeeper"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Dusty"
+          },
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Golden"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Old cinema"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Desert"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Light"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Dusty, golden, a bit mean.",
+            "It has to be an old cinema at the edge of a desert.",
+            "No plot yet,",
+            "just the light in there."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2,
+              4
+            ],
+            "words" : "cinema"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "desert"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Dusty, golden, a bit mean.",
+            "It has to be an old cinema at the edge of a desert.",
+            "No plot yet,",
+            "just the light in there."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "dusty, golden, a bit mean"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "It has to be an old cinema at the edge of a desert"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "just the light in there"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Dusty, golden, a bit mean.",
+            "It has to be an old cinema at the edge of a desert.",
+            "No plot yet,",
+            "just the light in there."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Dusty, golden, a bit mean.",
+            "It has to be an old cinema at the edge of a desert.",
+            "No plot yet,",
+            "just the light in there."
+          ],
+          "listed" : [
+            "Dusty",
+            "Golden",
+            "Old cinema",
+            "Desert",
+            "Light"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "No plot yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Dusty, golden, a bit mean.",
+            "It has to be an old cinema at the edge of a desert.",
+            "No plot yet,",
+            "just the light in there."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Dusty" : "neither",
+          "cinema" : "place",
+          "desert" : "place",
+          "golden" : "neither",
+          "light" : "neither",
+          "old cinema" : "place"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Dusty, golden, a bit mean.",
+            "It has to be an old cinema at the edge of a desert.",
+            "No plot yet,",
+            "just the light in there."
+          ],
+          "words" : [
+            "Dusty",
+            "golden",
+            "old cinema",
+            "desert",
+            "light",
+            "cinema"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Quiet"
+          },
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Odd"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Mostly loyal"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Old horse"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Quiet and odd.",
+            "Mostly about loyalty,",
+            "I think, and there's an old horse who won't leave the gate."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "gate"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Quiet and odd.",
+            "Mostly about loyalty,",
+            "I think, and there's an old horse who won't leave the gate."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "An old horse won't leave the gate"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Quiet and odd.",
+            "Mostly about loyalty,",
+            "I think, and there's an old horse who won't leave the gate."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "The horse"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Quiet and odd.",
+            "Mostly about loyalty,",
+            "I think, and there's an old horse who won't leave the gate."
+          ],
+          "listed" : [
+            "Quiet",
+            "Odd",
+            "Mostly loyal",
+            "Old horse"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "No idea what the horse wants yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Quiet and odd.",
+            "Mostly about loyalty,",
+            "I think, and there's an old horse who won't leave the gate."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Quiet" : "neither",
+          "gate" : "place",
+          "horse" : "person",
+          "odd" : "neither",
+          "old horse" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Quiet and odd.",
+            "Mostly about loyalty,",
+            "I think, and there's an old horse who won't leave the gate."
+          ],
+          "words" : [
+            "Quiet",
+            "odd",
+            "old horse",
+            "horse",
+            "gate"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Tired"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Coffee"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "I"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Tired but hopeful.",
+            "Coffee gone cold.",
+            "I want people to close it and sit there for a minute."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "café"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Tired but hopeful.",
+            "Coffee gone cold.",
+            "I want people to close it and sit there for a minute."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "Tired but hopeful"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Coffee gone cold"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "I want people to close it and sit there for a minute"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Tired but hopeful.",
+            "Coffee gone cold.",
+            "I want people to close it and sit there for a minute."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "The stranger"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Tired but hopeful.",
+            "Coffee gone cold.",
+            "I want people to close it and sit there for a minute."
+          ],
+          "listed" : [
+            "Tired",
+            "Coffee",
+            "I"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "No idea what to do with it yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Tired but hopeful.",
+            "Coffee gone cold.",
+            "I want people to close it and sit there for a minute."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Coffee" : "neither",
+          "Tired" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Tired but hopeful.",
+            "Coffee gone cold.",
+            "I want people to close it and sit there for a minute."
+          ],
+          "words" : [
+            "Tired",
+            "Coffee"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "Envy"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Books"
+          },
+          {
+            "pieces" : [
+              5,
+              6
+            ],
+            "words" : "Narrator"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "It's about envy,",
+            "the small everyday sort.",
+            "Dry jokes.",
+            "Blue, if books had colours.",
+            "Second person maybe,",
+            "present tense."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "It's about envy,",
+            "the small everyday sort.",
+            "Dry jokes.",
+            "Blue, if books had colours.",
+            "Second person maybe,",
+            "present tense."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Dry jokes."
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Second person maybe,"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "It's about envy,",
+            "the small everyday sort.",
+            "Dry jokes.",
+            "Blue, if books had colours.",
+            "Second person maybe,",
+            "present tense."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "words" : "The neighbour"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "It's about envy,",
+            "the small everyday sort.",
+            "Dry jokes.",
+            "Blue, if books had colours.",
+            "Second person maybe,",
+            "present tense."
+          ],
+          "listed" : [
+            "Envy",
+            "Books",
+            "Narrator"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "No idea what he wants yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "It's about envy,",
+            "the small everyday sort.",
+            "Dry jokes.",
+            "Blue, if books had colours.",
+            "Second person maybe,",
+            "present tense."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "books" : "place",
+          "envy" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "It's about envy,",
+            "the small everyday sort.",
+            "Dry jokes.",
+            "Blue, if books had colours.",
+            "Second person maybe,",
+            "present tense."
+          ],
+          "words" : [
+            "envy",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Snow"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Candles"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Bread"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Slow sentences"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Short one"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Nothing much"
+          },
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "That"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "Hurts"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "A winter book.",
+            "Snow and more snow,",
+            "candles, bread.",
+            "Slow sentences and then a very short one.",
+            "Nothing much should happen,",
+            "and that should hurt."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "towns"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "snow"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "candles"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "bread"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "rooms"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "A winter book.",
+            "Snow and more snow,",
+            "candles, bread.",
+            "Slow sentences and then a very short one.",
+            "Nothing much should happen,",
+            "and that should hurt."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "candles, bread"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Slow sentences and then a very short one"
+          },
+          {
+            "pieces" : [
+              6
+            ],
+            "words" : "and that should hurt"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "A winter book.",
+            "Snow and more snow,",
+            "candles, bread.",
+            "Slow sentences and then a very short one.",
+            "Nothing much should happen,",
+            "and that should hurt."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "A winter book.",
+            "Snow and more snow,",
+            "candles, bread.",
+            "Slow sentences and then a very short one.",
+            "Nothing much should happen,",
+            "and that should hurt."
+          ],
+          "listed" : [
+            "Snow",
+            "Candles",
+            "Bread",
+            "Slow sentences",
+            "Short one",
+            "Nothing much",
+            "That",
+            "Hurts"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              5
+            ],
+            "words" : "Nothing much should happen,"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "A winter book.",
+            "Snow and more snow,",
+            "candles, bread.",
+            "Slow sentences and then a very short one.",
+            "Nothing much should happen,",
+            "and that should hurt."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Nothing much" : "neither",
+          "Slow sentences" : "neither",
+          "Snow" : "neither",
+          "bread" : "neither",
+          "candles" : "neither",
+          "short one" : "neither",
+          "that" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "A winter book.",
+            "Snow and more snow,",
+            "candles, bread.",
+            "Slow sentences and then a very short one.",
+            "Nothing much should happen,",
+            "and that should hurt."
+          ],
+          "words" : [
+            "Snow",
+            "candles",
+            "bread",
+            "Slow sentences",
+            "short one",
+            "Nothing much",
+            "that"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "Songwriter"
+          },
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "Loss"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "No names"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "like a song you half remember.",
+            "warm and out of tune.",
+            "loss i guess but also dancing.",
+            "no names, no dates"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "like a song you half remember.",
+            "warm and out of tune.",
+            "loss i guess but also dancing.",
+            "no names, no dates"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              3
+            ],
+            "words" : "loss i guess but also dancing"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "like a song you half remember.",
+            "warm and out of tune.",
+            "loss i guess but also dancing.",
+            "no names, no dates"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "words" : "Her neighbour"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "like a song you half remember.",
+            "warm and out of tune.",
+            "loss i guess but also dancing.",
+            "no names, no dates"
+          ],
+          "listed" : [
+            "Songwriter",
+            "Loss",
+            "No names"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "no names, no dates"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "like a song you half remember.",
+            "warm and out of tune.",
+            "loss i guess but also dancing.",
+            "no names, no dates"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "loss" : "neither",
+          "no names" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "like a song you half remember.",
+            "warm and out of tune.",
+            "loss i guess but also dancing.",
+            "no names, no dates"
+          ],
+          "words" : [
+            "loss",
+            "no names"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Froid"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Précis"
+          },
+          {
+            "pieces" : [
+              2
+            ],
+            "words" : "Sans adjectifs"
+          },
+          {
+            "pieces" : [
+              4
+            ],
+            "words" : "Des listes"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Un livre sur la honte.",
+            "Froid, précis, sans adjectifs.",
+            "Des chapitres très courts,",
+            "peut-être des listes."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Un livre sur la honte.",
+            "Froid, précis, sans adjectifs.",
+            "Des chapitres très courts,",
+            "peut-être des listes."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "A book about shame"
+          },
+          {
+            "pieces" : [
+              2,
+              4
+            ],
+            "words" : "maybe lists"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Un livre sur la honte.",
+            "Froid, précis, sans adjectifs.",
+            "Des chapitres très courts,",
+            "peut-être des listes."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2
+            ],
+            "words" : "1"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Un livre sur la honte.",
+            "Froid, précis, sans adjectifs.",
+            "Des chapitres très courts,",
+            "peut-être des listes."
+          ],
+          "listed" : [
+            "Froid",
+            "Précis",
+            "Sans adjectifs",
+            "Des listes"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              7
+            ],
+            "words" : "No idea what he wants yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Un livre sur la honte.",
+            "Froid, précis, sans adjectifs.",
+            "Des chapitres très courts,",
+            "peut-être des listes."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "Froid" : "neither",
+          "des listes" : "neither",
+          "précis" : "neither",
+          "sans adjectifs" : "neither"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Un livre sur la honte.",
+            "Froid, précis, sans adjectifs.",
+            "Des chapitres très courts,",
+            "peut-être des listes."
+          ],
+          "words" : [
+            "Froid",
+            "précis",
+            "sans adjectifs",
+            "des listes"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "words" : "Postman"
+          }
+        ]
+      },
+      "question" : {
+        "people" : {
+          "_0" : [
+            "Mostly fog and patience.",
+            "There's a postman in it,",
+            "I know that much,",
+            "and one day he opens a letter that isn't his."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2,
+              4
+            ],
+            "words" : "post office"
+          }
+        ]
+      },
+      "question" : {
+        "places" : {
+          "_0" : [
+            "Mostly fog and patience.",
+            "There's a postman in it,",
+            "I know that much,",
+            "and one day he opens a letter that isn't his."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2,
+              4
+            ],
+            "words" : "a postman opens a letter"
+          }
+        ]
+      },
+      "question" : {
+        "events" : {
+          "_0" : [
+            "Mostly fog and patience.",
+            "There's a postman in it,",
+            "I know that much,",
+            "and one day he opens a letter that isn't his."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              2,
+              4
+            ],
+            "words" : "The stranger"
+          }
+        ]
+      },
+      "question" : {
+        "morePeople" : {
+          "_0" : [
+            "Mostly fog and patience.",
+            "There's a postman in it,",
+            "I know that much,",
+            "and one day he opens a letter that isn't his."
+          ],
+          "listed" : [
+            "Postman"
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+          {
+            "pieces" : [
+              1
+            ],
+            "words" : "No idea what the letter says yet"
+          }
+        ]
+      },
+      "question" : {
+        "open" : {
+          "_0" : [
+            "Mostly fog and patience.",
+            "There's a postman in it,",
+            "I know that much,",
+            "and one day he opens a letter that isn't his."
+          ]
+        }
+      }
+    },
+    {
+      "answer" : {
+        "kinds" : {
+          "postman" : "person"
+        },
+        "runs" : [
+
+        ],
+        "things" : [
+
+        ]
+      },
+      "question" : {
+        "kinds" : {
+          "_0" : [
+            "Mostly fog and patience.",
+            "There's a postman in it,",
+            "I know that much,",
+            "and one day he opens a letter that isn't his."
+          ],
+          "words" : [
+            "postman"
+          ]
+        }
+      }
     }
   ],
-  "model" : "apple-on-device/6/27.2"
+  "model" : "apple-on-device/7/27.2"
 }

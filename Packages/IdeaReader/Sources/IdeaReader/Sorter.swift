@@ -125,8 +125,9 @@ struct Sorter {
 
     /// Nothing happens where there is no verb. With nobody and no place in it, an idea is a mood, and has no scenes.
     mutating func dropMoods() {
-        let hasVerb = told.pieceHasVerb()
-        scenes.removeAll { !$0.pieces.contains { hasVerb[$0] } }
+        // Somebody or a place in it speaks for a scene too, since the tagger misses verbs in dictated text.
+        let hasVerb = told.pieceHasVerb(), named = (cards(.person) + cards(.place)).reduce(into: Set<Int>()) { $0.formUnion($1.named) }
+        scenes.removeAll { !$0.pieces.contains { hasVerb[$0] || named.contains($0) } }
         guard cards(.person).isEmpty, cards(.place).isEmpty else { return }
         scenes.removeAll { !told.hasSomebodyIn($0.pieces) }
     }

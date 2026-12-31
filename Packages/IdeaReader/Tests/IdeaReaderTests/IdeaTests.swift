@@ -76,7 +76,7 @@ struct IdeaTests {
     @Test func titlesAreTheAuthorsWordsBetweenNaturalBreaks() async {
         /// The house is there because a telling with nobody and no place in it has no scenes.
         func title(_ said: String, _ written: String) async -> String? {
-            await IdeaReader(model: FakeModel.sorting(places: [.init("house", [2])], events: [.init(written, [1])])).read(said + (said.hasSuffix(".") ? "" : ".") + " There is a house.")
+            await IdeaReader(model: FakeModel.sorting(people: [.init("old woman", [1])], places: [.init("house", [2])], events: [.init(written, [1])])).read(said + (said.hasSuffix(".") ? "" : ".") + " There is a house.")
                 .sceneTitles.first
         }
         #expect(await title("Then she finds his dauhgter instead", "Finds his daughter") == "she finds his dauhgter instead")
@@ -110,6 +110,32 @@ struct IdeaTests {
         // Nobody has a name or a description here, but something does happen.
         let she = await IdeaReader(model: FakeModel.sorting(people: [.init("she", [1])], events: [.init("the sea is gone", [1])])).read("She wakes up and the sea is gone.")
         #expect(she.people.isEmpty && she.scenes.count == 1 && !she.isOnlyWords)
+    }
+
+    @Test func aCardNeedsTwoAnswersThatAgree() async {
+        let text = "Something about forgiveness. Quiet, short chapters. There's an old horse by a gate, and it rains."
+        let words: [IdeaAnswer.Thing] = [.init("forgiveness", [1]), .init("Quiet", [2]), .init("old horse", [3]), .init("gate", [3])]
+        let sorted = await IdeaReader(model: FakeModel.sorting(
+            people: words + [.init("something", [1])], places: [.init("gate", [3]), .init("chapters", [2])],
+            events: [.init("short chapters", [2]), .init("it rains", [4])],
+            kinds: ["forgiveness": .neither, "Quiet": .neither, "old horse": .person, "gate": .place, "chapters": .person]
+        )).read(text)
+        #expect(sorted.peopleTitles == ["old horse"] && sorted.places.map(sorted.title) == ["gate"])
+        // Nothing happens in "short chapters".
+        #expect(sorted.sceneTitles == ["it rains"])
+        #expect(sorted.isWhole && !sorted.isOnlyWords)
+
+        // A word it says nothing about stays, and so does everything when the question fails.
+        let unsure = await IdeaReader(model: FakeModel.sorting(people: words)).read(text)
+        #expect(unsure.people.count == 4)
+    }
+
+    @Test func aMoodStaysWords() async {
+        let mood = await IdeaReader(model: FakeModel.sorting(
+            people: [.init("forgiveness", [1])], places: [.init("letters", [4])],
+            events: [.init("short chapters", [3]), .init("Maybe letters", [4])], kinds: ["forgiveness": .neither, "letters": .neither]
+        )).read("Something about forgiveness. Quiet, funny in places, short chapters. Maybe letters.")
+        #expect(mood.isOnlyWords && mood.leftOver.count == mood.told.pieces.count)
     }
 
     @Test func aDescriptionBesideItsNameIsOnePerson() async {

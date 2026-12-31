@@ -1,6 +1,6 @@
 # Trial: telling the app your idea
 
-Run on 31 December 2026 on a Mac with an M1 Pro, macOS 27.2.1, using Apple's on-device model. The code is in `Packages/IdeaReader`. All twenty-four ideas are invented, and what a good result would be was written down before the model saw them.
+Run on 31 December 2026 on a Mac with an M1 Pro, macOS 27.2.1, using Apple's on-device model. The code is in `Packages/IdeaReader`. All forty ideas are invented, and what a good result would be was written down before the model saw them.
 
 ## Verdict
 
@@ -53,6 +53,23 @@ The second row is flattering, because the fixes were made for what these ideas s
 
 With these rules the ideas kept aside score the same, the short ones have 2 wrong people instead of 5, and the long one has 2 instead of 4. The tests hold this last version.
 
+### Moods
+
+An author may well begin with one: "Something about forgiveness. Quiet, funny in places, short chapters. Maybe letters." The model found four people in that one, two of them "funny" and "short". Asked who is in a story, it finds somebody. So it is now asked a second time, about each word it found: somebody, a place, or neither. A card needs both answers. That costs about a second.
+
+Ten moods were marked before the change. Three of them hold one person, place or creature. Six more, one with a postman, were marked after it and scored once.
+
+| Ideas | People | Places | Scenes | Left as words |
+|---|--:|--:|--:|--:|
+| Ten moods, before | 2, 23, 0 | 2, 3, 0 | 0, 21, 0 | 8 of 38 |
+| Ten moods, after | 2, 1, 0 | 2, 0, 0 | 0, 3, 0 | 33 of 38 |
+| **Six unseen ones, after** | **1, 0, 0** | **0, 0, 0** | **1, 0, 0** | **25 of 27** |
+
+- **All twelve pure moods stay words,** also the two in French.
+- **The other ideas lose almost nothing:** one place in the long ramble, a truck. Two wrong cards went too: a hotel listed as a person, and a wrong place in the ramble.
+- **The Mac's word tagger was no help with people.** It takes "Quiet" for a name and "Something" for a noun. It is used for one thing: a piece without a verb, and without anyone or any place on a card, is no scene.
+- Still wrong: "All I know is there's a beekeeper" is shown as a scene, and "old horse" and "horse" are two cards.
+
 One idea is in Romanian, which Apple's model does not support. The app says so and keeps the text.
 
 - **Order:** one wrong pair in the ideas kept aside was shown as sure. Most ideas were told in order, so leaving scenes as they were told is already right most of the time.
@@ -66,7 +83,7 @@ No invented words did, in any run. The model tried: it added "her neighbour", "t
 
 Wrong claims about real words did get through:
 
-- "fish" as a place and "hotel" as a person. The marks were lenient about the fish, so the scores don't count it.
+- Before the second question, "fish" as a place and "hotel" as a person. The marks were lenient about the fish, so the scores don't count it. Both are gone now.
 - Of two people called Matei, the young one got a card and the old one none. Two Annas became one card, with a question whether they are two.
 - One person on two cards: "Teodora Winn" and "jugde", with a question whether they are one.
 - "Not decided yet" on things that were decided: 4 of 7 in the long ramble.
@@ -105,7 +122,7 @@ What came out:
 What came out:
 
 - **People:** woman, ex husband, daughters. The interpreter is missing.
-- **Places:** deep sea, fish.
+- **Place:** deep sea.
 - **Scene 1:** "a woman who translates…"
 - **Scene 2:** "that fish is real its down there she sees it…" (you said "at the end"). It holds both the drawing, which comes first of all, and the ending, and it is shown as sure.
 - The meeting with the interpreter is not a scene. Its words are only under "perhaps also" on the woman's card, so they don't count as left over either.
@@ -114,6 +131,7 @@ What came out:
 
 1. **Cut.** Plain code cuts the text into numbered pieces that together are exactly the text.
 2. **Ask.** The model lists people, places, what happens, and what the author says is undecided, each with the numbers of its pieces. It gets about 300 words at a time.
+   Then it is asked what each person and place it found is: somebody, a place or neither.
 3. **Look up.** Every word it sends back is looked for in the text. A small slip in spelling is allowed, and the author's spelling is what shows. What is not there is dropped. A title is one unbroken stretch of the author's words, between two natural breaks. If none is close to what the model wrote, it is the opening words.
 4. **Order.** Scenes stay as told. One moves only on words such as "before that", and those words are shown. This knows English and French only.
 5. **Left over.** Whatever is on no card is worked out last, so nothing can be lost.
@@ -136,7 +154,7 @@ The typed ways also left parts of the long ramble unanswered. In a typed answer 
 
 ## Limits
 
-- One AI agent wrote the first eighteen ideas, their marks and the code, and marked the other six. It knew the four ideas kept aside, although the model had not read them.
+- One AI agent wrote the first eighteen ideas, their marks and the code, and marked the rest. It knew the four ideas kept aside, although the model had not read them.
 - The words for the order were chosen after all the ideas were written, so that score is flattering.
 - The longest idea was about 1,070 words, not 2,000. Only a test with a stand-in model covers 2,000.
 - The rules for titles and people know English and French. In other languages only punctuation ends a title.
