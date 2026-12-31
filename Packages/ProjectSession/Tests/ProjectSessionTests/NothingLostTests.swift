@@ -662,6 +662,67 @@ struct NothingLostTests {
         await session.close()
     }
 
+    /// Everything a file has, versions as well, and the projects without a name.
+    private func reach(_ url: URL) async throws -> String {
+        desk.letGo()
+        let session = try desk.open(url)
+        var text = session.wholeText
+        for version in session.package.versions().versions {
+            text += try await session.contents(of: version).project.sections.values.map(\.plainText).joined()
+        }
+        desk.letGo()
+        return text + desk.unnamedText()
+    }
+
+    enum Interruption: Equatable, CaseIterable { case writing1, writing2, writing3, writingAlways, secondSaveFails, autosave, killed, killedWriting }
+
+    @Test("Whatever happens while the author goes back to a file, the other Mac's words stay in it", arguments: Interruption.allCases)
+    func goingBackInterrupted(_ what: Interruption) async throws {
+        let (url, there, _) = try novelChangedElsewhere(), session = try desk.open(url), chapter = session.chapters[0]
+        try session.type(" MINE", in: chapter)
+        await session.flush()
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.copyItem(at: there, to: url)
+        let times = [.writing1: 1, .writing2: 2, .writing3: 3, .writingAlways: 9, .secondSaveFails: 1, .killedWriting: 1][what] ?? 0
+        var count = 0, isStopped = false
+        session.saveFile = { [unowned session] copy in
+            if count == 1, what == .secondSaveFails { throw CocoaError(.fileWriteOutOfSpace) }
+            if isStopped { throw CancellationError() }
+            if what == .autosave {
+                // One of what is open here comes in between.
+                let mine = await session.snapshot(), file = session.file
+                await #expect(throws: PackageError.changedOnDisk) { try await Task.detached { try file.write(mine, to: url, isNewPlace: false) }.value }
+            }
+            let file = session.file
+            let saved = try await Task.detached { try file.write(copy, to: url, isNewPlace: false) }.value
+            count += 1
+            if count <= times { try session.type(" M\(count)M", in: chapter) }
+            // The app is gone before the session hears of it, or right after.
+            if what == .killed || what == .killedWriting { isStopped = true }
+            if what == .killed { throw CancellationError() }
+            session.saved(saved, isNamed: true)
+        }
+        var isBack = true
+        do { try await session.goBack(to: ProjectPackage.open(url), keeping: "Before") } catch { isBack = false }
+        #expect(isBack == [.writing1, .writing2, .autosave].contains(what))
+        if !isBack { #expect(session.hasUnsavedChanges && session.text(chapter).contains("MINE")) }
+        session.saveFile = nil
+        await session.flush()
+        if what != .killed, what != .killedWriting {
+            // The next autosave, as always.
+            try session.type(" LATER", in: chapter)
+            if isBack {
+                try await session.save(to: url)
+            } else {
+                await #expect(throws: PackageError.changedOnDisk) { try await session.save(to: url) }
+            }
+            await session.close()
+        }
+        let text = try await reach(url)
+        for word in ["MINE", "FROMTHERE"] + (0..<min(count, times)).map({ "M\($0 + 1)M" }) { #expect(text.contains(word), "\(word)") }
+        #expect(try ProjectPackage.open(url).project.sections.values.contains { $0.plainText.contains("FROMTHERE") })
+    }
+
     @Test("If the version can't be kept, going back changes nothing")
     func cannotGoBack() async throws {
         let url = try desk.save(InventedText.novel(), as: "Novel"), session = try desk.open(url)

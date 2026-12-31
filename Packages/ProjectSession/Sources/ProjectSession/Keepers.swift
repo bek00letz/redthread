@@ -8,6 +8,9 @@ import Synchronization
 public final class FileKeeper: Sendable {
     /// The file as the last save left it. Nil until this session has saved.
     private let latest = Mutex<ProjectPackage?>(nil)
+    /// While the author goes back to the file, each copy says itself which state of the file it goes on from. One that
+    /// knows an older state, such as an autosave of what the author is leaving, must not go over the newer.
+    private let isGoingBack = Mutex(false)
 
     private let safeFolder: URL
 
@@ -19,7 +22,7 @@ public final class FileKeeper: Sendable {
         try latest.withLock { latest in
             var package = snapshot
             // A save that finished after this copy was made changed the file under it.
-            if let latest { package.adoptFile(of: latest) }
+            if let latest, !isGoingBack.withLock({ $0 }) { package.adoptFile(of: latest) }
             // The Finder may have moved or renamed the file. It is still the same one.
             if !isNewPlace { package.moved(to: url) }
             try package.save(to: url, options: SaveOptions(
@@ -31,6 +34,13 @@ public final class FileKeeper: Sendable {
     }
 
     func forget() { latest.withLock { $0 = nil } }
+
+    func goBack(_ isGoingBack: Bool) {
+        latest.withLock { latest in
+            self.isGoingBack.withLock { $0 = isGoingBack }
+            latest = nil
+        }
+    }
 
     /// The Finder moved or renamed the file. A copy that is saved now takes its versions from there.
     func moved(to url: URL) { latest.withLock { $0?.moved(to: url) } }

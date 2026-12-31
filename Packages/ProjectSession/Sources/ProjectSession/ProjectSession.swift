@@ -119,6 +119,8 @@ public final class ProjectSession {
     private var isMemoryUnsaved = false
     private var pending: Task<Void, Never>?
     private var isClosed = false
+    /// The file the author goes back to, as it is being saved with a version of what is here, and then as it was saved.
+    private var goingBack: (project: Project, saved: ProjectPackage?)?
     /// Nothing can be written while the app looks whether all of it is safe, so that nothing comes in behind its back.
     private var isHeld = false
     private var run: (run: Run, length: Int, time: ContinuousClock.Instant)?
@@ -379,23 +381,29 @@ public final class ProjectSession {
         return true
     }
 
-    /// The author chose the file over what is here. What is here is saved as a version in that file first, so when this
-    /// throws, nothing has changed.
+    /// The author chose the file over what is here. What is here is saved as a version in that file first.
+    ///
+    /// Until that is done and nothing was written meanwhile, this session goes on from the file as it knew it before. So
+    /// when this throws, or the app is gone in the middle of it, the file is still the one that something else changed:
+    /// no save from here goes over it, and the writing from here is still unsaved.
     public func goBack(to fresh: ProjectPackage, keeping name: String) async throws(VersionFailure) {
         guard hasUnsavedChanges else { return show(fresh) }
         guard fresh.access == .editable, isEditable else { throw .readOnly }
+        file.goBack(true)
+        defer {
+            file.goBack(false)
+            goingBack = nil
+        }
         var next = fresh
         for _ in 0..<3 {
             await flush()
             let open = package
             var copy = next, ids = IdentityMaker()
             copy.keepVersion(ofOpen: open, named: ExactString(name), at: .now, ids: &ids)
-            // The copy starts from the file as it is now, not from the one saved here last.
-            file.forget()
+            goingBack = (copy.project, nil)
             do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
-            next = package
-            next.project = copy.project
-            next.writing = copy.writing
+            guard let saved = goingBack?.saved else { throw .notSaved("Nobody said that the version is saved") }
+            next = saved
             // Written on while it was being saved? Then the version lacks those words, and another one is needed.
             if project == open.project { return show(next) }
         }
@@ -493,6 +501,11 @@ public final class ProjectSession {
     /// Takes note of a save that is done. The author may have written on since the copy was made.
     /// - Parameter isNamed: the file is where the author put it.
     public func saved(_ saved: ProjectPackage, isNamed: Bool) {
+        if goingBack?.project == saved.project {
+            // Not what is open here. `goBack` says when it is.
+            goingBack?.saved = saved
+            return
+        }
         let previous = project, known = package.lateParts
         package.adoptFile(of: saved)
         // Chapters that arrived while the project was open. An undo must not take them out again.
