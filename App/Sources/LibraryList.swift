@@ -152,7 +152,7 @@ final class LibraryListController: NSViewController {
             }
             table.endUpdates()
             let before = Dictionary(old.map { ($0.id, $0) }) { first, _ in first }
-            let changed = IndexSet(new.indices.filter { before[new[$0].id].map { old in old != new[$0] } ?? false })
+            let changed = IndexSet(new.indices.filter { row in before[new[row].id].map { $0 != new[row] } ?? false })
             fill(changed)
             table.noteHeightOfRows(withIndexesChanged: changed)
         }

@@ -193,7 +193,7 @@ extension LibraryListController {
             for (index, group) in offers(project).enumerated() {
                 if index > 0 { menu.addItem(.separator()) }
                 for offer in group {
-                    let item = ActionItem(offer.title, offer.key) { [weak self] in self?.withProject(id, offer.act) }
+                    let item = MenuAction { [weak self] in self?.withProject(id, offer.act) }.item(offer.title, offer.key)
                     item.subtitle = offer.note
                     menu.addItem(item)
                 }
@@ -222,16 +222,8 @@ extension LibraryListController {
 
     private func explain(_ error: any Error, _ name: String) {
         guard let window = view.window else { return }
-        let alert: NSAlert
-        if let failure = error as? LibraryFailure {
-            let words = failure.words(about: name, app: Product.name)
-            alert = NSAlert()
-            alert.messageText = words.title
-            alert.informativeText = words.advice
-        } else {
-            alert = NSAlert(error: error)
-        }
-        alert.beginSheetModal(for: window)
+        if let failure = error as? LibraryFailure { return failure.words(about: name, app: Product.name).show(on: window) }
+        NSAlert(error: error).beginSheetModal(for: window)
     }
 }
 
@@ -259,19 +251,19 @@ extension LibraryListController: NSMenuDelegate, NSMenuItemValidation {
     }
 }
 
-/// A menu item that does one thing.
-private final class ActionItem: NSMenuItem {
+/// What a menu item does. The item keeps it, because a menu item does not keep its target.
+private final class MenuAction: NSObject {
     private let run: () -> Void
 
-    init(_ title: String, _ key: String, _ run: @escaping () -> Void) {
-        self.run = run
-        super.init(title: title, action: #selector(act), keyEquivalent: key)
-        keyEquivalentModifierMask = []
-        target = self
-    }
+    init(_ run: @escaping () -> Void) { self.run = run }
 
-    @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError("Made in code") }
+    func item(_ title: String, _ key: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(act), keyEquivalent: key)
+        item.keyEquivalentModifierMask = []
+        item.target = self
+        item.representedObject = self
+        return item
+    }
 
     @objc private func act() { run() }
 }

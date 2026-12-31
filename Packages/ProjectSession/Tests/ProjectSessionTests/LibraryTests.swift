@@ -267,6 +267,7 @@ struct LibraryTests {
         let id = try item("One").id
         try FileManager.default.copyItem(at: url, to: copy)
         try FileManager.default.removeItem(at: url)
+        await library.refresh()
         let other = try desk.save(try project("Two"), as: "Other")
         await #expect(throws: LibraryFailure.isAnother("Two")) { try await library.find(id, at: other) }
         await #expect(throws: LibraryFailure.missing(.gone)) { try await library.find(id, at: url) }
