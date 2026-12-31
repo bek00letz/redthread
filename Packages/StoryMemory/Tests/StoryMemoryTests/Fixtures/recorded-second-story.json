@@ -3,11 +3,7 @@
     {
       "answer" : {
         "inside" : [
-          {
-            "inner" : "Larkhouse",
-            "outer" : "Upper Sallow",
-            "quote" : "It had stood there empty since old Tobias Fenn was carried out of it, and the bottles he had hung in the apple trees were still there, hundreds of them, green and brown and blue."
-          }
+
         ],
         "names" : [
           {
@@ -23,7 +19,27 @@
           {
             "form" : "name",
             "kind" : "person",
-            "written" : "Tobias Fenn"
+            "written" : "old Tobias Fenn"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Carrow"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Sallow Road"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Larkhouse"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Upper Sallow"
           }
         ]
       },
@@ -38,12 +54,12 @@
           {
             "form" : "name",
             "kind" : "person",
-            "written" : "Petra"
+            "written" : "August"
           },
           {
             "form" : "name",
             "kind" : "person",
-            "written" : "August"
+            "written" : "Petra"
           }
         ]
       },
@@ -52,11 +68,7 @@
     {
       "answer" : {
         "inside" : [
-          {
-            "inner" : "Lund Street",
-            "outer" : "14",
-            "quote" : "a rope round it, and on the rope there was a brass tag stamped Lund Street, 14."
-          }
+
         ],
         "names" : [
           {
@@ -70,28 +82,30 @@
             "written" : "Gus"
           },
           {
+            "form" : "title",
+            "kind" : "person",
+            "written" : "the doctor"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Will Harrow"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "the Vance girl"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Lund Street"
+          },
+          {
             "form" : "name",
             "kind" : "person",
             "sameAs" : "Will Harrow",
             "written" : "Will"
-          },
-          {
-            "form" : "name",
-            "kind" : "person",
-            "sameAs" : "the Vance girl",
-            "written" : "Vance"
-          },
-          {
-            "form" : "name",
-            "kind" : "place",
-            "sameAs" : "Lund Street",
-            "written" : "Lund"
-          },
-          {
-            "form" : "name",
-            "kind" : "place",
-            "sameAs" : "Lund Street",
-            "written" : "Street"
           }
         ]
       },
@@ -100,11 +114,7 @@
     {
       "answer" : {
         "inside" : [
-          {
-            "inner" : "Carrow",
-            "outer" : "the story",
-            "quote" : "In Carrow the story had arrived before they did."
-          }
+
         ],
         "names" : [
           {
@@ -115,13 +125,22 @@
           {
             "form" : "name",
             "kind" : "person",
-            "sameAs" : "Petra Vance",
-            "written" : "Petra"
+            "written" : "Petra Vance"
           },
           {
             "form" : "name",
             "kind" : "person",
             "written" : "Will"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Carrow"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Petra"
           }
         ]
       },
@@ -130,11 +149,7 @@
     {
       "answer" : {
         "inside" : [
-          {
-            "inner" : "Lower Sallow",
-            "outer" : "Larkhouse",
-            "quote" : "Gus sat in the kitchen at Larkhouse with a letter he could not read."
-          }
+
         ],
         "names" : [
           {
@@ -144,19 +159,13 @@
           },
           {
             "form" : "name",
-            "kind" : "place",
-            "written" : "Larkhouse"
+            "kind" : "person",
+            "written" : "Νίκος"
           },
           {
             "form" : "name",
             "kind" : "person",
-            "written" : "Nikos"
-          },
-          {
-            "form" : "name",
-            "kind" : "person",
-            "sameAs" : "Nikos Arvanis",
-            "written" : "Arvanis"
+            "written" : "Marian Fenn"
           },
           {
             "form" : "name",
@@ -166,30 +175,29 @@
           },
           {
             "form" : "name",
-            "kind" : "place",
+            "kind" : "person",
             "written" : "Lower Sallow"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Tobias Fenn"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "sameAs" : "Νίκος",
+            "written" : "Nikos Arvanis"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Larkhouse"
           },
           {
             "form" : "name",
             "kind" : "place",
             "written" : "Naxos"
-          },
-          {
-            "form" : "name",
-            "kind" : "person",
-            "sameAs" : "Tobias Fenn",
-            "written" : "Tobias"
-          },
-          {
-            "form" : "name",
-            "kind" : "person",
-            "sameAs" : "Marian Fenn",
-            "written" : "Fenn"
-          },
-          {
-            "form" : "implied",
-            "kind" : "person",
-            "written" : "great-grandfather"
           }
         ]
       },
@@ -198,11 +206,7 @@
     {
       "answer" : {
         "inside" : [
-          {
-            "inner" : "number fourteen",
-            "outer" : "Lund Street",
-            "quote" : "Lund Street was a row of six doors behind the station, and number fourteen had never been built."
-          }
+
         ],
         "names" : [
           {
@@ -211,10 +215,9 @@
             "written" : "Dr. Lund"
           },
           {
-            "form" : "name",
+            "form" : "title",
             "kind" : "person",
-            "sameAs" : "Dr. Lund",
-            "written" : "Lund"
+            "written" : "the woman"
           },
           {
             "form" : "name",
@@ -224,33 +227,12 @@
           {
             "form" : "name",
             "kind" : "person",
-            "sameAs" : "Dorothea Vance",
-            "written" : "Vance"
-          },
-          {
-            "form" : "name",
-            "kind" : "person",
             "written" : "Gus Fenn"
           },
           {
             "form" : "name",
             "kind" : "place",
-            "written" : "the house"
-          },
-          {
-            "form" : "name",
-            "kind" : "place",
-            "written" : "the station"
-          },
-          {
-            "form" : "name",
-            "kind" : "place",
             "written" : "Lund Street"
-          },
-          {
-            "form" : "name",
-            "kind" : "place",
-            "written" : "number fourteen"
           }
         ]
       },
@@ -263,9 +245,9 @@
         ],
         "names" : [
           {
-            "form" : "implied",
+            "form" : "title",
             "kind" : "person",
-            "written" : "the doctor"
+            "written" : "The doctor"
           }
         ]
       },
@@ -274,11 +256,7 @@
     {
       "answer" : {
         "inside" : [
-          {
-            "inner" : "Carrow",
-            "outer" : "garage",
-            "quote" : "Will brought him up from Carrow in the garage van and did not charge him."
-          }
+
         ],
         "names" : [
           {
@@ -310,11 +288,21 @@
             "form" : "name",
             "kind" : "person",
             "written" : "Petra Lund"
+          },
+          {
+            "form" : "name",
+            "kind" : "place",
+            "written" : "Carrow"
+          },
+          {
+            "form" : "name",
+            "kind" : "person",
+            "written" : "Petra"
           }
         ]
       },
       "passage" : "Nikos came on the last ferry, a small man with burned hands. Will brought him up from Carrow in the garage van and did not charge him.\n“You kept them,” Nikos said, looking up into the branches. “Tobias said he would. One for every day until I came back.”\nGus said nothing. Beside him Marian was crying, and Tobias had woken up and was looking at the light in the glass with great attention.\n“How many are there?” asked Petra Lund.\n“Ask the girl,” said Will. “Ask Petra. She has been counting.”"
     }
   ],
-  "model" : "apple-on-device/1/27.2"
+  "model" : "apple-on-device/2/27.2"
 }
