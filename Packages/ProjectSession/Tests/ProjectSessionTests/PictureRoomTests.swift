@@ -152,6 +152,76 @@ struct PictureRoomTests {
         #expect(has(shown))
     }
 
+    private struct FullDisk: Error {}
+
+    @Test("If the save fails, the picture was never out of the text, also with words typed meanwhile", arguments: [false, true])
+    func failsWhileTyping(isTyping: Bool) async throws {
+        let session = try desk.open(url), shown = try #require(session.project.pictures.first)
+        try session.type("Undone. ")
+        session.undo()
+        let before = session.project, redo = try #require(session.redoName)
+        var typed = before
+        session.saveFile = { copy in
+            #expect(!copy.project.pictures.contains(shown) && session.project == before, "The open book waits for the file")
+            if isTyping {
+                try session.type("Meanwhile. ")
+                typed = session.project
+            }
+            throw FullDisk()
+        }
+        await #expect(throws: VersionFailure.self) { try await session.removePictures([shown], fromBook: true) }
+        #expect(session.project == typed && session.project.pictures.contains(shown))
+        #expect(has(shown) && !session.package.isRemoved(shown))
+        if isTyping {
+            #expect(session.wholeText.contains("Meanwhile."))
+            session.undo()
+            #expect(session.project == before, "Undo takes back the words and nothing else")
+        } else {
+            #expect(session.redoName == redo)
+            session.redo()
+            #expect(session.wholeText.contains("Undone."), "Redo still works")
+        }
+    }
+
+    @Test("Words typed while the removal is saved stay, and Undo goes back through both")
+    func typingMeanwhile() async throws {
+        let session = try desk.open(url), shown = try #require(session.project.pictures.first), url = url
+        var typed = session.project
+        session.saveFile = { copy in
+            try session.type("Meanwhile. ")
+            typed = session.project
+            session.saved(try session.file.write(copy, to: url, isNewPlace: false), isNamed: true)
+        }
+        try await session.removePictures([shown], fromBook: true)
+        #expect(!has(shown) && session.project.pictures.isEmpty && session.wholeText.contains("Meanwhile."))
+        #expect(session.hasUnsavedChanges, "Those words are not in the file yet")
+        session.undo()
+        #expect(session.project == typed && session.package.isRemoved(shown))
+    }
+
+    @Test("A picture in no version says when it goes")
+    func whenItGoes() async throws {
+        let session = try desk.open(url), shown = try #require(session.project.pictures.first)
+        try await session.removePictures([shown], fromBook: true)
+        let bytes = Data("a drawing".utf8), name = try #require(AssetName(data: bytes, fileExtension: "png"))
+        try session.change("Paste", bringing: [name: bytes]) { project, ids in
+            let section = try #require(project.sections[session.firstChapter])
+            let block = TextBlock(header: BlockHeader(id: ids.make()), inlines: [.picture(Picture(id: ids.make(), asset: name))])
+            try project.setSection(ProjectSection(header: section.header, opening: section.opening, scenes: section.scenes + [ProjectScene(id: ids.make(), blocks: [block])]))
+            return nil
+        }
+        try await session.save(to: url)
+        try delete(name, session)
+        try await session.save(to: url)
+        func words(_ session: ProjectSession) async throws -> String? {
+            try await session.sparePictures().first { $0.name == name }?.versionWords
+        }
+        #expect(try await words(session) == "In no version. Undo can still bring it back")
+        await session.close()
+        let again = try desk.open(url)
+        #expect(try await words(again) == "In no version, goes by itself in 30 days")
+    }
+
     @Test("A picture that came back into the book while the list was open is refused, and stays in the text")
     func backMeanwhile() async throws {
         let session = try desk.open(url), offered = try #require(try await session.sparePictures().first).name

@@ -28,6 +28,8 @@ public struct SparePicture: Hashable, Sendable, Identifiable {
     public let bytes: Int
     /// The versions that show it, newest first. Empty if it only waits to go by itself.
     public let versions: [ProjectVersion]
+    /// The days until it goes by itself, if no version shows it. 0 if the next save takes it. Nil if Undo may still need it.
+    public let daysLeft: Int?
 
     public var id: AssetName { name }
 }
@@ -163,6 +165,14 @@ struct PictureRecords {
     /// The most that counts between two saves. A clock that jumps ahead can bring a picture no closer to its end than this.
     static let longestStep: TimeInterval = 7 * day
 
+    /// How many days a picture still stays if nothing uses it. Asks `noteUnused`, so that both always agree.
+    func daysLeft(_ name: AssetName, now: Date) -> Int {
+        var records = self
+        if records.noteUnused(name, now: now) { return 0 }
+        guard let since = records.unused[name]?.since else { return 0 }
+        return max(1, Int(((Self.patience - now.timeIntervalSince(since)) / Self.day).rounded(.up)))
+    }
+
     /// Notes that nothing uses a picture now.
     /// - Returns: whether that has been so for long enough.
     mutating func noteUnused(_ name: AssetName, now: Date) -> Bool {
@@ -210,16 +220,20 @@ extension ProjectPackage {
     public mutating func removePictures(_ names: Set<AssetName>) { leaving.formUnion(names) }
 
     /// The pictures in the file that the book does not show, largest first.
-    public func sparePictures(needs: PictureNeeds) throws -> [SparePicture] {
+    public func sparePictures(needs: PictureNeeds, now: Date = .now) throws -> [SparePicture] {
         guard let location else { return [] }
         let listing = try Listing(location)
         let candidates = pictures(in: listing)
         if candidates.isEmpty { return [] }
-        let shown = Self.mentions(in: parts.values.map(\.data)), uses = try pictureUses(listing)
+        let shown = Self.mentions(in: parts.values.map(\.data)), uses = try pictureUses(listing), records = pictureRecords
         return candidates.compactMap { path, name in
             let mark = name.fingerprint
             if shown.contains(mark) || uses.elsewhere.contains(mark) || needs.waiting.contains(mark) { return nil }
-            return SparePicture(name: name, bytes: listing.size(path), versions: uses.versions[mark] ?? [])
+            let versions = uses.versions[mark] ?? []
+            let isWaiting = versions.isEmpty && !needs.own.contains(mark)
+            return SparePicture(
+                name: name, bytes: listing.size(path), versions: versions, daysLeft: isWaiting ? records.daysLeft(name, now: now) : nil
+            )
         }.sorted { ($1.bytes, $0.name.description) < ($0.bytes, $1.name.description) }
     }
 

@@ -120,7 +120,7 @@ extension WordReport {
         case leftOutBefore, moviesAndSounds
         // Left out when a Word file is made.
         case unplacedSections, unwrittenScenes, emptySections, sceneTitles, privateNotes, privateDecisions
-        case storyRecord, missingPictures, unknownElements, unknownStyles, controlCharacters
+        case storyRecord, removedPictures, missingPictures, unknownElements, unknownStyles, controlCharacters
         // Changed when a Word file comes in.
         case trackedInsertions, trackedMoves, trackedFormatting, endnotes, noteMarks, fields, internalLinks
         case pictureLinks, croppedPictures, listNumbers, headingNumbers, highlights, colours, capitals, alignment
@@ -142,7 +142,7 @@ extension WordReport {
                  .headersAndFooters, .tableOfContents, .linkedPictures, .unreadablePictures, .picturesInside, .drawings,
                  .embeddedObjects, .fieldChoices, .documentDetails, .placeholders, .readingAids, .unknownSymbols, .macros, .unrecognised,
                  .leftOutBefore, .moviesAndSounds, .unplacedSections, .unwrittenScenes, .emptySections, .sceneTitles, .privateNotes, .privateDecisions,
-                 .storyRecord, .missingPictures, .unknownElements, .unknownStyles, .controlCharacters:
+                 .storyRecord, .removedPictures, .missingPictures, .unknownElements, .unknownStyles, .controlCharacters:
                 .leftOut
             case .trackedInsertions, .trackedMoves, .trackedFormatting, .endnotes, .noteMarks, .fields,
                  .internalLinks, .pictureLinks, .croppedPictures, .listNumbers, .headingNumbers, .highlights,
@@ -190,6 +190,7 @@ extension WordReport {
             case .privateNotes: ("1 private note was left out.", "# private notes were left out.")
             case .privateDecisions: ("1 decision was left out.", "# decisions were left out.")
             case .storyRecord: ("The story record was left out.", "The story record was left out, with # people, places and questions.")
+            case .removedPictures: ("1 picture was removed from the project earlier, so it was left out. Its caption is there.", "# pictures were removed from the project earlier, so they were left out. Their captions are there.")
             case .missingPictures: ("The file of 1 picture is missing, so it was left out.", "The files of # pictures are missing, so they were left out.")
             case .unknownElements: ("1 element made by a newer version was left out.", "# elements made by a newer version were left out.")
             case .unknownStyles: ("1 kind of text style is unknown to this version and was left out.", "# text styles are unknown to this version and were left out.")

@@ -437,18 +437,6 @@ public final class ProjectSession {
         return .some(history.past.last?.after)
     } }
 
-    /// Takes back a change that was only right together with something that then failed. Nothing of it stays, also no step
-    /// for Redo. If the author went on meanwhile, it stays an ordinary step.
-    func takeBack(to previous: Project, ifLatest step: UUID?) {
-        guard let step, history.past.last?.id == step else { return }
-        let changed = project
-        history.forgetLatest()
-        package.project = previous
-        run = nil
-        schedule()
-        tell(.edit, previous: changed)
-    }
-
     private func travel(_ move: (inout ProjectHistory, inout Project, inout WritingHistory) -> Place??) -> Bool {
         guard isEditable, !isHeld, group == nil else { return false }
         finishComposing()

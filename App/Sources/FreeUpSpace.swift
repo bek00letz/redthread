@@ -87,16 +87,26 @@ struct SparePicturesView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Free up space").font(.headline)
-                Text("These pictures aren’t in the book any more. The project’s file still keeps them for its older versions.")
+                Text("These pictures aren’t in the book any more. The project’s file still has them.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            List(model.pictures) { picture in
-                SparePictureRow(picture: picture, model: model)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(model.pictures) { picture in
+                        SparePictureRow(picture: picture, model: model)
+                            .overlay(alignment: .bottom) {
+                                if picture.id != model.pictures.last?.id { Divider().padding(.leading, SparePictureRow.textStart) }
+                            }
+                    }
+                }
             }
-            .listStyle(.bordered)
-            // A row is about 56 points high. A few are shown whole, and more can be scrolled.
-            .frame(height: min(CGFloat(model.pictures.count) * 56 + 12, 292))
+            .scrollBounceBehavior(.basedOnSize)
+            // Up to five are shown whole, and more can be scrolled.
+            .frame(height: CGFloat(min(model.pictures.count, 5)) * SparePictureRow.height)
+            .background(.quinary)
+            .clipShape(.rect(cornerRadius: 10, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator, lineWidth: 0.5) }
             HStack {
                 Toggle("Choose all", isOn: $model.isEveryChosen)
                 Spacer()
@@ -137,21 +147,28 @@ private struct SparePictureRow: View {
     @State private var isRead = false
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
 
+    static let height: CGFloat = 56
+    /// Where the words begin: the edge, the checkbox, the picture and the space between them.
+    static let textStart: CGFloat = 12 + 16 + 12 + 48 + 12
+
     var body: some View {
-        Toggle(isOn: Binding { model[picture.name] } set: { model[picture.name] = $0 }) {
+        HStack(spacing: 12) {
+            // The words beside it belong to the row, or the checkbox would keep to their first line.
+            Toggle(spoken, isOn: Bindable(model)[picture.name]).toggleStyle(.checkbox).labelsHidden().frame(width: 16)
             HStack(spacing: 12) {
                 thumbnail
                 Text(picture.versionWords).lineLimit(2)
-                Spacer(minLength: 8)
-                Text(picture.bytes.formatted(.byteCount(style: .file))).foregroundStyle(.secondary).monospacedDigit()
+                Spacer(minLength: 0)
+                Text(size).foregroundStyle(.secondary).monospacedDigit()
             }
-            .padding(.vertical, 4)
-            .contentShape(.rect)
+            .accessibilityHidden(true)
         }
-        .toggleStyle(.checkbox)
+        .padding(.horizontal, 12)
+        .frame(height: Self.height)
+        .contentShape(.rect)
+        .onTapGesture { if !model.isBusy { model[picture.name].toggle() } }
         .disabled(model.isBusy)
         .help(picture.allVersions())
-        .accessibilityLabel("Picture, \(picture.bytes.formatted(.byteCount(style: .file))), \(picture.versionWords)")
         .task {
             let found = await model.preview(picture.name)
             withAnimation(isMotionReduced ? nil : .spring(duration: 0.25)) {
@@ -160,6 +177,9 @@ private struct SparePictureRow: View {
             }
         }
     }
+
+    private var size: String { picture.bytes.formatted(.byteCount(style: .file)) }
+    private var spoken: String { "Picture, \(size), \(picture.versionWords)" }
 
     private var thumbnail: some View {
         ZStack {

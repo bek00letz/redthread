@@ -14,8 +14,10 @@ extension ProjectSession {
     /// The pictures in the file that the book does not show, largest first.
     public func sparePictures() async throws(VersionFailure) -> [SparePicture] {
         let journal = journalFolder
-        return try await look { [folders] package in
-            try package.sparePictures(needs: JournalClaims.pictures(of: package.project.id, besides: journal, in: folders))
+        return try await look { [folders, history] package in
+            var needs = try JournalClaims.pictures(of: package.project.id, besides: journal, in: folders)
+            needs.own.formUnion(history.pictures.map(\.fingerprint))
+            return try package.sparePictures(needs: needs)
         }
     }
 
@@ -33,30 +35,34 @@ extension ProjectSession {
         do { return try result.get() } catch { throw VersionFailure(error, file: package.location) }
     }
 
-    /// Takes pictures out of the book and out of every version, and saves. When this returns, they are gone from the file.
-    /// Undo then brings back their places and captions, not the pictures. If it throws, all of them are still there.
+    /// Takes pictures out of the file, out of every version and out of the book. When this returns, they are gone. Undo then
+    /// brings back their places and captions, not the pictures.
+    ///
+    /// The file comes first. The open book lets go of them only once that is saved, so if this throws, nothing was changed:
+    /// not the text, whatever the author typed meanwhile, and no step of Undo or Redo.
     /// - Parameter fromBook: false if the author was only asked about older versions. A picture the book shows again by
     ///   then is refused, and none goes.
     public func removePictures(_ names: Set<AssetName>, fromBook: Bool) async throws(VersionFailure) {
         guard isEditable else { throw .readOnly }
-        finishComposing()
-        let before = project
-        var step: UUID?
-        if fromBook, !names.isDisjoint(with: before.pictures) {
-            endRun()
-            do {
-                try change(names.count == 1 ? "Remove picture" : "Remove pictures") { project, ids in
-                    for name in names { try project.removePicture(name, ids: &ids) }
-                    return nil
-                }
-            } catch { throw VersionFailure(error, file: package.location) }
-            step = history.past.last?.id
+        func remove(_ names: Set<AssetName>, from project: inout Project, _ ids: inout IdentityMaker) throws {
+            for name in names.sorted(by: { $0.description < $1.description }) { try project.removePicture(name, ids: &ids) }
         }
-        var copy = await snapshot()
+        var copy = await snapshot(), ids = IdentityMaker()
+        let before = copy.project
         copy.removePictures(names)
-        do { try await save(copy) } catch {
-            takeBack(to: before, ifLatest: step)
-            throw VersionFailure(error, file: package.location)
+        do {
+            if fromBook { try remove(names, from: &copy.project, &ids) }
+            try await save(copy)
+        } catch { throw VersionFailure(error, file: package.location) }
+
+        // One that was pasted again meanwhile is a new picture, and stays.
+        let gone = names.filter { package.isRemoved($0) }
+        guard fromBook, !gone.isDisjoint(with: project.pictures) else { return }
+        let after = copy.project
+        // If the book is just being closed this is refused. The file is right already.
+        _ = try? change(gone.count == 1 ? "Remove picture" : "Remove pictures") { project, ids in
+            if project == before, gone == names { project = after } else { try remove(gone, from: &project, &ids) }
+            return nil
         }
     }
 }
@@ -82,10 +88,16 @@ extension PictureUse {
 extension SparePicture {
     private var names: [String] { versions.map { SavedVersion(version: $0, words: nil).shownName } }
 
-    /// Which versions show it, short enough for one line.
+    /// Which versions show it, or how long it stays without any. Short enough for two lines.
     public var versionWords: String {
         switch names.count {
-        case 0: "In no older version"
+        case 0:
+            switch daysLeft {
+            case nil: "In no version. Undo can still bring it back"
+            case 0?: "In no version, goes by itself with the next save"
+            case 1?: "In no version, goes by itself in 1 day"
+            case let days?: "In no version, goes by itself in \(days) days"
+            }
         case 1, 2: names.formatted(.list(type: .and))
         default: "\(names[0]) and \(names.count - 1) more"
         }
@@ -93,7 +105,8 @@ extension SparePicture {
 
     /// All of them, with their days.
     public func allVersions(now: Date = .now) -> String {
-        zip(names, versions).map { "\($0) · \(LibraryProject.words(for: $1.created, now: now))" }.joined(separator: "\n")
+        if versions.isEmpty { return versionWords }
+        return zip(names, versions).map { "\($0) · \(LibraryProject.words(for: $1.created, now: now))" }.joined(separator: "\n")
     }
 }
 

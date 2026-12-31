@@ -89,6 +89,26 @@ struct PictureRoomTests {
         #expect(book.package.notices == [] && book.package.isRemoved(unused))
     }
 
+    @Test("The days that are left are those until the save that takes it")
+    func daysLeft() throws {
+        var book = try Book()
+        let unused = try book.addUnused()
+        func left(_ day: Double) throws -> Int? {
+            try book.package.sparePictures(needs: PictureNeeds(), now: Self.start + day * Self.day).first { $0.name == unused }?.daysLeft
+        }
+        #expect(try left(0) == 30 && left(2.5) == 28)
+        for day in stride(from: 6.0, through: 18, by: 6) { try book.save(day: day) }
+        #expect(try left(18) == 12)
+        #expect(try left(25) == 5 && left(60) == 5, "No more than a week counts at once")
+        #expect(try left(-10) == 30, "The clock went back")
+        try book.save(day: 24)
+        #expect(try left(29.5) == 1 && left(30) == 0)
+        #expect(try book.package.sparePictures(needs: PictureNeeds(own: [unused.fingerprint])).first { $0.name == unused }?.daysLeft == .some(nil))
+        #expect(try book.package.sparePictures(needs: PictureNeeds()).first { $0.name == book.older }?.daysLeft == .some(nil))
+        try book.save(day: 30)
+        #expect(!book.has(unused))
+    }
+
     @Test("Saving again on the same day writes the same file")
     func sameBytes() throws {
         var book = try Book()
