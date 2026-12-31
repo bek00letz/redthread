@@ -167,13 +167,13 @@ final class RenameController {
                 people.renamed(item, names: new.names)
                 UndoDesk.shared.offer(session)
                 (split.view.window?.windowController as? ProjectWindowController)?.say(.renamed(new.oldName, new.newName, new.count))
-            case let failure as VersionFailure:
-                if let window = split.view.window { failure.words(.renaming, app: Product.name).show(on: window) }
-                workSoon(after: 0)
-            default:
+            case _? where !isCurrent:
                 // They wrote on while the version was being saved. The list shows what is new, if anything is.
                 isPressed = true
                 workSoon(after: 0)
+            case let failure?:
+                let failure = failure as? VersionFailure ?? .notSaved("\(failure)")
+                if let window = split.view.window { failure.words(.renaming, app: Product.name).show(on: window) }
             }
         }
     }
