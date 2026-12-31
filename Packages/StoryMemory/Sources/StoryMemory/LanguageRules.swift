@@ -43,6 +43,20 @@ public enum LanguageRules {
     static let markersBefore: Set<String> = ["another", "other", "different", "second", "younger", "elder", "older"]
     static let markersAfter: Set<String> = ["elder", "younger", "senior", "junior", "sr", "jr", "ii", "iii"]
 
+    /// Words before a name that tell one from another with the same name, and which of the two they mean.
+    static let sides: [String: Side] = ["old": .elder, "older": .elder, "elder": .elder, "big": .elder, "young": .younger, "younger": .younger, "little": .younger]
+    static let sideEndings: [String: Side] = ["senior": .elder, "sr": .elder, "elder": .elder, "junior": .younger, "jr": .younger, "younger": .younger, "ii": .younger, "iii": .younger]
+    /// "The younger Mara" has an elder one beside her. "Old Tom" may be the only Tom.
+    static let comparatives: Set<String> = ["older", "elder", "younger"]
+    static let demonstratives: Set<String> = ["this", "that"]
+    static let countWords: Set<String> = ["two", "both", "three", "four", "several"]
+    static let callingWords: Set<String> = ["called", "named", "christened"]
+    static let alsoWords: Set<String> = ["also", "likewise"]
+    static let relations: [String: Side] = Dictionary(uniqueKeysWithValues:
+        ["father", "mother", "grandfather", "grandmother", "grandpa", "grandma", "granny", "uncle", "aunt", "auntie"].map { ($0, .elder) }
+            + ["son", "daughter", "grandson", "granddaughter", "grandchild", "nephew", "niece", "child", "baby", "boy", "girl"].map { ($0, .younger) }
+    )
+
     /// Words before a month or weekday that make it a date.
     static let beforeDates: Set<String> = [
         "in", "on", "of", "since", "until", "till", "by", "last", "next", "this", "every", "each",
