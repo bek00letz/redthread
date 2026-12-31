@@ -1,0 +1,253 @@
+# The model connection
+
+A proposal for how the app connects to a language model. Nothing of it is built, and the author hasn't seen it yet. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
+
+**In short**
+
+- One door in the app for every job and every model: Apple's, one that runs on this Mac, or an online one with the author's own key.
+- Apple's model stays the default until the author picks another. One choice for everything, and a different one per job where wanted.
+- A book goes online only after a yes for that book and that service. It is read when the author says so, not by itself.
+- Before the yes the app shows how much text it is, not an amount of money.
+- First to build: the door itself with Apple's model behind it, then one model on this Mac, then family ties for the People board.
+
+**For the author to decide**
+
+1. **Does online reading start by itself, or with a button?** Recommended: a button. It keeps sending and cost in sight.
+2. **One yes per book and service, for all jobs?** Recommended: yes.
+3. **Amount of text, or money?** Recommended: text, with a link to the prices.
+4. **A signing certificate before the first key?** Recommended: yes. Apple's costs a yearly fee.
+
+Six pictures go with this, each light and dark: adding a model, the key, the yes, a model for each job, no credit left, and the quick change. They are drawn from real views off screen, with invented words, and kept outside the repository.
+
+## 1. The jobs
+
+Plain rules go first. The model gets what they may have missed. Plain search then checks every quote. The author decides.
+
+| Job | Now | Text it needs at once | Answer | How strong a model |
+| --- | --- | --- | --- | --- |
+| Names, who is who | Built, with Apple's | A few paragraphs | Short list | Small is enough: 84 of 113 people in our test |
+| Sorting a short phrase | Built, with Apple's | One phrase | One word from a list | Small |
+| Traits and changed facts | Rules only | A scene or chapter | List with quotes | Middle. Apple's was poor at listing facts |
+| **Ties between people** | Rules only | A chapter, and who is known already | Two people, the tie, a quote | Middle |
+| Plot and places boards | Planned | A chapter, then the short results of all | List with quotes | Middle |
+| Ask me something | Rules only | What was found, and one passage | One question, never an answer | Middle |
+| Help with wording | Planned | The selected words and a little around them | What isn't working, then a few versions | Middle to strong |
+| Critique | Planned | A chapter to the whole book | Remarks with quotes | Strong |
+| Structure from an idea | Tried, with Apple's | The idea | List | Small to about 300 words, then middle |
+
+- **Ties come first.** In our own trials rules alone found 2 of 48 family ties in one novel. The People board is nearly empty without this.
+- **What can share one reading:** traits, changed facts, ties, plot and places all need the same chapter. So the text is sent once, not five times. Names stay apart, because Apple's model does them well and for nothing.
+- **What can't be shared:** wording, critique and Ask me something. They start from something the author does.
+- Apple's model holds 4,096 tokens, question and answer together, as measured on this Mac without sending it any text. A token is a piece of a word, and this is about 2,500 words or fewer. A chapter often doesn't fit, so there it reads in parts and misses ties that span two of them.
+
+## 2. Connecting
+
+Nothing is asked at first launch. Without a model everything works as today.
+
+**From no model to "it works"**
+
+| | What the author does | What the app does |
+| --- | --- | --- |
+| Apple's | Nothing | Uses it if it is there. If not, says why in People and places, as today |
+| Ollama, LM Studio | Opens that app, picks a model | Looks on this Mac when "Add a model" is open, lists the models, tries one |
+| Online | Pastes a key, picks a model | Asks the service for its list of models, tries one |
+| Another service | Gives its address, a key, a name | The same |
+
+- **The try-out** uses a page we invented. It checks that names come back, that quotes stand in the text, and how long it took. So "It works" means it works for this job, not only that something answered. For an online model it costs a fraction of a cent.
+- **The key** lives in the Mac's keychain. It is never in the book's file, the settings file, a log or an error message. After it is pasted it can be replaced or removed, not shown.
+- **Before keys: a signing certificate.** The app is signed without one today. As far as Apple's notes tell, macOS then takes each new build for a different app, and would ask for permission to read the key after every update. Not tried, because that would have made this Mac ask.
+
+**When something is wrong.** The words stand where the job is, never over the page. What was found stays.
+
+| What happened | What it says | Then |
+| --- | --- | --- |
+| Wrong key | Anthropic didn't accept the key. It may have been deleted, or a part is missing. | Paste it again |
+| No credit | There is no credit left at Anthropic. Add some on their site, then choose Go on. | Open their site, or another model |
+| The author's own limit | You reached the limit you set at Anthropic. | Open their site, or another model |
+| No network | This Mac is offline. Reading goes on when it is back. | Nothing to do |
+| Slow or busy | Anthropic is busy. Trying again in a minute. | Nothing. After three times it stops and says so |
+| A refused passage | The model wouldn't read 2 passages. Plain rules read them. | Show them, or try another model |
+| Model is gone | Claude Sonnet 5.6 is no longer offered. Pick another to go on. | The list. The app never picks a paid model itself |
+| Local app closed | Ollama isn't open. | Open Ollama |
+| Local model too weak | This model's answers can't be used for ties. | Another model |
+
+Services say these apart: a wrong key, no credit, too fast, too long and a missing model each have their own answer. Two of them send "too fast" and "no credit" under the same number (429), so the app has to read the reason as well. Anthropic also gives the date on which a model ends, so the app can say so before.
+
+## 3. Consent
+
+**What is asked:** "Send this book to Anthropic?" **When:** the first time a job would send text of this book there, not when a key is added. **Once per:** book and service. It holds for all jobs, on this Mac.
+
+- Another service, another book or a copy of the book asks again. Another model of the same service doesn't.
+- Once per job would be five questions about the same text going to the same place. People stop reading those.
+- It isn't in the book's file, so nobody else's Mac inherits the yes. docs/FORMAT.md already says so.
+- Return doesn't press "Send and read".
+- An idea typed in before there is a book has its own small question.
+- **What goes:** the text of chapters, and for ties the names already known. **What doesn't:** notes, pinboard, title, the author's name, the names of files. Notes can be added later, with a question of their own.
+- The yes can be taken back at any time. What was sent can't be.
+
+**What was sent** is a list on this Mac: when, which job, which chapters, how many words, to whom, which model. Before the yes, "See what is sent" shows one real request in full. The list keeps no copy of the text and goes nowhere.
+
+**"Local" is not always local.** An address on this Mac proves nothing:
+
+- Ollama also offers models that run on its own servers, at the same address. It marks them, so the app can tell. They count as online.
+- LM Studio can pass a question on to another of the author's computers. Its list doesn't say so. The app has to say "LM Studio may use another computer of yours".
+- Any other address that isn't this Mac counts as online and asks.
+
+**What services say about text sent with a key**
+
+| Service | Training | Kept | Sure? |
+| --- | --- | --- | --- |
+| Anthropic: [training](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training), [keeping](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) | No, unless allowed or sent as feedback | Up to 30 days. If flagged up to 2 years, and the score of that check up to 7. Some models have their own rule | Yes, pages of July and August 2026 |
+| [OpenAI](https://developers.openai.com/api/docs/guides/your-data) | No, unless allowed | Up to 30 days to look for misuse. Answers longer unless told not to, so the app always says not to | Yes |
+| [Google, paid](https://aistudio.google.com/docs/terms) | No | [55 days](https://aistudio.google.com/docs/usage-policies) to look for misuse | Yes |
+| [Google, unpaid](https://aistudio.google.com/docs/terms) | **Yes, and people may read it.** Not in the European Economic Area, Switzerland and the United Kingdom | Unsure | The rule yes. The app can't see whether a key is paid |
+| [Mistral](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training) | **May, unless switched off** in its settings | Not found | Unsure |
+| [xAI](https://docs.grok.com/docs/resources/faq-api/security) | No, unless allowed | 30 days | Yes |
+| [OpenRouter](https://openrouter.ai/docs/guides/privacy/provider-logging), a middleman | Depends on who answers | Depends on who answers | Yes. The app would ask it, with every question, to use only those that keep nothing |
+
+- The question shows this line for the service, with the date we looked and a link. For "Another service" it says "We don't know what this service does with your text."
+- For Google it asks to check that the key is a paid one.
+
+## 4. Cost
+
+**Show the amount of text, not money.** Recommended, because prices don't hold still: Google's Gemini 3.8 Flash doubles on 1 January 2027, the day after this was written. Anthropic, OpenAI and Google don't give prices in their lists of models, so an amount in the app would be typed in by us, and wrong sooner or later. OpenRouter does give them, and there it can be shown.
+
+The question says how many words, roughly how many tokens, that the author pays the service, and links to its price page. Afterwards "What was sent" shows what was really used, which every service reports with its answer.
+
+**So that it's clear what we are talking about**, a novel of 120,000 words, read once for ties and facts, at prices of 31 December 2026:
+
+| | About |
+| --- | --- |
+| A small model | 5 cents |
+| A middle one | 1 dollar |
+| A large one | 1.50 to 4.50 dollars |
+
+This is worked out, not measured: 200,000 to 260,000 tokens to read and 30,000 to 60,000 to answer. Models that think before they answer use more, and we don't know how much. The smallest amount Anthropic sells is 5 dollars.
+
+**What keeps it small**
+
+- Every answer is kept with a fingerprint of its passage. Only changed passages are read again. This is how reading works today.
+- One reading for five jobs, as in part 1.
+- Online reading starts with a button: "Read 3 changed chapters". A day of rewriting is then one reading, not thirty.
+- Anthropic and OpenAI take half the price if an answer may take up to a day. Good for a first reading, later. Anthropic keeps such questions for 29 days.
+- Counting tokens at a service would send the text. So the app estimates by itself, a little too high.
+
+## 5. Choosing per job
+
+- **The default** is in Settings, under Models: one choice for everything. Below it one row per job, which says "Same as above" until it is changed.
+- **The quick change** is where the job is. People and places says in its quiet line "Names read by Apple's model", with Change beside it. The boards have the same line. Wording and critique have it in their own panel. It opens a menu: same as everything else, the models already added, no model, Models…
+- No new button in the window or toolbar, and nothing on the page.
+- The menu says for each model whether it is on this Mac or online. Choosing an online one for a book without a yes shows the question of part 3.
+- A model that failed the try-out for a job is still there, with "Not good enough for ties" below it.
+- A choice holds for all books. Whether a book may be sent is a matter of that book.
+
+## 6. Under it
+
+**One boundary.** Today there are three separate ones, for names, for phrases and for ideas. Each has its own copy of the talk with Apple's model, and there are two lists of what can go wrong. They stay as the jobs' own doors, and all go through one below them:
+
+```swift
+public protocol LanguageModel: Sendable {
+    /// What it is, where it runs, how much it holds.
+    var card: ModelCard { get }
+    func answer(_ question: ModelQuestion) async throws(ModelProblem) -> ModelAnswer
+}
+```
+
+- A question has the job, the instructions, the passage kept apart from them, and the shape of the answer. An answer has the parts and what was used. There is one list of problems, that of part 2.
+- **The shape** is the model's own matter. Online and local models take a strict form. Apple's gets plain lines, because its filter refused dark fiction in the form and not in lines.
+- **Quotes** are checked in one place, for every job: the words must stand in that passage, or the answer is dropped. The author never sees a dropped one.
+- **Stopping:** each key press stops reading on this Mac, as today. Online it lets the one question finish, since it is paid already.
+- **Trying again:** as today. A second time at once, then a rest. The service's own waiting time wins.
+- **One question at a time** per model. The author's own comes before reading.
+- **What is kept:** the answer, the fingerprint of the passage, the job and the model. Another model's answers come beside, not in place of the old ones. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
+- **No sentences in that file.** docs/READING.md promises it. A quote is kept as its place in the passage and read from the book again.
+
+**Go or Swift: Swift.** docs/PLAN.md has decided it already: the app has the models and the keys, and the engine gets neither keys nor network. Looking again gives the same answer.
+
+| | The engine's code in Go | A Swift client |
+| --- | --- | --- |
+| Sandbox | The engine would need the network. Today it can't send the book anywhere, and that is worth keeping | One small part gets it |
+| Key | Through a command-line tool, and else into a settings file | The keychain directly |
+| Answers | Free text only | Strict forms, what was used, clear problems |
+| Models | Names are written into the code | Asked from the service |
+| Upkeep | About 260 useful lines, in code we keep unchanged | About the same, ours |
+
+**Where the network is.** The app can't go online at all today. It should stay so. A small helper inside the app gets the permission, and nothing else: no files, only one question with its key. Then "nothing leaves without a yes" is checked in one place. Even a model on this Mac needs that permission.
+
+**Apple's own way to plug in other models** came with macOS 27. The app runs from macOS 26, and that way hides what went wrong and what was used. Anthropic's piece for it is a beta. So not now. It can become one more model behind the boundary. Apple's cloud model is only for apps from the App Store, so it isn't possible for now.
+
+**New services.** Four ways of talking cover them: the one most services copied from OpenAI, Anthropic's, Ollama's own (the only one in which the app can set how much text fits), and Apple's.
+
+- A service is a row in a table: name, address, way of talking, pages for keys, prices and privacy.
+- New **models** appear by themselves, from the service's list.
+- New **services** work at once through "Another service". A row with a name comes with an update.
+- The table is not loaded from the internet. That would be a request nobody said yes to, and whoever changed the table could send books elsewhere.
+
+**Testing without sending anything**
+
+- Every job is tested with an invented model, as today.
+- The ways of talking are tested with recorded answers, put in place of the network: good ones, each problem, a broken form, a cut-off answer, a slow one.
+- A test that no request goes out without a yes, and one that the key never stands in a log, a file or an error.
+- The keychain is behind a protocol, with an invented one in tests.
+- How good a model is, is measured on public-domain novels, by hand and by whoever has the key. Never in the automatic checks.
+
+## 7. What could go wrong
+
+| | What stops it |
+| --- | --- |
+| Instructions hidden in an imported text | The passage is marked as a text to read. A model can only answer in a form. It can't open, send or change anything. The worst is a wrong suggestion. Marking alone doesn't stop it, the missing powers do |
+| An invented quote | Plain search. Not in the passage, not shown |
+| A real quote that doesn't prove the tie | Search can't see that. The author sees the quote beside the question, and decides |
+| An answer in another shape | Dropped, asked once more, then the passage waits. The app never guesses |
+| An answer after the text changed | The fingerprint no longer fits, so it is dropped |
+| Two jobs at once | One line per model. The same passage is never asked twice |
+| 16 GB of memory | See below |
+| Endless paid questions through a mistake | A stop at twice the amount shown. Then it asks |
+| A link to a bad address in "Another service" | Only secure addresses, except on this Mac. So another computer at home without one doesn't work at first. The key goes only to the address it was entered for |
+| Another program answers in place of Ollama | Can't be ruled out. It would have to run on this Mac already |
+
+**A model on a Mac with 16 GB.** A model of 8 billion parts takes about 5 GB and fits. One of 14 takes 9 and is tight. One of 30 takes 19 and doesn't. LM Studio says that those under 7 often can't keep to a form. So 8 is the size to try. The app warns before a model that is too big, asks one question at a time, and lets the model go when reading is done. It waits when memory is short. Ollama cuts to about 4,000 tokens on such a Mac unless told otherwise, so the app sets it, and checks how much was really read.
+
+## 8. Order, and what is costly to change
+
+| | Step | What the author has after it |
+| --- | --- | --- |
+| 1 | The boundary, with Apple's model behind it and the three jobs moved onto it | Nothing new. It must find the same as before |
+| 2 | Ollama and LM Studio, the helper, adding a model, the try-out | A stronger model with nothing sent |
+| 3 | Ties for the People board, measured on a public-domain novel | **A People board with people in it** |
+| 4 | Certificate, keychain, the yes, what was sent, Anthropic and one more | Online models |
+| 5 | The rows per job, other services, traits and facts in the same reading | Choice |
+| 6 | Ask me something, wording, critique, each with a proposal of its own | |
+
+If the author has no local model and doesn't want one, step 4 comes before 3.
+
+**Costly to change later**
+
+| Decision | Recommended | Why it is costly |
+| --- | --- | --- |
+| What a yes covers | Book and service | A yes given for less can't be stretched to more |
+| Where the network is | Only in the helper | Hard to take back from the app once parts use it |
+| How answers are kept | With passage, job and model, without sentences | Else everything is read, and paid, again |
+| What the author decides | Apart from any model | It is in the book's file |
+| The passage apart from the instructions | From the first job | Else every job is rewritten |
+
+## Tried, not sure, and where the papers disagree
+
+**Tried:** the size of Apple's model was read on this Mac. The pictures were drawn and looked at. No model was called, no key was used, and nothing was sent but requests for public pages.
+
+**Not sure**
+
+- How many ties any model finds. That is what step 3 measures, and the whole order leans on it.
+- The cost, until one real novel is read.
+- How the keychain behaves without a certificate.
+- What Ollama does with a text that is too long. Its pages don't say.
+- Whether a local model at 8 billion parts is good enough in languages other than English.
+
+**Pages the rest rests on:** prices of [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing) and [Google](https://aistudio.google.com/docs/pricing); Ollama on [text length](https://docs.ollama.com/context-length) and its [online models](https://docs.ollama.com/cloud); LM Studio on [forms](https://lmstudio.ai/docs/developer/openai-compat/structured-output) and [other computers](https://lmstudio.ai/docs/lmlink); Apple on [the keychain](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains), [its cloud model](https://developer.apple.com/private-cloud-compute/) and [plugging in other models](https://developer.apple.com/videos/play/wwdc2026/339/).
+
+**Where the papers disagree**
+
+- docs/FLOW-REVIEW.md lets online reading start only with a button. The task for this proposal speaks of reading in the background. Here: a button starts it, and then it runs in the background.
+- docs/PRODUCT.md, AGENTS.md and docs/PLAN.md ask for consent for each book. The task leaves it open. Here it is for each book, and for each service as well, which is stricter.
+- docs/FACTS.md has a door for facts and pairs from another reader, but none for ties between two people. Step 3 needs one.
+- docs/PLAN.md settles Go or Swift, and the task leaves it open. Here the plan holds.
