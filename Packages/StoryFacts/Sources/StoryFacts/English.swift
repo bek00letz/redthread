@@ -64,11 +64,14 @@ extension FactLanguage {
                 + "insisted agreed admitted laughed"),
             // What follows is somebody's word for it.
             "claim": list("said says say tell told tells claimed claims thought thinks believed believes insisted swore lied pretended felt guessed "
-                + "supposed heard hears knew rumour rumor rumoured rumored supposedly apparently allegedly reportedly gossip"),
+                + "supposed heard hears knew rumour rumor rumoured rumored supposedly apparently allegedly reportedly gossip according"),
+            "so": list("so"),
             // Nothing in a sentence with one of these is told as so.
             "unreal": list("if unless will shall can cannot would could might should must maybe perhaps possibly probably wish wished wishes pretend pretended pretending "
                 + "seemed seems seem appeared appears imagine imagined suppose supposed hoped hopes almost nearly"),
             "not": list("not no never nobody none neither nor nothing without hardly scarcely"),
+            // What stands before one of these is told, even if somebody's word for something comes after: "he sang when he thought".
+            "turn": list("when while because until although though but whenever before after"),
             // The phrase before one of these stands, and what comes after is only a comparison.
             "like": list("like as than"),
             "as": list("as"),
@@ -146,11 +149,12 @@ extension FactLanguage {
                 + "minister monk musician nun nurse officer painter pharmacist photographer physician pilot plumber poet policeman porter postman potter "
                 + "priest printer professor sailor schoolteacher scientist sculptor seamstress secretary sergeant servant shepherd shopkeeper singer smith "
                 + "soldier spy steward student surgeon surveyor tailor teacher thief translator vet waiter waitress watchmaker weaver writer"),
-            // How somebody or something looks for good. What passes, such as "wet", is left out on purpose.
-            "describing": list("tall short small big large huge enormous tiny thin fat slim slender stout round square broad wide narrow long "
+            // How somebody or something looks for good. What passes, such as "wet", is left out on purpose. "Flat" and the like
+            // describe a place or a part of the body, but "he was flat" is about something else.
+            "describing": joined(list("low high steep flat wooden stone brick iron tin glass marble tiled thatched", "thing"), list("tall short small big large huge enormous tiny thin fat slim slender stout round square broad wide narrow long "
                 + "thick bald bearded pretty beautiful handsome ugly plain pale dark fair curly straight wavy crooked broken hooked freckled "
-                + "wrinkled bony plump stocky heavy wiry lean gaunt blue-eyed bushy shaggy cropped shaven bare low high steep flat old new ancient "
-                + "young modern wooden stone brick iron tin glass marble tiled thatched gold golden silver missing false"),
+                + "wrinkled bony plump stocky heavy wiry lean gaunt blue-eyed bushy shaggy cropped shaven bare old new ancient "
+                + "young modern gold golden silver missing false")),
             "colour": list("green brown blue grey gray black white red blond blonde fair ginger auburn golden yellow orange purple pink hazel amber "
                 + "copper silver violet turquoise crimson scarlet"),
             // These say how somebody is just now, or nothing about how a part of the body looks.
@@ -192,7 +196,8 @@ extension FactLanguage {
             Contrast(
                 things: ["eye"],
                 values: families("green: green; hazel: green brown; brown: brown dark; amber: brown; dark: dark; black: dark; blue: blue; "
-                    + "grey gray: blue; violet: blue; turquoise: blue green")
+                    + "grey gray: blue; violet: blue; turquoise: blue green"),
+                changedBy: ["lens", "lenses", "contacts"]
             ),
             Contrast(
                 things: ["hair", "beard", "moustache"],

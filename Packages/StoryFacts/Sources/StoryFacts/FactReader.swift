@@ -34,6 +34,8 @@ public struct FactReading: Sendable {
 
     var pages: [Page] = []
     var finders: [Finder] = []
+    /// What was cut out of each page.
+    var phrases: [[Phrase]] = []
     var kinds: [KindRow] = []
 
     /// What a card shows about one person or place.
@@ -69,8 +71,8 @@ public struct FactReading: Sendable {
 /// Reads what the book says about the people and places the memory knows.
 ///
 /// Plain code cuts out the phrases, finds whose they are and how they are said. A model only names the kind of a phrase
-/// where the words don't show it. The author's answers win. Everything but the model's answers is worked out afresh each
-/// time, so a reading after a small change gives what a first reading would.
+/// where the words don't show it. The author's answers win. A reading after a change gives exactly what a first reading
+/// would, but cuts phrases again only in the sections that changed.
 public struct FactReader: Sendable {
     private let sorter: (any PhraseSorter)?
     private let kinds: [KindRow]
@@ -93,14 +95,16 @@ public struct FactReader: Sendable {
     /// - Parameters:
     ///   - record: Who and where is in the story. Without it there is nobody to say anything about.
     ///   - timeline: Where the story is in time, if that is known.
+    ///   - previous: The last reading by this reader. Saves time and changes nothing else.
     public func read(
-        _ project: Project, record: StoryRecord, timeline: Timeline? = nil, answers: [FactAnswer] = [], cache: FactCache = FactCache()
+        _ project: Project, record: StoryRecord, timeline: Timeline? = nil, answers: [FactAnswer] = [], cache: FactCache = FactCache(),
+        previous: FactReading? = nil
     ) async -> FactReading {
         var reading = FactReading()
         reading.kinds = kinds
-        var tags: [BlockID: LanguageTag] = [:]
-        reading.pages = pages(of: project, record, &tags, &reading.report.unknownLanguages)
+        reading.pages = pages(of: project, record, previous, &reading.report.unknownLanguages)
         reading.finders = finders(reading.pages)
+        reading.phrases = phrases(of: reading, previous)
 
         // What the sorter said before still holds if it is the same one, or if there is none now.
         if sorter == nil || cache.sorter == sorter!.fingerprint { reading.cache = cache }
@@ -111,10 +115,10 @@ public struct FactReader: Sendable {
         var found: [Fact] = [], failures = 0
         for index in reading.finders.indices {
             let page = reading.pages[index]
-            for phrase in reading.finders[index].read() {
+            for phrase in reading.phrases[index] {
                 var kind = phrase.kind
                 if kind == nil {
-                    let question = PhraseQuestion(phrase: phrase.question, about: phrase.about, language: tags[page.block]!)
+                    let question = PhraseQuestion(phrase: phrase.question, about: phrase.about, language: page.source.tag)
                     let key = FactCache.key(question)
                     if let answer = reading.cache.answers[key] ?? old[key] {
                         reading.report.reused += 1
@@ -158,8 +162,9 @@ public struct FactReader: Sendable {
     // MARK: The text
 
     private func pages(
-        of project: Project, _ record: StoryRecord, _ tags: inout [BlockID: LanguageTag], _ unknown: inout Set<LanguageTag>
+        of project: Project, _ record: StoryRecord, _ previous: FactReading?, _ unknown: inout Set<LanguageTag>
     ) -> [Page] {
+        let old = Dictionary(previous?.pages.map { ($0.source, $0) } ?? [], uniquingKeysWith: { first, _ in first })
         var names: [BlockID: [Named]] = [:]
         for entity in record.entities {
             for mention in entity.mentions {
@@ -179,15 +184,15 @@ public struct FactReader: Sendable {
         for id in project.outline.all {
             guard let section = project.sections[id], !Pieces.outsideTheStory.contains(section.header.role) else { continue }
             let world = project.world(of: id)
-            func add(_ blocks: [TextBlock], in outer: LanguageTag, isAside: Bool) {
+            func add(_ blocks: [TextBlock], in outer: LanguageTag, isAside: Bool, _ number: Int) {
                 for block in blocks {
                     let tag = block.header.language ?? outer
                     let code = tag.description.lowercased().split { $0 == "-" || $0 == "_" }.first.map(String.init) ?? ""
-                    if let language = languages[code], let page = Page(
-                        block, section: id, world: world, scene: scene, tag: tag, isAside: isAside, language: language,
-                        names: names[block.id] ?? [], time: time
-                    ) {
-                        tags[block.id] = tag
+                    let source = Page.Source(block: block, tag: tag, isAside: isAside, names: names[block.id] ?? [], sceneInSection: number)
+                    if var page = old[source] {
+                        (page.section, page.world, page.scene) = (id, world, scene)
+                        pages.append(page)
+                    } else if let language = languages[code], let page = Page(source, section: id, world: world, scene: scene, language: language, time: time) {
                         pages.append(page)
                     } else if block.length > 0 {
                         unknown.insert(tag)
@@ -195,16 +200,16 @@ public struct FactReader: Sendable {
                     // Footnotes and captions hold paragraphs of their own.
                     for inline in block.inlines {
                         switch inline {
-                        case .footnote(let footnote): add(footnote.content, in: tag, isAside: true)
-                        case .picture(let picture): add(picture.caption, in: tag, isAside: true)
+                        case .footnote(let footnote): add(footnote.content, in: tag, isAside: true, number)
+                        case .picture(let picture): add(picture.caption, in: tag, isAside: true, number)
                         case .text, .unknown: break
                         }
                     }
                 }
             }
-            for blocks in [section.opening] + section.scenes.map(\.blocks) {
+            for (number, blocks) in ([section.opening] + section.scenes.map(\.blocks)).enumerated() {
                 scene += 1
-                add(blocks, in: project.language(of: id), isAside: false)
+                add(blocks, in: project.language(of: id), isAside: false, number)
             }
         }
         return pages
@@ -229,6 +234,30 @@ public struct FactReader: Sendable {
                 cue = nil
             }
             return Finder(pages: pages, number: index, people: people, writer: writers[index], cue: cue)
+        }
+    }
+
+    /// A phrase depends on its own section, on who writes or speaks, and on what the book shows about its people.
+    private func phrases(of reading: FactReading, _ previous: FactReading?) -> [[Phrase]] {
+        struct Part: Hashable { var pages: [Page.Source]; var voices: [[Who?]] }
+        func parts(_ reading: FactReading) -> [(range: Range<Int>, section: SectionID, part: Part)] {
+            var starts = reading.pages.indices.filter { $0 == 0 || reading.pages[$0 - 1].section != reading.pages[$0].section }
+            starts.append(reading.pages.count)
+            return zip(starts, starts.dropFirst()).map { low, high in
+                let finders = reading.finders[low..<high]
+                return (low..<high, reading.pages[low].section, Part(pages: finders.map(\.page.source), voices: finders.map { [$0.writer, $0.cue] }))
+            }
+        }
+        var old: [SectionID: (part: Part, phrases: [[Phrase]])] = [:]
+        if let previous, previous.finders.first?.people == reading.finders.first?.people {
+            for (range, section, part) in parts(previous) { old[section] = (part, Array(previous.phrases[range])) }
+        }
+        return parts(reading).flatMap { range, section, part in
+            if let known = old[section], known.part == part { return known.phrases }
+            return range.map { index in
+                var finder = reading.finders[index]
+                return finder.read()
+            }
         }
     }
 

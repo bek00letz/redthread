@@ -74,7 +74,7 @@ struct Score {
         for pair in reading.pairs where !text.pairs.contains(where: { covers(pair, $0) }) {
             falseAlarms.append("“\(pair.first.words.quote)” and “\(pair.second.words.quote)”")
         }
-        for (who, senses) in text.nothing {
+        for (who, senses) in text.nothing.sorted(by: { $0.key < $1.key }) {
             guard let one = text.names.first(where: { $0.who == who }), let entity = record.entities.first(where: { $0.names.contains { one.names.contains($0.text) } })
             else { nothing.missing.append(who); continue }
             let said = reading.notFound(about: entity.id).map(\.name.string)

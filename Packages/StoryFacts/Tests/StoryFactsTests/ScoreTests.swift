@@ -19,6 +19,7 @@ struct ScoreTests {
                 let score = Score(text, record, reading)
                 lines += score.report("\(name), \(title)")
                 #expect(score.falseAlarms.isEmpty, "\(name): a false alarm costs the author's trust")
+                #expect(score.owners.wrong.isEmpty, "\(name): what isn't certain to be theirs is a question")
                 #expect((reading.facts + reading.questions).allSatisfy { $0.judgement.certainty < .certain })
                 if sorter == nil { #expect(!reading.report.isComplete) }
             }

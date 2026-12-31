@@ -97,6 +97,28 @@ struct FactTests {
         #expect(await desk.read(cache: again.cache).facts == fresh.facts)
     }
 
+    /// Paragraphs are changed, emptied and put elsewhere at random, and each reading starts from the one before.
+    @Test func readingAgainIsLikeReadingForTheFirstTime() async throws {
+        var text = try PracticeText.story("first-story"), dice = Dice(seed: 11), last: FactReading?
+        let reader = FactReader(sorter: nil)
+        for _ in 0..<25 {
+            let record = await text.record()
+            let again = await reader.read(text.project, record: record, previous: last), fresh = await reader.read(text.project, record: record)
+            #expect(again.facts == fresh.facts && again.questions == fresh.questions && again.pairs == fresh.pairs)
+            last = again
+            let section = text.project.sections[text.project.outline.all.randomElement(using: &dice)!]!
+            var blocks = section.opening
+            let index = blocks.indices.randomElement(using: &dice)!, block = blocks[index]
+            switch Int.random(in: 0..<4, using: &dice) {
+            case 0: blocks[index] = TextBlock(id: block.id, kind: block.kind, text: "Runa had a scar. She was tall.")
+            case 1: blocks[index] = TextBlock(id: block.id, kind: block.kind, text: ExactString(block.plainText.replacing("She", with: "He")))
+            case 2: blocks[index] = TextBlock(id: block.id, kind: block.kind, text: "")
+            default: blocks.shuffle(using: &dice)
+            }
+            try text.project.setSection(ProjectSection(header: section.header, opening: blocks))
+        }
+    }
+
     // MARK: The author's answers
 
     @Test func answersWinAndSurviveEdits() async throws {
@@ -135,6 +157,16 @@ struct FactTests {
         #expect(await desk.read(nil, [.notAbout(desk.words("brown eyes"), desk.id("Mara"))]).pairs.isEmpty)
     }
 
+    @Test(arguments: [
+        "Mara had green eyes in the lamplight.", "Mara's eyes were green with envy.", "Mara had one green eye.", "Mara wore green lenses over her green eyes.",
+        "“Mara has green eyes,” said Tom.", "Mara dreamed that she had green eyes.", "Mara had had green eyes once.", "Mara had hazel eyes.",
+    ])
+    func whatHasAnExplanationIsNoPair(_ sentence: String) async throws {
+        let desk = try await Desk("It rained. " + sentence, "It rained. Mara had brown eyes.")
+        let reading = await desk.read()
+        #expect(reading.pairs.isEmpty && desk.about("Mara", reading).contains("looks: brown eyes"))
+    }
+
     // MARK: Who says it, and when
 
     @Test func aLetterIsWhatItsWriterSays() async throws {
@@ -161,6 +193,31 @@ struct FactTests {
         let desk = try await Desk("Mara had green eyes. In May 1901 the river froze. Mara had red hair.")
         let reading = await desk.read(), facts = reading.facts(about: .item(desk.id("Mara")))
         #expect(facts.count == 2 && facts[0].when == nil && facts[1].when != nil)
+    }
+
+    /// Causes behind wrong or missed facts in the second story, each with other words.
+    @Test(arguments: [
+        ("Tom danced every night when he thought the house was empty.", ["habits: danced every night"]),
+        ("Tom did not always lock the door.", []),
+        ("Mara was tall and thin, with brown eyes.", ["looks: tall and thin", "looks: brown eyes"]),
+        ("Mara was steep.", []),
+    ])
+    func aSentenceSaysNoMoreThanItDoes(_ sentence: String, _ expected: [String]) async throws {
+        let desk = try await Desk("It rained. " + sentence), reading = await desk.read()
+        #expect(reading.facts.map { "\($0.kind): \($0.words.quote)" } == expected)
+        #expect(reading.facts.allSatisfy { $0.saying == .told })
+    }
+
+    @Test(arguments: ["Tom was a thief, or so they said.", "According to Mara, Tom was a thief.", "Mara always said that Tom was a thief."])
+    func aClaimIsNeverPlain(_ sentence: String) async throws {
+        let desk = try await Desk("It rained. " + sentence), reading = await desk.read()
+        #expect(desk.about("Tom", reading) == ["work: a thief"])
+        #expect(reading.facts.count == 1 && reading.facts[0].saying != .told)
+    }
+
+    @Test func whoALetterIsForIsNotItsHe() async throws {
+        let desk = try await Desk("Mara sat. She read it again, and she sighed. Mara sighed, and she rose.", "> Dear Mara, I hear he has a wife in the city.\n\n> Tom")
+        #expect(await desk.read().facts.filter { $0.owner == .item(desk.id("Mara")) }.isEmpty)
     }
 
     // MARK: Places

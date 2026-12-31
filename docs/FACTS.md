@@ -1,0 +1,150 @@
+# What a card says
+
+Status: finds what the book says about its people and places, two facts that don't fit, and every passage that speaks of a fact. No interface yet. The code is in `Packages/StoryFacts`. Rules for the app are marked **App**.
+
+It finds between a third and a half of what a careful reader would. What it shows is mostly right, and it never says that anything is missing from the book.
+
+## How it reads
+
+1. The memory says who and where is in the story, and `StoryTime` says what is speech, a letter, a dream or a memory. There is no second copy of either.
+2. Plain rules cut out short phrases that say how somebody is: "had red hair", "was the harbour master", "lived above the chandlery", "smelled of tar".
+3. The rules decide whose it is. **If that isn't certain, it is a question and never a statement.** "Tom looked at Mara. Her hair was red" is a question until the book has shown that Mara is a "she".
+4. The rules decide how it is said: by the story, or by somebody.
+5. Where the words themselves don't show what kind of fact it is ("carried a pocket watch"), Apple's on-device model names the kind. It sees only the phrase, one at a time.
+6. The author's answers are applied. They always win.
+
+```swift
+let reading = await FactReader(sorter: AppleSorter()).read(
+    project, record: memory.record, timeline: timeline, answers: answers, cache: cache, previous: lastReading
+)
+reading.facts(about: .item(mara))   // her card
+reading.notFound(about: mill)       // look, light, sound, smell
+reading.pairs                       // two that don't seem to fit
+reading.echoes(of: fact)            // every passage that speaks of it
+```
+
+`previous` makes it read only the chapters that changed, and `cache` keeps the model's answers, so the same phrase is never asked about twice. The result is exactly that of a first reading. *Pride and Prejudice* takes about 2 seconds, one changed chapter 0.2. The model takes under a second for a phrase, and the practice stories need about ten each.
+
+**App:** keep the cache with the memory's, on this Mac and never in the project. Keep the last reading in memory.
+
+### Why the model doesn't suggest the facts
+
+That was the first plan. Asked to list what a passage says about its people, Apple's model gave most facts to the wrong person or the wrong sentence, repeated itself, listed events as facts, and found almost nothing about places. Checking its words against the book doesn't help when the words are there and the person is wrong. It is good at one small thing: saying what kind of thing a short phrase is. So that is all it does, and it can't invent anything, because no word of its own is ever shown.
+
+The price is that only sentences built in ways the rules know are read.
+
+## What a fact holds
+
+- The author's own words, the whole sentence, and where they are. Never a summary.
+- A kind. People: looks, body, work, ties, belongings, habits, origin, home. Places: what it is, inside of, holds, look, light, sound, smell. Kinds are rows in a table (`KindRow.standard`). A new one is a new row, and the model is asked about it without new instructions.
+- **How it is said:** told by the story, or said by somebody, with who if that is clear. Letters, claims ("people said that") and what somebody thought or believed count as said. Dreams, conditions, questions, comparisons and what is not so are left out.
+- Whether it was already past there ("had been a baker").
+- The last date on the timeline before it in the same chapter, if there is one.
+- **How sure:** likely or question, as in [MEMORY.md](MEMORY.md). Only the author makes anything certain.
+
+**App:**
+
+- Show the words as a quotation, with a way to the passage. Put "says Pip" beside what is only said. Never mix the two.
+- Questions stand apart from the card, worded as questions: "Whose hair is this?"
+- When `report.isComplete` is false, say that some phrases couldn't be sorted yet, and offer them (`report.unsorted`).
+- The narrator who says "I" has a card for each chapter, because nothing proves that it is the same person throughout.
+
+## Two that don't fit
+
+A question about two sentences, never an error. Only these are compared, because only here can one person not have both: the colour of the eyes, the colour of hair, beard and moustache, and which side a scar, limp, tattoo or birthmark is on.
+
+It stays silent when
+
+- somebody only says one of them, or it is already past, or the person isn't certain
+- the two can be the same colour ("hazel" and "green")
+- the words say that it holds only then or there ("green in the lamplight", "black with anger")
+- the book speaks anywhere of the change: dyed, a wig, the hairdresser, lenses
+- the hair has turned grey or white, which comes with time
+- it says "one green eye".
+
+Birthplaces, jobs and heights are not compared. "Born in Ulm" and "born in Bavaria" can both be true, and the rules can't know that. Apple's model isn't asked, because a wrong alarm costs more than a miss.
+
+**App:** show both sentences, and let the author say that both are right (`.bothRight`). It isn't asked again.
+
+## Not found about a place
+
+`notFound(about:)` names which of look, light, sound and smell the reading found nothing about. If a word nearby hints at one of them, it is left out. It still names some that the book does describe, in words the rules don't know.
+
+**App:** say "Nothing found about smell", never "missing" or "not described yet". Don't offer to write it.
+
+## When the author changes a fact
+
+`echoes(of:)` lists every sentence that speaks of the same thing about the same one, also in speech, dreams and comparisons, and says which may be about somebody else. It works by the words: for "green eyes" it finds every sentence with this person and "eye", and misses "she blinked, green as glass". It changes no text and offers no wording.
+
+## Scores
+
+The first story is the one the rules were made with. The second was written and marked before any of the code and scored once the rules were committed. The agent that wrote the code wrote both, with their marks, so this is a check, not proof. The people and places were named by hand, except where it says so. Every run on GitHub shows the full tables.
+
+"Whose" counts the facts found in marked words. "Pairs" are planted contradictions: one in the first story, two in the second.
+
+| Story | What | Shown, right | Shown, wrong | Question | Missing |
+|---|---|--:|--:|--:|--:|
+| First | Facts | 39 | 1 | 9 | 29 |
+| | Whose | 44 | 0 | 10 | |
+| | Pairs | 1 | 0 | | 0 |
+| | Nothing found | 6 | 3 | | 4 |
+| First, without the model | Facts | 35 | 1 | 9 | 33 |
+| | Whose | 40 | 0 | 10 | |
+| **Second, first time** | Facts | 18 | 6 | 15 | 46 |
+| | Whose | 29 | 1 | 16 | |
+| | Pairs | 0 | 0 | | 2 |
+| | Nothing found | 4 | 1 | | 3 |
+| Second, first time, without the model | Facts | 17 | 5 | 13 | 49 |
+| | Whose | 26 | 1 | 14 | |
+| Second, now | Facts | 21 | 3 | 15 | 43 |
+| | Whose | 31 | 0 | 16 | |
+| | Pairs | 0 | 0 | | 2 |
+| | Nothing found | 4 | 1 | | 3 |
+| Second, now, without the model | Facts | 20 | 1 | 13 | 46 |
+| | Whose | 27 | 0 | 14 | |
+| First, names by Apple's model too | Facts | 35 | 2 | 5 | 37 |
+| | Whose | 38 | 0 | 6 | |
+| | Pairs | 1 | 0 | | 0 |
+| | Nothing found | 0 | 1 | | 8 |
+| Second, names by Apple's model too | Facts | 17 | 3 | 11 | 51 |
+| | Whose | 26 | 0 | 12 | |
+| | Pairs | 0 | 0 | | 2 |
+| | Nothing found | 1 | 0 | | 6 |
+
+The last two are one run by hand on macOS 27.2, with the memory reading the names itself and no answers from the author. No test repeats them. Rooms suffer most, because the model overlooks many of them, and a place the memory doesn't know has no card.
+
+No false alarm in either story (0 of 20 that only look like contradictions), nor in *Pride and Prejudice*.
+
+**The second story is no longer unseen.** Its first score showed five causes that were then fixed: a letter's "he" given to the woman it was written to, "he sang when he thought they were asleep" taken as a claim, "did not always know" losing its "not", a man called "flat", and "small and dark, with grey eyes" read only halfway. The rules changed again after trying some seventy single sentences.
+
+**Both planted pairs in the second story are still missed.** In one the brown eyes belong to a "she" who may be either of two women, so it is a question. The other needs counting: two fingers missing on one hand, three left on the other.
+
+**What got past the checks and is shown as told:**
+
+- "To Mara, Tom was a thief" and "Tom's story was that he was a baker". There is no verb of saying in them.
+- "Tom was a doctor in the play". The words "in the play" are shown, but it counts as his work.
+- "He was still flat", about singing. The model calls it looks.
+- "I kept the tin", said once in passing, is a belonging.
+
+A test holds both stories at no false alarm and no fact given to the wrong person, and nothing is ever certain without the author. It does not hold them at no wrong fact: the three and one above are shown as likely.
+
+## What it cannot do yet
+
+- **It misses more than it finds.** Most of all: what is said to "you" ("You had red hair"), sentences that turn around ("Below the dome was the library"), facts told by events ("she had sold tickets"), and what stands without a verb ("From Vell").
+- A nickname the memory hasn't joined to its name has a card of its own, until the author answers the memory's question.
+- Two people joined by mistake share a card, and may look like a contradiction.
+- After a dream, a photograph or a memory, the rest of the paragraph is read as part of it and left out.
+- **English only.** Another language is one more `FactLanguage`, which is a table of words and no code, as long as the language puts who before the verb and describing words before the thing. Others need more. It also needs a `TimeLanguage`. In a language without a table nothing is read, and `report.unknownLanguages` says so.
+
+## How the answers would be stored
+
+On paper only. Each is a decision in `decisions.json`, as a minor version, so it follows its words, is undone, and is kept in versions.
+
+| Kind | Holds |
+|---|---|
+| `fact` | One passage, the person or place as subject, the kind in `answer` |
+| `not-about` | One passage, the person or place as subject |
+| `misread` (exists) | One passage that says nothing about anyone |
+| `still-fits` (exists) | The two passages that are both right |
+
+An answer is found again at its place, or wherever its paragraph still has the words once. If the words are gone it is listed in `report.unplacedAnswers` and not dropped. **App:** ask about those. The facts themselves are never stored.

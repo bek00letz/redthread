@@ -92,7 +92,8 @@ struct Finder {
             if page.kind == .dialogue { return .said(by: cue) }
             let claims = all.filter { has("claim", $0) && !isTag($0) }
             for claim in claims {
-                // "Varga lived there, and people said …": what stands before the "and" is still told.
+                // "Varga lived there, and people said …": what stands before the "and" is still told. So is "he sang when he thought".
+                if index < claim, (index..<claim).contains(where: { has("turn", $0) }) { continue }
                 if index < claim, (index..<claim).contains(where: { has("and", $0) || tokens[$0 + 1].gap.contains(";") }) , isSubjectAfterAnd(index, claim) { continue }
                 return .said(by: subject(of: claim).flatMap { if case .one(let who) = $0 { who } else { nil } })
             }
@@ -105,7 +106,8 @@ struct Finder {
     /// Whether the claim has a subject of its own after an "and": "and people said", not "or said she did".
     private func isSubjectAfterAnd(_ index: Int, _ claim: Int) -> Bool {
         guard let and = (index..<claim).last(where: { has("and", $0) || tokens[$0 + 1].gap.contains(";") }) else { return false }
-        return claim - and > (has("be", claim - 1) ? 2 : 1)
+        // "A thief, or so they said"
+        return !has("so", and + 1) && claim - and > (has("be", claim - 1) ? 2 : 1)
     }
 
     /// "Said Mara" beside a quotation says who speaks. It is no claim of its own.
@@ -449,11 +451,13 @@ struct Finder {
                 let more = (end + 1)...self.end(from: end + 1)
                 if more.contains(where: { has("colour", $0) }) { take(more, .look) }
             }
-            if let with { readPieces(from: with + 1, of: owner, about, saying, verb: "had", isEarlier: isEarlier) }
+            readWith(with ?? end + 1, of: owner, about, saying, isEarlier)
             return
         }
         let last = endOfDescription(start), words = start...last
-        let isKnown = describes(words)
+        let isKnown = describes(words) && (about == .place || page.value("describing", start) != "thing")
+        // "Small and dark, with grey eyes"
+        if tokens.indices.contains(last + 1), tokens[last + 1].gap == ", " { readWith(last + 1, of: owner, about, saying, isEarlier) }
         if about == .place, let sense = words.compactMap({ page.value("sense", $0) }).first {
             take(words, FactKind(name: ExactString(sense)))
         } else if isKnown {
@@ -461,6 +465,11 @@ struct Finder {
         } else if about == .place || !ends(start, "past") {
             take(words, nil)
         }
+    }
+
+    private mutating func readWith(_ index: Int, of owner: Owner, _ about: EntityKind, _ saying: Saying, _ isEarlier: Bool) {
+        guard has("with", index), tokens.indices.contains(index + 1), tokens[index].stretch == tokens[index - 1].stretch, joins(index + 1) else { return }
+        readPieces(from: index + 1, of: owner, about, saying, verb: "had", isEarlier: isEarlier)
     }
 
     private func kind(of owner: Owner) -> EntityKind {
@@ -611,8 +620,8 @@ struct Finder {
             return
         }
         guard joins(index + 1), !has("be", index + 1), !has("have", index + 1), !has("article", index + 1), !has("preposition", index + 1),
-              tokens[index + 1].name == nil, !ends(index + 1, "going"), !has("describing", index + 1), !has("boundary", index + 1),
-              index > sentence.lowerBound, !has("be", index - 1), !has("have", index - 1),
+              tokens[index + 1].name == nil, !has("claim", index + 1), !ends(index + 1, "going"), !has("describing", index + 1), !has("boundary", index + 1),
+              index > sentence.lowerBound, !has("be", index - 1), !has("have", index - 1), !has("not", index - 1),
               let owner = subject(of: index + 1), kind(of: owner) == .person else { return }
         take(index...end(from: index), of: owner, .person, has("never", index) ? nil : .habits, saying, allowing: [.habits])
     }

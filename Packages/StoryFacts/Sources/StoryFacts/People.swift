@@ -11,7 +11,7 @@ enum Owner: Hashable, Sendable {
 }
 
 /// Works out whom "he" and "she" mean. It only answers when there is nobody else it could be. Otherwise it is a question.
-struct People: Sendable {
+struct People: Hashable, Sendable {
     /// The pronoun each person goes by, where a title says it, or the book shows it again and again.
     private(set) var pronouns: [ItemID: String] = [:]
     private(set) var kinds: [ItemID: EntityKind] = [:]
@@ -24,6 +24,8 @@ struct People: Sendable {
                 kinds[name.item] = name.kind
                 if name.isSure, let title = page.language.value("title", token.key) { titles[name.item] = title }
             }
+            // A letter names whom it is written to, and its "he" is somebody else.
+            guard page.kind != .letter else { continue }
             // "Runa put down her cup": one sentence that is about one person, with a pronoun after the name.
             for sentence in Dictionary(grouping: page.tokens.indices, by: { page.tokens[$0].stretch }).values where !page.stretches[page.tokens[sentence[0]].stretch].isQuoted {
                 let people = Set(sentence.compactMap { page.tokens[$0].person?.item })
@@ -82,7 +84,13 @@ struct People: Sendable {
             return (people, isOpen || !isPassing.isEmpty)
         }
         let here = before(page, index)
-        if !here.people.isEmpty { return here.people.count == 1 && !here.isOpen ? .one(here.people[0]) : .open(here.people) }
+        // In speech and letters the only one named may be the one spoken to: "Dear Mara, he has a wife."
+        let mayBeAddressed = isQuoted || page.kind == .letter
+        func isKnown(_ who: Who) -> Bool { if case .item(let item) = who { pronouns[item] == group } else { false } }
+        if !here.people.isEmpty {
+            let isSure = here.people.count == 1 && !here.isOpen && (!mayBeAddressed || isKnown(here.people[0]))
+            return isSure ? .one(here.people[0]) : .open(here.people)
+        }
         // Nobody so far in this paragraph. Look back in the scene, and be sure only if there was nobody else in it.
         guard !isQuoted else { return nil }
         var nearest: [Who] = [], all: Set<Who> = [], isOpen = here.isOpen

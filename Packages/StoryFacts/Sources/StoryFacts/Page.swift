@@ -33,29 +33,37 @@ struct Token: Sendable {
 
 /// One paragraph, cut into words and sentences, with everybody the memory found in it.
 struct Page: Sendable {
-    var block: BlockID
+    /// All that the words, the sentences and the names in it come from.
+    struct Source: Hashable, Sendable {
+        var block: TextBlock
+        var tag: LanguageTag
+        var isAside: Bool
+        var names: [Named]
+        /// Which scene of its section it stands in.
+        var sceneInSection: Int
+    }
+
+    let source: Source
+    var block: BlockID { source.block.id }
+    var kind: BlockKind { source.block.kind }
     var section: SectionID
     var world: WorldID
     /// Paragraphs with the same number stand in one scene.
     var scene: Int
-    var kind: BlockKind
     var text: String
     var language: FactLanguage
     var tokens: [Token] = []
     var stretches: [ToldStretch] = []
 
-    init?(
-        _ block: TextBlock, section: SectionID, world: WorldID, scene: Int, tag: LanguageTag, isAside: Bool,
-        language: FactLanguage, names: [Named], time: TimeReader
-    ) {
-        self.block = block.id
+    init?(_ source: Source, section: SectionID, world: WorldID, scene: Int, language: FactLanguage, time: TimeReader) {
+        self.source = source
         self.section = section
         self.world = world
         self.scene = scene
-        kind = block.kind
-        text = block.plainText
+        text = source.block.plainText
         self.language = language
-        guard let stretches = time.stretches(of: block, language: tag, isAside: isAside, names: names.map(\.range)) else { return nil }
+        let names = source.names
+        guard let stretches = time.stretches(of: source.block, language: source.tag, isAside: source.isAside, names: names.map(\.range)) else { return nil }
         self.stretches = stretches
         var at = 0
         for word in Words.read(text) {

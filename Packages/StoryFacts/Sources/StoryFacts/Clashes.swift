@@ -57,6 +57,8 @@ struct Clashes {
               // "One green eye" leaves room for another.
               !words.contains(where: { page.has("one", $0) }), !page.stretch(of: thing).contains(where: { contrast.changedBy.contains(page.tokens[$0].key) })
         else { return nil }
+        // "Black with anger", "green eyes in the lamplight": so only then, or only there.
+        guard !contrast.beside.isEmpty || !words.contains(where: { page.has("preposition", $0) }) else { return nil }
         let beside = Set(words.compactMap(part)).intersection(contrast.beside).subtracting(contrast.things)
         guard contrast.beside.isEmpty == beside.isEmpty else { return nil }
         let families = words.compactMap { contrast.values[page.tokens[$0].key] }
