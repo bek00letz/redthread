@@ -70,4 +70,15 @@ final class HistoryTests: AppTestCase {
             }
         }
     }
+
+    func testPicturesWithMoreContrast() throws {
+        try XCTSkipUnless(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast, "Increase contrast is off")
+        for look in ["light", "dark"] {
+            open("history contrast \(look)", ["RehearsalLook": look])
+            row("Yesterday, 53 words written, 475 words deleted").click()
+            Thread.sleep(forTimeInterval: 0.8)
+            keepScreen("history-contrast-\(look)")
+            app.terminate()
+        }
+    }
 }

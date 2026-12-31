@@ -127,6 +127,7 @@ jobs:
             -only-testing:AppUITests/VersionTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/FindTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/WordTests/testPicturesWithMoreContrast \
+            -only-testing:AppUITests/HistoryTests/testPicturesWithMoreContrast \
             -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
       - name: Kill it while typing
         id: kill
