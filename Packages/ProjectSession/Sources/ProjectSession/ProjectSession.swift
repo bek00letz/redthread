@@ -365,10 +365,7 @@ public final class ProjectSession {
             isRefused = false
             return after
         }
-        // Not where another board is still to come: the author did nothing to the one here, so nothing to decide between.
-        var named = changed
-        named.keepNamesOfGone(since: previous)
-        if named.board != changed.board, !package.awaited.contains(PartPath.board) { changed = named }
+        changed = package.namingGone(in: changed, since: previous)
         if !pictures.isEmpty {
             // All of them, or none.
             var package = package

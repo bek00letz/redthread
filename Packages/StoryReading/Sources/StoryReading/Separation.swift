@@ -226,7 +226,7 @@ extension BookReader {
         let names = Set(shared.all.compactMap(reading.record.entity).flatMap(\.names).map(\.text)), kept = try separation.map(places)
         var made: [DecisionID] = []
         try session.change("Join") { project, ids in
-            project.handOver(gone, to: one, called: one == shared.first ? name : reading.entity(one).map(\.label).flatMap { $0 == name ? nil : $0 }, isFirst: one == shared.first, names: names, isLast: separation == nil, reading.record, ids: &ids)
+            try project.handOver(gone, to: one, called: one == shared.first ? name : reading.entity(one).map(\.label).flatMap { $0 == name ? nil : $0 }, isFirst: one == shared.first, names: names, isLast: separation == nil, reading.record, ids: &ids)
             if let separation, let kept {
                 made = project.keep(kept, separation.people.map { $0.id ?? one }, first: shared.first ?? one, called: name, ids: &ids)
             } else {
@@ -267,7 +267,7 @@ extension Project {
     ///   - isLast: there are no others left, so nothing has to say which of them is meant.
     fileprivate mutating func handOver(
         _ gone: Set<ItemID>, to one: ItemID, called name: String?, isFirst: Bool, names: Set<String>, isLast: Bool, _ record: StoryRecord, ids: inout IdentityMaker
-    ) {
+    ) throws {
         let theirs = decisions.compactMap { decision in record.meant(by: decision, in: self).map { (decision, who: $0) } }.filter { gone.contains($0.who) || $0.who == one }
         for (decision, who) in theirs {
             let isPointing = decision.kind == .mention && (decision.names.isEmpty || decision.passages.allSatisfy { names.contains($0.quote.string) })
@@ -290,6 +290,14 @@ extension Project {
                 in: decision.world ?? (name == nil ? nil : decision.passages.first.map { world(ofBlock: $0.block) }), comesBack: decision.comesBack,
                 isReal: decision.isReal, conclusions: decision.conclusions, ids: &ids
             )
+        }
+        // Whoever is an item of the project has a note, and pins that belong to them. All of it follows the item.
+        for other in gone {
+            guard let item = item(other) else { continue }
+            if self.item(one) == nil, let entity = record.entity(one) {
+                try addItem(entity, as: entity.kind == .known(.place) || item.foundAs == .place ? .place : .person)
+            }
+            try joinItems(one, other)
         }
     }
 }

@@ -163,12 +163,8 @@ extension BookReader {
     public func confirm(_ id: ItemID, as kind: EntityKind) throws {
         guard let entity = reading?.entity(id) else { throw AnswerProblem.wordsChanged }
         guard session.project.item(entity.id) == nil else { return }
-        let (name, finding): (String, Finding) = switch kind { case .person: ("Add person", .person); case .place: ("Add place", .place) }
-        try session.change(name) { project, _ in
-            try project.addItem(ExactString(entity.label), id: entity.id, foundAs: finding, in: entity.world)
-            try project.updateItem(entity.id) { item in
-                item.otherNames = entity.names.dropFirst().filter { $0.judgement.certainty == .certain }.map { .init(ExactString($0.text)) }
-            }
+        try session.change(kind == .person ? "Add person" : "Add place") { project, _ in
+            try project.addItem(entity, as: kind)
             return nil
         }
     }
@@ -210,5 +206,15 @@ extension BookReader {
             return nil
         }
         return made
+    }
+}
+
+extension Project {
+    /// Somebody the reading found is an item from now on, under the same identity.
+    mutating func addItem(_ entity: StoryEntity, as kind: EntityKind) throws {
+        try addItem(ExactString(entity.label), id: entity.id, foundAs: kind == .person ? .person : .place, in: entity.world)
+        try updateItem(entity.id) { item in
+            item.otherNames = entity.names.dropFirst().filter { $0.judgement.certainty == .certain }.map { .init(ExactString($0.text)) }
+        }
     }
 }
