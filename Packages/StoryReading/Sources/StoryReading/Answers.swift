@@ -17,13 +17,10 @@ private enum Kept {
     case memory(AuthorAnswer, called: String? = nil)
     case fact(FactAnswer, called: String? = nil)
     case time(TimeAnswer, called: String? = nil)
-    case unanswered(Decision.Kind, AskedQuestion)
+    case dismissed(AskedQuestion)
 }
 
 extension BookReader {
-    /// How long a question that was put off stays away.
-    public static let daysUntilLater = 7
-
     /// The one place that keeps what the author says to a question. Each call is one undo.
     ///
     /// The question is gone from `questions` at once, and back after an undo. The new reading follows.
@@ -33,13 +30,13 @@ extension BookReader {
     }
 
     private func meaning(of reply: Reply, to question: BookQuestion, _ reading: BookReading) throws -> [Kept] {
-        if reply == .later || reply == .notThisOne {
+        if reply == .notThisOne {
             var asked = AskedQuestion(question, reading.record)
             // Those that are left. A person who is only implied may be mentioned many times.
             let words = asked.passages.compactMap { place(of: $0).passage }
             guard words.isEmpty == asked.passages.isEmpty else { throw AnswerProblem.wordsChanged }
             asked.passages = words
-            return [.unanswered(reply == .later ? .later : .neverAsk, asked)]
+            return [.dismissed(asked)]
         }
         if case .notADate(let words) = reply { return [.time(.notADate(try now(words)))] }
         switch (question.subject, reply) {
@@ -81,21 +78,48 @@ extension BookReader {
     public func keep(_ answers: AuthorAnswer...) throws { _ = try keep(answers.map { .memory($0) }) }
 
     /// The same about words the author points at, such as "this is hers". The passages are of the text as it is now.
-    public func keep(_ answer: FactAnswer) throws {
-        let (who, words): (ItemID?, [Passage]) = switch answer {
-        case .fact(let words, of: let who, _), .notAbout(let words, let who): (who, [words])
-        case .notAFact(let words): (nil, [words])
-        case .bothRight(let one, let two): (nil, [one, two])
+    /// - Parameter answers: more than one if the book says the same in several places. They are one undo.
+    public func keep(_ answers: [FactAnswer]) throws {
+        let kept = try answers.map { answer in
+            let (who, words): (ItemID?, [Passage]) = switch answer {
+            case .fact(let words, of: let who, _), .notAbout(let words, let who): (who, [words])
+            case .notAFact(let words): (nil, [words])
+            case .bothRight(let one, let two): (nil, [one, two])
+            }
+            guard words.allSatisfy(session.project.stillReads) else { throw AnswerProblem.wordsChanged }
+            return Kept.fact(answer, called: try who.map(name))
         }
-        guard words.allSatisfy(session.project.stillReads) else { throw AnswerProblem.wordsChanged }
-        _ = try keep([.fact(answer, called: try who.map(name))])
+        let made = try keep(kept)
+        for answer in answers {
+            switch answer {
+            case .notAbout(let words, let who): settleDoubts(about: words, of: who, by: made)
+            case .notAFact(let words): settleDoubts(about: words, by: made)
+            case .fact, .bothRight: break
+            }
+        }
+    }
+
+    public func keep(_ answer: FactAnswer) throws { try keep([answer]) }
+
+    /// A contradiction is over as soon as one of its sides is about somebody else, or was misread.
+    /// - Parameter who: nil if the words are about nobody.
+    private func settleDoubts(about words: Passage, of who: ItemID? = nil, by decisions: [DecisionID]) {
+        for question in reading?.questions ?? [] {
+            switch question.subject {
+            case .twoFacts, .dates: break
+            case .who, .whose, .countedFrom: continue
+            }
+            guard who.map(question.about.contains) ?? true else { continue }
+            let isMeant = question.passages.contains { place(of: $0).passage.map { $0.block == words.block && $0.range.overlaps(words.range) } ?? false }
+            if isMeant { settled(question, by: decisions) }
+        }
     }
 
     /// The same about time, such as "the story hangs on this date".
     public func keep(_ answer: TimeAnswer) throws {
         var who: ItemID?
         let words: [Passage] = switch answer {
-        case .anchor(let one), .realHistory(let one), .notADate(let one): [one]
+        case .anchor(let one), .realHistory(let one), .notADate(let one), .notTheirs(let one, _): [one]
         case .distance(let one, let two), .sameTime(let one, let two): [one, two]
         case .fits(let all): all
         case .born: []
@@ -104,8 +128,14 @@ extension BookReader {
             guard date.text != nil else { throw AnswerProblem.notAnAnswer }
             who = id
         }
+        if case .notTheirs(_, let id?) = answer { who = id }
         guard words.allSatisfy(session.project.stillReads) else { throw AnswerProblem.wordsChanged }
-        _ = try keep([.time(answer, called: try who.map(name))])
+        let made = try keep([.time(answer, called: try who.map(name))])
+        switch answer {
+        case .notTheirs(let words, let who): settleDoubts(about: words, of: who, by: made)
+        case .notADate(let words): settleDoubts(about: words, by: made)
+        case .anchor, .distance, .realHistory, .sameTime, .born, .fits: break
+        }
     }
 
     private func name(_ id: ItemID) throws -> String {
@@ -160,10 +190,9 @@ extension BookReader {
         return found
     }
 
-    /// - Parameter earlier: the decision that put this question off before.
+    /// - Parameter earlier: the decision that put this question off, from a version that did so.
     private func keep(_ answers: [Kept], instead earlier: DecisionID? = nil) throws -> [DecisionID] {
         guard !answers.isEmpty else { throw AnswerProblem.wordsChanged }
-        let comesBack = session.clock.today.adding(days: Self.daysUntilLater)
         var made: [DecisionID] = []
         try session.change(Self.undoName) { project, ids in
             if let earlier { project.removeDecision(earlier) }
@@ -172,10 +201,10 @@ extension BookReader {
                 case .memory(let answer, let name): made.append(project.keep(answer, called: name, ids: &ids))
                 case .fact(let answer, let name): made.append(project.keep(answer, called: name, ids: &ids))
                 case .time(let answer, let name): made += project.keep(answer, called: name, ids: &ids).map { [$0] } ?? []
-                case .unanswered(let kind, let asked):
+                case .dismissed(let asked):
                     made.append(project.addDecision(
-                        kind, passages: asked.passages, answer: asked.kind.name, names: asked.names.map { ExactString($0) },
-                        in: asked.names.isEmpty ? nil : asked.world, comesBack: kind == .later ? comesBack : nil, ids: &ids
+                        .neverAsk, passages: asked.passages, answer: asked.kind.name, names: asked.names.map { ExactString($0) },
+                        in: asked.names.isEmpty ? nil : asked.world, ids: &ids
                     ))
                 }
             }

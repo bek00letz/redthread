@@ -28,7 +28,12 @@ final class RowWords: NSTextField {
 
 /// A list that Return opens and Escape leaves.
 final class KeyTable: NSTableView {
-    var onReturn: () -> Void = {}, onEscape: () -> Void = {}
+    var onReturn: () -> Void = {}, onEscape: () -> Void = {}, onFocus: () -> Void = {}
+
+    override func becomeFirstResponder() -> Bool {
+        defer { onFocus() }
+        return super.becomeFirstResponder()
+    }
 
     override func keyDown(with event: NSEvent) {
         switch event.specialKey {

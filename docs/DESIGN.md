@@ -167,11 +167,12 @@ Decided by the author from mockups.
 
 - **Facts first.** Short labelled facts, each with its chapter. Clicking one goes to its sentence.
 - **In your head** is a part of the same card, for what the author knows and has not written. Each note says whether it is on the page yet.
-- **Doubt is a question on the card,** with Yes, No, "Not now" and "Not this one". It never interrupts writing.
-- **Not now** puts a question off, and it may come back after seven days (agreed with the author). **Not this one** means it is never asked again. Undo takes either back.
-- **A contradiction shows both sentences.** The author says one is wrong, or both are right.
+- **Doubt is a question on the card,** such as "Is this about Ilse?", with Yes and No. It never interrupts writing.
+- **A small × on every question** is for not wanting it, whatever the reason: it doesn't matter, it is about something else, or the app misread. It is not asked again unless those words change, and undo brings it back. It takes nothing off the card. Leaving the card without an answer is "not now", so that needs no button: the question is there the next time.
+- **A contradiction shows both sentences.** Clicking the wrong one goes there to change it. "Both are right" and the × are the only buttons.
+- **A wrong fact goes with its own "…",** as "not about" somebody or "misread". That ends every question built on it. The words in the book are never touched.
 - A place card adds look, sound, smell and what has not been described, and shows what it is inside of and what it holds.
-- A place can change during the story. The card shows it as it is at the point being worked on.
+- **A place can change during the story.** The card shows it as it is at the point being worked on. What the chapters after that say is below, paler, under "Later". The order is that of the text. Something told as earlier stays above, wherever it is written.
 - Later, with pictures: the author can put their own sketch, floor plan or photo on a place card.
 
 What is there now. The notes in the author's head, rename and the boards are not.
@@ -179,8 +180,12 @@ What is there now. The notes in the author's head, rename and the boards are not
 - **People and places are the second page of the inspector,** next to the text. People come first, then places, then what could be either, each in the order of the story. A card opens in the place of the list. Escape goes back to the list, and from there to the page.
 - **Clicking a fact shows its words selected on the page.** The page moves only if they can't be seen. The keyboard stays in the card, so the arrow keys go from fact to fact, and a letter typed by accident replaces nothing.
 - **The question is at the foot of the card,** below the facts, so it moves none of them when it comes or goes. The one that is shown stays until it is answered or its words change. The list has no sign that there are questions, and no count.
-- **The author has the last word on every line.** "…" on a fact puts it under another heading, takes it off this card, or says it means nothing. "+" adds the words selected on the page. "…" beside the name says that this is a place, a person or neither.
-- **What the author said is never dropped in silence.** If the words they said it about are gone, the answer waits at the end of the card under "No longer in the text". "…" puts it on the words selected on the page, goes to where the old ones were, or lets it go. What has no card, such as a date or somebody who went with the words, waits at the end of the list. It asks for nothing and has no count. A chapter that can’t be opened says nothing about its words, so nothing is called gone because of it.
+- **One question each time a card is opened.** After an answer its place closes calmly, so nothing new arrives under the pointer. The next one waits until the card is opened again.
+- **While the author writes, nothing here moves, changes or asks.** An open list or card stays as it is, also when the reading finds something. It comes up to date when they turn to it, with the pointer or the keyboard.
+- **People and places never opens by itself.** When a book opens, only the author's own note can be there again. The rest is opened by hand and begins with the list. The card is remembered until the book is closed.
+- **"Later" is as readable as the lines below a fact,** at least 5.7 to 1. With more contrast switched on, its words are as dark as all others and only the heading sets them apart. VoiceOver says "Later" with each. What is later is decided when the author turns to the card, so nothing changes places under their pointer. Chapters without a place in the book are neither before nor after.
+- **The author has the last word on every line.** "…" on a fact puts it under another heading, takes it off this card, or says it was misread. "+" adds the words selected on the page, and is only there when some are. "…" beside the name says that this is a place, a person or neither.
+- **What the author said is never dropped in silence.** If the words they said it about are gone, the answer waits as quiet text at the end of the card under "No longer in the text". It has no button. A right click puts it on the words selected on the page, goes to where the old ones were, or lets it go. What has no card, such as a date or somebody who went with the words, waits at the end of the list. It asks for nothing and has no count. A chapter that can’t be opened says nothing about its words, so nothing is called gone because of it.
 - **A list is as wide when it scrolls as when it doesn't,** also with scroll bars always shown. The bar is in the margin beside the rows.
 - **Nothing jumps while the book is read.** The row the author is at stays where it is and the others make room. How far the reading is has its line under the heading, whose room is always kept.
 - **It says what is missing, never as a warning.** No language model on this Mac, a language only partly understood, and chapters that can't be opened are each one quiet sentence below the list. Facts whose paragraph is being read again are a little paler.

@@ -49,6 +49,13 @@ struct SettledQuestions {
         var stillReads: Bool
         /// The paragraph after it, where the second half is after a split.
         var next: BlockID?
+
+        /// Whether a question about these other words is about the same ones, neither changed nor written over.
+        func isUnchanged(as asked: Passage) -> Bool {
+            if passage.block == asked.block { return stillReads ? passage.range.overlaps(asked.range) : passage.quote == asked.quote }
+            // Split in the middle, the answer stayed with the first half.
+            return !stillReads && next == asked.block && passage.quote.string.contains(asked.quote.string)
+        }
     }
 
     private struct Settled {
@@ -120,6 +127,11 @@ struct SettledQuestions {
         // What is no date can't fail to match one either.
         if one.decision.kind == .notADate, asked.kind == .stillFits { return asked.passages.contains { covers(one.words, $0) } }
         guard one.kind == asked.kind else { return false }
+        // "Don't ask this" holds for these words, whoever they are about. With other words it is another question.
+        if one.decision.kind == .neverAsk, !asked.passages.isEmpty {
+            let isSame = { passage in one.words.contains { $0.isUnchanged(as: passage) } }
+            return asked.kind == .stillFits ? one.words.count == asked.passages.count && asked.passages.allSatisfy(isSame) : asked.passages.contains(where: isSame)
+        }
         switch asked.kind {
         case .mention:
             // Whoever they are, the author has said it. A no speaks only of the one who was asked about.

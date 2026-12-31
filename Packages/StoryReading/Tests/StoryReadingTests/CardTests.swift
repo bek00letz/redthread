@@ -29,9 +29,9 @@ struct CardTests {
 
     private func list(_ session: ProjectSession, _ reader: BookReader) -> CastList { CastList(reader.reading, words(reader), chapter: chapter(session)) }
 
-    private func card(_ id: ItemID, _ session: ProjectSession, _ reader: BookReader, asked: BookQuestion.ID? = nil) -> StoryCard? {
+    private func card(_ id: ItemID, _ session: ProjectSession, _ reader: BookReader, visit: CardVisit? = nil, at point: SectionID? = nil) -> StoryCard? {
         reader.reading.flatMap {
-            StoryCard(id, in: $0, questions: reader.questions(about: id), asked: asked, follow: reader.place, chapter: chapter(session))
+            StoryCard(id, in: $0, questions: visit?.questions(of: reader.questions(about: id)) ?? reader.questions(about: id), at: point, follow: reader.place, chapter: chapter(session))
         }
     }
 
@@ -97,6 +97,88 @@ struct CardTests {
         let file = try #require(all.lazy.compactMap { $0 as? URL }.first { $0.lastPathComponent.hasPrefix("\(section)") })
         try Data("{".utf8).write(to: file)
         return (try desk.open(project), desk)
+    }
+
+    // MARK: Two sentences that don't match
+
+    private enum Way: CaseIterable { case bothRight, dismissed, notTheirs, misread }
+
+    /// Whatever is true when nothing is wrong, it is said once: the question is gone at once, after the next reading, after
+    /// writing around it and in the reopened book. An undo brings it back, and other words are another matter.
+    @Test(arguments: [
+        ("Everyone liked Mara. Mara had green eyes.\nMara had brown eyes.", ["green eyes", "brown eyes"]),
+        ("In 1920 Mara was twenty-five. Mara was born in 1902.", ["1902", "twenty-five"]),
+    ])
+    func aFalseAlarmIsOverOnceItIsSaid(_ text: String, _ sides: [String]) async throws {
+        var ids = IdentityMaker(Dice(5)), project = Project(id: ids.make(), title: "Trial")
+        let section = try project.addSection(role: .chapter, ids: &ids), isAge = sides[0] == "1902"
+        try project.type(text + "\nMara laughed.", replacing: 0..<0, in: section, ids: &ids)
+        let model = ReadingModel(names: Told(names: [.init("Mara", .person)]), phrases: PracticeSorter(PracticeSuggester()))
+        for way in Way.allCases {
+            let desk = try Desk(), session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: .hurried)
+            try await wait { reader.isAtRest }
+            let mara = try id("Mara", reader), before = session.project
+            func question(_ reader: BookReader, _ session: ProjectSession) -> CardQuestion? {
+                let doubts = reader.questions(about: mara).filter {
+                    switch $0.subject { case .twoFacts, .dates: true; case .who, .whose, .countedFrom: false }
+                }
+                return StoryCard(mara, in: reader.reading!, questions: doubts, follow: reader.place, chapter: chapter(session))?.question
+            }
+            let asked = try #require(question(reader, session))
+            #expect(asked.quotes.map(\.sentence.words) == sides && asked.asksToChange && asked.answers.map(\.title) == ["Both are right"])
+            // The sentence leads to its row, where "…" has the rest. An age has none.
+            let row = facts(card(mara, session, reader)).first { $0.id == asked.quotes[1].row }
+            #expect(row?.text == (isAge ? nil : sides[1]))
+            switch way {
+            case .bothRight: try reader.answer(asked.question, .bothRight)
+            case .dismissed: try reader.answer(asked.question, asked.dismissal.reply)
+            case .notTheirs, .misread:
+                let words = try #require(asked.quotes[1].place.passage)
+                let said = row?.corrections[way == .notTheirs ? 0 : 1].answer ?? .facts([way == .notTheirs ? .notAbout(words, mara) : .notAFact(words)])
+                if case .facts(let answers) = said { try reader.keep(answers) }
+            }
+            #expect(session.project.decisions.map(\.kind) == [[.stillFits], [.neverAsk], [.notAbout], [.misread]][Way.allCases.firstIndex(of: way)!])
+            #expect(session.undoName == "Answer" && question(reader, session) == nil, "at once")
+            try await wait { reader.isAtRest }
+            #expect(question(reader, session) == nil, "after the next reading, \(way)")
+            // Only what was said to be wrong leaves the card, and the book itself is not touched.
+            if !isAge { #expect(facts(card(mara, session, reader)).contains { $0.text == sides[1] } == [.bothRight, .dismissed].contains(way)) }
+            #expect(session.project.sections == before.sections)
+
+            session.undo()
+            #expect(session.project == before)
+            try await wait { reader.isAtRest }
+            #expect(question(reader, session)?.id == asked.id)
+            session.redo()
+            try session.type("Oh. ", replacing: 0..<0, in: section)
+            try await wait { reader.isAtRest }
+            #expect(question(reader, session) == nil, "after writing, \(way)")
+            let written = session.project
+            await session.close()
+
+            let again = try desk.open(project), fresh = BookReader(again, model: model, conditions: Weather(), pace: .hurried)
+            try await wait { fresh.isAtRest }
+            #expect(again.project.decisions == written.decisions && question(fresh, again) == nil, "in the reopened book, \(way)")
+            if way == .dismissed {
+                let place = Range((again.project.sections[section]!.plainText as NSString).range(of: isAge ? "twenty-five" : "brown"))!
+                try again.type(isAge ? "twenty-six" : "black", replacing: place, in: section)
+                try await wait { fresh.isAtRest }
+                #expect(question(fresh, again) != nil, "with other words")
+            }
+            await again.close()
+        }
+    }
+
+    /// Red hair that is a wig in a box is no contradiction, and still something about them.
+    @Test func hairThatIsAThingIsNoContradiction() async throws {
+        let (session, reader) = try await open(), tobin = try id("Tobin", reader)
+        try reader.keep(.fact(try passage("red hair", session), of: tobin, .looks))
+        try await wait { reader.isAtRest }
+        #expect(!reader.reading!.facts.pairs.isEmpty)
+        try reader.keep(.fact(try passage("red hair", session), of: tobin, .belongings))
+        try await wait { reader.isAtRest }
+        #expect(reader.reading!.facts.pairs.isEmpty && facts(card(tobin, session, reader)).contains { $0.text == "red hair" })
+        await session.close()
     }
 
     // MARK: Words that are gone
@@ -241,10 +323,10 @@ struct CardTests {
             #expect(!reader.questions.isEmpty)
             for question in reader.questions {
                 for id in question.about {
-                    guard let shown = card(id, session, reader, asked: question.id)?.question else { continue }
+                    let card = StoryCard(id, in: reading, questions: [question], follow: reader.place, chapter: chapter(session))
+                    guard let shown = card?.question else { continue }
                     #expect(shown.id == question.id)
-                    #expect((shown.answers + shown.puttingOff).allSatisfy { question.replies.contains($0.reply) && !$0.title.isEmpty })
-                    #expect(shown.puttingOff.map(\.title) == ["Not now", "Not this one"])
+                    #expect((shown.answers + [shown.dismissal]).allSatisfy { question.replies.contains($0.reply) && !$0.title.isEmpty })
                     #expect(shown.quotes.allSatisfy { !$0.sentence.words.isEmpty && !$0.place.chapter.isEmpty } && !shown.quotes.isEmpty)
                     #expect(!shown.words.contains("“”") && !shown.words.contains("  ") && reading.entity(id) != nil)
                 }
@@ -277,8 +359,8 @@ struct CardTests {
     @Test func whatTheAuthorCorrectsHoldsAndAnUndoTakesItBack() async throws {
         let (session, reader) = try await open(), tobin = try id("Tobin", reader), before = session.project
         let hair = try #require(facts(card(tobin, session, reader)).first { $0.text == "black hair" })
-        #expect(hair.corrections.map(\.title) == ["Not about Tobin", "Says nothing about anyone"] && hair.kinds.first { $0.isChosen }?.kind == .looks)
-        guard case .fact(let answer) = hair.corrections[0].answer else {
+        #expect(hair.corrections.map(\.title) == ["Not about Tobin", "This was misread"] && hair.kinds.first { $0.isChosen }?.kind == .looks)
+        guard case .facts(let answer) = hair.corrections[0].answer else {
             Issue.record("It is not about a fact")
             return
         }
@@ -314,15 +396,66 @@ struct CardTests {
         await session.close()
     }
 
-    @Test func theSameQuestionStaysOnTheCard() async throws {
+    @Test func aVisitAsksOneQuestion() async throws {
         let session = try desk.open(try PracticeBook.project(chapters: 4, wordsPerChapter: 1_500)), reader = BookReader(session, nil)
         try await wait { reader.isAtRest }
-        let asked = try #require(reader.reading!.order.first { reader.questions(about: $0).count > 1 }.map { ($0, reader.questions(about: $0)) })
-        let last = try #require(asked.1.last { card(asked.0, session, reader, asked: $0.id)?.question?.id == $0.id })
-        #expect(card(asked.0, session, reader)?.question?.id == asked.1[0].id)
-        #expect(card(asked.0, session, reader, asked: last.id)?.question?.id == last.id)
-        try reader.answer(last, .later)
-        #expect(card(asked.0, session, reader, asked: last.id)?.question?.id != last.id)
+        let who = try #require(reader.reading!.order.first { reader.questions(about: $0).count > 2 })
+        var visit = CardVisit()
+        func ask() -> CardQuestion? {
+            guard let card = card(who, session, reader, visit: visit) else { return nil }
+            visit.show(card)
+            return card.question
+        }
+        // A card that was open the last time says nothing before the author comes to it.
+        #expect(ask() == nil)
+        visit.open()
+        let first = try #require(ask())
+        #expect(ask() == first, "it stays")
+        try reader.answer(first.question, first.dismissal.reply)
+        #expect(ask() == nil, "and the next one waits")
+        try await wait { reader.isAtRest }
+        visit.comeBack()
+        #expect(ask() == nil)
+        session.undo()
+        try await wait { reader.isAtRest }
+        #expect(ask()?.id == first.id, "an undo brings it back")
+        session.redo()
+        try await wait { reader.isAtRest }
+        visit.open()
+        let second = try #require(ask())
+        #expect(second.id != first.id)
+        // Left without an answer, it is there the next time.
+        visit.open()
+        #expect(ask() == second && session.project.decisions.map(\.kind) == [.neverAsk])
+        await session.close()
+    }
+
+    /// What a place turns into is shown apart, and who tells of the past there is not taken for the future.
+    @Test func aPlaceIsAsItIsWhereTheAuthorIs() async throws {
+        var project = try InventedText.cast(), ids = IdentityMaker(Dice(6))
+        for text in ["Larkhouse was a wide stone building.", "Larkhouse had been a low wooden chapel."] {
+            let id = try project.addSection(role: .chapter, ids: &ids)
+            try project.type(text, replacing: 0..<0, in: id, ids: &ids)
+        }
+        let session = try desk.open(project), reader = BookReader(session, nil), all = project.outline.all
+        try await wait { reader.isAtRest }
+        let house = try id("Larkhouse", reader)
+        func parts(_ point: SectionID?) -> (now: [StoryCard.Words], later: [StoryCard.Words]) {
+            let facts = facts(card(house, session, reader, at: point))
+            return (facts.filter { !$0.isLater }, facts.filter(\.isLater))
+        }
+        let known = parts(nil).now
+        #expect(parts(nil).later.isEmpty && parts(all.last).later.isEmpty && known.count > 2)
+        let first = parts(all[0])
+        #expect(first.now.count + first.later.count == known.count && first.later.map(\.place.section) == first.later.map(\.place.section).sorted { all.firstIndex(of: $0)! < all.firstIndex(of: $1)! })
+        #expect(first.later.contains { $0.place.section == all[3] && $0.spoken == "Later" } && first.now.allSatisfy { $0.spoken == nil })
+        #expect(first.now.contains { $0.place.section == all[4] && $0.line.hasPrefix("Earlier") }, "told as past: \(known.map(\.line))")
+        #expect(!parts(all[3]).later.contains { $0.place.section == all[3] })
+        let rows = try #require(card(house, session, reader, at: all[0])).rows
+        let later = try #require(rows.firstIndex(of: .heading("Later"))), names = try #require(rows.firstIndex(of: .heading("Name")))
+        #expect(later < names && Set(rows.map(\.id)).count == rows.count && first.later.allSatisfy { $0.line.contains(" · ") })
+        // People are shown as before.
+        #expect(try facts(card(id("Tobin", reader), session, reader, at: all[0])).allSatisfy { !$0.isLater })
         await session.close()
     }
 

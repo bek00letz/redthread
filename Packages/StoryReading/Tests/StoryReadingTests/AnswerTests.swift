@@ -9,7 +9,7 @@ import Testing
 @testable import StoryReading
 
 /// Says exactly what a test tells it about each paragraph.
-private struct Told: NameSuggester {
+struct Told: NameSuggester {
     var names: [Suggestion.Name]
     var inside: [Suggestion.Inside] = []
     var notNames: [String] = []
@@ -86,7 +86,7 @@ struct AnswerTests {
             .init("Pim", .person), .init("August Fenn", .person), .init("her father", .person, form: .implied, sameAs: "August Fenn"),
         ])
         let question = try #require(reader.questions.first { isWho($0) { if case .same = $0 { true } else { false } } })
-        #expect(question.replies == [.yes, .no, .later, .notThisOne])
+        #expect(question.replies == [.yes, .no, .notThisOne])
         let not = try await settle(reader, .no) { $0.id == question.id }
         #expect(not.record.entities.first { $0.label == "August Fenn" }?.mentions.contains { $0.passage.quote == "her father" } == false)
         reader.session.undo()
@@ -209,7 +209,8 @@ struct AnswerTests {
 
     // MARK: Not now, and never
 
-    @Test func laterComesBackOnItsDayWhereverTheAuthorIs() async throws {
+    /// Nothing puts a question off any more, but a book from before may say that one was.
+    @Test func whatWasOncePutOffComesBackOnItsDay() async throws {
         let reader = try await open(["Tom looked at Mara. Her hair was red."], [.init("Tom", .person), .init("Mara", .person)])
         // Just before midnight in one place, and already the next day in another.
         let now = try Date("2031-03-30T22:30:00Z", strategy: .iso8601), berlin = TimeZone(identifier: "Europe/Berlin")!
@@ -217,23 +218,19 @@ struct AnswerTests {
             reader.session.clock = WritingClock(now: { now.addingTimeInterval(days * 86_400) }, timeZone: { zone })
         }
         set(0, berlin)
-        let reading = try await settle(reader, .later, isWhose)
-        #expect(reading.lostAnswers.isEmpty)
-        let decision = try #require(reader.session.project.decisions.first)
-        #expect(decision.kind == .later && decision.answer == Decision.Kind.fact.name)
-        #expect(decision.comesBack == CalendarDay("2031-03-31")!.adding(days: BookReader.daysUntilLater))
+        let words = try #require(reader.questions.first(where: isWhose)?.passages.first)
+        try reader.session.change("Answer") { project, ids in
+            project.addDecision(.later, passages: [words], answer: Decision.Kind.fact.name, comesBack: CalendarDay("2031-04-07")!, ids: &ids)
+            return nil
+        }
+        try await wait { reader.isAtRest }
+        #expect(!reader.questions.contains(where: isWhose) && reader.reading!.lostAnswers.isEmpty)
         set(0, TimeZone(identifier: "Pacific/Honolulu")!)
         #expect(!reader.questions.contains(where: isWhose))
         set(6, berlin)
         #expect(!reader.questions.contains(where: isWhose))
         set(7, berlin)
-        let question = try #require(reader.questions.first(where: isWhose))
-        // Put off again, there is still one decision, with a later day.
-        try reader.answer(question, .later)
-        #expect(!reader.questions.contains(where: isWhose) && reader.session.project.decisions.count == 1)
-        set(14, berlin)
-        try await wait { reader.isAtRest }
-        // And a real answer takes its place.
+        // An answer takes its place.
         try reader.answer(try #require(reader.questions.first(where: isWhose)), .saysNothing)
         #expect(reader.session.project.decisions.map(\.kind) == [.misread])
         await reader.close()
@@ -257,7 +254,7 @@ struct AnswerTests {
             let reader = try await open(chapters, names, inside: inside)
             #expect(!reader.questions.isEmpty, "\(chapters)")
             for question in reader.questions {
-                #expect(question.replies.suffix(2) == [.later, .notThisOne])
+                #expect(question.replies.last == .notThisOne)
                 _ = try await settle(reader, .notThisOne) { $0.id == question.id }
             }
             #expect(reader.questions.isEmpty && reader.reading!.lostAnswers.isEmpty, "\(chapters)")
@@ -273,7 +270,7 @@ struct AnswerTests {
 
     private enum Edit: CaseIterable { case little, much, retyped, sentence, moved, split, before, inserted, other }
 
-    /// Holds alike for "never", for a no, and for an answer whose words were changed.
+    /// A no holds for what the words become as well. "Don't ask this" holds only as long as they stay.
     @Test(arguments: [Reply.notThisOne, .saysNothing])
     func whatWasRefusedStaysAwayWhileItIsBeingEdited(_ reply: Reply) async throws {
         let names = [Suggestion.Name("Tom", .person), .init("Mara", .person)], text = "Tom looked at Mara. Her hair was red. The post was late."
@@ -308,6 +305,7 @@ struct AnswerTests {
             // Another one may be asked.
             case .other: #expect(words.count == 1 && words[0].contains("green"), "\(edit)")
             case .sentence: #expect(words.allSatisfy { !$0.contains("hair") }, "\(edit)")
+            case .little, .much, .retyped: #expect(words.isEmpty == (reply != .notThisOne), "\(edit): \(words)")
             default: #expect(words.isEmpty, "\(edit): \(words)")
             }
             #expect(reader.reading!.lostAnswers.isEmpty, "\(edit)")
@@ -447,6 +445,20 @@ struct AnswerTests {
         #expect(reader.reading!.facts(about: mara).contains { $0.words == words && $0.kind == .habits && $0.judgement == .author })
         try reader.keep(.notAbout(words, mara))
         #expect(reader.session.project.decisions.map(\.kind) == [.notAbout])
+        await reader.close()
+    }
+
+    @Test func namesTheBookKnowsAreNoMistakes() async throws {
+        let text = "Everyone liked Ilse Brandtov. Ilse Brandtov slept. Everyone liked Tobbin. Everyone liked Tobin. Tobin slept. Then Grelk laughed. Grelk sat down."
+        let names = ["Ilse Brandtov", "Tobbin", "Tobin", "Grelk"].map { Suggestion.Name($0, .person) }
+        let reader = try await open([text], names), world = reader.session.project.worlds[0].id
+        let known = reader.reading!.spellings
+        #expect(known.isSuperset(of: ["Ilse", "Brandtov", "Brandtov’s", "Brandtov's", "Tobin", "Grelk’s"]))
+        // Written once, it may be a slip.
+        #expect(known.isDisjoint(with: ["Tobbin", "ilse", "slept"]))
+        try reader.keep(.kind("Tobbin", .person, in: world), .notAName("Grelk", in: world))
+        try await wait { reader.isAtRest }
+        #expect(reader.reading!.spellings.contains("Tobbin") && !reader.reading!.spellings.contains("Grelk"))
         await reader.close()
     }
 

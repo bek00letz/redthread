@@ -28,7 +28,7 @@ struct Clashes {
                 }
                 guard values.count > 1, !isChanged(contrast, of: owner) else { continue }
                 for (index, one) in values.enumerated() {
-                    guard let other = values[..<index].first(where: { $0.families.isDisjoint(with: one.families) && $0.beside == one.beside }),
+                    guard let other = values[..<index].first(where: { $0.families.isDisjoint(with: one.families) && $0.beside == one.beside && isOneThing($0.fact, one.fact) }),
                           !result.contains(where: { $0.first.id == other.fact.id || $0.second.id == one.fact.id }) else { continue }
                     let isFine = fine.contains { pair in
                         pair.0.isMeant(by: other.fact.words) && pair.1.isMeant(by: one.fact.words)
@@ -40,6 +40,11 @@ struct Clashes {
         }
         let order = Dictionary(facts.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         return result.sorted { (order[$0.second.id] ?? 0) < (order[$1.second.id] ?? 0) }
+    }
+
+    /// Red hair the author put under what somebody carries is no hair of theirs. What was only sorted says less.
+    private func isOneThing(_ one: Fact, _ two: Fact) -> Bool {
+        one.kind == two.kind || one.judgement.certainty != .certain && two.judgement.certainty != .certain
     }
 
     private var languages: [FactLanguage] {

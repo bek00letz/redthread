@@ -9,6 +9,8 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
     public struct Quote: Hashable, Sendable {
         public let sentence: FoundSentence
         public let place: StoryCard.Place
+        /// The fact on the same card that the sentence is about. Whatever can be said about it is said there.
+        public let row: StoryCard.Row.ID?
     }
 
     public struct Answer: Hashable, Sendable {
@@ -21,8 +23,11 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
     public let words: String
     public let quotes: [Quote]
     public let answers: [Answer]
-    /// "Not now" and "Not this one".
-    public let puttingOff: [Answer]
+    /// Whatever the reason: it doesn't matter, it's about something else, or it was misread. To leave it for another day
+    /// needs no answer, because it is there again when the card is opened the next time.
+    public let dismissal = Answer(title: "Don’t ask this", reply: .notThisOne)
+    /// Two sentences, of which one may have to be changed.
+    public let asksToChange: Bool
     public var id: BookQuestion.ID { question.id }
 
     /// - Parameter entity: whose card it is on, as the same question reads differently on another.
@@ -33,7 +38,7 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
         func name(_ id: ItemID) -> String { reading.entity(id)?.called ?? "" }
         let yesOrNo = [Answer(title: "Yes", reply: .yes), Answer(title: "No", reply: .no)]
         /// More than two of the same name say nothing new.
-        var passages = Array(question.passages.prefix(2))
+        var passages = Array(question.passages.prefix(2)), facts: [Fact] = [], asksToChange = false
         switch question.subject {
         case .who(let asked):
             switch asked.subject {
@@ -61,24 +66,28 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
             passages = [fact.words]
             words = "Is this about \(entity.called)?"
             answers = [Answer(title: "Yes", reply: .one(entity.id)), Answer(title: "No", reply: .notOne(entity.id))]
-        case .twoFacts:
+        case .twoFacts(let pair):
+            (facts, asksToChange) = ([pair.first, pair.second], true)
             words = "These two don’t seem to match. If one is wrong, click it to change it."
             answers = [Answer(title: "Both are right", reply: .bothRight)]
         case .dates(let mismatch) where mismatch.reason == .age:
-            words = "These ages don’t seem to match. If one is wrong, click it to change it."
-            answers = [Answer(title: passages.count == 1 ? "It’s right" : "Both are right", reply: .bothRight)]
+            asksToChange = true
+            let isOne = passages.count == 1
+            words = isOne ? "This age doesn’t seem to match. If it’s wrong, click it to change it." : "These ages don’t seem to match. If one is wrong, click it to change it."
+            answers = [Answer(title: isOne ? "It’s right" : "Both are right", reply: .bothRight)]
         // These are about when something happens, not about one person or place.
         case .dates, .countedFrom: return nil
         }
         self.question = question
-        quotes = passages.compactMap { passage in
+        self.asksToChange = asksToChange
+        quotes = passages.enumerated().compactMap { index, passage in
             let now = follow(passage)
             guard now.passage != nil, let section = now.section, let sentence = reading.sentence(around: passage) else { return nil }
+            let fact = facts.isEmpty ? nil : reading.facts(about: entity.id).first { $0.id == facts[index].id || $0.alsoAt.contains(facts[index].words) }
             return Quote(sentence: sentence, place: .init(
                 passage: now.passage, section: section, chapter: chapter(section), isBeingReadAgain: now.isBeingReadAgain
-            ))
+            ), row: fact.map { .fact($0.id) })
         }
         if quotes.isEmpty, !passages.isEmpty { return nil }
-        puttingOff = [Answer(title: "Not now", reply: .later), Answer(title: "Not this one", reply: .notThisOne)]
     }
 }

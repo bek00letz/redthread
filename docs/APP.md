@@ -34,7 +34,7 @@
 - **`WindowFit` shares out the window.** The page comes first, as with the sidebar. Where only one side fits, the one asked for last stays, and the other is back when there is room. In a window too narrow for either, the one asked for is shown anyway at 190 points, half of the smallest window. AppKit would make the window grow for it, so both sides have `collapseBehavior = .useConstraints` and the page makes room.
 - **A search only borrows the sidebar's place** (`WindowFit.lend` and `giveBack`). When it ends, both sides are as the author left them. If the panel takes the place of its list, the search ends, because nobody could see or close it.
 - **`FoldingRow` is every line in a bar above the page.** Where the page is narrow, the buttons go below the field or the words. Nothing in a bar may hold its width more firmly than the window does, or the window grows.
-- **Open or closed is remembered per project,** its width for all of them. It is closed at first.
+- **Open or closed is remembered per project,** its width for all of them. It is closed at first. Only "In my head" comes back with the book (`rememberSides`). Any other page is opened by hand.
 - **"In my head" is the scene's `note`.** Text outside every scene, such as a dedication, has the note of its section. Notes of what was joined into a scene stay in the file with what they belonged to. `HeadNotes.swift` puts them together, below the scene's own, and the first change makes them one. The panel, "Where was I?", the Word export and the comparison of versions all ask there, so no note is ever out of sight or left out (`HeadNoteTests`, and `joinedNotes` in `RoundTripTests`).
 - **`JottingEditor` hands every letter to the project,** also in the middle of composing a character. There is nothing that could be lost or land on another scene when the caret moves on. Letters typed in one go are one undo, and Undo leads to the scene the note belongs to. A note counts no words.
 - **What comes later about a scene goes on `ScenePage`,** below the note.
@@ -42,12 +42,14 @@
 ## People and places
 
 - **`StoryCards` has every word on the list, the cards and the questions,** and decides what is on them. It is in the StoryReading package, knows no views, and is tested there (`CardTests`). The app only draws `CastList`, `StoryCard` and `ReadingWords`.
-- **`PeopleController` has the one `BookReader` of the project** and is the only one that talks to it. A project that can only be looked at has none. It works out the list and the card at most four times a second, and only while they can be seen.
+- **`PeopleController` has the one `BookReader` of the project** and is the only one that talks to it. A project that can only be looked at has none. It works out the list and the card at most four times a second, and only while the author is turned to them.
 - **`SteadyList` is a list that changes while it is used.** It compares by identity, holds the row the author is at, and fills the others again in place. Another list that grows by itself should be one too.
 - **`MarginScroll` keeps the width of its rows whether or not they scroll.** With scroll bars always shown, AppKit takes their room from the content, and all rows jump when a list gets longer.
 - **Every answer goes through `keep`.** It lets the page finish a letter being composed first, so the letter and the answer are two undos.
 - **`SectionEditor.look(at:)` selects words on the page without taking the keyboard.** A passage in a footnote or a caption leads to the number or the picture it belongs to.
-- **Which card is open is remembered per project** (`WindowMemory.openCard`), and comes back once the book is read.
+- **Turned to** (`isTurnedTo`) means the pointer or the keyboard is in the panel. A change to the text made elsewhere ends it, and so does the caret moving on the page with neither of them here. Until they turn back, the panel shows what it showed. An answer or its undo is no writing. Anything new in the panel has to go through `refresh`, which asks for this.
+- **`CardVisit` decides what a card may ask:** one question each time it is opened. It is in `StoryCards`, with its test.
+- **Which card is open is remembered while the book is open,** and nowhere else.
 - **A rehearsal reads without a language model,** so UI tests find the same people on every Mac (`PeopleTests`, sample `cast`).
 
 ## Two pages

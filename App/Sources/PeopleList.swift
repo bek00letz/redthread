@@ -16,9 +16,9 @@ final class PeopleListPage: NSViewController {
     private var words: ReadingWords?
 
     override func loadView() {
-        list.canChoose = { row in if case .lost = row { true } else { row.entry != nil } }
+        list.canChoose = { $0.entry != nil }
         list.name = { $0.entry?.name }
-        list.onGo = { [weak self] row, isDone in self?.go(row, isDone) }
+        list.onGo = { [weak self] row, isDone in if isDone, let entry = row.entry { self?.onOpen(entry) } }
         list.menuItems = { [weak self] row in if case .lost(let words) = row { self?.lostMenu(words) ?? [] } else { [] } }
         list.cell = { [weak self] row, old in self?.cell(row, old) ?? NSView() }
         list.table.onEscape = { [weak self] in self?.onLeave() }
@@ -58,11 +58,6 @@ final class PeopleListPage: NSViewController {
     }
 
     func focus() { if !list.focus() { view.window?.makeFirstResponder(list.table) } }
-
-    private func go(_ row: CastList.Row, _ isDone: Bool) {
-        guard isDone else { return }
-        if let entry = row.entry { onOpen(entry) } else { list.showMenu(of: row.id) }
-    }
 
     private func cell(_ row: CastList.Row, _ old: NSView?) -> NSView {
         switch row {

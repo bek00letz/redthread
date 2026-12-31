@@ -124,6 +124,6 @@ Nothing that only looks like a mistake was asked about (0 of 8).
 
 ## How the answers are stored
 
-As the decisions `time-anchor`, `real-history`, `not-a-date`, `counted-from`, `same-time`, `born` and `still-fits` ([FORMAT.md](FORMAT.md)).
+As the decisions `time-anchor`, `real-history`, `not-a-date`, `counted-from`, `same-time`, `born` and `still-fits` ([FORMAT.md](FORMAT.md)). An age that is somebody else's is a `not-about`, and one that is nobody's a `misread`, as with any other fact.
 
 `born` moves with the story, so accepting a new anchor must change it in the same undo: `project.moveBirths(with:in:)` does that ([READING.md](READING.md#answers)). The timeline itself is never stored.

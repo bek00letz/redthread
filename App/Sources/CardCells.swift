@@ -71,9 +71,10 @@ final class WordsCell: NSTableCellView, ListCell {
 
     /// - Parameters:
     ///   - tip: what pointing at the words says.
-    ///   - isFading: this is being read again, and may be about to change.
+    ///   - spoken: what VoiceOver says first, for what others see by the colour and the heading.
+    ///   - isFading: it is quieter than the others, because it comes later or is just being read again.
     func show(
-        _ text: String, _ below: String, tip: String? = nil, isFading: Bool = false, menu: (() -> [NSMenuItem])? = nil, onPress: @escaping () -> Void
+        _ text: String, _ below: String, tip: String? = nil, spoken: String? = nil, isFading: Bool = false, menu: (() -> [NSMenuItem])? = nil, onPress: @escaping () -> Void
     ) {
         words.stringValue = text
         line.stringValue = below
@@ -85,14 +86,15 @@ final class WordsCell: NSTableCellView, ListCell {
             onPress()
             return true
         }
-        words.setAccessibilityLabel([text, below].filter { !$0.isEmpty }.joined(separator: ", "))
+        words.setAccessibilityLabel([spoken ?? "", text, below].filter { !$0.isEmpty }.joined(separator: ", "))
         words.spokenActions = { Self.actions(menu?() ?? []) }
         dress()
     }
 
-    /// Words that are gone from the text. All there is to do about them is in the menu.
+    /// What the author said about words that are gone. It only says so. The menu is there for a right click and VoiceOver.
     func show(_ lost: LostWords, menu: @escaping () -> [NSMenuItem]) {
-        show(lost.text, lost.line, isFading: true, menu: menu) { [weak self] in self?.showMenu() }
+        show(lost.text, lost.line, isFading: true) {}
+        words.spokenActions = { Self.actions(menu()) }
     }
 
     /// The menu, one step deep, for whoever can't see it.
@@ -135,9 +137,7 @@ final class WordsCell: NSTableCellView, ListCell {
         more.contentTintColor = quiet
     }
 
-    @objc private func showMore() { showMenu() }
-
-    func showMenu() {
+    @objc private func showMore() {
         let menu = NSMenu()
         menu.items = makeMenu?() ?? []
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: more.isFlipped ? more.bounds.maxY + 4 : -4), in: more)

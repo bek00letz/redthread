@@ -27,7 +27,7 @@ final class InspectorController: NSViewController {
         jotting = JottingEditor(session, clipboard: Clipboard(type: Product.clipboardType), margin: PanelHeading.margin)
         scenePage = ScenePage(jotting)
         people = PeopleController(session, model: model)
-        page = session.memory.showsPeople ? .people : .scene
+        page = .scene
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -83,7 +83,6 @@ final class InspectorController: NSViewController {
         loadViewIfNeeded()
         guard new != page else { return }
         page = new
-        session.memory.showsPeople = new == .people
         // Finding back is about the scenes, so it counts as their page.
         tabs.selectedSegment = new == .people ? 1 : 0
         // The others are out of the way at once for the keyboard and for VoiceOver.

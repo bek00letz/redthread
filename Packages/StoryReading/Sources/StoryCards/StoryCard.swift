@@ -46,11 +46,11 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
             case .lost(let words): .lost(words.id)
             }
         }
-        /// Whether it leads somewhere, or something can be done about it.
+        /// Whether it leads somewhere.
         public var leadsOn: Bool {
             switch self {
-            case .words, .card, .lost: true
-            case .heading, .note: false
+            case .words, .card: true
+            case .heading, .note, .lost: false
             }
         }
     }
@@ -65,6 +65,8 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
         public let place: Place
         /// The same words again.
         public let alsoAt: [Place]
+        /// The story gets there after the point the author is at.
+        public let isLater: Bool
         /// The author said so, and the reading didn't.
         public let isAuthors: Bool
         public let corrections: [Correction]
@@ -84,7 +86,7 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
 
     /// Something the author can say without being asked.
     public struct Correction: Hashable, Sendable {
-        public enum Answer: Hashable, Sendable { case fact(FactAnswer), who(AuthorAnswer) }
+        public enum Answer: Hashable, Sendable { case facts([FactAnswer]), who(AuthorAnswer) }
         public let title: String
         public let answer: Answer
     }
@@ -93,20 +95,32 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
         public let title: String
         public let kind: FactKind
         public let isChosen: Bool
+
+        /// What sort of fact there is about somebody or somewhere. Nothing as long as nobody knows which of the two it is.
+        static func all(about entity: StoryEntity, chosen: FactKind? = nil) -> [Choice] {
+            KindRow.standard.filter { .known($0.about) == entity.kind }.map { Choice(title: CardWords.title($0.kind), kind: $0.kind, isChosen: $0.kind == chosen) }
+        }
     }
+}
+
+extension StoryCard.Words {
+    /// What VoiceOver says first, for what others see by the heading and the colour.
+    public var spoken: String? { isLater ? CardWords.later : nil }
+    /// Everywhere these words are now. A row is one fact however often the book says it, so an answer is about all of them.
+    public var passages: [Passage] { ([place] + alsoAt).compactMap(\.passage) }
 }
 
 extension StoryCard {
     /// - Parameters:
     ///   - id: any identity whoever it is ever had.
-    ///   - questions: what is left to ask about them.
+    ///   - questions: what may be asked about them now. The first one that can be is on the card.
     ///   - lost: what the author said about words that are gone. Only what is about this one is shown.
-    ///   - asked: the question that is on the card already. It stays for as long as it is open.
+    ///   - point: the section the author is at. What a place turns into after it is shown apart.
     ///   - follow: where words of the reading are now.
     ///   - chapter: what a section is called in the sidebar.
     /// - Returns: nil if nobody in the reading is this one.
     public init?(
-        _ id: ItemID, in reading: BookReading, questions: [BookQuestion], lost: [LostAnswer] = [], asked: BookQuestion.ID? = nil,
+        _ id: ItemID, in reading: BookReading, questions: [BookQuestion], lost: [LostAnswer] = [], at point: SectionID? = nil,
         follow: (Passage) -> FollowedPassage, chapter: (SectionID) -> String
     ) {
         guard let entity = reading.entity(id) else { return nil }
@@ -115,7 +129,7 @@ extension StoryCard {
         kind = entity.kind
         line = CardWords.title(entity.kind)
         var first: CardQuestion?
-        for question in questions.filter({ $0.id == asked }) + questions where first == nil {
+        for question in questions where first == nil {
             first = CardQuestion(question, on: entity, in: reading, follow: follow, chapter: chapter)
         }
         question = first
@@ -127,32 +141,33 @@ extension StoryCard {
         var known: EntityKind?
         if case .known(let kind) = entity.kind { known = kind }
         let table = KindRow.standard.filter { $0.about == known }
-        kinds = table.map { Choice(title: CardWords.title($0.kind), kind: $0.kind, isChosen: false) }
+        kinds = Choice.all(about: entity)
 
-        func row(_ fact: Fact) -> Row {
+        func row(_ fact: Fact, isLater: Bool = false) -> Row {
             let first = place(fact.words, fact.section)
-            var corrections: [Correction] = []
-            if let now = first.passage {
-                corrections = [
-                    Correction(title: "Not about \(entity.called)", answer: .fact(.notAbout(now, entity.id))),
-                    Correction(title: "Says nothing about anyone", answer: .fact(.notAFact(now))),
-                ]
-            }
             let isAuthors = fact.judgement.certainty == .certain
+            let alsoAt = fact.alsoAt.map { place($0, reading.section(of: $0) ?? fact.section) }, now = ([first] + alsoAt).compactMap(\.passage)
+            let corrections = first.passage == nil ? [] : [
+                Correction(title: "Not about \(entity.called)", answer: .facts(now.map { .notAbout($0, entity.id) })),
+                Correction(title: "This was misread", answer: .facts(now.map(FactAnswer.notAFact))),
+            ]
             return .words(Words(
                 id: .fact(fact.id), text: fact.words.quote.string,
-                line: Self.line(fact, reading, first.chapter, isAuthors: isAuthors), sentence: fact.sentence.quote.string,
-                place: first, alsoAt: fact.alsoAt.map { place($0, reading.section(of: $0) ?? fact.section) }, isAuthors: isAuthors, corrections: corrections,
-                kinds: first.passage == nil ? [] : table.map { Choice(title: CardWords.title($0.kind), kind: $0.kind, isChosen: $0.kind == fact.kind) }
+                line: Self.line(fact, reading, first.chapter, isAuthors: isAuthors, isLater: isLater), sentence: fact.sentence.quote.string,
+                place: first, alsoAt: alsoAt, isLater: isLater,
+                isAuthors: isAuthors, corrections: corrections, kinds: first.passage == nil ? [] : Choice.all(about: entity, chosen: fact.kind)
             ))
         }
 
         var rows: [Row] = []
-        let facts = reading.facts(about: entity.id)
+        let order = StoryOrder(reading.project.outline), all = reading.facts(about: entity.id)
+        // A place changes as the story goes on. What is told as already past was so before.
+        let later = known != .place ? [] : all.filter { !$0.isEarlier && order.isAfter($0.section, point) }
+        let facts = all.filter { !later.contains($0) }
         /// The order of the table, and after it whatever a newer version knows.
-        let order = table.map(\.kind) + facts.map(\.kind).filter { kind in !table.contains { $0.kind == kind } }.uniqued()
-        for kind in order {
-            var part = facts.filter { $0.kind == kind }.map(row)
+        let kinds = table.map(\.kind) + facts.map(\.kind).filter { kind in !table.contains { $0.kind == kind } }.uniqued()
+        for kind in kinds {
+            var part = facts.filter { $0.kind == kind }.map { row($0) }
             // What it is inside of, and what is inside of it, have cards themselves.
             let ties = reading.record.containments
             let others = kind == .inside ? ties.filter { $0.inner == entity.id }.map(\.outer) : kind == .holds ? ties.filter { $0.outer == entity.id }.map(\.inner) : []
@@ -160,9 +175,11 @@ extension StoryCard {
             part = others.uniqued().compactMap { reading.entity($0) }.map { .card($0.id, name: $0.title, heading: title) } + part
             if !part.isEmpty { rows += [.heading(title)] + part }
         }
-        if rows.isEmpty { rows.append(.note(entity.kind == .unknown ? "Facts come once it’s clear what this is." : "No facts found yet.")) }
+        if rows.isEmpty, later.isEmpty { rows.append(.note(entity.kind == .unknown ? "Facts come once it’s clear what this is." : "No facts found yet.")) }
         let notFound = known == .place ? reading.facts.notFound(about: entity.id).map { CardWords.title($0).lowercased() } : []
         if !notFound.isEmpty { rows.append(.note("Nothing found about \(CardWords.list(notFound, .or)).")) }
+
+        if !later.isEmpty { rows += [.heading(CardWords.later)] + later.sorted { order.isAfter($1.section, $0.section) }.map { row($0, isLater: true) } }
 
         rows.append(.heading(entity.names.count == 1 ? "Name" : "Names"))
         rows += entity.names.enumerated().map { index, name in
@@ -173,7 +190,7 @@ extension StoryCard {
             return .words(Words(
                 id: .name(name.text), text: name.text, line: "First in \(there.chapter)",
                 sentence: reading.sentence(around: mention.passage).map { $0.before + $0.words + $0.after } ?? name.text, place: there, alsoAt: [],
-                isAuthors: false,
+                isLater: false, isAuthors: false,
                 corrections: index == 0 || !entity.isNamed ? [] : [
                     Correction(title: "\(CardWords.quoted(name.text)) is somebody else", answer: .who(.different(name.text, entity.label, in: entity.world))),
                 ], kinds: []
@@ -191,8 +208,9 @@ extension StoryCard {
     }
 
     /// Where it is, and who says so if it isn't the story itself.
-    private static func line(_ fact: Fact, _ reading: BookReading, _ chapter: String, isAuthors: Bool) -> String {
-        var parts: [String] = []
+    private static func line(_ fact: Fact, _ reading: BookReading, _ chapter: String, isAuthors: Bool, isLater: Bool) -> String {
+        // The others stand under what they are about.
+        var parts = isLater ? [CardWords.title(fact.kind)] : []
         if isAuthors { parts.append("You said so") }
         if fact.isEarlier { parts.append("Earlier") }
         if case .said(let who) = fact.saying {
@@ -226,5 +244,19 @@ extension Passage {
         guard let first = text.firstIndex(where: { !isEmpty($0) }), let last = text.lastIndex(where: { !isEmpty($0) }) else { return nil }
         let low = range.lowerBound + first
         return Passage(block: block, range: low..<(low + last - first + 1), quote: ExactString(String(decoding: text[first...last], as: UTF16.self)))
+    }
+}
+
+/// What comes after what in the story. What has no place in it yet comes neither before nor after anything.
+struct StoryOrder {
+    private let places: [SectionID: Int]
+    init(_ outline: Outline) {
+        let told = [OutlineZone.front, .body, .back].flatMap(outline.sections)
+        places = Dictionary(told.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func isAfter(_ one: SectionID, _ other: SectionID?) -> Bool {
+        guard let one = places[one], let other = other.flatMap({ places[$0] }) else { return false }
+        return one > other
     }
 }

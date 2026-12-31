@@ -11,6 +11,8 @@ public enum TimeAnswer: Hashable, Sendable {
     /// This really happened then. It stays when the story moves.
     case realHistory(Passage)
     case notADate(Passage)
+    /// This age is somebody else's, or nobody's.
+    case notTheirs(Passage, ItemID?)
     case sameTime(Passage, Passage)
     /// For a real person in an invented story, `isReal` keeps the date where it is.
     case born(ItemID, StoryDate, isReal: Bool, in: WorldID)
@@ -104,10 +106,13 @@ public struct Mismatch: Hashable, Sendable {
     public var reason: Reason
     /// Two passages, or one if both sides are in it.
     public var passages: [Passage]
+    /// Whose age it is, or whose journey.
+    public var who: Who?
 
-    public init(reason: Reason, passages: [Passage]) {
+    public init(reason: Reason, passages: [Passage], who: Who? = nil) {
         self.reason = reason
         self.passages = passages
+        self.who = who
     }
 }
 
@@ -180,7 +185,7 @@ extension TimeReading {
     func words(with answers: [TimeAnswer]) -> [TimeExpression] {
         let passages = Dictionary(grouping: answers.flatMap { answer -> [Passage] in
             switch answer {
-            case .anchor(let one), .realHistory(let one), .notADate(let one): [one]
+            case .anchor(let one), .realHistory(let one), .notADate(let one), .notTheirs(let one, _): [one]
             case .distance(let one, let two), .sameTime(let one, let two): [one, two]
             case .born, .fits: []
             }

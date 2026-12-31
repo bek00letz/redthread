@@ -14,12 +14,14 @@ extension ProjectSplitController {
         inspector.lastPlaces.onBack = { [weak self] in self?.leaveLastPlaces() }
         inspector.lastPlaces.onGo = { [weak self] place, isDone in self?.go(to: place, isDone: isDone) }
         inspector.onTurn = { [weak self] in
+            self?.rememberSides()
             self?.followInInspector()
             self?.keyboard?.neverNobodys()
         }
         let people = inspector.people
         people.chapter = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
         people.beforeKeeping = { [weak self] in self?.editor?.finishTyping() }
+        people.place = { [weak self] in self?.editor?.section }
         people.onLeave = { [weak self] in self?.focusText() }
         people.onGo = { [weak self] place, isDone in self?.look(at: place, isDone: isDone) }
         people.cardPage.selectedWords = { [weak self] in self?.selectedWords }
@@ -28,6 +30,7 @@ extension ProjectSplitController {
     /// Shows what belongs to the scene the caret is in.
     func followInInspector() {
         inspector.people.isShown = isInspectorShown && inspector.page == .people
+        inspector.people.turnAway()
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
         inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) })

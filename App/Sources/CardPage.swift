@@ -11,6 +11,8 @@ final class CardPage: NSViewController {
     /// - Parameter isDone: they chose it. Otherwise the arrow keys only passed over it.
     var onGo: (StoryCard.Place, _ isDone: Bool) -> Void = { _, _ in }
     var onOpen: (ItemID) -> Void = { _ in }
+    /// To the page, to write there.
+    var onLeave: () -> Void = {}
     var onCorrect: (StoryCard.Correction.Answer) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
     /// What can be done about an answer whose words are gone.
@@ -59,7 +61,12 @@ final class CardPage: NSViewController {
         list.name = { row in if case .words(let words) = row { words.text } else { nil } }
         list.table.onEscape = { [weak self] in self?.onBack() }
         list.table.setAccessibilityIdentifier("Card")
-        foot.onGo = { [weak self] in self?.onGo($0, true) }
+        foot.onGo = { [weak self] quote in
+            self?.onGo(quote.place, true)
+            // If the sentence was misread, that is said in its row.
+            if let row = quote.row { self?.list.choose(row) }
+            if self?.card?.question?.asksToChange == true { self?.onLeave() }
+        }
         foot.onAnswer = { [weak self] in self?.onAnswer($0, $1) }
 
         view = NSView()
@@ -90,9 +97,10 @@ final class CardPage: NSViewController {
     func show(_ new: StoryCard, isAnother: Bool) {
         loadViewIfNeeded()
         card = new
+        isGone = false
         heading.call(new.name)
         heading.say(new.line)
-        add.isHidden = false
+        showAdd(selectedWords())
         more.isHidden = new.corrections.isEmpty
         list.show(new.rows, isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
@@ -100,9 +108,26 @@ final class CardPage: NSViewController {
         if hadKeyboard, !foot.focus() { focus() }
     }
 
+    var isAddHidden: Bool { add.isHidden }
+    private var isGone = false
+
+    func lookAtSelection() { if card != nil, !isGone { showAdd(selectedWords()) } }
+
+    /// The button is there for words the author selected and brought along, and not for those a row just led to.
+    private func showAdd(_ words: Passage?) {
+        let isKnown = words.map { words in
+            card?.rows.contains { if case .words(let row) = $0 { row.passages.contains(words) } else { false } } ?? false
+        }
+        let isHidden = isKnown != false
+        guard add.isHidden != isHidden else { return }
+        add.isHidden = isHidden
+        if !isHidden { add.fadeIn() }
+    }
+
     /// Whoever this was is no longer found. The card stays until the author leaves it.
     func showGone() {
         guard let card else { return }
+        isGone = true
         heading.say("")
         add.isHidden = true
         more.isHidden = true
@@ -116,8 +141,7 @@ final class CardPage: NSViewController {
         switch row {
         case .words(let words): onGo(words.place, isDone)
         case .card(let id, _, _): if isDone { onOpen(id) }
-        case .lost: if isDone { list.showMenu(of: row.id) }
-        case .heading, .note: break
+        case .heading, .note, .lost: break
         }
     }
 
@@ -128,7 +152,8 @@ final class CardPage: NSViewController {
         switch row {
         case .words(let words):
             let cell = cell(.quote)
-            cell.show(words.text, words.line, tip: words.sentence, isFading: words.place.isBeingReadAgain, menu: { [weak self] in self?.menu(for: row) ?? [] }) {
+            let isFading = words.isLater || words.place.isBeingReadAgain
+            cell.show(words.text, words.line, tip: words.sentence, spoken: words.spoken, isFading: isFading, menu: { [weak self] in self?.menu(for: row) ?? [] }) {
                 [weak self] in self?.go(row, true)
             }
             return cell
@@ -161,20 +186,20 @@ final class CardPage: NSViewController {
             items += words.alsoAt.map { place in NSMenuItem.doing("Also in \(place.chapter)") { [weak self] in self?.onGo(place, true) } }
             if words.corrections.isEmpty, words.kinds.isEmpty { return items }
             items.append(.separator())
-            if !words.kinds.isEmpty, let passage = words.place.passage {
+            if !words.kinds.isEmpty {
                 let about = NSMenuItem(title: "This is about", action: nil, keyEquivalent: "")
                 about.submenu = NSMenu()
-                about.submenu?.items = kinds(words.kinds, passage)
+                about.submenu?.items = kinds(words.kinds, words.passages)
                 items.append(about)
             }
             return items + words.corrections.map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
         }
     }
 
-    private func kinds(_ kinds: [StoryCard.Choice], _ passage: Passage) -> [NSMenuItem] {
+    private func kinds(_ kinds: [StoryCard.Choice], _ passages: [Passage]) -> [NSMenuItem] {
         guard let id = card?.id else { return [] }
         return kinds.map { choice in
-            NSMenuItem.doing(choice.title, isChosen: choice.isChosen) { [weak self] in self?.onCorrect(.fact(.fact(passage, of: id, choice.kind))) }
+            NSMenuItem.doing(choice.title, isChosen: choice.isChosen) { [weak self] in self?.onCorrect(.facts(passages.map { .fact($0, of: id, choice.kind) })) }
         }
     }
 
@@ -182,8 +207,8 @@ final class CardPage: NSViewController {
     var addingItems: [NSMenuItem] {
         func remark(_ words: String) -> [NSMenuItem] { [NSMenuItem(title: words, action: nil, keyEquivalent: "")] }
         guard let card, !card.kinds.isEmpty else { return remark("First say if this is a person or a place") }
-        guard let words = selectedWords() else { return remark("First select words on the page") }
-        return [.sectionHeader(title: "Add “\(words.short)” to")] + kinds(card.kinds, words)
+        guard let words = selectedWords() else { return [] }
+        return [.sectionHeader(title: "Add “\(words.short)” to")] + kinds(card.kinds, [words])
     }
 
     private func open(_ items: [NSMenuItem], from button: NSButton) {

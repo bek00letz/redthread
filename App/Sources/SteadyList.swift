@@ -52,9 +52,14 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         rows = new
         isMarking = true
         defer {
+            // The keyboard was here before there was anything to choose, or the chosen row is gone. Then the next is one in view.
+            if chosen == nil, table.window?.firstResponder === table {
+                let seen = Range(table.rows(in: table.visibleRect)) ?? 0..<0
+                if !old.isEmpty, !isAnother, let row = seen.first(where: { rows.indices.contains($0) && canChoose(rows[$0]) }) {
+                    table.selectRowIndexes([row], byExtendingSelection: false)
+                } else { focus() }
+            }
             isMarking = false
-            // The keyboard was here before there was anything to choose.
-            if chosen == nil, table.window?.firstResponder === table { focus() }
         }
         guard !old.isEmpty, !isAnother else {
             table.deselectAll(nil)
@@ -135,12 +140,6 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         guard let first = rows.first(where: canChoose) else { return false }
         if chosen == nil { choose(first.id) }
         return table.window?.makeFirstResponder(table) ?? false
-    }
-
-    /// For a row whose menu is all there is to it.
-    func showMenu(of id: Row.ID) {
-        guard let row = rows.firstIndex(where: { $0.id == id }) else { return }
-        (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? WordsCell)?.showMenu()
     }
 
     private func go(isDone: Bool) { if let chosen { onGo(chosen, isDone) } }

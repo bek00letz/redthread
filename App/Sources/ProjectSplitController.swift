@@ -236,13 +236,14 @@ final class ProjectSplitController: NSSplitViewController {
         for side in sides { item(side)?.maximumThickness = SidebarFit.most }
     }
 
-    private func rememberSides() {
+    func rememberSides() {
         let known = UserDefaults.standard
         known.set(fit.sidebar.width, forKey: Remembered.width)
         known.set(fit.isHidden(.sidebar), forKey: Remembered.isHidden)
         known.set(fit.inspector.width, forKey: Remembered.inspectorWidth)
         // The sidebar is the same in every window. The inspector belongs to the one it was opened in.
-        session.memory.isInspectorOpen = !fit.isHidden(.inspector)
+        // Only the author's own note comes back with the book. Everything else there is opened by hand.
+        session.memory.isInspectorOpen = !fit.isHidden(.inspector) && inspector.page == .scene
     }
 
     override func splitViewDidResizeSubviews(_ notification: Notification) {

@@ -48,6 +48,8 @@ extension Project {
         case .notADate(let words):
             takeBack([.notADate, .realHistory, .timeAnchor, .countedFrom], at: words)
             return addDecision(.notADate, passages: [words], ids: &ids)
+        // One decision, whether the words say an age or anything else.
+        case .notTheirs(let words, let id): return keep(id.map { .notAbout(words, $0) } ?? FactAnswer.notAFact(words), called: name, ids: &ids)
         case .distance(let words, let from):
             takeBack([.notADate, .countedFrom], at: words)
             return addDecision(.countedFrom, passages: [words, from], ids: &ids)
@@ -162,6 +164,10 @@ extension TimeAnswer {
         case (.timeAnchor, 1): self = .anchor(passages[0])
         case (.realHistory, 1): self = .realHistory(passages[0])
         case (.notADate, 1): self = .notADate(passages[0])
+        case (.notAbout, 1):
+            guard let who = record.meant(by: decision, in: project) else { return nil }
+            self = .notTheirs(passages[0], who)
+        case (.misread, 1): self = .notTheirs(passages[0], nil)
         case (.countedFrom, 2): self = .distance(passages[0], from: passages[1])
         case (.sameTime, 2): self = .sameTime(passages[0], passages[1])
         case (.stillFits, 1...): self = .fits(passages)

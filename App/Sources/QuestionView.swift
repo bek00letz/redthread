@@ -5,9 +5,9 @@ import StoryCards
 import StoryReading
 
 /// One question at the foot of a card, which starts from the author's own sentences. It is only there while there is one,
-/// says nothing of how many there are, and asks for no answer.
+/// says nothing of how many there are, and asks for no answer. The × is for not wanting it, whatever the reason.
 final class QuestionView: NSView {
-    var onGo: (StoryCard.Place) -> Void = { _ in }
+    var onGo: (CardQuestion.Quote) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
     var textSize = PageLook.usualSize {
         didSet {
@@ -20,6 +20,7 @@ final class QuestionView: NSView {
     private(set) var question: CardQuestion?
     private let edge = NSBox(), scroll = MarginScroll(), stack = FlippedStack(), words = NSTextField(wrappingLabelWithString: "")
     private let remark = NSTextField(wrappingLabelWithString: "These words were just changed. They are being read again.")
+    private let close = CloseButton()
     private var none: NSLayoutConstraint?
 
     init() {
@@ -44,8 +45,16 @@ final class QuestionView: NSView {
         stack.detachesHiddenViews = true
         stack.edgeInsets = NSEdgeInsets(top: 12, left: PanelHeading.margin, bottom: 14, right: PanelHeading.margin)
         scroll.documentView = stack
-        for part in [scroll, edge, stack] as [NSView] { part.translatesAutoresizingMaskIntoConstraints = false }
-        for part in [scroll, edge] as [NSView] { addSubview(part) }
+        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
+        close.imagePosition = .imageOnly
+        close.contentTintColor = RowLook.quiet
+        close.toolTip = "Don’t ask this again"
+        close.onPress = { [weak self] in
+            guard let self, let question else { return }
+            onAnswer(question, question.dismissal.reply)
+        }
+        for part in [scroll, edge, stack, close] as [NSView] { part.translatesAutoresizingMaskIntoConstraints = false }
+        for part in [scroll, edge, close] as [NSView] { addSubview(part) }
         let asHighAsNeeded = scroll.heightAnchor.constraint(equalTo: stack.heightAnchor)
         asHighAsNeeded.priority = .defaultHigh
         let none = heightAnchor.constraint(equalToConstant: 0)
@@ -55,6 +64,10 @@ final class QuestionView: NSView {
         NSLayoutConstraint.activate([
             edge.topAnchor.constraint(equalTo: topAnchor), edge.leadingAnchor.constraint(equalTo: leadingAnchor), edge.trailingAnchor.constraint(equalTo: trailingAnchor),
             top, bottom, asHighAsNeeded, none,
+            // In the column of the "…" beside the name.
+            close.topAnchor.constraint(equalTo: edge.bottomAnchor, constant: 6),
+            close.trailingAnchor.constraint(equalTo: trailingAnchor, constant: FooterButton.padding - PanelHeading.margin),
+            close.widthAnchor.constraint(equalToConstant: CloseButton.size), close.heightAnchor.constraint(equalToConstant: CloseButton.size),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor), scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
             stack.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor), stack.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
@@ -73,41 +86,48 @@ final class QuestionView: NSView {
         remark.isHidden = true
         if let new { fill(new) }
         guard isAnother else { return }
-        scroll.contentView.scroll(to: .zero)
         let isSeen = !isAtOnce && window?.isVisible == true && !Motion.isReduced
-        isHidden = new == nil
-        none?.isActive = new == nil
-        guard isSeen, new != nil else { return alphaValue = 1 }
-        alphaValue = 0
-        NSAnimationContext.runAnimationGroup { context in
-            Motion.settle(context, 0.25)
+        let animated = { (seconds: Double) in Motion.settle(NSAnimationContext.current, isSeen ? seconds : 0) }
+        guard new != nil else {
+            // The place closes, and the facts above get the room.
+            return NSAnimationContext.runAnimationGroup { context in
+                context.allowsImplicitAnimation = isSeen
+                animated(0.3)
+                none?.isActive = true
+                (isSeen ? animator() : self).alphaValue = 0
+                if isSeen { superview?.layoutSubtreeIfNeeded() }
+            } completionHandler: { [weak self] in
+                MainActor.assumeIsolated { if self?.question == nil { self?.isHidden = true } }
+            }
+        }
+        scroll.contentView.scroll(to: .zero)
+        isHidden = false
+        none?.isActive = false
+        alphaValue = isSeen ? 0 : 1
+        guard isSeen else { return }
+        NSAnimationContext.runAnimationGroup { _ in
+            animated(0.25)
             animator().alphaValue = 1
         }
     }
 
     private func fill(_ new: CardQuestion) {
         words.stringValue = new.words
-        let quotes = new.quotes.map { quote in
-            let view = QuoteView(quote, textSize)
-            view.onPress = { [weak self] in self?.onGo(quote.place) }
+        close.setAccessibilityLabel(new.dismissal.title)
+        let quotes = new.quotes.enumerated().map { index, quote in
+            // The first one leaves room for the ×.
+            let view = QuoteView(quote, textSize, inset: index == 0 ? CloseButton.size - FooterButton.padding + 4 : 0)
+            view.onPress = { [weak self] in self?.onGo(quote) }
             return view
         }
         let answers = ButtonFlow(new.answers.map { answer in
             let button = AnswerButton(title: answer.title, target: nil, action: nil)
             button.controlSize = .regular
-            button.onPress = { [weak self] in self?.onAnswer(new, answer.reply) }
+            // It may be fading away already.
+            button.onPress = { [weak self] in if self?.question == new { self?.onAnswer(new, answer.reply) } }
             return button
         }, spacing: 6)
-        let off = ButtonFlow(new.puttingOff.map { answer in
-            let button = PuttingOffButton()
-            button.show(answer.title)
-            button.toolTip = answer.reply == .later ? "It may come back in a week" : "Never asked again"
-            button.onPress = { [weak self] in self?.onAnswer(new, answer.reply) }
-            return button
-        }, spacing: 2)
-        off.outset = FooterButton.padding
-        stack.setViews(quotes + [words, remark, answers, off], in: .top)
-        stack.setCustomSpacing(4, after: answers)
+        stack.setViews(quotes + [words, remark, answers], in: .top)
     }
 
     /// The answer could not be kept, because its words are other ones by now.
@@ -134,7 +154,8 @@ private final class AnswerButton: NSButton {
     @objc private func press() { if !NSEvent.isSecondClick { onPress() } }
 }
 
-private final class PuttingOffButton: FooterButton {
+private final class CloseButton: FooterButton {
+    static let size: CGFloat = 28
     var onPress: () -> Void = {} { didSet { (target, action) = (self, #selector(press)) } }
     @objc private func press() { if !NSEvent.isSecondClick { onPress() } }
 }
@@ -143,8 +164,6 @@ private final class PuttingOffButton: FooterButton {
 final class ButtonFlow: NSView {
     let buttons: [NSButton]
     private let spacing: CGFloat
-    /// How far the words of the first button are from its edge, so that they line up with what is above.
-    var outset: CGFloat = 0
     private var fittedHeight: CGFloat = 0
 
     init(_ buttons: [NSButton], spacing: CGFloat) {
@@ -167,10 +186,10 @@ final class ButtonFlow: NSView {
 
     override func layout() {
         super.layout()
-        var x = -outset, y: CGFloat = 0, high: CGFloat = 0
+        var x: CGFloat = 0, y: CGFloat = 0, high: CGFloat = 0
         for button in buttons {
-            let size = button.fittingSize, width = min(size.width, bounds.width + outset)
-            if x > -outset, x + width > bounds.width + outset { (x, y) = (-outset, y + high + spacing) }
+            let size = button.fittingSize, width = min(size.width, bounds.width)
+            if x > 0, x + width > bounds.width { (x, y) = (0, y + high + spacing) }
             let isMirrored = userInterfaceLayoutDirection == .rightToLeft
             button.frame = NSRect(x: isMirrored ? bounds.width - x - width : x, y: y, width: width, height: size.height)
             x += width + spacing
@@ -191,7 +210,7 @@ final class QuoteView: NSView {
     private var isPressed = false { didSet { if isPressed != oldValue { needsDisplay = true } } }
     private static let air: CGFloat = 6
 
-    init(_ quote: CardQuestion.Quote, _ textSize: CGFloat) {
+    init(_ quote: CardQuestion.Quote, _ textSize: CGFloat, inset: CGFloat) {
         super.init(frame: .zero)
         let size = max(14, (textSize * 0.82).rounded()), text = NSMutableAttributedString()
         func add(_ words: String, _ isMarked: Bool = false) {
@@ -222,7 +241,7 @@ final class QuoteView: NSView {
             addSubview(part)
         }
         NSLayoutConstraint.activate([
-            label.topAnchor.constraint(equalTo: topAnchor), label.leadingAnchor.constraint(equalTo: leadingAnchor), label.trailingAnchor.constraint(equalTo: trailingAnchor),
+            label.topAnchor.constraint(equalTo: topAnchor), label.leadingAnchor.constraint(equalTo: leadingAnchor), label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
             line.topAnchor.constraint(equalTo: label.bottomAnchor, constant: 2), line.bottomAnchor.constraint(equalTo: bottomAnchor),
             line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])

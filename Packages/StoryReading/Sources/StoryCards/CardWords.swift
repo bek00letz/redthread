@@ -20,6 +20,8 @@ enum CardWords {
         }
     }
 
+    /// Over what becomes of a place after the point the author is at.
+    static let later = "Later"
     /// Over what the author said about words that are gone.
     static let gone = "No longer in the text"
     /// Over what they said about somebody nobody finds any more, though the words are there.

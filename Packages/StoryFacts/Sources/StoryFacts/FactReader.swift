@@ -364,7 +364,7 @@ public struct FactReader: Sendable {
         for fact in facts {
             guard let owner = fact.owner else { result.append(fact); continue }
             let same = Same(owner: owner, kind: fact.kind, saying: fact.saying, words: fact.words.quote.string.lowercased())
-            if let index = known[same], fact.judgement != .author {
+            if let index = known[same], fact.judgement != .author || result[index].judgement == .author {
                 result[index].alsoAt.append(fact.words)
             } else {
                 known[same] = result.count

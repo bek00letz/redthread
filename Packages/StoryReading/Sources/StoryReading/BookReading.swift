@@ -41,6 +41,8 @@ public struct BookReading: Sendable {
     public let unknownLanguages: Set<LanguageTag>
     /// Answers whose words are gone from the text, or whoever they were about. `BookReader.lostAnswers` leaves out what was settled since.
     public let lostAnswers: [LostAnswer]
+    /// The names in the book, as they can be spelled. Worked out with the reading, so looking a word up costs nothing.
+    public let spellings: Set<String>
     public internal(set) var model: ModelState
 
     /// The decision that put a question off, whether or not its day has come.
@@ -80,6 +82,7 @@ extension BookReading {
     ) {
         self.project = project
         self.record = memory.record
+        spellings = memory.record.spellings
         self.timeline = timeline
         self.facts = facts
         self.model = model

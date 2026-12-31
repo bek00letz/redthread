@@ -152,8 +152,8 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 | `counted-from` | Two passages: a distance in time, then what it is counted from |
 | `same-time` | Two passages |
 | `born` | The person as subject and the date in `answer`: `1902`, `1902-05` or `1902-05-01`. `real` is true if it stays when the story moves |
-| `later` | A question put off, and in `comesBack` the first day it may be asked again |
-| `never-ask` | A question refused for good |
+| `later` | A question put off, and in `comesBack` the first day it may be asked again. Still read, no longer written |
+| `never-ask` | A question the author dismissed. About words, it holds while they stay the same |
 
 - **`misread` and `still-fits` were names without a meaning in 1.1,** and nothing wrote them.
 - **Somebody the project has no item for** is known by identity and by name. `names` holds what they are called and `world` where, for `fact`, `not-about`, `born` and `mention`. The name counts when the identity is gone, for example after a rename or on another Mac.

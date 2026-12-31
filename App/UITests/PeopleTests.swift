@@ -45,21 +45,21 @@ final class PeopleTests: AppTestCase {
         open("Tobin")
         assertComes(question, "A question")
         let asked = question.value as? String
-        window.buttons["Not this one"].firstMatch.click()
+        window.buttons["Don’t ask this"].firstMatch.click()
         wait("It is gone") { !self.question.exists || self.question.value as? String != asked }
         app.typeKey("z", modifierFlags: .command)
         wait("It is back after an undo") { self.question.exists }
     }
 
-    func testTheCardIsThereAgainNextTime() {
+    func testNothingAboutPeopleComesBackByItself() {
         launch("card again", cast)
         open("Larkhouse")
         app.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         launch("card again", fresh: false)
-        assertComes(card, "The card that was open")
-        back.click()
-        assertComes(list, "The list")
+        XCTAssertFalse(card.exists || list.exists || question.exists, "The panel came back by itself")
+        showList()
+        assertComes(row("Tobin", in: list), "It opens on the list")
     }
 
     func testAnEmptyBookSaysSo() {
