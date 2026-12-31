@@ -18,6 +18,31 @@ extension ProjectSession {
         return new
     }
 
+    /// What the author writes in a note. Every letter is kept at once, and what is written in one go is one undo. The first
+    /// letter is what pins a new note, so an empty one never gets here.
+    /// - Parameters:
+    ///   - id: nil for a new note.
+    ///   - place: where a new one lies.
+    ///   - typed, continues, isWordEnd: as in `setNote`.
+    /// - Returns: the note that is there now.
+    @discardableResult
+    public func writePin(
+        _ id: PinID?, _ words: String, newAt place: PinPlace = PinPlace(x: 0, y: 0), belongingTo subjects: [Subject] = [], _ name: String = "Note",
+        typed: (start: Int, end: Int)? = nil, continues: Bool = false, isWordEnd: Bool = false
+    ) throws -> PinID? {
+        guard id != nil || !words.isEmpty else { return nil }
+        let run = typed.map { Run(.pinning(id), in: nil, from: $0.start, to: $0.end, continues: continues, isWordEnd: isWordEnd) }
+        var pin = id
+        try change(name, run: run) { project, ids in
+            if let id { try project.updatePin(id) { $0.shows = .note(ExactString(words)) } } else {
+                pin = project.addPin(.note(ExactString(words)), at: place, belongingTo: subjects, ids: &ids)
+            }
+            return nil
+        }
+        if id == nil, let pin { goOn(in: pin) }
+        return pin
+    }
+
     public func movePins(_ places: [PinID: PinPlace]) throws {
         try change(places.count == 1 ? "Move pin" : "Move pins") { project, _ in
             try project.movePins(places)
@@ -58,6 +83,14 @@ extension ProjectSession {
             return nil
         }
         return thread
+    }
+
+    /// The few words on a thread, or none.
+    public func labelThread(_ id: PinThreadID, _ words: String) throws {
+        try change("Words on thread") { project, _ in
+            try project.labelThread(id, ExactString(words))
+            return nil
+        }
     }
 
     public func givePin(_ id: PinID, to subject: Subject) throws {

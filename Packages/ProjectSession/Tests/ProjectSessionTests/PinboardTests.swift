@@ -38,6 +38,39 @@ struct PinboardTests {
         #expect(session.history.past.count == 9)
     }
 
+    @Test("A new note is pinned with its first letter, and what is written in one go is one undo")
+    func writing() throws {
+        let (session, _) = try open(), chapter = Subject.section(session.firstChapter), place = PinPlace(x: 40, y: 60)
+        #expect(try session.writePin(nil, "", newAt: place) == nil && session.history.past.isEmpty)
+        var pin: PinID?
+        for length in 1...7 {
+            pin = try session.writePin(pin, String("The oil".prefix(length)), newAt: place, belongingTo: [chapter], typed: (length - 1, length))
+        }
+        let note = try #require(session.project.board?.pins.first)
+        #expect(session.project.board?.pins.count == 1 && note.shows == .note("The oil") && note.at == place)
+        #expect(session.project.belongings.owners(of: note) == [chapter] && session.package.writing.isEmpty)
+        #expect(session.history.past.map(\.name) == ["Note"])
+        session.endRun()
+        try session.writePin(note.id, "The oil.", typed: (7, 8))
+        #expect(session.history.past.count == 2)
+        session.undo()
+        #expect(session.project.board?.pin(note.id)?.shows == .note("The oil"))
+        session.undo()
+        #expect(session.project.board?.pins == [])
+    }
+
+    @Test("A thread gets a few words and loses them, each one undo")
+    func words() throws {
+        let (session, _) = try open()
+        let one = try #require(try session.addPin(.note("One"), at: origin)), two = try #require(try session.addPin(.note("Two"), at: origin))
+        let thread = try #require(try session.tiePins(one, two))
+        try session.labelThread(thread, "paid for it")
+        #expect(session.project.board?.threads.first?.label == "paid for it")
+        try session.labelThread(thread, "")
+        session.undo()
+        #expect(session.project.board?.threads.first?.label == "paid for it")
+    }
+
     @Test("A PDF comes along with its pin, is there after a crash, and is in the file after a save")
     func pdf() async throws {
         let (session, url) = try open(), data = Data("%PDF-1.7 invented".utf8)

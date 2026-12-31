@@ -26,13 +26,17 @@ public final class ProjectSession {
             case noting(FootnoteID)
             /// What the author has in their head about a scene.
             case jotting(NoteOwner)
+            /// The words of a note on the pinboard. Nil until the first letter has pinned it.
+            case pinning(PinID?)
+            /// The note about a person or a place.
+            case describing(ItemID)
             /// One row of the sidebar goes up or down step by step.
             case moving(Moved)
 
             /// Letters, in the text, a title or a note.
             var isTyping: Bool {
                 switch self {
-                case .typing, .deleting, .titling, .noting, .jotting: true
+                case .typing, .deleting, .titling, .noting, .jotting, .pinning, .describing: true
                 case .coloring, .moving: false
                 }
             }
@@ -408,6 +412,9 @@ public final class ProjectSession {
         tell(.edit, previous: previous)
         return after
     }
+
+    /// The letter just written pinned a new note. The next one goes on in it.
+    func goOn(in pin: PinID) { if case .pinning(nil) = run?.run.kind { run?.run.kind = .pinning(pin) } }
 
     private func joins(_ next: Run) -> Bool {
         guard let last = run, last.run.kind == next.kind, last.run.section == next.section else { return false }
