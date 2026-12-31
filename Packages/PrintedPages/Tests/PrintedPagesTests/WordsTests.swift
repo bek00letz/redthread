@@ -64,9 +64,14 @@ import Testing
         for seed in 100..<160 {
             var maker = RandomBook(seed: UInt64(seed))
             let project = try maker.make(.novel), book = try PrintedPages(project, design: .book(.a5), pictures: RandomBook.picture)
-            let written = Dictionary(uniqueKeysWithValues: blocks(project).map { ($0.id, Array($0.plainText.utf16)) })
+            let rules = ProjectForm.named(.novel), written = Dictionary(uniqueKeysWithValues: blocks(project).map { ($0.id, $0) })
             for text in book.texts {
-                guard let block = text.block, let own = written[block] else { continue }
+                guard let id = text.block, let block = written[id] else { continue }
+                // A name on a page of script stands in capitals, those of its language, each in the place of its letter.
+                let isCapital = rules.shown(block.kind) == .inCapitals
+                let seen = isCapital ? TextBlock(header: block.header, inlines: rules.shown(block, language: text.language)) : block
+                let own = Array(seen.plainText.utf16)
+                #expect(own.count == block.plainText.utf16.count, "seed \(seed)")
                 for run in text.runs {
                     guard let source = run.source else { continue }
                     let there = String(decoding: own[source..<source + run.range.count], as: UTF16.self)
