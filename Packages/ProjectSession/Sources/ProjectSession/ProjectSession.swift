@@ -118,7 +118,7 @@ public final class ProjectSession {
     private var recordedState: String?
     /// What the journal from before still has, whole, as long as there was no room to begin it again. Nil once there was.
     private var heldFromBefore: Project?
-    /// Whether the file is there, as far as was seen when it last mattered.
+    /// Whether the project's own file is there, as far as was seen when it last mattered.
     private var fileState = FileState.there
 
     private enum FileState { case there, gone, unsure }
@@ -245,15 +245,16 @@ public final class ProjectSession {
     /// stand in for some that are still on their way (`ProjectPackage.keepOpenParts`). The journal has those, so they are
     /// no reason to save, which could get in the way of what is coming.
     ///
-    /// Something can also have deleted the file since. Then nothing is in it (`lookForFile`).
+    /// Something can also have deleted the file since, or put another in its place. Then nothing is in it (`lookForFile`).
     private var isAllInFile: Bool { !hasUnsavedChanges && !package.holdsPartsNotInFile && fileState == .there }
 
-    /// Looks whether the file is still there, before anything depends on it that can't be undone. A drive that doesn't
-    /// answer doesn't hold up closing. The journal then stays, as if the file was gone.
+    /// Looks whether the file is still there and still this project, before anything depends on it that can't be undone. A
+    /// drive that doesn't answer doesn't hold up closing. The journal then stays, as if the file was gone.
     func lookForFile() async {
         guard !isUnnamed, isEditable, let url = package.location else { return }
-        let isGone = await Background.run(for: .seconds(2)) { JournalClaims.isGone(url.path) }
-        fileState = isGone.map { $0 ? .gone : .there } ?? .unsure
+        let id = project.id
+        let isThere = await Background.run(for: .seconds(2)) { JournalClaims.isThere(id, at: url.path) } ?? nil
+        fileState = isThere.map { $0 ? .there : .gone } ?? .unsure
     }
 
     /// Whether to save before this is closed. If the journal can't be written, only the file is left for everything.

@@ -346,8 +346,14 @@ struct PictureRoomTests {
         if wasOpen { book.package.keepOpenParts(of: before) }
         for day in stride(from: 1.0, through: 90, by: 6) { try book.save(day: day) }
         #expect(book.has(only))
-        #expect(throws: PictureDoubt.stillArriving, "Nothing is on offer while a chapter is away") {
-            try book.package.sparePictures(needs: PictureNeeds())
+        if wasOpen {
+            // This Mac had read the very chapter that the list announces, so nothing is to come and it is in the file again.
+            #expect(try Data(contentsOf: path) == chapter)
+            #expect(try book.package.sparePictures(needs: PictureNeeds()).map(\.name) == [book.older])
+        } else {
+            #expect(throws: PictureDoubt.stillArriving, "Nothing is on offer while a chapter is away") {
+                try book.package.sparePictures(needs: PictureNeeds())
+            }
         }
         book.package.removePictures([only])
         #expect(throws: PictureDoubt.self) { try book.save(day: 90) }
@@ -358,6 +364,85 @@ struct PictureRoomTests {
         #expect(book.package.project.pictures.contains(only))
         try book.save(day: 91)
         #expect(book.has(only))
+    }
+
+    /// Every file of a book, to see that nothing changed.
+    private func files(_ url: URL) throws -> [String: Data] {
+        let listing = try Listing(url)
+        return try Dictionary(uniqueKeysWithValues: listing.files.map { ($0, try listing.data($0)) })
+    }
+
+    @Test("While the file still has the older chapter and its list announces a newer one, no picture is unused or removed")
+    func newerChapterToCome() throws {
+        var book = try Book()
+        let only = try book.addUnused(), path = book.file.appending(path: "sections/\(book.chapter).json")
+        let older = try Data(contentsOf: path)
+        // The other Mac shows the picture in the chapter. Its list is here, and the chapter isn't yet.
+        try paste(only, removed: false, &book)
+        try book.save()
+        let newer = try Data(contentsOf: path)
+        try older.write(to: path)
+        try book.reopen()
+        #expect(!book.package.project.pictures.contains(only))
+        for day in stride(from: 1.0, through: 90, by: 6) { try book.save(day: day) }
+        #expect(book.has(only) && !book.manifest.contains("unusedPictures"))
+        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
+        #expect(throws: PictureDoubt.stillArriving) { try book.package.versions(showing: only) }
+        let before = try files(book.file)
+        for name in [only, book.older, book.shown] {
+            // As the author does it: also out of the text, which writes in the chapter that is awaited.
+            var copy = book.package
+            copy.removePictures([name])
+            if name == book.shown { try copy.project.removePicture(name, ids: &book.ids) }
+            #expect(throws: PictureDoubt.stillArriving) { try copy.save(options: Book.options(day: 91)) }
+        }
+        #expect(try files(book.file) == before, "A refused removal changes nothing")
+        try newer.write(to: path)
+        try book.reopen()
+        #expect(book.package.project.pictures.contains(only))
+        try book.save(day: 92)
+        #expect(try book.package.sparePictures(needs: PictureNeeds()).map(\.name) == [book.older])
+    }
+
+    @Test("A version that is still to come is waited for, however often the book is saved meanwhile")
+    func versionToCome() throws {
+        var book = try Book()
+        let path = "versions/\(book.version.id).json", file = book.file.appending(path: path), record = try Data(contentsOf: file)
+        // An older one of it.
+        let text = String(decoding: record, as: UTF8.self)
+        #expect(text.contains("First draft"))
+        try Data(text.replacingOccurrences(of: "First draft", with: "Draft").utf8).write(to: file)
+        try book.reopen()
+        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
+        // None of it, and not the chapter with the picture either.
+        let mark = try #require(book.version.parts["sections/\(book.chapter).json"])
+        let part = book.file.appending(path: "versions/parts/\(mark).json"), chapter = try Data(contentsOf: part)
+        for away in [file, part] { try FileManager.default.removeItem(at: away) }
+        for day in stride(from: 1.0, through: 90, by: 6) {
+            try book.reopen()
+            try book.save(day: day)
+        }
+        #expect(book.has(book.older) && !book.manifest.contains("unusedPictures"))
+        #expect(book.package.filesListed[path] == sha256(record), "The list goes on announcing it")
+        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
+        var refused = book.package
+        refused.removePictures([book.older])
+        #expect(throws: PictureDoubt.stillArriving) { try refused.save(options: Book.options(day: 91)) }
+        // A copy waits for nothing, so it is the way out if the version never comes.
+        var copy = book.package
+        try copy.save(to: book.folder.file("Copy"), options: Book.options(day: 91))
+        #expect(try copy.sparePictures(needs: PictureNeeds()).map(\.name) == [book.older])
+        // It arrives.
+        try record.write(to: file)
+        try book.reopen()
+        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
+        try chapter.write(to: part)
+        try book.reopen()
+        #expect(try book.package.versions(showing: book.older) == [book.version])
+        try book.save(day: 92)
+        book.package.removePictures([book.older])
+        try book.save(day: 93)
+        #expect(!book.has(book.older))
     }
 
     // MARK: Removed in another book

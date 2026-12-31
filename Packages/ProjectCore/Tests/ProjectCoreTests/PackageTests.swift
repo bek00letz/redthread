@@ -25,6 +25,17 @@ struct PackageTests {
         try JSON.object(object).data.write(to: self.path(path))
     }
 
+    /// Lists the files as they are now, the way whatever wrote them would have done.
+    private func listAgain() throws {
+        var manifest = try Manifest(json: JSON(data: Data(contentsOf: path("manifest.json"))))
+        for name in manifest.files.keys {
+            let data = try Data(contentsOf: path(name))
+            manifest.files[name]?.bytes = data.count
+            manifest.files[name]?.fingerprint = sha256(data)
+        }
+        try manifest.json.data.write(to: path("manifest.json"))
+    }
+
     private func onlySection() throws -> String { "sections/\(try #require(package.project.sections.keys.first)).json" }
 
     @Test("Opening and saving without changes writes the same bytes")
@@ -72,6 +83,7 @@ struct PackageTests {
         try Data("{\"cards\": 3}".utf8).write(to: path("board.json"))
         try FileManager.default.createSymbolicLink(atPath: path("link").path, withDestinationPath: "board.json")
         try FileManager.default.createDirectory(at: path("empty"), withIntermediateDirectories: true)
+        try listAgain()
         let sectionBytes = try JSON(data: Data(contentsOf: path(section)))
 
         for round in 0..<3 {
@@ -194,7 +206,7 @@ struct PackageTests {
         #expect(opened.project.sections == package.project.sections)
         #expect(opened.project.outline[.unplaced].count == 1)
         #expect(opened.notices.contains { $0.kind == .notInOutline })
-        #expect(opened.notices.contains { $0.kind == .changedOutside && $0.path == "project.json" })
+        #expect(opened.notices.contains { $0.kind == .notAsListed && $0.path == "project.json" })
     }
 
     @Test("Repeated identities in a mixed-up file are repaired the same way every time, and no words go")

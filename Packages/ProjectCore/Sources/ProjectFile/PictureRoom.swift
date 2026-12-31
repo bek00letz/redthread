@@ -279,17 +279,25 @@ extension ProjectPackage {
         files.reduce(into: []) { $0.formUnion(PictureMentions.find(in: $1)) }
     }
 
-    /// Reads all of the file. Throws unless every part of it is there and can be read, because what is not could use any
-    /// picture.
+    /// Reads all of the file. Throws while anything is still to come for it, or can't be read, because that could use any
+    /// picture. Whether something is still to come is asked where a save asks it (`awaited`, `isToCome`).
     /// - Parameter listing: nil if there is no file yet. Then the versions that wait for the first save are looked at.
     private func pictureUses(_ listing: Listing?) throws -> PictureUses {
         if format > .current { throw PictureDoubt.newerFormat }
         let there = Set(listing?.files ?? [])
-        if !listed.keys.allSatisfy(there.contains) || !standIns.isEmpty { throw PictureDoubt.stillArriving }
+        if !awaited.isEmpty || !standIns.isEmpty || !listed.keys.allSatisfy(there.contains) { throw PictureDoubt.stillArriving }
         if damaged.contains(where: { PartPath.assetName(from: $0) == nil }) { throw PictureDoubt.unreadable }
-        if !awaited.isEmpty || !openGaps.subtracting(absent).isEmpty { throw PictureDoubt.stillArriving }
+        // The order names a chapter that the list doesn't.
+        if !openGaps.subtracting(absent).isEmpty { throw PictureDoubt.stillArriving }
+        /// A file that is no part, as it is now.
+        func data(_ path: String) throws -> Data {
+            guard let data = try? listing?.data(path) else { throw PictureDoubt.unreadable }
+            if isToCome(path, there: Manifest.Entry(bytes: data.count, fingerprint: sha256(data))) { throw PictureDoubt.stillArriving }
+            return data
+        }
 
         var uses = PictureUses(), read: Set<String> = [PartPath.manifest]
+        for path in there where path.hasPrefix(PartPath.versions) && !path.hasPrefix(PartPath.versionParts) { _ = try data(path) }
         let (versions, notices) = versions()
         if !notices.isEmpty { throw PictureDoubt.unreadable }
         var known: [String: Set<String>] = [:]
@@ -309,8 +317,7 @@ extension ProjectPackage {
         read.formUnion(known.keys)
         // Whatever else is in there, such as files of a newer version or damaged ones that were set aside.
         for path in listing?.files ?? [] where !read.contains(path) && !ProjectParts.isPart(path) && PartPath.assetName(from: path) == nil {
-            guard let data = try? listing?.data(path) else { throw PictureDoubt.unreadable }
-            uses.elsewhere.formUnion(PictureMentions.find(in: data))
+            uses.elsewhere.formUnion(PictureMentions.find(in: try data(path)))
         }
         uses.elsewhere.formUnion(PictureMentions.find(in: JSON.object(PictureRecords.rest(of: manifestExtras)).data))
         return uses

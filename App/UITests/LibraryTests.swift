@@ -100,8 +100,9 @@ final class LibraryTests: AppTestCase {
         assertGoes(library, "The library, which has done its work,")
         let bar = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'This is a copy of your unsaved writing'")).firstMatch
         assertComes(bar, "What this window is")
-        let pages = app.textViews.allElementsBoundByIndex.compactMap { $0.value as? String }
-        XCTAssertTrue(pages.contains { $0.contains("Only on this Mac. ") }, "The words are on the page. \(whatIsThere)")
+        wait("The words are on the page the copy opens on. \(whatIsThere)") {
+            app.textViews.allElementsBoundByIndex.contains { ($0.value as? String)?.contains("Only on this Mac. ") == true }
+        }
         keep("library-unsaved-copy")
         // The writing itself stays for its file.
         openLibrary()

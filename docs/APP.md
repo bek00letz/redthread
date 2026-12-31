@@ -94,7 +94,7 @@
 - **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
 - **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
 - **VoiceOver finds each beside the text** as a `SpokenElement`.
-- **Deleting a picture never asks and never removes its file.** That happens only in `ProjectSession.removePictures`, for "Remove from all versions…" and File ▸ "Free up space…", or by itself after 30 days without any use. All three end in `ProjectPackage.picturesToLeaveOut`; [FORMAT.md](FORMAT.md) says what counts. The file comes first and the open text after, so a removal that fails changes nothing. Never delete a file from `assets/` anywhere else.
+- **Deleting a picture never asks and never removes its file.** That happens only in `ProjectSession.removePictures`, for "Remove from all versions…" and File ▸ "Free up space…", or by itself after 30 days without any use. All three end in `ProjectPackage.picturesToLeaveOut`; [FORMAT.md](FORMAT.md) says what counts. The file comes first and the open text after, so a removal that fails changes nothing. Never delete a file from `assets/` anywhere else, and never add a second check for what is still on its way: `ProjectPackage.isToCome` is the only one.
 - **A picture that is pasted stays in memory until a save that was begun after it is done,** also if the file has it already. A save under way could be taking it out just then (`settled` in `ProjectPackage`).
 - **Whoever saves a copy of the project says what Undo needs** (`picturesInUndo`, set by `snapshot`). Without it no picture goes.
 - **A removed picture says "This picture was removed"** where it was, with its caption, in versions and after going back or undoing. `PictureShelf.isRemoved` asks the file each time, so there is nothing to keep up to date. One that is only missing says that it can't be read. `WordReport.file(of:from:)` tells the two apart for whatever takes pictures elsewhere, and a paste hands `PastedText.removed` to `ProjectSession.change`.
@@ -219,12 +219,13 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | File changed on another Mac while there is unsaved writing here | Two projects: the file, and the writing from here |
 | File moved or renamed | Nothing. It is followed. |
 | File gone | What this Mac still has, as a project without a name. If that is nothing, its row in the library, with "Find it…" |
-| File deleted while it is open, with everything saved | The window goes on. When it is closed, the book is a project without a name |
+| File deleted while it is open, or replaced by another project, with everything saved | The window goes on. When it is closed, the book is a project without a name |
 | Unsaved writing for a file on a drive that is away | Its row in the library says so and opens a copy. The writing comes back in the file with the drive |
 | Unsaved writing for a file that was moved aside | A bar in the window of the file that stands there now, and a row in the library. Both open a copy |
 | File in the Trash while it is open | A bar that says so and offers a copy |
 | A chapter had not arrived from iCloud Drive | A bar that says a part can’t be read. It is taken in with the next save after it arrives |
-| A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so. The new one follows by itself. Until then a save leaves that chapter alone in the file. If the author writes in it, the file can't be saved, the bar says that it was changed somewhere else, and offers a copy |
+| A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so. The new one follows by itself. Until then a save leaves that chapter alone in the file. If the author writes in it, the file can't be saved, the bar says that it was changed somewhere else, and offers a copy. It is the same after the book was closed or the app was gone |
+| The older chapter is still in the file, and the list already announces a newer one | The older one is shown, and a bar says that a newer one seems to be on its way and offers a copy to write in now. Everything else is as in the row above |
 | Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
 | Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |

@@ -187,6 +187,40 @@ struct NothingLostTests {
         #expect(desk.unnamedText().contains("STILLHERE"))
     }
 
+    @Test("Another project was put where the open book was: closing keeps the book, saved or not", arguments: [false, true], [false, true])
+    func closeWhenReplaced(isSaved: Bool, isQuitting: Bool) async throws {
+        let url = try desk.save(InventedText.novel(), as: "Novel"), session = try desk.open(url)
+        try session.type(" STILLHERE")
+        if isSaved { try await session.save(to: url) }
+        await session.flush()
+        try FileManager.default.removeItem(at: url)
+        var ids = IdentityMaker()
+        let other = try InventedText.novel().duplicated(ids: &ids)
+        _ = try desk.save(other, as: "Novel")
+        let made = await session.close(isQuitting: isQuitting)
+        #expect((made == nil) == isQuitting)
+        desk.letGo()
+        let library = ProjectLibrary(folders: desk.folders)
+        await library.refresh()
+        #expect(library.projects.contains { isQuitting ? $0.unsaved != nil : $0.state == .unnamed }, "The author sees it")
+        if isQuitting { _ = try await library.copyUnsaved(try #require(library.projects.compactMap(\.unsaved).first)) }
+        desk.letGo()
+        #expect(desk.unnamedText().contains("STILLHERE"))
+        #expect(try ProjectPackage.open(url).project == other, "What is there now is somebody else's")
+    }
+
+    @Test("Another Mac's newer state of the same book is no reason to keep a second one")
+    func closeWhenNewer() async throws {
+        let url = try desk.save(InventedText.novel(), as: "Novel"), session = try desk.open(url)
+        try session.type(" HERE")
+        try await session.save(to: url)
+        var there = try ProjectPackage.open(url)
+        there.project.title = "Newer"
+        try there.save()
+        #expect(await session.close() == nil)
+        #expect(desk.journals.isEmpty && desk.folders.unnamedProjects().isEmpty)
+    }
+
     // MARK: Journals
 
     @Test("A journal that can't be read is not an empty one")

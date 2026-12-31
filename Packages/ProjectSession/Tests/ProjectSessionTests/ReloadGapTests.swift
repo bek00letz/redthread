@@ -378,6 +378,180 @@ struct ReloadGapTests {
         #expect(desk.folders.unnamedProjects().isEmpty && desk.journals.isEmpty == arrives, "What is only on this Mac stays on it")
     }
 
+    // MARK: Listed, and still the older one
+
+    /// The other Mac's file is here, but this part of it is still as it was: a service that replaces one file after the
+    /// other leaves the older one in its place.
+    private func arrive(_ books: Books, older path: String) throws {
+        let older = try Data(contentsOf: books.here.appending(path: path))
+        try arrive(books, without: [path])
+        try older.write(to: books.here.appending(path: path))
+    }
+
+    private func says(_ session: ProjectSession, _ path: String) -> [Notice.Kind] {
+        session.package.notices.filter { $0.path == path }.map(\.kind)
+    }
+
+    @Test("Saved while a chapter is still the older one: it is left as it is, the list goes on announcing the newer, and the newer takes its place", arguments: [false, true], [false, true])
+    func olderLeftAlone(isReopened: Bool, isCrash: Bool) async throws {
+        let books = try books(), older = try Data(contentsOf: books.file)
+        try arrive(books, older: books.path)
+        var session = books.session
+        if isReopened {
+            await session.close()
+            session = try desk.open(books.here)
+        } else {
+            try reload(books)
+        }
+        let announced = try ProjectPackage.open(books.there).filesListed[books.path]
+        for word in [" MINE", " MORE"] {
+            #expect(session.text(books.late) == books.before && says(session, books.path) == [.notAsListed])
+            try session.type(word, in: books.other)
+            try await session.save(to: books.here)
+            #expect(try Data(contentsOf: books.file) == older)
+            #expect(try ProjectPackage.open(books.here).filesListed[books.path] == announced)
+        }
+        await session.flush()
+        if isCrash { await desk.crash(session) } else { await session.close() }
+        session = try desk.open(books.here)
+        #expect(says(session, books.path) == [.notAsListed] && !session.hasUnsavedChanges)
+        try session.type(" LAST", in: books.other)
+        try arriveLate(books)
+        try await session.save(to: books.here)
+        #expect(session.text(books.late).hasPrefix("NEWER") && session.text(books.other).contains("MINE MORE LAST"))
+        #expect(session.package.notices.isEmpty)
+        await session.close()
+        #expect(try ProjectPackage.open(books.here).notices.isEmpty)
+        #expect(isTidy)
+    }
+
+    @Test("Written in the older chapter: the file isn't saved, and both stay within reach when the newer one lands on it", arguments: [false, true], [false, true])
+    func olderWrittenIn(isMissing: Bool, isCrash: Bool) async throws {
+        let books = try books()
+        if isMissing { try arrive(books, without: [books.path]) } else { try arrive(books, older: books.path) }
+        try reload(books)
+        var session = books.session
+        try session.type(" MINE", in: books.late)
+        // Opened again it is the same as before, however often.
+        for _ in 0..<3 {
+            await #expect(throws: PackageError.changedOnDisk) { try await session.save(to: books.here) }
+            #expect(says(session, books.path) == [isMissing ? .stillOnItsWay : .notAsListed])
+            await session.flush()
+            #expect(session.isSafe)
+            if isCrash { await desk.crash(session) } else { await session.close(isQuitting: true) }
+            session = try desk.open(books.here)
+            #expect(session.text(books.late).contains("MINE") && session.hasUnsavedChanges)
+        }
+        await session.close()
+        try arriveLate(books)
+        session = try desk.open(books.here)
+        #expect(session.text(books.late).hasPrefix("NEWER") && desk.unnamedText().contains("MINE"))
+        try session.type(" ON", in: books.late)
+        try await session.save(to: books.here)
+        await session.close()
+    }
+
+    @Test("Taken back again, or saved as a copy: there is always a way on")
+    func olderWayOut() async throws {
+        let books = try books(), session = books.session, place = desk.file("Copy")
+        try arrive(books, older: books.path)
+        try reload(books)
+        try session.type(" MINE", in: books.late)
+        await #expect(throws: PackageError.changedOnDisk) { try await session.save(to: books.here) }
+        _ = try session.fileForCopy().write(await session.snapshot(), to: place, isNewPlace: true)
+        let copy = try ProjectPackage.open(place)
+        #expect(copy.project == session.project && copy.notices.isEmpty)
+        while session.undo() {}
+        try session.type(" MINE", in: books.other)
+        try await session.save(to: books.here)
+        await session.close()
+        #expect(isTidy)
+    }
+
+    @Test("The order, the story or the decisions are still the older ones", arguments: ["project.json", "story.json", "decisions.json"])
+    func olderPart(_ path: String) async throws {
+        let books = try books { project, _ in
+            var ids = IdentityMaker()
+            project.title = "Renamed there"
+            try project.updateItem(project.items[0].id) { $0.name = "Marah" }
+            let added = try project.addSection(role: .chapter, ids: &ids)
+            try project.type("ADDEDTHERE", replacing: 0..<0, in: added, ids: &ids)
+        }
+        let session = books.session, older = try Data(contentsOf: books.here.appending(path: path))
+        let isChanged = try Data(contentsOf: books.there.appending(path: path)) != older
+        try arrive(books, older: path)
+        try reload(books)
+        #expect(says(session, path) == (isChanged ? [.notAsListed] : []))
+        #expect(session.wholeText.contains("ADDEDTHERE"))
+        try session.type(" MINE", in: books.other)
+        try await session.save(to: books.here)
+        #expect(try !isChanged || Data(contentsOf: books.here.appending(path: path)) == older)
+        try session.type(" MORE", in: books.other)
+        try arriveLate(books, path)
+        try await session.save(to: books.here)
+        let whole = try ProjectPackage.open(books.there).project
+        #expect(session.project.title == whole.title && session.project.items == whole.items && session.project.outline == whole.outline)
+        #expect(session.text(books.other).contains("MINE MORE") && session.package.notices.isEmpty)
+        await session.close()
+        #expect(try ProjectPackage.open(books.here).project == session.project)
+        #expect(isTidy)
+    }
+
+    @Test("A chapter that comes before its list is never written over either, and is an ordinary one once the list is here", arguments: [false, true])
+    func beforeItsList(isSaved: Bool) async throws {
+        let books = try books()
+        await books.session.close()
+        try arriveLate(books)
+        let session = try desk.open(books.here), newer = try Data(contentsOf: books.file)
+        #expect(session.text(books.late).hasPrefix("NEWER") && says(session, books.path) == [.notAsListed])
+        if isSaved {
+            try session.type(" MINE", in: books.other)
+            try await session.save(to: books.here)
+            #expect(try Data(contentsOf: books.file) == newer)
+        }
+        try arrive(books, without: [])
+        #expect(session.reload(try ProjectPackage.open(books.here)))
+        #expect(session.package.notices.isEmpty)
+        try session.type(" MINE", in: books.late)
+        try await session.save(to: books.here)
+        await session.close()
+        #expect(isTidy)
+    }
+
+    @Test("Where this Mac had read the announced one, what is there now came later: it can be written in")
+    func changedSince() async throws {
+        let books = try books(), session = books.session
+        try arriveLate(books)
+        try reload(books)
+        #expect(session.text(books.late).hasPrefix("NEWER") && says(session, books.path) == [.changedOutside])
+        try session.type(" MINE", in: books.late)
+        try await session.save(to: books.here)
+        await session.close()
+        #expect(try ProjectPackage.open(books.here).notices.isEmpty)
+        #expect(isTidy)
+    }
+
+    @Test("A scene moved out of a chapter that is still the older one: the chapter it went to keeps its identities")
+    func movedSceneOlder() async throws {
+        let books = try books { project, late in
+            guard let scene = project.sections[late]?.scenes.first, let to = project.outline.all.last(where: { $0 != late && project.sections[$0] != nil }) else { return }
+            let old = project.sections[late]!, new = project.sections[to]!
+            try project.setSection(ProjectSection(header: old.header, opening: old.opening, scenes: Array(old.scenes.dropFirst())))
+            try project.setSection(ProjectSection(header: new.header, opening: new.opening, scenes: new.scenes + [scene]))
+        }
+        let session = books.session, whole = try ProjectPackage.open(books.there).project
+        try arrive(books, older: books.path)
+        try reload(books)
+        for id in whole.outline.all where id != books.late { #expect(session.project.sections[id] == whole.sections[id]) }
+        try session.type(" MINE", in: books.other)
+        try await session.save(to: books.here)
+        try arriveLate(books)
+        try reload(books)
+        #expect(session.project.sections[books.late] == whole.sections[books.late])
+        await session.close()
+        #expect(isTidy)
+    }
+
     // MARK: Not listed
 
     @Test("A chapter deleted on the other Mac goes here too, also beside one that is only late", arguments: Gap.allCases, [false, true])

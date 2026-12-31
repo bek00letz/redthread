@@ -337,15 +337,17 @@ public struct RecoveryJournal: Sendable {
     }
 
     /// Gives a project back what stood in for the parts its file still can't give. That is not unsaved writing, only what
-    /// this Mac last had of them. It comes before `recover`.
+    /// this Mac last had of them. The journal also knows which parts this Mac had read (`ProjectPackage.settle`). It comes
+    /// before `recover`.
     public func fillGaps(in package: inout ProjectPackage) {
         guard holdsEarlierWork else { return }
         package.fillGaps { path in
-            guard let mark = standIns[path] else { return nil }
+            guard let mark = standIns[path] ?? read?[path] else { return nil }
             // As it was at the beginning. What the author wrote in it since is for `recover`.
             for record in found { if let part = record.parts[path] ?? nil, sha256(part.data) == mark { return part } }
             return nil
         }
+        package.settle(knowing: read ?? [:])
     }
 
     /// Whether a part of the journal is as it was when it began to stand in for one of the file.
@@ -395,8 +397,8 @@ public struct RecoveryJournal: Sendable {
         for (path, part) in merged where PartPath.historyYear(from: path) == nil {
             // The file says better what this part is, if it can.
             if isOnlyAGap(path, part, in: disk) || isStandIn(path, part) { continue }
-            // It came after the author wrote in what stood in for it. There are two of it now.
-            if standIns[path] != nil, disk.fingerprints[path] != nil, !hasSaved(path, disk) { return nil }
+            // It came after the author wrote in what was here. There are two of it now.
+            if let there = disk.fingerprints[path], there != read?[path], read != nil, !hasSaved(path, disk) { return nil }
             parts[path] = part
         }
         let (project, notices) = ProjectParts.decode(parts.mapValues { .success($0) }, fallbackID: package.project.id)
@@ -409,6 +411,9 @@ public struct RecoveryJournal: Sendable {
         recovered.writing = writing(besides: package.writing)
         recovered.restoreUnsavedPictures(storedPictures())
         recovered.removedElsewhere = removed
+        let known = (read ?? [:]).merging(standIns) { read, _ in read }
+        recovered.settle(knowing: known)
+        recovered.standInAsWritten(known)
         return recovered
     }
 

@@ -152,6 +152,42 @@ struct PictureRoomTests {
         #expect(has(shown))
     }
 
+    @Test("While a newer chapter is still to come nothing is removed, the words say why, and nothing changed", arguments: [false, true])
+    func stillToCome(isOpen: Bool) async throws {
+        var session = try desk.open(url)
+        let shown = try #require(session.project.pictures.first)
+        let place = try #require(session.project.sections.first { $0.value.json.data.range(of: Data(shown.fingerprint.utf8)) != nil }?.key)
+        let path = url.appending(path: "sections/\(place).json"), older = try Data(contentsOf: path)
+        if !isOpen { await session.close() }
+        // The other Mac wrote in the chapter with the picture. Its list is here, and the chapter isn't yet.
+        var other = try ProjectPackage.open(url), ids = IdentityMaker()
+        try other.project.type("NEWER ", replacing: 0..<0, in: place, ids: &ids)
+        try other.save()
+        let newer = try Data(contentsOf: path)
+        try older.write(to: path)
+        if isOpen { #expect(session.reload(try ProjectPackage.open(url))) } else { session = try desk.open(url) }
+        try session.type("Undone. ", in: place)
+        session.undo()
+        let before = session.project, redo = try #require(session.redoName), list = try Data(contentsOf: url.appending(path: "manifest.json"))
+
+        let why = VersionFailure.pictures(.stillArriving)
+        await #expect(throws: why) { try await session.sparePictures() }
+        await #expect(throws: why) { try await session.use(of: shown) }
+        await #expect(throws: why) { try await session.removePictures([shown], fromBook: true) }
+        #expect(session.project == before && session.redoName == redo)
+        #expect(has(shown) && !session.package.isRemoved(shown))
+        #expect(try Data(contentsOf: path) == older && Data(contentsOf: url.appending(path: "manifest.json")) == list)
+        let words = why.words(.removingPictures(1), app: "The app")
+        #expect(words.title == "The picture wasn’t removed")
+        #expect(words.advice.hasPrefix("Nothing was changed. Parts of the project are still on their way"))
+
+        // It arrives, and trying again works.
+        try newer.write(to: path)
+        #expect(session.reload(try ProjectPackage.open(url)))
+        try await session.removePictures([shown], fromBook: true)
+        #expect(!has(shown) && session.text(place).contains("NEWER"))
+    }
+
     private struct FullDisk: Error {}
 
     @Test("If the save fails, the picture was never out of the text, also with words typed meanwhile", arguments: [false, true])

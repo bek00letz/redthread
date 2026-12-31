@@ -263,7 +263,7 @@ enum JournalClaims {
         if lstat(noteFile(folder).path, &info) != 0, errno == ENOENT { return nil }
         guard let address = try? String(contentsOf: noteFile(folder), encoding: .utf8), !address.isEmpty else { return .unknown }
         let identity = (try? String(contentsOf: identityFile(folder), encoding: .utf8)).flatMap { FileIdentity($0) }
-        return .file(path(URL(filePath: address)), identity)
+        return .file(path(URL(filePath: identity?.current(address) ?? address)), identity)
     }
 
     /// Where the file is now that a journal was written for.
@@ -329,6 +329,15 @@ enum JournalClaims {
         var info = stat()
         guard lstat(address, &info) != 0, errno == ENOENT || errno == ENOTDIR else { return false }
         return !Drive.isAway(URL(filePath: address))
+    }
+
+    /// Whether a project's own file is still at an address. Another project, or something that is none, can have been put
+    /// there. Nil if nobody can say: the file can't be read now, or hasn't all arrived.
+    static func isThere(_ id: ProjectID, at address: String) -> Bool? {
+        if isGone(address) { return false }
+        if let found = ProjectGlance.identity(at: URL(filePath: address, directoryHint: .isDirectory)) { return found == id }
+        var info = stat()
+        return stat(address, &info) == 0 && info.st_mode & S_IFMT != S_IFDIR ? false : nil
     }
 
     /// Remembers which file a journal is for: where it is, and which one it is, because it can be moved while the app
@@ -491,6 +500,15 @@ struct FileIdentity: Equatable, CustomStringConvertible {
     }
 
     var description: String { "\(drive) \(number) \(made) \(isForGood ? "kept" : "reused")" }
+
+    /// An address on this drive, with the name the drive has now. It can have got another one on another computer.
+    func current(_ address: String) -> String {
+        let root = Drive.root(of: address)
+        guard root != "/", Self.drive(of: root)?.name != drive else { return address }
+        let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil) ?? []
+        guard let now = mounted.first(where: { Drive.root(of: $0.path) != "/" && Self.drive(of: $0.path)?.name == drive }) else { return address }
+        return now.path + address.dropFirst(root.count)
+    }
 
     private static func made(_ info: stat) -> String? {
         info.st_birthtimespec.tv_sec > 0 ? "\(info.st_birthtimespec.tv_sec).\(info.st_birthtimespec.tv_nsec)" : nil

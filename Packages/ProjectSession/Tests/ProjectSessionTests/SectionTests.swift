@@ -30,6 +30,13 @@ struct SectionTests {
         project.sections.values.flatMap(\.blocks).map(\.plainText).filter { !$0.isEmpty }.sorted()
     }
 
+    @Test("A book opens on its first chapter, not on the part around it")
+    func firstToWrite() throws {
+        let (_, session) = try open(InventedText.novel()), first = try #require(session.project.outline[.body].first)
+        #expect(session.project.sections[first.section]?.header.role == .part)
+        #expect(session.firstToWrite == first.children.first?.section)
+    }
+
     // MARK: Adding
 
     @Test("Front and back matter keep the form's order, whichever is added first", arguments: ProjectForm.all.map(\.id))

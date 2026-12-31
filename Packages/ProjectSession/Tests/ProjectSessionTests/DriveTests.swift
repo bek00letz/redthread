@@ -118,6 +118,28 @@ struct DriveTests {
         #expect(!third.text(chapter).contains("ONLYINONE") && desk.unnamedText().contains("ONLYINONE"))
     }
 
+    @Test("A stick that got another name on another computer is still the same stick", arguments: ["ExFAT", "MS-DOS FAT32", "HFS+", "APFS"])
+    func renamed(_ system: String) async throws {
+        let drive = try TestDrive(in: desk.url, system: system), url = drive.url.appending(path: "Novel.project")
+        let two = drive.url.appending(path: "Novel copy.project")
+        var first = ProjectPackage(project: try InventedText.novel())
+        try first.save(to: url)
+        try FileManager.default.copyItem(at: url, to: two)
+        let session = try desk.open(url)
+        try session.type(" UNSAVED")
+        await session.flush()
+        desk.letGo()
+        try drive.rename()
+        let copy = try desk.open(drive.url.appending(path: "Novel copy.project"))
+        #expect(!copy.wholeText.contains("UNSAVED") && copy.waiting.isEmpty)
+        let again = try desk.open(drive.url.appending(path: "Novel.project"))
+        #expect(again.wholeText.contains("UNSAVED") && again.waiting.isEmpty)
+        try await again.save(to: drive.url.appending(path: "Novel.project"))
+        await again.close()
+        await copy.close()
+        #expect(desk.journals.isEmpty && desk.folders.unnamedProjects().isEmpty)
+    }
+
     @Test("With the Mac's own disk full a book opens with its unsaved writing, and nothing of it goes")
     func ownDiskFull() async throws {
         let drive = try TestDrive(in: desk.url, system: "APFS")
@@ -155,7 +177,7 @@ struct DriveTests {
 
 /// A small disk image of its own.
 final class TestDrive {
-    let url: URL
+    private(set) var url: URL
     private let image: URL
 
     init(in folder: URL, system: String) throws {
@@ -176,9 +198,14 @@ final class TestDrive {
         try? file.close()
     }
     func makeRoom() throws { try FileManager.default.removeItem(at: url.appending(path: "filler")) }
-    private static func run(_ arguments: [String]) throws {
+    func rename() throws {
+        let name = "T\(UUID().uuidString.prefix(6))"
+        try Self.run(["rename", url.path, name], with: "/usr/sbin/diskutil")
+        url = URL(filePath: "/Volumes/\(name)", directoryHint: .isDirectory)
+    }
+    private static func run(_ arguments: [String], with tool: String = "/usr/bin/hdiutil") throws {
         let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/hdiutil")
+        process.executableURL = URL(filePath: tool)
         process.arguments = arguments
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice

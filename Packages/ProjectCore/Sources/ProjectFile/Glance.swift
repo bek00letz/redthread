@@ -40,6 +40,16 @@ public struct ProjectGlance: Sendable {
         withoutDownloading { try? Survey(url) { $0.st_flags & UInt32(SF_DATALESS) != 0 }.stamp }
     }
 
+    /// Which project a file is, without reading its text or fetching it from iCloud. Nil if nothing in it can say so now.
+    public static func identity(at url: URL) -> ProjectID? {
+        withoutDownloading {
+            func json(_ path: String) -> JSON? { (try? Data(contentsOf: url.appending(path: path))).flatMap { try? JSON(data: $0) } }
+            if let list = json(PartPath.manifest).flatMap({ try? Manifest(json: $0) }) { return list.project }
+            guard let part = json(PartPath.project), var fields = try? FieldReader(part, place: "project") else { return nil }
+            return try? fields.requiredIdentity("id")
+        }
+    }
+
     package static func look(
         at url: URL, unless known: String?, reading: () -> Void = {}, isElsewhere: (stat) -> Bool
     ) throws -> ProjectGlance? {
