@@ -39,6 +39,10 @@ struct Grouping {
     private(set) var marked: Set<Int> = []
     /// The chapters each name is written in.
     private let chapters: [Set<Int>]
+    /// "He" or "she", where the way a name is written says it.
+    private let pronouns: [String?]
+    /// "Mrs. Tobin Hale", if nobody knows whether Tobin is she or her husband.
+    private let mayBeHusbands: Set<Int>
     /// Trusted claims of a model that one name means the same as another.
     private var claims: Set<[Int]> = []
 
@@ -51,6 +55,7 @@ struct Grouping {
         self.kinds = kinds
         self.dates = dates
         chapters = forms.all.map { Set($0.hits.map { forms.blocks[$0.block].chapter }) }
+        (pronouns, mayBeHusbands) = Self.pronouns(of: forms.all)
         var pairs: [AuthorRules.Pair: Bool] = [:]
         for opinion in opinions {
             guard let one = Form(written: opinion.first)?.key, let two = Form(written: opinion.second)?.key else { continue }
@@ -76,6 +81,59 @@ struct Grouping {
         return (hit?.block ?? .max, hit?.first ?? .max, forms.all[form].key)
     }
 
+    // MARK: He or she
+
+    /// A title says it, then the same name with another title, and only then what the first name is known for.
+    private static func pronouns(of all: [Form]) -> ([String?], Set<Int>) {
+        /// First and last name, if there are both.
+        func name(_ form: Form) -> [String]? { form.core.count > 1 ? [form.core.first!.lowercased(), form.core.last!.lowercased()] : nil }
+        var titled: [[String]: Set<String>] = [:]
+        for form in all {
+            // "Mrs. John Vance" says nothing about John.
+            guard let name = name(form), !form.titles.contains(where: LanguageRules.wives.contains), let pronoun = LanguageRules.pronoun(ofTitles: form.titles) else { continue }
+            titled[name, default: []].insert(pronoun)
+        }
+        var pronouns: [String?] = [], mayBeHusbands: Set<Int> = []
+        for (index, form) in all.enumerated() {
+            let own = LanguageRules.pronoun(ofTitles: form.titles)
+            guard let name = name(form) else { pronouns.append(own); continue }
+            let shown = titled[name].map { $0.count == 1 ? $0.first : nil } ?? LanguageRules.pronoun(ofFirstName: name[0])
+            pronouns.append(own ?? shown)
+            if shown == nil, form.titles.contains(where: LanguageRules.titlesWithHisName.contains) { mayBeHusbands.insert(index) }
+        }
+        return (pronouns, mayBeHusbands)
+    }
+
+    /// Whether the way they are written makes them two people: "Mr. John Vance" and "Mrs. John Vance".
+    private func areTwo(_ form: Int, _ group: Int) -> Bool {
+        guard let one = pronouns[form], let other = pronoun(group) else { return false }
+        return one != other
+    }
+
+    private func pronoun(_ group: Int) -> String? { groups[group].links.lazy.compactMap { pronouns[$0.form] }.first }
+
+    /// Whether two full names that are the same leave it open who she is, because one of them has "Mrs." before it.
+    private func isOpen(_ form: Int, _ group: Int) -> Bool {
+        let others = groups[group].links.map(\.form)
+        return mayBeHusbands.contains(form) != others.allSatisfy(mayBeHusbands.contains)
+    }
+
+    /// Whether a name somebody has is their own first name. In "Mrs. John Vance" it isn't, and in "Mrs. Tobin Hale" nobody knows.
+    private func isOwn(_ first: String, _ form: Int) -> Bool {
+        guard forms.all[form].core.first == first else { return false }
+        return !mayBeHusbands.contains(form) && !isHusbands(form)
+    }
+
+    private func isHusbands(_ form: Int) -> Bool {
+        let form = forms.all[form]
+        guard form.core.count > 1, !form.titles.isEmpty else { return false }
+        return PersonName(form.key, titleWords: form.titleWords)?.husband != nil || form.titles.contains(where: LanguageRules.wives.contains) && forms.all.indices.contains {
+            // "Mr. Tobin Hale" says who Tobin is.
+            let other = forms.all[$0]
+            return pronouns[$0] == "he" && other.core.count > 1 && other.core.first == form.core.first && other.core.last == form.core.last
+        }
+    }
+
     // MARK: People
 
     private mutating func groupPeople(_ people: [Int]) {
@@ -91,9 +149,13 @@ struct Grouping {
             func others(_ fits: ([String]) -> Bool) -> [Int] {
                 candidates(for: form) { fits($0.core) && $0.core.count > 1 }
             }
-            let sameName = others { $0 == name }
-            let fuller = others { $0.first == name.first && $0.last == name.last && min($0.count, name.count) == 2 }
-            if let group = sameName.first {
+            let sameName = others { $0 == name }.filter { !areTwo(form, $0) }
+            let fuller = others { $0.first == name.first && $0.last == name.last && min($0.count, name.count) == 2 }.filter { !areTwo(form, $0) }
+            // "Tobin Hale" may be she, or the husband of "Mrs. Tobin Hale".
+            let open = (sameName + fuller).filter { isOpen(form, $0) }
+            if !open.isEmpty {
+                ask(start(form), Set(open).sorted(), [.withTitle])
+            } else if let group = sameName.first {
                 attach(form, to: group, Judgement(.likely, [.withTitle]))
             } else if fuller.count == 1 {
                 attach(form, to: fuller[0], Judgement(.likely, [.fullerName]))
@@ -103,13 +165,13 @@ struct Grouping {
         }
         for form in titled where !joinAuthors(form) {
             let name = core(form)[0]
-            let byFirst = candidates(for: form) { $0.core.count > 1 && $0.core.first == name }
+            let byFirst = called(name, form)
             let bySurname = candidates(for: form) { $0.core.count > 1 && $0.core.last == name }
             // "Colonel Fitzwilliam" is somebody else than Mr. Fitzwilliam Darcy, or at least a question.
             let isFamilys = forms.all[form].titles.last.map(LanguageRules.familyTitles.contains) ?? false
-            if byFirst.count == 1, bySurname.isEmpty, !isFamilys {
+            if byFirst.count == 1, bySurname.isEmpty, !isFamilys, !areTwo(form, byFirst[0]), !isAddressedOtherwise(form, byFirst[0]) {
                 attach(form, to: byFirst[0], Judgement(.likely, [.withTitle, .firstName]))
-            } else if byFirst.isEmpty, bySurname.count == 1, isClaimed(form, bySurname[0]) {
+            } else if byFirst.isEmpty, bySurname.count == 1, isClaimed(form, bySurname[0]), !areTwo(form, bySurname[0]) {
                 attach(form, to: bySurname[0], Judgement(.likely, [.withTitle, .surname]))
             } else {
                 // "Mrs. Lee" may be Ann Lee, or her mother.
@@ -119,8 +181,10 @@ struct Grouping {
         var strangers: [Int] = []
         for form in single where !joinAuthors(form) {
             let name = core(form)[0]
-            let options = candidates(for: form) { $0.core.contains(name) }
-            if options.count > 1 {
+            let options = everybody(name, form)
+            if options.isEmpty, case let wives = candidates(for: form, where: { $0.core.contains(name) }).filter({ groups[$0].links.contains { mayBeHusbands.contains($0.form) } }), !wives.isEmpty {
+                ask(start(form), wives, [.firstName])
+            } else if options.count > 1 {
                 share(form, among: options)
             } else if let group = options.first {
                 if groups[group].links.contains(where: { core($0.form).count > 1 && core($0.form).first == name }) {
@@ -143,7 +207,7 @@ struct Grouping {
             }
         }
         for form in titleOnly where !joinAuthors(form) {
-            let options = groups.indices.filter { isClaimed(form, $0) && allows(form, $0) }
+            let options = groups.indices.filter { isClaimed(form, $0) && allows(form, $0) && !areTwo(form, $0) }
             if options.count == 1, opinion(form, options[0]) == true {
                 attach(form, to: options[0], Judgement(.likely, [.withTitle]))
             } else {
@@ -151,6 +215,47 @@ struct Grouping {
                 groups[group].isNamed = false
                 ask(group, options, [.withTitle, .modelSuggests])
             }
+        }
+    }
+
+    /// Everybody whose own first name this is.
+    private func called(_ name: String, _ form: Int) -> [Int] {
+        candidates(for: form) { $0.core.count > 1 && $0.core.first == name }
+            .filter { groups[$0].links.contains { forms.all[$0.form].core.count > 1 && isOwn(name, $0.form) } }
+    }
+
+    /// Everybody whom the bare name may mean, by their own name or their family's.
+    private func everybody(_ name: String, _ form: Int) -> [Int] {
+        let first = Set(called(name, form))
+        let all = first.union(candidates(for: form) { $0.core.count == 1 ? $0.core[0] == name : $0.core.dropFirst().contains(name) })
+        // "Mr. Edward" is asked about already, and until somebody says otherwise he is no second Edward beside Edward Vance.
+        return all.filter { group in
+            let options = asks.filter { $0.group == group }.flatMap(\.options)
+            return first.contains(group) || first.isDisjoint(with: options) || !Set(options).isSubset(of: first)
+        }.sorted()
+    }
+
+    /// Whoever has one of these is not called otherwise by the same people.
+    private static let knightly: Set<String> = ["sir", "dame", "lord", "lady"]
+
+    /// "Sir Robert" is nobody whom the book calls "Mr. Robert Vance".
+    private func isAddressedOtherwise(_ form: Int, _ group: Int) -> Bool {
+        func has(_ titles: Set<String>, _ form: Int) -> Bool { !titles.isDisjoint(with: forms.all[form].titles) }
+        let others = groups[group].links.map(\.form)
+        return has(Self.knightly, form) && others.contains { has(LanguageRules.misters.union(LanguageRules.wives).union(LanguageRules.misses), $0) }
+            && !others.contains { has(LanguageRules.ranks, $0) }
+    }
+
+    /// Whether the bare name can mean this one wherever nobody else with it appears. Whoever is only ever "Mrs. Vance" or
+    /// "Sir John" isn't called Vance or John by the same book, so there it is somebody else as easily.
+    private func isBare(_ name: String, _ group: Int) -> Bool {
+        groups[group].links.contains { link in
+            let form = forms.all[link.form]
+            guard form.core.contains(name) else { return false }
+            if form.titles.isEmpty { return true }
+            if form.titles.contains(where: Self.knightly.contains) { return false }
+            let isFamilys = form.core.count == 1 || form.core.first != name
+            return !isFamilys || !form.titles.contains { LanguageRules.wives.contains($0) || LanguageRules.misses.contains($0) }
         }
     }
 
@@ -175,12 +280,14 @@ struct Grouping {
     /// that one. Everywhere else it stays open.
     private mutating func share(_ form: Int, among options: [Int]) {
         var rest: [Hit] = []
+        let name = forms.all[form].core.first ?? forms.all[form].words[0]
         for hit in forms.all[form].hits {
             let chapter = forms.blocks[hit.block].chapter
             let here = options.filter { group in
-                groups[group].links.contains { $0.form != form && chapters[$0.form].contains(chapter) }
+                // That there is a Lydia says nothing about who is Wickham there. "Lydia Wickham" does.
+                groups[group].links.contains { $0.form != form && forms.all[$0.form].core.contains(name) && chapters[$0.form].contains(chapter) }
             }
-            if here.count == 1 {
+            if here.count == 1, isBare(name, here[0]) {
                 if !groups[here[0]].links.contains(where: { $0.form == form }) {
                     groups[here[0]].links.append(Group.Link(
                         form: form, judgement: Judgement(.likely, [.onlyOneInChapter, .severalShareThisName])
@@ -223,7 +330,8 @@ struct Grouping {
     /// of a longer one holds for people, and nobody knows whether this is one.
     private mutating func groupUnknown(_ names: [Int]) {
         for form in names where !joinAuthors(form) {
-            let options = forms.all[form].words.count == 1 ? candidates(for: form) { $0.core.contains(forms.all[form].words[0]) } : []
+            let name = forms.all[form].words[0]
+            let options = forms.all[form].words.count > 1 ? [] : everybody(name, form)
             if options.count > 1 {
                 share(form, among: options)
             } else if let group = options.first {
@@ -287,7 +395,7 @@ struct Grouping {
         let name = compared(form)
         guard !name.isEmpty else { return false }
         var same: [Int] = [], close: [Int] = []
-        for group in groups.indices where fits(form, group) && allows(form, group) {
+        for group in groups.indices where fits(form, group) && allows(form, group) && !areTwo(form, group) {
             var best: LanguageRules.Likeness?
             for other in groups[group].links.map({ compared($0.form) }) where !other.isEmpty {
                 let part = groups[group].kind == .known(.person) && name.count == 1 ? [other[0]] : other
@@ -376,7 +484,7 @@ struct Grouping {
             let one = homes[0][0], two = homes[1][0]
             guard one != two, groups[one].kind == groups[two].kind, couldBeOne(one, two),
                   !asks.contains(where: { ($0.group == one && $0.options.contains(two)) || ($0.group == two && $0.options.contains(one)) }),
-                  groups[one].links.allSatisfy({ allows($0.form, two) }) else { continue }
+                  groups[one].links.allSatisfy({ allows($0.form, two) && !areTwo($0.form, two) }) else { continue }
             ask(one, [two], [.modelSuggests])
         }
     }

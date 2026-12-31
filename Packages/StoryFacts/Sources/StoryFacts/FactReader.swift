@@ -32,6 +32,8 @@ public struct FactReading: Sendable {
     public internal(set) var whoIsWho: [MemoryQuestion] = []
     /// Who may be family, though the book never says it in one place. A question, and never a fact.
     public internal(set) var likelyTies: [LikelyTie] = []
+    /// Who is married by their very names: John Vance and "Mrs. John Vance". Nothing to ask, but the author can say no.
+    public internal(set) var marriages: [LikelyTie] = []
     public internal(set) var report = FactReport()
     /// What is still to be asked, each question once, in reading order.
     public internal(set) var open: [OpenPhrase] = []
@@ -190,6 +192,7 @@ public struct FactReader: Sendable {
         reading.questions = merged.filter { $0.owner == nil }
         let who = WhoIsWho(record, reading.pages, reading.finders.first?.people, ties: merged.filter { $0.kind == .ties })
         reading.whoIsWho = who.questions()
+        reading.marriages = who.marriages()
         reading.likelyTies = who.ties(besides: reading.whoIsWho)
         reading.who = who
         reading.pairs = Clashes(facts: found, finders: reading.finders).pairs(besides: answers, and: read.pairs)

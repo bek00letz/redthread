@@ -168,6 +168,40 @@ final class WhoIsWhoTests {
         #expect(ties(reader).map(\.relation) == [.siblings])
     }
 
+    /// The name says it, so nothing is asked. The author can still say no.
+    @Test func mrsJohnHolmIsMarriedToJohnHolm() async throws {
+        let story = "Mr. John Holm lit his pipe. Mr. John Holm thought of his wife.\nMrs. John Holm put down her cup. Mrs. John Holm waited for her husband."
+        let reader = try await open(story)
+        #expect(asked(reader).isEmpty && ties(reader).isEmpty)
+        func family(_ name: String) throws -> [String] { try card(name, reader).rows.compactMap { if case .card(_, let name, _) = $0 { name } else { nil } } }
+        #expect(try family("Mr. John Holm") == ["Mrs. John Holm, wife"])
+        #expect(try family("Mrs. John Holm") == ["Mr. John Holm, husband"])
+        let back = try #require(card("Mr. John Holm", reader).corrections.first { $0.title == "Mrs. John Holm isn’t Mr. John Holm’s wife" })
+        guard case .family(let answer) = back.answer else { Issue.record("No answer about family"); return }
+        try reader.keep(answer)
+        try await wait { reader.isAtRest }
+        #expect(try family("Mr. John Holm").isEmpty && ties(reader).isEmpty)
+    }
+
+    /// Where the title doesn't settle whose name it is, the book may: here Tobin is he.
+    @Test func theBookSaysWhoseNameItIs() async throws {
+        let wife = "\nMrs. Tobin Hale put down her cup. Mrs. Tobin Hale waited."
+        let his = try await open("Tobin Hale lit his pipe. Tobin Hale took off his coat. Tobin Hale rubbed his hands." + wife)
+        #expect(asked(his).isEmpty && his.reading!.facts.marriages.count == 1)
+        let hers = try await open("Tobin Hale opened her letter. Tobin Hale took off her coat. Tobin Hale rubbed her hands." + wife)
+        #expect(asked(hers).count == 1 && hers.reading!.facts.marriages.isEmpty)
+    }
+
+    /// Whoever married a Holm has a sister of another name.
+    @Test func herSisterHasNotHerHusbandsName() async throws {
+        #expect(ties(try await open("Mrs. Holm put down her cup. Mrs. Holm waited for her sister.\nAda Holm opened her letter. Ada Holm thought of her sister.")).isEmpty)
+    }
+
+    /// Eliza and Betty are both short for Elizabeth. Where nobody is called that, only a family name speaks for one person.
+    @Test func twoShortFormsNeedMoreThanEachOther() async throws {
+        #expect(asked(try await open("Eliza Crane put down her cup. Eliza Crane had never liked tea.\n“Come in, Betty,” said Oda Bell. “Do sit, Betty.”")).isEmpty)
+    }
+
     @Test func aParentComesFirst() async throws {
         let reader = try await open("Ada Holm put down her cup. Ada Holm waited for her father.\nMr. Holm lit his pipe. Mr. Holm thought of his daughter.")
         #expect(ties(reader).map(\.relation) == [.parent])

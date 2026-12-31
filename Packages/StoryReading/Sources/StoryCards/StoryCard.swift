@@ -184,7 +184,7 @@ extension StoryCard {
             let others = kind == .inside ? ties.filter { $0.inner == entity.id }.map(\.outer) : kind == .holds ? ties.filter { $0.outer == entity.id }.map(\.inner) : []
             let title = CardWords.title(kind)
             part = others.uniqued().compactMap { reading.entity($0) }.map { .card($0.id, name: reading.title($0), heading: title) } + part
-            // Only what the author said. What may be is a question.
+            // What the author said, or the name itself does: "Mrs. John Vance". What may be is a question.
             if kind == .ties { part = family.map { .card($0.id, name: "\(reading.entity($0.id).map(reading.title) ?? ""), \($0.relative.rawValue)", heading: title) } + part }
             if !part.isEmpty { rows += [.heading(title)] + part }
         }

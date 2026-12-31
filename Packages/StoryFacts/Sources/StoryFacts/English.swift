@@ -50,8 +50,6 @@ extension FactLanguage {
                 list("person child baby friend neighbour neighbor stranger doctor captain priest teacher sergeant officer cousin colleague "
                     + "driver nurse servant cook clerk guard soldier cat dog horse bird doll statue somebody someone")
             ),
-            // The pronoun a title gives away.
-            "title": joined(list("mr sir lord master monsieur herr signor señor", "he"), list("mrs ms miss lady dame madame mademoiselle frau signora señora", "she")),
             // Words that may stand before a name without making it another.
             "beforeName": list("old young poor little dear big"),
             // Capitals that are nobody's name.

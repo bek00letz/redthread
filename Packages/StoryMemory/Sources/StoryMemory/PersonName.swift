@@ -7,12 +7,17 @@ public struct PersonName: Hashable, Sendable {
     /// What they are called themselves, if the name says so.
     public var first: String?
     public var family: String?
+    /// The first name of her husband, if hers is his with a title before it: "Mrs. John Vance". She has one of her own, and
+    /// this name doesn't say it.
+    public var husband: String?
     /// The only word there is, if nothing shows whether it is their own or their family's: "Lucas".
     public var only: String?
 
+    /// - Parameter titleWords: what counts as a title in the book, from its `StoryRecord`.
     /// - Returns: nil for what is no name, such as "her father".
-    public init?(_ written: String) {
-        guard let form = Form(written: written), form.form == .name else { return nil }
+    public init?(_ written: String, titleWords: Set<String> = LanguageRules.titles) {
+        guard var form = Form(written: written), form.form == .name else { return nil }
+        form.titleWords = titleWords
         var words = form.core.map { $0.lowercased() }
         titles = form.titles
         // "The Right Honourable Lady Catherine de Bourgh"
@@ -25,6 +30,7 @@ public struct PersonName: Hashable, Sendable {
             family = words.last
         } else if words.count > 1 {
             (first, family) = (word, words.last)
+            if !LanguageRules.wives.isDisjoint(with: titles) || titles.contains("lady"), LanguageRules.pronoun(ofFirstName: word) == "he" { (first, husband) = (nil, word) }
         } else if titles.contains(where: LanguageRules.ranks.contains) || titles.last.map({ LanguageRules.isFirst(word, after: $0) }) ?? false {
             // "Sir William" goes with a first name, "Mr. Lucas" with the other.
             first = word
@@ -46,7 +52,7 @@ extension LanguageRules {
     static let ranks: Set<String> = ["sir", "dame", "lady", "lord", "king", "queen", "prince", "princess", "saint", "st"]
 
     /// Titles that go with a family name. "Colonel Fitzwilliam" is no Fitzwilliam Darcy.
-    static let familyTitles: Set<String> = ["mr", "mrs", "major", "colonel", "general", "lieutenant", "lt", "professor", "prof", "judge", "president"]
+    static let familyTitles: Set<String> = ["mr", "mrs", "herr", "herrn", "frau", "major", "colonel", "general", "lieutenant", "lt", "professor", "prof", "judge", "president"]
 
     /// Titles that nobody puts before a family name.
     static let kinTitles: Set<String> = [

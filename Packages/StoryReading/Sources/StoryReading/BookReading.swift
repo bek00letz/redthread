@@ -67,10 +67,17 @@ public struct BookReading: Sendable {
     }
 
     public func entity(_ id: ItemID) -> StoryEntity? { record.entity(current(id)) }
-    /// Whom the author said to be family of somebody, and what they are to them.
+    /// Whom the author said to be family of somebody, or who is by name like "Mrs. John Vance", and what they are to them.
     public func family(of id: ItemID) -> [(id: ItemID, relative: Relative, answer: FamilyAnswer)] {
         let id = current(id)
-        return project.decisions.compactMap(FamilyAnswer.init).filter(\.isTrue).compactMap { answer in
+        let said = project.decisions.compactMap(FamilyAnswer.init)
+        let byName = facts.marriages.compactMap { tie -> FamilyAnswer? in
+            guard let one = record.entity(tie.one)?.label, let two = record.entity(tie.two)?.label,
+                  // The author's word counts, whatever they said the two are.
+                  !said.contains(where: { $0.world == tie.world && Set([$0.one, $0.two]) == [one, two] }) else { return nil }
+            return FamilyAnswer(one, two, tie.relation, in: tie.world, isTrue: true)
+        }
+        return (said + byName).filter(\.isTrue).compactMap { answer in
             func who(_ name: String) -> ItemID? {
                 let all = record.entities(named: name, in: answer.world), exact = all.filter { $0.label == name }
                 return all.count == 1 ? all[0].id : exact.count == 1 ? exact[0].id : nil

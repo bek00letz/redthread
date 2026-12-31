@@ -17,10 +17,14 @@ struct WhoIsWho {
         /// "Miss Bennet" has none, and of "Lucas" nobody knows.
         var firsts: Set<String> { Set(names.compactMap(\.first)) }
         var families: Set<String> { Set(names.compactMap(\.family)) }
+        /// "Mrs. John Vance" says whose wife she is, and not what she is called.
+        var husbands: Set<String> { Set(names.compactMap(\.husband)) }
         var bare: Set<String> { Set(names.compactMap(\.only)) }
         var titles: Set<String> { Set(names.flatMap(\.titles)) }
         /// Never without the rank, except by the bare name, and nobody calls Lady Catherine that.
         var hasRank: Bool { let known = names.filter { $0.only == nil }; return !known.isEmpty && known.allSatisfy(\.hasRank) }
+        /// "Mrs. Vance" has her family name from her husband.
+        var isByMarriage: Bool { titles.contains(where: LanguageRules.titlesWithHisName.contains) }
         var isFull: Bool { names.contains { $0.first != nil && $0.family != nil } }
     }
 
@@ -39,6 +43,8 @@ struct WhoIsWho {
     private var relatives: [ItemID: [(String, Passage)]] = [:]
     /// Whom the book says it of by name: "her sister Jane".
     private var named: Set<Two> = []
+    /// By the wife, where her name says who it is.
+    private var husbands: [ItemID: ItemID] = [:]
     /// In how many sentences both are named.
     private var together: [Two: Int] = [:]
 
@@ -87,16 +93,28 @@ struct WhoIsWho {
             }
         }
         for entity in record.entities where entity.isNamed && entity.kind != .known(.place) {
-            let names = entity.names.compactMap { PersonName($0.text) }
+            let names = entity.names.compactMap { PersonName($0.text, titleWords: record.titleWords) }
             // Nobody knows yet whether Kitty is somebody. That Kitty is short for Catherine says a lot.
             if entity.kind == .unknown, !names.contains(where: { !LanguageRules.fullNames(behind: $0.only ?? "").isEmpty }) { continue }
             let seen = (votes[entity.id] ?? [:]).max { $0.value < $1.value }.flatMap { most in
                 votes[entity.id]!.allSatisfy { $0.key == most.key || $0.value * 4 <= most.value } ? most.key : nil
             }
             // A title says it best, then the book, and only then what the name is known for.
-            let pronoun = known[entity.id] ?? seen ?? names.lazy.compactMap { ($0.first ?? $0.only).flatMap(LanguageRules.pronoun(ofFirstName:)) }.first
+            let pronoun = LanguageRules.pronoun(ofTitles: names.flatMap(\.titles)) ?? known[entity.id] ?? seen ?? names.lazy.compactMap { ($0.first ?? $0.only).flatMap(LanguageRules.pronoun(ofFirstName:)) }.first
             people[entity.id] = Person(entity: entity, names: names, pronoun: pronoun)
         }
+        // "Mrs. Tobin Hale", where the book has a Tobin Hale who is he.
+        let men = people.values.filter { $0.pronoun == "he" }
+        for (id, person) in people where person.titles.contains(where: LanguageRules.wives.contains) {
+            people[id]!.names = person.names.map { name in
+                guard name.titles.contains(where: LanguageRules.wives.contains), let first = name.first, let family = name.family,
+                      men.contains(where: { $0.entity.world == person.entity.world && $0.firsts.contains(first) && $0.families.contains(family) }) else { return name }
+                var name = name
+                (name.first, name.husband) = (nil, first)
+                return name
+            }
+        }
+        for tie in marriages() { husbands[tie.two] = tie.one }
     }
 
     // MARK: Asking
@@ -120,8 +138,8 @@ struct WhoIsWho {
             }
         }
         // Where there is a Miss Marsh, whoever may be her is hardly Mrs. Marsh as well.
-        let unmarried = Set(asked.filter { people[$0.one]!.titles.contains("miss") }.flatMap(\.options))
-        for index in asked.indices where people[asked[index].one]!.firsts.isEmpty && !people[asked[index].one]!.titles.isDisjoint(with: ["mrs", "lady"]) {
+        let unmarried = Set(asked.filter { !people[$0.one]!.titles.isDisjoint(with: LanguageRules.misses) }.flatMap(\.options))
+        for index in asked.indices where people[asked[index].one]!.firsts.isEmpty && !people[asked[index].one]!.titles.isDisjoint(with: LanguageRules.wives.union(["lady"])) {
             asked[index].options.removeAll(where: unmarried.contains)
         }
         // What a model said or the names themselves say has been asked already.
@@ -182,24 +200,27 @@ struct WhoIsWho {
         // The text says that there are two of that name, and which is which is asked by itself.
         if let shared = record.sharedName(of: one.id), shared.all.contains(two.id) { return false }
         if let first = one.pronoun, let second = two.pronoun, first != second { return false }
+        if !one.husbands.isEmpty, !two.husbands.isEmpty, one.husbands.isDisjoint(with: two.husbands) { return false }
         // Spoken of by a rank or not. Without any title it may be left out, but not by everybody.
         if two.hasRank, !one.hasRank { return false }
         if one.hasRank, !two.hasRank, !two.titles.isEmpty { return false }
         // Whoever marries has another name.
         let titles = [one.titles, two.titles]
-        if titles.contains(where: { $0.contains("miss") }), titles.contains(where: { $0.contains("mrs") }) { return false }
+        if titles.contains(where: { !$0.isDisjoint(with: LanguageRules.misses) }), titles.contains(where: { !$0.isDisjoint(with: LanguageRules.wives) }) { return false }
         if !one.firsts.isEmpty, !two.firsts.isEmpty, !one.firsts.contains(where: { first in two.firsts.contains { Self.fits(first, $0) } }) { return false }
         // "Mr. Tom" is Tom Marsh, and "Colonel Tom" is not Mr. Tom Marsh.
         if !one.families.isEmpty, !two.families.isEmpty, one.families.isDisjoint(with: two.families) {
             guard !one.families.isDisjoint(with: two.firsts), two.titles.isEmpty || !two.titles.isDisjoint(with: one.titles) else { return false }
         }
+        // Where John has a mother in the book, "Mrs. Vance" is as likely she as his wife, "Mrs. John Vance".
+        if let husband = husbands[two.id].flatMap({ people[$0] }), isParent(one, of: husband) { return false }
         return !isParent(one, of: two) && !isParent(two, of: one) && !areTwo(one.id, two.id)
     }
 
     /// Where Samir Haddad has a father in the book, Mr. Haddad is most likely him.
     private func isParent(_ one: Person, of two: Person) -> Bool {
         guard one.firsts.isEmpty, one.bare.isEmpty, !two.firsts.isEmpty, let kin = kin[two.id] else { return false }
-        return one.titles.contains("mr") && kin.contains("father") || one.titles.contains("mrs") && kin.contains("mother")
+        return !one.titles.isDisjoint(with: LanguageRules.misters) && kin.contains("father") || !one.titles.isDisjoint(with: LanguageRules.wives) && kin.contains("mother")
     }
 
     /// Whether the book shows them as two people. Somebody is called two things in one sentence now and then, but not again and again.
@@ -222,12 +243,13 @@ struct WhoIsWho {
                     && short.isDisjoint(with: called(other)) && short.contains { name in called(other).contains { LanguageRules.areKnownForms(name, $0) } }
                     && mayBeOne(one, other) && together[Two(one.id, other.id)] == nil && !pairs.contains(Two(one.id, other.id))
             }
-            // The full name is asked about before another short one, and a short one never the other way round.
+            // The full name is asked about before another short one, and a short one never the other way round. Without the full
+            // one in the book, Eliza and Betty have to share a family name, or nothing at all speaks for it.
             let full = others.filter { other in short.contains { !LanguageRules.fullNames(behind: $0).isDisjoint(with: called(other)) } }
             let isShort = short.contains { !LanguageRules.fullNames(behind: $0).isEmpty }
             guard isShort else { continue }
             let options = (full.isEmpty ? others.max { $0.entity.mentions.count < $1.entity.mentions.count }.map { [$0] } ?? [] : full).map(\.id)
-            guard !options.isEmpty, options.count > 1 || done.insert(Two(one.id, options[0])).inserted else { continue }
+            guard !options.isEmpty, !full.isEmpty || !one.families.isDisjoint(with: people[options[0]]!.families), options.count > 1 || done.insert(Two(one.id, options[0])).inserted else { continue }
             found.append((one.id, options, one.entity.world))
         }
         return found
@@ -296,12 +318,26 @@ extension WhoIsWho {
         return relatives[id]?.lazy.compactMap { word, _ in words[word] == nil ? nil : Relative(rawValue: word) }.first ?? neutral
     }
 
+    /// "Mrs. John Vance" is John Vance's wife. The name says it, so there is nothing to ask, unless there are two of them.
+    func marriages() -> [LikelyTie] {
+        record.entities.compactMap { entity in
+            guard let wife = people[entity.id], let name = wife.names.first(where: { $0.husband != nil }), wife.husbands.count == 1 else { return nil }
+            let men = record.entities.compactMap { people[$0.id] }.filter { other in
+                other.id != wife.id && other.entity.world == entity.world && other.pronoun == "he"
+                    && other.names.contains { $0.first == name.husband && $0.family == name.family }
+            }
+            guard men.count == 1, let words = entity.mentions.first(where: { PersonName($0.passage.quote.string, titleWords: record.titleWords)?.titles == name.titles })?.passage else { return nil }
+            return LikelyTie(one: men[0].id, two: wife.id, relation: .married, world: entity.world, halves: [words])
+        }
+    }
+
     /// - Parameter open: what is asked about who is who. Whoever may be somebody else is nobody's sister yet.
     func ties(besides open: [MemoryQuestion]) -> [LikelyTie] {
         let unclear = Set(open.compactMap { question in
             switch question.subject { case .same(let one, _), .which(let one, _): one; case .kind, .shared, .meant, .inside: nil }
         })
         let all = record.entities.compactMap { people[$0.id] }.filter { !unclear.contains($0.id) && $0.entity.kind == .known(.person) && relatives[$0.id] != nil }
+        let marriages = marriages(), known = Set(marriages.map { Two($0.one, $0.two) }), married = Set(marriages.flatMap { [$0.one, $0.two] })
         var found: [LikelyTie] = []
         for (index, first) in all.enumerated() {
             for second in all[(index + 1)...] where first.entity.world == second.entity.world && !first.families.isDisjoint(with: second.families) {
@@ -310,13 +346,16 @@ extension WhoIsWho {
                         // The word on the one's card has to fit the other, and the other way round.
                         guard let words = relatives[one.id]!.first(where: { word, _ in hasOne[word].map { $0 == nil || two.pronoun == nil || $0 == two.pronoun } ?? false }),
                               let others = relatives[two.id]!.first(where: { word, _ in hasTwo[word].map { $0 == nil || one.pronoun == nil || $0 == one.pronoun } ?? false }) else { return nil }
+                        // Whoever married into a name has it from nobody but her husband. Her sisters and her mother have another.
+                        if relation == .siblings && (one.isByMarriage || two.isByMarriage) || relation == .parent && two.isByMarriage { return nil }
                         // Husband and wife go by one name, and so do brother and sister. Only "Mr." and "Mrs." tell them apart.
-                        if relation == .married, ![one, two].allSatisfy({ !$0.titles.isDisjoint(with: ["mr", "mrs", "sir", "lady", "lord"]) }) { return nil }
+                        if relation == .married, married.contains(one.id) || married.contains(two.id) { return nil }
+                        if relation == .married, ![one, two].allSatisfy({ !$0.titles.isDisjoint(with: LanguageRules.misters.union(LanguageRules.wives).union(["sir", "lady", "lord"])) }) { return nil }
                         return LikelyTie(one: one.id, two: two.id, relation: relation, world: one.entity.world, halves: [words.1, others.1])
                     }
                 }
                 // The book says it in one place, so there is nothing to ask.
-                if named.contains(Two(first.id, second.id)) { continue }
+                if named.contains(Two(first.id, second.id)) || known.contains(Two(first.id, second.id)) { continue }
                 // Two ways to be family are one too many to guess.
                 if Set(ties.map(\.relation)).count == 1, let tie = ties.first { found.append(tie) }
             }

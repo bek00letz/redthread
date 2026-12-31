@@ -53,6 +53,10 @@ import StoryReading
             case .whose, .twoFacts, .dates, .countedFrom: break
             }
         }
+        for tie in reading.facts.marriages {
+            guard let one = places[tie.one], let two = places[tie.two] else { continue }
+            found.family.append(Tie(relation: tie.relation.rawValue, one: one, two: two, words: ["by name"] + tie.halves.map(\.quote.string)))
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         FileHandle.standardOutput.write(try encoder.encode(found))

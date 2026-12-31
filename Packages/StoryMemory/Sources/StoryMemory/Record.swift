@@ -251,6 +251,8 @@ public struct StoryRecord: Hashable, Sendable {
     public var shared: [SharedName] = []
     /// Words that several may be behind one card, though nothing says so outright: "Old Tom" beside "Tom".
     public var hints: [ItemID: [Passage]] = [:]
+    /// What counts as a title in the languages of this project, for `PersonName`.
+    public var titleWords = LanguageRules.titles
 
     public init() {}
 
