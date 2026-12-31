@@ -11,8 +11,6 @@ public struct CardVisit: Hashable, Sendable {
 
     /// The author opened the card.
     public mutating func open() { (asked, mayAsk) = (nil, true) }
-    /// They came back to a card that is open. It had nothing to ask, and may have by now.
-    public mutating func comeBack() { mayAsk = asked == nil }
 
     /// - Parameter questions: all that are open about whoever the card is of.
     /// - Returns: those that the card may show now.

@@ -11,8 +11,8 @@ import StoryReading
 /// Nothing here knows more than the reader. It turns the reading into a list and a card, and what the author says into
 /// answers, which are decisions in the project like any other. So undo and versions hold for them without more ado.
 ///
-/// While the author writes, nothing here moves, changes or asks. It comes up to date when they turn to it, with the
-/// pointer or the keyboard, and not before.
+/// While the author writes, nothing here moves, changes or asks. It comes up to date when they turn to the app, which
+/// `WritingAttention` knows, and not before.
 final class PeopleController: NSViewController {
     /// Nil in a project that can only be looked at.
     let reader: BookReader?
@@ -29,18 +29,8 @@ final class PeopleController: NSViewController {
     var place: () -> SectionID? = { nil }
 
     /// Whether it can be seen. What nobody looks at is not worked out.
-    var isShown = false {
-        didSet {
-            guard isShown != oldValue else { return }
-            isTurnedTo = false
-            // It never opens by itself, so the author just did.
-            turnTo()
-        }
-    }
-    /// Whether the author is busy here and not on the page.
-    private(set) var isTurnedTo = false
-    private var isPointedAt = false, isKeeping = false
-    /// Where the author was when they turned here. What comes later in the story stays where it is while they are here.
+    var isShown = false { didSet { if isShown, !oldValue { comeUpToDate() } } }
+    /// Where the author was when they turned to the app. What comes later in the story stays where it is while they are here.
     private var point: SectionID?
     /// The card that is open, under the identity it was opened with.
     private(set) var open: ItemID?
@@ -54,7 +44,7 @@ final class PeopleController: NSViewController {
         reader = session.isEditable ? BookReader(session, model: model) : nil
         super.init(nibName: nil, bundle: nil)
         reader?.observe(self) { [weak self] _ in self?.refreshSoon() }
-        session.observe(self) { [weak self] in self?.projectChanged(from: $0.previous) }
+        session.attention.observe(self) { [weak self] in if $0 == .turned { self?.comeUpToDate() } }
     }
 
     @available(*, unavailable)
@@ -69,9 +59,6 @@ final class PeopleController: NSViewController {
             view.addSubview(page.view)
         }
         cardPage.view.isHidden = true
-        view.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeInActiveApp, .inVisibleRect], owner: self))
-        listPage.list.table.onFocus = { [weak self] in self?.turnTo() }
-        cardPage.list.table.onFocus = { [weak self] in self?.turnTo() }
         cardPage.onLeave = { [weak self] in self?.onLeave() }
         listPage.onOpen = { [weak self] entry in self?.openCard(entry.id) }
         listPage.onLeave = { [weak self] in self?.onLeave() }
@@ -99,49 +86,31 @@ final class PeopleController: NSViewController {
     }
 
     func focus() {
-        turnTo()
+        session.attention.turned()
         if cardPage.view.isHidden { listPage.focus() } else { cardPage.focus() }
     }
 
     // MARK: Being still while they write
 
-    /// The author is here now, so everything comes up to date and goes on doing so.
-    func turnTo() {
-        guard isShown, !isTurnedTo else { return }
-        isTurnedTo = true
-        visit.comeBack()
+    private func comeUpToDate() {
         point = place()
         refresh()
     }
 
-    /// The caret moved on the page. With the pointer or the keyboard still here, they only looked something up.
-    func turnAway() { if !isPointedAt, !hasKeyboard { isTurnedTo = false } }
-
-    private func projectChanged(from previous: Project) {
-        // An answer, or taking one back, is no writing. Writing counts for more than a pointer that was left lying here.
-        guard isTurnedTo, !isKeeping, !hasKeyboard, session.project.sections != previous.sections else { return }
-        isTurnedTo = false
+    /// The author went somewhere on the page, or selected words there. A card they are at only led them to its words, and
+    /// stays as it is.
+    func authorMoved() {
+        guard isShown, session.attention.allows(.onApp) else { return }
+        if !hasKeyboard, !isPointedAt, place() != point { comeUpToDate() } else if open != nil { cardPage.lookAtSelection() }
     }
 
-    override func mouseEntered(with event: NSEvent) { pointed() }
-    override func mouseMoved(with event: NSEvent) { pointed() }
-    override func mouseExited(with event: NSEvent) {
-        isPointedAt = false
-        turnAway()
-    }
-
-    func pointed() {
-        isPointedAt = true
-        turnTo()
-        // They may have selected other words with the pointer lying here.
-        if open != nil { cardPage.lookAtSelection() }
-    }
+    private var isPointedAt: Bool { view.window.map { view.visibleRect.contains(view.convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false }
 
     // MARK: Following the reading
 
     /// The reading tells of every letter and every paragraph. The list can wait until the hands rest.
     private func refreshSoon() {
-        guard isTurnedTo, refreshing == nil else { return }
+        guard isShown, refreshing == nil, session.attention.allows(.onApp) else { return }
         let work = DispatchWorkItem { [weak self] in self?.refresh() }
         refreshing = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
@@ -150,7 +119,7 @@ final class PeopleController: NSViewController {
     private func refresh() {
         refreshing?.cancel()
         refreshing = nil
-        guard isTurnedTo else { return }
+        guard isShown, session.attention.allows(.onApp) else { return }
         loadViewIfNeeded()
         let words = reader.map { ReadingWords($0.reading, $0.progress, isPaused: $0.isPaused, language: LanguageChoices.name) } ?? .onlyLooking
         if reader == nil || reader?.reading != nil || isSlow { listPage.show(CastList(reader?.reading, words, lost: reader?.lostAnswers ?? [], chapter: chapter), words) }
@@ -173,7 +142,8 @@ final class PeopleController: NSViewController {
     // MARK: The list and the card
 
     func openCard(_ id: ItemID) {
-        turnTo()
+        session.attention.turned()
+        point = place()
         open = id
         visit.open()
         showCard(isAnother: true)
@@ -244,9 +214,7 @@ final class PeopleController: NSViewController {
 
     private func keep(_ work: () throws -> Void) {
         beforeKeeping()
-        turnTo()
-        isKeeping = true
-        defer { isKeeping = false }
+        session.attention.turned()
         do { try work() } catch AnswerProblem.wordsChanged {
             cardPage.foot.sayWordsChanged()
             NSSound.beep()

@@ -119,10 +119,6 @@ final class SidebarController: NSViewController {
         outline.onDragOut = { [weak self] in self?.leaveDrop() }
 
         scroll.documentView = outline
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
-        scroll.automaticallyAdjustsContentInsets = false
         let back = TintView()
         back.onExit = { [weak self] in self?.tidy() }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
@@ -438,7 +434,7 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
 
 /// Holds the list. The room above its first row and below its last, behind the toolbar and the line of words, is no part of
 /// the list for AppKit. For whoever drags a row there it is, so what is dragged over it goes to the list.
-final class SidebarScrollView: NSScrollView {
+final class SidebarScrollView: MarginScroll {
     private var list: SidebarOutline? { documentView as? SidebarOutline }
 
     // Only what a list answers. It has no `draggingEnded`, and calling that would end the app.

@@ -462,6 +462,36 @@ struct AnswerTests {
         await reader.close()
     }
 
+    /// Whoever checks spelling asks the session. It hears of names from a finished reading, and of nothing while somebody types.
+    @Test func theSpellingCheckerKnowsTheNamesTheBookKnows() async throws {
+        let reader = try await open(["Everyone liked Ilse Brandtov. Ilse Brandtov slept. Then Grelk laughed. Grelk sat down."], ["Ilse Brandtov", "Grelk", "Marrek"].map { .init($0, .person) })
+        let session = reader.session, names = session.names, world = session.project.worlds[0].id, section = session.project.outline.all[0]
+        #expect(["Ilse", "Brandtov", "Brandtov’s", "Brandtov's", "Grelk", "Grelk’s"].allSatisfy(names.contains))
+        #expect(!names.contains("slept") && !names.contains("Marrek"))
+        // Not a name is an answer like any other, and so is taking it back.
+        try reader.keep(.notAName("Grelk", in: world))
+        try await wait { reader.isAtRest }
+        #expect(!names.contains("Grelk") && !names.contains("Grelk’s") && names.contains("Ilse"))
+        session.undo()
+        try await wait { reader.isAtRest }
+        #expect(names.contains("Grelk’s"))
+
+        final class Ear { var heard = 0 }
+        let ear = Ear()
+        names.observe(ear) { [unowned ear] in ear.heard += 1 }
+        for (at, letter) in "Everyone liked Marrek. Marrek slept. ".enumerated() {
+            try session.type(String(letter), replacing: at..<at, in: section)
+            #expect(ear.heard == 0 && !names.contains("Marrek"))
+        }
+        try await wait { reader.isAtRest }
+        #expect(ear.heard == 1 && names.contains("Marrek’s"))
+        // What changes no name is not even heard.
+        try session.type("It rained. ", replacing: 0..<0, in: section)
+        try await wait { reader.isAtRest }
+        #expect(ear.heard == 1)
+        await reader.close()
+    }
+
     @Test func twoPeopleWithOneName() async throws {
         let reader = try await open(["Anna sang.", "Anna slept."], [.init("Anna", .person)])
         let anna = try #require(reader.reading?.record.entities.first)

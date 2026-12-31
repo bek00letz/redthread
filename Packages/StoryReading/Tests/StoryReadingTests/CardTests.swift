@@ -406,7 +406,7 @@ struct CardTests {
             visit.show(card)
             return card.question
         }
-        // A card that was open the last time says nothing before the author comes to it.
+        // Nothing is asked before the author opens the card.
         #expect(ask() == nil)
         visit.open()
         let first = try #require(ask())
@@ -414,7 +414,6 @@ struct CardTests {
         try reader.answer(first.question, first.dismissal.reply)
         #expect(ask() == nil, "and the next one waits")
         try await wait { reader.isAtRest }
-        visit.comeBack()
         #expect(ask() == nil)
         session.undo()
         try await wait { reader.isAtRest }

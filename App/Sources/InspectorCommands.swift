@@ -30,7 +30,7 @@ extension ProjectSplitController {
     /// Shows what belongs to the scene the caret is in.
     func followInInspector() {
         inspector.people.isShown = isInspectorShown && inspector.page == .people
-        inspector.people.turnAway()
+        inspector.people.authorMoved()
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
         inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) })
