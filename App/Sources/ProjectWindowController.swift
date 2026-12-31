@@ -88,6 +88,10 @@ final class ProjectWindowController: NSWindowController {
         titleRoom = TitleRoom(window, sides: [split.splitViewItems[0], split.splitViewItems[2]], of: split.splitView)
         titleRoom?.update()
         session.observe(self) { [weak self] _ in self?.projectDidChange() }
+        #if DEBUG
+        Rehearsal.tell(session.project, to: window)
+        session.observe(self) { [weak self] _ in if let self { Rehearsal.tell(self.session.project, to: self.window) } }
+        #endif
         split.start()
         refreshMessages()
     }
