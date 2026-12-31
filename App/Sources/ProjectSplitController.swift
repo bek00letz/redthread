@@ -48,11 +48,14 @@ final class ProjectSplitController: NSSplitViewController {
         sidebarItem.minimumThickness = SidebarFit.least
         sidebarItem.maximumThickness = SidebarFit.most
         sidebarItem.canCollapseFromWindowResize = false
+        // By itself AppKit makes a narrow window wider by the whole sidebar, and leaves it so.
+        sidebarItem.collapseBehavior = .useConstraints
         addSplitViewItem(sidebarItem)
         self.sidebarItem = sidebarItem
         let page = NSSplitViewItem(viewController: host)
-        // Half of the smallest window, so asking for the sidebar there never makes the window grow.
-        page.minimumThickness = SidebarFit.least
+        // Less than half of the smallest window, because the sidebar has a margin besides its width. So asking for it
+        // there never makes the window grow.
+        page.minimumThickness = SidebarFit.least - 20
         addSplitViewItem(page)
         pageItem = page
 

@@ -192,11 +192,13 @@ final class FindTests: AppTestCase {
         keep("find-bar-narrow")
         app.typeKey("f", modifierFlags: [.command, .shift])
         wait("The whole project") { self.status.contains("14") }
+        wait("The window is as narrow as before") { abs(self.window.frame.width - 380) < 1 }
         let button = window.buttons["ReplaceTicked"].firstMatch.frame
         XCTAssertTrue(window.frame.contains(button), "\(button) in \(window.frame)")
         keep("find-list-narrow")
         app.typeKey(.escape, modifierFlags: [])
         assertGoes(field, "The list")
+        wait("And still is") { abs(self.window.frame.width - 380) < 1 }
         keep("find-narrow-closed")
     }
 
