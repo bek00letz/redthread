@@ -18,9 +18,12 @@ public struct Renamer: Sendable {
         self.languages = Dictionary(languages.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
     }
 
-    /// - Parameter record: the memory's latest reading. Without one nobody is known, and little is sure.
-    public func plan(_ name: NewName, in project: Project, record: StoryRecord) -> RenamePlan {
-        var search = Search(name, project, record, languages, tagger())
+    /// - Parameters:
+    ///   - record: the memory's latest reading. Without one nobody is known, and little is sure.
+    ///   - settled: forms of which the author just said, while they looked at the list, that everyone written this way is
+    ///     this one. The same as the answer `.onlyOne`, which is kept with the change.
+    public func plan(_ name: NewName, in project: Project, record: StoryRecord, settled: Set<String> = []) -> RenamePlan {
+        var search = Search(name, project, record, languages, tagger(), settled: settled)
         var plan = RenamePlan(name: name, project: project)
         for text in project.texts {
             for (group, entry) in search.entries(in: text) {
@@ -84,6 +87,8 @@ struct Search {
     private let kind: FoundKind
     /// Forms of which the author said that everyone written this way is one person or place.
     private let onlyOne: Set<String>
+    /// Those of them the memory hasn't heard of yet.
+    private let settled: Set<String>
     private let notNames: Set<String>
     private let blocks: [BlockID: TextBlock]
     private let ownCards: Set<ItemID>
@@ -93,7 +98,8 @@ struct Search {
     private var dates: [LanguageTag: Set<String>] = [:]
     private var wellKnownPlaces: [String: Bool] = [:]
 
-    init(_ name: NewName, _ project: Project, _ record: StoryRecord, _ languages: [String: RenameLanguage], _ tagger: any WordTagger) {
+    init(_ name: NewName, _ project: Project, _ record: StoryRecord, _ languages: [String: RenameLanguage], _ tagger: any WordTagger, settled: Set<String>) {
+        self.settled = settled
         self.tagger = tagger
         self.name = name
         self.project = project
@@ -129,7 +135,7 @@ struct Search {
         }
         self.known = known
         var pointedElsewhere: Set<Passage> = [], isSomeoneElses: [String: Set<String>] = [:]
-        var pointedOut: Set<Passage> = [], onlyOne: Set<String> = [], notNames: Set<String> = []
+        var pointedOut: Set<Passage> = [], onlyOne = settled, notNames: Set<String> = []
         for answer in project.authorAnswers {
             switch answer {
             case .mention(let passage, let id) where project.item(id)?.id ?? id == name.item: pointedOut.insert(passage)
@@ -302,6 +308,7 @@ struct Search {
         if let section = text.section.flatMap({ project.sections[$0] }), Pieces.outsideTheStory.contains(section.header.role) {
             return result(.leftAlone, [.outsideTheStory])
         }
+        if case .block(let block) = text.place, blocks[block]?.kind == .quote { return result(.leftAlone, [.quoted]) }
         let isUnasked = unasked.contains(hit.pattern.form.old)
         if new == nil { return isUnasked ? result(.look, [.notAsked]) : result(.leftAlone, [.kept]) }
         if isUnasked { doubts.append(.afterTitle) }
@@ -346,8 +353,9 @@ struct Search {
         case .block:
             if isPointedOut, doubts.allSatisfy(isAboutWhom) { return result(.sure, [.author]) }
             guard let own else { return result(.look, (isKnown ? [] : [.notInMemory]) + doubts) }
-            if own.certainty == .certain, doubts.isEmpty { return result(.sure, [.author]) }
-            return result(.look, (own.certainty == .certain ? [] : [.memory(own)]) + doubts)
+            let isSettled = own.certainty == .certain || settled.contains(hit.pattern.form.old)
+            if isSettled, doubts.isEmpty { return result(.sure, [.author]) }
+            return result(.look, (isSettled ? [] : [.memory(own)]) + doubts)
         case .itemName(let id), .itemOtherName(let id, _):
             let isWhole = range == 0..<plain.utf16.count
             return ownCards.contains(id) && isWhole ? result(.sure, [.itsOwnName]) : result(.look, [.notRead] + doubts)

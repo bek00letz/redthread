@@ -83,6 +83,8 @@ public struct RenamePlan: Sendable {
         case kept
         /// A dedication or the like, where names are real people's.
         case outsideTheStory
+        /// Set as a quote, so perhaps somebody else's words.
+        case quoted
         case anotherWorld
     }
 
