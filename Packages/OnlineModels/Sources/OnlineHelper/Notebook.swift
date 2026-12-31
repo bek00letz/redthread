@@ -41,13 +41,31 @@ struct Memory {
     func yeses() throws -> [Yes] { try read(Name.yeses) }
     func sent() throws -> [Sent] { try read(Name.sent) }
 
-    func isAllowed(_ book: String, _ address: ServiceAddress) throws -> Bool {
-        try !book.isEmpty && yeses().contains { $0.book == book && $0.address == address }
+    func yes(_ book: String, _ address: ServiceAddress) throws -> Yes? {
+        book.isEmpty ? nil : try yeses().first { $0.book == book && $0.address == address }
     }
 
-    func allow(_ book: String, _ address: ServiceAddress, at now: Date) throws {
-        guard try !isAllowed(book, address) else { return }
-        try write(yeses() + [Yes(book: book, address: address, given: now)], Name.yeses)
+    func allow(_ book: String, _ address: ServiceAddress, words: Int, at now: Date) throws {
+        guard try !goOn(book, address, words: words) else { return }
+        try write(yeses() + [Yes(book: book, address: address, given: now, left: Yes.most(shown: words))], Name.yeses)
+    }
+
+    /// The author saw how much it is now. What was left from before doesn't count on top.
+    /// - Returns: false if there is no yes.
+    func goOn(_ book: String, _ address: ServiceAddress, words: Int) throws -> Bool {
+        guard let yes = try yes(book, address) else { return false }
+        try leave(Yes.most(shown: words), of: yes)
+        return true
+    }
+
+    func spend(_ words: Int, of yes: Yes) throws { try leave(yes.left - words, of: yes) }
+
+    private func leave(_ words: Int, of yes: Yes) throws {
+        try write(yeses().map { one in
+            var one = one
+            if one.book == yes.book, one.address == yes.address { one.left = words }
+            return one
+        }, Name.yeses)
     }
 
     func forbid(_ book: String, _ address: ServiceAddress) throws {

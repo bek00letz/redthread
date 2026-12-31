@@ -53,6 +53,11 @@ jobs:
         run: |
           python3 Tools/PackageChecks/test_off_screen.py
           python3 Tools/PackageChecks/off_screen.py
+      - name: A yes, the network and the keychain have one place each
+        if: ${{ !cancelled() }}
+        run: |
+          python3 Tools/PackageChecks/test_one_place.py
+          python3 Tools/PackageChecks/one_place.py
       - name: The Xcode project holds together
         if: ${{ !cancelled() }}
         run: |

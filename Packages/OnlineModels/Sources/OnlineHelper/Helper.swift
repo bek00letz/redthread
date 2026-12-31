@@ -24,9 +24,12 @@ public actor Helper {
                 return .answer(try answer.get(), used)
             case .ask(let question, let service, let key, let model, let errand):
                 return try await ask(question, service, key, model, for: errand)
-            case .sayYes(let book, let service):
-                try noting { try memory.allow(book, service.address, at: now()) }
+            case .sayYes(let book, let service, let words):
+                try noting { try memory.allow(book, service.address, words: words, at: now()) }
                 return .done
+            case .readOn(let book, let address, let words):
+                let hasYes = try noting { try memory.goOn(book, address, words: words) }
+                return hasYes ? .done : .problem(.noYes)
             case .takeBack(let book, let address):
                 try noting { try memory.forbid(book, address) }
                 return .done
@@ -44,12 +47,18 @@ public actor Helper {
     private func ask(
         _ question: OnlineQuestion, _ service: Service, _ key: ServiceKey, _ model: OnlineCard, for errand: Errand
     ) async throws(OnlineProblem) -> OnlineReply {
-        guard try noting({ try memory.isAllowed(errand.book, service.address) }) else { throw .noYes }
+        let known = try noting { try memory.yes(errand.book, service.address) }
+        guard let yes = known else { throw .noYes }
         guard key.address == service.address else { throw .otherAddress }
         var line = Sent(errand, to: service, model: model.id, at: now())
         line.questions = 1
-        line.words = question.text.split(whereSeparator: \.isWhitespace).count
-        try noting { try memory.note(line) }
+        line.words = OnlineQuestion.words(in: question.text)
+        // Whoever asks may have lost count, or ask the same for ever. Here it ends.
+        guard line.words <= yes.left else { throw .amountReached }
+        try noting {
+            try memory.spend(line.words, of: yes)
+            try memory.note(line)
+        }
 
         let (answer, used) = try await ask(question, service, key, model)
         // It is paid for, also when the answer is of no use. If this can't be written, the line above still stands.

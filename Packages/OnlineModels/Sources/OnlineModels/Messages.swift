@@ -11,6 +11,13 @@ public struct OnlineQuestion: Codable, Hashable, Sendable {
     public init(_ instructions: String, about text: String, mostTokens: Int) {
         (self.instructions, self.text, self.mostTokens) = (instructions, text, mostTokens)
     }
+
+    /// Also where nobody puts spaces between them. What the author is shown has to be counted the same way.
+    public static func words(in text: String) -> Int {
+        var count = 0
+        text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .substringNotRequired]) { _, _, _, _ in count += 1 }
+        return count
+    }
 }
 
 /// What a question is for, so the author can see later what was sent. It has no words of the book.
@@ -33,8 +40,11 @@ public enum OnlineRequest: Sendable {
     case tryOut(Service, ServiceKey, model: OnlineCard)
     case ask(OnlineQuestion, Service, ServiceKey, model: OnlineCard, for: Errand)
 
-    /// The author said yes to sending this book to this service. Only their own click may lead here.
-    case sayYes(book: String, Service)
+    /// The author said yes to sending this book to this service, and saw how many words that is. Only their own click may
+    /// lead here, and to `readOn`. Tools/PackageChecks/one_place.py looks after that.
+    case sayYes(book: String, Service, words: Int)
+    /// The author said yes before, and now wants so many words read. It is no yes by itself.
+    case readOn(book: String, ServiceAddress, words: Int)
     case takeBack(book: String, ServiceAddress)
     case yeses(book: String)
     case sent(book: String)
@@ -77,7 +87,15 @@ public struct Yes: Codable, Hashable, Sendable {
     public var book: String
     public var address: ServiceAddress
     public var given: Date
-    public init(book: String, address: ServiceAddress, given: Date) { (self.book, self.address, self.given) = (book, address, given) }
+    /// How many words may still go before the author is asked again: twice as many as they last saw, less what went since.
+    public var left: Int
+
+    public init(book: String, address: ServiceAddress, given: Date, left: Int) {
+        (self.book, self.address, self.given, self.left) = (book, address, given, left)
+    }
+
+    /// Reading may need more than was shown, because the author goes on writing meanwhile. Twice as much is a mistake of ours.
+    public static func most(shown words: Int) -> Int { max(words, 0).multipliedReportingOverflow(by: 2).overflow ? .max : max(words, 0) * 2 }
 }
 
 /// What went to a service on one day, for one job. No words of the book, and it goes nowhere.

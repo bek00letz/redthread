@@ -58,7 +58,7 @@ public final class OnlineState: Sendable {
         // About these words and not about the service, which did answer.
         case .refused, .tooLong, .cutOff, .unreadable: return answered(address, model: model, book: book)
         case .modelGone: scope = .model(address, model)
-        case .noYes: scope = .book(address, book)
+        case .noYes, .amountReached: scope = .book(address, book)
         case .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
              .otherAddress, .notNoted, .noHelper, .failed: scope = .service(address)
         }

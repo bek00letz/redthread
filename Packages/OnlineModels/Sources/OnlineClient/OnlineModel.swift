@@ -61,7 +61,7 @@ extension ModelProblem {
         case .tooLong: .tooLong
         case .cutOff, .unreadable: .unreadable
         case .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
-             .modelGone, .noYes, .otherAddress, .notNoted, .noHelper, .failed: .unavailable
+             .modelGone, .noYes, .amountReached, .otherAddress, .notNoted, .noHelper, .failed: .unavailable
         }
     }
 }

@@ -29,6 +29,8 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
     case unreadable
     /// The author didn't say yes to sending this book there.
     case noYes
+    /// Twice as many words went there as the author was shown.
+    case amountReached
     /// The key belongs to another address, or the service sends the question on to one. It isn't followed there.
     case otherAddress
     /// What is sent has to be noted first, and that didn't work.
@@ -40,7 +42,7 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
     /// Asking again is no use before the author did something, so nothing more is asked.
     public var isStanding: Bool {
         switch self {
-        case .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .nobodyThere, .modelGone, .noYes, .otherAddress, .notNoted: true
+        case .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .nobodyThere, .modelGone, .noYes, .amountReached, .otherAddress, .notNoted: true
         case .offline, .busy, .tooSlow, .refused, .tooLong, .cutOff, .unreadable, .noHelper, .failed: false
         }
     }
@@ -83,6 +85,7 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
         case .tooLong: return ("This is more than \(model) can take at once.", [.anotherModel])
         case .cutOff, .unreadable: return ("The answers of \(model) can’t be used for this.", [.anotherModel])
         case .noYes: return ("Nothing of this book goes to \(name) before you say so.", [.askForYes])
+        case .amountReached: return ("Twice as many words went to \(name) as you were told, so reading stopped.", [.askForYes])
         case .otherAddress: return ("\(name) wants to send this on to another address. Nothing goes there.", [.pasteKey, .anotherModel])
         case .notNoted: return ("This Mac couldn’t note what would be sent, so nothing was sent. Check that there is room on the disk.", [.goOn])
         case .noHelper, .failed: return ("\(name) can’t be reached. Trying again in a minute.", [])

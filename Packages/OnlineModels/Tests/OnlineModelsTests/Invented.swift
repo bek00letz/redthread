@@ -110,6 +110,6 @@ enum Invented {
 /// A helper with an invented network, and a yes for the first book.
 func helper(_ network: InventedNetwork, _ notebook: InventedNotebook = InventedNotebook(), yesTo service: Service? = nil) async -> Helper {
     let helper = Helper(network, notebook, now: { Invented.day })
-    if let service { _ = await helper.reply(to: .sayYes(book: Invented.errand.book, service)) }
+    if let service { _ = await helper.reply(to: .sayYes(book: Invented.errand.book, service, words: 1_000)) }
     return helper
 }
