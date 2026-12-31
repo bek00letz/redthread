@@ -107,7 +107,7 @@
 - **The marks are drawn** (`ChangeMarks`), so nothing that is copied carries them. Where a cut and an added stretch meet there is room, made with spacing and never with a character, so every position stays true. Colour is never the only sign, and VoiceOver hears "cut" and "added".
 - **`ListRowView` draws the chosen row** in the library and in the list of versions, with the colours of `RowLook`, like the sidebar. A list with the system's own selection would put white words on lavender.
 - **`ToolbarButton.make` makes every button in a toolbar.** A button that only shows its words has no name for VoiceOver. It takes a name, a tip, an action and whether it is the main button.
-- **What lies over a list stays out of drags.** Don't register it for any type, and AppKit gives the drag to the list behind it. Don't pass dragging messages on: a list doesn't answer all of them, and the app would stop.
+- **What lies over a list stays out of drags.** Don't register it for any type, and AppKit gives the drag to the list behind it. Don't pass dragging messages on: a list doesn't answer all of them, and the app would stop. AppKit scrolls only where nothing lies over the list, so the list scrolls itself beyond that (`SidebarOutline.scrollPastTheEdge`).
 - **`VersionFailure(error)` turns any error into words about versions.** Don't cast to it yourself: that made the compiler crash in Release.
 - **Footnotes on a marked page are numbered by `MarkedSection`.** One that is still there has the number it has now, a cut one keeps its old number, crossed out.
 - **Looking back stands in the window in place of the writing** (`VersionsController`). The writing keeps its page behind it, which is why leaving returns to the same line.

@@ -11,7 +11,7 @@ extension SidebarController {
 
     func prepareForEditing() {
         outline.doubleAction = #selector(doubleClicked)
-        outline.registerForDraggedTypes([.sidebarRow])
+        for view in [outline, scroll] as [NSView] { view.registerForDraggedTypes([.sidebarRow]) }
         outline.setDraggingSourceOperationMask(.move, forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
         let menu = NSMenu(title: "Row")
@@ -233,7 +233,8 @@ extension SidebarController {
         guard info.draggingSource as? NSOutlineView === outline, let dragging else { return nil }
         let index = index == NSOutlineViewDropOnItemIndex ? nil : index
         if let row = item as? Row { return dragging.slot(on: row.item.id, at: index) }
-        // Below everything is the end of the last group.
+        // Above everything is the start of the first group, and below everything the end of the last.
+        if let first = rows.first, outline.convert(info.draggingLocation, from: nil).y < 0 { return dragging.slot(on: first.item.id, at: 0) }
         guard let last = rows.prefix(index ?? rows.count).last else { return nil }
         return dragging.slot(on: last.item.id, at: nil)
     }

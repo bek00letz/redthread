@@ -7,7 +7,7 @@ import ProjectSession
 /// to be looked for, not to be noticed.
 ///
 /// It takes no part in drags. AppKit passes over a view that is registered for none and gives them to the list, which goes
-/// on behind it, so the list scrolls at the edge of the window as every list does. Registering this view would end that.
+/// on behind it and scrolls there (`SidebarOutline`). Registering this view would end that.
 final class SidebarFooter: NSView {
     var onCount: () -> Void = {}
     var onShowAll: () -> Void = {}

@@ -759,6 +759,10 @@ final class WindowTests: AppTestCase {
         wait("It is below days the window did not reach") {
             isSeen(1) && (28...60).contains { isSeen($0) && self.row("Day \($0)").frame.minY < self.row("Day 1").frame.minY }
         }
+        // And back, held over the toolbar, beside its button.
+        let top = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 170, dy: 30))
+        drag("Day 1", to: top, holding: 3)
+        wait("It is the first again") { isSeen(1) && isSeen(2) && self.row("Day 1").frame.minY < self.row("Day 2").frame.minY }
     }
 
     /// Only for the picture, taken while the row is held.
