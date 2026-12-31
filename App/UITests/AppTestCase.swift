@@ -27,6 +27,11 @@ class AppTestCase: XCTestCase {
     var page: XCUIElement { app.windows.firstMatch.textViews.firstMatch }
     var text: String { page.value as? String ?? "" }
 
+    func choose(_ menu: String, _ item: String) {
+        app.menuBars.menuBarItems[menu].click()
+        app.menuBars.menuItems[item].firstMatch.click()
+    }
+
     func keep(_ name: String) {
         // Nothing under the pointer shows its tip or its highlight.
         pointElsewhere()

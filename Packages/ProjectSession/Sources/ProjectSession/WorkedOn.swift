@@ -115,13 +115,6 @@ extension ProjectSession {
     /// Not again until they have written and been away once more.
     public func putAwayAbsence() { memory.absencePutAway = lastDay?.description ?? "" }
 
-    /// The day as people there write it, with the year if it is another one.
-    public func words(for day: CalendarDay, locale: Locale = .autoupdatingCurrent) -> String {
-        var style = Date.FormatStyle(locale: locale, timeZone: clock.timeZone()).day().month(.wide)
-        if day.year != clock.today.year { style = style.year() }
-        return day.date(in: clock.timeZone()).formatted(style)
-    }
-
     /// Where a remembered scene is now: itself, the one it was joined to, or nil if it was deleted.
     private func owner(of work: WorkedOn, in written: SectionID?) -> NoteOwner? {
         if let scene = work.scene {

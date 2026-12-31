@@ -40,6 +40,7 @@ enum MainMenu {
             item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
             inspector(),
             item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
+            item("Writing history", #selector(ProjectSplitController.showWritingHistory(_:))),
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),
         ] + [.separator()] + rows + [
             .separator(),

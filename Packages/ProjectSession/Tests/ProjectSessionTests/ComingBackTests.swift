@@ -97,7 +97,6 @@ struct ComingBackTests {
         #expect(session.absence == nil)
         wait(1)
         #expect(session.absence?.description == "2031-04-02")
-        #expect(session.words(for: try #require(CalendarDay("2031-04-02")), locale: Locale(identifier: "en_GB")) == "2 April")
         session.putAwayAbsence()
         #expect(session.absence == nil)
         wait(30)
@@ -105,7 +104,6 @@ struct ComingBackTests {
         try write(" More.", 0, "The crossing", session)
         wait(300)
         #expect(session.absence?.description == "2031-05-09", "Another absence")
-        #expect(session.words(for: try #require(CalendarDay("2031-05-09")), locale: Locale(identifier: "en_GB")) == "9 May 2031")
         // Half a word, or a letter put right, is no new word and still writing.
         try write("s", 0, "The crossing", session)
         #expect(session.absence == nil)

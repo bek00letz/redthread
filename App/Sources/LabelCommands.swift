@@ -57,14 +57,19 @@ extension ProjectSplitController {
 
     // MARK: Words
 
-    @objc func showWordCount(_ sender: Any?) {
+    @objc func showWordCount(_ sender: Any?) { showWords(.counts, sender) }
+    @objc func showWritingHistory(_ sender: Any?) { showWords(.history, sender) }
+
+    private func showWords(_ page: WordsPanel.Page, _ sender: Any?) {
         editor?.finishTyping()
+        // The count is at the bottom of the sidebar, below the list of a search.
+        find.uncoverSidebar()
         if !isSidebarShown {
             toggleSidebar(sender)
             view.layoutSubtreeIfNeeded()
         }
         showWords()
-        words.toggle(from: sidebar.footer.count)
+        words.toggle(page, from: sidebar.footer.count)
     }
 
     /// Counts again what changed, away from the main thread.

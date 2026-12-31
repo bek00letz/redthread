@@ -169,11 +169,6 @@ final class WindowTests: AppTestCase {
         assertReadable(row(title), "\(title), \(when),", line: line)
     }
 
-    private func choose(_ menu: String, _ item: String) {
-        app.menuBars.menuBarItems[menu].click()
-        app.menuBars.menuItems[item].firstMatch.click()
-    }
-
     func testSectionMenuPutsThingsWhereTheyBelong() {
         launch("sections", ["RehearsalSample": "novel", "RehearsalLook": "light"])
         let plus = addButton
@@ -469,7 +464,7 @@ final class WindowTests: AppTestCase {
         wordCount.click()
         let target = app.popovers.textFields["Target for this chapter"].firstMatch
         wait("The counts are open") { target.exists }
-        XCTAssertTrue(app.popovers.staticTexts["3 written"].exists)
+        XCTAssertTrue(app.popovers.buttons["Today, 3 written"].exists)
         target.click()
         target.typeText("2000\r")
         wait("The target is there") { self.wordCount.label == "3 of 2,000 words in this chapter" }

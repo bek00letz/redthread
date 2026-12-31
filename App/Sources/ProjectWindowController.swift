@@ -145,7 +145,7 @@ final class ProjectWindowController: NSWindowController {
         if let notice = Message.notices(session.package.notices) { messages.append(notice) }
         let absence = session.absence
         isAbsenceKnown = absence != nil
-        if let absence { messages.append(.absence(since: session.words(for: absence))) }
+        if let absence { messages.append(.absence(since: DayWords(today: session.clock.today).name(of: absence))) }
         if let arrival, !arrival.isPutAway { messages.append(.arrived(arrival.words)) }
         split.show(messages.first { !putAway.contains($0) })
     }

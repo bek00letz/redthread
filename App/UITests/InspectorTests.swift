@@ -17,10 +17,7 @@ final class InspectorTests: AppTestCase {
     private func toggle() { app.typeKey("i", modifierFlags: [.command, .option]) }
     private func writeNote() { app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }
 
-    private func showList() {
-        app.menuBars.menuBarItems["View"].click()
-        app.menuBars.menuItems["Where was I?"].firstMatch.click()
-    }
+    private func showList() { choose("View", "Where was I?") }
 
     // MARK: In my head
 
@@ -265,6 +262,35 @@ final class InspectorTests: AppTestCase {
         toggle()
         assertGoes(note, "The note")
         assertComes(app.outlines.firstMatch, "The sidebar, which has room again")
+    }
+
+    // MARK: Together with the writing history
+
+    func testAChapterFromTheHistoryWhileThePanelIsOpen() {
+        launch("inspector history", ["RehearsalSample": "history", "RehearsalLook": "light", "RehearsalSize": "1300x760"])
+        showList()
+        assertComes(list, "The last scenes")
+        // The count is below the list of a search, so that goes first.
+        search("the", everywhere: true)
+        assertComes(found, "What was found")
+        choose("View", "Writing history")
+        let history = app.popovers.outlines["WritingHistory"].firstMatch
+        assertComes(history, "The writing history")
+        assertGoes(found, "What was found")
+        keepScreen("inspector-with-history")
+        func row(_ start: String) -> XCUIElement {
+            history.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+        }
+        row("Yesterday").click()
+        assertComes(row("Chapter 4"), "The chapter")
+        row("Chapter 4").click()
+        assertGoes(history, "The history")
+        XCTAssertTrue(list.exists, "The last scenes stay until the author leaves them")
+        app.typeText("Here. ")
+        wait("The page has the keyboard") { self.text.contains("Here. ") && self.text.contains("bells") }
+        back.click()
+        assertComes(note, "The note")
+        XCTAssertTrue(note.label.contains("In my head"))
     }
 
     // MARK: For everyone

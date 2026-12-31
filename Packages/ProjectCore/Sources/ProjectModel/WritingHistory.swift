@@ -70,7 +70,7 @@ public struct WrittenWords: Hashable, Sendable {
     public let day: CalendarDay
     public let sections: [SectionID: WordChange]
 
-    package init(day: CalendarDay, sections: [SectionID: WordChange]) {
+    public init(day: CalendarDay, sections: [SectionID: WordChange]) {
         self.day = day
         self.sections = sections
     }
@@ -144,6 +144,18 @@ public struct WritingHistory: Hashable, Sendable {
             }
         }
         return total
+    }
+
+    /// Everything at once: for each day, what was written in which section. Asking for one day after the other would
+    /// go through all the years each time.
+    public var byDay: [CalendarDay: [SectionID: WordChange]] {
+        var found: [CalendarDay: [SectionID: WordChange]] = [:]
+        for year in years.values {
+            for (id, section) in year.sections {
+                for (day, entry) in section.days where entry.words != WordChange() { found[day, default: [:]][id] = entry.words }
+            }
+        }
+        return found
     }
 
     public mutating func count(_ written: WrittenWords) { apply(written, 1) }
