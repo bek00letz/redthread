@@ -30,11 +30,16 @@ extension SectionRole {
     /// - Parameter number: from `Project.sectionNumbers`.
     public func lineAboveTitle(_ title: String, number: Int?, language: LanguageTag) -> String? {
         if !title.isEmpty, HeadingWords.isSaid(in: title, as: self, language: language) { return nil }
-        let isEnglish = Locale.Language(identifier: language.name.string).languageCode?.identifier == "en"
+        let isEnglish = language.isEnglish
         if [.part, .chapter, .act].contains(self), let number {
             return isEnglish ? "\(name.string.capitalized) \(number)" : "\(number)"
         }
         guard isEnglish, [.prologue, .epilogue, .foreword, .acknowledgements, .notes].contains(self) else { return nil }
         return name.string.capitalized
     }
+}
+
+extension LanguageTag {
+    /// The app has words of its own for a page only in English, such as "Chapter".
+    public var isEnglish: Bool { Locale.Language(identifier: name.string).languageCode?.identifier == "en" }
 }

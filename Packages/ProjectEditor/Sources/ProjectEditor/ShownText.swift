@@ -97,14 +97,12 @@ struct ShownText {
     private static func paragraphs(of section: ProjectSection, _ language: LanguageTag, _ form: ProjectForm, _ notesBefore: Int, _ changes: MarkedSection?) -> [Paragraph] {
         var result: [Paragraph] = [], notes = notesBefore
         func add(_ blocks: [TextBlock], _ scene: SceneHeader?) {
-            let marks = QuotationMarks.around(blocks, in: language)
+            let marks = form.marks(around: blocks, in: language)
             for (index, block) in blocks.enumerated() {
                 let startsScene = scene != nil && index == 0 && !result.isEmpty
-                // The brackets of an aside are the page's as well. They close behind everything that is in it.
-                let brackets = block.kind != .parenthetical ? nil : form.brackets(around: block).map { QuotationMarks(before: $0.opening, after: $0.closing, end: block.length) }
                 let count = block.inlines.count { if case .footnote = $0 { true } else { false } }
                 result.append(Paragraph(
-                    block: block, scene: scene, startsScene: startsScene, quotation: marks[index] ?? brackets,
+                    block: block, scene: scene, startsScene: startsScene, quotation: marks[index],
                     noteNumbers: Array((notes + 1)..<(notes + 1 + count))
                 ))
                 notes += count

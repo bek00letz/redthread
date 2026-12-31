@@ -58,6 +58,11 @@ public final class QuietButton: NSButton {
                 from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
             )
         }
+        if isChosen {
+            // So that it isn't said by a shade alone, and no word changes its width.
+            PageColor.line.setFill()
+            NSBezierPath(roundedRect: NSRect(x: Self.edge, y: bounds.midY + (high / 2).rounded() + 1, width: bounds.width - 2 * Self.edge, height: 2), xRadius: 1, yRadius: 1).fill()
+        }
         text.draw(with: NSRect(x: Self.edge + lead, y: (bounds.midY - high / 2).rounded(), width: bounds.width - 2 * Self.edge - lead, height: high), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 }

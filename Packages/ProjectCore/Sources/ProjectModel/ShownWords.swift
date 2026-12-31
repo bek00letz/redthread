@@ -17,6 +17,29 @@ extension ProjectForm {
         shown(block.kind) == .inBrackets && !Self.isInBrackets(block.plainText) ? ("(", ")") : nil
     }
 
+    /// Everything the page puts around these paragraphs: the marks of a quote, and the brackets of an aside. Those close behind
+    /// its last words or footnote, and before a picture at its end, which stands by itself.
+    public func marks(around blocks: some Collection<TextBlock>, in language: LanguageTag) -> [QuotationMarks?] {
+        var marks = QuotationMarks.around(blocks, in: language)
+        for (index, block) in blocks.enumerated() where shown(block.kind) == .inBrackets {
+            var place = 0, end: Int?
+            for inline in block.inlines {
+                place += inline.length
+                switch inline {
+                case .text(let words, _): if !words.string.allSatisfy(\.isWhitespace) { end = place }
+                case .footnote: end = place
+                default: break
+                }
+            }
+            marks[index] = brackets(around: block).map { QuotationMarks(before: $0.opening, after: $0.closing, end: end ?? place) }
+        }
+        return marks
+    }
+
+    /// The capitals a line is shown in, or nil.
+    /// - Parameter language: that of the words.
+    public func capitals(_ kind: BlockKind, _ language: LanguageTag?) -> Capitals? { shown(kind) == .inCapitals ? Capitals(language) : nil }
+
     /// A paragraph as the page shows it, for wherever it goes with its looks and not with its places.
     public func shown(_ block: TextBlock, language: LanguageTag?) -> [Inline] {
         switch shown(block.kind) {

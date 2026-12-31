@@ -127,7 +127,10 @@ public final class ReadingController: NSViewController, InPlaceOfPage {
     // MARK: Which pages
 
     /// A book, until the author has chosen something. Looking is no choice, so nothing is kept of that.
-    private var choice: PageChoice { session.project.pages == nil ? PageChoice(.book) : PageChoice(session.project) }
+    private var choice: PageChoice {
+        let own = PageChoice(session.project)
+        return session.project.pages == nil && own.script == nil ? PageChoice(.book) : own
+    }
 
     private func choose(_ new: PageChoice) {
         strip.choice = new
@@ -138,7 +141,7 @@ public final class ReadingController: NSViewController, InPlaceOfPage {
     }
 
     private func changed(since before: Project) {
-        if session.project.pages != before.pages { strip.choice = choice }
+        if session.project.pages != before.pages || session.project.form != before.form { strip.choice = choice }
         guard isShown else { return typesetting.forgetIfChanged() }
         renew()
     }

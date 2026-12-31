@@ -75,6 +75,30 @@ import Testing
         #expect(printing.frame.size == printing.fittingSize && printing.frame.height > form.frame.height)
     }
 
+    @Test func aScriptAsksOnlyForItsPaper() {
+        let form = PageChoiceView(PageChoice(.manuscript, .a4, script: .screenplayPages), .saving)
+        #expect(form.shown == ["The usual pages of a screenplay, about a minute each.", "A4"])
+        form.pick("US Letter")
+        #expect(form.choice == PageChoice(.manuscript, .letter, script: .screenplayPages))
+        #expect(PageChoiceView(form.choice, .printing).shown.count == 1, "The paper is chosen above")
+    }
+
+    /// Paper that is no paper for a script takes the whole page, a little smaller.
+    @Test func aScriptIsPrintedOnAnyPaper() async throws {
+        var project = try book(1)
+        project.form = .screenplay
+        for (paper, isFilled) in [(PageDesign.Size.a4, true), (.letter, true), (.a5, false)] {
+            let info = NSPrintInfo()
+            info.paperSize = NSSize(width: paper.width, height: paper.height)
+            let design = PageChoice(project, in: Locale(identifier: "en_GB")).design(on: info.paper)
+            #expect(design.size == (isFilled ? info.paper : .a4) && design.textWidth == 432)
+        }
+        let url = FileManager.default.temporaryDirectory.appending(path: "script-\(UUID().uuidString).pdf")
+        let printing = try await BookPrinting(project, pictures: none, settings: settings(url), in: Locale(identifier: "en_GB"))
+        let sheets = try printed(printing, url)
+        #expect(sheets.pageCount > 1 && sheets.string?.contains("2.") == true)
+    }
+
     // MARK: Sheets
 
     @Test func aManuscriptFillsThePaper() async throws {
