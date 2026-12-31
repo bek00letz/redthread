@@ -171,7 +171,8 @@ struct PinboardPageTests {
         let photo = try pin(try #require(.picture(InventedText.drawing(width: 1200, height: 860), name: "The boat"))), note = try pin(.note("One"))
         try desk.give([photo], to: table.larkhouse)
         let before = try table.thing(photo), id = table.page.name(photo), sizing = try #require(before.sizing)
-        #expect(sizing.foot == PinFace.Strip.height && (try table.thing(note)).sizing == nil)
+        #expect(sizing.foot == PinFace.Strip.height)
+        #expect(try table.thing(note).sizing == nil)
         let undos = table.undos.count, shape = (before.frame.height - sizing.foot) / before.frame.width
         table.board.picked = [id]
         #expect(table.board.resizePicked(larger: true) && table.undos.count == undos + 1)
@@ -182,7 +183,7 @@ struct PinboardPageTests {
         #expect(try table.thing(photo).frame == before.frame)
         // Larger than the first reading is sharp enough for. The one before stays until the next is there.
         let shows = try #require(table.pins.first { $0.id == photo }).shows, pictures = table.page.pictures, large = CGSize(width: 600, height: 430)
-        func edge(_ size: CGSize) -> CGFloat? { if case .picture(let image) = pictures.shown(shows, at: size) { image.representations.first.map { CGFloat($0.pixelsWide) } } else { nil } }
+        func edge(_ size: CGSize) -> Int? { if case .picture(let image) = pictures.shown(shows, at: size) { image.cgImage(forProposedRect: nil, context: nil, hints: nil)?.width } else { nil } }
         for _ in 0..<200 where edge(.zero) == nil { try await Task.sleep(for: .milliseconds(20)) }
         #expect(edge(.zero) == 1000 && edge(large) == 1000)
         for _ in 0..<200 where edge(large) == 1000 { try await Task.sleep(for: .milliseconds(20)) }

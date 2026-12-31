@@ -89,7 +89,8 @@ struct Pictures {
         for (kind, gap) in [("close", 34.0), ("narrow", 5), ("room", 150)] {
             let near = try Table(size: CGSize(width: 640, height: 360), appearance: appearance), width = Double(BoardCard.size.width)
             let one = try #require(try near.desk.show(near.ilse, at: PinPlace(x: 0, y: 40))), other = try #require(try near.desk.show(near.larkhouse, at: PinPlace(x: width + gap, y: 52)))
-            let photo = try #require(try near.desk.pin([try #require(.picture(InventedText.drawing(width: 1200, height: 860), name: "The boat"))], at: CGPoint(x: width, y: 270), isDropped: true).first)
+            let boat = try #require(Incoming.picture(InventedText.drawing(width: 1200, height: 860), name: "The boat"))
+            let photo = try #require(try near.desk.pin([boat], at: CGPoint(x: width, y: 270), isDropped: true).first)
             if let thread = try near.session.tiePins(one, other) { try near.session.labelThread(thread, "where she grew up") }
             if let thread = try near.session.tiePins(one, photo) { try near.session.labelThread(thread, "the last summer") }
             try await settle(near)
