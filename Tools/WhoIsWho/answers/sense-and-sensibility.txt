@@ -1,0 +1,98 @@
+# Sense and Sensibility, Jane Austen, 1811
+#
+# Written from knowledge of the novel, before the app had read it and with no text at hand. Not to be changed to suit
+# what the app says. If the novel itself proves a line wrong, correct it in a commit of its own that quotes the sentence.
+#
+# A person, and every name the book has for them. A name in two lines is one that two people are called.
+
+Elinor: Elinor, Elinor Dashwood, Miss Dashwood, Miss Elinor, Miss Elinor Dashwood, Mrs. Ferrars, Mrs. Edward Ferrars
+Marianne: Marianne, Marianne Dashwood, Miss Marianne, Miss Marianne Dashwood, Mrs. Brandon, Mrs. Willoughby
+Margaret: Margaret, Margaret Dashwood, Miss Margaret, Miss Margaret Dashwood
+their mother: Mrs. Dashwood, Mrs. Henry Dashwood
+Henry: Mr. Dashwood, Henry Dashwood, Mr. Henry Dashwood
+John: Mr. Dashwood, John Dashwood, Mr. John Dashwood, John
+Fanny: Fanny, Mrs. John Dashwood, Mrs. Dashwood, Fanny Dashwood, Miss Ferrars, Fanny Ferrars
+little Harry: Harry, Harry Dashwood
+
+Edward: Edward, Edward Ferrars, Mr. Edward Ferrars, Mr. Edward, Mr. Ferrars
+Robert: Robert, Robert Ferrars, Mr. Robert Ferrars, Mr. Robert, Mr. Ferrars
+Mrs. Ferrars: Mrs. Ferrars
+Sir Robert: Sir Robert
+
+Sir John: Sir John, Sir John Middleton, John Middleton
+Lady Middleton: Lady Middleton, Mary, Mary Middleton
+Mrs. Jennings: Mrs. Jennings
+Mr. Palmer: Mr. Palmer, Palmer, Thomas Palmer
+Mrs. Palmer: Mrs. Palmer, Charlotte, Charlotte Palmer
+young John: John, John Middleton
+young William: William, William Middleton
+Annamaria: Annamaria, Annamaria Middleton
+
+Colonel Brandon: Colonel Brandon, Brandon, Colonel
+Eliza: Eliza, Eliza Brandon, Eliza Williams
+her daughter: Eliza, Miss Williams, Eliza Williams
+Willoughby: Willoughby, Mr. Willoughby, John Willoughby, Mr. John Willoughby
+Mrs. Smith: Mrs. Smith
+Miss Grey: Miss Grey, Sophia, Sophia Grey, Mrs. Willoughby
+
+Lucy: Lucy, Lucy Steele, Miss Lucy Steele, Miss Lucy, Miss Steele, L. Steele, Mrs. Robert Ferrars, Mrs. Edward Ferrars, Mrs. Ferrars, Lucy Ferrars
+Anne: Miss Steele, Anne, Anne Steele, Miss Anne Steele, Miss Anne, Nancy, Nancy Steele, Miss Nancy
+Mr. Pratt: Mr. Pratt
+
+Miss Morton: Miss Morton
+Lord Morton: Lord Morton
+Mr. Harris: Mr. Harris
+Mr. Donavan: Mr. Donavan, Donavan
+Mr. Ellison: Mr. Ellison
+Mrs. Ellison: Mrs. Ellison
+Miss Walker: Miss Walker
+Biddy Henshawe: Biddy Henshawe
+Mr. Carey: Mr. Carey
+Mr. Rose: Mr. Rose
+Mr. Simpson: Mr. Simpson
+Miss Godby: Miss Godby
+Miss Sparks: Miss Sparks
+Martha Sharpe: Martha Sharpe
+Richard: Richard, Cousin Richard, Richardson
+Mrs. Clarke: Mrs. Clarke
+Mrs. Taylor: Mrs. Taylor
+Mrs. Burgess: Mrs. Burgess
+Dr. Davies: Dr. Davies, Doctor, Davies
+Mrs. Dennison: Mrs. Dennison
+Lady Elliott: Lady Elliott
+Lord Courtland: Lord Courtland, Courtland
+Thomas: Thomas
+Betty: Betty
+Cartwright: Cartwright
+Sally: Sally
+Gibson: Gibson, old Gibson
+
+# Names that are no one person: places, families, a horse, and writers they talk about.
+nobody: Miss Dashwoods, Dashwoods, Dashwood, Miss Steeles, Steeles, Steele, Middletons, Middleton, Palmers, Careys, Miss Careys, Richardsons, Ferrars, Ferrarses, Norland, Norland Park, Barton, Barton Park, Barton Cottage, Barton Valley, Cleveland, Delaford, Allenham, Allenham Court, Whitwell, Combe Magna, Longstaple, Plymouth, Exeter, Devonshire, Dorsetshire, Somersetshire, Sussex, London, Berkeley Street, Conduit Street, Harley Street, Hanover Square, Queen Mab, Folly, Cowper, Scott, Pope, Thomson, Shakespeare, Hamlet, Bonomi, Gray
+
+# Who is family. Said of the end of the book, and a half brother is a brother.
+married: Henry, their mother
+married: John, Fanny
+married: Elinor, Edward
+married: Marianne, Colonel Brandon
+married: Robert, Lucy
+married: Sir John, Lady Middleton
+married: Mr. Palmer, Mrs. Palmer
+married: Willoughby, Miss Grey
+married: Mr. Ellison, Mrs. Ellison
+# The first is the parent of all the others.
+parent: Henry, John, Elinor, Marianne, Margaret
+parent: their mother, Elinor, Marianne, Margaret
+parent: John, little Harry
+parent: Fanny, little Harry
+parent: Mrs. Ferrars, Edward, Robert, Fanny
+parent: Mrs. Jennings, Lady Middleton, Mrs. Palmer
+parent: Sir John, young John, young William, Annamaria
+parent: Lady Middleton, young John, young William, Annamaria
+parent: Eliza, her daughter
+parent: Lord Morton, Miss Morton
+siblings: John, Elinor, Marianne, Margaret
+siblings: Edward, Robert, Fanny
+siblings: Lady Middleton, Mrs. Palmer
+siblings: young John, young William, Annamaria
+siblings: Lucy, Anne
