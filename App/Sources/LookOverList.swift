@@ -1,4 +1,5 @@
 import AppKit
+import ListDrops
 import ProjectEditor
 import ProjectModel
 import ProjectSession
@@ -74,7 +75,6 @@ final class LookOverList: NSViewController {
         outline.doubleAction = #selector(nameRow)
         outline.onReturn = { [weak self] in self?.onName() }
         outline.onDelete = { [weak self] in self?.onRemove() }
-        outline.registerForDraggedTypes([.sidebarRow])
         outline.setDraggingSourceOperationMask(.move, forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
         outline.draggingDestinationFeedbackStyle = .none
@@ -82,6 +82,7 @@ final class LookOverList: NSViewController {
         outline.setAccessibilityLabel("Chapters and scenes")
         outline.setAccessibilityIdentifier("LookOverRows")
         scroll.documentView = outline
+        scroll.takeDrops([.sidebarRow])
         scroll.contentInsets = NSEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
         scroll.scrollerInsets = NSEdgeInsets(top: -8, left: 0, bottom: -8, right: 0)
         fold.target = self
@@ -330,10 +331,9 @@ extension LookOverList: NSOutlineViewDataSource, NSOutlineViewDelegate {
     }
 }
 
-private final class LookOverOutline: NSOutlineView {
+private final class LookOverOutline: DropOutline {
     var onReturn: () -> Void = {}
     var onDelete: () -> Void = {}
-    var onDragOut: () -> Void = {}
 
     override func keyDown(with event: NSEvent) {
         if passesOnEscape(event) { return }
@@ -342,11 +342,6 @@ private final class LookOverOutline: NSOutlineView {
         case .delete, .deleteForward, .backspace: onDelete()
         default: super.keyDown(with: event)
         }
-    }
-
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-        super.draggingExited(sender)
-        onDragOut()
     }
 }
 
