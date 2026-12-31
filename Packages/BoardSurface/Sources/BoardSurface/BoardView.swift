@@ -208,7 +208,8 @@ public final class BoardView: NSView {
 
     // MARK: Looking
 
-    /// Where the author looks. Read it to remember it, and set it to go back there. Until it is set, everything is in sight.
+    /// Where the author looks. Read it to remember it, and set it to go back there. Until it is set, everything is in sight,
+    /// or of a large board the beginning, as small as it can still be read.
     public var viewport: BoardViewport {
         get { wanted ?? glide?.to ?? camera.viewport }
         set {
@@ -228,7 +229,7 @@ public final class BoardView: NSView {
     private func lookForTheFirstTime() {
         guard camera.size.width > 0, camera.size.height > 0, wanted != nil || !contents.things.isEmpty else { return }
         hasLooked = true
-        let start = wanted ?? camera.fitting(plan.bounds ?? .zero, actual: textSize, margins: margins)
+        let start = wanted ?? camera.beginning(plan.bounds ?? .zero, least: readable, actual: textSize, margins: margins)
         wanted = nil
         place(start)
     }

@@ -57,6 +57,12 @@ struct StandingTests {
         #expect(reader.session.project == before)
     }
 
+    @Test func whoeverIsNamedRightAfterHasAName() async throws {
+        let reader = try await open(["They saw Mara Voss. Mara Voss’s sister Edda Marsh had come for a week.", "They went home with Mara Voss, and Edda Marsh wrote to Mara Voss."], ["Mara Voss", "Edda Marsh"])
+        #expect(try reader.reading!.record.entity(id("Edda Marsh", reader))?.kind != .known(.person), "A marsh could be a place, so the card asks")
+        #expect(reader.reading!.facts.unnamedRelatives.map(\.word) == ["sister"] && reader.reading!.openPlaces.isEmpty)
+    }
+
     @Test func whoHasDiedIsTheAuthorsWord() async throws {
         let reader = try await open(["They buried Mara Voss, who was dead. Tobin Hale wept."], ["Mara Voss", "Tobin Hale"])
         let mara = try id("Mara Voss", reader)

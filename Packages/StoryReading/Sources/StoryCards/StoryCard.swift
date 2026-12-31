@@ -285,7 +285,7 @@ extension BookReading {
     fileprivate func entity(who: Who) -> StoryEntity? { if case .item(let id) = who { entity(id) } else { nil } }
 
     /// The sentence these words are in, as it was read.
-    func sentence(around passage: Passage, lead: Int = .max) -> FoundSentence? {
+    public func sentence(around passage: Passage, lead: Int = .max) -> FoundSentence? {
         project.passage(in: passage.block, 0..<Int.max).map { FoundSentence(around: passage.range, in: $0.quote, lead: lead) }
     }
 }

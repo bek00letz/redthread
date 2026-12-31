@@ -90,6 +90,24 @@ public struct PinboardPlace: Codable, Hashable, Sendable {
     public init(x: Double, y: Double, zoom: Double) { (self.x, self.y, self.zoom) = (x, y, zoom) }
 }
 
+/// Where somebody stood on a board that draws itself, when the author last looked at it. The author didn't put them there, so it
+/// is no part of the book.
+public struct StoodAt: Codable, Hashable, Sendable {
+    public var person: UUID
+    /// What they are called, because somebody the book doesn't have yet is found by it after the text has changed.
+    public var name: String
+    /// "mother", for somebody who is only known as this person's.
+    public var relative: String?
+    public var x: Double
+    public var y: Double
+    /// Among those who had to do with nobody. Once they do, they go there.
+    public var isStranger: Bool
+
+    public init(person: UUID, name: String, relative: String?, x: Double, y: Double, isStranger: Bool = false) {
+        (self.person, self.name, self.relative, self.x, self.y, self.isStranger) = (person, name, relative, x, y, isStranger)
+    }
+}
+
 /// What the window remembers about a project between launches.
 public struct WindowMemory: Codable, Hashable, Sendable {
     /// On the page the author writes in.
@@ -104,6 +122,9 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public var isInspectorOpen = false
     /// Where the author last looked on the pinboard. Nil until they have moved.
     public var pinboard: PinboardPlace?
+    /// The same on the board of people, and where everybody stood whom the author didn't move.
+    public var people: PinboardPlace?
+    public var stood: [StoodAt] = []
     /// What the author was asked lately when they wanted to be asked something, the last one at the end. Only so that it isn't
     /// the same again: nobody counts them.
     public private(set) var asked: [String] = []
@@ -190,6 +211,6 @@ extension WindowMemory: Remembered {
     static var usualParts: [String: any Encodable] {
         let nowhere = WritingPlace.Spot(block: BlockID(UUID()), offset: 0)
         let place = WritingPlace(section: SectionID(UUID()), caret: nowhere)
-        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere, "pinboard": PinboardPlace(x: 0, y: 0, zoom: 1)]
+        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere, "pinboard": PinboardPlace(x: 0, y: 0, zoom: 1), "people": PinboardPlace(x: 0, y: 0, zoom: 1)]
     }
 }

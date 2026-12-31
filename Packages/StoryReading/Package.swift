@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "StoryReading", targets: ["StoryReading"]),
         .library(name: "AppleReading", targets: ["AppleReading"]),
         .library(name: "StoryCards", targets: ["StoryCards"]),
+        .library(name: "PracticeBook", targets: ["PracticeBook"]),
     ],
     dependencies: [
         .package(path: "../LanguageModels"), .package(path: "../ProjectCore"), .package(path: "../ProjectSession"), .package(path: "../StoryMemory"),

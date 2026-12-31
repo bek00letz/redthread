@@ -180,6 +180,16 @@ struct CameraTests {
         #expect(isNear(shown.midX, 600) && isNear(shown.midY, 330))
         #expect(camera.fitting(CGRect(x: 0, y: 0, width: 100, height: 50)).zoom == 1)
         #expect(camera.fitting(.zero).zoom == 1)
+
+        // The first look: all of it, or of a large one the beginning, large enough to read.
+        #expect(camera.beginning(CGRect(x: 0, y: 0, width: 100, height: 50), least: 0.62, margins: margins) == camera.fitting(CGRect(x: 0, y: 0, width: 100, height: 50), margins: margins))
+        for large in [CGRect(x: -50, y: 20, width: 9000, height: 9000), CGRect(x: 10, y: 20, width: 300, height: 9000), CGRect(x: 10, y: 20, width: 9000, height: 100)] {
+            camera.viewport = camera.beginning(large, least: 0.62, margins: margins)
+            let seen = camera.toView(large)
+            #expect(camera.zoom == 0.62)
+            if large.width == 9000 { #expect(isNear(seen.minX, margins.left + 40)) } else { #expect(isNear(seen.midX, (margins.left + camera.size.width - margins.right) / 2)) }
+            if large.height == 9000 { #expect(isNear(seen.minY, margins.top + 40)) } else { #expect(isNear(seen.midY, (margins.top + camera.size.height - margins.bottom) / 2)) }
+        }
     }
 
     @Test("Bringing something into sight goes the shortest way, and nowhere if it is there")

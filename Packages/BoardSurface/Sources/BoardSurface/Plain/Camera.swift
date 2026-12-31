@@ -97,6 +97,18 @@ struct Camera: Equatable {
         )
     }
 
+    /// Everything in sight, unless it would be too small to read. Then the beginning of it, at the top and on the left.
+    func beginning(_ rect: CGRect, least: CGFloat, actual: CGFloat = 1, margins: Margins = Margins(), around: CGFloat = 40) -> BoardViewport {
+        var all = fitting(rect, actual: actual, margins: margins, around: around)
+        guard all.zoom < least else { return all }
+        let across = size.width - margins.left - margins.right - 2 * around, down = size.height - margins.top - margins.bottom - 2 * around
+        all.center = CGPoint(x: rect.midX + (margins.right - margins.left) / 2 / least, y: rect.midY + (margins.bottom - margins.top) / 2 / least)
+        if rect.width * least > across { all.center.x = rect.minX + (size.width / 2 - margins.left - around) / least }
+        if rect.height * least > down { all.center.y = rect.minY + (size.height / 2 - margins.top - around) / least }
+        all.zoom = least
+        return all
+    }
+
     /// The shortest way to bring something into sight. Where it is already, nothing moves.
     func revealing(_ rect: CGRect, margins: Margins = Margins(), around: CGFloat = 24) -> BoardViewport {
         let there = toView(rect)

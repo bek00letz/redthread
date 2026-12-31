@@ -17,6 +17,13 @@ public struct OpenPlace: Hashable, Sendable {
 }
 
 extension BookReading {
+    /// "Mara's sister Edda Marsh": she has a name, also while it is a question whether that is a person or a place.
+    private func isFollowedByName(_ words: Passage) -> Bool {
+        record.entities.contains { entity in
+            entity.isNamed && entity.mentions.contains { $0.passage.block == words.block && $0.passage.range.lowerBound == words.range.upperBound + 1 }
+        }
+    }
+
     /// Everybody of the closest family without a name, each once. Whoever the book or the author names as that keeps no place open.
     public var openPlaces: [OpenPlace] {
         var byTwo: [ItemID: [Tie]] = [:], group: [ItemID: ItemID] = [:]
@@ -41,7 +48,11 @@ extension BookReading {
         }
         var seen: Set<String> = []
         // "His parent" says nothing that "his mother" doesn't.
-        let all = facts.unnamedRelatives, sorted = all.filter { !neutral.contains($0.word) } + all.filter { neutral.contains($0.word) }
+        let all = facts.unnamedRelatives.compactMap { relative in
+            var relative = relative
+            relative.quotes.removeAll(where: isFollowedByName)
+            return relative.quotes.isEmpty ? nil : relative
+        }, sorted = all.filter { !neutral.contains($0.word) } + all.filter { neutral.contains($0.word) }
         return sorted.compactMap { relative in
             guard entity(relative.owner)?.kind == .known(.person) else { return nil }
             let isParent = relative.tie.relation == .parent && !relative.tie.isOfSecond
