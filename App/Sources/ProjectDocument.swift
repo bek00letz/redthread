@@ -219,7 +219,7 @@ final class ProjectDocument: NSDocument {
         guard let session else { return }
         Task {
             do throws(VersionFailure) {
-                try await session.keepWhatIsHere(naming: "What you kept")
+                try await session.keepWhatIsHere(naming: ProjectSession.keptName)
                 window?.saveEnded(nil)
             } catch {
                 if let window = windowForSheet { error.words(.keeping, app: Product.name).show(on: window) }

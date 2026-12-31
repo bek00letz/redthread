@@ -185,8 +185,7 @@ public final class ProjectSession {
         recordedState = opened.package.savedState
         self.ids = ids
         let address = opened.package.location?.standardizedFileURL.path
-        package.passOver(Dictionary(memory.passedOver.filter { $0.file == address }.map { ($0.path, $0.expected) }) { _, new in new })
-        package.settle(knowingWhole: memory.wholeState)
+        memory.decide(for: &package, at: address)
         package.takeRemovals(Set(memory.removed.filter { $0.file == address }.flatMap(\.pictures).compactMap { AssetName($0) }))
         savedProject = opened.isNew || opened.package.savedState != nil ? opened.package.project : nil
         if case .broughtBack(let saved) = opened.recovery {
@@ -564,6 +563,9 @@ public final class ProjectSession {
 
     // MARK: Parts that something is still to come for
 
+    /// What the version is called that has what the author kept.
+    public nonisolated static let keptName = "What you kept"
+
     /// The author doesn't want to wait for them any longer. What is here of all of them is saved as the ordinary part, and
     /// from then on it can be written in like any other. What it is now is also a version: if the one that was to come does
     /// come one day, it is shown, and this is still there.
@@ -581,6 +583,8 @@ public final class ProjectSession {
         copy.keepWhatIsHere()
         copy.keepVersion(named: ExactString(name), reason: .replaced, at: .now, ids: &ids)
         do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
+        // The next launch has to know of the decision.
+        await flush()
     }
 
     /// The author brought something back from a version. Where something was still to come, they have decided.
@@ -768,6 +772,10 @@ public final class ProjectSession {
 
     /// The Finder moved or renamed the file while it is open. Versions and pictures are read from there now.
     public func fileMoved(to url: URL) {
+        if let old = package.location, old.standardizedFileURL.path != url.standardizedFileURL.path {
+            memory.move(from: old.standardizedFileURL.path, to: url.standardizedFileURL.path)
+            KeptParts(project.id, at: old, in: folders).move(to: KeptParts(project.id, at: url, in: folders))
+        }
         package.moved(to: url)
         file.moved(to: url)
         note(url)

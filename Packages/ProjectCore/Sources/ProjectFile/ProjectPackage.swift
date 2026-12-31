@@ -114,6 +114,8 @@ public struct ProjectPackage: Sendable {
     public private(set) var passedOver: [String: String] = [:]
     /// Those of them that came after all, and are in the project now.
     public private(set) var cameAfterAll: [String: String] = [:]
+    /// The fingerprint of what was here last in place of each of those, as far as this Mac knows.
+    private var keptMarks: [String: String] = [:]
     /// Whether this Mac has read every part that the list names, now or earlier. Then nothing unseen is to come, whatever
     /// became of the files since.
     private var hasReadAll = false
@@ -315,6 +317,7 @@ extension ProjectPackage {
         damaged = []
         standIns = [:]
         passedOver = [:]
+        keptMarks = [:]
         hasReadAll = false
     }
 
@@ -339,6 +342,7 @@ extension ProjectPackage {
         passedOver = saved.passedOver.merging(passedOver) { _, mine in mine }
             .filter { listed[$0.key]?.fingerprint != $0.value || entries[$0.key] != listed[$0.key] }
         cameAfterAll.merge(saved.cameAfterAll) { _, new in new }
+        noteKept(saved.keptMarks)
         manifestExtras = saved.manifestExtras
         late.merge(saved.late) { _, new in new }
         for (path, new) in missed.sorted(by: { $0.key < $1.key })
@@ -446,6 +450,8 @@ extension ProjectPackage {
         guard open.project.id == project.id else { return }
         fillGaps { Self.part($0, of: open.project, open.writing) }
         cameAfterAll = open.cameAfterAll
+        noteKept(open.keptMarks)
+        noteKept(open.marksOfKept)
         passOver(open.passedOver)
         settle(knowing: open.readState)
         if let state = open.wholeState { settle(knowingWhole: state) }
@@ -542,11 +548,21 @@ extension ProjectPackage {
         }
     }
 
-    /// Whether what the author kept can be found among the versions, for each part that came after all.
+    /// Whether what the author kept, with everything they wrote in it since, can be found among the versions, for each part
+    /// that came after all. If this Mac doesn't know what it was last, that can't be said.
     public var hasKeptVersions: Bool {
         let kept = versions().versions.filter { $0.reason == .replaced }
-        return cameAfterAll.allSatisfy { path, expected in kept.contains { $0.parts[path].map { $0 != expected } ?? false } }
+        return cameAfterAll.keys.allSatisfy { path in keptMarks[path].map { mark in kept.contains { $0.parts[path] == mark } } ?? false }
     }
+
+    mutating func noteKept(_ marks: [String: String]) { keptMarks.merge(marks) { _, new in new } }
+
+    private var marksOfKept: [String: String] { Dictionary(keptParts.map { ($0.path, $0.mark) }) { _, new in new } }
+
+    func fingerprint(of path: String) -> String? { entries[path]?.fingerprint }
+
+    /// Whether one of the versions in the file has this text.
+    func holds(_ mark: String) -> Bool { entries[ProjectVersion.storedCopy(mark)] != nil }
 
     /// Whether anything here only stands in for a part that is still to come.
     public var isWaiting: Bool { !awaited.isEmpty || notices.contains { [.stillOnItsWay, .notAsListed].contains($0.kind) } }
@@ -807,7 +823,10 @@ extension ProjectPackage {
             // Also in what only stands in for a part of the file, and is on the page.
             if !new.leaving.isDisjoint(with: new.project.pictures) { throw PictureDoubt.isShown }
         }
-        if isInPlace { new.passOver(new.passedOver) }
+        if isInPlace {
+            if !passedOver.isEmpty { new.noteKept(marksOfKept) }
+            new.passOver(new.passedOver)
+        }
         let left = try isInPlace ? new.partsToLeave() : []
         try step(.checked)
 
@@ -1478,13 +1497,13 @@ extension ProjectPackage {
     }
 
     /// Keeps another state of the project, one that is not the one here.
+    /// - Parameter replaced: parts that were something else in it, as they were written.
     @discardableResult
     public mutating func keepVersion(
-        of project: Project, named name: ExactString, reason: ProjectVersion.Reason, at date: Date, ids: inout IdentityMaker
+        of project: Project, with replaced: [String: Data] = [:], named name: ExactString, reason: ProjectVersion.Reason, at date: Date, ids: inout IdentityMaker
     ) -> ProjectVersion {
         var parts: [String: String] = [:]
-        for (path, json) in ProjectParts.encode(project) {
-            let data = json.data
+        for (path, data) in ProjectParts.encode(project).mapValues(\.data).merging(replaced, uniquingKeysWith: { $1 }) {
             let mark = sha256(data)
             parts[path] = mark
             let copy = ProjectVersion.storedCopy(mark)
