@@ -153,7 +153,7 @@ public struct MemoryReader: Sendable {
 // MARK: - Deadline
 
 /// Waits for the work, but not longer than the limit, even if the work never looks at being cancelled.
-func withDeadline<Value: Sendable>(
+public func withDeadline<Value: Sendable>(
     _ limit: Duration, _ work: @escaping @Sendable () async throws -> Value
 ) async throws -> Value {
     let race = Race<Value>()

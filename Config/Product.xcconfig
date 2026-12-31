@@ -4,5 +4,5 @@
 // package manifests cannot, so they repeat the deployment target.
 
 PRODUCT_DISPLAY_NAME = Redthread
-PRODUCT_IDENTIFIER_PREFIX = com.example.redthread
+PRODUCT_IDENTIFIER_PREFIX = io.github.bek00letz.redthread
 MACOSX_DEPLOYMENT_TARGET = 26.0

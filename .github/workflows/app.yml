@@ -66,6 +66,9 @@ jobs:
         run: |
           xcodebuild build -project App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
+      - name: Keep builds for testing apart from it
+        if: ${{ !cancelled() }}
+        run: App/Checks/identity.sh
       - name: Check what was built
         if: ${{ !cancelled() }}
         run: |

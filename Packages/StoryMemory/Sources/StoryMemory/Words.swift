@@ -13,7 +13,7 @@ public struct Word: Hashable, Sendable {
 
     var hasEnding: Bool { end != range.upperBound }
     public var isCapitalised: Bool { key.unicodeScalars.first.map(Word.isUpper) ?? false }
-    var isLowercase: Bool { key.unicodeScalars.first?.properties.isLowercase ?? false }
+    public var isLowercase: Bool { key.unicodeScalars.first?.properties.isLowercase ?? false }
     var isShouted: Bool { key.count > 1 && key == key.uppercased() && key != key.lowercased() }
     var isNumber: Bool { key.unicodeScalars.allSatisfy { $0.properties.generalCategory == .decimalNumber } }
 

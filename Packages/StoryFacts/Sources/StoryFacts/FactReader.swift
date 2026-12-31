@@ -1,0 +1,397 @@
+import Foundation
+import ProjectModel
+import StoryMemory
+import StoryTime
+
+/// What happened during a reading, so the app can say plainly what it does not know.
+public struct FactReport: Hashable, Sendable {
+    /// Phrases a model was asked about this time, and those it had answered before.
+    public var asked = 0
+    public var reused = 0
+    /// Phrases about somebody whose kind is not known, because no model was there or it didn't answer.
+    public var unsorted: [Passage] = []
+    /// Why, in the order it happened.
+    public var problems: [SuggesterProblem] = []
+    /// Languages there is no table for. Nothing was read in them.
+    public var unknownLanguages: Set<LanguageTag> = []
+    /// Answers from the author whose words could not be found any more. They are not lost; ask the author.
+    public var unplacedAnswers: [FactAnswer] = []
+
+    public var isComplete: Bool { unsorted.isEmpty && unknownLanguages.isEmpty }
+}
+
+/// Everything the book says about its people and places. A cache: it can always be worked out again.
+public struct FactReading: Sendable {
+    /// Facts with an owner, in reading order.
+    public internal(set) var facts: [Fact] = []
+    /// Words that say something about somebody, but not certainly about whom. Each is a question, never a statement.
+    public internal(set) var questions: [Fact] = []
+    /// Two that don't seem to fit.
+    public internal(set) var pairs: [Pair] = []
+    public internal(set) var report = FactReport()
+    /// Hand this to the next reading.
+    public internal(set) var cache = FactCache()
+
+    var pages: [Page] = []
+    var finders: [Finder] = []
+    /// What was cut out of each page.
+    var phrases: [[Phrase]] = []
+    var kinds: [KindRow] = []
+
+    /// What a card shows about one person or place.
+    public func facts(about who: Who) -> [Fact] { facts.filter { $0.owner == who } }
+
+    /// Which of look, light, sound and smell nothing was found about, for a place. It says only that. Where a word near the
+    /// place hints that the book may say something after all, the sense is left out.
+    public func notFound(about place: ItemID) -> [FactKind] {
+        let who = Who.item(place)
+        var near: [Page] = [], isNear = false
+        for (index, page) in pages.enumerated() {
+            let named = Set(page.tokens.compactMap { $0.place?.item })
+            // It goes on being about this place until another one is named or the scene ends.
+            isNear = named.contains(place) || isNear && named.isEmpty && pages[index - 1].scene == page.scene
+            if isNear { near.append(page) }
+        }
+        guard !near.isEmpty else { return [] }
+        let about = facts(about: who) + questions.filter { $0.candidates.contains(who) }
+        return kinds.filter { row in
+            guard row.about == .place, row.isSense, !about.contains(where: { $0.kind == row.kind }) else { return false }
+            // "A narrow wooden building" says what it is, and how it looks.
+            if row.kind == .look, about.contains(where: { [.whatItIs, .holds].contains($0.kind) }) { return false }
+            return !near.contains { page in
+                page.tokens.indices.contains { index in
+                    [page.value("sense", index), page.value("partOfPlace", index), page.has("colour", index) ? FactKind.look.name.string : nil]
+                        .contains(row.kind.name.string)
+                }
+            }
+        }.map(\.kind)
+    }
+}
+
+/// Reads what the book says about the people and places the memory knows.
+///
+/// Plain code cuts out the phrases, finds whose they are and how they are said. A model only names the kind of a phrase
+/// where the words don't show it. The author's answers win. A reading after a change gives exactly what a first reading
+/// would, but cuts phrases again only in the sections that changed.
+public struct FactReader: Sendable {
+    private let sorter: (any PhraseSorter)?
+    private let kinds: [KindRow]
+    private let languages: [String: FactLanguage]
+    private let time: TimeReader
+    /// The longest one phrase may take. It usually takes less than a second.
+    private let timePerPhrase: Duration
+    /// After this many failures in a row the rest is left for another time.
+    private let failuresBeforeStopping = 3
+
+    public init(
+        sorter: (any PhraseSorter)?, kinds: [KindRow] = KindRow.standard, languages: [FactLanguage] = [.english], time: TimeReader = TimeReader(),
+        timePerPhrase: Duration = .seconds(20)
+    ) {
+        self.sorter = sorter
+        self.kinds = kinds
+        self.languages = Dictionary(languages.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
+        self.time = time
+        self.timePerPhrase = timePerPhrase
+    }
+
+    /// Never fails. Without a model it finds what plain code can, and the report says what is left. Cancelling returns
+    /// what is known so far.
+    /// - Parameters:
+    ///   - record: Who and where is in the story. Without it there is nobody to say anything about.
+    ///   - timeline: Where the story is in time, if that is known.
+    ///   - previous: The last reading by this reader. Saves time and changes nothing else.
+    public func read(
+        _ project: Project, record: StoryRecord, timeline: Timeline? = nil, answers: [FactAnswer] = [], cache: FactCache = FactCache(),
+        previous: FactReading? = nil
+    ) async -> FactReading {
+        var reading = FactReading()
+        reading.kinds = kinds
+        reading.pages = pages(of: project, record, previous, &reading.report.unknownLanguages)
+        reading.finders = finders(reading.pages)
+        reading.phrases = phrases(of: reading, previous)
+
+        // What the sorter said before still holds if it is the same one, or if there is none now.
+        if sorter == nil || cache.sorter == sorter!.fingerprint { reading.cache = cache }
+        if let sorter { reading.cache.sorter = sorter.fingerprint }
+        let old = reading.cache.answers
+        reading.cache.answers = [:]
+
+        var found: [Fact] = [], failures = 0
+        for index in reading.finders.indices {
+            let page = reading.pages[index]
+            for phrase in reading.phrases[index] {
+                var kind = phrase.kind
+                if kind == nil {
+                    let question = PhraseQuestion(phrase: phrase.question, about: phrase.about, language: page.source.tag)
+                    let key = FactCache.key(question)
+                    if let answer = reading.cache.answers[key] ?? old[key] {
+                        reading.report.reused += 1
+                        reading.cache.answers[key] = answer
+                    } else {
+                        do {
+                            guard let sorter else { throw SuggesterProblem.unavailable }
+                            guard failures < failuresBeforeStopping, !Task.isCancelled else { throw SuggesterProblem.notAsked }
+                            reading.report.asked += 1
+                            reading.cache.answers[key] = try await withDeadline(timePerPhrase) { try await sorter.sort(question) }
+                            failures = 0
+                        } catch {
+                            let problem = error as? SuggesterProblem ?? (error is CancellationError ? .notAsked : .failed)
+                            switch problem {
+                            case .unavailable: failures = failuresBeforeStopping
+                            case .tooSlow, .failed: failures += 1
+                            case .refused, .unreadable, .unsupportedLanguage, .notAsked: break
+                            }
+                            reading.report.unsorted.append(page.passage(words: phrase.words))
+                            if reading.report.problems.last != problem { reading.report.problems.append(problem) }
+                            continue
+                        }
+                    }
+                    kind = kinds.kind(reading.cache.answers[key]!, about: phrase.about).flatMap { phrase.allowed?.contains($0) ?? true ? $0 : nil }
+                }
+                guard let kind, kinds.contains(where: { $0.kind == kind && $0.about == phrase.about }) else { continue }
+                found.append(fact(phrase, kind, on: page))
+            }
+        }
+        found += containments(record, reading.finders)
+        found = Self.numbered(found)
+        placeInTime(&found, reading.pages, timeline)
+        apply(answers, to: &found, reading.pages, &reading.report)
+        let merged = Self.joined(found)
+        reading.facts = merged.filter { $0.owner != nil }
+        reading.questions = merged.filter { $0.owner == nil }
+        reading.pairs = Clashes(facts: found, finders: reading.finders).pairs(besides: answers)
+        return reading
+    }
+
+    // MARK: The text
+
+    private func pages(
+        of project: Project, _ record: StoryRecord, _ previous: FactReading?, _ unknown: inout Set<LanguageTag>
+    ) -> [Page] {
+        let old = Dictionary(previous?.pages.map { ($0.source, $0) } ?? [], uniquingKeysWith: { first, _ in first })
+        var names: [BlockID: [Named]] = [:]
+        for entity in record.entities {
+            for mention in entity.mentions {
+                // "The kitchen" is as good a name for a room as any. "The doctor" may be somebody else tomorrow.
+                names[mention.passage.block, default: []].append(Named(
+                    range: mention.passage.range, item: entity.id, kind: entity.kind, isSure: mention.judgement.isPlain && (entity.isNamed || entity.kind == .place)
+                ))
+            }
+        }
+        // Where two names overlap, the longer one stands.
+        names = names.mapValues { list in
+            list.sorted { $0.range.count > $1.range.count }.reduce(into: []) { kept, name in
+                if !kept.contains(where: { $0.range.overlaps(name.range) }) { kept.append(name) }
+            }
+        }
+        var pages: [Page] = [], scene = 0
+        for id in project.outline.all {
+            guard let section = project.sections[id], !Pieces.outsideTheStory.contains(section.header.role) else { continue }
+            let world = project.world(of: id)
+            func add(_ blocks: [TextBlock], in outer: LanguageTag, isAside: Bool, _ number: Int) {
+                for block in blocks {
+                    let tag = block.header.language ?? outer
+                    let code = tag.description.lowercased().split { $0 == "-" || $0 == "_" }.first.map(String.init) ?? ""
+                    let source = Page.Source(block: block, tag: tag, isAside: isAside, names: names[block.id] ?? [], sceneInSection: number)
+                    if var page = old[source] {
+                        (page.section, page.world, page.scene) = (id, world, scene)
+                        pages.append(page)
+                    } else if let language = languages[code], let page = Page(source, section: id, world: world, scene: scene, language: language, time: time) {
+                        pages.append(page)
+                    } else if block.length > 0 {
+                        unknown.insert(tag)
+                    }
+                    // Footnotes and captions hold paragraphs of their own.
+                    for inline in block.inlines {
+                        switch inline {
+                        case .footnote(let footnote): add(footnote.content, in: tag, isAside: true, number)
+                        case .picture(let picture): add(picture.caption, in: tag, isAside: true, number)
+                        case .text, .unknown: break
+                        }
+                    }
+                }
+            }
+            for (number, blocks) in ([section.opening] + section.scenes.map(\.blocks)).enumerated() {
+                scene += 1
+                add(blocks, in: project.language(of: id), isAside: false, number)
+            }
+        }
+        return pages
+    }
+
+    private func finders(_ pages: [Page]) -> [Finder] {
+        let people = People(pages)
+        // A letter is written by whoever signs it: the name its last paragraph ends with.
+        var writers: [Int: Who] = [:], last: Who?
+        for index in pages.indices.reversed() {
+            guard pages[index].kind == .letter else { last = nil; continue }
+            if index + 1 == pages.count || pages[index + 1].kind != .letter || pages[index + 1].scene != pages[index].scene {
+                last = pages[index].tokens.last?.person.flatMap { $0.isSure ? .item($0.item) : nil }
+            }
+            writers[index] = last
+        }
+        var cue: Who?
+        return pages.indices.map { index in
+            if pages[index].kind == .cue {
+                cue = pages[index].tokens.first?.person.map { .item($0.item) }
+            } else if ![.dialogue, .parenthetical].contains(pages[index].kind) {
+                cue = nil
+            }
+            return Finder(pages: pages, number: index, people: people, writer: writers[index], cue: cue)
+        }
+    }
+
+    /// A phrase depends on its own section, on who writes or speaks, and on what the book shows about its people.
+    private func phrases(of reading: FactReading, _ previous: FactReading?) -> [[Phrase]] {
+        struct Part: Hashable { var pages: [Page.Source]; var voices: [[Who?]] }
+        func parts(_ reading: FactReading) -> [(range: Range<Int>, section: SectionID, part: Part)] {
+            var starts = reading.pages.indices.filter { $0 == 0 || reading.pages[$0 - 1].section != reading.pages[$0].section }
+            starts.append(reading.pages.count)
+            return zip(starts, starts.dropFirst()).map { low, high in
+                let finders = reading.finders[low..<high]
+                return (low..<high, reading.pages[low].section, Part(pages: finders.map(\.page.source), voices: finders.map { [$0.writer, $0.cue] }))
+            }
+        }
+        var old: [SectionID: (part: Part, phrases: [[Phrase]])] = [:]
+        if let previous, previous.finders.first?.people == reading.finders.first?.people {
+            for (range, section, part) in parts(previous) { old[section] = (part, Array(previous.phrases[range])) }
+        }
+        return parts(reading).flatMap { range, section, part in
+            if let known = old[section], known.part == part { return known.phrases }
+            return range.map { index in
+                var finder = reading.finders[index]
+                return finder.read()
+            }
+        }
+    }
+
+    // MARK: Facts
+
+    private func fact(_ phrase: Phrase, _ kind: FactKind, on page: Page) -> Fact {
+        let words = page.passage(words: phrase.words)
+        var owner: Who?, candidates: [Who] = []
+        switch phrase.owner {
+        case .one(let who): owner = who
+        case .open(let list): candidates = list
+        }
+        return Fact(
+            id: .init(block: page.block, words: words.quote, number: 0, owner: owner), section: page.section, world: page.world, owner: owner,
+            candidates: candidates, kind: kind, words: words, sentence: page.sentence(of: phrase.words.lowerBound), saying: phrase.saying,
+            isEarlier: phrase.isEarlier, judgement: Judgement(owner == nil ? .question : .likely, phrase.kind == nil ? [.modelSuggests] : []),
+            alsoAt: []
+        )
+    }
+
+    /// What is inside what is read by the memory already. Here it only becomes a line on both cards.
+    private func containments(_ record: StoryRecord, _ finders: [Finder]) -> [Fact] {
+        record.containments.flatMap { link in
+            link.evidence.prefix(1).flatMap { passage -> [Fact] in
+                guard let finder = finders.first(where: { $0.page.block == passage.block }),
+                      let index = finder.page.tokens.firstIndex(where: { $0.range.overlaps(passage.range) }),
+                      let saying = finder.saying(at: index) else { return [] }
+                let page = finder.page
+                return [(link.inner, FactKind.inside), (link.outer, .holds)].map { item, kind in
+                    Fact(
+                        id: .init(block: page.block, words: passage.quote, number: 0, owner: .item(item)), section: page.section, world: page.world,
+                        owner: .item(item), candidates: [], kind: kind, words: passage, sentence: page.sentence(of: index), saying: saying,
+                        isEarlier: false, judgement: link.judgement, alsoAt: []
+                    )
+                }
+            }
+        }
+    }
+
+    private static func numbered(_ facts: [Fact]) -> [Fact] {
+        var seen: [Fact.ID: Int] = [:]
+        return facts.map { fact in
+            var fact = fact
+            let number = seen[fact.id, default: 0]
+            seen[fact.id] = number + 1
+            fact.id.number = number
+            return fact
+        }
+    }
+
+    /// The last thing on the timeline before a fact, in the same chapter and told by the story itself.
+    private func placeInTime(_ facts: inout [Fact], _ pages: [Page], _ timeline: Timeline?) {
+        guard let timeline else { return }
+        let order = Dictionary(pages.enumerated().map { ($1.block, $0) }, uniquingKeysWith: { first, _ in first })
+        let moments = timeline.moments.compactMap { moment -> (page: Int, at: Int, section: SectionID, id: MomentID)? in
+            guard let expression = moment.expression, expression.telling == .narrated, moment.placement.days != nil,
+                  let page = order[expression.passage.block] else { return nil }
+            return (page, expression.passage.range.lowerBound, expression.section, moment.id)
+        }
+        for index in facts.indices where !facts[index].isEarlier {
+            let fact = facts[index]
+            guard let page = order[fact.words.block] else { continue }
+            facts[index].when = moments.last { $0.section == fact.section && ($0.page, $0.at) < (page, fact.sentence.range.upperBound) }?.id
+        }
+    }
+
+    /// The same words about the same one, said in the same way, are one fact in several places.
+    private static func joined(_ facts: [Fact]) -> [Fact] {
+        struct Same: Hashable { var owner: Who; var kind: FactKind; var saying: Saying; var words: String }
+        var known: [Same: Int] = [:], result: [Fact] = []
+        for fact in facts {
+            guard let owner = fact.owner else { result.append(fact); continue }
+            let same = Same(owner: owner, kind: fact.kind, saying: fact.saying, words: fact.words.quote.string.lowercased())
+            if let index = known[same], fact.judgement != .author {
+                result[index].alsoAt.append(fact.words)
+            } else {
+                known[same] = result.count
+                result.append(fact)
+            }
+        }
+        return result
+    }
+
+    // MARK: Answers
+
+    private func apply(_ answers: [FactAnswer], to facts: inout [Fact], _ pages: [Page], _ report: inout FactReport) {
+        for answer in answers {
+            let passages = switch answer {
+            case .fact(let one, of: _, _), .notAbout(let one, _), .notAFact(let one): [one]
+            case .bothRight(let one, let two): [one, two]
+            }
+            let places = passages.compactMap { passage in pages.first { $0.block == passage.block }.flatMap { page in page.find(passage).map { (page, $0) } } }
+            guard places.count == passages.count, let (page, range) = places.first else {
+                report.unplacedAnswers.append(answer)
+                continue
+            }
+            func isMeant(_ fact: Fact) -> Bool { fact.words.block == page.block && fact.words.range.overlaps(range) }
+            switch answer {
+            case .fact(_, of: let item, let kind):
+                let old = facts.first { isMeant($0) && ($0.owner == nil || $0.owner == .item(item)) }
+                let place = facts.firstIndex(where: isMeant) ?? facts.count
+                // What was found about somebody else in the same words stays: "Ilse's brother Tom" is about both.
+                facts.removeAll { isMeant($0) && ($0.owner == nil || $0.owner == .item(item)) }
+                guard let index = page.tokens.firstIndex(where: { $0.range.overlaps(range) }) else { continue }
+                let words = page.passage(range)
+                facts.insert(Fact(
+                    id: .init(block: page.block, words: words.quote, number: old?.id.number ?? 0, owner: .item(item)), section: page.section,
+                    world: page.world, owner: .item(item), candidates: [], kind: kind, words: words, sentence: page.sentence(of: index),
+                    saying: old?.saying ?? .told, isEarlier: old?.isEarlier ?? false, judgement: .author, when: old?.when, alsoAt: []
+                ), at: min(place, facts.count))
+            case .notAbout(_, let item):
+                facts.removeAll { isMeant($0) && $0.owner == .item(item) }
+                for index in facts.indices where isMeant(facts[index]) { facts[index].candidates.removeAll { $0 == .item(item) } }
+                facts.removeAll { isMeant($0) && $0.owner == nil && $0.candidates.isEmpty }
+            case .notAFact: facts.removeAll(where: isMeant)
+            case .bothRight: break
+            }
+        }
+    }
+}
+
+extension Page {
+    /// Where the words of an answer are now: at the same place, or at the only place that still has them.
+    func find(_ passage: Passage) -> Range<Int>? {
+        let quote = passage.quote.string
+        guard !quote.isEmpty else { return nil }
+        if passage.range.upperBound <= text.utf16.count, text.words(at: passage.range) == quote { return passage.range }
+        guard let found = text.range(of: quote, options: .literal),
+              text.range(of: quote, options: .literal, range: found.upperBound..<text.endIndex) == nil else { return nil }
+        let low = found.lowerBound.utf16Offset(in: text)
+        return low..<(low + quote.utf16.count)
+    }
+}

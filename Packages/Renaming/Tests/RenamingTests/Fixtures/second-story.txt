@@ -1,0 +1,50 @@
+# The signal box
+## Night shift
+~ {Rose>Agnes} is alone here. No phone until {Rose Hale>Agnes Orme} meets the inspector.
+{Rose Hale>Agnes Orme} took the night shift because nobody else would. The signal box had one lamp, one chair and one window, and {Rose>Agnes} had learned to like all three.
+
+{Rose} early the next morning, a mist, and it hid the points. {Rose's>Agnes's} hands knew them anyway.
+
+“You there, {Rose>Agnes}?” said the wire. “{Rose>Agnes}? It's James.” It was always James. {James'} voice came through as if from under a blanket.
+
+She had put {rose} petals in a saucer once, and somebody had written {Rose} petals on the lid of the tin, as if they had been hers.
+
+## The inspector
+He was pale, with a {Rosemary} soap smell about him. {Rosemary} Dunn, the clerk, followed with the ledger.
+
+“Miss {Hale>Orme},” he said. “I take it that you are a {Hale>Orme?}.” There had been {Hales>Ormes?} on this line since it opened, and all of them had been difficult.
+
+“I am hale enough,” said {Rose>Agnes}, and {Rosemary} laughed before she could stop herself.
+
+The engine on the down line was the *{Rose Hale}*. {Rose>Agnes} hated the coincidence, and hated that it was none. Her grandfather had driven it, and he had named it for her grandmother, {Rose Hale}, who was dead before {Rose>Agnes} was born.
+
+# The ledger
+R. {Hale>Orme}, it said, in the inspector's narrow hand. Below that stood J. Hale, who was her uncle, and then a blank.
+
+{Rose>Agnes} read it twice. ‘It says {Rose>Agnes},’ said {Rosemary}, ‘or it says nothing.’
+
+{ROSE HALE>AGNES ORME}, said the envelope. It had been opened. {Rose Hale's>Agnes Orme's} letters always were.
+
+{Hale} Junction was the last stop. The board there had lost its H, so that every train from the south came into ale Junction, and {Rose>Agnes} laughed at it for eleven years.
+
+By the time the inspector left there was a {Rose>Agnes?}-shaped hole in the rota.^
+
+^ The rota is lost. {Rose>Agnes} kept a copy, and {Rose’s>Agnes’s} copy is the one used here.
+
+They called the tune “{Rose}” and played it at the gate, four notes and a rest. {Rose>Agnes} went home along the rails.
+
+| She kept the light, she kept the prose,
+| and no one kept the light for {Rose>Agnes}.
+
+===
+rename: Rose Hale > Agnes Orme
+form: Rose > Agnes
+form: Hale > Orme
+people: Rose Hale; Rose = Rose Hale; James; Rosemary Dunn; Rosemary = Rosemary Dunn; J. Hale
+places: Hale Junction
+item: Rose Hale; Rose
+only: Rose
+nearby: article | a Rose
+nearby: article | a Hale
+nearby: rhyme | Rose
+nearby: initials | R. Hale

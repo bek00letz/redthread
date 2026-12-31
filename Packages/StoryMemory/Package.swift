@@ -27,6 +27,8 @@ let package = Package(
             dependencies: ["StoryMemory", "PracticeStories", core],
             exclude: ["Fixtures"]
         ),
+        // How Apple's answers are read. The model itself is never asked here.
+        .testTarget(name: "AppleSuggesterTests", dependencies: ["AppleSuggester", "StoryMemory"]),
     ],
     swiftLanguageModes: [.v6]
 )

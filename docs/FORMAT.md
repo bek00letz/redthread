@@ -49,7 +49,7 @@ Every section, scene, block, footnote, picture, item, kind, label, world, decisi
 | **Cut and paste** | Moves. Whole paragraphs and whole scenes come back with their identities, titles, notes, labels and decisions. |
 | **Paste again, copy, duplicate** | New identities, all the way down into footnotes and captions. Whole scenes bring title, note and label. |
 | **Paste from another project** | Always new identities. A label becomes the one with the same name, or is added to the list. |
-| **Rename a person or place** | Words, the answers about them and the quotes of passages that held them change together. |
+| **Rename a person or place** | The words the author agreed to change together, wherever they are: text, footnotes, captions, titles, notes, card names and answers. They keep their marks, and the quotes of passages that held them follow. If any of those texts reads otherwise by then, nothing changes. |
 | **Delete a scene or section by name** | It goes, with its note. Undo and versions bring it back. Sections inside a deleted part move up. |
 | **Undo and redo** | The project goes back to exactly what it was, identities included. |
 | **Say two items are the same** | The first remains and keeps all the other held. Links to either lead to it. |
@@ -131,7 +131,7 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 | `inside`, `not-inside` | The inner place, then the outer |
 
 - A later answer to the same question replaces the earlier one. The order of the list is the order they were given.
-- **Names are words in the text,** not links to a card. Renaming only the card changes no answer. Renaming in the text goes through `Project.rename`, which changes both.
+- **Names are words in the text,** not links to a card. Renaming only the card changes no answer. Renaming everywhere goes through `Project.rename`, which changes both. [RENAMING.md](RENAMING.md) says how the places are found.
 - `Packages/StoryMemory` turns these into its own type and back, in one file. `ProjectCore` knows nothing about the memory.
 
 ## Opening

@@ -3,7 +3,7 @@
 //
 //   swift run -c release RecordAnswers
 //
-// It writes Tests/StoryMemoryTests/Fixtures/recorded-<story>.json. Existing recordings are replaced only when
+// It writes Tests/StoryMemoryTests/Fixtures/recorded-<story>.json, and one for the marked passages. Existing recordings are replaced only when
 // every passage got an answer or a refusal.
 import AppleSuggester
 import Foundation
@@ -54,5 +54,17 @@ for story in try PracticeStory.all() {
         continue
     }
     try encoder.encode(recorder.recording).write(to: PracticeStory.recording(of: story.name))
+}
+let recorder = Recorder()
+var score = PassageScore()
+for passage in try PracticePassage.all() {
+    do { score.add(passage, try await recorder.suggest(passage.request), nil) } catch { score.add(passage, nil, error as? SuggesterProblem ?? .failed) }
+}
+print(PassageScore.head + "\n" + score.line("All passages"))
+if recorder.recording.entries.allSatisfy({ [nil, .refused, .unreadable].contains($0.problem) }) {
+    try encoder.encode(recorder.recording).write(to: PracticeStory.recording(of: "passages"))
+} else {
+    print("  Not recorded, because some passages were never answered. Try again later.")
+    isWhole = false
 }
 exit(isWhole ? 0 : 1)

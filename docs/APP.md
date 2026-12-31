@@ -14,6 +14,7 @@
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
 - **Nothing on the main thread waits for the disk** while someone writes.
 - The name, the file type and identifiers come from `Config/Product.xcconfig`, through `App/Support/App.xcconfig` and Info.plist. Swift reads them in `Product`.
+- **A build for testing is another app to macOS.** Debug has its own identifier, so its settings and unsaved work are never the author's, and it doesn't open their books. `App/Checks/identity.sh` checks it. The identifier never changes once people have the app: their settings and unsaved work hang on it.
 
 ## The sidebar
 
