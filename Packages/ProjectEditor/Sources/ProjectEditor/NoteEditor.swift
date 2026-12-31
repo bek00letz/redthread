@@ -18,7 +18,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     private var isLeftByKey = false
 
     private let storage = NSTextStorage()
-    private let layout = NSLayoutManager()
+    private let layout: NSLayoutManager = PageLayout()
     let page: WritingView
     private let heading = NSTextField(labelWithString: "")
     private let scroll = NSScrollView()

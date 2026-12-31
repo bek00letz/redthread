@@ -121,6 +121,14 @@ class WritingView: NSTextView {
         super.setSelectedRanges(clamped, affinity: affinity, stillSelecting: stillSelecting)
     }
 
+    /// A selection that ends right before the last paragraph is not touched when that paragraph goes. Then it holds the last
+    /// line break, and nothing could be typed over it or deleted.
+    func keepSelectionInText() {
+        if selectedRanges.contains(where: { $0.rangeValue.upperBound > lastPosition }) {
+            setSelectedRanges(selectedRanges, affinity: selectionAffinity, stillSelecting: false)
+        }
+    }
+
     // MARK: Typing
 
     override func shouldChangeText(inRanges ranges: [NSValue], replacementStrings strings: [String]?) -> Bool {

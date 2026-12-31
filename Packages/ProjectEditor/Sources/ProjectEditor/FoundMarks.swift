@@ -234,6 +234,17 @@ final class PageLayout: NSLayoutManager {
         }
         if !isFramed { super.fillBackgroundRectArray(rects, count: count, forCharacterRange: range, color: color) }
     }
+
+    /// Here AppKit puts the selection right after a change of the text, whoever made it. It moves only what the change touches.
+    override func processEditing(
+        for textStorage: NSTextStorage, edited editMask: NSTextStorageEditActions, range newCharRange: NSRange, changeInLength delta: Int,
+        invalidatedRange invalidatedCharRange: NSRange
+    ) {
+        super.processEditing(for: textStorage, edited: editMask, range: newCharRange, changeInLength: delta, invalidatedRange: invalidatedCharRange)
+        guard delta < 0 else { return }
+        let view = firstTextView
+        MainActor.assumeIsolated { (view as? WritingView)?.keepSelectionInText() }
+    }
 }
 
 extension WritingViewOwner {
