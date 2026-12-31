@@ -125,6 +125,8 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         isMarking = true
         let row = id.flatMap { id in rows.firstIndex { $0.id == id } }
         table.selectRowIndexes(row.map { [$0] } ?? [], byExtendingSelection: false)
+        // With the first one comes the heading above it.
+        if let row { table.scrollRowToVisible(row == rows.firstIndex(where: canChoose) ? 0 : row) }
         if let row { table.scrollRowToVisible(row) }
         isMarking = false
     }

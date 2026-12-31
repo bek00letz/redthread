@@ -8,7 +8,7 @@ final class WordsCell: NSTableCellView, ListCell {
     private let words = RowWords(wrappingLabelWithString: ""), line = NSTextField(wrappingLabelWithString: "")
     private let more = NSButton()
     private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
-    private var isFading = false
+    private var isFading = false, isInHand = false
     private var makeMenu: (() -> [NSMenuItem])?
 
     init(_ style: Style, _ textSize: CGFloat) {
@@ -108,8 +108,9 @@ final class WordsCell: NSTableCellView, ListCell {
 
     func dress(_ place: RowLook.Place, isInHand: Bool) {
         self.place = place
-        guard !isCard, makeMenu != nil, (more.alphaValue > 0.5) != isInHand else { return }
-        if Motion.isReduced { return more.alphaValue = isInHand ? 1 : 0 }
+        guard !isCard, makeMenu != nil, self.isInHand != isInHand else { return }
+        self.isInHand = isInHand
+        if Motion.isReduced || window?.isVisible != true { return more.alphaValue = isInHand ? 1 : 0 }
         NSAnimationContext.runAnimationGroup { context in
             Motion.settle(context, 0.2)
             more.animator().alphaValue = isInHand ? 1 : 0

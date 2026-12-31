@@ -206,5 +206,13 @@ struct CardTests {
         try await wait { nobody.isAtRest }
         #expect(self.words(nobody).remarks == ["No people or places yet. They show up here as you write."])
         await empty.close()
+
+        // The model may be at work before how far it is can be told.
+        let begun = try desk.open(try InventedText.long(chapters: 1, wordsPerChapter: 700)), early = BookReader(begun, nil)
+        try await wait { early.isAtRest }
+        reading = early.reading!
+        reading.model = .ready
+        #expect(!reading.isComplete && reading.record.entities.isEmpty && words().remarks == ["No people or places so far."])
+        await begun.close()
     }
 }

@@ -34,7 +34,9 @@ public struct ReadingWords: Hashable, Sendable {
             button = .goOn
         }
         if reading.record.entities.isEmpty {
-            remarks = [progress == nil ? "No people or places yet. They show up here as you write." : "No people or places so far."]
+            // How far it is comes only when that is worth saying. The model may be at work before.
+            let isReading = progress != nil || reading.model == .ready && !reading.isComplete
+            remarks = [isReading ? "No people or places so far." : "No people or places yet. They show up here as you write."]
         }
         remarks += Self.missing(in: reading, language)
     }
