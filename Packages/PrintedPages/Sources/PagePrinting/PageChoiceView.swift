@@ -12,12 +12,19 @@ public final class PageChoiceView: NSView {
     /// The author chose something else.
     public var onChange: (PageChoice) -> Void = { _ in }
     /// What the pages will lack, said before any paper is used.
-    public var missing: String? { didSet { updateWords() } }
+    public var missing: String? {
+        didSet {
+            makeRoom()
+            updateWords()
+        }
+    }
 
     private let place: Place
     private let kinds = NSPopUpButton(), sizes = NSPopUpButton()
     private let kindName = NSTextField(labelWithString: "Pages:"), sizeName = NSTextField(labelWithString: "Size:")
     private let words = NSTextField(wrappingLabelWithString: "")
+    private static let width = 300.0
+    private lazy var wordsHeight = words.heightAnchor.constraint(equalToConstant: 0)
     /// What was chosen for the other kind comes back with it.
     private var lastSizes: [PageKind: PaperSize] = [:]
 
@@ -34,7 +41,7 @@ public final class PageChoiceView: NSView {
         words.font = .preferredFont(forTextStyle: .subheadline)
         words.textColor = .secondaryLabelColor
         words.isSelectable = false
-        words.widthAnchor.constraint(equalToConstant: 300).isActive = true
+        words.preferredMaxLayoutWidth = Self.width
 
         let grid = NSGridView(views: [[kindName, kinds], [sizeName, sizes], [NSGridCell.emptyContentView, words]])
         grid.column(at: 0).xPlacement = .trailing
@@ -45,11 +52,14 @@ public final class PageChoiceView: NSView {
         grid.translatesAutoresizingMaskIntoConstraints = false
         addSubview(grid)
         NSLayoutConstraint.activate([
-            grid.topAnchor.constraint(equalTo: topAnchor, constant: 16), grid.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -16),
+            grid.topAnchor.constraint(equalTo: topAnchor, constant: 16), grid.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16),
             grid.centerXAnchor.constraint(equalTo: centerXAnchor), widthAnchor.constraint(greaterThanOrEqualTo: grid.widthAnchor, constant: 40),
+            // Both as wide as the longest of all they can say, so neither changes its width.
+            kinds.widthAnchor.constraint(equalToConstant: Self.menuWidth), sizes.widthAnchor.constraint(equalTo: kinds.widthAnchor),
+            words.widthAnchor.constraint(equalToConstant: Self.width), wordsHeight,
         ])
+        makeRoom()
         update()
-        setFrameSize(fittingSize)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Made in code") }
@@ -71,13 +81,33 @@ public final class PageChoiceView: NSView {
     private func update() {
         kinds.selectItem(withTitle: PageChoice.name(of: choice.kind))
         sizes.removeAllItems()
-        sizes.addItems(withTitles: asksForSize ? PageChoice.sizes(for: choice.kind).map(PageChoice.name(of:)) : ["As the paper"])
-        sizes.selectItem(withTitle: asksForSize ? PageChoice.name(of: choice.size) : "As the paper")
+        sizes.addItems(withTitles: asksForSize ? PageChoice.sizes(for: choice.kind).map(PageChoice.name(of:)) : [Self.asPaper])
+        sizes.selectItem(withTitle: asksForSize ? PageChoice.name(of: choice.size) : Self.asPaper)
         sizes.isEnabled = asksForSize
         updateWords()
     }
 
-    private func updateWords() { words.stringValue = [choice.explanation, missing].compactMap(\.self).joined(separator: " ") }
+    private func updateWords() { words.stringValue = words(for: choice) }
+
+    private func words(for choice: PageChoice) -> String { [choice.explanation, missing].compactMap(\.self).joined(separator: "\n") }
+
+    /// As much as the longest words need, whichever kind is chosen. Nothing around it moves then.
+    private func makeRoom() {
+        let heights = PageChoice.kinds.map { kind in
+            words.stringValue = words(for: PageChoice(kind))
+            return words.sizeThatFits(NSSize(width: Self.width, height: .greatestFiniteMagnitude)).height
+        }
+        wordsHeight.constant = ceil(heights.max() ?? 0)
+        setFrameSize(fittingSize)
+    }
+
+    private static let asPaper = "As the paper"
+    private static var menuWidth: Double {
+        let menu = NSPopUpButton()
+        menu.addItems(withTitles: PageChoice.kinds.map(PageChoice.name(of:)) + PageChoice.kinds.flatMap(PageChoice.sizes(for:)).map(PageChoice.name(of:)) + [asPaper])
+        menu.sizeToFit()
+        return ceil(menu.frame.width)
+    }
 
     /// For tests: what somebody would do with the mouse.
     package func pick(_ title: String) {

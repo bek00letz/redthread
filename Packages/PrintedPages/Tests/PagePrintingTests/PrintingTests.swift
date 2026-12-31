@@ -66,7 +66,8 @@ import Testing
         let printing = PageChoiceView(PageChoice(.manuscript, .a4), .printing)
         #expect(printing.shown[1] == "As the paper")
         printing.missing = "One picture isn’t shown."
-        #expect(printing.shown[2].hasSuffix("One picture isn’t shown."))
+        #expect(printing.shown[2].hasSuffix("\nOne picture isn’t shown."))
+        #expect(printing.frame.size == printing.fittingSize && printing.frame.height > form.frame.height)
     }
 
     // MARK: Sheets

@@ -59,7 +59,7 @@ The rest is a proposal the author can overrule:
 
 - **Two kinds of pages.** Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
 - **The letters of a book are STIX Two Text,** those of a manuscript Times New Roman.
-- **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet.
+- **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet. The small line on the writing page follows the same rule. Neither says "Story 2" or "Dedication": a book doesn't. The sidebar still does.
 - **A title page is made from title and author** if there is none. It has no number.
 - **Between two scenes** a book has an empty line, and a sign only where that would fall on the edge of a page. A manuscript always has "* * *".
 
