@@ -178,7 +178,8 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 - **"Don't ask again" can be undone** in the app's settings.
 - If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
 - **A Pages document opens in the same way.** Pages has to be on the Mac: it makes a Word copy out of sight, and the author allows that once. Pages never comes to the front by itself, and one that was open stays as it was.
-- The Word or Pages document is never changed. The list of what didn't come across can be read and copied.
+- **A Fountain file opens in the same way,** counted in scenes instead of chapters.
+- The file itself is never changed. The list of what didn't come across can be read and copied.
 - **At first only the marks in the file count:** headings, chapter names, new pages, signs such as `***`, rare blank lines. Nothing has read the story yet. Once the memory has, it can offer places that might begin a new scene, such as a jump in time or a change of place. It offers them only in the view for looking over, with the reason, and never splits anything itself.
 
 **Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.

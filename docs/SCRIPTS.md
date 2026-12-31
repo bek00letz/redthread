@@ -1,12 +1,12 @@
 # Scripts
 
-Screenplays and stage plays. **Built: writing and pages**, the first part of the [order](#order). The author has seen pictures of it and decided the two costly things: capitals and the brackets of an aside are shown and not stored, and in a script every scene heading begins a scene. Everything else is a proposal they can overrule. What isn't built yet says so.
+Screenplays and stage plays. **Built: writing, pages and Fountain files**, the first two parts of the [order](#order). The author has seen pictures of it and decided the two costly things: capitals and the brackets of an aside are shown and not stored, and in a script every scene heading begins a scene. Everything else is a proposal they can overrule. What isn't built yet says so.
 
 ## Saying what a project is
 
 - **File ▸ Kind of project** has Novel, Screenplay and Stage play. A project that is something else, such as a memoir, finds that there too.
 - **On a page that is still empty** a quiet line has the same three. It is only there while the whole project has no word, goes with the first letter and doesn't come back while somebody writes.
-- **It changes no word, and one undo takes it back.** A chapter becomes a script or an act and comes back as a chapter. Paragraphs stay paragraphs, and nothing is guessed into names and lines.
+- **It changes no word, and one undo takes it back.** A chapter becomes a script or an act and comes back as a chapter. What a screenplay calls action is a stage direction in a play, and the other way. Paragraphs stay paragraphs, and nothing is guessed into names and lines.
 - **One script is called "Script".** Only a series counts them.
 
 ## Writing a scene
@@ -79,11 +79,21 @@ Not built.
 
 ## Fountain and Final Draft
 
-Not built. Two trials had these results.
+**Fountain is built.** It is plain text with [published rules](https://fountain.io/syntax/). `Fountain.swift` in `Packages/WordFiles` says what a line is, and both writing and reading ask it.
 
-- **Fountain is plain text with published rules.** A trial wrote and read 20,000 random scripts, with letters that Fountain itself uses, and every line came back with its kind and its words. It had no bold or italic words yet.
-- **What Fountain can't hold:** a line that stands in round brackets as a whole comes back as an aside, and a line without a name above it as action. Stage directions, settings and body text come back as what a screenplay calls them, unless the author says it is a play. Footnotes, pictures and languages have no place in it. Labels, notes, targets and pinned things stay in the project anyway.
-- **Coming in,** words are kept as they are, capitals too. Notes, sections and synopses of the file are listed before anything is made, like everything a Word file has that we can't take.
+- **Coming in goes the way of a Word file:** the same question, the same view for looking over, the same list of what didn't come across, before anything is made ([WORD.md](WORD.md)). It becomes a screenplay. Whoever has a play says so with File ▸ Kind of project.
+- **Listed there, with their words:** notes, synopses, passages set aside, scene numbers, section headings, and lines of the title page the rules don't know. Two people speaking at once follow each other. Sung and centered lines become ordinary ones.
+- **A section heading that names an act** ("# Act Two") begins an act, because the app has those. Every other one is only listed.
+- **A title page with more on it than title and name** becomes a page of its own, in its own words.
+- **In a script a scene can't be joined with the one above while looking over,** if it begins with a heading. The next letter would only part them again.
+- **Going out,** File ▸ Export ▸ Fountain is there only in a script. Words are those of the project: "Ansgar" goes out as "@Ansgar", so it comes back as it was. Fountain's signs for forcing a line (`!`, `@`, `.`, `>`) stand only where a line would be taken for something else.
+- **Bold, italics and underline** go out and in. A sign that is only a letter has a backslash in front. The rules name that for `*` and `_`. For `[[`, `/*`, `~`, `^`, `#`, `<` and a full stop it is our own answer, needed very rarely. Another app may show the backslash there, but it loses nothing.
+- **What Fountain can't hold:** a line that stands in round brackets as a whole comes back as an aside, and a line without a name above it as action. A line broken inside a speech comes back as two lines, and one inside a heading or a name as a space. Body text and quotes become action. A scene without a heading goes on from the one above. Footnotes, pictures, languages, links and other looks have no place in it, and the app says so after saving if footnotes or pictures were left out. Labels, notes, targets and pinned things stay in the project anyway.
+- **Checked** with 2,000 random scripts of each kind, full of Fountain's own signs and looks that begin anywhere, which come back letter by letter. Another 2,000 files with signs in the wrong places lose no word: each is in the project or in the list.
+- **Not checked:** no other app has opened one of our files yet, and we have read none made by another app. The type of the file (`com.quoteunquoteapps.fountain`) is the one we know from other Mac apps, and we found no page that confirms it. Only opening from the Finder depends on it.
+
+**Final Draft is not built.**
+
 - **Final Draft's file is readable (XML), but we found no description of it by its maker.** We can test that ours is well formed, that it comes back the same, and that we read files other people made. **That Final Draft opens it can only be shown by somebody who has it.** So it comes after Fountain, and isn't offered before that.
 
 ## The same everywhere
@@ -103,7 +113,7 @@ Not built. Two trials had these results.
 ## Order
 
 1. **Writing and pages. Built.** Say that a project is a screenplay or a stage play, Return and Tab, names and places offered, mistakes, headings that begin scenes, both kinds of pages with (MORE).
-2. **Fountain,** in and out.
+2. **Fountain,** in and out. **Built.**
 3. **A script inside a novel.**
 4. **What the reading can still learn:** times of day, who is in a scene.
 5. **Final Draft,** once somebody can open a file.
