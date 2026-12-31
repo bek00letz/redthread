@@ -44,6 +44,20 @@ public struct Reading: Sendable {
     public var report: ReadingReport
     /// Hand this to the next reading.
     public var cache: ReadingCache
+    /// What is still to be asked, in reading order. The same passages as in `report.unread`.
+    public var open: [OpenPassage]
+}
+
+/// A few paragraphs the model has not read as they are now.
+public struct OpenPassage: Hashable, Sendable, Identifiable {
+    /// The same for the same words, language and model.
+    public var id: String
+    public var section: SectionID
+    public var blocks: [BlockID]
+    public var request: SuggestionRequest
+    fileprivate var key: String
+    fileprivate var fingerprint: String
+    fileprivate var asker: String
 }
 
 /// Reads a project and says who and where is in it.
@@ -67,8 +81,10 @@ public struct MemoryReader: Sendable {
 
     /// Never fails. Without a model it works with the project's own items, the author's answers and older
     /// suggestions, and the report says what was not read. Cancelling returns what is known so far.
+    /// - Parameter isAsking: false to work with what is known and leave the rest in `open`, for whoever asks at
+    ///   their own pace with `ask`.
     public func read(
-        _ project: Project, answers: [AuthorAnswer] = [], cache: ReadingCache = ReadingCache()
+        _ project: Project, answers: [AuthorAnswer] = [], cache: ReadingCache = ReadingCache(), isAsking: Bool = true
     ) async -> Reading {
         let blocks = Pieces.blocks(of: project)
         let pieces = Pieces.cut(blocks, wordLimit: limits.wordsPerPiece)
@@ -76,7 +92,7 @@ public struct MemoryReader: Sendable {
         var next = ReadingCache()
         report.pieces = pieces.count
 
-        var claims: [WorldID: [Claim]] = [:]
+        var claims: [WorldID: [Claim]] = [:], open: [OpenPassage] = []
         var failures = 0
         for piece in pieces {
             let known = cache.answers[piece.key]
@@ -86,23 +102,28 @@ public struct MemoryReader: Sendable {
             if let known, known.passage == passage, suggester == nil || known.asker == suggester?.fingerprint {
                 report.reused += 1
             } else {
+                let asker = suggester?.fingerprint ?? ""
+                let left = OpenPassage(
+                    id: ReadingCache.fingerprint(passage, asker), section: blocks[piece.blocks.lowerBound].section,
+                    blocks: blocks[piece.blocks].map(\.id), request: piece.request, key: piece.key, fingerprint: passage, asker: asker
+                )
                 do {
-                    guard let suggester else { throw SuggesterProblem.unavailable }
-                    guard failures < limits.failuresBeforeStopping, !Task.isCancelled else { throw SuggesterProblem.notAsked }
-                    report.asked += 1
-                    let suggestion = try await withDeadline(limits.timePerPiece) { try await suggester.suggest(piece.request) }
-                    answer = ReadingCache.Answer(passage: passage, asker: suggester.fingerprint, suggestion: suggestion)
+                    guard isAsking, failures < limits.failuresBeforeStopping, !Task.isCancelled else {
+                        throw suggester == nil ? SuggesterProblem.unavailable : .notAsked
+                    }
+                    if suggester != nil { report.asked += 1 }
+                    answer = ReadingCache.Answer(passage: passage, asker: asker, suggestion: try await ask(left))
                     failures = 0
                 } catch {
-                    let problem = Self.problem(error)
+                    let problem = SuggesterProblem(error)
+                    open.append(left)
                     switch problem {
                     case .unavailable: failures = limits.failuresBeforeStopping
                     case .tooSlow, .failed: failures += 1
                     case .refused, .unreadable, .unsupportedLanguage, .notAsked: break
                     }
                     report.unread.append(ReadingReport.Unread(
-                        section: blocks[piece.blocks.lowerBound].section, blocks: blocks[piece.blocks].map(\.id),
-                        problem: problem, usedOlderAnswer: known != nil
+                        section: left.section, blocks: left.blocks, problem: problem, usedOlderAnswer: known != nil
                     ))
                 }
             }
@@ -117,7 +138,7 @@ public struct MemoryReader: Sendable {
             do {
                 opinions = try await withDeadline(limits.timeForSecondOpinion) { try await secondOpinion.opinions(on: texts) }
             } catch {
-                report.secondOpinionProblem = Self.problem(error)
+                report.secondOpinionProblem = SuggesterProblem(error)
             }
         }
 
@@ -129,12 +150,17 @@ public struct MemoryReader: Sendable {
         next.identities = result.identities
         report.setAside = result.setAside
         report.unplacedAnswers = result.unplaced
-        return Reading(record: result.record, report: report, cache: next)
+        return Reading(record: result.record, report: report, cache: next, open: open)
     }
 
-    private static func problem(_ error: any Error) -> SuggesterProblem {
-        if let problem = error as? SuggesterProblem { return problem }
-        return error is CancellationError ? .notAsked : .failed
+    /// Asks about one passage. Keep the answer with `ReadingCache.keep`, and the next reading uses it.
+    public func ask(_ passage: OpenPassage) async throws(SuggesterProblem) -> Suggestion {
+        guard let suggester else { throw .unavailable }
+        do {
+            return try await withDeadline(limits.timePerPiece) { try await suggester.suggest(passage.request) }
+        } catch {
+            throw SuggesterProblem(error)
+        }
     }
 
     private static func texts(of blocks: [ReadBlock]) -> [WorldText] {
@@ -147,6 +173,20 @@ public struct MemoryReader: Sendable {
             }
         }
         return texts
+    }
+}
+
+extension ReadingCache {
+    /// Keeps what the model said about a passage.
+    public mutating func keep(_ suggestion: Suggestion, about passage: OpenPassage) {
+        answers[passage.key] = Answer(passage: passage.fingerprint, asker: passage.asker, suggestion: suggestion)
+    }
+}
+
+extension SuggesterProblem {
+    /// What an error means to a reading.
+    public init(_ error: any Error) {
+        self = error as? SuggesterProblem ?? (error is CancellationError ? .notAsked : .failed)
     }
 }
 
