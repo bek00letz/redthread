@@ -48,7 +48,7 @@ extension Project {
         guard let board, ids.allSatisfy({ board.pin($0) != nil }) else { throw EditError.noSuchPin }
         change { board in
             board.pins.removeAll { ids.contains($0.id) }
-            board.threads.removeAll { ids.contains($0.from) || ids.contains($0.to) }
+            board.ties.removeAll { ids.contains($0.from) || ids.contains($0.to) }
         }
     }
 
@@ -59,18 +59,18 @@ extension Project {
         guard let board, board.pin(from) != nil, board.pin(to) != nil, from != to else { throw EditError.noSuchPin }
         if let there = board.threads.first(where: { $0.ties(from, to) }) { return there.id }
         let thread = PinThread(id: ids.make(), from: from, to: to, label: label)
-        change { $0.threads.append(thread) }
+        change { $0.ties.append(thread) }
         return thread.id
     }
 
     public mutating func labelThread(_ id: PinThreadID, _ label: ExactString) throws {
-        guard let index = board?.threads.firstIndex(where: { $0.id == id }) else { throw EditError.noSuchThread }
-        change { $0.threads[index].label = label }
+        guard let index = board?.ties.firstIndex(where: { $0.id == id && $0.kind == nil }) else { throw EditError.noSuchThread }
+        change { $0.ties[index].label = label }
     }
 
     public mutating func removeThreads(_ ids: Set<PinThreadID>) throws {
         guard ids.isSubset(of: Set(board?.threads.map(\.id) ?? [])) else { throw EditError.noSuchThread }
-        change { $0.threads.removeAll { ids.contains($0.id) } }
+        change { $0.ties.removeAll { ids.contains($0.id) } }
     }
 
     /// The board is there from the first pin on, and stays when the last one goes. An empty board and none are different:
@@ -79,6 +79,41 @@ extension Project {
         var new = board ?? Pinboard()
         change(&new)
         board = new
+        // While somebody is in the book, their card needs no name. It is written down all the same whenever the board changes,
+        // because another program may take them out without knowing of the board.
+        writeNames(of: Set(new.pins.compactMap(\.shows.subject)), from: self)
+    }
+
+    /// Whoever was in the book before a change and is gone now leaves the last name on their card. `ProjectSession.change`
+    /// asks for it, so it holds however they went.
+    package mutating func keepNamesOfGone(since before: Project) {
+        let shown = Set(board?.pins.compactMap(\.shows.subject) ?? [])
+        if shown.isEmpty { return }
+        let home = belongings.home
+        writeNames(of: shown.filter { home[$0] == nil }, from: before)
+    }
+
+    private mutating func writeNames(of subjects: Set<Subject>, from project: Project) {
+        guard !subjects.isEmpty, var board else { return }
+        // Its board may not have the cards that ask, so it is asked with this one.
+        var there = project
+        there.board = board
+        let home = there.belongings.home
+        for index in board.pins.indices {
+            guard case .card(let subject, let old) = board.pins[index].shows, subjects.contains(subject),
+                  let name = home[subject].flatMap(project.name), name != old else { continue }
+            board.pins[index].shows = .card(subject, name: name)
+        }
+        if board != self.board { self.board = board }
+    }
+
+    private func name(of subject: Subject) -> ExactString? {
+        switch subject.form {
+        case .item: item(ItemID(subject.uuid))?.name
+        case .section: sections[SectionID(subject.uuid)]?.header.title
+        case .scene: sections.values.lazy.flatMap(\.scenes).first { $0.id.uuid == subject.uuid }?.title
+        default: nil
+        }
     }
 
     /// Another state of this project takes the place of `current`, such as with Undo. If that is from before the first
@@ -88,17 +123,17 @@ extension Project {
     }
 }
 
-// MARK: - Who a pin belongs to
+// MARK: - Who a pin belongs to, and whose card it is
 
-/// Whom every pin belongs to, as the project is now. It looks through all scenes once, so whoever asks for many pins
+/// Whom every pin belongs to and whose card it is, as the project is now. It looks through all scenes once, so whoever asks for many pins
 /// keeps it until the project changes.
 public struct Belongings: Sendable {
-    private var home: [Subject: Subject] = [:]
+    fileprivate var home: [Subject: Subject] = [:]
     private let pins: [Pin]
 
     init(_ project: Project) {
         pins = project.board?.pins ?? []
-        if pins.allSatisfy(\.owners.isEmpty) { return }
+        if pins.allSatisfy({ $0.owners.isEmpty && $0.shows.subject == nil }) { return }
         for item in project.items { for id in item.allIDs { home[.item(id)] = .item(item.id) } }
         for section in project.sections.values {
             home[.section(section.id)] = .section(section.id)
@@ -118,6 +153,9 @@ public struct Belongings: Sendable {
         for subject in pin.subjects { if let now = home[subject], !found.contains(now) { found.append(now) } }
         return found
     }
+
+    /// Whose card the pin is. Nil if it is no card, or if its own is gone from the book: then its last name is all there is.
+    public func shown(by pin: Pin) -> Subject? { pin.shows.subject.flatMap { home[$0] } }
 
     /// What belongs to somebody, from the back of the board to the front.
     public func pins(of subject: Subject) -> [Pin] {

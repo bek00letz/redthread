@@ -66,6 +66,72 @@ struct PinboardTests {
         #expect(project.board?.pins.map(\.id) == [two, one])
     }
 
+    @Test("A person on the board is the same one, so a new name and joining show by themselves")
+    mutating func card() throws {
+        let pin = project.addPin(.card(.item(mara)), at: PinPlace(x: 0, y: 0), ids: &ids), board = project.board
+        func shown() throws -> Subject? { project.belongings.shown(by: try #require(project.board?.pin(pin))) }
+        #expect(try shown() == .item(mara) && project.board?.pin(pin)?.shows == .card(.item(mara), name: "Mara"))
+        try project.updateItem(mara) { $0.name = "Maren" }
+        #expect(project.board == board, "A new name is no change of the board")
+        let apart = project.items
+        try project.joinItems(tomas, mara)
+        #expect(try shown() == .item(tomas) && project.board == board)
+        project.items = apart
+        #expect(try shown() == .item(mara))
+        // Gone, however that came about. The card stays, with the last name.
+        let before = project
+        project.items.removeAll { $0.id == before.items[0].id }
+        project.keepNamesOfGone(since: before)
+        #expect(try shown() == nil && project.board?.pin(pin)?.shows == .card(.item(mara), name: "Maren"))
+        project.items = before.items
+        #expect(try shown() == .item(mara), "And theirs again when they are back")
+        // Belonging to somebody is something else than being their card, and a thread is neither.
+        let idea = note("She can't swim")
+        try project.tiePins(idea, pin, label: "since the fire", ids: &ids)
+        #expect(try owners(idea) == [] && project.belongings.pins(of: .item(mara)) == [])
+        try project.givePin(idea, to: .item(mara))
+        #expect(project.belongings.pins(of: .item(mara)).map(\.id) == [idea])
+    }
+
+    @Test("A scene on the board keeps its title when it is deleted, and shows the scene it was joined to")
+    mutating func sceneCard() throws {
+        let scene = try project.splitScene(at: 5, in: chapter, ids: &ids)
+        let pin = project.addPin(.card(.scene(scene)), at: PinPlace(x: 0, y: 0), ids: &ids)
+        try project.updateScene(scene) { $0.title = "The crossing" }
+        let before = project
+        try project.joinSceneToPrevious(scene)
+        #expect(project.belongings.shown(by: try #require(project.board?.pin(pin))) != nil)
+        project = before
+        _ = try project.deleteScene(scene, ids: &ids)
+        project.keepNamesOfGone(since: before)
+        #expect(project.board?.pin(pin)?.shows == .card(.scene(scene), name: "The crossing"))
+        #expect(project.belongings.shown(by: try #require(project.board?.pin(pin))) == nil)
+    }
+
+    @Test("A tie of a kind this version doesn't know is no thread, and goes only with one of its pins")
+    mutating func unknownTie() throws {
+        let one = note("One"), two = note("Two"), three = note("Three")
+        var board = try #require(project.board)
+        let json = try JSON(data: Data("""
+        {"id": "\(UUID().uuidString.lowercased())", "from": "\(one)", "to": "\(two)", "type": "because", "weight": 2.50}
+        """.utf8))
+        let tie = try PinThread(json: json, place: "test")
+        #expect(tie.json == json)
+        board.ties.append(tie)
+        project.board = board
+        #expect(project.board?.threads == [] && project.board?.isEmpty == false)
+        #expect(throws: EditError.noSuchThread) { try project.removeThreads([tie.id]) }
+        #expect(throws: EditError.noSuchThread) { try project.labelThread(tie.id, "no") }
+        // A thread between the same two is one of its own.
+        let thread = try project.tiePins(two, one, ids: &ids)
+        #expect(project.board?.threads.map(\.id) == [thread] && project.problems() == [])
+        try project.removeThreads([thread])
+        try project.removePins([three])
+        #expect(try project.throughFiles().0.board?.ties == [tie])
+        try project.removePins([one])
+        #expect(project.board?.ties == [])
+    }
+
     // MARK: Whom it belongs to
 
     @Test("Joining two people brings their pins together, and separating them gives each their own again")

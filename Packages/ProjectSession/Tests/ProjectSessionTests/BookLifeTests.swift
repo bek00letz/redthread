@@ -365,7 +365,9 @@ private final class BookLife {
                 }
                 await session.close()
                 desk.letGo()
-                #expect(try tokens(ProjectSession(OpenedProject.open(place, folders: folders)).everyWord) == tokens(texts[book]!), "Seed \(seed)\n\(log.joined(separator: "\n"))")
+                let again = try OpenedProject.open(place, folders: folders)
+                let words = tokens(ProjectSession(again).everyWord), were = tokens(texts[book]!)
+                #expect(words == were, "\(short(session.recovery)), then \(short(again.recovery)). Seed \(seed)\n\(log.joined(separator: "\n"))")
             }
         }
         for id in folders.unnamedProjects() {

@@ -231,8 +231,11 @@ Decided by the author. One Board entry in the sidebar, with a switch at the top.
 
 Decided by the author. Their reason leads every later choice: "This is more like the research place, where stuff comes in from the outside. The people, plot and map are more like where stuff goes out from the inside."
 
-- **Nothing the app concludes ever appears on the pinboard.** Everything on it was put there by the author.
-- **Nothing on it is ever read as the story by itself.** It adds no people, facts, questions or words to the book.
+- **The app does neither by itself:** it puts nothing on the pinboard, and takes nothing there for the story. By hand both are easy, such as bringing a character onto the pinboard to work on their backstory, or giving a photo of a lighthouse to the Lighthouse.
+- **A person, place or scene on the pinboard is the same one, never a copy.** A new name, kind or colour shows there too. If they are deleted, a plain card with the last name stays.
+- **A note that belongs to a person or place is the "In your head" note on their card.** It is written once and shown in both places, and it is known as the author's idea, never as something the book says.
+- **A thread is a thread.** It may carry a few words. Tying never makes anything belong to anyone.
+- **Belonging comes only from dropping on a card or from "Belongs to…".** A person's card on the pinboard takes a pin the same way as their card in the panel. Lying close or overlapping never counts: the card answers visibly first, as a folder does in the Finder, and the pin then goes back to where it lay.
 - **It has its own entry in the sidebar, "Pinboard".** It is not a fourth board behind the switch in Board.
 - **The strip that shows whom a pin belongs to is always there,** in the colour of that kind, not only while the pin is picked. A pin that belongs to nobody has none.
 - **All notes are yellow, like post-its.** There is no colour to choose.

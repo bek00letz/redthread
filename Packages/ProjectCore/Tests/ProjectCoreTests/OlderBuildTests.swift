@@ -51,6 +51,7 @@ struct OlderBuildTests {
             scan = try book.package.addPicture(smallPicture(40), fileExtension: "png")
             let one = book.package.project.addPin(.pdf(pdf, page: 2, name: "Tide tables"), at: PinPlace(x: 10.25, y: 20), belongingTo: [.section(book.chapter)], ids: &book.ids)
             let two = book.package.project.addPin(.picture(scan), at: PinPlace(x: 300, y: 20), size: PinSize(width: 200, height: 150), ids: &book.ids)
+            book.package.project.addPin(.card(.section(book.chapter)), at: PinPlace(x: 600, y: 20), ids: &book.ids)
             try book.package.project.tiePins(one, two, label: "Same day?", ids: &book.ids)
             book.package.keepVersion(named: "With a board", at: PictureRoomTests.start, ids: &book.ids)
             try book.save()

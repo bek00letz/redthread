@@ -184,12 +184,16 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 | `id` | Its identity |
 | `at` | `x` and `y` of its upper left corner, in points of the board, to a hundredth |
 | `size` | `width` and `height`, if the author chose them |
-| `shows` | `picture` (`asset`, `name`), `pdf` (`asset`, `page`, `name`), `note` (`text`), `clipping` (`text`, `source`) or `link` (`address`, `title`) |
+| `shows` | `picture` (`asset`, `name`), `pdf` (`asset`, `page`, `name`), `note` (`text`), `clipping` (`text`, `source`), `link` (`address`, `title`) or `card` (`of`, `name`) |
 | `belongsTo` | People, places, chapters and scenes, such as `item:<identity>` or `scene:<identity>` |
 
 A later pin in the list lies above an earlier one. A thread has `id`, `from`, `to` and perhaps a `label`.
 
-- **Nothing here is text of the book.** It isn't counted, exported, searched, renamed or read by the memory, and nothing found in the text is ever put here.
+- **Nothing here is text of the book.** It isn't counted, exported, searched, renamed or read by the memory, and the app puts nothing here by itself.
+- **A `card` is a person, place, chapter or scene of the book,** named in `of` by its identity, such as `item:<identity>`. It is the same one, so its name, kind and colour are looked up and not stored, and joining leads to the one that remains. `name` is what it was called last, for a card whose own is gone. It is written down when the board changes and when somebody goes, not with every new name: that is no change of the board.
+- **Belonging, threads and cards are three things.** A thread to somebody's card doesn't make a pin belong to them.
+- **A tie with a `type` is of a kind this version doesn't know.** It is kept, never shown as a thread, and goes only with one of its pins.
+- **A note is stored in one place.** The author's one text about a scene, chapter, person or place is the `note` of that scene, section or item, as before. A note that was pinned is in its pin, and `belongsTo` says whose it is. "In your head" shows the first and then the pinned ones, and a change goes to where the note is stored. Neither is ever copied into the other.
 - **Whom a pin belongs to is kept as the author said it,** and worked out when it is shown (`Belongings`). When two people become one, the pin belongs to the one that remains, and to its own again if they are separated. A scene that is joined hands its pins to the one it is in, or to the chapter if it became part of the opening.
 - **A person, place or scene that is deleted leaves the pin.** It belongs to nobody then, and to them again if Undo or a version brings them back.
 - **A pin taken off the board takes its threads along.**

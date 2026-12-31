@@ -1,6 +1,6 @@
 import Foundation
 import ProjectFile
-import ProjectModel
+@testable import ProjectModel
 
 /// The pinboard in a random session.
 extension RandomSession {
@@ -10,7 +10,7 @@ extension RandomSession {
 
     mutating func anyContent() throws -> Pin.Content {
         let data = smallPicture(number(0..<6))
-        switch number(0..<7) {
+        switch number(0..<9) {
         case 0:
             pictures.append(data)
             guard let name = AssetName(data: data, fileExtension: "png") else { throw failure("no name for a picture") }
@@ -22,6 +22,10 @@ extension RandomSession {
         case 2, 3: return .note(ExactString(words()))
         case 4: return .clipping(ExactString(words()), source: chance(50) ? ExactString(words()) : "")
         case 5: return .link(address: pick(["https://example.com/é", "https://example.com/e\u{301}", ""]), title: ExactString(words()))
+        case 6, 7:
+            // The name is written down with the pin, whatever is said here.
+            guard let owner = anyOwner() else { return .note("") }
+            return .card(owner)
         default: return .unknown(pick([["later"], .object(JSONObject(uncheckedMembers: [
             .init(key: "type", value: "recording"), .init(key: "length", value: .number("1.250")),
         ]))]))
@@ -90,7 +94,7 @@ extension RandomSession {
             content, at: anyPlace(), size: chance(70) ? PinSize(width: 220, height: Double(number(1..<400))) : nil,
             belongingTo: owner.map { [$0] } ?? [], ids: &ids
         )
-        guard project.board?.pins.last?.id == id, project.board?.pins.last?.shows == content else { throw failure("the new pin is not in front") }
+        guard project.board?.pins.last?.id == id, project.board?.pins.last?.shows.isAlike(content) == true else { throw failure("the new pin is not in front") }
     }
 
     /// Nothing but the author's hand changes the board, and whatever happens to people and scenes, a pin goes on
@@ -101,7 +105,20 @@ extension RandomSession {
         guard let kind = log.last else { return }
         func isStep(_ names: [String]) -> Bool { names.contains { kind.hasPrefix("\($0) ") } }
         if !isStep(["pin", "move pins", "change pin", "unpin", "tie pins", "untie pins", "give pin", "take pin", "pins to the front", "undo", "redo"]) {
-            if was != now { throw failure("something else changed the pinboard") }
+            if was.withoutNames != now.withoutNames { throw failure("something else changed the pinboard") }
+        }
+        if !isStep(["undo", "redo"]) {
+            let old = before.belongings, new = project.belongings
+            for pin in now.pins {
+                guard case .card(let subject, let name) = pin.shows, new.shown(by: pin) == nil,
+                      let last = was.pin(pin.id).flatMap(old.shown) else { continue }
+                let called = switch last.form {
+                case .item: before.item(ItemID(last.uuid))?.name
+                case .section: before.sections[SectionID(last.uuid)]?.header.title
+                default: before.sections.values.flatMap(\.scenes).first { $0.id.uuid == last.uuid }?.title
+                }
+                if name != called { throw failure("the card of \(subject.json) lost its last name") }
+            }
         }
         guard isStep(["split scene", "join scene", "move scene", "split section", "join section", "move section", "join items", "nest item"]) else { return }
         let old = before.belongings, new = project.belongings
@@ -110,5 +127,20 @@ extension RandomSession {
                 throw failure("a pin lost \(owner.json)")
             }
         }
+    }
+}
+
+extension Pinboard {
+    fileprivate var withoutNames: Pinboard {
+        var board = self
+        for index in board.pins.indices { if case .card(let subject, _) = board.pins[index].shows { board.pins[index].shows = .card(subject) } }
+        return board
+    }
+}
+
+extension Pin.Content {
+    fileprivate func isAlike(_ other: Pin.Content) -> Bool {
+        if case .card(let one, _) = self, case .card(let two, _) = other { return one == two }
+        return self == other
     }
 }

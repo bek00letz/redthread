@@ -185,6 +185,8 @@ extension RandomSession {
         case 83..<92: try changeStory()
         default: try travel()
         }
+        // As ProjectSession does after every change.
+        if minor >= 3, log.last?.hasPrefix("undo") != true, log.last?.hasPrefix("redo") != true { project.keepNamesOfGone(since: before) }
         if project != before, log.last?.hasPrefix("undo") != true, log.last?.hasPrefix("redo") != true {
             try record(before: before)
         }

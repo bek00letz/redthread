@@ -7,28 +7,32 @@ public typealias PinThreadID = Identity<PinThreadSubject>
 
 /// The place where things come in from outside: pictures, clippings, PDFs, links and notes, arranged by hand.
 ///
-/// Everything on it was put there by the author. Nothing the app concludes is ever added, and nothing on it is read as
-/// the story: it is no text of the book, so it isn't counted, renamed, searched for people or exported.
+/// Everything on it was put there by the author, and the app never does so by itself. A person, a place or a scene can be
+/// put there too: that is the same one, and no copy. Nothing on it is text of the book, so it isn't counted, renamed,
+/// searched for people or exported.
 public struct Pinboard: Hashable, Sendable {
     /// From the back to the front.
     public package(set) var pins: [Pin]
-    public package(set) var threads: [PinThread]
+    /// Threads, and ties of a kind that only a newer version knows.
+    package var ties: [PinThread]
     public package(set) var extras: JSONObject
 
-    package init(pins: [Pin] = [], threads: [PinThread] = [], extras: JSONObject = JSONObject()) {
+    package init(pins: [Pin] = [], ties: [PinThread] = [], extras: JSONObject = JSONObject()) {
         self.pins = pins
-        self.threads = threads
+        self.ties = ties
         self.extras = extras
     }
 
-    public var isEmpty: Bool { pins.isEmpty && threads.isEmpty && extras.isEmpty }
+    public var threads: [PinThread] { ties.filter { $0.kind == nil } }
+
+    public var isEmpty: Bool { pins.isEmpty && ties.isEmpty && extras.isEmpty }
 
     public func pin(_ id: PinID) -> Pin? { pins.first { $0.id == id } }
 
     /// The files of the pictures and PDFs on it.
     public var assets: Set<AssetName> { Set(pins.compactMap(\.shows.asset)) }
 
-    var identities: [UUID] { pins.map(\.id.uuid) + threads.map(\.id.uuid) }
+    var identities: [UUID] { pins.map(\.id.uuid) + ties.map(\.id.uuid) }
 }
 
 /// The upper left corner of something on the board, in points at full size. They grow to the right and down.
@@ -72,15 +76,21 @@ public struct Pin: Hashable, Sendable, Identifiable {
         /// `source` is where the words are from, as the author sees it.
         case clipping(ExactString, source: ExactString = "")
         case link(address: ExactString, title: ExactString = "")
+        /// A person, a place, a scene or a chapter: the same one, never a copy. `Belongings.shown` says who that is now,
+        /// and whoever draws it takes the name, kind and colour from there. `name` is what it was called last. It is only
+        /// for a card whose own is gone from the book.
+        case card(Subject, name: ExactString = "")
         /// From a newer version. It is kept as it is and shown as a plain mark.
         case unknown(JSON)
 
         public var asset: AssetName? {
             switch self {
             case .picture(let asset, _), .pdf(let asset, _, _): asset
-            case .note, .clipping, .link, .unknown: nil
+            case .note, .clipping, .link, .card, .unknown: nil
             }
         }
+
+        package var subject: Subject? { if case .card(let subject, _) = self { subject } else { nil } }
     }
 
     /// Who or what it belongs to.
@@ -123,25 +133,32 @@ public struct Pin: Hashable, Sendable, Identifiable {
 extension Pin.Content {
     fileprivate func isSameKind(as other: Pin.Content) -> Bool {
         switch (self, other) {
-        case (.picture, .picture), (.pdf, .pdf), (.note, .note), (.clipping, .clipping), (.link, .link): true
+        case (.picture, .picture), (.pdf, .pdf), (.note, .note), (.clipping, .clipping), (.link, .link),
+             (.card, .card): true
         default: false
         }
     }
 }
 
-/// A thread the author tied between two pins.
+/// A thread the author tied between two pins. It says that they have to do with each other, and nothing else: it never makes
+/// one belong to the other.
 public struct PinThread: Hashable, Sendable, Identifiable {
     public package(set) var id: PinThreadID
     public package(set) var from: PinID
     public package(set) var to: PinID
+    /// A few words of the author's.
     public var label: ExactString
+    /// Nil for a thread. Anything else is a tie from a newer version: kept, never shown as a thread, and gone only with one
+    /// of its pins.
+    package var kind: JSON?
     package var extras: JSONObject
 
-    package init(id: PinThreadID, from: PinID, to: PinID, label: ExactString = "", extras: JSONObject = JSONObject()) {
+    package init(id: PinThreadID, from: PinID, to: PinID, label: ExactString = "", kind: JSON? = nil, extras: JSONObject = JSONObject()) {
         self.id = id
         self.from = from
         self.to = to
         self.label = label
+        self.kind = kind
         self.extras = extras
     }
 
@@ -154,7 +171,7 @@ extension Pinboard: Storable {
     public init(json: JSON, place: String) throws {
         var fields = try FieldReader(json, place: place)
         pins = try fields.list("pins")
-        threads = try fields.list("threads")
+        ties = try fields.list("threads")
         extras = fields.rest
     }
 
@@ -162,7 +179,7 @@ extension Pinboard: Storable {
     public var json: JSON {
         var fields = FieldWriter()
         fields.set("pins", .array(pins.map(\.json)))
-        fields.set("threads", threads)
+        fields.set("threads", ties)
         return fields.finish(extras)
     }
 }
@@ -222,6 +239,9 @@ extension Pin.Content {
         case "note": content = .note(try fields.text("text") ?? "")
         case "clipping": content = .clipping(try fields.text("text") ?? "", source: try fields.text("source") ?? "")
         case "link": content = .link(address: try fields.requiredText("address"), title: try fields.text("title") ?? "")
+        case "card":
+            guard let of = fields.value("of") else { return nil }
+            content = .card(try Subject(json: of, place: "shows.of"), name: try fields.text("name") ?? "")
         default: return nil
         }
         return (content, fields.rest)
@@ -250,6 +270,10 @@ extension Pin.Content {
             fields.set("type", "link")
             fields.set("address", .string(address))
             fields.set("title", text: title)
+        case .card(let subject, let name):
+            fields.set("type", "card")
+            fields.set("of", subject.json)
+            fields.set("name", text: name)
         case .unknown(let json): return json
         }
         return fields.finish(extras)
@@ -263,6 +287,7 @@ extension PinThread: Storable {
         from = try fields.requiredIdentity("from")
         to = try fields.requiredIdentity("to")
         label = try fields.text("label") ?? ""
+        kind = fields.value("type")
         extras = fields.rest
     }
 
@@ -271,6 +296,7 @@ extension PinThread: Storable {
         fields.set("id", id)
         fields.set("from", from)
         fields.set("to", to)
+        fields.set("type", kind)
         fields.set("label", text: label)
         return fields.finish(extras)
     }
@@ -338,12 +364,12 @@ extension Pinboard {
             if now[old] == nil { now[old] = new }
             board.pins[index].id = new
         }
-        for index in threads.indices {
-            let old = threads[index].id, new = claims.keepOrReplace(old, &ids)
+        for index in ties.indices {
+            let old = ties[index].id, new = claims.keepOrReplace(old, &ids)
             if new != old { replaced.append(old.uuid) }
-            board.threads[index].id = new
-            board.threads[index].from = now[threads[index].from] ?? threads[index].from
-            board.threads[index].to = now[threads[index].to] ?? threads[index].to
+            board.ties[index].id = new
+            board.ties[index].from = now[ties[index].from] ?? ties[index].from
+            board.ties[index].to = now[ties[index].to] ?? ties[index].to
         }
         return (board, replaced)
     }
