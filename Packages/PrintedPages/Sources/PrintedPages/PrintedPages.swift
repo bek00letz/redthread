@@ -36,28 +36,28 @@ public struct PrintedPages: Sendable {
         self.design = design
         self.pictures = pictures
         sizes = PictureSizes(pictures)
-        title = Self.line(project.title.string)
-        author = Self.line(project.author.string)
+        let contents = BookContents(project, report: &report)
+        (title, author) = (contents.title, contents.author)
         language = project.language
         font = fonts.used
         if fonts.isMissing { report.add(.missingFont, design.font) }
         if [.screenplayPages, .stagePlayPages].contains(ProjectForm.named(project.form).pageLayout) { report.add(.scripts) }
 
-        if !project.outline[.front].contains(where: { project.sections[$0.section]?.header.role == .titlePage }) { addTitles(fonts) }
-        let numbers = project.sectionNumbers
+        if contents.needsTitlePage { addTitles(fonts) }
         for zone in [OutlineZone.front, .body, .back] {
             if zone == .body { startsRight = true }
-            for node in project.outline[zone] { try add(node, 0, project, numbers, fonts) }
+            for section in contents.sections where section.zone == zone {
+                try Task.checkCancellation()
+                // Core Text leaves a lot behind, and a book has many chapters.
+                try autoreleasepool { try add(section, fonts) }
+            }
         }
-        report.add(.unplacedSections, count: project.outline.sections(in: .unplaced).count)
     }
 
     /// Everything the author wrote that stands on a page, in the order it is read.
     public func words(on page: PrintedPage) -> String {
         page.lines.map { texts[$0.text].authorsWords($0.range) }.joined(separator: "\n")
     }
-
-    private static func line(_ words: String) -> String { words.split(whereSeparator: \.isNewline).joined(separator: " ") }
 
     // MARK: Pages
 
@@ -98,7 +98,6 @@ public struct PrintedPages: Sendable {
     private var noteCount = 0
 
     private mutating func addTitles(_ fonts: Fonts) {
-        if title.isEmpty, author.isEmpty { return }
         var composer = Composer(design, language, fonts, sizes, texts, report)
         composer.drop(design.displayDrop)
         composer.add(plain: title, design.openingTitle, language, nil)
@@ -110,49 +109,28 @@ public struct PrintedPages: Sendable {
         addPages(composer.rows, notes: [], .display, nil, isNumbered: false)
     }
 
-    private mutating func add(_ node: OutlineNode, _ depth: Int, _ project: Project, _ numbers: [SectionID: Int], _ fonts: Fonts) throws {
-        try Task.checkCancellation()
-        if let section = project.sections[node.section] {
-            // Core Text leaves a lot behind, and a book has many chapters.
-            try autoreleasepool { try add(section, project, numbers[node.section], depth, fonts) }
-        } else {
-            report.add(.missingSections)
-        }
-        for child in node.children { try add(child, depth + 1, project, numbers, fonts) }
-    }
-
-    private mutating func add(_ section: ProjectSection, _ project: Project, _ number: Int?, _ depth: Int, _ fonts: Fonts) throws {
-        let header = section.header, language = header.language ?? project.language, written = section.scenes.filter { !$0.isUnwritten }
-        // A single empty paragraph only holds the place of text to come.
-        let opening = section.opening.count == 1 && section.opening[0].length == 0 ? [] : section.opening
-        let title = header.title.string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty || !opening.isEmpty || !written.isEmpty else { return report.add(.emptySections) }
-        report.add(.sceneTitles, count: written.count { !$0.title.isEmpty })
-
-        let isTitlePage = header.role == .titlePage, isEmpty = opening.isEmpty && written.isEmpty
-        let isDisplay = isTitlePage || [.dedication, .epigraph].contains(header.role) || [.part, .act].contains(header.role) && isEmpty
-        let name = header.role.lineAboveTitle(title, number: number, language: language)
+    private mutating func add(_ section: BookSection, _ fonts: Fonts) throws {
+        let language = section.language
         // Handed over and back, not copied: a book has many paragraphs.
         var composer = Composer(design, language, fonts, sizes, texts, report)
         texts = []
-        composer.isCentred = isTitlePage || header.role == .dedication
-        if header.role == .epigraph { composer.usual = design.looks[.epigraph] }
+        (composer.rules.isCentred, composer.rules.usual) = (section.isCentred, section.usualKind)
         composer.section = section.id
         composer.notesBefore = noteCount
         noteCount += section.noteCount
-        if isDisplay { composer.drop(design.displayDrop) }
-        if let name { composer.add(name: name, language) }
-        composer.add(title: title, language)
-        if name != nil || !title.isEmpty { composer.endOpening() }
-        try composer.add(opening, language)
-        for (index, scene) in written.enumerated() {
+        if section.isDisplay { composer.drop(design.displayDrop) }
+        if let name = section.name { composer.add(name: name, language) }
+        composer.add(title: section.title, language)
+        if section.name != nil || !section.title.isEmpty { composer.endOpening() }
+        try composer.add(section.opening, language)
+        for (index, scene) in section.scenes.enumerated() {
             if index > 0 { composer.addSceneBreak() }
             try composer.add(scene.blocks, language)
         }
         (texts, report, sizes) = (composer.texts, composer.report, composer.sizes)
         let before = pages.count
-        addPages(composer.rows, notes: composer.notes, isDisplay ? .display : .opening, section.id, isNumbered: !isTitlePage)
+        addPages(composer.rows, notes: composer.notes, section.isDisplay ? .display : .opening, section.id, isNumbered: !section.isTitlePage)
         guard let start = pages[before...].firstIndex(where: { $0.kind != .blank }) else { return }
-        chapters.append(Chapter(section: section.id, name: title.isEmpty ? name ?? "" : Self.line(title), page: start, depth: depth))
+        chapters.append(Chapter(section: section.id, name: section.nameInContents, page: start, depth: section.depth))
     }
 }

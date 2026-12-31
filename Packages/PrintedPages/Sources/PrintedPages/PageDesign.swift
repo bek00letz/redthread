@@ -100,16 +100,16 @@ public struct PageDesign: Hashable, Sendable {
     public var looks: [BlockKind: Look]
 
     /// The usual look of an ordinary paragraph.
-    static let plain = Look { $0.isPlain = false }
+    package static let plain = Look { $0.isPlain = false }
 
-    func look(_ kind: BlockKind, level: Int?) -> Look {
+    package func look(_ kind: BlockKind, level: Int?) -> Look {
         guard var look = looks[kind] else { return Self.plain }
         if kind == .heading, level ?? 1 > 1 { look.scale = 1 + (look.scale - 1) / 2 }
         return look
     }
 
     /// Empty lines above the few words of a title page, a dedication or a motto.
-    var displayDrop: Double { (textHeight / leading / 3).rounded(.down) }
+    package var displayDrop: Double { (textHeight / leading / 3).rounded(.down) }
 
     public var textWidth: Double { size.width - margins.inner - margins.outer }
     public var textHeight: Double { size.height - margins.top - margins.bottom }
