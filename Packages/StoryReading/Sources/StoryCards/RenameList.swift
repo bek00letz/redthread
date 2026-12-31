@@ -39,7 +39,7 @@ public struct RenameDraft: Hashable, Sendable {
     func isEvery(_ form: String) -> Bool { everyone.contains { $0.value && $0.key.isPart(of: form) } }
 
     /// Nil as long as there is no new name, or there is nobody by that identity any more.
-    public func plan(in reading: BookReading, project: Project, _ renamer: Renamer = Renamer()) -> RenamePlan? {
+    func plan(in reading: BookReading, project: Project, _ renamer: Renamer = Renamer()) -> RenamePlan? {
         guard name.contains(where: { !$0.isWhitespace }), let entity = reading.entity(item) else { return nil }
         let new = newName(for: entity)
         // Also those they weren't asked about yet. The list holds back what is sure for nothing else.
@@ -48,7 +48,7 @@ public struct RenameDraft: Hashable, Sendable {
     }
 
     /// Whether the same plan answers both. What they said about single places doesn't change it.
-    public func asksTheSame(as other: RenameDraft) -> Bool {
+    func asksTheSame(as other: RenameDraft) -> Bool {
         func refused(_ draft: RenameDraft) -> Set<String> { Set(draft.everyone.filter { !$0.value }.keys) }
         return item == other.item && name == other.name && forms == other.forms && refused(self) == refused(other)
     }
@@ -185,18 +185,25 @@ public struct RenameList: Sendable {
     public private(set) var canChange = false
     private let draft: RenameDraft
     private let plan: RenamePlan?
+    private let project: Project
     private let world: WorldID?
     /// The names somebody has, and whoever has the new one already.
     private var others: [StoryEntity] = [], taken: StoryEntity?
     /// The sentences that change or wait, and how often each comes. For `hasNews`.
     private var seen: [String: Int] = [:]
 
+    /// Finds the places first, unless an earlier list of the same project has them. In a long book that takes a moment.
+    public init(_ draft: RenameDraft, after earlier: RenameList?, in reading: BookReading, project: Project, chapter: (SectionID) -> String) {
+        let known = earlier.flatMap { $0.plan != nil && $0.draft.asksTheSame(as: draft) && $0.project == project ? $0.plan : nil }
+        self.init(draft, known ?? draft.plan(in: reading, project: project), in: reading, project: project, chapter: chapter)
+    }
+
     /// - Parameter chapter: what a section is called.
-    public init(_ draft: RenameDraft, _ plan: RenamePlan?, in reading: BookReading, project: Project, chapter: (SectionID) -> String) {
+    init(_ draft: RenameDraft, _ plan: RenamePlan?, in reading: BookReading, project: Project, chapter: (SectionID) -> String) {
         let entity = reading.entity(draft.item), old = entity?.label ?? ""
         title = "Rename \(old)"
         oldName = old
-        (self.draft, self.plan, world) = (draft, plan, entity?.world)
+        (self.draft, self.plan, self.project, world) = (draft, plan, project, entity?.world)
         guard let entity, let plan else {
             nothing = "Type the new name. Every place is shown here before anything changes."
             return

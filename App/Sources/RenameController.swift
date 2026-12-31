@@ -1,7 +1,6 @@
 import AppKit
 import ProjectModel
 import ProjectSession
-import Renaming
 import StoryCards
 import StoryReading
 
@@ -15,8 +14,6 @@ final class RenameController {
     private var draft: RenameDraft?
     /// What the list shows, and the project it was worked out for.
     private var shown: (list: RenameList, draft: RenameDraft, project: Project)?
-    /// The last plan. Answers don't need another one.
-    private var made: (plan: RenamePlan?, draft: RenameDraft, project: Project)?
     private var isWorking = false, isWanted = false, isChanging = false
     /// They pressed the button, and it waits for the list to catch up.
     private var isPressed = false
@@ -47,11 +44,11 @@ final class RenameController {
         split.find.close()
         if draft?.item == entity.id, isShown { return focus() }
         let new = RenameDraft(entity.id)
-        (draft, shown, made, isPressed) = (new, nil, nil, false)
+        (draft, shown, isPressed) = (new, nil, false)
         split.lendSidebar()
         if !isShown { split.sidebar.cover(with: list) }
         people.isAsking = false
-        list.show(RenameList(new, nil, in: reading, project: session.project) { _ in "" }, new, isAnother: true)
+        list.show(RenameList(new, after: nil, in: reading, project: session.project) { _ in "" }, new, isAnother: true)
         focus()
     }
 
@@ -62,7 +59,7 @@ final class RenameController {
         guard isShown else { return }
         let hadKeyboard = (list.view.window?.firstResponder as? NSView)?.isDescendant(of: list.view) == true
         waiting?.cancel()
-        (draft, shown, made, isPressed) = (nil, nil, nil, false)
+        (draft, shown, isPressed) = (nil, nil, false)
         split.sidebar.cover(with: nil)
         split.giveSidebarBack()
         people.isAsking = true
@@ -107,19 +104,16 @@ final class RenameController {
         let project = session.project
         if let shown { draft.follow(from: shown.project, to: project) }
         self.draft = draft
-        let known = made.flatMap { $0.draft.asksTheSame(as: draft) && $0.project == project ? $0.plan : nil }
         let titles = Dictionary(uniqueKeysWithValues: project.outline.all.map { ($0, split.contents.fullName(of: $0, in: project)) })
         (isWorking, isWanted) = (true, false)
-        Task { [weak self, draft] in
-            let (plan, new) = await Task.detached(priority: .userInitiated) {
-                let plan = known ?? draft.plan(in: reading, project: project)
-                return (plan, RenameList(draft, plan, in: reading, project: project) { titles[$0] ?? "" })
+        Task { [weak self, draft, earlier = shown?.list] in
+            let new = await Task.detached(priority: .userInitiated) {
+                RenameList(draft, after: earlier, in: reading, project: project) { titles[$0] ?? "" }
             }.value
             guard let self else { return }
             isWorking = false
             // Closed, or another name by now.
             guard let now = self.draft, now.item == draft.item else { return workSoon(after: 0) }
-            made = (plan, draft, project)
             if now == draft { show(new, draft, project) }
             if isWanted || !isCurrent { workSoon(after: 0) }
         }

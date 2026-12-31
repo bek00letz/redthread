@@ -1,15 +1,15 @@
 # Rename everywhere
 
-Status: plans and applies a new name, without an interface. The code is in `Packages/Renaming`, and the change itself is `Project.rename` in `Packages/ProjectCore`. Rules for the app are marked **App**.
+Status: in the app, as a list in the sidebar's place. The rules are in `Packages/Renaming`, the list and its words in `RenameList` (`StoryCards`), and the change itself is `Project.rename` in `Packages/ProjectCore`. Rules for the app are marked **App**. How the window works is in [APP.md](APP.md).
 
 ## How it works
 
 1. `NewName(for:to:)` takes someone from the memory and their new full name, and suggests what each other name becomes: first name, surname, with a title. A nickname is kept, because only the author knows what becomes of it. A name of theirs that isn't in that list is put to the author without new words. A new name of one word says nothing about the surname, so that is kept too.
 2. `Renamer.plan` looks for every form in every text: paragraphs, footnotes, captions, picture descriptions, titles, notes, card names and the author's answers. It changes nothing.
-3. The plan has three groups and a list of what the new name breaks nearby.
+3. The plan has three groups, the author's own notes, and a list of what the new name breaks nearby.
 4. `plan.apply(entries, to:)` makes the change with the entries the author ticked, all or none. It refuses if the project is no longer the one the plan was made for.
 
-**App:** let the author change every line of the suggested names before the plan is made. Say which nicknames are kept. Call `apply` inside `ProjectSession.largeChange`, which saves a version first and makes one undo. If it refuses, make a new plan and say that the text changed meanwhile.
+**App:** let the author change every line of the suggested names before the plan is made. Say which nicknames are kept. `ProjectSession.rename` applies the list as one `largeChange`, which saves a version first and makes one undo. If it refuses, the list catches up and shows what is new before anything changes.
 
 ## The three groups
 
@@ -19,15 +19,20 @@ Status: plans and applies a new name, without an interface. The code is in `Pack
 | Look at these | Everything else that could be it, with the reasons. |
 | Left alone | Seen, and it can't be this person, or the author settled it otherwise. With the reason. |
 
-- **The memory alone never makes anything sure.** What it finds likely is put to the author. Until the author has answered `.onlyOne`, `.same` or `.mention` for a name, all its places in the text are under "look at these".
+- **The memory alone never makes a short name sure.** What it finds likely is put to the author. Until they have answered `.onlyOne`, `.same` or `.mention` for "Marta", its places in the text wait for them.
+- **A first name with its surname is that person,** without being asked, unless somebody else has the whole name or something beside it speaks against it: "the Marta Vance", "another Marta Vance", "Marta Vance Street".
+- **One question instead of many.** The app plans as if everyone called "Marta" were this one (`settled`). What is sure for nothing else has the reason `.everyone`, and the list holds it back behind one question: "Is “Marta” always Marta Vance?" Places with a reason of their own are asked one by one.
+- **The whole book counts, not only the sentence** (`Shown`). If a name speaks, nods or is "herself" at least five times and is never a place or a thing anywhere, then "a letter came from Marta" is from her, and the tagger's guess that she is a town doesn't count. One "lived in Marta" or "the ferry Marta" anywhere, and every such place is asked about again.
 - **"Everyone called Paris is one person" says which person, not that every Paris is a person.** So a name goes to "look at these" when the words beside it can point to a place ("went to", "left", "in", "the streets of") or a saying ("Jack of all trades"), or when the Mac's own tagger takes it for a place, there or in a short sentence that says nothing of one.
 - **What the memory thinks never leaves a place out.** "Bo Vance" is put to the author until they have a card for Bo. "Aunt Marta" and "Mr. Vance" are put to them until they have said who is meant, because a title doesn't say.
-- **Titles, notes and descriptions** are not read by the memory. They are sure only if the author said that everyone with this name is one person.
+- **Titles and descriptions** are not read by the memory. A short name in them is sure only if the author said that everyone with this name is one person.
+- **The author's own notes** are a group of their own (`ownNotes`), ticked from the start unless something in them speaks against it.
+- **A quote** is always put to the author. It may be a letter from the story, where the old name would be a mistake nobody sees, or somebody else's words.
 - **Pointing at the words settles who is meant,** also after "the" or in italics. It doesn't settle how a name across two lines or with half a word in bold is written.
 - **"Look at these" holds:** a name at the end of a phrase with "the", "a" or a word like them ("a good Christian", "no Marta"), before a common noun, beside another word with a capital, in italics or quotation marks by itself, after "aboard", "in" or "called", beside words that say what it is ("the ferry, Marta") or tell people apart ("old Marta"), with a hyphen, joined to another word, across two lines, or spaced otherwise. Also "the Vances", "M. Vance", "Mrs. Vance", a name of theirs the author wasn't asked about, and any name someone else has too.
 - **"Left alone" holds:** "Rosemary", "she rose", "5 May", "J. Vance" when no name of theirs begins with J, "Vance Street" when the memory has it as a place, a longer name the author has a card for, a mention the author settled as someone else, a name the author keeps, front and back matter, and other worlds.
 
-**App:** tick "sure" from the start and nothing else. Show each entry in its sentence with the old and the new words, and say why it is there in plain words. Let the author write other words for one entry (`entry.new`). An entry with `new == nil` needs words before it can be ticked. "Left alone" can stay closed, with its number.
+**App:** tick "sure" from the start and nothing else. Show each entry in its sentence with the old and the new words, and say why it is there in plain words. Let the author write other words for one entry (`entry.new`). An entry with `new == nil` needs words before it can be ticked. What is left alone isn't listed. A small line at the end says that older versions keep the old name, and which chapters can't be read right now.
 
 ## The new words
 
@@ -40,7 +45,7 @@ Status: plans and applies a new name, without an interface. The code is in `Pack
 
 Listed, never changed: "a" before a vowel, a line about letters or spelling, a spelled-out name, initials, a name at the end of a line of verse or beside "rhymes", the same word without a capital close by, a letter by itself ("with an a"), "namesake" and words like it, names that were in alphabetical order, someone else with the same or nearly the same name, and a new name that is already in the text.
 
-**App:** show these after the change is chosen, as things to look at, each leading to its place. They have no tick.
+**App:** "May no longer fit", closed, after everything that changes. Each leads to its place, and none has a tick.
 
 ## Languages
 

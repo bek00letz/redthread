@@ -33,7 +33,7 @@ struct RenameListTests {
     }
 
     private func list(_ draft: RenameDraft, _ session: ProjectSession, _ reader: BookReader) -> RenameList {
-        RenameList(draft, draft.plan(in: reader.reading!, project: session.project), in: reader.reading!, project: session.project) { session.project.sections[$0]?.title.string ?? "" }
+        RenameList(draft, after: nil, in: reader.reading!, project: session.project) { session.project.sections[$0]?.title.string ?? "" }
     }
 
     private func text(_ project: Project) -> String { project.outline.all.compactMap { project.sections[$0] }.flatMap(\.blocks).map(\.plainText).joined(separator: "\n") }

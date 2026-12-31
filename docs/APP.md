@@ -270,6 +270,17 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | The author removes a picture while another part of the project may still arrive | It is removed. The panel says before that such a part would show the note as well |
 | Saving fails | With the next pause, a bar that stays until it works, with one thing to do |
 
+## Rename everywhere
+
+- **It is opened from the card's “…”, a right click on the name, and Edit, Find.** The last one is about the name the caret is in, or else about the open card. There is no button for it.
+- **`RenameController` keeps the list, `RenameList` has every word on it.** The list stands where a search in the project stands, and only one of the two is open.
+- **The places are found once for each new name,** beside the writing and one at a time. Answers use the same plan again, so they show at once.
+- **While somebody writes, the list stays as it is.** It catches up when they rest. An answer holds where its sentence still reads the same (`RenameDraft.follow`).
+- **Nothing changes that wasn't shown.** If the button is pressed before the list has caught up, it catches up first. If something is new then, that is said and nothing changes (`RenameList.hasNews`).
+- **While the list is open, the card asks nothing** (`CardPage.isAsking`).
+- **If somebody has the new name already,** the list asks first whether they are the same. If not, the change keeps which of the two is meant where, as with people told apart.
+- **The card stays with whoever was renamed.** The reading knows people by their names, so the card looks for them under the new name, and after an undo under the old one.
+
 ## Messages
 
 One bar above the page, one message at a time (`MessageQueue`, tested without a window). `Message` has to say its kind, or it doesn't compile. The most important comes first, in the order of `ProjectWindowController.refreshMessages`.
@@ -298,7 +309,7 @@ One bar above the page, one message at a time (`MessageQueue`, tested without a 
 | Text is under Not placed, or something else changed the file | `news` |
 | You last wrote here on this day | `news` |
 | What a Word or Pages document brought along | `news`, and only the first time the book is opened |
-| Replaced or removed, a version is saved, chapters and scenes are changed, a file is smaller, a picture is gone, exported, something wasn't pasted, no room for a second page | `news`, for six seconds from when it is seen |
+| Replaced, renamed or removed, a version is saved, chapters and scenes are changed, a file is smaller, a picture is gone, exported, something wasn't pasted, no room for a second page | `news`, for six seconds from when it is seen |
 
 A bar that leaves at the first letter leaves its room behind until the author turns to the app (`MessageBarController.isEmpty`). At the top of a chapter the page would move up otherwise, with the line being written.
 

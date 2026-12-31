@@ -196,6 +196,13 @@ Decided by the author from drawings: one page with the changes marked in it, and
 - **Undo while typing in a field is about the field.** Right after replacing it takes the replacement back, wherever the cursor is. The menu says which: “Undo typing”, “Undo replace 13”.
 - "Looking…" comes only after half a second.
 
+## Rename everywhere
+
+- **It asks as little as it can.** A list that asks about everything is answered without reading. So one question stands for every plain place, and only what has a reason of its own is asked by itself, with the reason below it.
+- **"To check" is open, "Sure" is closed** as long as there is something to check. Every row shows its sentence as it will be.
+- **The button always says "Change everywhere".** While places are unanswered, the line above it says how many stay as they are.
+- Y and N answer the chosen row, Space turns its answer round, and Return leads to the place.
+
 ## Board cards
 
 Decided by the author: cards are coloured by kind, and both kinds and colours can be assigned.
