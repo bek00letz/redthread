@@ -225,6 +225,18 @@ public struct MemoryReader: Sendable {
 }
 
 extension ReadingCache {
+    /// What one model said, to be put away while another one is asked. Identities are not part of it, because they stay.
+    public struct Answers: Codable, Hashable, Sendable {
+        var all: [String: Answer]
+        /// Which model it was. Nil if it said nothing.
+        public var asker: String? { all.values.first { !$0.asker.isEmpty }?.asker }
+    }
+
+    public var said: Answers { Answers(all: answers) }
+
+    /// Takes earlier answers for these passages. Where there are none, what is here stays until something newer comes.
+    public mutating func bringBack(_ earlier: Answers) { answers.merge(earlier.all) { $1 } }
+
     /// Keeps what the model said about a passage.
     public mutating func keep(_ suggestion: Suggestion, about passage: OpenPassage) {
         answers[passage.key] = Answer(passage: passage.fingerprint, asker: passage.asker, suggestion: suggestion)

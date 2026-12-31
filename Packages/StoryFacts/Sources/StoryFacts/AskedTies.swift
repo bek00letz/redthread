@@ -75,6 +75,10 @@ public struct TieCache: Codable, Hashable, Sendable {
 
     public init() {}
 
+    /// Takes what another model said earlier as well. What is about the same words goes as soon as the one that is asked now
+    /// has said something about them.
+    public mutating func bringBack(_ earlier: TieCache) { answers.merge(earlier.answers) { $1 } }
+
     /// Keeps what holds: both are people who were asked about, the tie is a word for one, and the quote stands in one place of
     /// the text. A word that is not on the list has to be the book's own.
     public mutating func keep(_ said: [SaidTie], about open: OpenTies) {

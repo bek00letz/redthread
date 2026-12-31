@@ -161,7 +161,9 @@ public struct FactReader: Sendable {
         if sorter == nil || cache.sorter == sorter!.fingerprint { reading.cache = cache }
         if let sorter { reading.cache.sorter = sorter.fingerprint }
         let old = reading.cache.answers
-        reading.cache.answers = [:]
+        // What another one said stays until this one is asked. That can take a while, if the author starts it.
+        let older = (cache.older ?? [:]).merging(old.isEmpty ? cache.answers : [:]) { $1 }
+        (reading.cache.answers, reading.cache.older) = ([:], nil)
 
         var found: [Fact] = [], failures = 0, open: Set<String> = []
         for index in reading.finders.indices {
@@ -193,10 +195,11 @@ public struct FactReader: Sendable {
                             }
                             reading.report.unsorted.append(page.passage(words: phrase.words))
                             if reading.report.problems.last != problem { reading.report.problems.append(problem) }
-                            continue
+                            guard let answer = older[key] else { continue }
+                            reading.cache.older = (reading.cache.older ?? [:]).merging([key: answer]) { $1 }
                         }
                     }
-                    kind = kinds.kind(reading.cache.answers[key]!, about: phrase.about).flatMap { phrase.allowed?.contains($0) ?? true ? $0 : nil }
+                    kind = kinds.kind(reading.cache.answers[key] ?? older[key]!, about: phrase.about).flatMap { phrase.allowed?.contains($0) ?? true ? $0 : nil }
                 }
                 guard let kind, kinds.contains(where: { $0.kind == kind && $0.about == phrase.about }) else { continue }
                 found.append(fact(phrase, kind, on: page, record))

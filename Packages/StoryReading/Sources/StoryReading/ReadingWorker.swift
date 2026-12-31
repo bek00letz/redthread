@@ -18,6 +18,14 @@ public struct ReadingProgress: Hashable, Sendable {
     public var waiting: Waiting?
 }
 
+/// What a model would be asked that waits for the author to say so.
+public struct ReadingAmount: Hashable, Sendable {
+    public var chapters: Int
+    /// How many words would leave this Mac, or be paid for. Counted as whoever sends them does.
+    public var words: Int
+    public var questions: Int
+}
+
 /// Does the reading, away from the main thread.
 ///
 /// The two halves are apart. *Working out* is plain code: it takes everything known and makes one result from one state
@@ -34,16 +42,27 @@ actor ReadingWorker {
         case done
         case wait(Waiting)
         /// Nothing can be asked just now, or ever.
-        case without(ModelState)
+        /// - Parameter isAboutTies: it is only the model for ties. Who is in the book doesn't depend on it.
+        case without(ModelState, isAboutTies: Bool)
         case stopped
     }
 
-    private enum Question {
+    private enum Question: Sendable {
         case names(OpenPassage), kind(OpenPhrase), ties(OpenTies)
 
         var id: String { switch self { case .names(let open): open.id; case .kind(let open): open.id; case .ties(let open): open.id } }
         var language: LanguageTag {
             switch self { case .names(let open): open.request.language; case .kind(let open): open.question.language; case .ties(let open): open.question.language }
+        }
+        var section: SectionID { switch self { case .names(let open): open.section; case .kind(let open): open.section; case .ties(let open): open.section } }
+        var isAboutTies: Bool { if case .ties = self { true } else { false } }
+        /// The words that would go.
+        var text: String {
+            switch self {
+            case .names(let open): open.request.passage
+            case .kind(let open): open.question.phrase
+            case .ties(let open): open.question.passage + "\n" + open.question.people.joined().joined(separator: " ")
+            }
         }
     }
 
@@ -76,7 +95,13 @@ actor ReadingWorker {
     private var failuresInARow = 0
     /// Too many of them, and a result comes before the rest that is due.
     private var needsRest = false
-    private var trouble: ModelState?
+    /// Of the model for names, and of the one for ties.
+    private var trouble: [Bool: ModelState] = [:]
+    /// The author said that it may begin. Holds until everything was asked.
+    private var isStarted = false
+    /// A question that is finished whatever the author does meanwhile.
+    private var flight: (question: Question, task: Task<Duration, any Error>)?
+    private var isTurned = false
     private var saved = ContinuousClock.now
 
     /// How long questions of each sort take, in seconds. The first values are what Apple's model needed.
@@ -101,7 +126,13 @@ actor ReadingWorker {
 
     /// Everything that can be known now about this state of the project. Nil if it was stopped before the end.
     func workOut(_ project: Project) async -> BookReading? {
-        let clock = ContinuousClock.now, stored = file.stored
+        let clock = ContinuousClock.now
+        if !isTurned {
+            let askers = askers
+            file.change { $0.turn(to: askers) }
+            isTurned = true
+        }
+        let stored = file.stored
         let who = await memory.read(project, answers: project.authorAnswers, cache: stored.memory, isAsking: false)
         if Task.isCancelled { return nil }
         let time = TimeReader().read(project, record: who.record, previous: lastTime)
@@ -123,8 +154,9 @@ actor ReadingWorker {
         let setAside = file.stored.setAside
         failed = failed.filter { current.contains($0.key) }
         func isLeft(_ id: String) -> Bool { setAside[id] == nil && !Self.isGivenUp(failed[id]) }
-        open = Dictionary(grouping: who.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
-        openPhrases = Dictionary(grouping: what.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
+        // Without a model for it nobody can be asked, however much is open.
+        open = model?.names == nil ? [:] : Dictionary(grouping: who.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
+        openPhrases = model?.phrases == nil ? [:] : Dictionary(grouping: what.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
         openTies = Dictionary(grouping: what.openTies.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
         sections = project.outline.all.filter { project.sections[$0] != nil }
         (renewed, askedSince, isNew, isUnsettled) = ([], .zero, false, false)
@@ -138,9 +170,44 @@ actor ReadingWorker {
     }
 
     private func modelState(_ language: LanguageTag) -> ModelState {
-        guard let model else { return .none }
-        let state = model.state(language)
-        return state == .ready ? trouble ?? .ready : state
+        guard let model, model.names != nil else { return .none }
+        let state = model.access.state(language)
+        return state == .ready ? trouble[false] ?? .ready : state
+    }
+
+    private var askers: StoredReading.Askers {
+        .init(names: model?.names?.fingerprint, phrases: model?.phrases?.fingerprint, ties: model?.ties?.fingerprint)
+    }
+
+    private func access(_ question: Question) -> ModelAccess? { question.isAboutTies ? model?.tiesAccess : model?.access }
+    private func mayAsk(aboutTies: Bool) -> Bool { isStarted || !((aboutTies ? model?.tiesAccess : model?.access)?.waitsForAuthor ?? true) }
+
+    /// The author says that it may begin.
+    func begin() { isStarted = true }
+
+    /// What waits for the author. Nil if nothing does.
+    var waitingForAuthor: ReadingAmount? {
+        let waiting = everythingOpen.filter { !mayAsk(aboutTies: $0.isAboutTies) }
+        guard !waiting.isEmpty else { return nil }
+        return ReadingAmount(chapters: Set(waiting.map(\.section)).count, words: waiting.reduce(0) { $0 + Asking.words(in: $1.text) }, questions: waiting.count)
+    }
+
+    private var everythingOpen: [Question] {
+        sections.flatMap { section in
+            (open[section] ?? []).map(Question.names) + (openPhrases[section] ?? []).map(Question.kind) + (openTies[section] ?? []).map(Question.ties)
+        }
+    }
+
+    /// Puts what would be asked next to another model, which only looks at it. Nothing of its answer is kept.
+    func show(to other: ReadingModel) async {
+        let waiting = everythingOpen.filter { !mayAsk(aboutTies: $0.isAboutTies) }
+        // The longest kind of question says most about what goes.
+        switch waiting.first(where: \.isAboutTies) ?? waiting.first {
+        case .names(let open): _ = try? await other.names?.suggest(open.request)
+        case .kind(let open): _ = try? await other.phrases?.sort(open.question)
+        case .ties(let open): _ = try? await other.ties?.ties(in: open.question)
+        case nil: break
+        }
     }
 
     /// What failed twice waits for the next launch.
@@ -150,54 +217,78 @@ actor ReadingWorker {
 
     /// Puts the next question to the model, the ones nearest to where the author is first.
     func ask(near place: SectionID?) async -> Step {
-        guard let model else { return .without(.none) }
-        guard let question = next(near: place) else {
+        guard model != nil else { return .without(.none, isAboutTies: false) }
+        if let flight { return await land(flight.question, flight.task) }
+        guard let question = next(near: place), let access = access(question) else {
             // What failed once is asked a second time, and the next result opens it again.
             if isNew || failed.values.contains(where: { !Self.isGivenUp($0) }) { return .workOut }
             needsRest = false
-            (asked, fraction, isShowingProgress) = (.zero, 0, false)
+            (asked, fraction, isShowingProgress, isStarted) = (.zero, 0, false, false)
             return .done
         }
         if isNew, askedSince >= max(pace.betweenResults, cost * 10) { return .workOut }
         if file.stored.isPaused { return stop(.wait(.paused)) }
         if let waiting = conditions.waiting { return stop(.wait(waiting)) }
-        if needsRest { return restFromFailing() }
-        switch model.state(question.language) {
+        if needsRest { return restFromFailing(question) }
+        switch access.state(question.language) {
         case .ready: break
         case .unknownLanguage:
             setAside(question, .unsupportedLanguage)
             return .passed
-        case let state: return stop(.without(state))
+        case let state: return stop(.without(state, isAboutTies: question.isAboutTies))
         }
 
-        var time = Duration.zero
-        do {
-            // Other books and the author's own questions may be before it. Waiting is no part of how long an answer takes.
-            try await model.line.turn(.reading) {
-                let clock = ContinuousClock.now
+        if access.waitsForAuthor {
+            let task = Task { try await put(question, access) }
+            flight = (question, task)
+            return await land(question, task)
+        }
+        do { return answered(question, try await put(question, access)) } catch { return failure(of: question, ModelProblem(error)) }
+    }
+
+    /// Waits for a question that is under way, as long as the author lets it. They come first, and it goes on without anybody
+    /// waiting. Its answer is kept when it comes.
+    private func land(_ question: Question, _ task: Task<Duration, any Error>) async -> Step {
+        let result: Result<Duration, any Error>
+        do { result = try await withDeadline(.seconds(3_600)) { await task.result } } catch { return .stopped }
+        flight = nil
+        switch result {
+        case .success(let time): return answered(question, time)
+        case .failure(let error): return failure(of: question, ModelProblem(error))
+        }
+    }
+
+    /// Asks, and keeps the answer.
+    /// - Returns: how long it took.
+    private func put(_ question: Question, _ access: ModelAccess) async throws -> Duration {
+        // Other books and the author's own questions may be before it. Waiting is no part of how long an answer takes.
+        try await access.line.turn(.reading) {
+            let clock = ContinuousClock.now, askers = askers
+            try await Asking.$chapters.withValue([question.section.description]) {
                 switch question {
                 case .names(let passage):
                     let answer = try await memory.ask(passage)
-                    file.change { $0.memory.keep(answer, about: passage) }
-                    renewed.insert(passage.section)
-                    isUnsettled = true
+                    file.change { if $0.current.names ?? askers.names == askers.names { $0.memory.keep(answer, about: passage) } }
                 case .kind(let phrase):
                     let answer = try await facts.ask(phrase)
-                    file.change { $0.facts.keep(answer, about: phrase) }
-                    isUnsettled = true
+                    file.change { if $0.facts.sorter == askers.phrases { $0.facts.keep(answer, about: phrase) } }
                 case .ties(let part):
                     let answer = try await facts.ask(part)
                     file.change { $0.ties.keep(answer, about: part) }
                 }
-                time = clock.duration(to: .now)
             }
-        } catch {
-            return failure(of: question, ModelProblem(error))
+            return clock.duration(to: .now)
         }
+    }
+
+    private func answered(_ question: Question, _ time: Duration) -> Step {
+        if case .names(let passage) = question { renewed.insert(passage.section) }
+        if !question.isAboutTies { isUnsettled = true }
         // What was open when this was asked may be old by now, but the words are the same, so the answer holds.
         remove(question)
         took(time, question)
-        (isNew, trouble, failuresInARow) = (true, nil, 0)
+        trouble[question.isAboutTies] = nil
+        (isNew, failuresInARow) = (true, 0)
         if saved.duration(to: .now) >= pace.betweenSaves {
             file.save()
             saved = .now
@@ -208,22 +299,22 @@ actor ReadingWorker {
     /// Before a wait that may be long, what was answered goes into a result.
     private func stop(_ step: Step) -> Step { isNew ? .workOut : step }
 
-    private func restFromFailing() -> Step {
+    private func restFromFailing(_ question: Question) -> Step {
         needsRest = isNew
-        return stop(.without(.notAnswering))
+        return stop(.without(.notAnswering, isAboutTies: question.isAboutTies))
     }
 
     private func next(near place: SectionID?) -> Question? {
         let here = place.flatMap(sections.firstIndex) ?? 0
         // The chapter the author is in, then the one after it, the one before, and so on.
         let near = sections.indices.sorted { (abs($0 - here), $1) < (abs($1 - here), $0) }
-        for index in near {
+        for index in near where mayAsk(aboutTies: false) {
             let section = sections[index]
             if let passage = open[section]?.first { return .names(passage) }
             if !renewed.contains(section), let phrase = openPhrases[section]?.first { return .kind(phrase) }
         }
         // First a result with everybody in it.
-        if isUnsettled { return nil }
+        if isUnsettled || !mayAsk(aboutTies: true) { return nil }
         for index in near { if let part = openTies[sections[index]]?.first { return .ties(part) } }
         return nil
     }
@@ -247,8 +338,8 @@ actor ReadingWorker {
         switch problem {
         case .notAsked: return .stopped
         case .noModel, .notThisMac, .switchedOff, .downloading, .unavailable:
-            trouble = .busy
-            return stop(.without(.busy))
+            trouble[question.isAboutTies] = .busy
+            return stop(.without(.busy, isAboutTies: question.isAboutTies))
         // A passage is short, so it was the answer that ran on, usually by repeating itself. Builds that people have don't know
         // the other name for it, and couldn't read the file.
         case .tooLong:
@@ -264,8 +355,8 @@ actor ReadingWorker {
             failuresInARow += 1
             guard failuresInARow >= pace.limits.failuresBeforeStopping else { return .passed }
             failuresInARow = 0
-            trouble = .notAnswering
-            return restFromFailing()
+            trouble[question.isAboutTies] = .notAnswering
+            return restFromFailing(question)
         }
     }
 
@@ -283,17 +374,20 @@ actor ReadingWorker {
 
     /// Nil unless the reading takes long enough to be worth a sign.
     func progress(_ waiting: Waiting? = nil) -> ReadingProgress? {
+        // What waits for the author isn't under way.
+        let (open, openPhrases) = mayAsk(aboutTies: false) ? (open, openPhrases) : ([:], [:]), openTies = mayAsk(aboutTies: true) ? openTies : [:]
         let passages = open.values.reduce(0) { $0 + $1.count }, phrases = openPhrases.values.reduce(0) { $0 + $1.count }
         let parts = openTies.values.reduce(0) { $0 + $1.count }
         let left = Double(passages) * timePerPassage.value + Double(phrases) * timePerPhrase.value + Double(parts) * timePerPart.value
         guard passages + phrases + parts > 0, model != nil else { return nil }
         if !isShowingProgress {
-            isShowingProgress = asked.inSeconds + left >= pace.worthProgress.inSeconds && (asked >= pace.beforeProgress || waiting != nil)
+            // Whoever pressed a button sees at once that it did something.
+            isShowingProgress = isStarted || asked.inSeconds + left >= pace.worthProgress.inSeconds && (asked >= pace.beforeProgress || waiting != nil)
         }
         guard isShowingProgress else { return nil }
         fraction = max(fraction, asked.inSeconds / (asked.inSeconds + left))
         return ReadingProgress(
-            fraction: fraction, sectionsRead: sections.count { open[$0]?.isEmpty ?? true }, sections: sections.count,
+            fraction: fraction, sectionsRead: sections.count { (open[$0]?.isEmpty ?? true) && (openTies[$0]?.isEmpty ?? true) }, sections: sections.count,
             timeLeft: .seconds(left), waiting: waiting
         )
     }
