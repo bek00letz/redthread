@@ -1,4 +1,5 @@
 import AppKit
+import PinboardPage
 import ProjectEditor
 import ProjectModel
 import ProjectSession
@@ -13,11 +14,11 @@ import StoryReading
 ///
 /// While the author writes, nothing here moves, changes or asks. It comes up to date when they turn to the app, which
 /// `WritingAttention` knows, and not before.
-final class PeopleController: NSViewController {
+final class PeopleController: NSViewController, KeyboardKeeper {
     /// Nil in a project that can only be looked at.
     let reader: BookReader?
     private let session: ProjectSession
-    let listPage = PeopleListPage(), cardPage = CardPage(), apartPage = TellApartPage()
+    let listPage = PeopleListPage(), cardPage: CardPage, apartPage = TellApartPage()
     /// What a section is called in the sidebar.
     var chapter: (SectionID) -> String = { _ in "" }
     /// Shows words on the page. The keyboard stays here.
@@ -31,6 +32,8 @@ final class PeopleController: NSViewController {
         get { cardPage.isAsking }
         set { cardPage.isAsking = newValue }
     }
+    /// Brings somebody to the pinboard.
+    var onShowOnPinboard: (Subject) -> Void = { _ in }
     /// Before anything is kept, so that a letter being composed and the last words typed are in the book first.
     var beforeKeeping: () -> Void = {}
 
@@ -59,8 +62,9 @@ final class PeopleController: NSViewController {
     /// The first reading takes a moment. Nothing is said about it before it has taken a while.
     private var isSlow = false
 
-    init(_ session: ProjectSession, model: ReadingModel?) {
+    init(_ session: ProjectSession, model: ReadingModel?, desk: PinboardDesk) {
         self.session = session
+        cardPage = CardPage(desk)
         reader = session.isEditable ? BookReader(session, model: model) : nil
         super.init(nibName: nil, bundle: nil)
         reader?.observe(self) { [weak self] _ in self?.refreshSoon() }
@@ -91,6 +95,8 @@ final class PeopleController: NSViewController {
         cardPage.onLeave = { [weak self] in self?.onLeave() }
         listPage.onOpen = { [weak self] entry in self?.openCard(entry.id) }
         listPage.onLeave = { [weak self] in self?.onLeave() }
+        listPage.carried = { [weak self] in self?.carried($0) }
+        cardPage.onShowOnPinboard = { [weak self] id in self?.onShowOnPinboard(.item(id)) }
         listPage.onButton = { [weak self] button in if button == .pause { self?.reader?.pause() } else { self?.reader?.resume() } }
         cardPage.onBack = { [weak self] in self?.closeCard() }
         cardPage.onOpen = { [weak self] id in self?.openCard(id) }
@@ -177,6 +183,12 @@ final class PeopleController: NSViewController {
         turn(to: cardPage)
     }
 
+    /// So that somebody can be dragged to the pinboard. Not before the author has said if this is a person or a place.
+    private func carried(_ entry: CastList.Entry) -> NSPasteboardItem? {
+        guard session.isEditable, case .known = entry.kind else { return nil }
+        return cardPage.desk.reader.item(.item(entry.id))
+    }
+
     // MARK: The list and the card
 
     func openCard(_ id: ItemID) {
@@ -213,6 +225,7 @@ final class PeopleController: NSViewController {
         let hadKeyboard = hasKeyboard
         for other in pages where other !== page { other.view.isHidden = true }
         page.view.isHidden = false
+        // A list takes it for itself once more when a click in it is done. By then it is out of sight, and `KeyboardDesk` asks here.
         if hadKeyboard { focus() }
         page.view.fadeIn()
     }
@@ -278,11 +291,15 @@ final class PeopleController: NSViewController {
 
     // MARK: Several with one name
 
+    /// They asked for this page, and its numbers and Escape are for the keyboard. A click on a button leaves that where it
+    /// was, and on the page a number would be written into the book.
     private func tellApart(_ id: ItemID) {
+        beforeKeeping()
         session.attention.turned()
         guard let new = reader?.separation(of: id) else { return NSSound.beep() }
         (separation, turned) = (new, [])
         showApart(isAnother: true)
+        focus()
     }
 
     private func showApart(isAnother: Bool = false) {

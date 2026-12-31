@@ -1,0 +1,53 @@
+{
+ "pins": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "at": {
+    "x": 10,
+    "y": 20
+   },
+   "shows": {
+    "type": "note",
+    "text": ""
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "at": {
+    "x": 20,
+    "y": 20
+   },
+   "shows": {
+    "type": "note"
+   },
+   "belongsTo": [
+    "scene:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a50",
+    "item:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a51",
+    "section:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a52",
+    "scene:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a50"
+   ]
+  }
+ ],
+ "threads": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a14",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a63"
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a15",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01"
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a16",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02"
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a17",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01"
+  }
+ ]
+}

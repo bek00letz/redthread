@@ -11,6 +11,16 @@ public enum TextPlace: Hashable, Sendable {
     case itemName(ItemID), itemOtherName(ItemID, Int), itemNote(ItemID)
     /// One of the names an answer to the memory is about.
     case decisionName(DecisionID, Int)
+    /// A note of the author's on the pinboard. Clippings, links and PDFs are somebody else's words and never among these.
+    case pinnedNote(PinID)
+
+    /// What the author has in their head, wherever it is kept.
+    public var isNote: Bool {
+        switch self {
+        case .sectionNote, .sceneNote, .itemNote, .pinnedNote: true
+        default: false
+        }
+    }
 }
 
 /// A piece of text with what is needed to read it.
@@ -18,7 +28,7 @@ public struct PlacedText: Hashable, Sendable {
     public var place: TextPlace
     /// Nil for what belongs to no section.
     public var section: SectionID?
-    /// Nil only for the title of a project, which covers every world.
+    /// Nil for the title of a project and for a pinned note, which can be about every world.
     public var world: WorldID?
     public var language: LanguageTag
     public var text: ExactString
@@ -50,7 +60,7 @@ extension Project {
         }
     }
 
-    /// Every piece of text the author wrote, in reading order, then the items and the answers.
+    /// Every piece of text the author wrote, in reading order, then the items, the answers and the notes on the pinboard.
     public var texts: [PlacedText] {
         var result: [PlacedText] = [], copy = self
         copy.visitTexts {
@@ -170,6 +180,12 @@ extension Project {
             for name in decisions[index].names.indices {
                 read(&decisions[index].names[name], .decisionName(decisions[index].id, name), nil, decisions[index].world, language)
             }
+        }
+        for pin in board?.pins ?? [] {
+            guard case .note(var words) = pin.shows else { continue }
+            let before = words
+            read(&words, .pinnedNote(pin.id), nil, nil, language)
+            if words != before { try? updatePin(pin.id) { $0.shows = .note(words) } }
         }
     }
 }

@@ -32,6 +32,7 @@ struct AuthorRules: Sendable {
     private(set) var names: [String] = []
 
     init(project: Project, world: WorldID, answers: [AuthorAnswer]) {
+        let apart = project.toldApart
         for item in project.items where item.world == world {
             guard let kind = Self.kind(of: item, in: project) else { continue }
             var keys: [String] = []
@@ -40,7 +41,8 @@ struct AuthorRules: Sendable {
             }
             guard !keys.isEmpty else { continue }
             for key in keys {
-                owners[key, default: []].append(items.count)
+                // Only at the places the author showed is this one meant. The name alone is still the other one's.
+                if !apart.contains(item.id) { owners[key, default: []].append(items.count) }
                 kinds[key] = kind
             }
             for key in keys.dropFirst() { same.append(Pair(keys[0], key)) }

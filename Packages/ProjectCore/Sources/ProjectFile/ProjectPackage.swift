@@ -96,6 +96,8 @@ public struct ProjectPackage: Sendable {
     /// The pictures that were taken out for good, as the manifest has them.
     private(set) var removedPictures: Set<AssetName> = []
     private var newVersionFiles: [String: Data] = [:]
+    /// What the versions kept here need of the format, even if the book itself needs less.
+    private var least = FormatVersion.withoutBoard
     /// Files that were read into the project. Once read, the project decides whether they stay.
     private var owned: Set<String> = []
     private(set) var damaged: Set<String> = []
@@ -131,7 +133,7 @@ public struct ProjectPackage: Sendable {
         self.project = project
         access = .editable
         notices = []
-        format = .current
+        format = .withoutBoard
     }
 
     /// Everything saving and the journal write for the author, as files.
@@ -169,6 +171,7 @@ public struct ProjectPackage: Sendable {
         return switch path {
         case PartPath.story: ProjectParts.storyPart(project) != ProjectParts.storyPart(empty)
         case PartPath.decisions: ProjectParts.decisionsPart(project) != ProjectParts.decisionsPart(empty)
+        case PartPath.board: project.board?.isEmpty == false
         default: true
         }
     }
@@ -289,7 +292,7 @@ extension ProjectPackage {
         package.writing = history.writing
         package.access = access
         package.notices = notices
-        package.format = manifest?.format ?? .current
+        package.format = manifest?.format ?? .withoutBoard
         package.location = url
         package.owned = Set(parts.keys).subtracting(damaged)
         package.damaged = damaged.union(damagedPictures)
@@ -393,7 +396,8 @@ extension Project {
     /// words for it, and one made without the story says nothing of it. Such a part stays as it is now. What the
     /// version doesn't mention at all wasn't in the project then, and goes.
     public mutating func goBack(to old: Project, asIn version: ProjectVersion) {
-        let mine = ProjectParts.encode(self), id = self.id
+        let mine = ProjectParts.encode(self), id = self.id, board = old.board ?? self.board
+        // The board is the same, and `goBack(to:)` has the rule for it.
         let gaps = old.outline.all.filter { old.sections[$0] == nil }.map(PartPath.section)
             + [PartPath.story, PartPath.decisions].filter { version.parts[$0] == nil }
         let kept = mine.filter { gaps.contains($0.key) }
@@ -402,6 +406,7 @@ extension Project {
             ProjectParts.encode(old).merging(kept) { _, now in now }.mapValues { .success($0) }, fallbackID: id
         ).project
         self.id = id
+        self.board = board
     }
 }
 
@@ -679,8 +684,13 @@ extension ProjectPackage {
         if let id = PartPath.section(from: path) { return project.sections[id]?.json }
         if let year = PartPath.historyYear(from: path) { return writing.years[year]?.json }
         if path == PartPath.project { return ProjectParts.projectPart(project) }
-        guard path == PartPath.story || path == PartPath.decisions, holdsAnything(in: path, of: project) else { return nil }
-        return path == PartPath.story ? ProjectParts.storyPart(project) : ProjectParts.decisionsPart(project)
+        guard holdsAnything(in: path, of: project) else { return nil }
+        return switch path {
+        case PartPath.story: ProjectParts.storyPart(project)
+        case PartPath.decisions: ProjectParts.decisionsPart(project)
+        case PartPath.board: project.board?.json
+        default: nil
+        }
     }
 
     /// One part as it would be written down now, also if there is nothing in it. A deleted section is nothing at all.
@@ -689,6 +699,7 @@ extension ProjectPackage {
         case PartPath.project: ProjectParts.projectPart(project)
         case PartPath.story: ProjectParts.storyPart(project)
         case PartPath.decisions: ProjectParts.decisionsPart(project)
+        case PartPath.board: project.board?.json ?? .null
         default: Self.part(path, of: project, writing) ?? .null
         }
     }
@@ -1003,7 +1014,7 @@ extension ProjectPackage {
             written[path] = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
             try step(.wrote(path))
         }
-        let newFormat = max(format, .current)
+        let newFormat = max(format, new.least, .needed(for: contents.keys))
         // What was announced and not read stays announced, or nobody could tell any more that it is still to come.
         // The same goes for a version, which may show a picture that nothing else does.
         let announced = new.listed.filter { path, _ in
@@ -1183,7 +1194,7 @@ extension ProjectPackage {
             project.takeIn(section, insteadOf: here)
             return .taken
         }
-        guard [PartPath.project, PartPath.story, PartPath.decisions].contains(path) else { return .unreadable }
+        guard [PartPath.project, PartPath.story, PartPath.decisions, PartPath.board].contains(path) else { return .unreadable }
         var parts = ProjectParts.encode(project)
         let isHeld = holdsAnything(in: path, of: project) && parts[path] != part && parts[path] != standIn
         parts[path] = part
@@ -1195,6 +1206,8 @@ extension ProjectPackage {
             project = read
         } else if path == PartPath.story {
             (project.items, project.storyExtras) = (read.items, read.storyExtras)
+        } else if path == PartPath.board {
+            project.board = read.board
         } else {
             project.kindAssignments = read.kindAssignments
             (project.decisions, project.decisionsExtras) = (read.decisions, read.decisionsExtras)
@@ -1456,10 +1469,10 @@ extension ProjectPackage {
 }
 
 extension Project {
-    /// Every picture the text shows.
+    /// The file of every picture the book shows, in the text and on the pinboard, where a PDF counts as one.
     public var pictures: Set<AssetName> {
         WholeBook.onRead?()
-        return sections.values.reduce(into: []) { $0.formUnion($1.assets) }
+        return sections.values.reduce(into: board?.assets ?? []) { $0.formUnion($1.assets) }
     }
 }
 
@@ -1565,7 +1578,9 @@ extension ProjectPackage {
         of project: Project, with replaced: [String: Data] = [:], named name: ExactString, reason: ProjectVersion.Reason, at date: Date, ids: inout IdentityMaker
     ) -> ProjectVersion {
         var parts: [String: String] = [:]
-        for (path, data) in ProjectParts.encode(project).mapValues(\.data).merging(replaced, uniquingKeysWith: { $1 }) {
+        let parted = ProjectParts.encode(project).mapValues(\.data).merging(replaced, uniquingKeysWith: { $1 })
+        least = max(least, .needed(for: parted.keys))
+        for (path, data) in parted {
             let mark = sha256(data)
             parts[path] = mark
             let copy = ProjectVersion.storedCopy(mark)

@@ -1,4 +1,5 @@
 import AppKit
+import PinboardPage
 import ProjectEditor
 import ProjectModel
 import StoryCards
@@ -22,6 +23,7 @@ final class CardPage: NSViewController {
     var isAsking = true {
         didSet { if isAsking != oldValue, isViewLoaded, let card, !isGone { foot.show(isAsking ? card.question : nil, isAtOnce: false) } }
     }
+    var onShowOnPinboard: (ItemID) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
     /// What can be done about an answer whose words are gone.
     var lostMenu: (LostWords) -> [NSMenuItem] = { _ in [] }
@@ -32,13 +34,31 @@ final class CardPage: NSViewController {
             guard textSize != oldValue else { return }
             list.refill()
             foot.textSize = textSize
+            ownPins.textSize = textSize
         }
     }
 
     let list = SteadyList<StoryCard.Row>("Facts and names", height: 52)
     let foot = QuestionView()
     private(set) var card: StoryCard?
+    let desk: PinboardDesk, taker: TakingView
+    /// What the author has in their head about whoever this is, and nothing the book says.
+    let ownPins: OwnPinsView
     private let back = FooterButton(), heading = PanelHeading("", .title3), add = FooterButton(), more = FooterButton()
+
+    init(_ desk: PinboardDesk) {
+        self.desk = desk
+        taker = TakingView(desk)
+        ownPins = OwnPinsView(desk, heading: "In your head", margin: PanelHeading.margin)
+        super.init(nibName: nil, bundle: nil)
+        taker.subject = { [weak self] in self?.subject }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    /// Whom something can belong to. Nobody, as long as the author hasn't said if this is a person or a place.
+    private var subject: Subject? { card.flatMap { isGone || $0.kinds.isEmpty ? nil : .item($0.id) } }
 
     override func loadView() {
         back.show("People and places")
@@ -82,9 +102,9 @@ final class CardPage: NSViewController {
             return [.doing(apart.title) { [weak self] in self?.onCorrect(apart.answer) }]
         }
 
-        view = NSView()
+        view = taker
         foot.translatesAutoresizingMaskIntoConstraints = false
-        for part in [back, heading, add, more, list.scroll, foot] as [NSView] { view.addSubview(part) }
+        for part in [back, heading, add, more, list.scroll, ownPins, foot] as [NSView] { view.addSubview(part) }
         let margin = PanelHeading.margin
         NSLayoutConstraint.activate([
             back.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
@@ -98,7 +118,10 @@ final class CardPage: NSViewController {
             add.topAnchor.constraint(equalTo: heading.topAnchor, constant: -2), more.topAnchor.constraint(equalTo: add.topAnchor),
             list.scroll.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 2),
             list.scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor), list.scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            list.scroll.bottomAnchor.constraint(equalTo: foot.topAnchor),
+            list.scroll.bottomAnchor.constraint(equalTo: ownPins.topAnchor),
+            ownPins.leadingAnchor.constraint(equalTo: view.leadingAnchor), ownPins.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            ownPins.bottomAnchor.constraint(equalTo: foot.topAnchor),
+            ownPins.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.35),
             foot.leadingAnchor.constraint(equalTo: view.leadingAnchor), foot.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             foot.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             // In a low window the question scrolls by itself, and some of the facts can always be seen.
@@ -114,7 +137,8 @@ final class CardPage: NSViewController {
         heading.call(new.name)
         heading.say(new.line)
         showAdd(selectedWords())
-        more.isHidden = new.corrections.isEmpty
+        more.isHidden = moreItems.isEmpty
+        ownPins.show(subject)
         list.show(new.rows, isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
         foot.show(isAsking ? new.question : nil, isAtOnce: isAnother)
@@ -145,6 +169,7 @@ final class CardPage: NSViewController {
         add.isHidden = true
         more.isHidden = true
         list.show([.note("\(card.name) is no longer among the people and places.")])
+        ownPins.show(nil)
         foot.show(nil, isAtOnce: false)
     }
 
@@ -232,11 +257,15 @@ final class CardPage: NSViewController {
     }
 
     @objc private func showAdding() { open(addingItems, from: add) }
-    @objc private func showMore() {
-        guard let card else { return }
+    @objc private func showMore() { open(moreItems, from: more) }
+
+    private var moreItems: [NSMenuItem] {
+        let corrections = (card?.corrections ?? []).map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
         // Who has no name of their own has no corrections either.
-        let rename = onRename.map { rename in [NSMenuItem.doing("Rename everywhere…") { rename(card.id) }, .separator()] } ?? []
-        open(rename + card.corrections.map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }, from: more)
+        let rename = onRename.flatMap { rename in card.map { card in [NSMenuItem.doing("Rename everywhere…") { rename(card.id) }] } } ?? []
+        guard desk.session.isEditable, let subject else { return rename + corrections }
+        let show = NSMenuItem.doing(Pinboard.showTitle) { [weak self] in self?.onShowOnPinboard(ItemID(subject.uuid)) }
+        return rename + [show] + (corrections.isEmpty ? [] : [.separator()]) + corrections
     }
 
     @objc private func goBack() { onBack() }

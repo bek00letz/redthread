@@ -56,6 +56,15 @@ class AppTestCase: XCTestCase {
         choose(inOpenMenu: title, line: line)
     }
 
+    /// As a careful hand does it. `press(forDuration:thenDragTo:)` is a finger: it presses no button of the mouse, so on a Mac
+    /// no drag ever begins.
+    func drag(_ start: XCUICoordinate, to end: XCUICoordinate, holding: TimeInterval) {
+        start.click(forDuration: 0.6, thenDragTo: end, withVelocity: .init(CGFloat(Self.dragSpeed)), thenHoldForDuration: holding)
+    }
+
+    /// Points in a second.
+    static let dragSpeed = 300.0
+
     func keep(_ name: String) {
         // Nothing under the pointer shows its tip or its highlight.
         pointElsewhere()

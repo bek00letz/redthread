@@ -1,0 +1,100 @@
+{
+ "pins": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "at": {
+    "x": 0,
+    "y": 0
+   },
+   "shows": {
+    "type": "card",
+    "of": "item:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a60",
+    "name": "Gone é"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "at": {
+    "x": 0,
+    "y": 0
+   },
+   "shows": {
+    "type": "card",
+    "of": "scene:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a61"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a03",
+   "at": {
+    "x": 0,
+    "y": 0
+   },
+   "shows": {
+    "type": "card",
+    "of": "series:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a62",
+    "name": "From another book",
+    "mood": "grey"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a04",
+   "at": {
+    "x": 0,
+    "y": 0
+   },
+   "shows": {
+    "type": "card",
+    "of": "nobody"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a05",
+   "at": {
+    "x": 0,
+    "y": 0
+   },
+   "shows": {
+    "type": "card",
+    "name": "No one"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a06",
+   "at": {
+    "x": 0,
+    "y": 0
+   },
+   "shows": {
+    "type": "card",
+    "of": "item:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a60",
+    "name": "Twice"
+   },
+   "belongsTo": [
+    "item:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a60"
+   ]
+  }
+ ],
+ "threads": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a14",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "type": "because",
+   "label": "why"
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a15",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "type": {
+    "name": "later"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a16",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "label": "a thread"
+  }
+ ]
+}

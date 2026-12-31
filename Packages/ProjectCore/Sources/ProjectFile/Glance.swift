@@ -142,7 +142,7 @@ private struct Survey {
         guard isFolder(found) else { throw ProjectGlance.Failure.notAProject }
         var marks = ["\(found.st_ino)"]
         changed = Date(timeIntervalSince1970: TimeInterval(found.st_mtimespec.tv_sec))
-        var paths = [PartPath.manifest, PartPath.project, PartPath.story, PartPath.decisions]
+        var paths = [PartPath.manifest, PartPath.project, PartPath.story, PartPath.decisions, PartPath.board]
         let sections = root.appending(path: PartPath.sections, directoryHint: .isDirectory)
         if let found = try look(sections), isFolder(found) {
             paths += try FileManager.default.contentsOfDirectory(atPath: sections.path).sorted()

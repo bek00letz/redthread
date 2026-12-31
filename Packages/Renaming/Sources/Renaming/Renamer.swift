@@ -41,10 +41,6 @@ public struct Renamer: Sendable {
     }
 }
 
-extension TextPlace {
-    fileprivate var isNote: Bool { switch self { case .sectionNote, .sceneNote, .itemNote: true; default: false } }
-}
-
 /// One form of the name, ready to be looked for.
 struct Pattern {
     var form: NameForm
@@ -381,7 +377,7 @@ struct Search {
             let isWhole = range == 0..<plain.utf16.count
             return isWhole && !notNames.contains(plain) && sharing(hit.pattern.form).isEmpty ? result(.sure, [.itsOwnName]) : result(.look, [.notRead] + doubts)
         // Nobody reads the notes, so nothing is known against them. What the words themselves leave open is still asked.
-        case .sectionNote, .sceneNote, .itemNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
+        case .sectionNote, .sceneNote, .itemNote, .pinnedNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
         default: return unread()
         }
     }

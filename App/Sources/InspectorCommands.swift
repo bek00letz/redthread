@@ -36,7 +36,8 @@ extension ProjectSplitController {
         inspector.people.authorMoved()
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
-        inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) })
+        let chapter = editor.map { Subject.section($0.section) }
+        inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) }, [owner.map { pinboard.subject(of: $0) }, chapter].compactMap(\.self))
         if inspector.isShowingLastPlaces { inspector.lastPlaces.keep { session.project.section(of: $0.id) != nil } }
     }
 
@@ -97,6 +98,7 @@ extension ProjectSplitController {
     /// - Parameter list: the list that led there, if it isn't the card.
     func look(at place: ProjectSession.Place, from list: NSView? = nil) {
         rememberPlace()
+        showPage()
         if isOnPage(view.window?.firstResponder as? NSView) { if let list { view.window?.makeFirstResponder(list) } else { inspector.people.focus() } }
         editor?.look(at: place)
     }
@@ -104,6 +106,7 @@ extension ProjectSplitController {
     /// The author wants to change these words.
     private func write(after place: ProjectSession.Place) {
         rememberPlace()
+        showPage()
         editor?.write(after: place)
         focusTextFromList()
     }

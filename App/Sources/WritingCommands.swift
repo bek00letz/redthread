@@ -19,6 +19,7 @@ extension ProjectSplitController {
     @objc func addSection(_ sender: Any?) {
         guard let offer = (sender as? NSMenuItem)?.representedObject as? ProjectForm.Offer else { return }
         guard let there = session.project.existing(offer) else { return add(offer) }
+        showPage()
         rememberPlace()
         editor?.show(there)
         editor?.focus()
@@ -27,6 +28,7 @@ extension ProjectSplitController {
     @objc func newChapter(_ sender: Any?) { add(ProjectForm.named(session.project.form).usualSection) }
 
     private func add(_ offer: ProjectForm.Offer) {
+        showPage()
         editor?.finishTyping()
         rememberPlace()
         do {
@@ -173,6 +175,7 @@ extension ProjectSplitController {
 
     private func step(_ change: Int) {
         guard let next = neighbour(change) else { return }
+        showPage()
         editor?.show(next)
         editor?.focus()
     }
@@ -256,12 +259,14 @@ final class ProjectWindow: NSWindow {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        // No letter is lost, whatever closed a moment ago.
+        // No letter is lost or written out of sight, whatever closed a moment ago.
         if event.type == .keyDown { keyboard?.neverNobodys() }
         super.sendEvent(event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // Paste and Cut come here first.
+        keyboard?.neverNobodys()
         if super.performKeyEquivalent(with: event) { return true }
         guard let step = RowStep(event) else { return false }
         onStep(step)

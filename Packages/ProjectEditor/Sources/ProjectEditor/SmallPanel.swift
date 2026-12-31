@@ -72,6 +72,8 @@ public final class SmallPanel: NSObject, NSPopoverDelegate {
             new.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: edge)
         }
         if !isOpen { new.anchor?.removeFromSuperview() }
+        // At once. While it fades in, a letter would still go to whatever is behind it.
+        if isOpen { (content as? any KeyboardKeeper)?.focus() }
         return isOpen
     }
 
@@ -91,6 +93,13 @@ public final class SmallPanel: NSObject, NSPopoverDelegate {
     public var size: NSSize {
         get { popover?.contentSize ?? .zero }
         set { if let popover, popover.contentSize != newValue { popover.contentSize = newValue } }
+    }
+
+    /// AppKit can have chosen another view in the meantime. Whoever is typing in there already isn't disturbed.
+    public func popoverDidShow(_ notification: Notification) {
+        guard let popover, notification.object as? NSPopover === popover, let keeper = popover.contentViewController as? any KeyboardKeeper,
+              (keeper.view.window?.firstResponder as? NSView)?.isDescendant(of: keeper.view) != true else { return }
+        keeper.focus()
     }
 
     public func popoverWillClose(_ notification: Notification) {

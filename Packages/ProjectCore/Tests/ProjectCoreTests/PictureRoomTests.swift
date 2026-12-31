@@ -229,7 +229,7 @@ struct PictureRoomTests {
 
     @Test("What this version doesn’t know, and what was set aside, can use a picture too")
     func unknownUses() throws {
-        for path in ["board.json", "damaged/notes.txt", "versions/later/board.json"] {
+        for path in ["plans.json", "damaged/notes.txt", "versions/later/board.json"] {
             var book = try Book()
             let unused = try book.addUnused(), place = book.file.appending(path: path)
             try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -369,6 +369,7 @@ extension RenameList {
         case .sceneTitle: "Scene title"
         case .sectionNote, .sceneNote: "Note"
         case .itemNote: "Note on a card"
+        case .pinnedNote: "On the pinboard"
         case .pictureDescription: "Description of a picture"
         case .worldName: "Name of a world"
         case .itemName, .itemOtherName: "Name on a card"

@@ -39,6 +39,7 @@ final class FindController {
 
     func open(inProject: Bool, isReplacing: Bool? = nil, words: String? = nil) {
         guard let editor = split.editor else { return }
+        split.showPage()
         editor.finishTyping()
         split.renaming.close()
         let place = editor.selection

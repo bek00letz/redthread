@@ -4,7 +4,7 @@ import XCTest
 /// Another name everywhere, from the card to one undo. Every word is invented, and no model helps, so every Mac finds the same.
 final class RenameTests: AppTestCase {
     private var window: XCUIElement { app.windows.firstMatch }
-    private var name: XCUIElement { window.textFields["NewName"].firstMatch }
+    private var newName: XCUIElement { window.textFields["NewName"].firstMatch }
     private var list: XCUIElement { window.tables["RenameList"].firstMatch }
     private var change: XCUIElement { window.buttons["RenameEverywhere"].firstMatch }
 
@@ -16,7 +16,7 @@ final class RenameTests: AppTestCase {
         row.click()
         window.buttons["CardMore"].firstMatch.click()
         app.menuItems["Rename everywhere…"].firstMatch.click()
-        assertComes(name, "The field for the new name")
+        assertComes(newName, "The field for the new name")
         // The keyboard is in it already.
         app.typeText("Vera Lind")
         assertComes(answer("Yes"), "The one question")

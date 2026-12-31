@@ -1,0 +1,3 @@
+# Builds that people have, by the commit they were made from. What the app writes today must never make a book
+# unreadable or read-only for any of them. Add one when it is installed, and take none away.
+64aef1e9f7844e18810eb7513802269c1fc379bf The first one with everything of 1.2, before the pinboard

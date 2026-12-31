@@ -114,7 +114,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             MainMenu.item("Delete", #selector(ProjectSplitController.deleteRow(_:))),
         ]
         // The page the author is at is open already, so only a row has this.
-        let beside = row == nil ? [] : [openBeside(), .separator()]
+        let beside = row == nil ? [] : [openBeside(), Pinboard.showRow(), .separator()]
         for item in beside + items { item.representedObject = row }
         let choices = rowLabels(for: row, labels)
         if areUsed { return beside + items + [.separator(), .sectionHeader(title: "Label")] + choices }

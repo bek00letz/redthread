@@ -54,7 +54,7 @@ A book-making app, not a text editor with extras. Think of the script supervisor
 
 Wanted by the author. This replaces the earlier advice in FLOW-REVIEW.md to leave out word goals and templates.
 
-- **Pinboard, not a research folder.** An open surface where pictures, sketches, clippings, PDFs, links and notes lie in plain sight and are arranged by hand. Nothing is a file name in a list. Anything pinned can also belong to a person, place or scene, and then shows on that card and beside the writing. The app never rearranges it.
+- **Pinboard, not a research folder.** An open surface where pictures, sketches, clippings, PDFs, links and notes lie in plain sight and are arranged by hand. Nothing is a file name in a list. Anything pinned can also belong to a person, place or scene, and then shows on that card and beside the writing. The app never rearranges it. Decided by the author: this is where things come in from the outside, while the people, plot and map boards show what comes out of the text. The app does neither by itself, but both are easy by hand: a character can be brought onto the pinboard, and a photo can be given to a place. A note that belongs to someone is also the "In your head" note on their card. It has its own entry in the sidebar. See [DESIGN.md](DESIGN.md#the-pinboard).
 - **Word counts and targets.** For the project, a section or a day. Quiet until asked for. No streaks and no scolding.
 - **Writing history.** How much was written each day and where in the book. Off to the side, for the author only.
 - **Labels on scenes.** The author's own names and colours, such as "needs work" or "done". Shown in the sidebar and on scene cards, and usable as a filter.

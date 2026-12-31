@@ -143,6 +143,7 @@ extension ProjectSplitController {
             return updateHoles()
         }
         rememberPlace()
+        showPage()
         guard isDone else { return editor?.look(at: hole) ?? () }
         guard editor?.offer(hole) == false else { return focusTextFromList() }
         // The footnote it is in has the keyboard. The list takes it once more after a click.

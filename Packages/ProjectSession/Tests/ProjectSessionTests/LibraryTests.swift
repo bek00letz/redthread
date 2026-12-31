@@ -245,7 +245,7 @@ struct LibraryTests {
         await library.refresh()
         let states = Dictionary(uniqueKeysWithValues: library.projects.map { ($0.title, $0.state) })
         #expect(states == [
-            "Good": .here, "Gone": .missing(.gone), "Newer": .newer(FormatVersion(major: 9, minor: FormatVersion.current.minor)), "Part": .damaged(.parts(1)),
+            "Good": .here, "Gone": .missing(.gone), "Newer": .newer(FormatVersion(major: 9, minor: 2)), "Part": .damaged(.parts(1)),
             "Order": .damaged(.readOnly), "Nothing": .damaged(.everything), "Replaced": .missing(.replaced),
             "Trashed": .missing(.inTrash), "Locked": .missing(.notAllowed),
         ])

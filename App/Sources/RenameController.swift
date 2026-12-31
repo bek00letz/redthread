@@ -57,15 +57,14 @@ final class RenameController {
     /// Nothing they said here is kept, and they are back where they wrote.
     func close() {
         guard isShown else { return }
-        let hadKeyboard = (list.view.window?.firstResponder as? NSView)?.isDescendant(of: list.view) == true
         waiting?.cancel()
         (draft, shown, isPressed) = (nil, nil, false)
+        // Before it goes, so that the next letter is already where they wrote.
+        if split.keyboard?.isIn(list.view) == true { split.editor?.comeBack() }
+        split.keyboard?.leave(list.view)
         split.sidebar.cover(with: nil)
         split.giveSidebarBack()
         people.isAsking = true
-        guard hadKeyboard else { return }
-        split.editor?.comeBack()
-        split.giveKeyboardBack()
     }
 
     /// The rows of the sidebar are needed.
@@ -134,6 +133,12 @@ final class RenameController {
     // MARK: What the author does
 
     private func go(to place: RenameList.Place) {
+        if case .pinnedNote(let pin) = place.id.place {
+            split.pinboard.open(showing: pin)
+            // As with a place on the page: they often look at one after the other.
+            list.view.window?.makeFirstResponder(list.list.table)
+            return
+        }
         guard let section = place.section else { return }
         var range = 0..<0
         if case .block(let block) = place.id.place, let found = session.project.sections[section], let words = session.project.passage(in: block, place.id.from..<place.id.from + place.length) {

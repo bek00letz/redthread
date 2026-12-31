@@ -45,6 +45,11 @@ struct RestoringTests {
             silent.goBack(to: old)
             #expect(silent == old, "seed \(seed)")
             whole.decisions = old.decisions
+            // From before the first pin, it says nothing about the board.
+            if old.board == nil {
+                #expect(whole.board == now.board, "seed \(seed)")
+                whole.board = nil
+            }
             #expect(whole == old, "seed \(seed)")
 
             for id in old.outline.all {

@@ -5,7 +5,7 @@ import StoryCards
 
 /// Another name for somebody or somewhere, everywhere in the project, in the sidebar's place like everything that is found.
 /// Every row shows its sentence as it will be. What only the author can decide comes first and waits for them.
-final class RenameListController: NSViewController {
+final class RenameListController: NSViewController, KeyboardKeeper {
     var onChange: (RenameDraft) -> Void = { _ in }
     var onGo: (RenameList.Place) -> Void = { _ in }
     var onRename: () -> Void = {}

@@ -1,6 +1,6 @@
 # The project file
 
-Status: format 1.2. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
+Status: format 1.3. A book without a pinboard is still written as 1.2. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
 
 A project is a folder that the Finder shows as one document. Inside are plain text files (JSON) and the pictures exactly as they were added. The author's words can be read with any text editor, without this app.
 
@@ -13,8 +13,9 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 | `sections/<identity>.json` | One chapter, story, essay, poem or act: its words and everything in them |
 | `story.json` | People, places, questions and other items: their identity and what the author said about them |
 | `decisions.json` | The author's decisions, including the kind they gave a card and what they said about people, facts and dates |
+| `board.json` | The pinboard. Only in a book in which something was pinned |
 | `history/<year>.json` | How many words were written on which day, in which section |
-| `assets/<fingerprint>.<type>` | Pictures, never recompressed. The same picture is stored once. |
+| `assets/<fingerprint>.<type>` | Pictures, and PDFs from the pinboard, never recompressed. The same file is stored once. |
 | `versions/` | Named versions of the whole project. Chapters that did not change between versions share one copy. |
 | `damaged/` | Files that could not be read, set aside when the project needed their name |
 
@@ -176,7 +177,36 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 - A day that can't be read stays in the file as it is, and the question stays away.
 - `Packages/StoryReading` turns these into its own types and back, in one file.
 
+## The pinboard
+
+`board.json` holds what the author pinned: `pins` and `threads`. It comes with the first pin and stays from then on, also when the last pin is gone or Undo went back before the first. So an empty board and no board are two things: an empty one says there are no pins, none says nothing.
+
+| A pin | |
+|---|---|
+| `id` | Its identity |
+| `at` | `x` and `y` of its upper left corner, in points of the board, to a hundredth |
+| `size` | `width` and `height` of what it shows, without the strip below it. A picture and a PDF get it when they are pinned, so that their room is known before the file has been read. Otherwise only if the author chose them |
+| `shows` | `picture` (`asset`, `name`), `pdf` (`asset`, `page`, `name`), `note` (`text`), `clipping` (`text`, `source`), `link` (`address`, `title`) or `card` (`of`, `name`) |
+| `belongsTo` | People, places, chapters and scenes, such as `item:<identity>` or `scene:<identity>` |
+
+A later pin in the list lies above an earlier one. A thread has `id`, `from`, `to` and perhaps a `label`.
+
+- **Nothing here is text of the book.** It isn't counted, exported, searched or read by the memory, and the app puts nothing here by itself. A rename offers the author's own notes as a group of their own. Clippings, links and PDFs are somebody else's words and never change.
+- **A `card` is a person, place, chapter or scene of the book,** named in `of` by its identity, such as `item:<identity>`. It is the same one, so its name, kind and colour are looked up and not stored, and joining leads to the one that remains. `name` is what it was called last, for a card whose own is gone. It is written down when the board changes and when somebody goes, not with every new name: that is no change of the board.
+- **Belonging, threads and cards are three things.** A thread to somebody's card doesn't make a pin belong to them.
+- **A tie with a `type` is of a kind this version doesn't know.** It is kept, never shown as a thread, and goes only with one of its pins.
+- **A note is stored in one place.** The author's one text about a scene, chapter, person or place is the `note` of that scene, section or item, as before. A note that was pinned is in its pin, and `belongsTo` says whose it is. "In your head" shows the first and then the pinned ones, and a change goes to where the note is stored. Neither is ever copied into the other.
+- **Whom a pin belongs to is kept as the author said it,** and worked out when it is shown (`Belongings`). When two items become one, the pin belongs to the one that remains, and to its own again if that is undone. Telling people apart moves nothing: whoever had the card keeps the pins. A scene that is joined hands its pins to the one it is in, or to the chapter if it became part of the opening.
+- **A person, place or scene that is deleted leaves the pin.** It belongs to nobody then, and to them again if Undo or a version brings them back.
+- **A pin taken off the board takes its threads along.**
+- **A pin of a kind this version doesn't know** stays with all its fields, as does an unknown owner or field.
+- **A pin without an identity or a place, or with a number that isn't one,** makes the board a damaged part. The book opens without it, the file stays byte for byte, and it is set aside when something new is pinned.
+- **For everything else it is a part like any other:** listed in the manifest, waited for when it is still to come, kept in versions, written in the journal. What a pin shows counts as used.
+
 ## Going back to an older version
+
+**A version without a board leaves the current one alone.** It is from before the first pin, or a program made it that doesn't know boards. The same goes for one whose board can't be read.
+
 
 **Everything is as it was, except what the author has said since.** They should not have to say it twice.
 
@@ -400,6 +430,7 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 - **Major version:** anything else.
 - **What an older program does with a new field** when it edits: a field on a scene, section, item or decision stays with that record, and is copied when the scene or section is duplicated. A field on a paragraph is copied to both halves when the paragraph is split, so nothing that must be unique belongs there. Passages follow the words only in `decisions`.
 - Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
+- **No book may become unreadable or read-only for a build that people have.** `Tools/OlderBuild/run.py` takes those builds' own file code from git, lists them in `builds.txt`, and lets them take turns with this one on the same books.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
 
 ### What each version added
@@ -408,6 +439,9 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 |---|---|
 | 1.1 | Labels, word targets, and `names` and `world` in decisions |
 | 1.2 | `comesBack`, `real` and `conclusions` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
+| 1.3 | `board.json`, the pinboard. A book says 1.3 only if it or one of its versions has a board; otherwise it is written as 1.2, byte for byte as before |
+
+**With a board, a program that only knows 1.2** opens and saves the book and carries the board and its files along byte for byte. It leaves the board out of the versions it makes, and removes no picture from such a book. It doesn't announce a board that is still to come; when it arrives, it is there. Unsaved writing of a newer build that ended in a crash becomes a separate copy when the older one opens the book.
 
 ## Checked on paper for later
 
@@ -415,7 +449,6 @@ Nothing here is built. Each fits as a minor version, without changing what exist
 
 | Later | How it would fit | Take care |
 |---|---|---|
-| **Pinboard** with pictures, PDFs, notes, links and free positions | A new `board.json`: pins with an identity, a position, what they show, and the item or scene they belong to. Files go in `assets/` under their fingerprint. | An older program carries the file but leaves it out of the versions it makes. A version without a board must leave the current one alone. |
 | **Margin comments** on a passage | Decisions of a new kind, with the comment in `answer` and new fields for who made it, its sources and whether it was looked at. | A list of their own would not follow the words in an older program. |
 | **Suggested wording** beside a passage | A decision of a new kind, with its passage and a new field for the wording. | It is not text of the book: not counted, exported or read by the memory. |
 | **People and places shared in a series** | Each book keeps its own item, with a new field naming the shared identity, and the project names its series. Each book opens alone. Copying a person to another project gives a new item with the same shared identity. | The shared identity is a link, not the item's own. Facts kept once for all books need a file of their own beside them. |

@@ -115,6 +115,23 @@ struct RenameListTests {
         await session.close()
     }
 
+    @Test func pinnedNotesAreAGroupOfTheirOwn() async throws {
+        let (session, reader) = try await open(), draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        #expect(!list(draft, session, reader).rows.contains { if case .heading(let one) = $0 { one.group == .notes } else { false } })
+        let at = PinPlace(x: 0, y: 0), note = try #require(try session.addPin(.note("Who has the key of Ilse Brandt?"), at: at))
+        try session.addPin(.clipping("Ilse Brandt was seen.", source: "Ilse Brandt"), at: at)
+        try await wait { reader.isCurrent && reader.isAtRest }
+        var open = draft
+        open.turned.insert(.notes)
+        let shown = list(open, session, reader), places = places(shown, .notes)
+        #expect(places.map(\.id.place) == [.pinnedNote(note)] && places.first?.spot == "On the pinboard" && places.first?.answer == .change)
+        open.answers[places[0].id] = .keep
+        #expect(list(open, session, reader).count == shown.count - 1)
+        try await session.rename(shown, undoName: "Rename", keeping: "Before")
+        #expect(session.project.board?.pins.map(\.shows) == [.note("Who has the key of Vera Lind?"), .clipping("Ilse Brandt was seen.", source: "Ilse Brandt")])
+        await session.close()
+    }
+
     @Test func aProjectThatChangedIsLeftAlone() async throws {
         let (session, reader) = try await open(), list = list(try draft("Ilse Brandt", "Vera Lind", reader), session, reader)
         try session.type("Then. ", replacing: 0..<0, in: session.project.outline.all[0])
