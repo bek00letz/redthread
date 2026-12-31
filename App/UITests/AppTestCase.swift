@@ -72,6 +72,29 @@ class AppTestCase: XCTestCase {
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.02)).hover()
     }
 
+    /// Whether a part of the window shows nothing but one colour. Some things are there for VoiceOver without being
+    /// seen, so only the picture can tell.
+    func isBlank(_ part: CGRect) -> Bool {
+        guard let image = app.windows.firstMatch.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
+        let scale = CGFloat(image.width) / app.windows.firstMatch.frame.width
+        guard let cut = image.cropping(to: CGRect(x: part.minX * scale, y: part.minY * scale, width: part.width * scale, height: part.height * scale)),
+              let context = CGContext(
+                  data: nil, width: cut.width, height: cut.height, bitsPerComponent: 8, bytesPerRow: cut.width * 4,
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+              ) else { return false }
+        context.draw(cut, in: CGRect(x: 0, y: 0, width: cut.width, height: cut.height))
+        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        var least = [255, 255, 255], most = [0, 0, 0]
+        for pixel in 0..<(cut.width * cut.height) {
+            for part in 0..<3 {
+                let value = Int(bytes[pixel * 4 + part])
+                least[part] = min(least[part], value)
+                most[part] = max(most[part], value)
+            }
+        }
+        return zip(least, most).allSatisfy { $1 - $0 <= 8 }
+    }
+
     func wait(_ what: String, _ isTrue: () -> Bool, line: UInt = #line) {
         let end = Date().addingTimeInterval(8)
         while !isTrue(), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
