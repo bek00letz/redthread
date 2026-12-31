@@ -40,14 +40,15 @@ public enum LanguageRules {
     public static let articles: Set<String> = ["the", "a", "an"]
 
     /// Signs that a name belongs to more than one person.
-    static let markersBefore: Set<String> = ["another", "other", "different", "second", "younger", "elder", "older"]
-    static let markersAfter: Set<String> = ["elder", "younger", "senior", "junior", "sr", "jr", "ii", "iii"]
+    static let markersBefore: Set<String> = ["another", "other", "different", "second"]
 
     /// Words before a name that tell one from another with the same name, and which of the two they mean.
     static let sides: [String: Side] = ["old": .elder, "older": .elder, "elder": .elder, "big": .elder, "young": .younger, "younger": .younger, "little": .younger]
     static let sideEndings: [String: Side] = ["senior": .elder, "sr": .elder, "elder": .elder, "junior": .younger, "jr": .younger, "younger": .younger, "ii": .younger, "iii": .younger]
     /// "The younger Mara" has an elder one beside her. "Old Tom" may be the only Tom.
     static let comparatives: Set<String> = ["older", "elder", "younger"]
+    /// "The less", "the sadder"
+    static func isMeasure(_ word: String) -> Bool { ["more", "less", "worse"].contains(word) || word.count > 4 && word.hasSuffix("er") }
     static let demonstratives: Set<String> = ["this", "that"]
     static let countWords: Set<String> = ["two", "both", "three", "four", "several"]
     static let callingWords: Set<String> = ["called", "named", "christened"]

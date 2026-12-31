@@ -119,7 +119,7 @@ public struct Namesakes: Sendable {
                 // "Old Tom looked at Tom": next to somebody who is called something else, the bare name may be either.
                 if !signs.shown.isEmpty { return bare == nil && signs.shown.count == 1 ? .alone(signs.shown.first!) : .open }
             }
-            return isAuthors ? bare.map(Guess.near) ?? .open : .open
+            return bare.map { isAuthors ? .near($0) : .alone($0) } ?? .open
         }
     }
 }
@@ -144,6 +144,8 @@ struct Mark: Sendable {
     /// The name with these words. For a relation only the name.
     var words: ClosedRange<Int>
     var introduction: ClosedRange<Int>?
+    /// "Also called Tom"
+    var saysAlso = false
 }
 
 extension Forms {
@@ -169,7 +171,7 @@ extension Forms {
         guard first > 0, words[first].continues(words[first - 1]) else { return nil }
         let isThe = key(first - 2) == "the" && words[first - 1].continues(words[first - 2])
         if let side = LanguageRules.sides[key(first - 1)] {
-            if LanguageRules.comparatives.contains(key(first - 1)) { return isThe ? Mark(side: side, strength: .comparative, words: (first - 2)...last) : nil }
+            if LanguageRules.comparatives.contains(key(first - 1)) { return isThe && !isMeasured(hit) ? Mark(side: side, strength: .comparative, words: (first - 2)...last) : nil }
             // "The old Tom would have laughed" is the same one, as he was.
             return LanguageRules.articles.contains(key(first - 2)) || LanguageRules.demonstratives.contains(key(first - 2)) ? nil : Mark(side: side, strength: .weak, words: (first - 1)...last)
         }
@@ -182,11 +184,28 @@ extension Forms {
         let words = blocks[hit.block].words
         func key(_ index: Int) -> String { words.indices.contains(index) ? words[index].key.lowercased() : "" }
         var at = hit.first - 1
-        if LanguageRules.callingWords.contains(key(at)), LanguageRules.alsoWords.contains(key(at - 1)) { at -= 2 }
+        let saysAlso = LanguageRules.callingWords.contains(key(at)) && LanguageRules.alsoWords.contains(key(at - 1))
+        if saysAlso { at -= 2 }
         guard at > 0, let side = LanguageRules.relations[key(at)], words[at].isLowercase else { return nil }
         // "his little grandson", "Tom’s grandson"
         guard let owner = (max(0, at - 3)..<at).last(where: { LanguageRules.possessives.contains(key($0)) || words[$0].isPossessive }) else { return nil }
-        return Mark(side: side, strength: .relation, words: hit.first...hit.last, introduction: owner...hit.last)
+        return Mark(side: side, strength: .relation, words: hit.first...hit.last, introduction: owner...hit.last, saysAlso: saysAlso)
+    }
+
+    /// "The older Tom got, the less he said" compares him with himself.
+    private func isMeasured(_ hit: Hit) -> Bool {
+        let words = blocks[hit.block].words
+        return words.indices.dropFirst(hit.last + 2).prefix { !words[$0].startsSentence(after: words[$0 - 1]) }.contains { index in
+            words[index - 1].key.lowercased() == "the" && LanguageRules.isMeasure(words[index].key.lowercased())
+        }
+    }
+
+    /// "The other Ann", with these words.
+    func otherOne(_ hit: Hit) -> Hit? {
+        let words = blocks[hit.block].words
+        guard blocks[hit.block].isEnglish, hit.first > 0, words[hit.first].continues(words[hit.first - 1]),
+              LanguageRules.markersBefore.contains(words[hit.first - 1].key.lowercased()) else { return nil }
+        return Hit(block: hit.block, first: hit.first - 1, last: hit.last, isShouted: false)
     }
 
     /// Whether no sentence ends between two words of one paragraph.

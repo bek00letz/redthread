@@ -34,6 +34,14 @@ extension Project {
     }
 }
 
+extension Project {
+    /// Those whom only the author's own word sets apart from somebody with the same name. Nothing says what they are called,
+    /// because the name is the other one's too.
+    var toldApart: Set<ItemID> {
+        Set(decisions.filter { $0.kind == .mention && $0.names.isEmpty && $0.subjects.count == 1 }.map { ItemID($0.subjects[0].uuid) })
+    }
+}
+
 extension StoryRecord {
     /// Whom an answer means who may be known by name only: the item of the project, whoever has the identity in this
     /// reading, or whoever alone is called what the answer says. An identity may change with a rename or on another Mac.
@@ -42,8 +50,12 @@ extension StoryRecord {
         let id = ItemID(decision.subjects[0].uuid)
         if let item = project.item(id) { return item.id }
         guard entity(id) == nil, let name = decision.names.first, let world = decision.world else { return id }
-        let called = entities(named: name.string, in: world)
-        return called.count == 1 ? called[0].id : id
+        // Whoever was told apart from somebody with the same name is never taken for that one.
+        let apart = project.toldApart
+        guard !apart.contains(id) else { return id }
+        let called = entities(named: name.string, in: world).filter { !apart.contains($0.id) }
+        let exact = called.filter { $0.label == name.string }
+        return called.count == 1 ? called[0].id : exact.count == 1 ? exact[0].id : id
     }
 }
 
