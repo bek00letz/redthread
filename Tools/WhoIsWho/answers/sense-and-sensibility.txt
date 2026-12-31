@@ -28,8 +28,8 @@ young John: John, John Middleton
 young William: William, William Middleton
 Annamaria: Annamaria, Annamaria Middleton
 
-Colonel Brandon: Colonel Brandon, Brandon, Colonel
-Eliza: Eliza, Eliza Brandon, Eliza Williams
+Colonel Brandon: Colonel Brandon, Mr. Brandon, Brandon, Colonel
+Eliza: Eliza, Eliza Brandon, Eliza Williams, Mrs. Brandon
 her daughter: Eliza, Miss Williams, Eliza Williams
 Willoughby: Willoughby, Mr. Willoughby, John Willoughby, Mr. John Willoughby
 Mrs. Smith: Mrs. Smith
