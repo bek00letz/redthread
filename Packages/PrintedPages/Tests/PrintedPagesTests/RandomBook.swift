@@ -61,7 +61,7 @@ struct RandomBook {
             if depth < 2, dice.chance(10) {
                 inlines.append(.footnote(Footnote(id: ids.make(), content: (0..<dice.roll(4)).map { _ in block(depth: depth + 1) })))
             } else if dice.chance(5) {
-                let caption = depth < 2 && dice.chance(50) ? [block(depth: 2)] : []
+                let caption = depth < 2 && dice.chance(50) ? [block(depth: depth + 1)] : []
                 inlines.append(.picture(Picture(id: ids.make(), asset: Self.gull, placement: .inText, alternativeText: "A gull", caption: caption)))
             } else {
                 var marks = Marks()

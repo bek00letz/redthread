@@ -14,7 +14,7 @@ enum OlderProgram {
         ],
         2: [PartPath.decisions: ["comesBack", "real"]],
         // Came later without a number of its own. To know 2 here is to know 1.2 as it was before.
-        3: [PartPath.decisions: ["conclusions"]],
+        3: [PartPath.decisions: ["conclusions"], PartPath.project: ["pages"]],
     ]
 
     /// - Parameter minor: the newest version the older program knows.

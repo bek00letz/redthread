@@ -587,6 +587,9 @@ extension RandomSession {
             if let scene = section.scenes.first { try project.updateScene(scene.id) { $0.wordTarget = target } }
             project.wordTarget = pick([nil, 80_000])
             project.dayTarget = pick([nil, 500])
+            // An older program doesn't know this one.
+            let plan: PagePlan? = pick([nil, PagePlan(kind: .book, size: .a5), PagePlan(kind: "scroll", size: nil)])
+            if minor == FormatVersion.current.minor { project.pages = plan }
         case 6, 7:
             note("answer")
             let names = (0..<number(1..<3)).map { _ in ExactString(pick(["Marrow", "ferry", words()])) }

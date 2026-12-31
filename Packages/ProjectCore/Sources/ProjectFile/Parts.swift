@@ -98,6 +98,7 @@ package enum ProjectParts {
         fields.set("form", name: project.form)
         fields.set("wordTarget", project.wordTarget.map(JSON.integer))
         fields.set("dayTarget", project.dayTarget.map(JSON.integer))
+        fields.set("pages", project.pages?.json)
         fields.set("outline", project.outline.json)
         fields.set("worlds", project.worlds)
         fields.set("kinds", project.kinds)
@@ -150,6 +151,7 @@ package enum ProjectParts {
             project.form = try fields.name("form") ?? .novel
             project.wordTarget = try fields.integer("wordTarget")
             project.dayTarget = try fields.integer("dayTarget")
+            project.pages = fields.value("pages").map(PagePlan.init(json:))
             if let outline = fields.value("outline") {
                 project.outline = try Outline(json: outline, place: "project.outline")
             }

@@ -143,6 +143,7 @@ extension ProjectDifference {
             case .form: "the kind of book"
             case .labels: "the list of labels"
             case .targets: "the word targets"
+            case .pages: "the pages for printing"
             case .story: "the notes about the story"
             case .other: "other details"
             }
@@ -152,7 +153,7 @@ extension ProjectDifference {
 }
 
 extension ProjectDifference.Detail {
-    static let allInOrder: [Self] = [.title, .author, .form, .language, .labels, .targets, .story, .other]
+    static let allInOrder: [Self] = [.title, .author, .form, .language, .labels, .targets, .pages, .story, .other]
 }
 
 extension MarkedSection.Mark {

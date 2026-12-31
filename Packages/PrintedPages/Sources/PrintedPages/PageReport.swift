@@ -48,6 +48,11 @@ public struct PageReport: Hashable, Sendable {
     /// Losses first.
     public var lines: [Line] { Subject.allCases.compactMap { found[$0] } }
     public var hasLosses: Bool { found.keys.contains(where: \.isLoss) }
+    /// What whoever prints or sends the pages should know first, in one piece.
+    public var losses: String? {
+        let lines = lines.filter(\.subject.isLoss)
+        return lines.isEmpty ? nil : lines.map(\.sentence).joined(separator: " ")
+    }
     public func count(_ subject: Subject) -> Int { found[subject]?.count ?? 0 }
 
     mutating func add(_ subject: Subject, count: Int = 1, _ text: String = "") {

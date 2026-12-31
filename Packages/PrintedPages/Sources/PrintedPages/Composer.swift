@@ -10,6 +10,8 @@ struct Composer {
     var section: SectionID?
     /// Everything in the middle, as on a title page.
     var isCentred = false
+    /// How many footnotes the book has so far.
+    var notesBefore = 0
     /// The next paragraph is the first of a chapter or scene.
     private var startsPiece = true
     /// The next row stays on the page of the one above.
@@ -141,14 +143,8 @@ struct Composer {
     private mutating func add(_ block: TextBlock, _ outer: LanguageTag, _ quotation: QuotationMarks?) {
         let kind = block.kind, look = design.look(kind, level: block.header.level), language = block.header.language ?? outer
         if kind != .paragraph, design.looks[kind] == nil { report.add(.unknownKinds, kind.name.string) }
-        var captions: [TextBlock] = [], numbers: [(place: Int, note: Int)] = [], found: [Footnote] = []
-        let before = notes.count
-        let text = compose(block, outer, look, quotation, captions: &captions) { footnote, place in
-            found.append(footnote)
-            numbers.append((place, before + found.count - 1))
-            return "\(before + found.count)"
-        }
-        for footnote in found { add(footnote, language) }
+        var captions: [TextBlock] = [], numbers: [(place: Int, note: Int)] = []
+        let text = compose(block, language, look, quotation, captions: &captions, numbers: &numbers) { $0.notesBefore += 1; return "\($0.notesBefore)" }
 
         let isSame = previousKind == kind
         var indent = 0.0
@@ -166,16 +162,37 @@ struct Composer {
         isHeld = look.staysWithNext
         (previous, previousKind, startsPiece) = (look, kind, false)
 
-        for caption in captions {
-            var look = PageDesign.Look(), none: [TextBlock] = []
+        while !captions.isEmpty {
+            let caption = captions.removeFirst()
+            var look = PageDesign.Look(), inner: [TextBlock] = [], numbers: [(place: Int, note: Int)] = []
             (look.edge, look.scale) = (.centred, design.noteScale)
-            let text = compose(caption, language, look, nil, captions: &none) { _, _ in "*" }
-            append(set(text, look), height: design.leading)
+            // The writing page counts only what stands in the text itself.
+            let text = compose(caption, language, look, nil, captions: &inner, numbers: &numbers) { _ in "*" }
+            append(set(text, look), height: design.leading, noteNumbers: numbers)
+            captions = inner + captions
         }
     }
 
-    private mutating func add(_ footnote: Footnote, _ outer: LanguageTag) {
-        var start = "\(notes.count + 1)\u{2002}", lines: [SetLine] = []
+    /// The words of a paragraph, with the lines of its footnotes put aside.
+    /// - Parameter mark: what stands in the text for a footnote.
+    private mutating func compose(
+        _ block: TextBlock, _ outer: LanguageTag, _ look: PageDesign.Look, _ quotation: QuotationMarks?, captions: inout [TextBlock],
+        numbers: inout [(place: Int, note: Int)], mark: (inout Composer) -> String
+    ) -> SetText {
+        var found: [(footnote: Footnote, mark: String, place: Int)] = []
+        let text = compose(block, outer, look, quotation, captions: &captions) { composer, footnote, place in
+            found.append((footnote, mark(&composer), place))
+            return found[found.count - 1].mark
+        }
+        for one in found {
+            numbers.append((one.place, notes.count))
+            add(one.footnote, one.mark, block.header.language ?? outer)
+        }
+        return text
+    }
+
+    private mutating func add(_ footnote: Footnote, _ mark: String, _ outer: LanguageTag) {
+        var start = mark + "\u{2002}", lines: [SetLine] = []
         // One inside another follows it, as in Word files.
         var waiting = [footnote.content]
         while !waiting.isEmpty {
@@ -183,7 +200,7 @@ struct Composer {
             for (block, quotation) in zip(blocks, QuotationMarks.around(blocks, in: outer)) {
                 var look = design.look(block.kind, level: 1), captions: [TextBlock] = [], inner: [Footnote] = []
                 look.scale = min(look.scale, 1) * design.noteScale
-                let text = compose(block, outer, look, quotation, starting: start, captions: &captions) { nested, _ in
+                let text = compose(block, outer, look, quotation, starting: start, captions: &captions) { _, nested, _ in
                     inner.append(nested)
                     return "*"
                 }
@@ -224,10 +241,10 @@ struct Composer {
         flush()
     }
 
-    /// - Parameter number: what stands in the text for a footnote, told where it is.
+    /// - Parameter mark: what stands in the text for a footnote, told where it is.
     private mutating func compose(
         _ block: TextBlock, _ outer: LanguageTag, _ look: PageDesign.Look, _ quotation: QuotationMarks?, starting start: String = "",
-        captions: inout [TextBlock], number: (Footnote, Int) -> String
+        captions: inout [TextBlock], mark: (inout Composer, Footnote, Int) -> String
     ) -> SetText {
         let language = block.header.language ?? outer, base = letters(look, language)
         var text = SetText(), position = 0, link: ExactString?, closing = quotation?.after
@@ -260,7 +277,7 @@ struct Composer {
             case .footnote(let footnote):
                 var small = base
                 small.shift = 1
-                text.add(number(footnote, text.length), small, from: nil)
+                text.add(mark(&self, footnote, text.length), small, from: nil)
             case .picture(let picture):
                 report.add(.pictures, picture.alternativeText.string)
                 captions += picture.caption

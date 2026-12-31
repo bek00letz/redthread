@@ -93,6 +93,34 @@ struct FormatChangeTests {
         #expect(decision.json == json)
     }
 
+    @Test("What the author chose for printing is kept, and what this version doesn't know in it can't harm a project")
+    func pages() throws {
+        var package = ProjectPackage(project: try Samples.answered())
+        #expect(package.project.pages == nil)
+        try package.save(to: file)
+        #expect(try !String(decoding: Data(contentsOf: file.appending(path: "project.json")), as: UTF8.self).contains("\"pages\""))
+        package.project.pages = PagePlan(kind: .book, size: .a5)
+        try package.save()
+        let read = try ProjectPackage.open(file).project
+        #expect(read == package.project && read.pages?.kind == .book && read.pages?.size == .a5)
+
+        for text in [#"{"design": "scroll", "size": 7, "ribbon": [1, 2]}"#, #"["a5"]"#, "3", #""book""#] {
+            let odd = try JSON(data: Data(text.utf8)), url = file.appending(path: "project.json")
+            guard case .object(var fields) = try JSON(data: Data(contentsOf: url)) else { continue }
+            fields["pages"] = odd
+            let result = ProjectParts.decode(["project.json": .success(.object(fields))], fallbackID: read.id)
+            var project = result.project
+            #expect(!result.notices.contains { $0.kind == .damaged } && project.title == read.title, "\(text)")
+            #expect(project.pages?.size == nil)
+            #expect(try JSON(data: #require(ProjectParts.encode(project)["project.json"]).data) == .object(fields), "\(text)")
+            project.pages?.choose(.manuscript, .letter)
+            #expect(project.pages?.kind == .manuscript && project.pages?.size == .letter)
+            guard case .object(let before) = odd else { continue }
+            guard case .object(let after)? = project.pages?.json else { Issue.record("Nothing was chosen"); continue }
+            #expect(after["ribbon"] == before["ribbon"] && after["ribbon"] != nil)
+        }
+    }
+
     /// The same steps, once by this program and once by one that does not understand what was added since.
     /// The files must say the same afterwards.
     @Test("A program that knows only 1.0 or 1.1 edits a new file like this one does, and keeps what is new", arguments: [0, 1], 0..<4 as Range<UInt64>)

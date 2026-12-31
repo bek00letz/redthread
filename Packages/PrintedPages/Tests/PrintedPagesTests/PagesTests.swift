@@ -5,7 +5,7 @@ import Testing
 @testable import PrintedPages
 
 /// How pages look. The numbers hold for the fonts named here, in the versions macOS 27 brings.
-@Suite struct PagesTests {
+@MainActor @Suite struct PagesTests {
     private static let story = [
         "Nobody in Marrow End could remember a tide going out so far. By seven the boats lay on their sides in the mud like tired animals, and beyond them, where there should have been water, the old road had come up: two lines of black posts, and between them stones laid by people whose names were on no register in the parish.",
         "Ilse Varga stood on the harbour wall with her shoes in her hand. She had been told about the road all her life. Her aunt used to say it went to Saint Orrin and back in the time it takes to boil a ham, and that only a fool would try it without somebody waiting at the other end.",
@@ -71,8 +71,8 @@ import Testing
 
     @Test func twoRunsGiveTheSamePages() async throws {
         let project = try long(200)
-        async let one = Task.detached { try PrintedPages(project, design: .book(.a5)) }.value
-        async let two = Task.detached { try PrintedPages(project, design: .book(.a5)) }.value
+        async let one = PageMaker.shared.pages(of: project, design: .book(.a5))
+        async let two = PageMaker.shared.pages(of: project, design: .book(.a5))
         let (first, second) = try await (one, two)
         #expect(first.pages == second.pages && first.texts == second.texts)
     }
@@ -228,11 +228,30 @@ import Testing
                 let has = { (page: PrintedPage) in page.lines.contains { pages.texts[$0.text].block == block } }
                 return last ? pages.pages.lastIndex(where: has) : pages.pages.firstIndex(where: has)
             }
-            for block in blocks { #expect(try page(block.id, last: true) == page(#require(notes[block.id]))) }
+            for block in blocks {
+                let note = try #require(notes[block.id])
+                #expect(page(block.id, last: true) == page(note))
+            }
             #expect(pages.report == PageReport())
             let long = try #require(notes[blocks[30].id])
-            #expect(try #require(page(long, last: true)) > #require(page(long)))
+            let start = try #require(page(long)), end = try #require(page(long, last: true))
+            #expect(end > start)
         }
+    }
+
+    /// As on the writing page: through the whole book, and one in a caption has a star.
+    @Test func footnotesAreCountedThroughTheBook() throws {
+        var book = Book()
+        func note(_ words: String) -> Inline { .footnote(Footnote(id: book.ids.make(), content: [book.block(words)])) }
+        for number in 1...2 {
+            let caption = TextBlock(header: BlockHeader(id: book.ids.make()), inlines: [.text("The gull", .none), note("Drawn from life")])
+            let gull = try #require(AssetName(data: Data("gull".utf8), fileExtension: "png"))
+            let picture = Picture(id: book.ids.make(), asset: gull, placement: .inText, caption: [caption])
+            let block = TextBlock(header: BlockHeader(id: book.ids.make()), inlines: [.text("Look", .none), note("First of \(number)"), .picture(picture), note("Then")])
+            try book.add("Night", .chapter, [[block]])
+        }
+        let pages = try PrintedPages(book.project, design: .manuscript(.a4)), last = try #require(pages.pages.last)
+        #expect(pages.lines(last).suffix(5) == ["Look34", "The gull*", "3\u{2002}First of 2", "4\u{2002}Then", "*\u{2002}Drawn from life"])
     }
 
     // MARK: Languages
@@ -254,7 +273,7 @@ import Testing
         let pages = try PrintedPages(book.project, design: .book(.a5)), lines = pages.pages[1].lines.dropFirst(2)
         let ends = lines.prefix(2).map { pages.edges($0) }.map { $0.end - $0.start }
         #expect(abs(ends[0] - ends[1]) < 0.01)
-        #expect(lines.contains(where: \.endsInHyphen))
+        #expect(lines.contains { $0.endsInHyphen })
     }
 
     @Test func rightToLeftStartsAtTheRight() throws {
@@ -276,13 +295,13 @@ import Testing
         let project = book.project, all = try PrintedPages(project, design: .book(.a5))
         let laying = Task.detached {
             withUnsafeCurrentTask { $0?.cancel() }
-            return try PrintedPages(project, design: .book(.a5))
+            return try await PageMaker.shared.pages(of: project, design: .book(.a5))
         }
         await #expect(throws: CancellationError.self) { try await laying.value }
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
         let writing = Task.detached {
             withUnsafeCurrentTask { $0?.cancel() }
-            try all.writePDF(to: url)
+            try await PageMaker.shared.write(all, to: url)
         }
         await #expect(throws: CancellationError.self) { try await writing.value }
         #expect(!FileManager.default.fileExists(atPath: url.path))

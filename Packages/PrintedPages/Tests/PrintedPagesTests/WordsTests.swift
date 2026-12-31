@@ -6,7 +6,7 @@ import Testing
 @testable import PrintedPages
 
 /// Nothing gets lost on the way to a page, and nothing is added.
-@Suite struct WordsTests {
+@MainActor @Suite struct WordsTests {
     /// Everything with letters that an author can see. Spaces end lines, so they don't count.
     private func letters(_ words: String) -> String {
         String(String.UnicodeScalarView(words.unicodeScalars.filter {

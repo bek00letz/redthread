@@ -28,8 +28,8 @@ public struct PrintedPages: Sendable {
         public let depth: Int
     }
 
-    /// Lays out everything that has its place in the book. Runs on any thread, and stops when its task is cancelled.
-    public init(_ project: Project, design: PageDesign) throws {
+    /// Lays out everything that has its place in the book. From outside, `PageMaker` does it.
+    package init(_ project: Project, design: PageDesign) throws {
         let fonts = Fonts(design)
         self.design = design
         title = Self.line(project.title.string)
@@ -74,6 +74,8 @@ public struct PrintedPages: Sendable {
         }
     }
     private var numbered = 0
+    /// Footnotes are counted through the whole book, as on the writing page and in Word files.
+    private var noteCount = 0
 
     private mutating func addTitles(_ fonts: Fonts) {
         if title.isEmpty, author.isEmpty { return }
@@ -107,12 +109,14 @@ public struct PrintedPages: Sendable {
         guard !title.isEmpty || !opening.isEmpty || !written.isEmpty else { return report.add(.emptySections) }
         report.add(.sceneTitles, count: written.count { !$0.title.isEmpty })
 
-        let isTitlePage = header.role == .titlePage, name = SectionLabel.words(for: header.role, number, title: title, language: language)
+        let isTitlePage = header.role == .titlePage, name = header.role.lineAboveTitle(title, number: number, language: language)
         // Handed over and back, not copied: a book has many paragraphs.
         var composer = Composer(design, language, fonts, texts, report)
         texts = []
         composer.isCentred = isTitlePage || header.role == .dedication
         composer.section = section.id
+        composer.notesBefore = noteCount
+        noteCount += section.noteCount
         if let name { composer.add(name: name, language) }
         composer.add(title: title, language)
         composer.endOpening()

@@ -3,7 +3,7 @@ import Foundation
 
 extension PrintedPages {
     /// Writes the pages as a PDF. The file is there only when it is complete. Stops when its task is cancelled.
-    public func writePDF(to url: URL) throws {
+    package func writePDF(to url: URL) throws {
         let files = FileManager.default
         let folder = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
         defer { try? files.removeItem(at: folder) }

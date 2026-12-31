@@ -97,6 +97,15 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 
 **Words** are counted in the text, footnotes and captions, not in titles or notes. The system decides where a word begins, so languages without spaces work too. A hyphen inside a word does not make two.
 
+## Pages
+
+`pages` in `project.json` is how the project is printed, if the author chose something: `{"design": "book", "size": "a5"}`.
+
+- `design` is `manuscript` or `book`, `size` is `a4`, `letter`, `a5` or `digest` (5.5 × 8.5 inches). Each may be missing.
+- **Nothing here means the usual:** a manuscript, on the paper of the region the Mac is set to. The same goes for a name this version doesn't know, and for a size that isn't one of the design's.
+- What isn't known is kept and written back, whatever it is. It never makes the project a damaged part. Choosing again changes the two names and leaves the rest.
+- It is only a choice. Margins, fonts and everything else about a design are in the app ([PAGES.md](PAGES.md)).
+
 ## Writing history
 
 For the author only: a day, a section, the words added and removed, and the words brought in. No times, and nothing about the Mac.
@@ -408,6 +417,7 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 |---|---|
 | 1.1 | Labels, word targets, and `names` and `world` in decisions |
 | 1.2 | `comesBack`, `real` and `conclusions` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
+| 1.3 | `pages` in the project. An older program carries it along like any field it doesn't know, so it asks for no newer number by itself |
 
 ## Checked on paper for later
 

@@ -112,7 +112,7 @@ public struct PageDesign: Hashable, Sendable {
     // MARK: The two that there are
 
     /// Double spaced, ragged, on the paper of an office: for an editor, an agent, or a reader with a pencil.
-    public static func manuscript(_ size: Size = .usual) -> PageDesign {
+    public static func manuscript(_ size: Size) -> PageDesign {
         PageDesign(
             size: size, margins: Margins(inner: 72, outer: 72, top: 84, bottom: 72), isBound: false,
             font: "TimesNewRomanPSMT", otherFonts: ["STIXTwoText"], textSize: 12, leading: 24, isJustified: false, hyphenates: false,
@@ -123,7 +123,7 @@ public struct PageDesign: Hashable, Sendable {
     }
 
     /// The pages of a novel.
-    public static func book(_ size: Size = .usualBook) -> PageDesign {
+    public static func book(_ size: Size) -> PageDesign {
         PageDesign(
             size: size, margins: Margins(inner: 56, outer: 48, top: 66, bottom: 62), isBound: true,
             font: "STIXTwoText", otherFonts: ["TimesNewRomanPSMT"], textSize: 10.6, leading: 14.4, isJustified: true, hyphenates: true,
@@ -153,11 +153,4 @@ public struct PageDesign: Hashable, Sendable {
             .stageDirection: Look { $0.insets = .init(step, step); $0.edge = .ragged; $0.isItalic = true; $0.before = 0.5; $0.after = 0.5 },
         ]
     }
-}
-
-extension PageDesign.Size {
-    private static var isAmerican: Bool { Locale.current.measurementSystem == .us }
-    /// What is in the printer where the author lives.
-    public static var usual: Self { isAmerican ? .letter : .a4 }
-    public static var usualBook: Self { isAmerican ? .digest : .a5 }
 }

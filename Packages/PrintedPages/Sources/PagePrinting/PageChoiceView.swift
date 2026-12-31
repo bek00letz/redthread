@@ -1,0 +1,91 @@
+import AppKit
+import PrintedPages
+import ProjectModel
+
+/// Which pages, and how large. The same in the window that saves a PDF and in the one that prints.
+public final class PageChoiceView: NSView {
+    /// When printing, the paper is chosen above, in macOS's own part of the window. A manuscript fills it, so asking for
+    /// its size a second time would only raise the question which of the two counts.
+    public enum Place { case saving, printing }
+
+    public private(set) var choice: PageChoice
+    /// The author chose something else.
+    public var onChange: (PageChoice) -> Void = { _ in }
+    /// What the pages will lack, said before any paper is used.
+    public var missing: String? { didSet { updateWords() } }
+
+    private let place: Place
+    private let kinds = NSPopUpButton(), sizes = NSPopUpButton()
+    private let kindName = NSTextField(labelWithString: "Pages:"), sizeName = NSTextField(labelWithString: "Size:")
+    private let words = NSTextField(wrappingLabelWithString: "")
+    /// What was chosen for the other kind comes back with it.
+    private var lastSizes: [PageKind: PaperSize] = [:]
+
+    public init(_ choice: PageChoice, _ place: Place) {
+        (self.choice, self.place) = (choice, place)
+        super.init(frame: .zero)
+        lastSizes[choice.kind] = choice.size
+        kinds.addItems(withTitles: PageChoice.kinds.map(PageChoice.name(of:)))
+        for (button, name) in [(kinds, "Pages"), (sizes, "Size")] {
+            button.setAccessibilityLabel(name)
+            button.target = self
+            button.action = #selector(choose(_:))
+        }
+        words.font = .preferredFont(forTextStyle: .subheadline)
+        words.textColor = .secondaryLabelColor
+        words.isSelectable = false
+        words.widthAnchor.constraint(equalToConstant: 300).isActive = true
+
+        let grid = NSGridView(views: [[kindName, kinds], [sizeName, sizes], [NSGridCell.emptyContentView, words]])
+        grid.column(at: 0).xPlacement = .trailing
+        grid.column(at: 1).xPlacement = .leading
+        grid.rowAlignment = .firstBaseline
+        grid.rowSpacing = 8
+        grid.columnSpacing = 8
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(grid)
+        NSLayoutConstraint.activate([
+            grid.topAnchor.constraint(equalTo: topAnchor, constant: 16), grid.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -16),
+            grid.centerXAnchor.constraint(equalTo: centerXAnchor), widthAnchor.constraint(greaterThanOrEqualTo: grid.widthAnchor, constant: 40),
+        ])
+        update()
+        setFrameSize(fittingSize)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Made in code") }
+
+    @objc private func choose(_ sender: NSPopUpButton) {
+        let kind = PageChoice.kinds[max(0, kinds.indexOfSelectedItem)]
+        let size = sender === sizes && sizes.indexOfSelectedItem >= 0 ? PageChoice.sizes(for: kind)[sizes.indexOfSelectedItem] : lastSizes[kind]
+        let new = PageChoice(kind, size)
+        lastSizes[kind] = new.size
+        guard new != choice else { return }
+        choice = new
+        update()
+        onChange(new)
+    }
+
+    /// The row stays where it is when it has nothing to ask, so nothing around it moves.
+    private var asksForSize: Bool { place == .saving || choice.kind == .book }
+
+    private func update() {
+        kinds.selectItem(withTitle: PageChoice.name(of: choice.kind))
+        sizes.removeAllItems()
+        sizes.addItems(withTitles: asksForSize ? PageChoice.sizes(for: choice.kind).map(PageChoice.name(of:)) : ["As the paper"])
+        sizes.selectItem(withTitle: asksForSize ? PageChoice.name(of: choice.size) : "As the paper")
+        sizes.isEnabled = asksForSize
+        updateWords()
+    }
+
+    private func updateWords() { words.stringValue = [choice.explanation, missing].compactMap(\.self).joined(separator: " ") }
+
+    /// For tests: what somebody would do with the mouse.
+    package func pick(_ title: String) {
+        for button in [kinds, sizes] where button.isEnabled && button.itemTitles.contains(title) {
+            button.selectItem(withTitle: title)
+            choose(button)
+            return
+        }
+    }
+    package var shown: [String] { [kinds.titleOfSelectedItem, sizes.titleOfSelectedItem, words.stringValue].map { $0 ?? "" } }
+}

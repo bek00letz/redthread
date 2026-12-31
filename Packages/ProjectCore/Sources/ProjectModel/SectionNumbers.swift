@@ -1,3 +1,5 @@
+import Foundation
+
 extension SectionRole {
     /// Counted when there can be many of them: chapter 3, act 2.
     public var isCounted: Bool { [.part, .chapter, .story, .essay, .poem, .script, .act, .spread].contains(self) }
@@ -17,5 +19,22 @@ extension Project {
             }
         }
         return numbers
+    }
+}
+
+extension SectionRole {
+    /// What a book itself says above the title of a part of it: "Chapter 3", "Prologue". The writing page and printed
+    /// pages both show this. Nil where a book says nothing, or where the title says it already.
+    ///
+    /// The app only knows English words. A book in another language has the number alone, and no English word in it.
+    /// - Parameter number: from `Project.sectionNumbers`.
+    public func lineAboveTitle(_ title: String, number: Int?, language: LanguageTag) -> String? {
+        if !title.isEmpty, HeadingWords.isSaid(in: title, as: self, language: language) { return nil }
+        let isEnglish = Locale.Language(identifier: language.name.string).languageCode?.identifier == "en"
+        if [.part, .chapter, .act].contains(self), let number {
+            return isEnglish ? "\(name.string.capitalized) \(number)" : "\(number)"
+        }
+        guard isEnglish, [.prologue, .epilogue, .foreword, .acknowledgements, .notes].contains(self) else { return nil }
+        return name.string.capitalized
     }
 }
