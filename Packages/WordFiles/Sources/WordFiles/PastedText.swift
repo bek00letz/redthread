@@ -11,6 +11,8 @@ public struct PastedText: Sendable {
     public var fragment: Fragment
     public var pictures: [AssetName: Data]
     public var report: WordReport
+    /// Pictures that come without a file because it was removed for good where the text is from.
+    public private(set) var removed: Set<AssetName> = []
 
     /// - Parameters:
     ///   - pictures: the files of its pictures. One that is not there is named as missing.
@@ -27,6 +29,17 @@ public struct PastedText: Sendable {
                 throw removed.contains(name) ? PackageError.pictureWasRemoved : .noSuchPicture
             }
         }
+        self.removed = removed.intersection(fragment.assets).subtracting(files.keys)
+    }
+
+    /// The same for a book that has some of these pictures itself. It shows them, so nothing is said about them.
+    public func arriving(where hasPicture: (AssetName) -> Bool) -> PastedText {
+        var result = self
+        for name in fragment.assets where hasPicture(name) {
+            result.report.found(name)
+            result.removed.remove(name)
+        }
+        return result
     }
 
     /// There is nothing to paste, not even a line break.

@@ -97,7 +97,7 @@
 - **Deleting a picture never asks and never removes its file.** That happens only in `ProjectSession.removePictures`, for "Remove from all versions…" and File ▸ "Free up space…", or by itself after 30 days without any use. All three end in `ProjectPackage.picturesToLeaveOut`; [FORMAT.md](FORMAT.md) says what counts. The file comes first and the open text after, so a removal that fails changes nothing. Never delete a file from `assets/` anywhere else.
 - **A picture that is pasted stays in memory until a save that was begun after it is done,** also if the file has it already. A save under way could be taking it out just then (`settled` in `ProjectPackage`).
 - **Whoever saves a copy of the project says what Undo needs** (`picturesInUndo`, set by `snapshot`). Without it no picture goes.
-- **A removed picture says "This picture was removed"** where it was, with its caption, in versions and after going back or undoing. `PictureShelf.isRemoved` asks the file each time, so there is nothing to keep up to date. One that is only missing says that it can't be read.
+- **A removed picture says "This picture was removed"** where it was, with its caption, in versions and after going back or undoing. `PictureShelf.isRemoved` asks the file each time, so there is nothing to keep up to date. One that is only missing says that it can't be read. `WordReport.file(of:from:)` tells the two apart for whatever takes pictures elsewhere, and a paste hands `PastedText.removed` to `ProjectSession.change`.
 
 ## Letters being composed
 

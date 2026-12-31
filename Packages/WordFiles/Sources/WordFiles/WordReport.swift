@@ -82,6 +82,16 @@ public struct WordReport: Hashable, Sendable, Codable {
         return nil
     }
 
+    /// The file of a picture was found after all.
+    mutating func found(_ name: AssetName) {
+        for index in lines.indices where [.missingPictures, .removedPictures].contains(lines[index].subject) {
+            let before = lines[index].items.count
+            lines[index].items.removeAll { $0.text == name.description }
+            lines[index].count -= before - lines[index].items.count
+        }
+        lines.removeAll { $0.count == 0 }
+    }
+
     mutating func updateLast(_ subject: Subject, _ change: (inout Item) -> Void) {
         guard let index = lines.firstIndex(where: { $0.subject == subject }),
               let last = lines[index].items.indices.last else { return }

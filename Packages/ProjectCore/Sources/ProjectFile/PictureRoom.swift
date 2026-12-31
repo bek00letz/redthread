@@ -205,7 +205,34 @@ extension ProjectPackage {
 
     /// Whether a picture was taken out of the file for good. One that was added again is not.
     public func isRemoved(_ name: AssetName) -> Bool {
-        !hasPicture(name) && removedPictures.contains(name)
+        !hasPicture(name) && (removedPictures.contains(name) || removedElsewhere.contains(name))
+    }
+
+    /// The places of these pictures are about to be pasted, from a book that removed them for good. This one then knows it
+    /// too. Not if it has the picture itself, and not if it lost the picture: a loss never looks like a decision.
+    public mutating func noteRemovedElsewhere(_ names: Set<AssetName>) {
+        let shown = project.pictures
+        removedElsewhere.formUnion(names.filter {
+            !hasPicture($0) && !removedPictures.contains($0) && !shown.contains($0) && listed[PartPath.asset($0)] == nil
+        })
+    }
+
+    /// Writes down what was removed elsewhere if a place of it is in this file, and nothing if there is none, such as after
+    /// an undo. Without being certain it is written down.
+    private mutating func noteRemovedElsewhere(in records: inout PictureRecords, _ listing: Listing?, _ inBook: Set<String>, now: Date) {
+        removedElsewhere = removedElsewhere.filter { !hasPicture($0) }
+        let gone = removedElsewhere.filter { !inBook.contains($0.fingerprint) }
+        // Most of the time they are all in the book, and nothing has to be read.
+        let uses = gone.isEmpty ? nil : try? pictureUses(listing)
+        for name in removedElsewhere {
+            let mark = name.fingerprint
+            let isUsed = !gone.contains(name) || uses.map { $0.versions[mark] != nil || $0.elsewhere.contains(mark) } ?? true
+            if !isUsed {
+                records.removed[name] = nil
+            } else if records.removed[name] == nil {
+                records.removed[name] = PictureRecords.Removed(date: Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down)))
+            }
+        }
     }
 
     /// Takes over what another state of this project says was removed, for writing that goes on without its file.
@@ -213,6 +240,7 @@ extension ProjectPackage {
         var records = pictureRecords
         records.removed.merge(other.pictureRecords.removed) { mine, _ in mine }
         manifestExtras = records.written(in: manifestExtras)
+        removedElsewhere.formUnion(other.removedElsewhere)
     }
 
     /// Marks pictures the author chose to remove from every version. They go with the next save in place, or that save
@@ -253,9 +281,10 @@ extension ProjectPackage {
 
     /// Reads all of the file. Throws unless every part of it is there and can be read, because what is not could use any
     /// picture.
-    private func pictureUses(_ listing: Listing) throws -> PictureUses {
+    /// - Parameter listing: nil if there is no file yet. Then the versions that wait for the first save are looked at.
+    private func pictureUses(_ listing: Listing?) throws -> PictureUses {
         if format > .current { throw PictureDoubt.newerFormat }
-        let there = Set(listing.files)
+        let there = Set(listing?.files ?? [])
         if !listed.keys.allSatisfy(there.contains) || !standIns.isEmpty { throw PictureDoubt.stillArriving }
         if damaged.contains(where: { PartPath.assetName(from: $0) == nil }) { throw PictureDoubt.unreadable }
         if !awaited.isEmpty || !openGaps.subtracting(absent).isEmpty { throw PictureDoubt.stillArriving }
@@ -279,8 +308,8 @@ extension ProjectPackage {
         }
         read.formUnion(known.keys)
         // Whatever else is in there, such as files of a newer version or damaged ones that were set aside.
-        for path in listing.files where !read.contains(path) && !ProjectParts.isPart(path) && PartPath.assetName(from: path) == nil {
-            guard let data = try? listing.data(path) else { throw PictureDoubt.unreadable }
+        for path in listing?.files ?? [] where !read.contains(path) && !ProjectParts.isPart(path) && PartPath.assetName(from: path) == nil {
+            guard let data = try? listing?.data(path) else { throw PictureDoubt.unreadable }
             uses.elsewhere.formUnion(PictureMentions.find(in: data))
         }
         uses.elsewhere.formUnion(PictureMentions.find(in: JSON.object(PictureRecords.rest(of: manifestExtras)).data))
@@ -288,11 +317,12 @@ extension ProjectPackage {
     }
 
     /// A copy somewhere else keeps every picture, and nothing is known yet about how long it does without one.
-    mutating func picturesForCopy() throws -> Set<String> {
+    mutating func picturesForCopy(_ listing: Listing?, shown: [Data], now: Date) throws -> Set<String> {
         if !leaving.isEmpty { throw PictureDoubt.notAsked }
         var records = pictureRecords
         records.unused = [:]
         records.removed = records.removed.filter { name, _ in !hasPicture(name) }
+        noteRemovedElsewhere(in: &records, listing, Self.mentions(in: shown), now: now)
         manifestExtras = records.written(in: manifestExtras)
         return []
     }
@@ -314,8 +344,9 @@ extension ProjectPackage {
         // Added again, so it is a picture like any other.
         for name in present where !leaving.contains(name) { records.removed[name] = nil }
         records.unused = records.unused.filter { present.contains($0.key) }
-        if present.isEmpty && leaving.isEmpty { return [] }
+        if present.isEmpty && leaving.isEmpty && removedElsewhere.isEmpty { return [] }
         let inBook = Self.mentions(in: shown)
+        noteRemovedElsewhere(in: &records, listing, inBook, now: options.now)
         let candidates = present.filter { !inBook.contains($0.fingerprint) && !damaged.contains(PartPath.asset($0)) }
         if candidates.isEmpty && leaving.isEmpty {
             records.unused = [:]
@@ -324,7 +355,7 @@ extension ProjectPackage {
 
         var due: Set<AssetName> = []
         do {
-            let uses = try listing.map(pictureUses) ?? PictureUses()
+            let uses = try pictureUses(listing)
             let unused = Set(candidates.filter { uses.versions[$0.fingerprint] == nil && !uses.elsewhere.contains($0.fingerprint) })
             records.unused = records.unused.filter { unused.contains($0.key) }
             for name in unused where records.noteUnused(name, now: options.now) { due.insert(name) }

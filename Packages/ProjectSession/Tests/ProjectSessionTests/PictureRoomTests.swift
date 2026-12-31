@@ -303,6 +303,36 @@ struct PictureRoomTests {
         #expect(try await session.sparePictures().isEmpty)
     }
 
+    @Test("Undoing a paste from a book that removed the picture leaves this book as it was, and Redo knows it again")
+    func pastedFromElsewhere() async throws {
+        let session = try desk.open(url), before = session.project, url = url
+        func files() throws -> [String: Data] {
+            try FileManager.default.subpathsOfDirectory(atPath: url.path).reduce(into: [:]) {
+                $0[$1] = FileManager.default.contents(atPath: url.appending(path: $1).path)
+            }
+        }
+        // The first save writes down since when the other pictures are unused, so it comes before.
+        try await session.save(to: url)
+        let was = try files(), gone = try #require(AssetName(data: Data("elsewhere".utf8), fileExtension: "png"))
+        try session.change("Paste", broughtIn: true, removed: [gone]) { project, ids in
+            let section = try #require(project.sections[session.firstChapter])
+            let block = TextBlock(header: BlockHeader(id: ids.make()), inlines: [.picture(Picture(id: ids.make(), asset: gone))])
+            try project.setSection(ProjectSection(header: section.header, opening: section.opening, scenes: section.scenes + [ProjectScene(id: ids.make(), blocks: [block])]))
+            return nil
+        }
+        #expect(session.package.isRemoved(gone))
+        try await session.save(to: url)
+        #expect(try ProjectPackage.open(url).isRemoved(gone))
+        session.undo()
+        try await session.save(to: url)
+        #expect(session.project == before)
+        #expect(try files() == was)
+        session.redo()
+        try await session.save(to: url)
+        let read = try ProjectPackage.open(url)
+        #expect(read.isRemoved(gone) && read.notices == [])
+    }
+
     @Test("What is asked and said is plain, and names the numbers")
     func words() {
         #expect(PictureUse(timesInBook: 1, versions: 0).question.advice == "No older version has it. This can’t be undone.")

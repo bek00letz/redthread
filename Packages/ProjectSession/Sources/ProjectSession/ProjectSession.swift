@@ -309,20 +309,22 @@ public final class ProjectSession {
     ///     never as written. Words that were in the book already are neither.
     ///   - pictures: the files of the pictures the change brings along. The project keeps each once, however often it is
     ///     brought, and undoing the change leaves the file for Redo and for older versions.
+    ///   - removed: pictures whose places the change brings from a book that removed them. This one then knows it too, for as
+    ///     long as it shows such a place.
     @discardableResult
     public func change(
         _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false, broughtIn: Bool = false,
-        bringing pictures: [AssetName: Data] = [:],
+        bringing pictures: [AssetName: Data] = [:], removed: Set<AssetName> = [],
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
-        try change(name, run: run, at: place, isWriting: isWriting, broughtIn: broughtIn, bringing: pictures, jotting: nil, body)
+        try change(name, run: run, at: place, isWriting: isWriting, broughtIn: broughtIn, bringing: pictures, removed: removed, jotting: nil, body)
     }
 
     /// - Parameter owner: whose note in the author's head changes. It isn't writing, and still work on that scene.
     @discardableResult
     func change(
         _ name: String, run: Run?, at place: Place?, isWriting: Bool, broughtIn: Bool = false, bringing pictures: [AssetName: Data] = [:],
-        jotting owner: NoteOwner?,
+        removed: Set<AssetName> = [], jotting owner: NoteOwner?,
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
         var isRefused = true
@@ -342,6 +344,7 @@ public final class ProjectSession {
             for (name, data) in pictures { _ = try package.addPicture(data, fileExtension: name.fileExtension) }
             self.package = package
         }
+        package.noteRemovedElsewhere(removed)
         package.project = changed
         isRefused = false
         let brought = broughtIn ? WrittenWords(from: previous, to: changed, on: clock.today, broughtIn: true) : nil

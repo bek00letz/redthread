@@ -360,6 +360,113 @@ struct PictureRoomTests {
         #expect(book.has(only))
     }
 
+    // MARK: Removed in another book
+
+    /// Shows a picture at the end of the chapter, as a paste does.
+    private func paste(_ name: AssetName, removed: Bool = true, _ book: inout Book) throws {
+        if removed { book.package.noteRemovedElsewhere([name]) }
+        let section = try #require(book.package.project.sections[book.chapter])
+        let place = Inline.picture(Picture(id: book.ids.make(), asset: name, caption: [TextBlock(id: book.ids.make(), text: "The harbour")]))
+        let block = TextBlock(header: BlockHeader(id: book.ids.make()), inlines: [place])
+        try book.package.project.setSection(ProjectSection(header: section.header, opening: section.opening + [block], scenes: section.scenes))
+    }
+
+    @Test("What another book removed is known here too, also in a copy and in a version", arguments: [false, true])
+    func removedElsewhere(asCopy: Bool) throws {
+        var book = try Book()
+        let gone = try #require(AssetName(data: smallPicture(40), fileExtension: "png"))
+        try paste(gone, &book)
+        #expect(book.package.isRemoved(gone) && book.package.missingPictures() == [])
+        let place = asCopy ? book.folder.file("Copy") : book.file
+        try book.package.save(to: place, options: Book.options())
+        var read = try ProjectPackage.open(place)
+        #expect(read.isRemoved(gone) && read.notices == [])
+        #expect(throws: PackageError.pictureWasRemoved) { try read.picture(gone) }
+
+        // Only a version shows it now.
+        _ = read.keepVersion(named: "With the harbour", at: Self.start, ids: &book.ids)
+        try read.project.removePicture(gone, ids: &book.ids)
+        try read.save(to: place, options: Book.options())
+        #expect(try ProjectPackage.open(place).isRemoved(gone))
+    }
+
+    @Test("A paste that was undone leaves the file as it was, also if it was saved in between", arguments: [false, true])
+    func undonePaste(isSaved: Bool) throws {
+        var book = try Book()
+        let gone = try #require(AssetName(data: smallPicture(40), fileExtension: "png"))
+        let before = book.package.project, manifest = book.manifest
+        try paste(gone, &book)
+        let pasted = book.package.project
+        if isSaved {
+            try book.package.save(to: book.file, options: Book.options())
+            #expect(book.manifest.contains("removedPictures"))
+        }
+        book.package.project = before
+        try book.package.save(to: book.file, options: Book.options())
+        #expect(book.manifest == manifest)
+        // Redo.
+        book.package.project = pasted
+        try book.package.save(to: book.file, options: Book.options())
+        #expect(try ProjectPackage.open(book.file).isRemoved(gone))
+    }
+
+    @Test("A book that has the picture shows it and writes nothing down")
+    func hasItItself() throws {
+        var book = try Book()
+        let manifest = book.manifest
+        for name in [book.older, book.shown] {
+            let before = book.package.project
+            try paste(name, &book)
+            #expect(!book.package.isRemoved(name) && book.package.removedElsewhere.isEmpty)
+            #expect(try book.package.picture(name).isEmpty == false)
+            try book.package.save(to: book.file, options: Book.options())
+            #expect(!book.manifest.contains("removedPictures"))
+            book.package.project = before
+            try book.package.save(to: book.file, options: Book.options())
+        }
+        #expect(book.manifest == manifest)
+        // And one that comes with its file later is a picture like any other.
+        let later = try book.package.addPicture(smallPicture(40), fileExtension: "png")
+        try paste(later, &book)
+        #expect(book.package.removedElsewhere.isEmpty, "It is here, only not saved yet")
+        try book.package.save(to: book.file, options: Book.options())
+        #expect(!book.manifest.contains("removedPictures") && book.has(later))
+    }
+
+    @Test("A picture this book lost stays a loss, whatever is pasted")
+    func ownLoss() throws {
+        var book = try Book()
+        for name in [book.shown, book.older] { try FileManager.default.removeItem(at: book.file.appending(path: "assets/\(name)")) }
+        try book.reopen()
+        #expect(book.package.missingPictures() == [book.shown])
+        for name in [book.shown, book.older] { try paste(name, &book) }
+        #expect(!book.package.isRemoved(book.shown) && !book.package.isRemoved(book.older))
+        try book.package.save(to: book.file, options: Book.options())
+        #expect(!book.manifest.contains("removedPictures"))
+    }
+
+    @Test("After a crash the journal still knows what was removed elsewhere", arguments: [false, true])
+    func removedElsewhereInJournal(isWholeFile: Bool) throws {
+        var book = try Book()
+        let gone = try #require(AssetName(data: smallPicture(40), fileExtension: "png")), place = book.folder.file("Journal")
+        var journal = try RecoveryJournal(folder: place)
+        try journal.reset(to: book.package)
+        try paste(gone, &book)
+        try journal.record(book.package)
+        let found = try RecoveryJournal(folder: place)
+        let back: ProjectPackage
+        if isWholeFile {
+            guard case .unsavedChanges(let recovered) = found.recover(for: try ProjectPackage.open(book.file)) else {
+                return #expect(Bool(false), "The paste is unsaved")
+            }
+            back = recovered
+        } else {
+            back = try #require(found.recoverWithoutFile())
+        }
+        #expect(back.project.pictures.contains(gone) && back.isRemoved(gone))
+        #expect(!back.missingPictures().contains(gone))
+    }
+
     @Test("What the book shows is never removed, whoever asks")
     func shown() throws {
         var book = try Book()

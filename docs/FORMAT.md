@@ -342,6 +342,7 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 - **A loss never looks like a decision.** Only `removedPictures` makes a picture that is not there quiet. Any other is reported as missing.
 - **A program that doesn't know the lists keeps them** and opens the file without a word about it. Only after going back to a version whose picture was removed does it say that a part can't be read. It can still edit and save.
 - **A copy saved somewhere else keeps every picture,** and begins to count anew.
+- **A place pasted from a book that removed the picture** brings the entry along, so "removed" means the same in every book. It is in the file only while the book or a version shows such a place, so undoing the paste leaves nothing behind. A book that has the picture shows it and gets no entry, and neither does one that lost it. The journal names these pictures too, in `removedPictures`.
 - **Writing that comes back from a journal with a picture in it** puts that picture back into the file.
 
 ## Rules for changing this format

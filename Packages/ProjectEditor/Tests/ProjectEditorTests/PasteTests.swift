@@ -102,6 +102,14 @@ struct PasteTests {
         #expect(two.page.readSelection(from: one.board))
         two.check()
         #expect(said == ["\(fragment.assets.count) pictures were removed earlier, so only their descriptions are here."])
+        // This book knows it from now on, and says so on the page.
+        #expect(fragment.assets.allSatisfy(two.session.package.isRemoved) && two.session.package.missingPictures() == [])
+
+        // A book that has them shows them.
+        let three = try illustrated(), has = fragment.assets.subtracting(three.session.package.missingPictures())
+        #expect(three.page.readSelection(from: one.board))
+        three.check()
+        #expect(!has.isEmpty && !has.contains(where: three.session.package.isRemoved))
     }
 
     @Test("Random copies between two books: page, project and pictures always agree", arguments: 0..<24 as Range<UInt64>)

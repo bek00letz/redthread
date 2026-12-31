@@ -59,6 +59,11 @@ struct PastedTextTests {
         #expect(said(removed: 0..<3) == "3 pictures were removed earlier, so only their descriptions are here.")
         #expect(said(there: 0..<1, removed: 1..<2)
             == "The file of 1 picture is missing, so only its description is here. 1 picture was removed earlier, so only its description is here.")
+        // The book it goes to has two of them itself, and shows them.
+        let text = PastedText(fragment, removed: Set(names[1...])), there = text.arriving { $0 != names[2] }
+        #expect(text.removed == Set(names[1...]) && there.removed == [names[2]])
+        #expect(there.report.leftBehind == "1 picture was removed earlier, so only its description is here.")
+        #expect(text.arriving { _ in true }.report.leftBehind == nil)
     }
 
     @Test("Whatever is left out of a Word file has a name here", arguments: WordReport.Subject.allCases)

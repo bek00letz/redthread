@@ -335,14 +335,14 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     func insertParagraphBreak() { page.insertText("\n", replacementRange: page.selectedRange()) }
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
-        guard let text = clipboard.read(from: board)?.withoutScenes else { return false }
+        guard let text = clipboard.read(from: board)?.withoutScenes.arriving(where: session.package.hasPicture) else { return false }
         finishComposing()
         guard let range = Range(page.selectedRange()) else { return false }
         let broughtIn = !clipboard.comesFrom(session.project.id, board)
         if !text.isEmpty {
             do {
                 let end = storage.length - range.upperBound
-                try session.change(command ?? "Paste", at: place, broughtIn: broughtIn, bringing: text.pictures) { [self] project, ids in
+                try session.change(command ?? "Paste", at: place, broughtIn: broughtIn, bringing: text.pictures, removed: text.removed) { [self] project, ids in
                     try project.paste(text.fragment, replacing: range, inNote: note, of: section, ids: &ids)
                     return place
                 }

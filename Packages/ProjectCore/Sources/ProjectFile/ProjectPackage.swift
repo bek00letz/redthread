@@ -86,6 +86,9 @@ public struct ProjectPackage: Sendable {
     /// Finds the pictures that Undo and Redo can bring back, for the copy that is about to be saved. Without it nobody
     /// knows, and no picture goes.
     public var picturesInUndo: (@Sendable () -> Set<AssetName>)?
+    /// Pictures that another book removed for good, whose places were pasted here. A save writes them down as removed for
+    /// as long as this book or one of its versions shows such a place (`PictureRoom.swift`).
+    package internal(set) var removedElsewhere: Set<AssetName> = []
     /// The pictures that were taken out for good, as the manifest has them.
     private(set) var removedPictures: Set<AssetName> = []
     private var newVersionFiles: [String: Data] = [:]
@@ -634,7 +637,7 @@ extension ProjectPackage {
             ? new.project : ProjectParts.decode(encoded.mapValues { .success($0) }, fallbackID: new.project.id).project
         let parts = encoded.mapValues(\.data)
         let away = try isInPlace || source == nil && !targetExists
-            ? new.picturesToLeaveOut(source?.listing, shown: Array(parts.values), options: options) : new.picturesForCopy()
+            ? new.picturesToLeaveOut(source?.listing, shown: Array(parts.values), options: options) : new.picturesForCopy(source?.listing, shown: Array(parts.values), now: options.now)
         for path in away { PartPath.assetName(from: path).map { new.newAssets[$0] = nil } }
         var contents = parts
         contents.merge(new.newVersionFiles) { part, _ in part }
@@ -1135,10 +1138,11 @@ extension ProjectPackage {
 
     /// Pictures the text shows whose files are not there, and nobody knows why. One that was removed is not missing.
     public func missingPictures() -> Set<AssetName> {
-        project.pictures.filter { !hasPicture($0) && !removedPictures.contains($0) }
+        project.pictures.filter { !hasPicture($0) && !isRemoved($0) }
     }
 
-    func hasPicture(_ name: AssetName) -> Bool { newAssets[name] != nil || entries[PartPath.asset(name)] != nil }
+    /// Whether the file of a picture is here, saved or not.
+    public func hasPicture(_ name: AssetName) -> Bool { newAssets[name] != nil || entries[PartPath.asset(name)] != nil }
 
     /// Reads every picture file and compares it with its name. Slower, so not part of opening.
     public func checkPictures() -> [Notice] {
@@ -1254,6 +1258,8 @@ extension ProjectPackage {
     /// Keeps what is open as a version of its file as it is now, before the author goes back to that file.
     public mutating func keepVersion(ofOpen open: ProjectPackage, named name: ExactString, at date: Date, ids: inout IdentityMaker) {
         restoreUnsavedPictures(open.unsavedPictures)
+        // What was removed there says so in that version.
+        takeRemovals(from: open)
         // Going back takes away words, not the days on which they were written.
         for (year, words) in open.writing.years { writing.takeIn(words, of: year) }
         keepVersion(of: open.project, named: name, reason: .replaced, at: date, ids: &ids)
