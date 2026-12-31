@@ -391,6 +391,29 @@ struct PlanTests {
         #expect(hit(500, 38) == .thread("loose"))
     }
 
+    @Test("A child hangs from the line between its parents, wherever any of the three is moved")
+    func knots() throws {
+        func plan(_ shape: BoardThread.Shape, twoAt: CGPoint) -> Plan {
+            Plan(things: [("one", CGRect(origin: .zero, size: Self.size)), ("two", CGRect(origin: twoAt, size: Self.size)), ("child", CGRect(origin: CGPoint(x: 200, y: 400), size: Self.size))], threads: [
+                BoardThread("child-line", from: .knot(in: "both", between: "one", "two"), to: .thing("child", side: .left), shape: .angled),
+                BoardThread("both", from: .thing("one", side: shape == .angled ? .bottom : .right), to: .thing("two", side: .left), shape: shape),
+            ])
+        }
+        var level = plan(.straight, twoAt: CGPoint(x: 200, y: 0))
+        #expect(level.route(of: "child-line")?.points.first == CGPoint(x: 150, y: 25))
+        for id in ["one", "two", "child"] as [BoardID] {
+            level.place([id: CGVector(dx: 40, dy: 10)])
+            #expect(level.route(of: "child-line")?.points.first == level.route(of: "both")?.knot, "With \(id) in the hand")
+        }
+        // Below the first one: the knot is on the last piece, before the second.
+        #expect(plan(.angled, twoAt: CGPoint(x: 200, y: 200)).route(of: "child-line")?.points.first == CGPoint(x: 154, y: 225))
+        let line = try #require(level.thread("child-line"))
+        #expect(line.isCrossing(["one"]) && line.isCrossing(["child"]) && line.isCrossing(["one", "two"]) && !line.isCrossing(["one", "two", "child"]) && !line.isTied(to: ["else"]))
+        #expect(Set(level.threads(at: "one")) == ["child-line", "both"])
+        // Without the line there is nothing to hang from.
+        #expect(Plan(things: [("child", .zero)], threads: [BoardThread("x", from: .knot(in: "gone", between: "a", "b"), to: .thing("child"))]).routes == [nil])
+    }
+
     @Test("Everything has 44 points to hit, however far away it is", arguments: [0.05, 0.1, 0.3, 1, 3])
     func targets(zoom: CGFloat) {
         let plan = Plan(things: [("one", CGRect(origin: .zero, size: Self.size))]), camera = camera(zoom)

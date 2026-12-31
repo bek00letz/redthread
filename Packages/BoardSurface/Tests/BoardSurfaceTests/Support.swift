@@ -19,7 +19,7 @@ func isNear(_ a: CGFloat, _ b: CGFloat, _ most: CGFloat = 0.01) -> Bool { abs(a 
 final class PracticeOwner: BoardOwner {
     var contents: BoardContents
     var accepts = true, movesAnything = true, ties = false
-    var moves: [BoardMove] = [], tied: [[BoardID]] = [], picked: [Set<BoardID>] = [], opened: [BoardID] = [], removed: [Set<BoardID>] = []
+    var moves: [BoardMove] = [], tied: [[BoardID]] = [], picked: [Set<BoardID>] = [], opened: [BoardID] = [], clicked: [BoardID] = [], removed: [Set<BoardID>] = []
     var asked = 0
     /// Things that take others, and what they were given.
     var takers: Set<BoardID> = [], given: [(things: Set<BoardID>, to: BoardID)] = [], news: [CGPoint] = []
@@ -59,6 +59,7 @@ final class PracticeOwner: BoardOwner {
     func board(_ board: BoardView, mayTake drag: any NSDraggingInfo, on id: BoardID?) -> NSDragOperation { id.map(takers.contains) ?? true ? .copy : [] }
     func board(_ board: BoardView, take drag: any NSDraggingInfo, on id: BoardID?, at place: CGPoint) -> Bool { dropped.append((id, place)); return true }
     func board(_ board: BoardView, didPick picked: Set<BoardID>) { self.picked.append(picked) }
+    func board(_ board: BoardView, didClick id: BoardID) { clicked.append(id) }
     func board(_ board: BoardView, asksToOpen id: BoardID) { opened.append(id) }
     func board(_ board: BoardView, asksToRemove picked: Set<BoardID>) { removed.append(picked) }
 }

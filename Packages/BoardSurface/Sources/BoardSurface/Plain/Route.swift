@@ -44,6 +44,13 @@ struct Route: Equatable {
         }
         self.path = path
         middle = Self.middle(points, shape)
+        let end = points[points.count - 1], before = points[points.count - 2], far = Self.length(before, end)
+        if shape == .angled, points.count > 2, far > 0 {
+            let part = min(Self.beforeEnd / far, 0.5)
+            knot = CGPoint(x: end.x + (before.x - end.x) * part, y: end.y + (before.y - end.y) * part)
+        } else {
+            knot = middle
+        }
         let xs = points.map(\.x), ys = points.map(\.y)
         bounds = CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
     }
@@ -77,6 +84,11 @@ struct Route: Equatable {
 
     /// Where a label stands: halfway along, or in the middle of the longest piece where there are corners.
     let middle: CGPoint
+
+    /// Where others hang from it: in its middle, and where it has corners, shortly before its end.
+    let knot: CGPoint
+    /// How far a knot is from the end of a thread with corners.
+    static let beforeEnd: CGFloat = 46
 
     private static func middle(_ points: [CGPoint], _ shape: BoardThread.Shape) -> CGPoint {
         guard shape == .angled else {

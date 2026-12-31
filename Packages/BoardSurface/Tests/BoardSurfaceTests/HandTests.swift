@@ -172,6 +172,21 @@ struct HandTests {
         #expect(board.spokenName(ofThread: "ada-bo") == "Ada to Bo, sister")
     }
 
+    @Test("A click tells which one, and a drag, a second click or one with Shift doesn't")
+    func clicks() {
+        let desk = Desk(), bo = desk.middle("bo")
+        desk.board.press(bo)
+        #expect(desk.owner.clicked.isEmpty, "Not before the hand is off it")
+        desk.board.release()
+        #expect(desk.owner.clicked == ["bo"])
+        desk.board.press(bo)
+        desk.board.release(clicks: 2)
+        desk.board.press(desk.middle("ada"), adds: true)
+        desk.board.release()
+        desk.drag(bo, by: CGVector(dx: 30, dy: 30))
+        #expect(desk.owner.clicked == ["bo"])
+    }
+
     @Test("A trembling click moves nothing")
     func trembles() {
         let desk = Desk()

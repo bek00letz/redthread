@@ -126,6 +126,9 @@ public struct BoardThread: Identifiable, Equatable {
         case thing(BoardID, side: BoardSide? = nil)
         /// It ties into nothing, and ends here.
         case loose(CGPoint)
+        /// It hangs from another thread, the one between these two, as children do from their parents. It stays on that thread
+        /// wherever the two are moved.
+        case knot(in: BoardID, between: BoardID, BoardID)
     }
 
     public enum Shape: Hashable, Sendable, CaseIterable {

@@ -138,11 +138,13 @@ extension BoardView {
         guard let thread = plan.thread(id) else { return nil }
         if let name = thread.name { return name }
         func name(_ end: BoardThread.End) -> String {
-            guard let index = end.thing.flatMap(plan.index) else { return "a loose end" }
-            switch contents.things[index].face {
-            case .card(let card): return card.name
-            case .drawing(let drawing): return drawing.name
+            let names = end.things.compactMap(plan.index).map { index in
+                switch contents.things[index].face {
+                case .card(let card): card.name
+                case .drawing(let drawing): drawing.name
+                }
             }
+            return names.isEmpty ? "a loose end" : names.joined(separator: " and ")
         }
         return "\(name(thread.from)) to \(name(thread.to))" + (thread.label.map { ", \($0)" } ?? "")
     }

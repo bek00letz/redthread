@@ -280,7 +280,7 @@ extension BoardView {
             switch press.hit {
             case .thing(let id), .thread(let id):
                 if press.isOneOfSeveral { setPicked([id], lead: id, tells: true) }
-                if clicks == 2 { owner?.board(self, asksToOpen: id) }
+                if clicks == 2 { owner?.board(self, asksToOpen: id) } else { owner?.board(self, didClick: id) }
             case .ground: if clicks == 2 { owner?.board(self, asksForNewAt: camera.toBoard(press.place)) }
             }
         case .tying(let from, let to):

@@ -89,7 +89,7 @@ struct Plan {
         threadNumber = Dictionary(zip(threads.map(\.id), threads.indices), uniquingKeysWith: { $1 })
         var tied: [BoardID: [Int]] = [:]
         for (index, thread) in threads.enumerated() {
-            for id in Set([thread.from.thing, thread.to.thing].compactMap(\.self)) { tied[id, default: []].append(index) }
+            for id in Set(thread.from.things + thread.to.things) { tied[id, default: []].append(index) }
         }
         self.tied = tied
         routes = []
@@ -413,6 +413,9 @@ struct Plan {
             switch end {
             case .thing(let id, let side): number[id].map { Route.End(rect: frames[$0], side: side) }
             case .loose(let place): Route.End(rect: CGRect(origin: place, size: .zero))
+            case .knot(let id, _, _):
+                // A thread that hangs from one that hangs itself would have no beginning.
+                threadNumber[id].map { threads[$0] }.flatMap { $0.hangs ? nil : route($0) }.map { Route.End(rect: CGRect(origin: $0.knot, size: .zero)) }
             }
         }
         guard let from = end(thread.from), let to = end(thread.to) else { return nil }
@@ -518,15 +521,27 @@ extension BoardThread.End {
     var thing: BoardID? {
         if case .thing(let id, _) = self { id } else { nil }
     }
+
+    /// Everything it moves with.
+    var things: [BoardID] {
+        switch self {
+        case .thing(let id, _): [id]
+        case .knot(_, let one, let two): [one, two]
+        case .loose: []
+        }
+    }
 }
 
 extension BoardThread {
-    private func ends(in ids: Set<BoardID>) -> Int { [from.thing, to.thing].count { $0.map(ids.contains) ?? false } }
+    /// Whether it hangs from another thread.
+    var hangs: Bool { [from, to].contains { if case .knot = $0 { true } else { false } } }
 
-    func isTied(to ids: Set<BoardID>) -> Bool { ends(in: ids) > 0 }
+    func isTied(to ids: Set<BoardID>) -> Bool { (from.things + to.things).contains(where: ids.contains) }
 
-    /// Whether one end goes along when these move, and the other stays. Also when that one is loose.
-    func isCrossing(_ ids: Set<BoardID>) -> Bool { ends(in: ids) == 1 }
+    /// Whether a part of it goes along when these move, and another stays. A loose end always does.
+    func isCrossing(_ ids: Set<BoardID>) -> Bool {
+        isTied(to: ids) && (from.things.isEmpty || to.things.isEmpty || !(from.things + to.things).allSatisfy(ids.contains))
+    }
 }
 
 /// The loops that were looked for already, by how large they are on the board. A picture of the whole board is kept beside the

@@ -1,14 +1,14 @@
 import CoreGraphics
 
 /// Finds room for something new. Nothing that lies there already is moved for it.
-enum FreeSpot {
-    static let gap: CGFloat = 16
+public enum FreeSpot {
+    public static let gap: CGFloat = 16
 
     /// - Parameters:
     ///   - wanted: where its middle would be best.
     ///   - sight: what the author sees. A spot out of sight is only taken if there is none in it.
     /// - Returns: its upper left corner.
-    static func corner(for size: CGSize, near wanted: CGPoint, among taken: [CGRect], in sight: CGRect? = nil) -> CGPoint {
+    public static func corner(for size: CGSize, near wanted: CGPoint, among taken: [CGRect], in sight: CGRect? = nil) -> CGPoint {
         let first = CGPoint(x: wanted.x - size.width / 2, y: wanted.y - size.height / 2)
         func isFree(_ corner: CGPoint) -> Bool {
             let room = CGRect(origin: corner, size: size).insetBy(dx: -gap, dy: -gap)

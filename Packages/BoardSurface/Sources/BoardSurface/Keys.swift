@@ -234,7 +234,7 @@ extension BoardView {
 
     private func tab(isBack: Bool) -> Bool {
         if let lead, let thread = plan.thread(lead) {
-            if let id = isBack ? thread.from.thing : thread.to.thing { glideTo(id) }
+            if let id = (isBack ? thread.from : thread.to).things.first { glideTo(id) }
             return true
         }
         let order = plan.readingOrder, here = lead.flatMap(order.firstIndex)
@@ -253,7 +253,7 @@ extension BoardView {
     private func tabThroughThreads(isBack: Bool) -> Bool {
         guard let lead else { return false }
         if let thread = plan.thread(lead) {
-            guard let start = thread.from.thing ?? thread.to.thing else { return true }
+            guard let start = (thread.from.things + thread.to.things).first else { return true }
             let around = plan.threads(at: threadsStart.flatMap { plan.threads(at: $0).contains(lead) ? $0 : nil } ?? start)
             guard let here = around.firstIndex(of: lead) else { return true }
             glideTo(around[(here + (isBack ? around.count - 1 : 1)) % around.count])
