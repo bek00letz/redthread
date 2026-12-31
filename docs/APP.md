@@ -12,6 +12,7 @@
 
 - **Every change goes through `ProjectSession.change`.** That is what puts it in undo, the journal and the file. A view never keeps its own copy of the text; it hears of every change through `observe`.
 - **`KeyboardDesk` gives the keyboard back to where the author was writing,** when anything closes: a popover, a panel, a bar, or what stands in the page's place. That is the page, a title or a note, with the caret at the same letter. AppKit loses the keyboard when a field in a popover was done with typing, or when a view goes out of the window, and it selects all of a title it gives it back to. A view that goes calls `giveKeyboardBack`, and popovers need nothing. Something new to write in is a `PlaceToType` (`KeyboardTests`).
+- **The + button only adds.** A new scene has its own button beside it, and what the book has already isn't there. The Section menu has everything, also the way to a part that exists.
 - **`SmallPanel` is every popover:** the word count, the text styles, a footnote. One that fades out counts as closed, so a press on its button opens it again at once. Each opening has a popover of its own, because AppKit doesn't show a fading one again. The click that closes a panel doesn't open it again (`wasClosedByThisClick`). It hangs from an anchor nobody can hit, because AppKit eats a click on the view a popover hangs from. Don't ask `isShown`, and don't make an `NSPopover` anywhere else (`SmallPanelTests`).
 - **`UndoDesk` decides who answers Undo and Redo.** Both menu items end there. In a text field they belong to the typing in that field, and with nothing left nothing happens: the book could change out of sight. A change to the book made from inside the field takes its turn among the typing, and a replacement can be taken back from any field while it is the latest change. Everywhere else the one with the keyboard answers, and in a sheet or popover the project it hangs on.
 - **The editor's boundary is `SectionEditor`:** `show`, `place`, `reveal`, a few commands, and `onMove`. Everything behind it can be replaced.
@@ -126,13 +127,14 @@ Words never disappear without a word, however they arrive.
 
 - **A row's label comes with it in `ContentsItem`.** The mark stands in room no title uses, so names line up.
 - **`KindColor.mark` in ProjectEditor makes every colour a mark that can be seen,** on whatever it stands on. The pastels, the author's own colours and one from a newer version all go through it. `Pastel` is the one list of colours to choose from, for board kinds too.
-- **One level of menu:** each label is an item of a row's menu and of the Section menu. The names and colours are edited in `LabelEditor`.
+- **Until a book uses labels they are behind one item, "Label",** in a row's menu and in the Section menu. `Project.usesLabels` says so: something has a label, or the author changed the list. From then on each label is an item of its own there, and the filter at the bottom of the sidebar and its rows in the View menu are there too. The names and colours are edited in `LabelEditor`.
 - **Showing only one label is a way of looking,** so it is never saved. Every row in it is open, and what the author opened or closed before comes back afterwards. Nothing can be moved meanwhile, because a place between two rows would not say what is hidden there.
 
 ## Counting words
 
 - **`WordCounter` counts away from the main thread,** once the hands rest, and reads only the paragraphs that changed.
 - **`WordLine` has the words** at the bottom of the sidebar. What the author is in is called by its own name, in every form: this chapter, this act, the prologue.
+- **The panel behind the count shows numbers.** A target turns into a box with a click (`WordsModel.typing`), over the number, so nothing moves. The panel never opens with the keyboard in a box.
 - **A change has to say that it is writing** (`isWriting`), or it isn't counted for the day. FORMAT.md says what counts: typing, dictating and deleting. `WhatCountsTests` and `WritingDayTests` pin it.
 - **The day comes from `ProjectSession.clock`,** so tests can cross midnight and time zones.
 

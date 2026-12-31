@@ -48,6 +48,7 @@ final class SidebarFooter: NSView {
         count.setContentCompressionResistancePriority(.init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1), for: .horizontal)
         count.setAccessibilityIdentifier("WordCount")
         count.setAccessibilityHelp("Shows more counts, and targets")
+        filter.isHidden = true
         filter.imagePosition = .imageOnly
         filter.toolTip = "Show only one label"
         filter.setAccessibilityLabel("Show only one label")
@@ -115,7 +116,7 @@ final class SidebarFooter: NSView {
 
     private func fitWords() {
         guard let words else { return }
-        let room = bounds.width - Self.inset * 2 - filter.frame.width - 8
+        let room = bounds.width - Self.inset * 2 - (offersFilter ? filter.frame.width : 0) - 8
         count.show(FooterButton.width(of: words.text) <= room ? words.text : words.short)
         count.toolTip = words.spoken
         count.setAccessibilityLabel(words.spoken)
@@ -124,6 +125,18 @@ final class SidebarFooter: NSView {
     @objc private func openCount() { onCount() }
 
     // MARK: Labels
+
+    /// Whether there are labels to choose from.
+    var offersFilter = false {
+        didSet {
+            guard offersFilter != oldValue else { return }
+            filter.isHidden = !offersFilter
+            fitWords()
+            guard offersFilter, words != nil else { return }
+            filter.alphaValue = 0
+            Motion.fade(filter, to: 1, 0.25)
+        }
+    }
 
     /// Says that only some rows are shown, for as long as that is so.
     func showFilter(_ label: SceneLabel?, isAnimated: Bool) {

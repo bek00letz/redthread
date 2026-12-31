@@ -100,6 +100,7 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.outline.onLeaveBeside = { [weak self] in self?.openChosenBeside() }
         sidebar.onLeave = { [weak self] in self?.editor?.focus() }
         sidebar.labels = { [weak self] in self?.session.project.labels ?? [] }
+        sidebar.usesLabels = { [weak self] in self?.usesLabels ?? false }
         sidebar.footer.filters = { WritingMenu.filters(session.project.labels) }
         sidebar.footer.onShowAll = { [weak self] in self?.show(only: nil) }
         words.name = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
@@ -409,6 +410,7 @@ final class ProjectSplitController: NSSplitViewController {
         followCaret()
         if session.attention.state == .writing { return }
         isBehind = false
+        sidebar.footer.offersFilter = usesLabels
         countWords()
     }
 

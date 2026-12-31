@@ -16,6 +16,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         var form: FormID
         var existing: Set<SectionRole> = []
         var labels: [SceneLabel] = []
+        var usesLabels = false
     }
 
     private let kind: Kind
@@ -33,9 +34,12 @@ final class WritingMenu: NSObject, NSMenuDelegate {
 
     /// AppKit asks before the menu opens, and before it looks here for a shortcut.
     func menuNeedsUpdate(_ menu: NSMenu) {
-        let project = ProjectSplitController.inFront?.session.project, form = ProjectForm.named(project?.form ?? .novel)
+        let split = ProjectSplitController.inFront, project = split?.session.project, form = ProjectForm.named(project?.form ?? .novel)
         var new = Source(form: form.id)
-        if kind == .section || kind == .view, let project { new.labels = project.labels }
+        if kind == .section || kind == .view, let project {
+            new.labels = project.labels
+            new.usesLabels = split?.usesLabels ?? false
+        }
         if kind == .adding || kind == .section, let project { new.existing = Set(form.offers.filter { project.existing($0) != nil }.map(\.role)) }
         if new == source { return }
         source = new
@@ -43,9 +47,9 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         for item in menu.items where item.submenu === language.menu { item.submenu = nil }
         menu.items = switch kind {
         case .adding: adding(form, new.existing)
-        case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels) + [.separator()] + moving
+        case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels, areUsed: new.usesLabels) + [.separator()] + moving
         case .format: looks(form)
-        case .view: MainMenu.view(rows: Self.shownRows(new.labels))
+        case .view: MainMenu.view(rows: new.usesLabels ? Self.shownRows(new.labels) : [])
         }
         // A button that opens a menu takes the first item put into it for its own title, and hides it.
         menu.items.first?.isHidden = false
@@ -53,17 +57,19 @@ final class WritingMenu: NSObject, NSMenuDelegate {
 
     // MARK: Adding
 
+    /// What can be added. The Section menu has everything there is to do, so it also leads to what exists already. The
+    /// button is only for adding, and a scene has a button of its own beside it.
     private func adding(_ form: ProjectForm, _ existing: Set<SectionRole>) -> [NSMenuItem] {
         var items: [NSMenuItem] = []
         for zone in [OutlineZone.body, .front, .back] {
-            let offers = form.offers.filter { $0.zone == zone }
+            let offers = form.offers.filter { $0.zone == zone && (kind == .section || !existing.contains($0.role)) }
             if offers.isEmpty { continue }
             // What the book is told in needs no heading.
             if zone != .body { items.append(.sectionHeader(title: SectionNames.name(of: zone))) }
             for offer in offers {
                 let isUsual = offer == form.usualSection
                 items.append(item(offer, isUsual: isUsual, exists: existing.contains(offer.role)))
-                if isUsual, form.usesScenes {
+                if isUsual, form.usesScenes, kind == .section {
                     items.append(Self.newScene())
                 }
             }
@@ -91,8 +97,10 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     // MARK: Rows
 
     /// Moving is not among them: rows are dragged, or go step by step with the keyboard (`RowStep`).
-    /// - Parameter row: what the commands are about, or nil for the row the author is at.
-    static func rowCommands(for row: ContentsItem.ID?, _ labels: [SceneLabel]) -> [NSMenuItem] {
+    /// - Parameters:
+    ///   - row: what the commands are about, or nil for the row the author is at.
+    ///   - areUsed: whether the book has labels (`Project.usesLabels`). Until then they are behind one item.
+    static func rowCommands(for row: ContentsItem.ID?, _ labels: [SceneLabel], areUsed: Bool) -> [NSMenuItem] {
         // Shortcuts belong in the menu bar, not in a menu opened with the mouse.
         func key(_ key: String) -> String { row == nil ? key : "" }
         let items = [
@@ -102,7 +110,12 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         // The page the author is at is open already, so only a row has this.
         let beside = row == nil ? [] : [openBeside(), .separator()]
         for item in beside + items { item.representedObject = row }
-        return beside + items + [.separator(), .sectionHeader(title: "Label")] + rowLabels(for: row, labels)
+        let choices = rowLabels(for: row, labels)
+        if areUsed { return beside + items + [.separator(), .sectionHeader(title: "Label")] + choices }
+        let label = NSMenuItem(title: "Label", action: nil, keyEquivalent: "")
+        label.submenu = NSMenu(title: "Label")
+        label.submenu?.items = choices
+        return beside + items + [.separator(), label]
     }
 
     static let openBesideTitle = "Open beside"
@@ -111,7 +124,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         MainMenu.item(openBesideTitle, #selector(ProjectSplitController.openRowBeside(_:)))
     }
 
-    /// Every label one step away, because they are set often.
+    /// Every label one step away once they are used, because then they are set often.
     private static func rowLabels(for row: ContentsItem.ID?, _ labels: [SceneLabel]) -> [NSMenuItem] {
         let choices = ([nil] + labels).map { label in
             let item = MainMenu.item(label?.name.string ?? "None", #selector(ProjectSplitController.setRowLabel(_:)))

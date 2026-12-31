@@ -32,6 +32,13 @@ class AppTestCase: XCTestCase {
         app.menuBars.menuItems[item].firstMatch.click()
     }
 
+    /// Chooses from the menu behind an item of the menu bar.
+    func choose(_ menu: String, _ item: String, _ inside: String) {
+        app.menuBars.menuBarItems[menu].click()
+        app.menuBars.menuItems[item].firstMatch.hover()
+        choose(inOpenMenu: inside)
+    }
+
     /// Chooses from the menu that is open, whatever opened it. The menu bar has items of the same name. While it is closed
     /// they have no size, and `firstMatch` would take one of them.
     func choose(inOpenMenu title: String, line: UInt = #line) { choose(inOpenMenu: NSPredicate(format: "title == %@", title), title, line: line) }

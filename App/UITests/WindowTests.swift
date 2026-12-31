@@ -248,10 +248,13 @@ final class WindowTests: AppTestCase {
         Thread.sleep(forTimeInterval: 0.6)
         keepScreen("add-button-open")
         // Only what is on screen: the menu bar has items of the same name, without a size while it is closed.
-        for title in ["New chapter", "New scene", "Add notes"] {
-            let items = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
-            XCTAssertTrue(items.contains { $0.frame.width > 0 && $0.frame.minY > plus.frame.minY }, "\(title) is behind the + button")
+        func isBehindPlus(_ title: String) -> Bool {
+            app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
+                .contains { $0.frame.width > 0 && $0.frame.minY > plus.frame.minY }
         }
+        for title in ["New chapter", "Add notes"] { XCTAssertTrue(isBehindPlus(title), "\(title) is behind the + button") }
+        // A scene has a button of its own, and the book has a dedication already. The Section menu has both.
+        for title in ["New scene", "Go to dedication", "Add dedication"] { XCTAssertFalse(isBehindPlus(title), "\(title) is behind the + button") }
         app.typeKey(.escape, modifierFlags: [])
         app.menuBars.menuBarItems["Section"].click()
         Thread.sleep(forTimeInterval: 0.6)
@@ -507,11 +510,16 @@ final class WindowTests: AppTestCase {
 
     func testLabelsFromTheMenus() {
         launch("labels", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        // Nobody has used a label in this book, so they are behind one item and nowhere else.
+        XCTAssertTrue(wordCount.waitForExistence(timeout: 5))
+        XCTAssertFalse(labelFilter.exists)
         row("A letter under the chair").rightClick()
         Thread.sleep(forTimeInterval: 0.5)
         keepScreen("labels-in-the-menu-of-a-row")
+        choose(inOpenMenu: "Label")
         choose(inOpenMenu: "Needs work")
         wait("The row has it") { self.isLabelled("A letter under the chair", "Needs work") }
+        wait("The rows with one label can be shown now") { self.labelFilter.exists }
         // The menu bar is about the row the author is at.
         row("Three bells for the door").click()
         Thread.sleep(forTimeInterval: 0.4)
@@ -547,19 +555,29 @@ final class WindowTests: AppTestCase {
         wait("The words are counted") { self.wordCount.label == "3 words in this chapter" }
         let line = wordCount.frame
         wordCount.click()
-        let target = app.popovers.textFields["Target for this chapter"].firstMatch
+        let target = app.popovers.buttons["Target for this chapter"].firstMatch
+        let box = app.popovers.textFields["Target for this chapter"].firstMatch
+        let note = app.popovers.staticTexts["Today’s target counts only the words you write."].firstMatch
         wait("The counts are open") { target.exists }
+        XCTAssertFalse(app.popovers.textFields.firstMatch.exists, "A box is there before anybody asked for one")
+        XCTAssertFalse(note.exists, "It explains a target nobody has set")
         XCTAssertTrue(app.popovers.buttons["Today, 3 written"].exists)
         target.click()
-        target.typeText("2000\r")
+        assertComes(box, "The box for the target")
+        app.typeText("2000\r")
+        assertGoes(box, "The box for the target")
         wait("The target is there") { self.wordCount.label == "3 of 2,000 words in this chapter" }
         // The words are shorter now, by themselves. The button is not, or it would slip out from under the pointer.
         XCTAssertEqual(wordCount.frame, line)
         Thread.sleep(forTimeInterval: 0.4)
         keepScreen("word-count-open")
+        app.popovers.buttons["Target for today"].firstMatch.click()
+        app.typeText("500\r")
+        assertComes(note, "What today’s target counts")
         target.click()
-        target.typeKey("a", modifierFlags: .command)
-        target.typeKey(.delete, modifierFlags: [])
+        assertComes(box, "The box for the target, again")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.return, modifierFlags: [])
         wait("It is gone") { self.wordCount.label == "3 words in this chapter" }
         app.typeKey(.escape, modifierFlags: [])
@@ -596,7 +614,7 @@ final class WindowTests: AppTestCase {
             wait("The words are counted") { self.wordCount.label.hasSuffix("in this chapter") }
             keep("labels-\(look)")
             wordCount.click()
-            wait("The counts are open") { self.app.popovers.textFields.firstMatch.exists }
+            wait("The counts are open") { self.app.popovers.buttons["Target for this chapter"].firstMatch.exists }
             Thread.sleep(forTimeInterval: 0.6)
             keepScreen("word-count-\(look)")
             app.typeKey(.escape, modifierFlags: [])

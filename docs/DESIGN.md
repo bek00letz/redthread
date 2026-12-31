@@ -56,7 +56,7 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 
 - **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
 - **New scene** is a button of its own beside it, because it is used most.
-- **+** adds parts of the book, as before.
+- **+** adds parts of the book, and only that: no scene, which has its own button, and nothing the book has already. The Section menu has those.
 - **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
 - **It never opens by itself,** not even when text is selected. There is no "/" menu, because a slash is a character in a book.
 - The shortcut is not decided. Until the author picks one it is ⌘/, defined in one place.
@@ -96,7 +96,8 @@ Decided by the author from drawings.
 - **A label is a small upright coloured mark in front of the scene's name** in the sidebar. The name keeps its full width, and names line up whether or not a scene has a label.
 - Colour is never the only sign: pointing at the mark shows the label's name, VoiceOver reads it, and the list can be filtered by it.
 - Names and colours are the author's, chosen the same way as for board kinds.
-- **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. The whole line is the button, so it stays under the pointer when the words change. No progress bar and no celebration.
+- **Until a label is used,** there is one item, "Label", in the menus, with everything inside. The filter and its rows in the View menu come with the first label.
+- **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. The whole line is the button, so it stays under the pointer when the words change. No progress bar and no celebration. It opens a small panel of plain numbers. A box for a target is there only where the author clicks to set one.
 
 ## The writing history
 
@@ -105,7 +106,7 @@ How much was written each day and where in the book. Off to the side, for the au
 - **It is behind "Today" in the word count,** and "Writing history" in the View menu opens it directly. Both share one small panel: it is looked at for a moment and goes when the author writes on. A window of its own would have to be put away, and with two books open nobody would know whose it is. The price is that it can't stay open beside the page.
 - **A list of days, newest first, by month.** Each day has two columns of numbers, added and deleted. A click opens the day to its chapters, and a click on a chapter goes there. What was deleted since is one line, "No longer in the book".
 - **Added is everything that is new,** so a day with only pasting is not an empty day. If some of it was brought in, the open day begins with one quiet line: "312 written, 4,200 brought in". Without that there is nothing to tell apart, and no line.
-- **The daily target counts only what the author writes.** The word count panel says so under the targets.
+- **The daily target counts only what the author writes.** The word count panel says so, but only once there is a daily target.
 - **Nothing is judged.** The two numbers stand side by side in the same colour. There is no minus and no sum, so a day of revising is a day like any other. Days without writing are not there. No streaks, averages, charts, praise or missed targets.
 - **The panel keeps its size while it is open,** as wide as the longest date in the author's language.
 - An empty list says why in one sentence. In a book from a Word file it says that those words came from elsewhere. A book opened from one now has them on its first day.

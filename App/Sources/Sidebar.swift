@@ -34,6 +34,8 @@ final class SidebarController: NSViewController {
     var onDelete: (ContentsItem) -> Void = { _ in }
     /// The labels of the project, for the menu of a row.
     var labels: () -> [SceneLabel] = { [] }
+    /// Whether the book uses them.
+    var usesLabels: () -> Bool = { false }
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }

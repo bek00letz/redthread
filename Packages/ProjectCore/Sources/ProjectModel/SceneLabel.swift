@@ -62,6 +62,14 @@ extension Project {
         for section in sections.keys { sections[section]?.changeLabels { $0.removeAll { $0 == id } } }
     }
 
+    /// Whether the author has anything to do with labels: something has one, or the list isn't the one a project starts
+    /// with. Until then they stay out of the way, and so they do for an author who removed them all.
+    public var usesLabels: Bool {
+        !labels.isEmpty && labels != StartingLabels.make(for: id) || sections.values.contains { section in
+            !section.header.labels.isEmpty || section.scenes.contains { !$0.header.record.labels.isEmpty }
+        }
+    }
+
     /// The label a scene or section has. One the project does not know, from a half-synced file, is kept there
     /// but not returned.
     public func label(of subject: Subject) -> SceneLabel? {
