@@ -117,7 +117,12 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     func close() { popover.performClose(nil) }
     var isOpen: Bool { popover.isShown }
 
-    func popoverDidClose(_ notification: Notification) { onClose(isLeftByKey) }
+    func popoverDidClose(_ notification: Notification) {
+        onClose(isLeftByKey)
+        // It holds this controller, which holds it. Neither would ever go away, and VoiceOver would still find the note.
+        popover.contentViewController = nil
+    }
+
     override func cancelOperation(_ sender: Any?) {
         isLeftByKey = true
         close()

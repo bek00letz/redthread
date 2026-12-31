@@ -92,6 +92,7 @@
 - **Pictures of an older version come from the open project's file** (`packageOfPictures`), read-only like everything else there. What is no letter gets its own mark (`ChangeLook.draw`), because the looks of text mean nothing to it.
 - **Looking is not writing.** A session that looks has a writing history of its own that stays empty, and bringing something back is a `largeChange`, which never counts. The word count belongs to the writing and goes out of sight with it; a version says its own number of words beside its name.
 - **The marks are drawn** (`ChangeMarks`), so nothing that is copied carries them. Where a cut and an added stretch meet there is room, made with spacing and never with a character, so every position stays true. Colour is never the only sign, and VoiceOver hears "cut" and "added".
+- **`ListRowView` draws the chosen row** in the library and in the list of versions, with the colours of `RowLook`, like the sidebar. A list with the system's own selection would put white words on lavender.
 - **Footnotes on a marked page are numbered by `MarkedSection`.** One that is still there has the number it has now, a cut one keeps its old number, crossed out.
 - **Looking back stands in the window in place of the writing** (`VersionsController`). The writing keeps its page behind it, which is why leaving returns to the same line.
 - **Every failure and every kind of change has its words in `VersionWords`.** A new one does not compile without them.

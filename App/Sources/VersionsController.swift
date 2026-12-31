@@ -87,7 +87,7 @@ final class VersionsController: NSViewController {
         bringBack.target = self
         bringBack.action = #selector(bringBackChapter)
         status.font = .preferredFont(forTextStyle: .callout)
-        status.textColor = quiet
+        status.textColor = RowLook.quiet
         status.isSelectable = false
         status.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         status.setContentHuggingPriority(.init(1), for: .horizontal)

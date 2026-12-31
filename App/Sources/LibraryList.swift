@@ -67,7 +67,7 @@ final class LibraryListController: NSViewController {
         scroll.backgroundColor = .textBackgroundColor
 
         trouble.font = .preferredFont(forTextStyle: .callout)
-        trouble.textColor = quiet
+        trouble.textColor = RowLook.quiet
         trouble.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         troubleLine.edgeInsets = NSEdgeInsets(top: 12, left: 20, bottom: 12, right: 20)
         troubleLine.isHidden = true
@@ -234,7 +234,7 @@ extension LibraryListController: NSTableViewDataSource, NSTableViewDelegate {
         if let project = projects.first(where: { $0.id == id }) { body(self, project) }
     }
 
-    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { LibraryRowView() }
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { ListRowView(air: 3) }
 
     func tableView(_ tableView: NSTableView, typeSelectStringFor column: NSTableColumn?, row: Int) -> String? { projects[row].shownTitle }
 
@@ -304,7 +304,7 @@ final class LibraryEmptyView: NSStackView {
         title.font = .preferredFont(forTextStyle: .title2)
         let text = NSTextField(wrappingLabelWithString: "What you write shows up here, and so does every project you open.")
         text.font = .preferredFont(forTextStyle: .body)
-        text.textColor = quiet
+        text.textColor = RowLook.quiet
         text.alignment = .center
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let new = NSButton(title: "New project", target: self, action: #selector(startNew))

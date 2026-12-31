@@ -94,10 +94,11 @@ extension SectionEditor {
     }
 
     /// The page, or whatever is around it that knows the command.
-    private func taker(of item: NSMenuItem) -> NSResponder? {
-        guard let action = item.action else { return nil }
-        return sequence(first: page as NSResponder, next: \.nextResponder).first { $0.responds(to: action) }
+    public func taker(of action: Selector) -> NSResponder? {
+        sequence(first: page as NSResponder, next: \.nextResponder).first { $0.responds(to: action) }
     }
+
+    private func taker(of item: NSMenuItem) -> NSResponder? { item.action.flatMap(taker) }
 
     /// Brings the selection into view and says where it is, or where the caret is. In the coordinates of `area`.
     public func showSelection() -> (rect: NSRect, area: NSView) {

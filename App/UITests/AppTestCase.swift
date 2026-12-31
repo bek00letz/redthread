@@ -56,6 +56,29 @@ class AppTestCase: XCTestCase {
         add(picture)
     }
 
+    /// Measures words against what is behind them, as they are on the screen. AppKit has colours of its
+    /// own for a chosen row, and only the screen shows who won.
+    func assertReadable(_ element: XCUIElement, _ what: String, line: UInt = #line) {
+        guard let picture = element.screenshot().image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)) else {
+            return XCTFail("There is no picture of \(what)", line: line)
+        }
+        var counts: [[Int]: Int] = [:]
+        for x in 0..<picture.pixelsWide {
+            for y in 0..<picture.pixelsHigh {
+                guard let color = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                counts[[color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }, default: 0] += 1
+            }
+        }
+        func luminance(_ parts: [Int]) -> Double {
+            let light = parts.map { Double($0) / 255 }.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * light[0] + 0.7152 * light[1] + 0.0722 * light[2]
+        }
+        // Most of it is the background. The insides of the letters are the colour furthest from it.
+        let behind = luminance(counts.max { $0.value < $1.value }?.key ?? [0, 0, 0])
+        let best = counts.keys.map(luminance).map { (max($0, behind) + 0.05) / (min($0, behind) + 0.05) }.max() ?? 0
+        XCTAssertGreaterThanOrEqual(best, 4.5, "\(what) can't be read", line: line)
+    }
+
     /// For a check that fails: the windows, and what a sheet on them says.
     var whatIsThere: String {
         let windows = app.windows.allElementsBoundByIndex.map(\.title)

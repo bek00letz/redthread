@@ -85,6 +85,13 @@ final class VersionTests: AppTestCase {
             lookBack()
             wait("The older text is there") { self.words.contains("wet to the knee") }
             keep("versions-\(look)")
+            assertReadable(window.toolbars.buttons["Done"].firstMatch, "Done, \(look),")
+            // The keyboard goes to the list with a click.
+            let version = window.staticTexts["Before the trip to the coast"].firstMatch
+            assertReadable(version, "The chosen version, \(look),")
+            version.click()
+            keep("versions-with-the-keyboard-\(look)")
+            assertReadable(version, "The chosen version with the keyboard, \(look),")
             app.terminate()
         }
         launch("versions narrow", ["RehearsalSample": "versions", "RehearsalLook": "light", "RehearsalSize": "420x760"])
