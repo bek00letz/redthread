@@ -455,6 +455,16 @@ extension RenameList {
     /// What becomes of the words, for whoever shows some of them.
     public var wordChanges: [Project.NameChange] { plan?.changes(changes) ?? [] }
 
+    /// What they are called afterwards, for `BookReader.expect`. A name the author keeps everywhere is not among them.
+    public var newNames: NewNames? {
+        guard let plan else { return nil }
+        let changed = Set(changes.filter { $0.passage != nil }.map(\.old))
+        let forms = plan.name.forms.sorted { $0.role == .full && $1.role != .full }.compactMap { form in
+            form.new.flatMap { new in form.role == .full || changed.contains(form.old) ? (old: form.old, new: new) : nil }
+        }
+        return NewNames(plan.name.item, forms, wordChanges)
+    }
+
     /// What they are called afterwards and what they were called, so that their card is found again.
     /// If the new name is somebody else's too, only the old one says who is meant.
     public var names: [String] { taken != nil && draft.isSame[newName] == false ? [oldName] : [newName, oldName] }
