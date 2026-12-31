@@ -219,9 +219,7 @@ The memory goes by how names are written. `WhoIsWho` in `Packages/StoryFacts` go
 
 Of the second row the first score was not taken down apart, and three rules came after it, so it flatters too. The 15 and 10 were counted in the older, kinder way. The first novel that nobody had tried is in [READING.md](READING.md#who-is-who-in-a-whole-novel).
 
-**Family.** "Her husband" on one card and "his wife" on another, with one family name, are asked about: "Is Mrs. Holm Mr. Holm's wife?" (`LikelyTie`). Married only with "Mr." and "Mrs.", and never while one of them may be somebody else. Whoever is "Mrs." has her name from her husband, so nobody of that name is asked about as her sister or her mother. Six in "Pride and Prejudice", one in the other texts, all right. Nothing is shown on a card before the author says yes, and a yes can be taken back there.
-
-**Married by name.** "Mrs. John Vance" says herself whose wife she is, so that isn't asked. Both cards show it (`FactReading.marriages`), and the author can say there that it isn't so.
+**Family.** What people are to each other, and when that is shown or asked, is in [FACTS.md](FACTS.md#who-is-what-to-whom).
 
 ## What it cannot do yet
 

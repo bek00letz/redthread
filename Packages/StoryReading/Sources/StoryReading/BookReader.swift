@@ -28,8 +28,8 @@ public final class BookReader {
     private let file: ReadingFile
     private let pace: ReadingPace
     private var running: Task<Void, Never>?
-    /// Everything that can be known now is known, and nothing is being asked. For tests.
-    private(set) var isAtRest = false
+    /// Everything that can be known now is known, and nothing is being asked. For tests and tools.
+    public private(set) var isAtRest = false
     private var isClosed = false
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var follower: Follower?

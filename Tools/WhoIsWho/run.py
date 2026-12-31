@@ -80,6 +80,25 @@ class Answers:
         found = {person for person, names in self.people.items() if plain(name) in names}
         return found or (set() if plain(name) in self.nobody else None)
 
+    def fits(self, relation, one, two):
+        """Whether the first is that to the second. None where the answers have nothing to say about it."""
+        kin = self.family.get(frozenset((one, two)))
+        if relation in RELATIONS:
+            return bool(kin) and kin[0] == relation and (relation != "parent" or kin[1] == one)
+        if relation == "engaged":
+            # Said of the end of the book, when they may be married.
+            return True if kin and kin[0] == "married" else None
+        if relation == "family":
+            # "Uncle" and "cousin" are for those who have a relative in between.
+            return False if kin else True if self.is_near(one, two) else None
+        return None
+
+    def is_near(self, one, two, steps=4):
+        near = {one}
+        for _ in range(steps):
+            near |= {other for pair in self.family if pair & near for other in pair}
+        return two in near
+
     def on(self, card):
         """Whom a card is about, and whether it holds two people by mistake. None when no name is known."""
         known = [who for name in card["names"] if (who := self.called(name)) is not None]
@@ -91,6 +110,28 @@ class Answers:
             return shared, False
         shared = set.intersection(*somebody)
         return (shared, False) if shared else (set.union(*somebody), True)
+
+
+def judge(answers, who, tie):
+    """Whether a tie between two cards is right. None if that can't be told. `who` is whom each card is about."""
+    (one, one_is_mixed), (two, two_is_mixed) = who[tie["one"]], who[tie["two"]]
+    if one is None or two is None:
+        return None
+    if one_is_mixed or two_is_mixed:
+        return False
+    fits = [answers.fits(tie["relation"], a, b) for a in one for b in two if a != b]
+    return True if True in fits else None if None in fits else False
+
+
+def read(novel, *model):
+    """What the app finds in a novel, with the rules alone or with a model as well."""
+    package = ["--package-path", str(ROOT / "Packages/StoryReading"), "--scratch-path", str(BUILD)]
+    with tempfile.TemporaryDirectory() as folder:
+        place = Path(folder, "novel.txt")
+        place.write_text(novel, encoding="utf-8")
+        subprocess.run(["nice", "swift", "build", *package, "-j", "2", "--product", "TryReading"], check=True, stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+        done = subprocess.run(["nice", "swift", "run", "--skip-build", *package, "TryReading", "people", str(place), *model], check=True, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    return json.loads(done.stdout)
 
 
 def compare(answers, found):
@@ -119,13 +160,7 @@ def compare(answers, found):
             lines["wrong"].append(text)
     for tie in found["family"]:
         text = f"{name(tie['one'])} and {name(tie['two'])}, {tie['relation']}: {' + '.join(tie['words'])}"
-        one, two = who[tie["one"]][0], who[tie["two"]][0]
-        if one is None or two is None:
-            lines["family can't be told"].append(text)
-            continue
-        fits = [answers.family.get(frozenset((a, b))) for a in one for b in two if a != b]
-        good = not who[tie["one"]][1] and not who[tie["two"]][1] and any(fit and fit[0] == tie["relation"] and (fit[0] != "parent" or fit[1] in one) for fit in fits)
-        lines["family right" if good else "family wrong"].append(text)
+        lines[{True: "family right", False: "family wrong", None: "family can't be told"}[judge(answers, who, tie)]].append(text)
     for person in answers.people:
         # Only where there is no doubt who it is.
         parts = {}
@@ -157,13 +192,7 @@ def main(file):
     source = answers_for(file, text)
     answers, novel = Answers(source.read_text()), tidy(text)
     print(f"{source.stem}: {len(novel.split()):,} words in {len(re.findall('^# ', novel, re.M))} chapters", flush=True)
-    package = ["--package-path", str(ROOT / "Packages/StoryReading"), "--scratch-path", str(BUILD)]
-    with tempfile.TemporaryDirectory() as folder:
-        place = Path(folder, "novel.txt")
-        place.write_text(novel, encoding="utf-8")
-        subprocess.run(["nice", "swift", "build", *package, "-j", "2", "--product", "TryReading"], check=True, stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
-        done = subprocess.run(["nice", "swift", "run", "--skip-build", *package, "TryReading", "people", str(place)], check=True, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
-    found = json.loads(done.stdout)
+    found = read(novel)
     lines = compare(answers, found)
     for kind, all_of_it in lines.items():
         if all_of_it:

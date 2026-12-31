@@ -1,6 +1,6 @@
 # The model connection
 
-A proposal for how the app connects to a language model. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built and changes nothing the author sees. The rest is not, and the author hasn't decided on it yet. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
+A proposal for how the app connects to a language model. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built, and of step 3 everything that doesn't depend on which model answers. No model is asked for ties yet. The rest is not built, and the author hasn't decided on it yet. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
 
 **In short**
 
@@ -155,7 +155,7 @@ public protocol LanguageModel: Sendable {
 
 - A question has the instructions, the text kept apart from them, and the most an answer may take. An answer is plain lines, because Apple's filter refused dark fiction in a strict form and not in lines. What was used, and a strict form for models that keep to one, come with the first online model.
 - There is one list of problems, `ModelProblem`. Three names in it stand in files on people's Macs, so they stay, and no new one is written there.
-- **Quotes** are checked in one place, `Quote.find`: the words must stand in the passage, or they are dropped. Two checks stay apart on purpose. An idea is dictated, so its words may be a little off. And where a fact is in the book now is a question about the book, whoever found it.
+- **Quotes** are checked in one place, `Quote.find`: the words must stand in the passage, or they are dropped. Ties go through it. Two checks stay apart on purpose. An idea is dictated, so its words may be a little off. And where a fact is in the book now is a question about the book, whoever found it.
 - **A model and the line before it** go together, as `SharedModel`. `ReadingModel` and `IdeaAsker` take one.
 - **Stopping:** each key press stops reading on this Mac, as today. Online it lets the one question finish, since it is paid already.
 - **Trying again:** as today. A second time at once, then a rest. The service's own waiting time wins.
@@ -215,7 +215,7 @@ public protocol LanguageModel: Sendable {
 | --- | --- | --- |
 | 1 | The boundary, with Apple's model behind it and the three jobs moved onto it | Nothing new. It must find the same as before |
 | 2 | Certificate, keychain, the helper, the yes, what was sent, adding a model, the try-out, Anthropic and one more | Online models |
-| 3 | Ties for the People board, measured on a public-domain novel | **A People board with people in it** |
+| 3 | Ties for the People board, measured on a public-domain novel. Built: the question, the check, the way in, the author's answers, the measuring ([FACTS.md](FACTS.md#who-is-what-to-whom)). Open: a model that is good enough | **A People board with people in it** |
 | 4 | The rows per job, other services, traits and facts in the same reading | Choice |
 | 5 | Ollama and LM Studio | A stronger model with nothing sent, on a Mac that can run one |
 | 6 | Ask me something, wording, critique, each with a proposal of its own | |
@@ -250,5 +250,4 @@ Online comes before local, because the author wants to choose among services, an
 
 - docs/FLOW-REVIEW.md lets online reading start only with a button. The task for this proposal speaks of reading in the background. Here: a button starts it, and then it runs in the background.
 - docs/PRODUCT.md, AGENTS.md and docs/PLAN.md ask for consent for each book. The task leaves it open. Here it is for each book, and for each service as well, which is stricter.
-- docs/FACTS.md has a door for facts and pairs from another reader, but none for ties between two people. Step 3 needs one.
 - docs/PLAN.md settles Go or Swift, and the task leaves it open. Here the plan holds.

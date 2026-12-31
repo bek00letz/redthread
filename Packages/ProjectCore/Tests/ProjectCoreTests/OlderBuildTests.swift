@@ -220,6 +220,41 @@ struct OlderBuildTests {
         #expect(answered.package.project.sections[answered.chapter]?.plainText.contains("There") == true)
     }
 
+    /// What two people are to each other, with who they are and the words that say it. That came later still.
+    @Test("What the author said of two people keeps its people and its words while it writes before them")
+    func ties() throws {
+        var book = try PictureRoomTests.Book()
+        let world = try #require(book.package.project.worlds.first).id
+        try book.package.project.type("Tobias Hale stood godfather to Ada Voss. ", replacing: 0..<0, in: book.chapter, ids: &book.ids)
+        let block = try #require(book.package.project.sections[book.chapter]?.blocks.first).id
+        let words = try #require(book.package.project.passage(in: block, 12..<30)), one = Subject.item(book.ids.make()), two = Subject.item(book.ids.make())
+        #expect(words.quote == "stood godfather to")
+        let answers: [(Decision.Kind, ExactString)] = [
+            (.related, "uncle"), (.related, "friends"), (.related, "godfather"), (.notRelated, "engaged"), (.notRelated, "works-for"), (.notRelated, "mother-in-law"),
+        ]
+        for (kind, answer) in answers {
+            book.package.project.addDecision(kind, about: [one, two], passages: [words], answer: answer, names: ["Tobias Hale", "Ada Voss"], in: world, ids: &book.ids)
+        }
+        try book.save()
+        let kept = book.package.project.decisions
+
+        #expect(try older("look", book.file.path) == ["editable"])
+        // It reads them as nothing, and asks and finds what it did.
+        #expect(try older("read", book.file.path, book.folder.file("Work").path).last == "lost 0")
+        try older("write", book.file.path, "There", "90")
+        try older("version", book.file.path, "Made there")
+        try older("write", book.file.path, "Later", "0")
+        try older("back", book.file.path, "Made there")
+        try book.reopen()
+        let project = book.package.project, now = project.decisions
+        #expect(book.package.notices == [] && now.map(\.id) == kept.map(\.id))
+        for (old, new) in zip(kept, now) {
+            #expect(new.kind == old.kind && new.answer == old.answer && new.names == old.names && new.subjects == old.subjects && new.world == old.world)
+            // The same words, further on by what it wrote before them.
+            #expect(new.passages.map(\.quote) == [words.quote] && new.passages.allSatisfy { project.stillReads($0) && $0.range.lowerBound > 12 })
+        }
+    }
+
     @Test("Every awkward board leaves the book open to it, and it leaves every awkward board as it was", arguments: try! ["odd", "broken"].flatMap { folder in
         try PinboardFileTests.names(folder).map { "\(folder)/\($0)" }
     })

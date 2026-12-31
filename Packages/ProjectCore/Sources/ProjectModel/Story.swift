@@ -112,7 +112,7 @@ public struct Decision: Hashable, Sendable, Identifiable {
         /// The first name is a place inside the second.
         public static let inside: Kind = "inside"
         public static let notInside: Kind = "not-inside"
-        /// The two are family. `answer` says how, and of a parent and a child the parent comes first.
+        /// What two people are to each other. `answer` says it, and is said of the first one. The passages are the words that say so.
         public static let related: Kind = "related"
         public static let notRelated: Kind = "not-related"
 

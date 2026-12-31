@@ -3,6 +3,7 @@
 import unittest
 
 from run import ANSWERS, Answers, compare, tidy
+from ties import measure
 
 # As Project Gutenberg gives a novel.
 FILE = """\ufeffThe Project Gutenberg eBook of The Lamp House
@@ -91,6 +92,22 @@ class Run(unittest.TestCase):
         self.assertEqual(lines["right"], ["Is Tobin Tobin Hale or Toby?"])
         self.assertEqual((len(lines["family right"]), len(lines["family wrong"])), (0, 1))
         self.assertEqual(lines["missed"], [])
+
+    def test_ties(self):
+        def tie(one, relation, two, is_shown=True):
+            return {"relation": relation, "one": one, "two": two, "words": ["here"], "isShown": is_shown}
+        answers = Answers(NOVEL + "Greta: Greta\nparent: Tobin, Greta\nIlse: Ilse\nmarried: Mara, Tobin\n")
+        everybody = cards(["Mara"], ["Ann Voss"], ["Tobin"], ["Greta"], ["Ilse"], ["Nobody knows"])
+        lines = measure(answers, {"cards": everybody, "family": [
+            tie(0, "siblings", 1), tie(3, "parent", 2), tie(1, "family", 2, False), tie(0, "engaged", 2, False),
+            # A brother is no cousin, and of friends and strangers the answers say nothing.
+            tie(0, "family", 1, False), tie(0, "friends", 4), tie(4, "family", 0), tie(5, "married", 0, False), tie(1, "godfather", 3),
+        ]})
+        self.assertEqual({kind: len(all_of_it) for kind, all_of_it in lines.items()}, {
+            "shown, right": 1, "shown, wrong": 1, "shown, can't be told": 3, "asked, right": 2, "asked, wrong": 1, "asked, can't be told": 1, "missed": 1,
+        })
+        # Old Hale has no card, so nobody could have found him. That Mara and Tobin were engaged is not that they are married.
+        self.assertEqual(lines["missed"], ["Greta and Tobin, parent"])
 
     def test_answers_that_say_nothing_are_an_error(self):
         for text in ["Mara", "Mara:", "Mara: Mara\nmarried: Mara, Tobin", "Mara: Mara\nMara: Miss Voss"]:

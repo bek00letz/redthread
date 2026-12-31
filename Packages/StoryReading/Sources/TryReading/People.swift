@@ -1,11 +1,20 @@
+import AppleReading
 import Foundation
 import ProjectModel
 import StoryFacts
 import StoryReading
 
-/// Reads a novel with the rules alone and writes down, as JSON, whom it found and what it would ask about who is who.
-/// Tools/WhoIsWho/run.py compares that with the right answers.
+/// Reads a novel and writes down, as JSON, whom it found, what it would ask about who is who, and who is what to whom. The two
+/// programs in Tools/WhoIsWho compare that with the right answers.
 @MainActor enum People {
+    private struct Trouble: Error, CustomStringConvertible {
+        let description: String
+        init(_ description: String) { self.description = description }
+    }
+
+    /// Every model that can be measured, by the name it is asked for with. Another one is another row.
+    private static let models: [String: @Sendable () -> ReadingModel] = ["apple": { ReadingModel(.apple, asksForTies: true) }]
+
     private struct Found: Encodable {
         var cards: [Card] = []
         /// Is the first one of the others? By the places in `cards`.
@@ -28,8 +37,14 @@ import StoryReading
         }
     }
 
-    /// One paragraph per line, and a line that starts with # opens a chapter.
-    static func run(_ file: String) async throws {
+    /// - Parameters:
+    ///   - file: one paragraph per line, and a line that starts with # opens a chapter.
+    ///   - name: which model reads as well. Nil for the rules alone.
+    static func run(_ file: String, model name: String? = nil) async throws {
+        let model = try name.map { name in
+            guard let model = models[name] else { throw Trouble("There is no model called \(name), only \(models.keys.sorted().joined(separator: ", "))") }
+            return model()
+        }
         var ids = IdentityMaker(), project = Project(id: ids.make(), title: "Novel")
         for chapter in ("\n" + (try String(contentsOfFile: file, encoding: .utf8))).components(separatedBy: "\n# ").dropFirst() {
             let lines = chapter.split(separator: "\n").map(String.init)
@@ -37,8 +52,10 @@ import StoryReading
             let blocks = lines.dropFirst().map { TextBlock(id: ids.make(), text: ExactString($0)) }
             try project.setSection(ProjectSection(header: header, scenes: [ProjectScene(id: ids.make(), blocks: blocks)]))
         }
-        let desk = Desk(), session = try desk.open(project), reader = BookReader(session, model: nil, conditions: AnyMoment())
-        try await wait { reader.isCurrent }
+        let desk = Desk(), session = try desk.open(project), reader = BookReader(session, model: model, conditions: AnyMoment())
+        // A model that can't be asked would be waited for without end.
+        try await wait { model == nil ? reader.isCurrent : reader.isAtRest || reader.reading.map { $0.model != .ready } ?? false }
+        if model != nil, let state = reader.reading?.model, state != .ready { throw Trouble("The model can’t be asked: \(state)") }
         guard let reading = reader.reading else { return }
         var found = Found()
         let places = Dictionary(uniqueKeysWithValues: reading.order.enumerated().map { ($1, $0) })

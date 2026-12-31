@@ -145,6 +145,41 @@ A test holds both stories at no false alarm and no fact given to the wrong perso
 - After a dream, a photograph or a memory, the rest of the paragraph is read as part of it and left out.
 - **English only.** Another language is one more `FactLanguage`, which is a table of words and no code, as long as the language puts who before the verb and describing words before the thing. Others need more. It also needs a `TimeLanguage`. In a language without a table nothing is read, and `report.unknownLanguages` says so.
 
+## Who is what to whom
+
+A `Tie` is two people, what the first is to the second, and every place that says so. `reading.ties` has them all, from the rules and from a model.
+
+| Where it comes from | Example | What the author sees |
+|---|---|---|
+| The very name | "Mrs. John Vance" | On both cards |
+| One place the rules understand | "her brother Tobin", "Tom was Ilse's cousin" | On both cards, with the sentence |
+| Two halves | "her husband" on one card, "his wife" on the other, one family name | A question |
+| A model | Any words it says prove it | A question |
+
+- **The list is short:** married, engaged, parent, siblings, other family, friends, works for, enemies. Any other word is kept as it is, such as "godfather". The rules find family only.
+- **The same tie from two places is one tie with two quotes,** also if the rules found one and a model the other.
+- **Two that contradict each other are both kept.** Her brother here and her cousin there: both are on the card, and the author is asked which fits. Two people are only one thing to each other in their family, but may be friends or enemies besides.
+- **Halves are asked with care:** married only with "Mr." and "Mrs.", and never while one of them may be somebody else. Whoever is "Mrs." has her name from her husband, so nobody of that name is asked about as her sister or her mother.
+- What is dreamed, asked, denied or supposed ties nobody. What somebody only says is shown with who says it.
+- **The author's yes or no** is kept in the book with who it is about and the words ([FORMAT.md](FORMAT.md)). It holds for every model, follows a rename, and goes along when two people are joined.
+
+**A model** reads chapter by chapter, after names and phrases. It gets the text and the people known to be in it, and answers in lines: who, what, whom, and the words. A line counts only if both are people from that list and the words stand in the passage, which `Quote` checks. That shows the words are real, not that they prove the tie, so it is never more than a question.
+
+A chapter too long for the model is read in parts that overlap by up to three paragraphs. Where a part ends follows from the words, so after a change only the parts around it are asked again. The answers are kept on this Mac by fingerprint, without a sentence.
+
+**No model is asked yet.** Apple's isn't until somebody has measured it (`ReadingModel(_:asksForTies:)`).
+
+**Measured** with `Tools/WhoIsWho/ties.py`, the rules alone. Both novels had been seen before.
+
+| Right, wrong | Shown | Asked | Missed |
+|---|--:|--:|--:|
+| *Sense and Sensibility* | 5, 0 | 3, 0 | 36 |
+| *Pride and Prejudice* | 1, 1 | 6, 0 | 41 |
+
+- One more is shown in the first novel, and the answers can't tell whether it is right: Lucy Steele as a relative of Mrs. Jennings.
+- The wrong one is Elizabeth as Wickham's sister, from "his dear sister Elizabeth". She is his sister-in-law.
+- Missed are only ties between people who have a card. Nearly everything is missed, and that is what a model is for.
+
 ## What another reader concludes
 
 `ReadFacts` is where somebody else who read the book hands in what they found: facts, with or without a conclusion, and pairs that can't both be true. `BookReader` takes one as `source`. **Nothing is connected to it yet, and nothing here knows what it will be.** It is asked at every reading and must answer at once, with what it knows already.
