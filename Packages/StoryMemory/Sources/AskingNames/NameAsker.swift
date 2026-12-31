@@ -16,33 +16,31 @@ public struct NameAsker: NameSuggester {
     public func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
         if let problem = model.problem(in: request.language) { throw problem }
         let names = try PlainLines.names(
-            in: try await ask(Self.firstQuestion(request), PlainLines.instructions), of: request.passage
+            in: try await model.answer(Self.firstQuestion(request)), of: request.passage
         )
         let words = Self.leftOut(request, after: names)
         guard let second = Self.secondQuestion(request, names, words) else { return Suggestion(names: names) }
-        let more = try await ask(second, PlainLines.secondInstructions)
+        let more = try await model.answer(second)
         let all = PlainLines.adding(more, about: words, to: names, of: request.passage)
         return Suggestion(names: all, notNames: PlainLines.notNames(in: more, about: words, beside: all))
     }
 
     /// The second question is about everything that looks like a name. Which of them the first answer has only decides on which
     /// side of the question they stand.
-    public func texts(for request: SuggestionRequest) -> [String] {
+    public func questions(for request: SuggestionRequest) -> [ModelQuestion] {
         [Self.firstQuestion(request)] + [Self.secondQuestion(request, [], Self.leftOut(request, after: []))].compactMap(\.self)
     }
 
-    private static func firstQuestion(_ request: SuggestionRequest) -> String { "Passage:\n\(request.passage)" }
+    private static func firstQuestion(_ request: SuggestionRequest) -> ModelQuestion { ask(PlainLines.instructions, "Passage:\n\(request.passage)") }
 
     private static func leftOut(_ request: SuggestionRequest, after names: [Suggestion.Name]) -> [String] {
         LeftOut.words(in: request.passage, after: names, language: request.language.description)
     }
 
     /// Nil if there is nothing left to ask about.
-    private static func secondQuestion(_ request: SuggestionRequest, _ names: [Suggestion.Name], _ words: [String]) -> String? {
-        words.isEmpty ? nil : PlainLines.secondQuestion(request.passage, names, words)
+    private static func secondQuestion(_ request: SuggestionRequest, _ names: [Suggestion.Name], _ words: [String]) -> ModelQuestion? {
+        words.isEmpty ? nil : ask(PlainLines.secondInstructions, PlainLines.secondQuestion(request.passage, names, words))
     }
 
-    private func ask(_ question: String, _ instructions: String) async throws -> String {
-        try await model.answer(ModelQuestion(instructions, about: question, mostTokens: 600))
-    }
+    private static func ask(_ instructions: String, _ text: String) -> ModelQuestion { ModelQuestion(instructions, about: text, mostTokens: 600) }
 }

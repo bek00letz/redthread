@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 
 /// What a model says about one passage, exactly as it said it. Nothing here is believed until it is
@@ -84,13 +85,13 @@ public protocol NameSuggester: Sendable {
     /// Changes whenever the model or the way it is asked changes, so old answers are not reused.
     var fingerprint: String { get }
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion
-    /// What `suggest` sends of the book, one text for each question, so that the author can be told before. What a later question
-    /// takes from an earlier answer is guessed.
-    func texts(for request: SuggestionRequest) -> [String]
+    /// What `suggest` asks, exactly as it goes, so that the author can be told before. What a later question takes from an earlier
+    /// answer is guessed.
+    func questions(for request: SuggestionRequest) -> [ModelQuestion]
 }
 
 public extension NameSuggester {
-    func texts(for request: SuggestionRequest) -> [String] { [request.passage] }
+    func questions(for request: SuggestionRequest) -> [ModelQuestion] { [ModelQuestion("", about: request.passage, mostTokens: 0)] }
 }
 
 /// A second reader, such as Draftline's engine. It can support or question a link between names.

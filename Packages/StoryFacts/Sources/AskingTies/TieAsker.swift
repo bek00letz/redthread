@@ -47,11 +47,13 @@ public struct TieAsker: TieSuggester {
         "Passage:\n\(question.passage)\n\nPeople:\n\(question.people.map { $0.joined(separator: ", ") }.joined(separator: "\n"))"
     }
 
-    public func texts(for question: TieQuestion) -> [String] { [Self.question(question)] }
+    public func questions(for question: TieQuestion) -> [ModelQuestion] { [Self.ask(question)] }
+
+    private static func ask(_ question: TieQuestion) -> ModelQuestion { ModelQuestion(instructions, about: Self.question(question), mostTokens: mostTokens) }
 
     public func ties(in question: TieQuestion) async throws -> [SaidTie] {
         if let problem = model.problem(in: question.language) { throw problem }
-        return try Self.ties(in: try await model.answer(ModelQuestion(Self.instructions, about: Self.question(question), mostTokens: Self.mostTokens)))
+        return try Self.ties(in: try await model.answer(Self.ask(question)))
     }
 
     /// Strict on purpose: a line of another shape is ignored.

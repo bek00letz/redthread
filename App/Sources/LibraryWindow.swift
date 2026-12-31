@@ -1,4 +1,5 @@
 import AppKit
+import ProjectEditor
 import ProjectModel
 import ProjectSession
 
@@ -8,7 +9,7 @@ final class LibraryWindowController: NSWindowController {
 
     init(_ library: ProjectLibrary) {
         list = LibraryListController(library)
-        let window = NSWindow(
+        let window = KeyOrderWindow(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true
         )

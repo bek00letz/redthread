@@ -37,12 +37,14 @@ public protocol TieSuggester: Sendable {
     /// How long a passage with its people may be, in bytes.
     var room: Int { get }
     func ties(in question: TieQuestion) async throws -> [SaidTie]
-    /// What `ties` sends of the book, one text for each question.
-    func texts(for question: TieQuestion) -> [String]
+    /// What `ties` asks, exactly as it goes.
+    func questions(for question: TieQuestion) -> [ModelQuestion]
 }
 
 public extension TieSuggester {
-    func texts(for question: TieQuestion) -> [String] { [([question.passage] + question.people.map { $0.joined(separator: ", ") }).joined(separator: "\n")] }
+    func questions(for question: TieQuestion) -> [ModelQuestion] {
+        [ModelQuestion("", about: ([question.passage] + question.people.map { $0.joined(separator: ", ") }).joined(separator: "\n"), mostTokens: 0)]
+    }
 }
 
 /// A part of the book nobody has been asked about yet, as it is now.

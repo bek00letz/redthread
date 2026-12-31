@@ -23,12 +23,12 @@ public protocol PhraseSorter: Sendable {
     var fingerprint: String { get }
     /// One of the words in `KindRow.means`, the name of a kind, or anything else for a phrase that fits none.
     func sort(_ question: PhraseQuestion) async throws -> String
-    /// What `sort` sends of the book, one text for each question.
-    func texts(for question: PhraseQuestion) -> [String]
+    /// What `sort` asks, exactly as it goes.
+    func questions(for question: PhraseQuestion) -> [ModelQuestion]
 }
 
 public extension PhraseSorter {
-    func texts(for question: PhraseQuestion) -> [String] { [question.phrase] }
+    func questions(for question: PhraseQuestion) -> [ModelQuestion] { [ModelQuestion("", about: question.phrase, mostTokens: 0)] }
 }
 
 /// What earlier readings left behind. It belongs in the app's cache on this Mac, never in the project.

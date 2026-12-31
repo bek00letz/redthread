@@ -57,9 +57,13 @@ public struct PhraseAsker: PhraseSorter {
         }
     }
 
+    public func questions(for question: PhraseQuestion) -> [ModelQuestion] { [ask(question)] }
+
+    private func ask(_ question: PhraseQuestion) -> ModelQuestion { ModelQuestion(instructions(question.about), about: question.phrase, mostTokens: 12) }
+
     public func sort(_ question: PhraseQuestion) async throws -> String {
         if let problem = model.problem(in: question.language) { throw problem }
-        return try await model.answer(ModelQuestion(instructions(question.about), about: question.phrase, mostTokens: 12))
+        return try await model.answer(ask(question))
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

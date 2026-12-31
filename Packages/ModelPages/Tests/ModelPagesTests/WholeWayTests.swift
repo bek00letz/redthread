@@ -1,4 +1,5 @@
 import Foundation
+import InventedText
 import LanguageModels
 import OnlineClient
 import OnlineModels
@@ -157,5 +158,37 @@ import Testing
         try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
         #expect(await reader.leftForAuthor() == nil)
         await reader.close()
+    }
+
+    /// The author pays for all that is read, our instructions as well. So the estimate is held against every letter that goes.
+    @Test func theTokensShownAreWhatGoes() async throws {
+        let bench = try await bench(ties: true)
+        bench.helper.answer { request in
+            let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            let names = ["Ilse Brandt", "Tobin", "Greta Holm"].filter(body.contains).map { "person: " + $0 }.joined(separator: "\\n")
+            let text = body.contains("You sort a short phrase") ? "moment" : body.contains("Say how they are tied") || names.isEmpty ? "none" : body.contains("\\nWords: ") ? "Merrow: neither" : names
+            return (200, #"{"content":[{"type":"text","text":"\#(text)"}],"stop_reason":"end_turn"}"#)
+        }
+        let place = root.appending(path: "Cast.project", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root.appending(path: "Work"), withIntermediateDirectories: true)
+        var package = ProjectPackage(project: try InventedText.cast())
+        try package.save(to: place)
+        let session = try open(place), reader = reader(session, bench)
+        try await wait { reader.isAtRest }
+        let waiting = try #require(reader.waitingForAuthor), part = try #require(bench.models.amounts(waiting).first)
+        _ = try await bench.helper.send(.sayYes(book: session.bookFile.id, Invented.anthropic, words: part.amount.words))
+        reader.readNow()
+        try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
+        let sent = try bench.helper.requests.compactMap(\.httpBody).map { try JSONDecoder().decode(Body.self, from: $0) }
+        let letters = sent.reduce(0) { $0 + $1.system.count + $1.messages.reduce(0) { $0 + $1.content.count } }
+        #expect(!sent.isEmpty && sent.allSatisfy { !$0.system.isEmpty })
+        // English has about four letters to a token. Too much is better than too little, but not by much.
+        #expect(part.amount.tokens >= letters / 4 && part.amount.tokens <= letters * 2 / 5, "\(part.amount.tokens) shown for \(letters) letters")
+        await reader.close()
+    }
+
+    private struct Body: Decodable {
+        struct Message: Decodable { var content: String }
+        var system: String, messages: [Message]
     }
 }

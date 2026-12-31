@@ -31,6 +31,8 @@ import Testing
         var role: NSAccessibility.Role? { (ask("accessibilityRole") as? String).map(NSAccessibility.Role.init) }
         var words: String { ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].lazy.compactMap { ask($0) as? String }.first { !$0.isEmpty } ?? "" }
         var children: [Element] { (ask("accessibilityChildren") as? [NSObject] ?? []).map(Element.init) }
+        /// On the screen, if there were one.
+        var frame: NSRect { object.responds(to: Selector(("accessibilityFrame"))) ? object.value(forKey: "accessibilityFrame") as? NSRect ?? .zero : .zero }
         func press() { _ = object.perform(Selector(("accessibilityPerformPress"))) }
     }
 

@@ -21,6 +21,7 @@ let package = Package(
         ]),
         .testTarget(name: "ModelPagesTests", dependencies: [
             "ModelPages", .product(name: "OnlineHelper", package: "OnlineModels"), .product(name: "OffScreen", package: "ProjectEditor"),
+            .product(name: "InventedText", package: "ProjectSession"),
         ]),
     ],
     swiftLanguageModes: [.v6]

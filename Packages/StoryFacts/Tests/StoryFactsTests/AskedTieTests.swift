@@ -107,7 +107,7 @@ struct AskedTieTests {
         let desk = try await Desk(Self.story), model = LineModel(lines: []), asker = TieAsker(model)
         let open = try #require(await FactReader(sorter: nil, ties: asker).read(desk.text.project, record: desk.record, ties: TieCache()).openTies.first)
         _ = try await asker.ties(in: open.question)
-        #expect(asker.texts(for: open.question) == model.asked.texts)
+        #expect(asker.questions(for: open.question).map(\.text) == model.asked.texts)
     }
 
     @Test func anEndlessAnswerHoldsNothingUp() async throws {

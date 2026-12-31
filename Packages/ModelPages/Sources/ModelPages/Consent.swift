@@ -59,8 +59,15 @@ public struct Consent: Hashable, Sendable, Identifiable {
 
     var words: String { "About \(Self.about(amount.words)) words" }
 
-    /// Three words are about four tokens, and each question has instructions of its own.
-    var tokens: String { "Roughly \(Self.about(amount.words * 4 / 3 + amount.questions * 500)) tokens, or pieces of words, and some more to answer. You pay \(service.name) for them. Reading stops by itself at twice as much." }
+    /// It is far more than the words are, so it says why. Most chapters go more than once, and instructions go with every question.
+    var tokens: String {
+        let often = switch (jobs.contains(.names), jobs.contains(.ties)) {
+        case (true, true): "Most of the text goes three times, twice for names and once for ties. "
+        case (true, false): "Most of the text goes twice, so that no name is missed. "
+        default: ""
+        }
+        return "\(often)With the app’s instructions for each question, the model reads roughly \(Self.about(amount.tokens)) tokens, or pieces of words. You pay \(service.name) for them, and for the answers. Reading stops by itself at twice as many words."
+    }
 
     /// So that nobody takes a guess for a count.
     static func about(_ number: Int) -> String {
@@ -111,7 +118,8 @@ extension Models {
                 let before = all[index].amount
                 all[index].jobs.append(job)
                 all[index].amount = ReadingAmount(
-                    chapters: max(before.chapters, amount.chapters), words: before.words + amount.words, questions: before.questions + amount.questions
+                    chapters: max(before.chapters, amount.chapters), words: before.words + amount.words, questions: before.questions + amount.questions,
+                    tokens: before.tokens + amount.tokens
                 )
             } else { all.append((model, [job], amount)) }
         }

@@ -249,7 +249,7 @@ enum RowStep {
 }
 
 /// The window of a project.
-final class ProjectWindow: NSWindow {
+final class ProjectWindow: KeyOrderWindow {
     var onStep: (RowStep) -> Void = { _ in }
     var keyboard: KeyboardDesk?
     var isAskedByKeyboardAccess = false

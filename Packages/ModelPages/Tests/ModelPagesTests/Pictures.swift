@@ -106,6 +106,10 @@ struct Pictures {
         await books.look()
         try keep("4-settings") { ModelsSettings(models, books) }
         try keep("4-settings-larger-text", scale: 26 / 17) { ModelsSettings(models, books) }
+        try keep("4-settings-largest-text", scale: 37 / 17) { ModelsSettings(models, books) }
+        let long = Bench(Self.long).models
+        for job in Job.allCases { long.choose(.added(Self.long.id), for: job) }
+        try keep("4-settings-long-names") { ModelsSettings(long) }
         let entry = try #require(books.entries?.first { !$0.lines.isEmpty })
         try keep("4-what-was-sent") { SentPage(entry: entry) {} }
         var cut = entry
@@ -130,7 +134,7 @@ struct Pictures {
         try keep("5-read-what-changed", width: 300, isPanel: true) {
             let bench = Bench(Invented.sonnet)
             bench.models.choose(.apple, for: .names)
-            return strip(bench, ReadingAmounts(ties: ReadingAmount(chapters: 3, words: 7_120, questions: 3), chapters: 3))
+            return strip(bench, ReadingAmounts(ties: ReadingAmount(chapters: 3, words: 7_120, questions: 3, tokens: 15_440), chapters: 3))
         }
         for (name, problem) in [("no-credit", OnlineProblem.noCredit), ("wrong-key", .wrongKey), ("offline", .offline), ("model-gone", .modelGone), ("twice-as-much", .amountReached)] {
             try keep("5-\(name)", width: 300, isPanel: true) { strip(Bench(Invented.sonnet), Invented.waiting, problem) }

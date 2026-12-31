@@ -25,6 +25,13 @@ public struct ModelQuestion: Hashable, Sendable {
         self.text = text
         self.mostTokens = mostTokens
     }
+
+    /// About how much a model has to read, counted as models count. A little too much, because the author is told before they pay.
+    public var tokensToRead: Int { (instructions.utf8.count + text.utf8.count) / Self.bytesPerToken + 1 }
+
+    /// A guess on the careful side: a piece as models count is about four letters of English, and fewer in most other languages,
+    /// whose letters take more bytes.
+    static let bytesPerToken = 3
 }
 
 /// Which model it is.
@@ -42,10 +49,9 @@ public struct ModelCard: Hashable, Sendable {
         self.holds = holds
     }
 
-    /// How long a text may be, in bytes, beside instructions and an answer. A guess on the careful side: a piece as models
-    /// count is about four letters of English, and fewer in most other languages, whose letters take more bytes.
+    /// How long a text may be, in bytes, beside instructions and an answer.
     public func room(beside instructions: String, answer mostTokens: Int) -> Int {
-        max((holds - mostTokens) * 3 - instructions.utf8.count, 1_000)
+        max((holds - mostTokens) * ModelQuestion.bytesPerToken - instructions.utf8.count, 1_000)
     }
 
     /// Kept beside every answer. Another model, or another way of asking, makes another one, and old answers are not
