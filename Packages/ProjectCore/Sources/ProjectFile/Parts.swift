@@ -120,8 +120,10 @@ package enum ProjectParts {
     }
 
     /// Reads whatever can be read. Each part that cannot is reported and leaves a gap, not a failure.
+    /// - Parameter standIns: the parts that only stand in for one that is on its way. What such a section shares with the
+    ///   others keeps its identity there.
     package static func decode(
-        _ parts: [String: Result<JSON, any Error>], fallbackID: ProjectID
+        _ parts: [String: Result<JSON, any Error>], fallbackID: ProjectID, standIns: Set<String> = []
     ) -> (project: Project, notices: [Notice]) {
         var notices: [Notice] = []
 
@@ -163,6 +165,7 @@ package enum ProjectParts {
             return project
         } ?? Project(id: fallbackID)
 
+        var yielding: [ProjectSection] = []
         for path in parts.keys.sorted() {
             guard let id = PartPath.section(from: path) else { continue }
             let section = read(path) { json -> ProjectSection in
@@ -172,7 +175,7 @@ package enum ProjectParts {
                 }
                 return section
             }
-            if let section { project.sections[id] = section }
+            if standIns.contains(path) { section.map { yielding.append($0) } } else if let section { project.sections[id] = section }
         }
 
         let story = read(PartPath.story) { json -> ([StoryItem], JSONObject) in
@@ -188,6 +191,7 @@ package enum ProjectParts {
         if let decided { (project.kindAssignments, project.decisions, project.decisionsExtras) = decided }
 
         notices += repair(&project, present: Set(parts.keys))
+        for section in yielding { project.standIn(section) }
         return (project, notices)
     }
 
@@ -421,7 +425,9 @@ public struct Notice: Hashable, Sendable, CustomStringConvertible {
         case damaged
         /// Listed by the project and not readable yet. What was open here stands in for it.
         case stillOnItsWay
-        /// Readable, but not what was last saved.
+        /// Readable, but not the one the list of files announces, which this Mac has never read. It may still be on its way.
+        case notAsListed
+        /// Readable, but not what was last saved: something else changed it since.
         case changedOutside
         /// Text no outline mentions. It was put under Not placed.
         case notInOutline

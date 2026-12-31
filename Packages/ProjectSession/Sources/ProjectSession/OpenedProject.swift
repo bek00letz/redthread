@@ -134,7 +134,7 @@ public struct OpenedProject: Sendable {
             for folder in unsettled { try? JournalClaims.note(url, in: folder) }
             if package.access != .editable { try? JournalClaims.note(url, in: journal.folder) }
             // The file is here and complete, so a copy that was on its way is no longer needed.
-            if !package.notices.contains(where: { [.missing, .damaged, .stillOnItsWay].contains($0.kind) }) {
+            if !package.notices.contains(where: { [.missing, .damaged, .stillOnItsWay, .notAsListed].contains($0.kind) }) {
                 ProjectPackage.forgetInterruptedSave(of: id, in: folders.arriving)
             }
         }

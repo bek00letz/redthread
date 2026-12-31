@@ -155,7 +155,7 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
    | Not as it was read | Stops, because someone else changed it |
    | Never read, and readable by now | Takes it into the project. It had only not arrived when the project was opened |
    | Never read, and still not readable | Carries it along untouched |
-   | Announced in the list, and not there yet | Leaves its place empty and goes on announcing it |
+   | Announced in the list, and not there yet | Leaves its place as it is, empty or with the older one, and goes on announcing it |
 
 2. Write a complete new package in a replacement folder macOS provides on the same drive, waiting for each file to reach the disk.
 3. Open that package as if for the first time and compare it with the project.
@@ -166,12 +166,20 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
    | The new file… | What is open here |
    |---|---|
    | mentions a part, in its list or in the order of the project, and can't give it yet | stays, marked as standing in (`keepOpenParts`) |
+   | has an older part than its list announces | gives way to the one in the file, which then stands in |
    | doesn't mention a part | goes. It was deleted on the other Mac |
    | has no readable list or order | stays altogether. Such a file can't say what was deleted |
 
    What stands in is no unsaved writing, so it is no reason to save and asks nothing. The journal has it until the file does. When the part arrives, it takes that place, with the next look at the file or the next save.
 
-   **A save in between leaves such a part alone.** The words on their way are newer than those standing in, and nobody here has read them. If the older ones were written there, a sync service could take them for the latest and drop the newer. So the save writes everything else, the list goes on naming the part with the fingerprint it announced, and the bar stays. Only words that have exactly that fingerprint are written. If the author wrote in the part or deleted it, there are two of it, and the save is refused as for any changed file. Their writing is in the journal, and a copy saved elsewhere has all of it. The same goes for the story and the decisions, also in a project that was opened before they arrived.
+   **Whether something is still to come is one fact, read off the file:** the list announces a fingerprint, and what is there isn't that (`ProjectPackage.announced`). It makes no difference whether the part is missing, can't be read or is an older one, nor whether the project was opened, brought back after a crash, read again or saved meanwhile. The list and a part arrive in any order, so when they differ, either can be the later one. What this Mac last read of the part tells (`settle`):
+
+   | This Mac last read | So |
+   |---|---|
+   | the announced one | Nothing unseen is to come. What is there now came later, and it is an ordinary part |
+   | another one, or nobody knows | The announced one may still be to come. Neither of the two is written over |
+
+   **A save in between leaves such a part alone.** The words on their way are newer than those standing in, and nobody here has read them. If the older ones were written there, a sync service could take them for the latest and drop the newer. So the save writes everything else, the list goes on naming the part with the fingerprint it announced, and the bar stays. Only words that have exactly that fingerprint are written. If the author wrote in the part or deleted it, there are two of it, and the save is refused as for any changed file. Their writing is in the journal, and a copy saved elsewhere has all of it. The same goes for the order, the story and the decisions, also in a project that was opened before they arrived. A part that is there and broken, of which nothing stands in, is set aside as before when a new one takes its place.
 
    The writing history is left out of this. It only counts words. If the file of a year is late and words are written here, this Mac's count of that year is saved in its place.
 
@@ -208,6 +216,7 @@ Before a change that touches much of the project, a named version is saved first
 
 - A book moved to another drive while the app was gone goes on with its unsaved writing if it is opened before the app looks for writing without a file, or by opening it to start the app. Later, that writing is a project of its own.
 - A copy opened from waiting writing has only the pictures that this Mac has. Those that are only in the file come with the file.
+- Something else can change a part and not the list, while the book is closed here. Then nobody can tell that from a part whose newer one is late. It is shown as it is, a bar says so, and it can't be written in until the list and the part agree. That is so after the other Mac saved the book once more, or in a copy.
 - If the changed file has no readable list or order, the open book stays as it is, and it can't be saved there until the file is whole.
 
 After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. This happens only if every file the journal knows is as it was in one of the journal's own states: as it was read, or as it was saved from here later. If anything else changed one of them, the journal's side becomes a separate project with its pictures. The two are never mixed.
