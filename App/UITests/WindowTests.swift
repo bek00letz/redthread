@@ -981,12 +981,16 @@ final class WindowTests: AppTestCase {
         var widths: [String: CGFloat] = [:]
         for choice in ["Always", "WhenScrolling"] {
             launch("bars", ["RehearsalSample": "novel", "RehearsalSize": "900x400", "AppleShowScrollBars": choice])
-            widths[choice] = sidebar.frame.width
+            let list = sidebar.frame, window = app.windows.firstMatch.frame
+            widths[choice] = list.width
+            // Beside the rows, where the bar is.
+            let margin = CGRect(x: list.maxX - window.minX - 9, y: 90, width: 7, height: 100)
+            wait("Scroll bars: \(choice)") { self.isBlank(margin) == (choice == "WhenScrolling") }
             keep(choice == "Always" ? "scroll-bars-always" : "scroll-bars-when-scrolling")
             app.terminate()
         }
-        // Bars that are always there take room from the list. The others lie on top of it.
-        XCTAssertGreaterThan(widths["WhenScrolling"] ?? 0, (widths["Always"] ?? 0) + 5)
+        // The bar has a margin of its own, so the rows are as wide either way.
+        XCTAssertEqual(widths["Always"] ?? 0, widths["WhenScrolling"] ?? 1)
     }
 
     func testPictureAfterACrash() {

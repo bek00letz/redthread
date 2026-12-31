@@ -16,6 +16,8 @@ struct ReadBlock: Sendable {
     var role = Role.text
     /// Whether a new piece must begin here.
     var opensPiece: Bool
+    /// Counts through the book.
+    var scene = 0
 
     var isEnglish: Bool { LanguageRules.isEnglish(language.description) }
 
@@ -105,6 +107,7 @@ public enum Pieces {
             add(section.opening, in: language, opens: true)
             for scene in section.scenes { add(scene.blocks, in: language, opens: true) }
         }
+        for index in result.indices { result[index].scene = (index > 0 ? result[index - 1].scene : 0) + (result[index].opensPiece ? 1 : 0) }
         for index in result.indices { result[index].role = result[index].role(before: index + 1 < result.count ? result[index + 1] : nil) }
         return result
     }

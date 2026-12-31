@@ -118,27 +118,11 @@ final class QuietTests: AppTestCase {
         Thread.sleep(forTimeInterval: 1.5)
     }
 
-    /// Whether a part of the window shows nothing but one colour. What is faded is still there for a click and for VoiceOver,
-    /// so only the picture can tell.
-    private func isBlank(_ part: CGRect) -> Bool {
-        guard let image = window.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
-        let scale = CGFloat(image.width) / window.frame.width
-        guard let cut = image.cropping(to: CGRect(x: part.minX * scale, y: part.minY * scale, width: part.width * scale, height: part.height * scale)),
-              let context = CGContext(
-                  data: nil, width: cut.width, height: cut.height, bitsPerComponent: 8, bytesPerRow: cut.width * 4,
-                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-              ) else { return false }
-        context.draw(cut, in: CGRect(x: 0, y: 0, width: cut.width, height: cut.height))
-        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
-        var least = [255, 255, 255], most = [0, 0, 0]
-        for pixel in 0..<(cut.width * cut.height) {
-            for part in 0..<3 {
-                let value = Int(bytes[pixel * 4 + part])
-                least[part] = min(least[part], value)
-                most[part] = max(most[part], value)
-            }
-        }
-        return zip(least, most).allSatisfy { $1 - $0 <= 8 }
+    /// Where the pages and their lines are. The text itself gets longer while it is typed, so its height says nothing.
+    private var places: [CGRect] {
+        let texts = window.textViews.allElementsBoundByIndex.map(\.frame)
+        return window.scrollViews.containing(.textView, identifier: nil).allElementsBoundByIndex.map(\.frame)
+            + texts.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width, height: 0) }
     }
 
     /// The buttons at the top, without the rounded corner, and the word count.
@@ -157,10 +141,11 @@ final class QuietTests: AppTestCase {
         XCTAssertTrue(isAppThere, "Something faded, and nobody asked for it")
         choose("View", Self.onlyPage)
         page.click()
-        let place = page.frame
+        let before = places
         writeSteadily()
         wait("Everything around the page is gone") { self.isAppGone }
-        XCTAssertEqual(page.frame, place, "The page moved")
+        XCTAssertEqual(places, before, "The page moved")
+        let whole = page.frame
         let picture = XCTAttachment(screenshot: window.screenshot())
         picture.name = "only-the-page"
         picture.lifetime = .keepAlways
@@ -172,7 +157,8 @@ final class QuietTests: AppTestCase {
         pointElsewhere()
         window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).hover()
         wait("Everything is back") { self.isAppThere }
-        XCTAssertEqual(page.frame, place, "The page moved")
+        XCTAssertEqual(places, before, "The page moved")
+        XCTAssertEqual(page.frame, whole, "The text was laid out differently")
         // What is faded does what it always does.
         writeSteadily()
         wait("Gone again") { self.isAppGone }
@@ -215,11 +201,11 @@ final class QuietTests: AppTestCase {
         assertComes(right, "The second page")
         choose("View", Self.onlyPage)
         page.click()
-        let places = (page.frame, right.frame)
+        let before = places
+        XCTAssertEqual(before.count, 4, "Two pages, and the text of both")
         writeSteadily()
         wait("Everything around the pages is gone") { self.isAppGone }
-        XCTAssertEqual(page.frame, places.0)
-        XCTAssertEqual(right.frame, places.1)
+        XCTAssertEqual(places, before, "A page moved")
         XCTAssertFalse(isBlank(CGRect(x: right.frame.minX - window.frame.minX, y: 80, width: right.frame.width, height: 300)), "The second page is gone")
         let picture = XCTAttachment(screenshot: window.screenshot())
         picture.name = "only-the-pages"

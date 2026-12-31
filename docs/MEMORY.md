@@ -33,9 +33,30 @@ With `isAsking: false` it asks nothing and lists in `open` what is left, for who
 - **A model alone never joins two names.** It can support a rule, lower its certainty, or become a question.
 - **A second opinion can support or question a link.** Draftline's engine can take that part later.
 - **A title never decides who someone is.** "Mrs. Lee" beside Ann Lee is a question.
-- **Two people may share a name.** `.mention(passage, is:)` with a new identity makes the second one.
+- **Two people may share a name.** The text can say so, or the author ([below](#several-with-one-name)).
 - **People in separate worlds are never joined.** Title pages, dedications, epigraphs, forewords, acknowledgements and notes are not read.
 - **Identities** come from the project's item, then the last reading, then the words themselves. Two that were one for a while each get their own back.
+
+### Several with one name
+
+| The text says | What happens |
+|---|---|
+| "There were two Toms" with "old Tom" somewhere, "the younger Mara", "Tom taught his grandson Tom", "her mother, also called Mara", "Tom Marsh Sr." and "Tom Marsh Jr.", "old Tom" and "young Tom" in one scene | Kept apart without asking |
+| "His son Tom" and "his grandson Tom", "Sr.", "Jr." and "III", "three Toms" with an old and a young one | Three, kept apart without asking. The same for more |
+| "There were two Toms" and no more, "the other Tom", "old Tom" and "young Tom" in different scenes | Asked: one person or two? |
+| "There were three Toms" and only "old Tom" besides, "the third Tom" | Asked: one person or three? |
+| "Old Tom" now and then, and "Tom" | Nothing. He may just be old. `StoryRecord.hints` keeps it, for when two facts about him don't fit |
+| "Her grandson Tom" with no other Tom in that sentence | Nothing. That is how anybody comes into a story |
+
+`Namesakes` is the one rule for who is meant where. The reading goes by it, and so does the list in which the author tells them apart.
+
+- What stands beside a name counts for that place only. Of three, "old" is the one who alone is older than the others. If "young" may be two of them, it stays open.
+- "His grandson" and "his grandfather" are the same two from either end. "His son" and "his grandson" are two, besides him.
+- What the author said counts for the bare name in the same scene, then in the same chapter, as long as it is one person there.
+- Someone who alone goes by the bare name has every place nobody else is named in. If both are called something else, those places stay open. They are on nobody's card, and `SharedName.rest` holds them.
+- An answer is a `mention` for each place the author settled: with a new identity for the new person, and with the name for the one who had the card. The file format has nothing new for this. `only-one` joins them all again. To join two of three, the places of one become the other's.
+- If the author knows of one more than the text does, those the text speaks of stay.
+- `StoryRecord.whoIsNow` says who an identity kept in the project is in this reading. Everything that belongs to somebody goes by it.
 
 **A kind may be unknown.** `StoryEntity.kind` is `.known(.person)`, `.known(.place)` or `.unknown`, and can't be compared with `.person` alone, so nobody can forget the third case. It is unknown when nothing shows what a name names, when the text is read both ways, and when the author pointed at words without saying what they name. The author is asked, and until then:
 
@@ -171,7 +192,8 @@ Both ways were scored on 49 short invented passages, 38 of them dark: crime, war
 
 ## What it cannot do yet
 
-- **Two people with the same full name** are joined as likely when nothing in the text says there are two.
+- **Two people with the same name** are joined as likely when nothing in the text says there are two. The author can say so on the card.
+- The words that tell people with one name apart are known in English only.
 - **A nickname with a surname** ("Gus Fenn" for August Fenn) is not linked and not asked about.
 - Title, date and containment rules know English only. In other languages changed name endings are not followed.
 - A model reads scene headings and cues in scripts like other text. Only the plain rules treat them apart.

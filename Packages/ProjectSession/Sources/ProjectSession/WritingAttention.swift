@@ -56,7 +56,8 @@ public final class WritingAttention {
     private var start: TimeInterval = 0
     /// One look at the clock is on its way. There is never more than one, and none while nobody types.
     private var isWaiting = false
-    private var pointer: (from: CGPoint, last: TimeInterval)?
+    /// Where the movement began that goes on now, where the pointer was seen last, and when.
+    private var pointer: (from: CGPoint, at: CGPoint, last: TimeInterval)?
     private var observers: [(owner: () -> AnyObject?, tell: (Event) -> Void)] = []
 
     /// - Parameters:
@@ -113,13 +114,18 @@ public final class WritingAttention {
         tell(.turned)
     }
 
-    /// The pointer is here now, in any coordinates that stay the same.
+    /// The pointer lies here while the author writes, so that already its first movement can be told from a shake.
+    /// In any coordinates that stay the same.
+    public func pointerRests(at point: CGPoint) { pointer = (point, point, time()) }
+
     public func pointerMoved(to point: CGPoint) {
         guard state != .onApp || isSettled else { return }
         let now = time()
-        guard let from = pointer, now - from.last < 1 else { return pointer = (point, now) }
-        pointer = (from.from, now)
-        if hypot(point.x - from.from.x, point.y - from.from.y) >= Self.reach { turned() }
+        guard let last = pointer else { return pointerRests(at: point) }
+        // After a while it is another movement, from where the last one ended.
+        let from = now - last.last < 1 ? last.from : last.at
+        pointer = (from, point, now)
+        if hypot(point.x - from.x, point.y - from.y) >= Self.reach { turned() }
     }
 
     private func lookAgain(in seconds: TimeInterval) {

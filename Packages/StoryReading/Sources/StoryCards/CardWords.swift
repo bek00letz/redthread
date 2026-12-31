@@ -46,5 +46,15 @@ enum CardWords {
     static func concluded(_ conclusion: Conclusion) -> String { "Concluded: \(conclusion.text)" }
     static func title(_ conclusion: Conclusion) -> String { conclusion.text.prefix(1).uppercased() + conclusion.text.dropFirst() }
 
+    /// "two"
+    static func number(_ count: Int) -> String {
+        let words = NumberFormatter()
+        (words.locale, words.numberStyle) = (Locale(identifier: "en_GB"), .spellOut)
+        return words.string(from: count as NSNumber) ?? "\(count)"
+    }
+
+    /// "Two people"
+    static func several(_ count: Int, isPlace: Bool) -> String { "\(number(count).capitalized) \(isPlace ? "places" : "people")" }
+
     static func quoted(_ words: String) -> String { "“\(words)”" }
 }

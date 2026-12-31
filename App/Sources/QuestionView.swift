@@ -9,6 +9,8 @@ import StoryReading
 final class QuestionView: NSView {
     var onGo: (CardQuestion.Quote) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
+    /// What else can be said about these sentences, for a right click on them.
+    var more: () -> [NSMenuItem] = { [] }
     var textSize = PageLook.usualSize {
         didSet {
             guard textSize != oldValue, let question else { return }
@@ -67,7 +69,7 @@ final class QuestionView: NSView {
             // In the column of the "…" beside the name.
             close.topAnchor.constraint(equalTo: edge.bottomAnchor, constant: 6),
             close.trailingAnchor.constraint(equalTo: trailingAnchor, constant: FooterButton.padding - PanelHeading.margin),
-            close.widthAnchor.constraint(equalToConstant: CloseButton.size), close.heightAnchor.constraint(equalToConstant: CloseButton.size),
+            close.widthAnchor.constraint(equalToConstant: CloseButton.size),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor), scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
             stack.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor), stack.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
@@ -118,6 +120,7 @@ final class QuestionView: NSView {
             // The first one leaves room for the ×.
             let view = QuoteView(quote, textSize, inset: index == 0 ? CloseButton.size - FooterButton.padding + 4 : 0)
             view.onPress = { [weak self] in self?.onGo(quote) }
+            view.more = { [weak self] in self?.more() ?? [] }
             return view
         }
         let answers = ButtonFlow(new.answers.map { answer in
@@ -156,6 +159,11 @@ private final class AnswerButton: NSButton {
 
 private final class CloseButton: FooterButton {
     static let size: CGFloat = 28
+    init() { super.init(height: Self.size) }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
     var onPress: () -> Void = {} { didSet { (target, action) = (self, #selector(press)) } }
     @objc private func press() { if !NSEvent.isSecondClick { onPress() } }
 }
@@ -205,6 +213,7 @@ final class ButtonFlow: NSView {
 /// A sentence of the author's with the words in question marked, and the chapter it is in. Pressing it goes there.
 final class QuoteView: NSView {
     var onPress: () -> Void = {}
+    var more: () -> [NSMenuItem] = { [] }
     private let label = NSTextField(wrappingLabelWithString: ""), line = NSTextField(labelWithString: "")
     private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
     private var isPressed = false { didSet { if isPressed != oldValue { needsDisplay = true } } }
@@ -263,6 +272,14 @@ final class QuoteView: NSView {
         onPress()
         return true
     }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let items = more(), menu = NSMenu()
+        menu.items = items
+        return items.isEmpty ? nil : menu
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { NSAccessibilityCustomAction.doing(more()) }
 
     /// The highlight is a little larger than the words, which stay in line with everything else.
     private var shape: NSBezierPath { NSBezierPath(roundedRect: bounds.insetBy(dx: -Self.air, dy: -4), xRadius: 6, yRadius: 6) }

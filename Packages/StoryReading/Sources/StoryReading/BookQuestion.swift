@@ -39,8 +39,10 @@ public enum Reply: Hashable, Sendable {
     case kind(EntityKind)
     /// This is no person and no place.
     case notAName
-    /// Everyone called this is one. For two people with one name, see `BookReader.separate`.
+    /// Everyone called this is one.
     case onlyOne
+    /// There are several. That alone says nothing about who is meant where, so it can't be kept: show `BookReader.separation(of:)`.
+    case several
     /// These two don't match, and that's how it should be.
     case bothRight
     /// These words say nothing about anyone.
@@ -54,6 +56,31 @@ public enum Reply: Hashable, Sendable {
 }
 
 extension BookQuestion {
+    /// Two that don't match may be two people. Where anything speaks for that, it is asked first, and the two are shown as
+    /// a contradiction only once the author has said that it is one person, or doesn't want to be asked.
+    /// - Parameter left: the questions that are still open among some.
+    static func askingWhoFirst(_ questions: [BookQuestion], _ record: StoryRecord, _ left: ([BookQuestion]) -> [BookQuestion]) -> [BookQuestion] {
+        var asked = left(questions), first: [ItemID: BookQuestion] = [:]
+        for question in asked {
+            guard let who = question.clashAbout, first[who] == nil, let world = record.entity(who)?.world else { continue }
+            let isAsked = asked.contains { if case .who(let one) = $0.subject, case .shared(who, _) = one.subject { true } else { false } }
+            guard isAsked || record.hints[who] != nil else { continue }
+            let isOne = BookQuestion(MemoryQuestion(isOne: who, or: record.signsOfSeveral(who).count, in: world, evidence: question.passages), record)
+            if isAsked || !left([isOne]).isEmpty { first[who] = isOne }
+        }
+        guard !first.isEmpty else { return asked }
+        asked.removeAll { question in question.clashAbout.map { first[$0] != nil } ?? first.values.contains { $0.id == question.id } }
+        return asked + first.values.sorted { $0.id < $1.id }
+    }
+
+    /// Whom it is about, if two things said of them don't match.
+    private var clashAbout: ItemID? {
+        switch subject {
+        case .twoFacts, .dates: about.first
+        case .who, .whose, .countedFrom: nil
+        }
+    }
+
     static func all(_ record: StoryRecord, _ facts: [Fact], _ pairs: [Pair], _ timeline: Timeline) -> [BookQuestion] {
         record.questions.map { BookQuestion($0, record) } + facts.map(BookQuestion.init) + pairs.map(BookQuestion.init)
             + timeline.mismatches.map(BookQuestion.init) + timeline.openDistances.map { BookQuestion($0, timeline) }
@@ -74,9 +101,12 @@ extension BookQuestion {
         case .kind(let one):
             about = [one]
             replies = [.kind(.person), .kind(.place), .notAName] + [.notThisOne]
-        case .shared(let one):
+        case .shared(let one, _):
             about = [one]
-            replies = [.onlyOne] + [.notThisOne]
+            replies = [.onlyOne, .several] + [.notThisOne]
+        case .meant(let one, let people):
+            about = [one] + people.filter { $0 != one }
+            replies = people.map(Reply.one) + [.notThisOne]
         case .inside(let inner, let outer):
             about = [inner, outer]
             replies = [.yes, .no] + [.notThisOne]

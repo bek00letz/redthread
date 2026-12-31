@@ -35,12 +35,13 @@ struct Form: Sendable {
 
     var key: String { words.joined(separator: " ") }
 
-    // A person's name without its titles and endings: "Dr. Ann Lee" is dr + Ann Lee.
+    // A person's name without its titles and endings: "Dr. Ann Lee" is dr + Ann Lee, and "Old Tom" is Tom.
     // Empty when nothing is left, as in "Mother" or "the captain".
     var titles: [String] { Array(words.map { $0.lowercased() }.prefix { LanguageRules.titles.contains($0) }) }
     var core: [String] {
         guard form == .name else { return [] }
-        let rest = words.dropFirst(titles.count)
+        var rest = words.dropFirst(titles.count)
+        while rest.count > 1, LanguageRules.sides[rest.first!.lowercased()] != nil { rest = rest.dropFirst() }
         return Array(rest.count > 1 && LanguageRules.suffixes.contains(rest.last!.lowercased()) ? rest.dropLast() : rest)
     }
 

@@ -118,6 +118,17 @@ struct WritingAttentionTests {
         #expect(hands.said() == [])
     }
 
+    @Test("One jump of the pointer is a movement too, however long it lay still")
+    func pointerJumps() {
+        attention.pointerRests(at: CGPoint(x: 100, y: 50))
+        hands.type(for: 5)
+        attention.pointerMoved(to: CGPoint(x: 103, y: 50))
+        #expect(!hands.said().contains(.turned))
+        hands.pass(3)
+        attention.pointerMoved(to: CGPoint(x: 600, y: 400))
+        #expect(hands.said() == [.turned])
+    }
+
     @Test("What has to stay in sight keeps it from settling, for as long as it is there")
     func appIsNeeded() {
         var isNeeded = true

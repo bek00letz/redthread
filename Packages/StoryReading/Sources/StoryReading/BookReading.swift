@@ -105,8 +105,8 @@ extension BookReading {
         }
         self.homes = homes
         let settled = SettledQuestions(project, memory.record)
-        let all = settled.left(
-            of: BookQuestion.all(memory.record, facts.questions.compactMap(settled.withoutRefused), facts.pairs, timeline)
+        let all = BookQuestion.askingWhoFirst(
+            BookQuestion.all(memory.record, facts.questions.compactMap(settled.withoutRefused), facts.pairs, timeline), memory.record, settled.left
         )
         putOff = settled.putOff(among: all)
         questions = all.enumerated().sorted { one, two in
