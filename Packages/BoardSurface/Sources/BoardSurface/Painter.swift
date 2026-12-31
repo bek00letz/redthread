@@ -119,8 +119,7 @@ final class Painter {
             let dash: [CGFloat] = style.isDashed && zoom > 0.3 ? [5, 4] : []
             // A thread that only passes a card stops a little before it and goes on after it. So it is seen to be tied to
             // nothing there. As a break in the line it costs next to nothing, unlike cutting the cards out.
-            let radius = Loop.radius(zoom: zoom, textSize: plan.textSize)
-            let bent = plan.loop(index, zoom: zoom).map { route.looped($0.loop, radius: radius, amount: min(max($0.amount, 0), 1)) }, path = bent?.path ?? route.path
+            let bent = plan.looped(index, zoom: zoom), path = bent?.path ?? route.path
             let gaps = passed.isEmpty ? [] : route.stretches(in: passed.map { plan.frames[$0].insetBy(dx: -look.threadGap, dy: -look.threadGap) }, of: bent?.path)
             // No thread goes back and forth more than this, also with a loop that is pulled out from between two cards.
             let length = 3 * (route.bounds.width + route.bounds.height) + (bent == nil ? 0 : 1_000), breaks = Dashes(leaving: gaps, dash: [], length: length)
@@ -142,7 +141,7 @@ final class Painter {
             if let over = bent?.over, dash.isEmpty {
                 // One strand lies on the other: beside it the lower one stops for a hair.
                 context.setLineCap(.butt)
-                for (color, width) in [(look.groundColor, width + max(2.5, 2 / zoom)), (color, width)] {
+                for (color, width) in [(look.groundColor, width + max(2, 1.8 / zoom)), (color, width)] {
                     context.setStrokeColor(color.cgColor)
                     context.setLineWidth(width)
                     context.addPath(over)

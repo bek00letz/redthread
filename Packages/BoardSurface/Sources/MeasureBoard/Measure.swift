@@ -109,6 +109,29 @@ import PracticeBoard
             time { _ = board.plan.hit(CGPoint(x: Double(step * 7 % 1_440), y: Double(step * 11 % 900)), board.camera) }
         })
 
+        // The most a board can ask for: every thread says something, and far out all of that is loops.
+        let wordy = PracticeBoard.large(things: 1_000, threads: 1_500, .init(person: .systemPurple, place: .systemGreen, question: .systemYellow, note: grey), wordsOnEvery: 1)
+        board.owner = nil
+        board.movesInTests = false
+        note("Words on all 1,500 threads, before drawing", (0..<9).map { _ in time { board.show(wordy) } })
+        for zoom in [1, 0.5, 0.25, fit] {
+            views(zoom, "Words everywhere, \(Int((zoom * 100).rounded()))%")
+            let one = board.plan.nearest(to: board.camera.viewport.center)!, at = board.camera.toView(board.plan.frame(of: one)!)
+            board.picked = []
+            repeat { canvas.draw(board) } while !board.canvas.isFinished
+            board.press(CGPoint(x: at.midX, y: at.midY))
+            note("Dragging one thing there", (1...60).map { step in
+                time {
+                    board.drag(to: CGPoint(x: at.midX + CGFloat(step) * 3, y: at.midY + CGFloat(step)), at: Double(step) / 60)
+                    canvas.draw(board)
+                }
+            })
+            board.letGo()
+            note("Finding what is under the pointer there", (0..<300).map { step in
+                time { _ = board.plan.hit(CGPoint(x: Double(step * 7 % 1_440), y: Double(step * 11 % 900)), board.camera) }
+            })
+        }
+
         let table = (["| \(Int(size.width)) × \(Int(size.height)) points at \(scale)× | Middle, slowest |", "|---|---|"] + rows.map { "| \($0.0) | \($0.1) |" })
             .joined(separator: "\n")
         print(table)

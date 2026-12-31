@@ -12,7 +12,7 @@ public enum PracticeBoard {
     }
 
     /// As many things as asked for, in uneven rows, each tied to others near it. The same every time.
-    public static func large(things count: Int, threads: Int, _ colors: Colors) -> BoardContents {
+    public static func large(things count: Int, threads: Int, _ colors: Colors, wordsOnEvery every: Int = 10) -> BoardContents {
         let first = ["Maren", "Tobin", "Isolde", "Perrin", "Wilna", "Corvin", "Adda", "Jorrit", "Selke", "Bram"]
         let last = ["Hallow", "Quill", "Ferrow", "Stane", "Oakes", "Merrin", "Vance", "Tarn", "Loft", "Pell"]
         let columns = Int(Double(count).squareRoot().rounded(.up))
@@ -34,7 +34,7 @@ public enum PracticeBoard {
             let from = index * 7 % count, to = (from + [1, columns, columns + 1, 2][index % 4]) % count
             contents.threads.append(BoardThread(
                 BoardID("thread-\(index)"), from: .thing(BoardID("thing-\(from)")), to: .thing(BoardID("thing-\(to)")),
-                shape: BoardThread.Shape.allCases[index % 3], style: [.thread, .family, .tie][index % 3], label: index % 10 == 0 ? "knows" : nil
+                shape: BoardThread.Shape.allCases[index % 3], style: [.thread, .family, .tie][index % 3], label: index % every == 0 ? "knows" : nil
             ))
         }
         return contents

@@ -167,7 +167,10 @@ extension Route {
         for corner in way.corners(min(at + after, way.length)..<way.length) { path.addLine(to: corner) }
         path.addLine(to: way.place(way.length).at)
         let over = CGMutablePath()
-        over.addLines(between: stride(from: 0.95, through: 1, by: 0.01).map(round.place) + stride(from: 0.05, through: 0.4, by: 0.05).map(out.place))
+        // Only just past the crossing. Pulled out from between two cards both strands run close together, and this one would
+        // wipe out the other.
+        let last = Way(round.points), first = Way(out.points), reach = 0.5 * radius
+        over.addLines(between: (0...4).map { last.place(last.length - reach * CGFloat(4 - $0) / 4).at } + (1...4).map { first.place(reach * CGFloat($0) / 4).at })
         return (path, over)
     }
 }
@@ -176,6 +179,8 @@ extension Route {
 private struct Bend {
     let a: CGPoint, b: CGPoint, c: CGPoint, d: CGPoint
     init(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint) { (self.a, self.b, self.c, self.d) = (a, b, c, d) }
+
+    var points: [CGPoint] { (0...24).map { place(CGFloat($0) / 24) } }
 
     func place(_ t: CGFloat) -> CGPoint {
         let s = 1 - t, parts = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t]

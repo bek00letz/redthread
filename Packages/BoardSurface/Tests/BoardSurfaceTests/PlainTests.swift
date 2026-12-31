@@ -25,7 +25,8 @@ struct CameraTests {
         #expect(words(plan(300, [("three", CGRect(x: 240, y: -40, width: 20, height: 30))])) == [250, 80, 1])
         // What comes near them is drawn again with them.
         var moving = plan(300, [("three", CGRect(x: 240, y: 200, width: 20, height: 30))])
-        #expect(moving.place(["three": CGVector(dx: 40, dy: -190)]).contains { $0.contains(CGPoint(x: 250, y: 25)) && $0.width > 160 })
+        _ = moving.settleWords(zoom: 1, moves: false)
+        #expect((moving.place(["three": CGVector(dx: 40, dy: -190)]) + moving.settleWords(zoom: 1, moves: false)).contains { $0.contains(CGPoint(x: 250, y: 25)) && $0.width > 160 })
     }
 
     @Test("Where the words have no room there is a loop, never under anything, however close things are")
@@ -64,6 +65,39 @@ struct CameraTests {
         let high = whole.path.boundingBoxOfPath.height, less = half.path.boundingBoxOfPath.height
         #expect(high > 1.8 * radius && high < 2.4 * radius && isNear(less, high / 2, 1) && none.path.boundingBoxOfPath.height < 0.01)
         #expect(hypot(whole.over.boundingBoxOfPath.midX - loop.foot.x, whole.over.boundingBoxOfPath.midY - loop.foot.y) < radius / 2)
+    }
+
+    @Test("A loop that was found is remembered, and never where something came near it")
+    func remembered() {
+        func things(_ moved: CGVector = .zero) -> [(id: BoardID, frame: CGRect)] {
+            (0..<30).map { index in
+                let home = CGRect(x: CGFloat(index % 6) * 230, y: CGFloat(index / 6) * 130 + CGFloat(index % 5) * 9, width: 160, height: 70)
+                return (BoardID("\(index)"), index == 14 ? home.offsetBy(dx: moved.dx, dy: moved.dy) : home)
+            }
+        }
+        let threads = (0..<30).map { BoardThread(BoardID("t\($0)"), from: .thing(BoardID("\($0)")), to: .thing(BoardID("\(($0 * 7 + 1) % 30)")), label: "the last summer") }
+        let zooms: [CGFloat] = [0.45, 0.2]
+        var plan = Plan(things: things(), threads: threads)
+        _ = plan.settleWords(zoom: zooms[0], moves: false)
+        var changes = 0
+        for step in 0...40 {
+            let before = zooms.map { zoom in threads.indices.map { plan.loop($0, zoom: zoom)?.loop } }
+            let way = CGVector(dx: CGFloat(step) * 17 - 300, dy: CGFloat(step % 7) * 20 - 60)
+            var parts = plan.place(["14": way])
+            parts += plan.settleWords(zoom: zooms[0], moves: false)
+            let fresh = Plan(things: things(way), threads: threads)
+            for (zoom, before) in zip(zooms, before) {
+                for index in threads.indices {
+                    let loop = plan.loop(index, zoom: zoom)?.loop
+                    #expect(loop == fresh.loop(index, zoom: zoom)?.loop)
+                    guard loop != before[index] else { continue }
+                    changes += 1
+                    let radius = Loop.radius(zoom: zoom, textSize: 1)
+                    for one in [loop, before[index]].compactMap(\.self) { #expect(parts.contains { $0.intersects(one.bounds(radius)) }, "It is drawn again") }
+                }
+            }
+        }
+        #expect(changes > 20)
     }
 
     @Test("Words that come back wait a little, curl up and straighten on a spring, and never flicker at the limit")
