@@ -52,7 +52,7 @@ extension RandomSession {
             note("change pin")
             let content = try anyContent(), size = PinSize(width: Double(number(1..<900)), height: Double(number(1..<900)) / 3)
             try project.updatePin(one.id) { $0.shows = content; $0.size = size }
-        case 5 where pins.count > 2:
+        case 5 where pins.count > 2, 11 where pins.count > 2:
             note("unpin")
             try project.removePins([one.id])
             if project.board?.pin(one.id) != nil || project.board?.threads.contains(where: { $0.from == one.id || $0.to == one.id }) != false {
