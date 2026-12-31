@@ -68,7 +68,8 @@ final class BesideTests: AppTestCase {
     func testDroppingARowOnThePage() {
         launch("beside drop", room)
         func drag(to x: Double) {
-            row("A letter under the chair").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(
+            // `press` is a finger, and moves no pointer.
+            row("A letter under the chair").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click(
                 forDuration: 0.4, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)),
                 withVelocity: .slow, thenHoldForDuration: 0.3
             )

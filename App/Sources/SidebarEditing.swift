@@ -18,10 +18,13 @@ extension SidebarController {
         let menu = NSMenu(title: "Row")
         menu.delegate = self
         outline.menu = menu
+        outline.canOpenBeside = { [weak self] index in
+            guard let self, naming == nil, let row = outline.item(atRow: index) as? Row else { return false }
+            return row.item.id.section != nil
+        }
         outline.onOpenBeside = { [weak self] index in
-            guard let self, naming == nil, let row = outline.item(atRow: index) as? Row, row.item.id.section != nil else { return false }
+            guard let self, let row = outline.item(atRow: index) as? Row else { return }
             onOpenBeside(row.item.id)
-            return true
         }
         outline.onDelete = { [weak self] in
             guard let self, let chosen else { return NSSound.beep() }

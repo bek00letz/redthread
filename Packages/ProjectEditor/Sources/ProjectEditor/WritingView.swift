@@ -7,7 +7,8 @@ import ProjectSession
 protocol WritingViewOwner: AnyObject {
     /// The view changed its own text, for example because a letter was typed.
     func viewDidEdit()
-    func viewWillEdit()
+    /// - Parameter range: what is about to be replaced, if it is one piece.
+    func viewWillEdit(_ range: NSRange?)
     func insertParagraphBreak()
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool
     func pastePlain(from board: NSPasteboard)
@@ -123,6 +124,14 @@ class WritingView: NSTextView {
         super.setSelectedRanges(clamped, affinity: affinity, stillSelecting: stillSelecting)
     }
 
+    /// A selection that ends right before the last paragraph is not touched when that paragraph goes. Then it holds the last
+    /// line break, and nothing could be typed over it or deleted.
+    func keepSelectionInText() {
+        if selectedRanges.contains(where: { $0.rangeValue.upperBound > lastPosition }) {
+            setSelectedRanges(selectedRanges, affinity: selectionAffinity, stillSelecting: false)
+        }
+    }
+
     // MARK: Typing
 
     override func shouldChangeText(inRanges ranges: [NSValue], replacementStrings strings: [String]?) -> Bool {
@@ -130,7 +139,7 @@ class WritingView: NSTextView {
             range.rangeValue.upperBound > lastPosition && (range.rangeValue.length > 0 || !string.isEmpty)
         }) { return false }
         guard super.shouldChangeText(inRanges: ranges, replacementStrings: strings) else { return false }
-        if strings != nil { owner?.viewWillEdit() }
+        if strings != nil { owner?.viewWillEdit(ranges.count == 1 ? ranges[0].rangeValue : nil) }
         return true
     }
 

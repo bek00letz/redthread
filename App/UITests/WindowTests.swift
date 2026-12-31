@@ -824,8 +824,8 @@ final class WindowTests: AppTestCase {
         // Its heading appears one gap below the last row, as every heading does.
         let step = row("Epigraph").frame.minY - row("Dedication").frame.minY
         let below = point("Acknowledgements", 0.3, 0.5)
-        // Let go over the page, nothing happens, and the heading goes again.
-        drag(chapter, to: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), holding: 0.5)
+        // Let go over the left half of the page, nothing happens, and the heading goes again. The right half opens the chapter.
+        drag(chapter, to: page.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)), holding: 0.5)
         wait("The heading is gone") { !aside.exists }
         XCTAssertLessThan(row("The crossing").frame.minY, row(chapter).frame.minY)
         XCTAssertLessThan(row(chapter).frame.minY, row("Chapter 3").frame.minY)
