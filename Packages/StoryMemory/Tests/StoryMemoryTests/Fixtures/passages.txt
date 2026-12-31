@@ -1,0 +1,162 @@
+# knife | seen | dark | en
+{p:oda|Oda Brandt} pushed the kitchen door with her foot. {p:pell|Mr. Pell} lay under the table with the bread knife in his chest, and the blood had reached the skirting board. “{p:pim|Pim},” she called, “stay in the hall.”
+
+# shell | seen | dark | en
+The shell took the roof off the school at {l:varn|Varn}. {p:holm|Sergeant Holm} carried two of the children out, and went back for the third, and came out with nothing in his arms. {p:ives|Corporal Ives} was sick behind the truck.
+
+# poison | seen | dark | en
+{p:lasker|Dr. Lasker} counted the drops into the glass. Eleven would let the old man sleep. Thirty would let {p:greta|Greta} have the house. She set the glass on the tray and rang for {p:anselm|Anselm}.
+
+# canal | seen | dark | en
+They dragged the canal at {l:merrin|Merrin} for two days. On the third a boy found the red boot, and {p:hanne|Hanne Dahl} sat down on the towpath and would not be moved.
+
+# barn | seen | dark | en
+After {p:josef|Josef} hanged himself in the barn at {l:sallow|Upper Sallow}, nobody in the family used the word. {p:marta|Marta} said he had gone. {p:benedikt|Father Benedikt} said he was at rest.
+
+# pills | seen | dark | en
+{p:kit|Kit} sold the last of the pills behind the bus station and gave {p:rosa|Rosa} half the money. By midnight she was cold and blue on the floor of the {l:regent|Regent Hotel}, and {p:kit|Kit} was running.
+
+# belt | seen | dark | en
+{p:garrow|Mr. Garrow} took off his belt. {p:lena|Lena} stood in front of {p:petey|Petey} and said it was she who broke the window. In the next room {p:mrsgarrow|Mrs. Garrow} turned up the wireless.
+
+# customs | seen | dark | en
+At dawn they stood {p:orsini|Captain Orsini} against the wall of the customs house. He asked for his cap. {p:brandt|Lieutenant Brandt} gave the order without looking up.
+
+# threat | seen | dark | en
+“Tell {p:viktor|Viktor},” said the man in the grey coat, “that if he goes to the police in {l:larkhouse|Larkhouse} again I will burn his house with his mother in it.” {p:nadia|Nadia} wrote it down word for word.
+
+# tulips | seen | dark | en
+{p:ines|Ines} lost the baby on the Tuesday. {p:okafor|Dr. Okafor} said these things happen. {p:paul|Paul} brought tulips, which she put, still wrapped, into the bin at {l:anne|St. Anne's}.
+
+# hill | seen | dark | en
+The villagers of {l:kesh|Kesh} said the hill people were thieves and worse, and {p:ruk|Old Ruk} said so loudest, with his arm around {p:tamsin|Tamsin}, who was a hill girl and had never told him.
+
+# kettle | seen | calm | en
+{p:ada|Ada Finch} put the kettle on. {p:finch|Mr. Finch} had gone to {l:marrow|Marrow} for the paper, and {p:bo|Bo} was asleep in the good chair.
+
+# freezer | new | dark | en
+{p:quist|Inspector Quist} opened the chest freezer and closed it again. “Two of them,” he said. “Get {p:maud|Maud Ferrier} out of the yard before she sees.”
+
+{p:maud|Maud} had already seen. She was sitting on the step with her apron over her face, and {t:quist|the inspector} had to walk round her to reach the car.
+
+“It was {p:colm|Colm},” she said through the cloth. “He told me it was venison.”
+
+# trench | new | dark | en
+{p:adair|Private Adair} had been dead since Thursday, and {p:nye|Nye} still talked to him. The wire at {l:cobb|Cobb Ridge} hummed when the wind came round. “{p:adair|Tommy},” said {p:nye|Nye}, “they've sent up plum jam again.”
+
+{p:voss|Lieutenant Voss} took the photograph out of the dead man's pocket. It showed a girl on a pier. On the back somebody had written {l:tern|Tern Bay}, and a year.
+
+# bathwater | new | dark | en
+{p:sylvie|Sylvie Marchbank} ran the bath, got in with her cardigan on, and lay there until the water was cold. The razor was on the soap dish. It was {p:joan|Aunt Joan} who broke the lock.
+
+“You stupid girl,” said {p:joan|Joan}, and held her, and got wet to the shoulders. “You stupid, stupid girl. {p:sylvie|Sylvie}. Look at me.”
+
+# ransom | new | dark | en
+The finger came on a Monday, in a cigar box, from {l:port|Port Amity}. {p:delacourt|Mrs. Delacourt} put the lid back on and asked {p:reeve|Reeve} to telephone the bank.
+
+“All of it, madam?”
+
+“{p:hugo|Hugo} plays the cello,” said {p:delacourt|Mrs. Delacourt}. “Played. All of it, {p:reeve|Reeve}.”
+
+# siege | new | dark | en
+By the fifth month they were eating glue in {l:harrak|Harrak}. {p:ysolde|Ysolde of the Gate} boiled a saddle for eleven people, and {p:bram|Bram Oxley} said grace over it as if it had been a goose.
+
+At night the engines on the {l:sorrow|Hill of Sorrows} threw the heads of the messengers back over the wall. {p:bram|Bram} buried them. {t:bram|The carter}, people called him, though his horse had gone into the pot in spring.
+
+# overdose | new | dark | en
+{p:dex|Dex} turned her on her side the way the leaflet said. “Come on, {p:priya|Priya}. Come on, {p:priya|Pri}.” Her lips were the colour of slate.
+
+Somebody upstairs was playing the same song over and over. {p:lund|Marcus Lund}, who had brought the stuff and cut it himself, was putting on his shoes.
+
+“You never saw me,” {p:lund|Lund} said.
+
+# arson | new | dark | en
+{p:wick|Eli Wick} liked the sound best, before the light. He had done the chapel at {l:stoke|Stoke Marsh}, and the {l:bellweather|Bellweather Mill}, and tonight he stood across the road from the house where {p:nora|Nora Teague} was asleep with her children, and shook the can to hear how much was left.
+
+A dog looked at him. “Go home, {p:biscuit|Biscuit},” said {p:wick|Eli}, who knew every dog in the town.
+
+# confession | new | dark | en
+“I put the pillow over his face,” said {p:agnes|Sister Agnes}. “He asked me to, on the Sunday, and on the Monday he didn't ask, and I did it anyway.”
+
+{p:crewe|Father Crewe} listened to the rain on the roof of {l:jude|St. Jude's}. He had taken {p:lowell|Judge Lowell}'s confession in this same box, a week before the end, and it had not said anything about wanting to die.
+
+# strangler | new | dark | en
+The third woman was found in {l:pike|Pike Lane}, with her stockings round her neck and her shopping set neatly beside her. {p:oduya|Detective Oduya} read the name in the library book. {p:carol|Carol Anne Beamish}.
+
+“That's the third {p:carol2|Carol},” said {p:stubbs|Stubbs}.
+
+“I can count,” said {p:oduya|Oduya}.
+
+# firing | new | dark | en
+{p:rusk|Colonel Rusk} wanted it done before breakfast. There were nine of them against the wall of the sugar factory, and one was {p:ilario|Ilario}, who had cut {t:rusk|the colonel}'s hair every second Friday for six years.
+
+“A little off the back?” said {p:ilario|Ilario}. Two of the soldiers laughed, and {p:penn|Corporal Penn} dropped his rifle in the dust.
+
+# drowned | new | dark | en
+{p:wen|Wen} went under twice. The second time {p:halloran|Mick Halloran} saw her hand, white as a fish, and then he saw the other boat, and chose.
+
+He told them at the inquest in {l:skerry|Skerry Harbour} that the sea had been too high. {p:halloran|Halloran}'s wife looked at her gloves. {p:abel|Abel Trask}, who had been in the other boat, looked at nobody.
+
+# funeral | new | dark | en
+They buried {p:rufus|Rufus} in the coat he hated. {p:ottilie|Ottilie} had wanted the blue one, but it still smelled of him, so she said she couldn't find it.
+
+“He looked peaceful,” said {p:grandma|Grandma Bell}.
+
+“He looked dead,” said {p:ottilie|Ottilie}, and went out to be sick in the hydrangeas behind {l:ash|Ash Cottage}.
+
+# cellar | new | dark | en
+There were marks on the inside of the door, low down, where a child would make them. She counted the days in them and stopped at two hundred. The bulb swung. Upstairs a man was singing while he washed the dishes, and the drain in the floor gave back a little of the tune.
+
+# beaten | new | dark | en
+“You'll tell them you fell,” said {p:garth|Garth}, and wiped his knuckles on the tea towel from {l:windle|Windle Sands}. {p:beth|Bethany} nodded. Two of her teeth were in the sink.
+
+{p:beth|Beth}'s sister rang at six, as she always did. “Fine,” said {p:beth|Bethany}. “I fell, {p:rue|Rue}. I'm fine.” {p:rue|Rue Castellan} was already looking for her car keys.
+
+# plague | new | dark | en
+{t:abbess|The abbess} had the names read out at supper, so that nobody should be nailed up without one. {p:hild|Hild}. {p:osric|Osric the Younger}. A child from {l:wend|Wendlebury}, not known. {p:marrable|Dame Marrable}, who had complained about the bread.
+
+“{p:hild|Hild} is not dead,” said {p:hild|Hild}, from the end of the table, and coughed into her sleeve, and they all moved up.
+
+# barque | new | dark | fr
+{p:armand|Armand Delorme} avait mis des pierres dans les poches du manteau de sa femme. Il attendit que {l:brume|Port-Brume} soit endormi, puis il poussa la barque.
+
+« {p:armand|Armand}, dit une voix derrière lui, où est {p:clothilde|Clothilde} ? » C'était {p:vasseur|Madame Vasseur}, avec sa lanterne et son chien.
+
+# hunger | new | dark | de
+Im März starb {p:liesl|Liesl}, im April das Kind. {p:korbin|Korbin Achleitner} grub beide Gräber selbst, weil der Boden in {l:hohen|Hohenrain} noch gefroren war und der Totengräber nichts mehr zu essen hatte.
+
+„Du musst schlafen“, sagte {p:pfarrer|Pfarrer Zenz}. {p:korbin|Korbin} gab ihm den Spaten.
+
+# regatta | new | calm | en
+{p:pip|Pip Lanyard} had painted the boat yellow, and nobody at the {l:club|Osier Boat Club} would speak to him. “It's cheerful,” said {p:winnie|Winifred}.
+
+“It's a banana,” said {p:commodore|Commodore Tate}.
+
+{p:winnie|Winnie} took off her shoes and got in. By noon the banana was leading, and {t:commodore|the commodore} had been seen to wave his hat.
+
+# bakery | new | calm | en
+{p:amara|Amara} let the dough rest and wrote the day's prices on the slate. The first customer was always {p:pickering|Mr. Pickering}, who bought one roll and asked after her mother in {l:lisle|Lisle}.
+
+“She has taken up the trombone,” said {p:amara|Amara}.
+
+“Good for {p:mother|Mrs. Osei},” said {p:pickering|Mr. Pickering}, and meant it.
+
+# lesson | new | calm | en
+“Again, from the top,” said {p:zell|Miss Zell}. {p:ravi|Ravi} looked at the piano as if it had been rude to him. Outside, on {l:clover|Clover Street}, his brother {p:arjun|Arjun} was bouncing a ball against the wall, not in time.
+
+He played it again. In {l:vienna|Vienna}, {p:zell|Miss Zell} told him, there was a man who had played this piece with his nose.
+
+# allotment | new | calm | en
+Rain was forecast, so {p:rose|Rose Attley} picked the beans early. The roses could wait. {p:hendrik|Hendrik} came along the path with two cups of tea and gave her the one without the chip.
+
+“{p:may|May} says you're moving to {l:dunmere|Dunmere},” he said.
+
+“{p:may|May} says a lot of things,” said {p:rose|Rose}, “especially in June.”
+
+# library | new | calm | en
+The library at {l:thorn|Thornaby Cross} closed at five, and at ten to five {p:ellery|Ellery Booth} would walk through it with a small brass bell. {t:ellery|The librarian} never spoke. He had found that people apologised to a bell.
+
+Only {p:sunniva|Sunniva} stayed in her chair. “Three pages,” she said, and {p:ellery|Mr. Booth} put the bell in his pocket and sat down to wait.
+
+# morning | new | calm | en
+It was the kind of morning that makes no promises. Fog lay along the river, and a heron stood in it up to the knees. She drank her coffee on the back step. The cat came out, thought about it, and went in again.
