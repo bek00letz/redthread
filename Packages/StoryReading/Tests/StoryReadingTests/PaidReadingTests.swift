@@ -37,6 +37,15 @@ private final class PaidTies: TieSuggester {
     }
 }
 
+/// Does something once, in the middle of working out.
+private final class Meanwhile: FactSource {
+    let body = Mutex<(@Sendable () -> Void)?>(nil)
+    func facts(in project: Project, about record: StoryRecord) -> ReadFacts {
+        body.withLock { body in defer { body = nil }; return body }?()
+        return ReadFacts()
+    }
+}
+
 private struct Known: NameSuggester {
     var fingerprint = "known"
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
@@ -50,21 +59,21 @@ final class PaidReadingTests {
     private let desk: Desk, sorter = PracticeSorter(PracticeSuggester())
     init() throws { desk = try Desk() }
 
-    private func model(_ ties: PaidTies, state: @escaping @Sendable (LanguageTag) -> ModelState = { _ in .ready }) -> ReadingModel {
+    private func model(_ ties: PaidTies, line: ModelLine = ModelLine(), state: @escaping @Sendable (LanguageTag) -> ModelState = { _ in .ready }) -> ReadingModel {
         ReadingModel(
             names: ReadingModel(names: Known(), phrases: sorter),
-            ties: ReadingModel(names: Known(), phrases: sorter, ties: ties, access: ModelAccess(waitsForAuthor: true, state: state))
+            ties: ReadingModel(names: Known(), phrases: sorter, ties: ties, access: ModelAccess(line: line, waitsForAuthor: true, state: state))
         )
     }
 
-    private func open(_ model: ReadingModel?) async throws -> (ProjectSession, BookReader) {
+    private func open(_ model: ReadingModel?, untilRest: Bool = true, source: (any FactSource)? = nil) async throws -> (ProjectSession, BookReader) {
         var ids = IdentityMaker(Dice(5)), project = Project(id: ids.make(), title: "Trial")
         for text in ["Mara Voss came home late. Tobin Hale had taught her to swim.", "Mara Voss waited for Tobin Hale. Nobody else had taught her to swim."] {
             let id = try project.addSection(role: .chapter, ids: &ids)
             try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [ProjectScene(id: ids.make(), blocks: [TextBlock(id: ids.make(), text: ExactString(text))])]))
         }
-        let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: .hurried)
-        try await wait { reader.isAtRest }
+        let session = try desk.open(project), reader = BookReader(session, model: model, source: source, conditions: Weather(), pace: .hurried)
+        if untilRest { try await wait { reader.isAtRest } }
         return (session, reader)
     }
 
@@ -181,6 +190,102 @@ final class PaidReadingTests {
         await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look), aboutTies: false)
         #expect(look.seen.asked == 1)
         #expect(reader.waitingForAuthor?.ties?.questions == 2)
+        await reader.close()
+    }
+
+    /// Apple's model is switched off in System Settings, and another one was added for ties.
+    @Test func tiesDontWaitForAModelThatIsSwitchedOff() async throws {
+        let paid = PaidTies(), off = ReadingModel(names: Known(), phrases: sorter, state: { _ in .switchedOff })
+        let (_, reader) = try await open(ReadingModel(names: off, ties: model(paid)), untilRest: false)
+        try await wait { reader.waitingForAuthor?.ties != nil }
+        reader.readNow()
+        try await wait { paid.seen.finished == 2 }
+        #expect(reader.reading?.model == .switchedOff)
+        await reader.close()
+    }
+
+    // MARK: The author's last word
+
+    /// Holds the line as another book would, until it is told to go.
+    private func hold(_ line: ModelLine) async throws -> (go: () -> Void, done: Task<Void, any Error>) {
+        final class Box: Sendable { let isHeld = Mutex(true), isIn = Mutex(false) }
+        let box = Box(), task = Task {
+            try await line.turn(.reading) {
+                box.isIn.withLock { $0 = true }
+                while box.isHeld.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }
+            }
+        }
+        try await wait { box.isIn.withLock { $0 } }
+        return ({ box.isHeld.withLock { $0 = false } }, task)
+    }
+
+    enum Change: CaseIterable { case pause, close, noModel, anotherModel }
+
+    @Test(arguments: Change.allCases) func whatStandsInLineDoesntGoAfterwards(_ change: Change) async throws {
+        let paid = PaidTies(), line = ModelLine(), (_, reader) = try await open(model(paid, line: line)), other = try await hold(line)
+        reader.readNow()
+        try await wait { line.waiting > 0 }
+        switch change {
+        case .pause: reader.pause()
+        case .close: await reader.close()
+        case .noModel: reader.use(nil)
+        case .anotherModel: reader.use(model(PaidTies("other")))
+        }
+        other.go()
+        try await other.done.value
+        // Behind it in line, so it is done with by then.
+        try await line.turn(.reading) {}
+        #expect(paid.seen.asked == 0)
+        if change == .pause {
+            reader.resume()
+            try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
+            #expect(paid.seen.asked == 2, "It goes on where it was")
+        }
+        await reader.close()
+    }
+
+    @Test func aMindChangedTwiceIsNoStop() async throws {
+        let paid = PaidTies(), line = ModelLine(), (_, reader) = try await open(model(paid, line: line)), other = try await hold(line)
+        reader.readNow()
+        try await wait { line.waiting > 0 }
+        reader.pause()
+        reader.resume()
+        other.go()
+        try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
+        #expect(paid.seen.asked == 2)
+        await reader.close()
+    }
+
+    /// It comes while everything is worked out anew, which starts from what was kept before it. It is paid, so it has to stay.
+    @Test func anAnswerThatComesWhileTheBookIsWorkedOutIsKept() async throws {
+        let paid = PaidTies(), source = Meanwhile(), (_, reader) = try await open(model(paid), source: source)
+        paid.hold(true)
+        reader.readNow()
+        try await wait { paid.seen.asked == 1 }
+        source.body.withLock {
+            $0 = {
+                paid.hold(false)
+                while paid.seen.finished == 0 { usleep(1_000) }
+            }
+        }
+        reader.tryAgain()
+        try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
+        #expect(paid.seen.asked == 2, "Nothing is paid twice")
+        await reader.close()
+    }
+
+    // MARK: What the author is shown before
+
+    /// Where nobody is known yet, no ties are open. They will be, after the same yes.
+    @Test func tiesOfPeopleNobodyKnowsYetAreCountedBefore() async throws {
+        let paid = PaidTies(), access = ModelAccess(waitsForAuthor: true), all = ReadingModel(names: Known(), phrases: sorter, ties: paid, access: access)
+        let (session, reader) = try await open(all)
+        let waiting = try #require(reader.waitingForAuthor)
+        #expect(try #require(waiting.names).words >= session.project.wordCount)
+        #expect(try #require(waiting.ties).words >= session.project.wordCount)
+        reader.readNow()
+        try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
+        #expect(paid.seen.asked == 2)
         await reader.close()
     }
 }

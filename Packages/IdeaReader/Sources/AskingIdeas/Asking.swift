@@ -1,4 +1,5 @@
 import IdeaReader
+import LanguageModels
 
 /// The instructions, and how the lines that come back are read. A line that cannot be read is skipped. The small
 /// example shows the shape of an answer. Words from it that turn up in one are thrown away, as they were not said.
@@ -126,7 +127,7 @@ enum Ask {
     // MARK: Reading the lines
 
     private static func fields(_ text: String) -> [[String]] {
-        text.split(whereSeparator: \.isNewline).map { line in
+        AnswerLines.read(text).map { line in
             line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces.union(["\"", "“", "”", "*", "-"])) }
         }
     }
@@ -156,7 +157,7 @@ enum Ask {
     /// The number says which word is meant. The model shortens long ones.
     static func kinds(_ text: String, of words: [String]) -> [String: IdeaAnswer.Kind] {
         var kinds: [String: IdeaAnswer.Kind] = [:]
-        for line in text.split(whereSeparator: \.isNewline) {
+        for line in AnswerLines.read(text) {
             guard let number = Int(line.prefix { $0.isNumber }), words.indices.contains(number - 1), let colon = line.lastIndex(of: ":"),
                   let kind = IdeaAnswer.Kind(rawValue: line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces).lowercased()) else { continue }
             kinds[words[number - 1]] = kind
@@ -165,6 +166,6 @@ enum Ask {
     }
 
     static func runs(_ text: String) -> [[Int]] {
-        text.split(whereSeparator: \.isNewline).map { numbers(String($0)) }.filter { !$0.isEmpty }
+        AnswerLines.read(text).map { numbers(String($0)) }.filter { !$0.isEmpty }
     }
 }

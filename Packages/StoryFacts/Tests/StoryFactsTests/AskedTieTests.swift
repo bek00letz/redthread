@@ -102,6 +102,23 @@ struct AskedTieTests {
         #expect(parts.allSatisfy { $0.question.passage.hasPrefix("Mara:\n") || $0.question.passage.hasPrefix("Tom:\n") }, "\(parts.map { $0.question.passage.prefix(30) })")
     }
 
+    /// The author says yes to a number of words.
+    @Test func whatIsCountedIsWhatGoes() async throws {
+        let desk = try await Desk(Self.story), model = LineModel(lines: []), asker = TieAsker(model)
+        let open = try #require(await FactReader(sorter: nil, ties: asker).read(desk.text.project, record: desk.record, ties: TieCache()).openTies.first)
+        _ = try await asker.ties(in: open.question)
+        #expect(asker.texts(for: open.question) == model.asked.texts)
+    }
+
+    @Test func anEndlessAnswerHoldsNothingUp() async throws {
+        let desk = try await Desk(Self.story)
+        let open = try #require(await FactReader(sorter: nil, ties: TieAsker(LineModel(lines: []))).read(desk.text.project, record: desk.record, ties: TieCache()).openTies.first)
+        let lines = (0..<20_000).map { "Tom | friend | Mara | Tom had taught her to swim \($0)" }.joined(separator: "\n"), said = try TieAsker.ties(in: lines)
+        #expect(said.count == AnswerLines.most)
+        var cache = TieCache()
+        #expect(ContinuousClock().measure { cache.keep(said, about: open) } < .seconds(2))
+    }
+
     /// Rules and model side by side.
     @Test func theSameTieFromBothIsOne() async throws {
         let desk = try await Desk("Mara’s brother Tom was late. Mara had shared a cradle with Tom.")

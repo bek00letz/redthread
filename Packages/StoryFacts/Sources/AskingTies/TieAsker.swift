@@ -47,6 +47,8 @@ public struct TieAsker: TieSuggester {
         "Passage:\n\(question.passage)\n\nPeople:\n\(question.people.map { $0.joined(separator: ", ") }.joined(separator: "\n"))"
     }
 
+    public func texts(for question: TieQuestion) -> [String] { [Self.question(question)] }
+
     public func ties(in question: TieQuestion) async throws -> [SaidTie] {
         if let problem = model.problem(in: question.language) { throw problem }
         return try Self.ties(in: try await model.answer(ModelQuestion(Self.instructions, about: Self.question(question), mostTokens: Self.mostTokens)))
@@ -55,7 +57,7 @@ public struct TieAsker: TieSuggester {
     /// Strict on purpose: a line of another shape is ignored.
     static func ties(in answer: String) throws -> [SaidTie] {
         var ties: [SaidTie] = [], understood = 0
-        for line in answer.split(whereSeparator: \.isNewline) {
+        for line in AnswerLines.read(answer) {
             let line = line.drop { !$0.isLetter }
             if line.lowercased().hasPrefix("none") { understood += 1; continue }
             let parts = line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }

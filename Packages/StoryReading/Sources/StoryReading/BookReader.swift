@@ -30,7 +30,7 @@ public final class BookReader {
 
     let session: ProjectSession
     private var worker: ReadingWorker
-    private let makeWorker: (ReadingModel?) -> ReadingWorker
+    private let makeWorker: (ReadingModel?, Gate) -> ReadingWorker
     private let file: ReadingFile
     private let pace: ReadingPace
     private var running: Task<Void, Never>?
@@ -57,8 +57,8 @@ public final class BookReader {
         self.pace = pace
         let file = ReadingFile(session.folders.reading(session.project.id), project: session.project.id)
         self.file = file
-        makeWorker = { ReadingWorker(model: $0, secondOpinion: secondOpinion, source: source, conditions: conditions, pace: pace, file: file) }
-        worker = makeWorker(model)
+        makeWorker = { ReadingWorker(model: $0, secondOpinion: secondOpinion, source: source, conditions: conditions, pace: pace, file: file, gate: $1) }
+        worker = makeWorker(model, Gate())
         session.observe(self) { [weak self] in self?.projectChanged($0.previous) }
         session.beforeClosing(self) { [weak self] in await self?.close() }
         start()
@@ -117,7 +117,8 @@ public final class BookReader {
 
     /// Other models are asked from now on. What the ones before said stays, and is there again when they come back.
     public func use(_ model: ReadingModel?) {
-        worker = makeWorker(model)
+        worker.gate.set(isOpen: false)
+        worker = makeWorker(model, Gate(isOpen: !isPaused))
         show(waiting: nil, isWithoutTies: false)
         start()
     }
@@ -125,6 +126,7 @@ public final class BookReader {
     /// The author wants everything read that waits for them.
     public func readNow() {
         isPaused = false
+        worker.gate.set(isOpen: true)
         start(isPaused: false, isAskedFor: true)
     }
 
@@ -141,6 +143,8 @@ public final class BookReader {
     private func setPaused(_ isPaused: Bool) {
         guard self.isPaused != isPaused else { return }
         self.isPaused = isPaused
+        // At once, and not when the reading next looks.
+        worker.gate.set(isOpen: !isPaused)
         start(isPaused: isPaused)
     }
 
@@ -199,8 +203,8 @@ public final class BookReader {
             if Task.isCancelled { return false }
             show(progress)
             switch step {
-            case .answered, .passed:
-                show(.ready)
+            case .answered(let isAboutTies), .passed(let isAboutTies):
+                if !isAboutTies { show(.ready) }
                 show(waiting: waitingForAuthor, isWithoutTies: false)
             case .workOut: return true
             case .done:
@@ -255,6 +259,7 @@ public final class BookReader {
     /// Stops for good without a last save, as when the power fails. For tests.
     func stop() async {
         isClosed = true
+        worker.gate.set(isOpen: false)
         file.abandon()
         running?.cancel()
         await running?.value
@@ -265,6 +270,7 @@ public final class BookReader {
     public func close() async {
         if isClosed { return }
         isClosed = true
+        worker.gate.set(isOpen: false)
         running?.cancel()
         let file = self.file
         await Task.detached { file.save(isLast: true) }.value

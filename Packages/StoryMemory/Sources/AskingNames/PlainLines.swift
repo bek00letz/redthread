@@ -52,7 +52,7 @@ enum PlainLines {
     /// Adds what the second answer says about the words it was asked about, and nothing else.
     static func adding(_ answer: String, about words: [String], to names: [Suggestion.Name], of passage: String) -> [Suggestion.Name] {
         var result = names
-        for line in answer.split(whereSeparator: \.isNewline) {
+        for line in AnswerLines.read(answer) {
             guard let word = words.first(where: { line.hasPrefix($0 + " = ") || line.hasPrefix($0 + ": ") }),
                   !result.contains(where: { $0.written == word }) else { continue }
             let said = line.dropFirst(word.count).trimmingCharacters(in: .whitespaces)
@@ -72,7 +72,7 @@ enum PlainLines {
 
     /// The words it was asked about and called neither. A title is no name either way, so that says nothing.
     static func notNames(in answer: String, about words: [String], beside names: [Suggestion.Name]) -> [String] {
-        let lines = answer.split(whereSeparator: \.isNewline)
+        let lines = AnswerLines.read(answer)
         return words.filter { word in
             form(of: word) == .name && !names.contains { $0.written == word } && lines.contains { line in
                 line.hasPrefix(word) && line.dropFirst(word.count).drop { ":= ".contains($0) } == "neither"
@@ -82,7 +82,7 @@ enum PlainLines {
 
     static func names(in answer: String, of passage: String) throws -> [Suggestion.Name] {
         var names: [Suggestion.Name] = [], understood = 0
-        for line in answer.split(whereSeparator: \.isNewline) {
+        for line in AnswerLines.read(answer) {
             let line = line.drop { !$0.isLetter }
             if line.lowercased().hasPrefix("none") { understood += 1; continue }
             guard let colon = line.firstIndex(of: ":") else { continue }
