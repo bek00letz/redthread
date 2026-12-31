@@ -227,6 +227,11 @@ private final class NameField: NSTextField, NSTextFieldDelegate {
     var onReturn: () -> Void = {}
     var onClose: () -> Void = {}
 
+    override class var cellClass: AnyClass? {
+        get { NameCell.self }
+        set {}
+    }
+
     init() {
         super.init(frame: .zero)
         delegate = self
@@ -257,6 +262,21 @@ private final class NameField: NSTextField, NSTextFieldDelegate {
         }
         return true
     }
+}
+
+/// A name is typed. Words let go of here on their way from the page to the contents would become one.
+private final class NameCell: NSTextFieldCell {
+    private final class Editor: NSTextView {
+        override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [] }
+    }
+
+    private lazy var editor = {
+        let editor = Editor()
+        editor.isFieldEditor = true
+        return editor
+    }()
+
+    override func fieldEditor(for view: NSView) -> NSTextView? { editor }
 }
 
 /// "To check", "Sure" and the others, which open and close.
