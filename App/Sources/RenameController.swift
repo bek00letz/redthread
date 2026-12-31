@@ -133,7 +133,12 @@ final class RenameController {
     // MARK: What the author does
 
     private func go(to place: RenameList.Place) {
-        if case .pinnedNote(let pin) = place.id.place {
+        let pin: PinID? = switch place.id.place {
+        case .pinnedNote(let pin): pin
+        case .pinnedThread(let thread): session.project.board?.threads.first { $0.id == thread }?.from
+        default: nil
+        }
+        if let pin {
             split.pinboard.open(showing: pin)
             // As with a place on the page: they often look at one after the other.
             list.view.window?.makeFirstResponder(list.list.table)
@@ -171,6 +176,7 @@ final class RenameController {
             if problem != nil { people.follow(item, names: []) }
             switch problem {
             case nil:
+                split.asking.renamed(item, to: new.newName, new.wordChanges)
                 close()
                 UndoDesk.shared.offer(session)
                 (split.view.window?.windowController as? ProjectWindowController)?.say(.renamed(new.oldName, new.newName, new.count))

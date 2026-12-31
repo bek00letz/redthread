@@ -43,10 +43,15 @@ public final class NewNoteView: NSView {
     ///   - pin: the note that was begun here before, if it is still there.
     public func begin(for subject: Subject, spoken name: String, goingOnIn pin: PinID? = nil) {
         end()
+        self.pin = pin
+        goOn(for: subject, spoken: name)
+    }
+
+    /// The same note goes on, and whoever it is about is called something else by now.
+    public func goOn(for subject: Subject, spoken name: String) {
         (self.subject, self.name) = (subject, name)
         paper.strip = PinFace.Strip([desk.look(of: subject)].compactMap(\.self))
         paper.editor.beforeNew = { [weak desk] in try desk?.guide?.confirm(subject) }
-        self.pin = pin
         if let pin { paper.editor.show(.pin(pin), spoken: name) } else { showNew() }
     }
 

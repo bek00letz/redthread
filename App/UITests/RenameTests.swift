@@ -8,8 +8,13 @@ final class RenameTests: AppTestCase {
     private var list: XCUIElement { window.tables["RenameList"].firstMatch }
     private var change: XCUIElement { window.buttons["RenameEverywhere"].firstMatch }
 
-    private func start(_ test: String) {
-        launch(test, ["RehearsalSample": "cast"])
+    /// - Parameter words: written on the page first.
+    private func start(_ test: String, writing words: String? = nil) {
+        launch(test, ["RehearsalSample": "cast", "RehearsalBook": "whole"])
+        if let words {
+            app.typeText(words)
+            wait("The author wrote") { self.text.contains(words) }
+        }
         app.typeKey("c", modifierFlags: [.command, .control])
         let row = window.tables["PeopleAndPlaces"].staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ilse'")).firstMatch
         assertComes(row, "Ilse in the list")
@@ -36,6 +41,31 @@ final class RenameTests: AppTestCase {
         assertComes(window.staticTexts.matching(NSPredicate(format: "value == 'Vera Lind' OR label == 'Vera Lind'")).firstMatch, "The card goes along")
         app.typeKey("z", modifierFlags: .command)
         wait("One undo for everything") { self.text == before }
+    }
+
+    func testAQuestionThatIsOpenGoesOnWithTheNewName() {
+        start("rename while asked", writing: "Begun [what did Ilse Brandt lose]. ")
+        let question = window.staticTexts["AskMeQuestion"].firstMatch
+        let note = window.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "Your note.")).firstMatch
+        choose("View", "Ask me something")
+        assertComes(question, "The question")
+        XCTAssertTrue(list.exists, "The list stays beside it")
+        // Which one comes first is chance.
+        if question.value as? String != "What did Ilse Brandt lose" { app.typeKey(.return, modifierFlags: .command) }
+        wait("It is the hole") { question.value as? String == "What did Ilse Brandt lose" }
+        app.typeText("Ilse Brandt lost a key")
+        wait("It is in the note") { note.value as? String == "Ilse Brandt lost a key" }
+        assertComes(answer("Yes"), "The one question of the list")
+        answer("Yes").click()
+        wait("It is settled") { !self.answer("Yes").exists }
+        change.click()
+        assertGoes(list, "The list")
+        wait("The question has the new name") { question.value as? String == "What did Vera Lind lose" }
+        wait("And so has the note") { note.value as? String == "Vera Lind lost a key" }
+        app.typeText(" twice")
+        wait("The keyboard is in the note again") { note.value as? String == "Vera Lind lost a key twice" }
+        // All chapters with their titles.
+        XCTAssertTrue(window.identifier.contains("Begun [what did Vera Lind lose]. ") && !window.identifier.contains("twice"), "Nothing of it is in the book")
     }
 
     func testEscapeKeepsNothing() {

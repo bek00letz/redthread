@@ -48,6 +48,25 @@ struct PlainTests {
     ])
     func beside(_ text: String) async throws { #expect(try await sure(plan(text)).isEmpty, "\(text)") }
 
+    @Test("The title page has the new name as well, and whoever wrote the book is asked about", arguments: [
+        ("Marta Vance: a life", "Tom Hale", "Marta Vance: a life", ["Marta Vance", "Marta Vance"], []),
+        ("The lamp", "Marta Vance", "The lamp, by Marta Vance", [], ["Marta Vance", "Marta Vance"]),
+        // Another Marta wrote it.
+        ("Marta", "Marta Hale", "Marta, by Marta Hale", ["Marta", "Marta"], []),
+    ])
+    func titlePage(_ title: String, _ author: String, _ page: String, _ sure: [String], _ asked: [String]) async throws {
+        var story = try Story("Marta Vance slept.", rename: "Marta Vance > Edda Holm; Marta > Edda; Vance > Holm", people: "Marta Vance; Marta = Marta Vance")
+        (story.project.title, story.project.author) = (ExactString(title), ExactString(author))
+        for (role, words) in [(SectionRole.titlePage, page), (.dedication, "For Marta Vance.")] {
+            let id = try story.project.addSection(role: role, title: "", ids: &story.ids), header = story.project.sections[id]!.header
+            try story.project.setSection(ProjectSection(header: header, opening: [TextBlock(id: story.ids.make(), text: ExactString(words))]))
+        }
+        let plan = Renamer().plan(NewName(story.item, story.forms), in: story.project, record: await story.record(), settled: ["Marta", "Marta Vance"])
+        let outside = plan.sure.filter { $0.reasons != [.itsOwnName] && !($0.passage.map { story.project.words(at: $0) == "Marta Vance slept." } ?? false) }
+        #expect(outside.map(\.old) == sure && plan.look.map(\.old) == asked, "\(plan.look.map(\.reasons))")
+        #expect(plan.look.allSatisfy { $0.reasons.contains(.authorsName) } && plan.leftAlone.contains { $0.reasons == [.outsideTheStory] })
+    }
+
     /// Somebody who speaks again and again, as in any book.
     private let book = (1...8).map { "“That is \($0),” said Marta. Bo looked up." }.joined(separator: "\n") + "\n"
 
@@ -66,4 +85,9 @@ struct PlainTests {
         "The road went through Marta. The next town from Marta was far.", "The ferry Marta was late. She went back to Marta.", "They took the train to Marta. They left Marta at dawn.",
     ])
     func both(_ text: String) async throws { #expect(try await sure(plan(book + text)).count == 8, "\(text)") }
+}
+
+extension Project {
+    /// The whole paragraph these words are in.
+    fileprivate func words(at passage: Passage) -> String? { self.passage(in: passage.block, 0..<Int.max)?.quote.string }
 }

@@ -44,7 +44,8 @@ final class AskMeColumn: NSView {
     /// - Parameters:
     ///   - asked: nil when there is nothing to ask.
     ///   - place: what the chapter is called.
-    func show(_ asked: (words: String, sentence: QuotedSentence?, who: String?)?, place name: String, mayAskAnother: Bool) {
+    ///   - fades: not for the same question with another name in it.
+    func show(_ asked: (words: String, sentence: QuotedSentence?, who: String?)?, place name: String, mayAskAnother: Bool, fades: Bool = true) {
         isAsking = asked != nil
         nothing.isHidden = isAsking
         for part in [question, place, note].compactMap(\.self) as [NSView] { part.isHidden = !isAsking }
@@ -56,7 +57,7 @@ final class AskMeColumn: NSView {
             never.words = asked.who.map { "Don’t ask about \($0)" } ?? ""
         }
         dress()
-        guard window?.isVisible == true else { return }
+        guard fades, window?.isVisible == true else { return }
         for part in [question, place, nothing] as [NSView] where !part.isHidden {
             part.alphaValue = 0
             NSAnimationContext.runAnimationGroup { context in

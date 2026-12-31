@@ -64,6 +64,8 @@ public struct RenamePlan: Sendable {
         case writtenDifferently
         /// In "James' hat" the mark may also close a quotation.
         case mayBeAPossessive
+        /// The author of the book has this name.
+        case authorsName
         /// The rules don't know this language.
         case language(LanguageTag)
         /// This Mac can't tell people from places in this language yet, so nothing is sure unless the author points at it.
@@ -145,12 +147,19 @@ public struct RenamePlan: Sendable {
     public func apply(_ entries: [Entry], to project: inout Project, before: (inout Project) -> Void = { _ in }) throws {
         guard project == self.project else { throw Failure.projectChanged }
         before(&project)
+        try project.rename(changes(entries))
+    }
+
+    /// What becomes of the words, one for each place in the text.
+    public func changes(_ entries: [Entry]) -> [Project.NameChange] {
         let texts = Dictionary(project.texts.map { ($0.place, $0.text) }, uniquingKeysWith: { first, _ in first })
-        try project.rename(entries.compactMap { entry in
-            guard let new = entry.new, let was = texts[entry.place] else { return nil }
-            let parts = new == entry.suggested ? entry.parts : [.init(entry.range, ExactString(new))]
-            return .init(entry.place, was: was, parts: parts)
-        })
+        return Dictionary(grouping: entries.filter { $0.new != nil }, by: \.place).compactMap { place, entries in
+            texts[place].map { was in
+                .init(place, was: was, parts: entries.sorted { $0.range.lowerBound < $1.range.lowerBound }.flatMap { entry in
+                    entry.new == entry.suggested ? entry.parts : [.init(entry.range, ExactString(entry.new ?? ""))]
+                })
+            }
+        }
     }
 }
 

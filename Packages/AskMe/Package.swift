@@ -18,6 +18,7 @@ let package = Package(
         ]),
         .testTarget(name: "AskMeTests", dependencies: [
             "AskMe", .product(name: "OffScreen", package: "ProjectEditor"), .product(name: "InventedText", package: "ProjectSession"),
+            .product(name: "StoryReading", package: "StoryReading"), .product(name: "StoryCards", package: "StoryReading"),
         ]),
     ],
     swiftLanguageModes: [.v6]

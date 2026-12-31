@@ -310,8 +310,12 @@ struct Search {
 
         // What is surely not it, or not to be touched.
         if let other = text.world, other != world { return result(.leftAlone, [.anotherWorld]) }
-        if let section = text.section.flatMap({ project.sections[$0] }), Pieces.outsideTheStory.contains(section.header.role) {
-            return result(.leftAlone, [.outsideTheStory])
+        let role = text.section.flatMap { project.sections[$0]?.header.role }, isOnTitlePage = role == .titlePage || [.projectTitle, .projectAuthor].contains(text.place)
+        if let role, !isOnTitlePage, Pieces.outsideTheStory.contains(role) { return result(.leftAlone, [.outsideTheStory]) }
+        if isOnTitlePage, let author = authorsName(named, plain) {
+            // Whoever wrote the book is no "Marta" of the story because they are called Marta too.
+            guard author == named || hit.pattern.form.role == .full && hit.pattern.words.count > 1 else { return result(.leftAlone, [.partOfAnotherName(nil)]) }
+            doubts.append(.authorsName)
         }
         let isUnasked = unasked.contains(hit.pattern.form.old)
         if new == nil { return isUnasked ? result(.look, [.notAsked]) : result(.leftAlone, [.kept]) }
@@ -357,7 +361,7 @@ struct Search {
         let form = hit.pattern.form.old
         // A first name and a surname together are one person, unless something says otherwise.
         let isWhole = kind == .known(.person) && hit.pattern.form.role == .full && hit.pattern.words.count > 1 && hit.letters == .same && !notNames.contains(form)
-        // Text nobody reads, such as a hole: nothing is known for or against it, so the author's word and the words themselves decide.
+        // Text nobody reads, such as a hole or the title page: nothing is known for or against it, so the author's word and the words themselves decide.
         func unread() -> (Group, RenamePlan.Entry) {
             let isAuthors = isWhole || onlyOne.contains(form), isSettled = isAuthors || settled.contains(form)
             return isSettled && !notNames.contains(form) && doubts.isEmpty ? result(.sure, [isAuthors ? .author : .everyone]) : result(.look, [.notRead] + doubts)
@@ -365,7 +369,7 @@ struct Search {
         switch text.place {
         case .block(let id):
             if isPointedOut, doubts.allSatisfy(isAboutWhom) { return result(.sure, [.author]) }
-            if own == nil, !isKnown, blocks[id]?.holes.contains(where: { $0.contains(named.lowerBound) }) ?? false { return unread() }
+            if own == nil, !isKnown, isOnTitlePage || blocks[id]?.holes.contains(where: { $0.contains(named.lowerBound) }) ?? false { return unread() }
             guard let own else { return result(.look, (isKnown ? [] : [.notInMemory]) + doubts) }
             let isAuthors = (own.certainty == .certain || isWhole) && !hasLoose(hit.pattern.form), isSettled = isAuthors || settled.contains(form)
             if isSettled, doubts.isEmpty { return result(.sure, [isAuthors ? .author : .everyone]) }
@@ -377,9 +381,22 @@ struct Search {
             let isWhole = range == 0..<plain.utf16.count
             return isWhole && !notNames.contains(plain) && sharing(hit.pattern.form).isEmpty ? result(.sure, [.itsOwnName]) : result(.look, [.notRead] + doubts)
         // Nobody reads the notes, so nothing is known against them. What the words themselves leave open is still asked.
-        case .sectionNote, .sceneNote, .itemNote, .pinnedNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
+        case _ where text.place.isNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
         default: return unread()
         }
+    }
+
+    /// The name of the author that these words are in, if they are.
+    private func authorsName(_ words: Range<Int>, _ text: String) -> Range<Int>? {
+        let author = project.author.string.trimmingCharacters(in: .whitespacesAndNewlines), text = text as NSString
+        var from = 0
+        while !author.isEmpty {
+            let found = text.range(of: author, options: .caseInsensitive, range: NSRange(location: from, length: text.length - from))
+            guard let there = Range(found) else { return nil }
+            if there.lowerBound <= words.lowerBound, there.upperBound >= words.upperBound { return there }
+            from = there.upperBound
+        }
+        return nil
     }
 
     /// Doubts about who is meant, which end when the author points at the words.

@@ -5,7 +5,7 @@ Status: in the app, as a list in the sidebar's place. The rules are in `Packages
 ## How it works
 
 1. `NewName(for:to:)` takes someone from the memory and their new full name, and suggests what each other name becomes: first name, surname, with a title. A nickname is kept, because only the author knows what becomes of it. A name of theirs that isn't in that list is put to the author without new words. A new name of one word says nothing about the surname, so that is kept too.
-2. `Renamer.plan` looks for every form in every text: paragraphs, footnotes, captions, picture descriptions, titles, notes, card names and the author's answers. It changes nothing.
+2. `Renamer.plan` looks for every form in every text: paragraphs, footnotes, captions, picture descriptions, titles, the author's name, notes, the pinboard, card names and the author's answers. It changes nothing.
 3. The plan has three groups, the author's own notes, and a list of what the new name breaks nearby.
 4. `plan.apply(entries, to:)` makes the change with the entries the author ticked, all or none. It refuses if the project is no longer the one the plan was made for.
 
@@ -26,13 +26,14 @@ Status: in the app, as a list in the sidebar's place. The rules are in `Packages
 - **"Everyone called Paris is one person" says which person, not that every Paris is a person.** So a name goes to "look at these" when the words beside it can point to a place ("went to", "left", "in", "the streets of") or a saying ("Jack of all trades"), or when the Mac's own tagger takes it for a place, there or in a short sentence that says nothing of one.
 - **What the memory thinks never leaves a place out.** "Bo Vance" is put to the author until they have a card for Bo. "Aunt Marta" and "Mr. Vance" are put to them until they have said who is meant, because a title doesn't say.
 - **Titles and descriptions** are not read by the memory. A short name in them is sure only if the author said that everyone with this name is one person.
-- **The author's own notes** are a group of their own (`ownNotes`), ticked from the start unless something in them speaks against it.
+- **The title page** goes along with the title: what is sure in one is sure in the other. What the pages repeat, such as the title at the top of each, comes from there. Whoever wrote the book may have a name from it, so those places are always put to the author, and a "Marta" inside a longer name of theirs is left alone.
+- **The author's own notes** are a group of their own (`ownNotes`), ticked from the start unless something in them speaks against it. What they jotted down for a question and the words on a thread of the pinboard are among them.
 - **A name in a hole** is judged like other words nobody reads: the author's word and the words around it decide.
 - **The card goes along,** and so do the author's answers. Somebody without a card of their own is known by their names, so a "Brandt" the author kept may take over the old identity. `whoIsNow` then goes by the full name.
 - **A quote** is always put to the author. It may be a letter from the story, where the old name would be a mistake nobody sees, or somebody else's words.
 - **Pointing at the words settles who is meant,** also after "the" or in italics. It doesn't settle how a name across two lines or with half a word in bold is written.
 - **"Look at these" holds:** a name at the end of a phrase with "the", "a" or a word like them ("a good Christian", "no Marta"), before a common noun, beside another word with a capital, in italics or quotation marks by itself, after "aboard", "in" or "called", beside words that say what it is ("the ferry, Marta") or tell people apart ("old Marta"), with a hyphen, joined to another word, across two lines, or spaced otherwise. Also "the Vances", "M. Vance", "Mrs. Vance", a name of theirs the author wasn't asked about, and any name someone else has too.
-- **"Left alone" holds:** "Rosemary", "she rose", "5 May", "J. Vance" when no name of theirs begins with J, "Vance Street" when the memory has it as a place, a longer name the author has a card for, a mention the author settled as someone else, a name the author keeps, front and back matter, and other worlds.
+- **"Left alone" holds:** "Rosemary", "she rose", "5 May", "J. Vance" when no name of theirs begins with J, "Vance Street" when the memory has it as a place, a longer name the author has a card for, a mention the author settled as someone else, a name the author keeps, front and back matter except the title page, and other worlds.
 
 **App:** tick "sure" from the start and nothing else. Show each entry in its sentence with the old and the new words, and say why it is there in plain words. Let the author write other words for one entry (`entry.new`). An entry with `new == nil` needs words before it can be ticked. What is left alone isn't listed. A small line at the end says that older versions keep the old name, and which chapters can't be read right now.
 
@@ -89,6 +90,7 @@ Before, the tagger's word that a name is a place was enough to ask, and it says 
 
 ## What it cannot do yet
 
+- A name in a label, such as "Marta's chapters", keeps the old name.
 - A nickname the project doesn't know, and a misspelled name ("Matra"), are not found.
 - The signs that a name is something else are lists of English words and the Mac's own word tagger. What they miss is sure only where the author also said that everyone with this name is one person.
 - A name that is also a well-known place is asked about at every place, until the book shows five times that it is somebody.

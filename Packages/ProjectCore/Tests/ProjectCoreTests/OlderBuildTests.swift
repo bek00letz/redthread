@@ -138,6 +138,40 @@ struct OlderBuildTests {
         #expect(try contents(book.file) == theirs)
     }
 
+    @Test("A book in which somebody got another name everywhere is as good there as any other")
+    func renamed() throws {
+        var pinned = try Pinned()
+        try pinned.book.package.project.type("Mara mends boats. ", replacing: 0..<0, in: pinned.book.chapter, ids: &pinned.book.ids)
+        (pinned.book.package.project.title, pinned.book.package.project.author) = ("The boats of Mara", "Mara")
+        pinned.book.package.project.pages = PagePlan(kind: .book, size: .a5)
+        pinned.book.package.project.addPin(.note("What does Mara fear?"), at: PinPlace(x: 0, y: 400), ids: &pinned.book.ids)
+        try pinned.book.package.project.labelThread(#require(pinned.book.package.project.board?.threads.first).id, "Mara, same day?")
+        try pinned.book.save()
+        pinned.book.package.keepVersion(named: "Before renaming", at: PictureRoomTests.start, ids: &pinned.book.ids)
+        try pinned.book.package.project.rename(pinned.book.package.project.texts.compactMap { text in
+            let range = (text.text.string as NSString).range(of: "Mara")
+            return range.location == NSNotFound ? nil : .init(text.place, was: text.text, parts: [.init(range.location..<range.location + range.length, "Ondine")])
+        })
+        try pinned.book.save()
+        let kept = pinned.book.package.project, bytes = try contents(pinned.book.file)
+        #expect(kept.title == "The boats of Ondine" && kept.author == "Ondine" && kept.board?.threads.first?.label == "Ondine, same day?")
+        #expect(!kept.texts.contains { $0.text.string.contains("Mara") })
+
+        #expect(try older("look", pinned.path) == ["editable"])
+        try older("resave", pinned.path)
+        #expect(try contents(pinned.book.file) == bytes)
+        try older("write", pinned.path, "There", "12")
+        try pinned.book.reopen()
+        let now = pinned.book.package.project
+        #expect(now.board == kept.board && now.pages == kept.pages && now.title == kept.title && now.author == kept.author && pinned.book.package.notices == [])
+        #expect(now.sections[pinned.book.chapter]?.plainText.contains("Ondine mends boats.") == true)
+        // Going back there brings the old name back in the text. The board is of today.
+        try older("back", pinned.path, "Before renaming")
+        try pinned.book.reopen()
+        #expect(pinned.book.package.project.sections[pinned.book.chapter]?.plainText.contains("Mara mends boats.") == true)
+        #expect(pinned.book.package.project.board == kept.board && pinned.book.package.notices == [])
+    }
+
     @Test("Every awkward board leaves the book open to it, and it leaves every awkward board as it was", arguments: try! ["odd", "broken"].flatMap { folder in
         try PinboardFileTests.names(folder).map { "\(folder)/\($0)" }
     })

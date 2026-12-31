@@ -28,10 +28,19 @@ public protocol QuestionSource: AnyObject {
     func questions() -> [OwnQuestion]
     /// Never this again. One undo.
     func neverAgain(_ question: OwnQuestion) throws
+    /// The same question once somebody or somewhere has another name everywhere.
+    /// - Parameter raisedBy: the words it comes from, as they read now.
+    func renamed(_ question: OwnQuestion, _ id: ItemID, to name: String, raisedBy: Passage) -> OwnQuestion
+    /// The same question after the book was read again. An identity can go with an old name.
+    func readAgain(_ question: OwnQuestion) -> OwnQuestion
 }
 
 extension QuestionSource {
     public func neverAgain(_ question: OwnQuestion) throws {}
+    public func renamed(_ question: OwnQuestion, _ id: ItemID, to name: String, raisedBy: Passage) -> OwnQuestion {
+        OwnQuestion(id: question.id, question.words, raisedBy: raisedBy, in: question.section, about: question.about, who: question.who)
+    }
+    public func readAgain(_ question: OwnQuestion) -> OwnQuestion { question }
 }
 
 /// The holes in the text, in the author's own words. One stays open whatever is jotted down about it: that isn't the text.
@@ -52,6 +61,11 @@ public final class HoleQuestions: QuestionSource {
             )
         }
     }
+
+    /// The name can be in the hole itself, and then it asks in other words.
+    public func renamed(_ question: OwnQuestion, _ id: ItemID, to name: String, raisedBy: Passage) -> OwnQuestion {
+        questions().first { $0.raisedBy.block == raisedBy.block && $0.raisedBy.range == raisedBy.range } ?? question
+    }
 }
 
 extension HoleQuestions {
@@ -69,9 +83,21 @@ public final class LittleKnownQuestions: QuestionSource {
     public init(_ reader: BookReader) { self.reader = reader }
 
     public func questions() -> [OwnQuestion] {
-        reader.littleKnown.map { one in
-            OwnQuestion(id: "more \(one.id)", "Tell me more about \(one.name)", raisedBy: one.passage, in: one.section, about: .item(one.id), who: one.name)
-        }
+        reader.littleKnown.map { Self.question(about: $0.id, $0.name, raisedBy: $0.passage, in: $0.section) }
+    }
+
+    private static func question(about id: ItemID, _ name: String, raisedBy: Passage, in section: SectionID) -> OwnQuestion {
+        OwnQuestion(id: "more \(id)", "Tell me more about \(name)", raisedBy: raisedBy, in: section, about: .item(id), who: name)
+    }
+
+    public func renamed(_ question: OwnQuestion, _ id: ItemID, to name: String, raisedBy: Passage) -> OwnQuestion {
+        let own = ItemID(question.about.uuid), isThem = own == id || reader.reading?.current(own) == id
+        return Self.question(about: own, isThem ? name : question.who ?? name, raisedBy: raisedBy, in: question.section)
+    }
+
+    public func readAgain(_ question: OwnQuestion) -> OwnQuestion {
+        guard let name = question.who, let now = reader.reading?.found(ItemID(question.about.uuid), called: name) else { return question }
+        return Self.question(about: now, name, raisedBy: question.raisedBy, in: question.section)
     }
 
     public func neverAgain(_ question: OwnQuestion) throws { try reader.leaveAlone(ItemID(question.about.uuid)) }

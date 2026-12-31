@@ -1,5 +1,6 @@
 import Foundation
 import InventedText
+import ProjectFile
 import ProjectModel
 import ProjectSession
 import Renaming
@@ -119,16 +120,61 @@ struct RenameListTests {
         let (session, reader) = try await open(), draft = try draft("Ilse Brandt", "Vera Lind", reader)
         #expect(!list(draft, session, reader).rows.contains { if case .heading(let one) = $0 { one.group == .notes } else { false } })
         let at = PinPlace(x: 0, y: 0), note = try #require(try session.addPin(.note("Who has the key of Ilse Brandt?"), at: at))
-        try session.addPin(.clipping("Ilse Brandt was seen.", source: "Ilse Brandt"), at: at)
+        let clipping = try #require(try session.addPin(.clipping("Ilse Brandt was seen.", source: "Ilse Brandt"), at: at))
+        try session.change("Tie") { project, ids in
+            try project.tiePins(note, clipping, label: "Where Ilse Brandt was", ids: &ids)
+            return nil
+        }
         try await wait { reader.isCurrent && reader.isAtRest }
         var open = draft
         open.turned.insert(.notes)
         let shown = list(open, session, reader), places = places(shown, .notes)
-        #expect(places.map(\.id.place) == [.pinnedNote(note)] && places.first?.spot == "On the pinboard" && places.first?.answer == .change)
+        #expect(places.map(\.spot) == ["On the pinboard", "On a thread"] && places.map(\.answer) == [.change, .change] && places[0].id.place == .pinnedNote(note))
         open.answers[places[0].id] = .keep
         #expect(list(open, session, reader).count == shown.count - 1)
         try await session.rename(shown, undoName: "Rename", keeping: "Before")
         #expect(session.project.board?.pins.map(\.shows) == [.note("Who has the key of Vera Lind?"), .clipping("Ilse Brandt was seen.", source: "Ilse Brandt")])
+        #expect(session.project.board?.threads.map(\.label) == ["Where Vera Lind was"])
+        await session.close()
+    }
+
+    /// Everything a book can have by now: pins, a card, a thread, a note jotted down for a question, a hole, a title page and chosen pages.
+    @Test func oneUndoBringsTheSavedFileBackByteForByte() async throws {
+        let (session, reader) = try await open([("paragraph", "The coat smelled of [what does the coat of Ilse Brandt smell of?].")])
+        let ilse = try draft("Ilse Brandt", "Vera Lind", reader).item, hole = try #require(session.project.holes.first), at = PinPlace(x: 0, y: 0)
+        try reader.confirm(ilse, as: .person)
+        try session.change("Sample") { project, ids in
+            (project.title, project.author, project.pages) = ("The lamp of Ilse Brandt", "Ilse Brandt", PagePlan(kind: .book, size: .a5))
+            let card = project.addPin(.card(.item(ilse)), at: at, ids: &ids), words = project.addPin(.clipping("Ilse Brandt was seen."), at: at, ids: &ids)
+            try project.tiePins(card, words, label: "Ilse Brandt again", ids: &ids)
+            return nil
+        }
+        try session.write("Tar. Ilse Brandt mends boats.", in: .newPin(at, belongingTo: [.section(hole.section)]), at: nil)
+        try await wait { reader.isCurrent && reader.isAtRest }
+
+        func saved() throws -> [String: Data] {
+            let place = desk.url.appending(path: UUID().uuidString)
+            var copy = ProjectPackage(project: session.project)
+            try copy.save(to: place)
+            return try FileManager.default.subpathsOfDirectory(atPath: place.path).reduce(into: [:]) { $0[$1] = FileManager.default.contents(atPath: place.appending(path: $1).path) }
+        }
+        let before = session.project, file = try saved(), undos = session.history.past.count
+        #expect(file.keys.contains("board.json") && file.keys.contains("project.json"))
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        for place in places(list(draft, session, reader), .look) { draft.answers[place.id] = .change }
+        draft.everyone["Ilse"] = true
+        let list = list(draft, session, reader)
+        try await session.rename(list, undoName: "Rename everywhere", keeping: "Before")
+
+        // Nobody else's words, and otherwise nothing is left of the old name.
+        let project = session.project, written = project.texts.map(\.text.string)
+        #expect(written.filter { $0.contains("Ilse") } == [] && project.board?.pins.contains { $0.shows == .clipping("Ilse Brandt was seen.") } == true)
+        #expect(project.title == "The lamp of Vera Lind" && project.author == "Vera Lind" && project.pages == before.pages && project.item(ilse)?.name == "Vera Lind")
+        #expect(project.holes.map(\.words) == ["what does the coat of Vera Lind smell of?"] && written.contains("Tar. Vera Lind mends boats."))
+        #expect(try session.history.past.count == undos + 1 && saved() != file)
+
+        #expect(session.undo() && session.project == before && session.history.past.count == undos)
+        #expect(try saved() == file)
         await session.close()
     }
 

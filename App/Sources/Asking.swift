@@ -42,6 +42,9 @@ final class Asking {
         return page
     }
 
+    /// Somebody has another name everywhere, and the question may be about them or come from words that changed.
+    func renamed(_ id: ItemID, to name: String, _ changes: [Project.NameChange]) { page?.renamed(id, to: name, changes) }
+
     func coverChanged() {
         if wasOpen, !isOpen { page?.closed() }
         wasOpen = isOpen

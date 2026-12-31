@@ -365,11 +365,13 @@ extension RenameList {
         switch place {
         case .block: nil
         case .projectTitle: "Title of the book"
+        case .projectAuthor: "Author of the book"
         case .sectionTitle: "Title"
         case .sceneTitle: "Scene title"
         case .sectionNote, .sceneNote: "Note"
         case .itemNote: "Note on a card"
         case .pinnedNote: "On the pinboard"
+        case .pinnedThread: "On a thread"
         case .pictureDescription: "Description of a picture"
         case .worldName: "Name of a world"
         case .itemName, .itemOtherName: "Name on a card"
@@ -389,6 +391,7 @@ extension RenameList {
         case .everyone, .memory: (9, "Probably \(own)")
         case .notInMemory: (8, "Not clear who is meant")
         case .sharedWith(let others): (0, others.compactMap(name).first.map { "\($0) has this name too" } ?? "Somebody else has this name too")
+        case .authorsName: (0, "The author of the book has this name")
         case .family: (1, "The whole family")
         case .afterInitial: (1, "With an initial before it")
         case .afterTitle: (1, "With a title before it")
@@ -448,6 +451,9 @@ extension RenameList {
             project.keep(.onlyOne(name, in: world), ids: &ids)
         }
     }
+
+    /// What becomes of the words, for whoever shows some of them.
+    public var wordChanges: [Project.NameChange] { plan?.changes(changes) ?? [] }
 
     /// What they are called afterwards and what they were called, so that their card is found again.
     /// If the new name is somebody else's too, only the old one says who is meant.

@@ -1,6 +1,8 @@
 /// A piece of text the author wrote, wherever it is: on the page, in a title or a note, or in an answer.
 public enum TextPlace: Hashable, Sendable {
     case projectTitle
+    /// Who wrote the book, as it stands on its title page.
+    case projectAuthor
     /// A paragraph, also one in a footnote or caption.
     case block(BlockID)
     case sectionTitle(SectionID), sectionNote(SectionID)
@@ -13,11 +15,13 @@ public enum TextPlace: Hashable, Sendable {
     case decisionName(DecisionID, Int)
     /// A note of the author's on the pinboard. Clippings, links and PDFs are somebody else's words and never among these.
     case pinnedNote(PinID)
+    /// What the author wrote on a thread between two pins.
+    case pinnedThread(PinThreadID)
 
     /// What the author has in their head, wherever it is kept.
     public var isNote: Bool {
         switch self {
-        case .sectionNote, .sceneNote, .itemNote, .pinnedNote: true
+        case .sectionNote, .sceneNote, .itemNote, .pinnedNote, .pinnedThread: true
         default: false
         }
     }
@@ -28,7 +32,7 @@ public struct PlacedText: Hashable, Sendable {
     public var place: TextPlace
     /// Nil for what belongs to no section.
     public var section: SectionID?
-    /// Nil for the title of a project and for a pinned note, which can be about every world.
+    /// Nil for the title and author of a project and for what is on the pinboard, which can be about every world.
     public var world: WorldID?
     public var language: LanguageTag
     public var text: ExactString
@@ -60,7 +64,7 @@ extension Project {
         }
     }
 
-    /// Every piece of text the author wrote, in reading order, then the items, the answers and the notes on the pinboard.
+    /// Every piece of text the author wrote, in reading order, then the items, the answers and the author's words on the pinboard.
     public var texts: [PlacedText] {
         var result: [PlacedText] = [], copy = self
         copy.visitTexts {
@@ -116,6 +120,7 @@ extension Project {
             }
         }
         read(&title, .projectTitle, nil, nil, language)
+        read(&author, .projectAuthor, nil, nil, language)
         for id in outline.all {
             guard let section = sections[id] else { continue }
             let world = world(of: id), language = language(of: id)
@@ -187,6 +192,11 @@ extension Project {
             read(&words, .pinnedNote(pin.id), nil, nil, language)
             if words != before { try? updatePin(pin.id) { $0.shows = .note(words) } }
         }
+        for thread in board?.threads ?? [] {
+            var label = thread.label
+            read(&label, .pinnedThread(thread.id), nil, nil, language)
+            if label != thread.label { try? labelThread(thread.id, label) }
+        }
     }
 }
 
@@ -209,6 +219,13 @@ extension TextBlock {
 }
 
 extension Passage {
+    /// Where these words are after `Project.rename`, and what they are by then.
+    public func following(_ changes: [Project.NameChange]) -> Passage {
+        var copy = self
+        if let change = changes.first(where: { $0.place == .block(block) }) { copy.follow(change) }
+        return copy
+    }
+
     /// Goes along with a rename in its paragraph. The quote changes only if whole names in it did and it was true before.
     fileprivate mutating func follow(_ change: Project.NameChange) {
         let old = Array(change.was.string.utf16), new = Array(change.was.replacing(change.parts).string.utf16)
