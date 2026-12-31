@@ -183,13 +183,13 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 |---|---|
 | `id` | Its identity |
 | `at` | `x` and `y` of its upper left corner, in points of the board, to a hundredth |
-| `size` | `width` and `height`, if the author chose them |
+| `size` | `width` and `height` of what it shows, without the strip below it. A picture and a PDF get it when they are pinned, so that their room is known before the file has been read. Otherwise only if the author chose them |
 | `shows` | `picture` (`asset`, `name`), `pdf` (`asset`, `page`, `name`), `note` (`text`), `clipping` (`text`, `source`), `link` (`address`, `title`) or `card` (`of`, `name`) |
 | `belongsTo` | People, places, chapters and scenes, such as `item:<identity>` or `scene:<identity>` |
 
 A later pin in the list lies above an earlier one. A thread has `id`, `from`, `to` and perhaps a `label`.
 
-- **Nothing here is text of the book.** It isn't counted, exported, searched, renamed or read by the memory, and the app puts nothing here by itself.
+- **Nothing here is text of the book.** It isn't counted, exported, searched or read by the memory, and the app puts nothing here by itself. A rename offers the author's own notes as a group of their own. Clippings, links and PDFs are somebody else's words and never change.
 - **A `card` is a person, place, chapter or scene of the book,** named in `of` by its identity, such as `item:<identity>`. It is the same one, so its name, kind and colour are looked up and not stored, and joining leads to the one that remains. `name` is what it was called last, for a card whose own is gone. It is written down when the board changes and when somebody goes, not with every new name: that is no change of the board.
 - **Belonging, threads and cards are three things.** A thread to somebody's card doesn't make a pin belong to them.
 - **A tie with a `type` is of a kind this version doesn't know.** It is kept, never shown as a thread, and goes only with one of its pins.

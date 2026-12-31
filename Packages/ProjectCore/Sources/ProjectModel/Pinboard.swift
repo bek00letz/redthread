@@ -8,8 +8,8 @@ public typealias PinThreadID = Identity<PinThreadSubject>
 /// The place where things come in from outside: pictures, clippings, PDFs, links and notes, arranged by hand.
 ///
 /// Everything on it was put there by the author, and the app never does so by itself. A person, a place or a scene can be
-/// put there too: that is the same one, and no copy. Nothing on it is text of the book, so it isn't counted, renamed,
-/// searched for people or exported.
+/// put there too: that is the same one, and no copy. Nothing on it is text of the book, so it isn't counted,
+/// searched for people or exported. Only the author's own notes can be renamed along with the book.
 public struct Pinboard: Hashable, Sendable {
     /// From the back to the front.
     public package(set) var pins: [Pin]
