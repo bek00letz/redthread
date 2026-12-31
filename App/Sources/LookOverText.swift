@@ -83,7 +83,7 @@ extension LookOverText: NSTableViewDataSource, NSTableViewDelegate {
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { !lines[row].isBefore }
 }
 
-private final class LookOverTable: NSTableView {
+private final class LookOverTable: LeavableTable {
     var onReturn: () -> Void = {}
 
     override func keyDown(with event: NSEvent) {

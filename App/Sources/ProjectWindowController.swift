@@ -57,6 +57,10 @@ final class ProjectWindowController: NSWindowController {
         window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
         window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
         alone = PageAlone(window, split) { [weak self] in self?.queue.shown.map { $0.kind != .news } ?? false }
+        watch.isUnseen = { [weak alone] in alone?.isUnseen($0) ?? false }
+        #if DEBUG
+        watch.note = Rehearsal.note
+        #endif
         window.minSize = NSSize(width: 380, height: 320)
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed

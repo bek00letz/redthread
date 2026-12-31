@@ -30,10 +30,13 @@ final class PageAlone: NSObject {
             case .settled: if Self.isWanted { self?.fade() }
             // A rest is not a reason. Thinking for a moment would make everything flicker.
             case .turned: self?.surroundings.comeBack()
-            case .began, .rested: break
+            // Once whoever waited for the rest is done.
+            case .rested: DispatchQueue.main.async { self?.surroundings.hush() }
+            case .began: break
             }
         }
         // Whoever starts one of them in the middle of a sentence needs the buttons at once.
+        window.onKeyboardAccess = { [weak self] in self?.comeBack() }
         following = [
             NSWorkspace.shared.observe(\.isVoiceOverEnabled) { [weak self] _, _ in DispatchQueue.main.async { self?.comeBack() } },
             NSWorkspace.shared.observe(\.isSwitchControlEnabled) { [weak self] _, _ in DispatchQueue.main.async { self?.comeBack() } },
@@ -42,6 +45,9 @@ final class PageAlone: NSObject {
 
     /// The app has something to say that can't wait.
     func comeBack() { if surroundings.isFaded { attention.turned() } }
+
+    /// A click there only brings everything back.
+    func isUnseen(_ event: NSEvent) -> Bool { surroundings.hides(event.locationInWindow, in: event.window) }
 
     private func fade() {
         guard let window, let split, let pages = split.pages else { return }
@@ -67,6 +73,9 @@ extension ProjectWindow {
     /// Full Keyboard Access moves through the whole window without giving anything the keyboard, and nothing tells where
     /// it is. That it asks is the only sign of it.
     func noteWhoAsks() {
-        if !isAskedByKeyboardAccess, AccessibilityRequest.current?.technology == .fullKeyboardAccess { isAskedByKeyboardAccess = true }
+        guard !isAskedByKeyboardAccess, AccessibilityRequest.current?.technology == .fullKeyboardAccess else { return }
+        isAskedByKeyboardAccess = true
+        // Once it has its answer. It may have been switched on while everything was faded.
+        DispatchQueue.main.async { [weak self] in self?.onKeyboardAccess() }
     }
 }
