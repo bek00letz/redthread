@@ -67,6 +67,10 @@ public struct IdeaReader: Sendable {
             sorter.add(people, .person, from: part)
             sorter.add((more ?? []).filter { new in !people.contains { Told.plain($0.words) == Told.plain(new.words) } }, .person, from: part)
             sorter.add(places, .place, from: part)
+            // Asked who is in it, the model finds somebody in any idea, also "funny" and "forgiveness" in one that is
+            // only a mood. Asked about each word, it knows better.
+            let words = sorter.titles(in: part)
+            if !words.isEmpty, let kinds = try? await ask(.kinds(pieces, words: words)).kinds { sorter.settle(kinds) }
             sorter.add(events: events, from: part)
             sorter.add(open: open ?? [], from: part)
             // A few events are a few scenes. Asked about those, the model puts the whole story into one.

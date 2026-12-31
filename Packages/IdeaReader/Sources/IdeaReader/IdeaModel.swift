@@ -15,6 +15,8 @@ public enum IdeaQuestion: Codable, Hashable, Sendable {
     /// Who is still missing from this list.
     case morePeople([String], listed: [String])
     case places([String])
+    /// Whether each of these words, all taken from the pieces, is somebody, a place or neither.
+    case kinds([String], words: [String])
     /// Whatever happens, big or small.
     case events([String])
     /// Which of these events, given in the order they were told, are one scene.
@@ -35,8 +37,12 @@ public struct IdeaAnswer: Codable, Hashable, Sendable {
     public var things: [Thing] = []
     /// Events that are one scene.
     public var runs: [[Int]] = []
-    public init(things: [Thing] = [], runs: [[Int]] = []) {
-        (self.things, self.runs) = (things, runs)
+    /// What each word asked about is.
+    public var kinds: [String: Kind] = [:]
+    public enum Kind: String, Codable, Hashable, Sendable { case person, place, neither }
+
+    public init(things: [Thing] = [], runs: [[Int]] = [], kinds: [String: Kind] = [:]) {
+        (self.things, self.runs, self.kinds) = (things, runs, kinds)
     }
 }
 

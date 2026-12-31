@@ -54,6 +54,39 @@ enum Ask {
         harbour | 4, 6
         """
 
+    static let kinds = """
+        An author is telling you an idea for a story in loose words. You get the idea and a numbered list of words from it. \
+        Say what each of those words stands for in the idea. Write one line for each, with its number, in one of these three ways, and nothing else:
+        1. word: person
+        1. word: place
+        1. word: neither
+        A person is somebody in the story, with or without a name. An animal, a ghost or a machine that acts counts as a person too. \
+        A place is somewhere the story can happen: a town, a building, a room, a landscape. \
+        Neither is all the rest: feelings, themes, weather, times, things, and what the book should be like. In many ideas every word is neither.
+
+        Example:
+        Sad and slow, mostly about pride. There's a clockmaker, Tilda, and her deaf cat, up in the attic with the clocks. Maybe a diary. Long sentences.
+
+        1. Sad
+        2. pride
+        3. Tilda
+        4. her deaf cat
+        5. attic
+        6. clocks
+        7. a diary
+        8. Long sentences
+
+        Answer:
+        1. Sad: neither
+        2. pride: neither
+        3. Tilda: person
+        4. her deaf cat: person
+        5. attic: place
+        6. clocks: neither
+        7. a diary: neither
+        8. Long sentences: neither
+        """
+
     static let events = start + """
         List what happens in the story, in the order it was told, one line for each event. An event happens at one moment \
         and could be filmed. Copy the author's own two to six words that say what happens, then | and the numbers of its pieces. \
@@ -118,6 +151,17 @@ enum Ask {
             let words = line[0].replacing(/^\d+[.)]\s*/, with: "")
             return words.isEmpty ? nil : .init(words, numbers(line[1]))
         }
+    }
+
+    /// The number says which word is meant. The model shortens long ones.
+    static func kinds(_ text: String, of words: [String]) -> [String: IdeaAnswer.Kind] {
+        var kinds: [String: IdeaAnswer.Kind] = [:]
+        for line in text.split(whereSeparator: \.isNewline) {
+            guard let number = Int(line.prefix { $0.isNumber }), words.indices.contains(number - 1), let colon = line.lastIndex(of: ":"),
+                  let kind = IdeaAnswer.Kind(rawValue: line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces).lowercased()) else { continue }
+            kinds[words[number - 1]] = kind
+        }
+        return kinds
     }
 
     static func runs(_ text: String) -> [[Int]] {

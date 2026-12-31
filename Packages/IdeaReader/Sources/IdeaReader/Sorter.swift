@@ -42,6 +42,26 @@ struct Sorter {
         }
     }
 
+    /// The people and places found in this part, as the author wrote them.
+    func titles(in part: Range<Int>) -> [String] {
+        var titles: [String] = []
+        for card in cards(.person) + cards(.place) where part.contains(told.piece(at: card.title)) {
+            if !titles.contains(told.said(card.title)) { titles.append(told.said(card.title)) }
+        }
+        return titles
+    }
+
+    /// Takes away the cards the model does not stand by when asked about each word. A card needs both answers.
+    mutating func settle(_ kinds: [String: IdeaAnswer.Kind]) {
+        for (listed, right) in [(KnownCard.Kind.person, IdeaAnswer.Kind.person), (.place, .place)] {
+            things[listed]?.removeAll { card in
+                let title = told.said(card.title), isWrong = kinds[title].map { $0 != right } ?? false
+                if isWrong { dropped.append("\(listed.rawValue): \(title)") }
+                return isWrong
+            }
+        }
+    }
+
     mutating func add(events found: [IdeaAnswer.Thing], from part: Range<Int>) {
         // A piece belongs to one event, the first that asks for it.
         var taken: Set<Int> = []
@@ -103,8 +123,10 @@ struct Sorter {
         things[.person]?.removeAll { places.contains(Told.plain(told.said($0.title))) }
     }
 
-    /// With nobody and no place in it, an idea is a mood. Then nothing in it is a scene.
+    /// Nothing happens where there is no verb. With nobody and no place in it, an idea is a mood, and has no scenes.
     mutating func dropMoods() {
+        let hasVerb = told.pieceHasVerb()
+        scenes.removeAll { !$0.pieces.contains { hasVerb[$0] } }
         guard cards(.person).isEmpty, cards(.place).isEmpty else { return }
         scenes.removeAll { !told.hasSomebodyIn($0.pieces) }
     }

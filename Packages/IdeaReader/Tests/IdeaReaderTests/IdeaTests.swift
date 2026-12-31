@@ -13,13 +13,15 @@ struct FakeModel: IdeaModel {
 
     static func sorting(
         people: [IdeaAnswer.Thing] = [], more: [IdeaAnswer.Thing] = [], places: [IdeaAnswer.Thing] = [],
-        events: [IdeaAnswer.Thing] = [], open: [IdeaAnswer.Thing] = [], runs: [[Int]] = []
+        events: [IdeaAnswer.Thing] = [], open: [IdeaAnswer.Thing] = [], runs: [[Int]] = [],
+        kinds: [String: IdeaAnswer.Kind] = [:]
     ) -> FakeModel {
         FakeModel { question in
             switch question {
             case .people: IdeaAnswer(things: people)
             case .morePeople: IdeaAnswer(things: more)
             case .places: IdeaAnswer(things: places)
+            case .kinds: IdeaAnswer(kinds: kinds)
             case .events: IdeaAnswer(things: events)
             case .open: IdeaAnswer(things: open)
             case .together: IdeaAnswer(runs: runs)

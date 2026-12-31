@@ -1,9 +1,11 @@
+import NaturalLanguage
+
 /// Plain rules about who is somebody, and which words stand for the same one. The lists know English and French.
 extension Told {
     private static let nobody: Set<String> = [
-        "nobody", "no one", "noone", "someone", "somebody", "anyone", "anybody", "everyone", "everybody", "people", "others",
+        "nobody", "no one", "noone", "someone", "somebody", "anyone", "anybody", "everyone", "everybody", "something", "anything", "everything", "nothing", "people", "others",
         "i", "me", "you", "he", "him", "she", "her", "it", "we", "us", "they", "them", "story", "the story", "idea", "the idea", "reader", "the reader",
-        "personne", "quelqu un", "tout le monde", "on", "je", "tu", "il", "elle", "nous", "vous", "ils", "elles", "l histoire", "histoire",
+        "personne", "quelque chose", "rien", "tout", "quelqu un", "tout le monde", "on", "je", "tu", "il", "elle", "nous", "vous", "ils", "elles", "l histoire", "histoire",
     ]
     private static let determiners: Set<String> = [
         "the", "a", "an", "this", "that", "my", "his", "her", "its", "our", "your", "their", "some", "another",
@@ -57,6 +59,21 @@ extension Told {
         while last + 1 < pieces.count, !endsSentence(last) { last += 1 }
         let opening = words.filter { (first...last).contains($0.piece) }.prefix(5)
         return zip(opening, opening.dropFirst()).contains { Self.counts.contains($0.plain) && Self.formWords.contains($1.plain) }
+    }
+
+    /// "Lots of weather" and "short chapters" say what something is like. Without a verb nothing happens. The Mac's own
+    /// word tagger knows verbs well, also misspelled ones. It is no help with people: it takes "Quiet" for a name.
+    func pieceHasVerb() -> [Bool] {
+        let tagger = NLTagger(tagSchemes: [.lexicalClass])
+        tagger.string = text
+        return pieces.map { piece in
+            var hasVerb = false
+            tagger.enumerateTags(in: piece, unit: .word, scheme: .lexicalClass, options: [.omitWhitespace, .omitPunctuation]) { tag, _ in
+                hasVerb = tag == .verb
+                return !hasVerb
+            }
+            return hasVerb
+        }
     }
 
     func hasSomebodyIn(_ pieces: Set<Int>) -> Bool {
