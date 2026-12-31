@@ -118,7 +118,7 @@ jobs:
         if: always() && steps.window.outcome == 'failure'
         run: |
           sw_vers
-          log show --last 20m --style compact --predicate 'subsystem == "Rehearsal"' | tail -200
+          log show --last 90m --style compact --predicate 'subsystem == "Rehearsal"' | tail -3000
       - name: Look at it with more contrast
         id: contrast
         # Not after a cancel: the tests that were stopped can still be running, and would start and quit the same app.

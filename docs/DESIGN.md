@@ -14,16 +14,17 @@ What follows from them:
 
 - **There is no "Edited" under the title.** The app saves by itself. Only a save that fails is worth a word.
 - **Spelling is marked in a pause,** never while the word or the sentence is being written. The names of the book are never marked. What is switched off in the Edit menu stays off.
-- **The word count and the names of untitled scenes** follow after five seconds of rest, or at once when the author turns to the app: a pointer that moves, a click, a menu. A row the author adds, moves or deletes is there at once, because they did that on purpose.
+- **The word count and the names of untitled scenes** follow after five seconds of rest, or at once when the author turns to the app: a click, a menu, a shortcut. Moving the pointer is no reason. A row the author adds, moves or deletes is there at once, because they did that on purpose.
 - **One bar above the page, and two kinds of message.** Words at risk come with the next pause and stay until it is solved. Only when words are being lost at that moment does a message come in the middle of a word. Everything else is news: it shows when the book is opened, or when the author turns to the app, and is gone for good at the first letter. The line being written stays where it is.
 
 **"Show only the page while writing"** is an item in the View menu with a check mark, for the whole app and off until the author chooses it. Asked for by the author as an option.
 
 - After a few seconds of steady typing the buttons, the title, the sidebar and the side panel fade out slowly. The page stays exactly where it is, and so does a second page with the line between them.
-- They are back quickly when the pointer moves, at a click, when a menu, a panel or a sheet opens, when the keyboard goes somewhere else, and when another window is in front. A pause in typing is no reason, because that would flicker.
-- What is faded still works: a click does what it always does.
+- They are back quickly at a click, with Escape, with a shortcut that doesn't edit the words, when a menu, a panel or a sheet opens, when the keyboard goes somewhere else, and when another window is in front.
+- **A pause in typing, a pointer that moves and scrolling are no reason.** Decided by the author after trying it: they stopped, moved the mouse, nothing came back, and it was better that way.
+- A click on something faded only brings it back. It never presses a button or opens a chapter nobody can see, and nothing faded shows a tip. A click on the page also puts the cursor there, as always.
 - Words at risk are never faded, and bring everything back at once.
-- Never with VoiceOver, Switch Control or Full Keyboard Access. With Reduce Motion it is a short cross-fade.
+- Never with VoiceOver, Switch Control or Full Keyboard Access, and switching one of them on brings everything back. With Reduce Motion it is a short cross-fade.
 
 ## Colour
 

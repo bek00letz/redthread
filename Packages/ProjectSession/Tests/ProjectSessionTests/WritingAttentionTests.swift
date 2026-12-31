@@ -95,40 +95,6 @@ struct WritingAttentionTests {
         #expect(hands.said() == [.rested, .turned], "Also after a rest")
     }
 
-    @Test("A pointer has to move for real")
-    func pointer() {
-        hands.type(for: 5)
-        _ = hands.said()
-        // A hand on the desk, for a long time.
-        for step in 0..<200 {
-            attention.pointerMoved(to: CGPoint(x: 100 + step % 2 * 2, y: 50))
-            hands.pass(0.05)
-        }
-        #expect(!hands.said().contains(.turned))
-        // One shake after the other never adds up either.
-        for step in 0..<20 {
-            hands.pass(2)
-            attention.pointerMoved(to: CGPoint(x: 100 + step * 3, y: 50))
-        }
-        #expect(!hands.said().contains(.turned))
-        attention.pointerMoved(to: CGPoint(x: 160, y: 55))
-        attention.pointerMoved(to: CGPoint(x: 166, y: 61))
-        #expect(hands.said() == [.turned])
-        attention.pointerMoved(to: CGPoint(x: 400, y: 400))
-        #expect(hands.said() == [])
-    }
-
-    @Test("One jump of the pointer is a movement too, however long it lay still")
-    func pointerJumps() {
-        attention.pointerRests(at: CGPoint(x: 100, y: 50))
-        hands.type(for: 5)
-        attention.pointerMoved(to: CGPoint(x: 103, y: 50))
-        #expect(!hands.said().contains(.turned))
-        hands.pass(3)
-        attention.pointerMoved(to: CGPoint(x: 600, y: 400))
-        #expect(hands.said() == [.turned])
-    }
-
     @Test("What has to stay in sight keeps it from settling, for as long as it is there")
     func appIsNeeded() {
         var isNeeded = true
