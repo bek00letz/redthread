@@ -97,9 +97,7 @@ public struct Decision: Hashable, Sendable, Identifiable {
         public static let onPurpose: Kind = "on-purpose"
         public static let notDecided: Kind = "not-decided"
         public static let missed: Kind = "missed"
-        public static let misread: Kind = "misread"
         public static let differentThings: Kind = "different-things"
-        public static let stillFits: Kind = "still-fits"
 
         // What the author told the memory about words in one story world. `names` holds the words.
         /// Two names of one person or place.
@@ -114,6 +112,35 @@ public struct Decision: Hashable, Sendable, Identifiable {
         /// The first name is a place inside the second.
         public static let inside: Kind = "inside"
         public static let notInside: Kind = "not-inside"
+
+        // What the words in one passage say. Whoever is the subject may not be an item of the project yet; `names` then
+        // holds what they are called.
+        /// The words say this about the subject. `answer` is what sort of fact it is.
+        public static let fact: Kind = "fact"
+        /// The words are not about the subject.
+        public static let notAbout: Kind = "not-about"
+        /// The words say nothing about anyone.
+        public static let misread: Kind = "misread"
+        /// The words in the passages don't match, and that's how it should be.
+        public static let stillFits: Kind = "still-fits"
+
+        // When things happen.
+        /// The date the story hangs on.
+        public static let timeAnchor: Kind = "time-anchor"
+        /// This really happened then, so it stays when the story moves.
+        public static let realHistory: Kind = "real-history"
+        public static let notADate: Kind = "not-a-date"
+        /// The first passage is a distance in time, counted from the second.
+        public static let countedFrom: Kind = "counted-from"
+        public static let sameTime: Kind = "same-time"
+        /// `answer` is the date of the subject's birth.
+        public static let born: Kind = "born"
+
+        // A question without an answer. `answer` is the kind of decision that would settle it, and `passages` and `names`
+        // are what it was about.
+        /// Not now. `comesBack` is the first day it may be asked again.
+        public static let later: Kind = "later"
+        public static let neverAsk: Kind = "never-ask"
     }
 
     public package(set) var id: DecisionID
@@ -126,11 +153,16 @@ public struct Decision: Hashable, Sendable, Identifiable {
     public var names: [ExactString]
     /// Where the names mean this. Set whenever there are names.
     public var world: WorldID?
+    /// The day on the author's calendar from which a question may be asked again.
+    public var comesBack: CalendarDay?
+    /// Really happened, so it stays when the story moves.
+    public var isReal: Bool
     public var extras: JSONObject
 
     public init(
         id: DecisionID, kind: Kind, subjects: [Subject] = [], passages: [Passage] = [],
-        answer: ExactString = "", names: [ExactString] = [], world: WorldID? = nil, extras: JSONObject = JSONObject()
+        answer: ExactString = "", names: [ExactString] = [], world: WorldID? = nil, comesBack: CalendarDay? = nil,
+        isReal: Bool = false, extras: JSONObject = JSONObject()
     ) {
         self.id = id
         self.kind = kind
@@ -139,6 +171,8 @@ public struct Decision: Hashable, Sendable, Identifiable {
         self.answer = answer
         self.names = names
         self.world = world
+        self.comesBack = comesBack
+        self.isReal = isReal
         self.extras = extras
     }
 }
@@ -242,6 +276,13 @@ extension Decision: Storable {
         answer = try fields.text("answer") ?? ""
         names = try fields.texts("names")
         world = try fields.identity("world")
+        // What can't be read here must not cost the author the rest of the answer. It stays as it is, among the unknown.
+        if case .string(let text)? = fields.rest["comesBack"], let day = CalendarDay(text.string) {
+            comesBack = day
+            _ = fields.value("comesBack")
+        }
+        isReal = fields.rest["real"] == .bool(true)
+        if isReal { _ = fields.value("real") }
         extras = fields.rest
     }
 
@@ -254,6 +295,8 @@ extension Decision: Storable {
         fields.set("answer", text: answer)
         fields.set("names", texts: names)
         fields.set("world", world)
+        fields.set("comesBack", text: comesBack.map { ExactString($0.description) })
+        if isReal { fields.set("real", .bool(true)) }
         return fields.finish(extras)
     }
 }

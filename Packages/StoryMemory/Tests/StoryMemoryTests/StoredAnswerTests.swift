@@ -1,6 +1,6 @@
 import Foundation
 import ProjectModel
-import StoryMemory
+@testable import StoryMemory
 import Testing
 
 /// What the author told the memory, kept in the project and read back.
@@ -54,6 +54,47 @@ struct StoredAnswerTests {
         project.keep(.kind("Marrow", .place, in: project.world), ids: &ids)
         #expect(project.authorAnswers == [.kind("Marrow", .place, in: project.world)])
         #expect(project.decisions.count == 4)
+    }
+
+    /// What the author said beats plain rules and a model, whether those two agree or not.
+    @Test func anAnswerBeatsRulesAndModel() async throws {
+        let person = "“No,” said Mara. They all liked Mara.", unknown = "Nobody spoke of Mara. They had all loved Mara once."
+        let models: [(text: String, says: Suggestion?, isAsked: Bool)] = [
+            (person, nil, false), (person, .init(names: [.init("Mara", .person)]), false), (person, .init(names: [.init("Mara", .place)]), true),
+            (person, .init(notNames: ["Mara"]), true), (unknown, nil, true), (unknown, .init(names: [.init("Mara", .place)]), false),
+            (unknown, .init(notNames: ["Mara"]), true),
+        ]
+        for (text, says, isAsked) in models {
+            let project = try Project.story(text), note: Comment = "\(text) \(String(describing: says))"
+            let reader = MemoryReader(suggester: says.map { says in Asked { _ in says } }, finder: NameFinder { NameFinderTests.Silent() })
+            func read(_ answer: AuthorAnswer?) async -> StoryRecord {
+                var project = project, ids = IdentityMaker()
+                if let answer { project.keep(answer, ids: &ids) }
+                return await reader.read(project, answers: project.authorAnswers).record
+            }
+            #expect(await read(nil).questions.isEmpty != isAsked, note)
+            for kind in [EntityKind.person, .place] {
+                let record = await read(.kind("Mara", kind, in: project.world)), one = try #require(record.one("Mara"), note)
+                #expect(one.kind == .known(kind) && one.kindJudgement == .author && record.questions.isEmpty, note)
+            }
+            let none = await read(.notAName("Mara", in: project.world))
+            #expect(none.entities.isEmpty && none.questions.isEmpty, note)
+        }
+    }
+
+    /// The answer was about the short name, and the two disagree about the long one.
+    @Test func anAnswerHoldsForEveryNameOfThatPerson() async throws {
+        let story = try Project.story("“No,” said Mara Quill. They all liked Mara. “Yes,” said Mara Quill.")
+        for says in [Suggestion(names: [.init("Mara Quill", .place)]), Suggestion(notNames: ["Mara Quill"])] {
+            var project = story, ids = IdentityMaker()
+            let reader = MemoryReader(suggester: Asked { _ in says }, finder: NameFinder { NameFinderTests.Silent() }), note: Comment = "\(says)"
+            #expect(await reader.read(project).record.one("Mara Quill")?.kindJudgement.certainty == .question, note)
+            project.keep(.kind("Mara", .person, in: project.world), ids: &ids)
+            project.keep(.same("Mara", "Mara Quill", in: project.world), ids: &ids)
+            let record = await reader.read(project, answers: project.authorAnswers).record, one = try #require(record.one("Mara Quill"), note)
+            #expect(one.names.map(\.text).contains("Mara") && one.kind == .known(.person) && one.kindJudgement == .author, note)
+            #expect(record.questions.isEmpty, note)
+        }
     }
 
     /// The point of it all: after a rename, a new reading is as sure as before, and undo brings the old answers back.

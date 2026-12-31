@@ -17,7 +17,7 @@ struct VersionTests {
         return (try desk.open(url), url)
     }
 
-    @Test("Restoring gives back exactly what was saved, as one undo, and what was there before is a version too", arguments: 0..<24)
+    @Test("Restoring gives back exactly what was saved, and answers as going back says, as one undo, and what was there before is a version too", arguments: 0..<24)
     func restoresExactly(_ seed: UInt64) async throws {
         let (session, url) = try novel()
         var random = RandomChanges(seed, session)
@@ -33,7 +33,10 @@ struct VersionTests {
         #expect(await session.changes(since: old).isEmpty == (saved == before))
 
         let kept = try #require(try await session.restore(old, undoName: "Restore", keeping: "Before"))
-        #expect(session.project == saved, "seed \(seed)")
+        var expected = before
+        expected.goBack(to: saved)
+        #expect(session.project == expected, "seed \(seed)")
+        #expect(session.project.decisions == expected.decisions && session.project.withoutDecisions == saved.withoutDecisions, "seed \(seed)")
         #expect(try await session.contents(of: kept).project == before, "seed \(seed)")
         #expect(await session.changes(since: old).isEmpty)
         #expect(try await session.restore(old, undoName: "Restore", keeping: "Before") == nil, "Nothing to restore makes no version")
@@ -44,9 +47,38 @@ struct VersionTests {
         // All of it is in the file, for another Mac as well.
         try await session.save(to: url)
         let onDisk = try ProjectPackage.open(url)
-        #expect(onDisk.project == saved)
+        #expect(onDisk.project == expected)
         #expect(onDisk.versions().versions.map(\.name).sorted { $0.string < $1.string } == ["Before", "Kept"])
         #expect(onDisk.versions().notices == [])
+    }
+
+    @Test("An answer given since stays, and then nothing is left to bring back")
+    func answersStay() async throws {
+        let (session, _) = try novel(), world = session.project.worlds[0].id
+        let block = try #require(session.project.sections.values.flatMap(\.blocks).first { $0.plainText.utf16.count > 5 })
+        let version = try await session.saveVersion(named: "Kept"), old = try await session.contents(of: version)
+        try session.change("Answer") { project, ids in
+            project.addDecision(.misread, passages: [project.passage(in: block.id, 0..<5)!], ids: &ids)
+            return nil
+        }
+        // Nothing would come back, so there is nothing to offer.
+        #expect(await session.changes(since: old).isEmpty)
+        try session.change("Title") { project, _ in project.title = "Another"; return nil }
+        #expect(await session.changes(since: old).project == [.title])
+        let answered = session.project.decisions
+        #expect(try await session.restore(old, undoName: "Restore", keeping: "Before") != nil)
+        #expect(session.project.decisions == answered && session.project.title == old.project.title)
+        #expect(await session.changes(since: old).isEmpty)
+        #expect(try await session.restore(old, undoName: "Restore", keeping: "Before") == nil)
+        // One about words the version doesn't have would go, so that counts.
+        try session.change("Answer") { project, ids in
+            project.addDecision(.isA, answer: "person", names: ["Nobody in this book"], in: world, ids: &ids)
+            return nil
+        }
+        #expect(await session.changes(since: old).project == [.story])
+        #expect(try await session.restore(old, undoName: "Restore", keeping: "Before") != nil)
+        #expect(session.project.decisions == answered)
+        #expect(await session.changes(since: old).isEmpty)
     }
 
     @Test("One section comes back, also when it was deleted since, and the others stay as they are", arguments: 0..<12)
@@ -419,5 +451,13 @@ struct DifferenceTests {
         let time = clock.measure { count = long.wordCount }
         print("WORDS: \(count) words counted in \(time)")
         #expect(count > 100_000 && time < .seconds(5))
+    }
+}
+
+extension Project {
+    fileprivate var withoutDecisions: Project {
+        var result = self
+        for decision in decisions { result.removeDecision(decision.id) }
+        return result
     }
 }

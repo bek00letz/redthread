@@ -37,6 +37,8 @@ public struct Fragment: Hashable, Sendable {
     public private(set) var lines: [Line]
     /// The labels its scenes have. In their own project the list there counts.
     package var labels: [SceneLabel]
+    /// Passages of decisions that were cut out with these words.
+    package var passages: [CutPassage] = []
 
     public init(
         origin: ProjectID? = nil, language: LanguageTag? = nil, lines: [Line], labels: [SceneLabel] = []
@@ -112,6 +114,7 @@ extension Fragment: Storable {
         let language: LanguageTag? = try fields.name("language")
         let lines: [Line] = try fields.list("lines")
         self.init(origin: origin, language: language, lines: lines, labels: try fields.list("labels"))
+        passages = try fields.list("passages")
     }
 
     public var json: JSON {
@@ -120,6 +123,7 @@ extension Fragment: Storable {
         fields.set("language", name: language)
         fields.set("lines", lines)
         fields.set("labels", labels)
+        fields.set("passages", passages)
         return fields.finish(JSONObject())
     }
 }

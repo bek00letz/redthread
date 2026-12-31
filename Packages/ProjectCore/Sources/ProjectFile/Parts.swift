@@ -12,7 +12,7 @@ public struct FormatVersion: Hashable, Sendable, Comparable {
         self.minor = minor
     }
 
-    public static let current = FormatVersion(major: 1, minor: 1)
+    public static let current = FormatVersion(major: 1, minor: 2)
 
     public static func < (left: FormatVersion, right: FormatVersion) -> Bool {
         (left.major, left.minor) < (right.major, right.minor)

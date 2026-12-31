@@ -122,16 +122,8 @@ Nothing that only looks like a mistake was asked about (0 of 8).
 - Two people the memory joined by mistake can lead to a wrong question about age.
 - English only. Another language is one more `TimeLanguage`: words and patterns, no code. Languages that don't put spaces between words would need more.
 
-## How the answers would be stored
+## How the answers are stored
 
-On paper only. Each is a decision of a new kind in `decisions.json`, as a minor version, so it follows its words, is undone, and is kept in versions.
+As the decisions `time-anchor`, `real-history`, `not-a-date`, `counted-from`, `same-time`, `born` and `still-fits` ([FORMAT.md](FORMAT.md)).
 
-| Kind | Holds |
-|---|---|
-| `time-anchor`, `real-history`, `not-a-date` | One passage |
-| `counted-from` | Two passages: the distance, then what it is counted from |
-| `same-time` | Two passages |
-| `born` | The person as subject, the date in `answer` as `1902`, `1902-05` or `1902-05-01`, the world, and a new field `real` |
-| `still-fits` (exists) | The passages that are meant to differ |
-
-An older program keeps and moves all of these without knowing them. Take care: `born` moves with the story, so accepting a new anchor must change it in the same undo. The timeline itself is never stored.
+`born` moves with the story, so accepting a new anchor must change it in the same undo: `project.moveBirths(with:in:)` does that ([READING.md](READING.md#answers)). The timeline itself is never stored.

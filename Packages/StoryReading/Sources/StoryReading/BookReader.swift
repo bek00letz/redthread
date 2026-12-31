@@ -32,9 +32,8 @@ public final class BookReader {
     private var isClosed = false
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var follower: Follower?
-    /// Questions the author answered after the reading, with the decisions that say so.
+    /// Questions the author answered or put off after the reading, with the decisions that say so.
     private var settled: [BookQuestion.ID: [DecisionID]] = [:]
-    private var postponed: Set<BookQuestion.ID> = []
 
     /// - Parameters:
     ///   - session: a project that is open to be written in, not one that is only looked at.
@@ -75,10 +74,10 @@ public final class BookReader {
     public func questions(about id: ItemID) -> [BookQuestion] { (reading?.questions(about: id) ?? []).filter(isOpen) }
 
     private func isOpen(_ question: BookQuestion) -> Bool {
-        if postponed.contains(question.id) { return false }
-        guard let decisions = settled[question.id] else { return true }
-        // An undo takes the decision away, and the question is back.
-        return !session.project.decisions.contains { decisions.contains($0.id) }
+        let decisions = settled[question.id] ?? reading?.putOff[question.id].map { [$0] } ?? []
+        if decisions.isEmpty { return true }
+        // An undo takes the decision away, and the question is back. So it is when its day has come.
+        return !session.project.decisions.contains { decisions.contains($0.id) && $0.comesBack.map { session.clock.today < $0 } ?? true }
     }
 
     /// Where words of the reading are in the text now. Cheap enough to ask for everything on the screen.
@@ -87,11 +86,6 @@ public final class BookReader {
         let follower = self.follower ?? Follower(from: reading, to: session.project)
         self.follower = follower
         return follower.follow(passage)
-    }
-
-    func postpone(_ question: BookQuestion) {
-        postponed.insert(question.id)
-        tell(.reading)
     }
 
     func settled(_ question: BookQuestion, by decisions: [DecisionID]) {

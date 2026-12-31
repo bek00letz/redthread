@@ -88,3 +88,13 @@ extension Passage: Storable {
         return fields.finish(extras)
     }
 }
+
+extension String {
+    /// Where these words are, in UTF-16 units, if they are here exactly once.
+    public func onlyPlace(of words: String) -> Range<Int>? {
+        guard !words.isEmpty, let found = range(of: words, options: .literal),
+              range(of: words, options: .literal, range: found.upperBound..<endIndex) == nil else { return nil }
+        let low = found.lowerBound.utf16Offset(in: self)
+        return low..<(low + words.utf16.count)
+    }
+}

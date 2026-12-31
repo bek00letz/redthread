@@ -13,6 +13,11 @@ extension Project {
         return worlds[0].id
     }
 
+    /// The story world of a paragraph, also of one in a footnote or caption.
+    public func world(ofBlock id: BlockID) -> WorldID {
+        sections.values.first { $0.blocks.contains { $0.paragraph(id) != nil } }.map { world(of: $0.id) } ?? worlds[0].id
+    }
+
     @discardableResult
     public mutating func addWorld(name: ExactString, ids: inout IdentityMaker) -> WorldID {
         let world = World(id: ids.make(), name: name)
@@ -105,11 +110,12 @@ extension Project {
     @discardableResult
     public mutating func addDecision(
         _ kind: Decision.Kind, about subjects: [Subject] = [], passages: [Passage] = [],
-        answer: ExactString = "", names: [ExactString] = [], in world: WorldID? = nil, ids: inout IdentityMaker
+        answer: ExactString = "", names: [ExactString] = [], in world: WorldID? = nil, comesBack: CalendarDay? = nil,
+        isReal: Bool = false, ids: inout IdentityMaker
     ) -> DecisionID {
         let decision = Decision(
             id: ids.make(), kind: kind, subjects: subjects, passages: passages, answer: answer,
-            names: names, world: world
+            names: names, world: world, comesBack: comesBack, isReal: isReal
         )
         decisions.append(decision)
         return decision.id
@@ -118,6 +124,11 @@ extension Project {
     /// Takes a decision back, because the author did or because a later one replaces it.
     public mutating func removeDecision(_ id: DecisionID) {
         decisions.removeAll { $0.id == id }
+    }
+
+    /// Changes what a decision says without making it another, for example when a birth moves along with the story.
+    public mutating func setAnswer(_ answer: ExactString, of id: DecisionID) {
+        for index in decisions.indices where decisions[index].id == id { decisions[index].answer = answer }
     }
 
     /// A passage for the words now at a range inside one paragraph, also one in a footnote or caption.

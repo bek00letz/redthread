@@ -97,10 +97,10 @@ actor ReadingWorker {
         let who = await memory.read(project, answers: project.authorAnswers, cache: stored.memory, isAsking: false)
         if Task.isCancelled { return nil }
         let time = TimeReader().read(project, record: who.record, previous: lastTime)
-        let timeline = Timeline(time, answers: project.timeAnswers)
+        let timeline = Timeline(time, answers: project.timeAnswers(who.record))
         if Task.isCancelled { return nil }
         let what = await facts.read(
-            project, record: who.record, timeline: timeline, answers: project.factAnswers, cache: stored.facts, previous: last?.facts, isAsking: false
+            project, record: who.record, timeline: timeline, answers: project.factAnswers(who.record), cache: stored.facts, previous: last?.facts, isAsking: false
         )
         if Task.isCancelled { return nil }
 

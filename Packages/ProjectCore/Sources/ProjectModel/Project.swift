@@ -213,15 +213,18 @@ extension Project {
     }
 
     public mutating func cut(_ range: Range<Int>, in id: SectionID, ids: inout IdentityMaker) throws -> Fragment {
+        guard let before = sections[id] else { throw EditError.noSuchSection }
         var taken = Fragment.nothing
         let origin = self.id
         let context = EditContext(language: language)
+        let passages = passages(in: range, of: before, cutAs: before.copy(range))
         try edit(id) { section in
             let result = section.cut(range, origin: origin, in: context, ids: &ids)
             taken = result.fragment
             return result.map
         }
         taken.describeLabels(from: self)
+        taken.passages = passages
         return taken
     }
 
@@ -237,7 +240,12 @@ extension Project {
             trusted: fragment.origin == self.id,
             language: language
         )
-        try edit(id) { $0.replace(range, with: fragment, in: context, ids: &ids) }
+        var map: EditMap?
+        try edit(id) { section in
+            map = section.replace(range, with: fragment, in: context, ids: &ids)
+            return map
+        }
+        if let map, fragment.origin == self.id { bringBack(fragment.passages, pastedWith: map) }
     }
 
     /// Replaces a section's content with what was read back from a view.

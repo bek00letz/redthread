@@ -1,0 +1,51 @@
+{
+ "id": "28beaf86-4b54-4879-8cba-9712c5a43c0d",
+ "role": "chapter",
+ "title": "Ильза",
+ "labels": ["74024a5f-ad64-4717-8466-a7d0954b7692"],
+ "scenes": [
+  {
+   "id": "c7f6cf43-c288-419b-a208-493b1fd232d5",
+   "title": "Arrival",
+   "blocks": [
+    {
+     "id": "ef1d4c42-be90-449b-874e-8408c01037fe",
+     "kind": "paragraph",
+     "language": "ru",
+     "content": [
+      {"text": "Ильза считала чаек."}
+     ]
+    },
+    {
+     "id": "dc35cab0-2fb9-41d4-9ae2-f1ed7edeb348",
+     "kind": "paragraph",
+     "content": [
+      {
+       "element": "picture",
+       "id": "8b90fd6b-c0dd-457d-90cd-c4546aa95d4f",
+       "asset": "0000000000000000000000000000000000000000000000000000000000000001.png",
+       "placement": "ornament",
+       "alternativeText": "A gull",
+       "caption": [
+        {
+         "id": "8c42ec57-2df0-4022-a260-aaacc0fce5b8",
+         "kind": "paragraph",
+         "content": [
+          {"text": "A gull"}
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "600ba07c-6179-4101-b322-40d7efbcd4ff",
+   "note": "She finds the ledger. Rain.",
+   "blocks": [
+    {"id": "e1149e8d-9c08-4f72-8e19-939425172b21", "kind": "paragraph"}
+   ]
+  }
+ ]
+}

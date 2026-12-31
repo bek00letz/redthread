@@ -34,6 +34,17 @@ struct RestoringTests {
 
             var whole = now
             whole.goBack(to: old)
+            #expect(whole.problems() == [], "seed \(seed)")
+            let given = whole.decisions.filter { one in !old.decisions.contains { $0.id == one.id } }
+            #expect(given.allSatisfy { $0.passages.allSatisfy(whole.stillReads) }, "seed \(seed)")
+            var twice = whole
+            twice.goBack(to: old)
+            #expect(twice == whole, "seed \(seed)")
+            // Everything but the answers is exactly as it was, and so are they if none was given or taken back since.
+            var silent = old
+            silent.goBack(to: old)
+            #expect(silent == old, "seed \(seed)")
+            whole.decisions = old.decisions
             #expect(whole == old, "seed \(seed)")
 
             for id in old.outline.all {
@@ -52,6 +63,56 @@ struct RestoringTests {
                 #expect(one.items == now.items && one.decisions.map(\.id) == now.decisions.map(\.id), "seed \(seed)")
             }
         }
+    }
+
+    @Test("Going back keeps what the author said since about words that are there again")
+    func answersSince() throws {
+        var ids = IdentityMaker.repeatable(8), project = Project(id: ids.make())
+        let chapter = try project.addSection(role: .chapter, ids: &ids), world = project.worlds[0].id
+        try project.type("Mara had red hair. Tom sang.", replacing: 0..<0, in: chapter, ids: &ids)
+        func passage(_ words: String) -> Passage {
+            let block = project.sections[chapter]!.blocks[0]
+            return project.passage(in: block.id, block.plainText.onlyPlace(of: words)!)!
+        }
+        let replaced = project.addDecision(.sameThing, names: ["Mara", "Tom"], in: world, ids: &ids)
+        let takenBack = project.addDecision(.misread, passages: [passage("sang")], ids: &ids)
+        let kept = project.addDecision(.misread, passages: [passage("red hair")], ids: &ids)
+        let lost = project.addDecision(.isA, answer: "person", names: ["Tom"], in: world, ids: &ids)
+        let old = project
+
+        project.removeDecision(replaced)
+        project.removeDecision(takenBack)
+        let answer = project.addDecision(.differentThings, names: ["Mara", "Tom"], in: world, ids: &ids)
+        try project.type("Once ", replacing: 0..<0, in: chapter, ids: &ids)
+        let moved = project.addDecision(.notAbout, passages: [passage("sang")], ids: &ids)
+        try project.type("Ida came. ", replacing: 0..<0, in: chapter, ids: &ids)
+        project.addDecision(.misread, passages: [passage("Ida came")], ids: &ids)
+        project.addDecision(.isA, answer: "person", names: ["Ida"], in: world, ids: &ids)
+        // With Tom gone, the author takes back an answer that has nothing to be about.
+        let end = passage("Tom sang.").range
+        try project.type("", replacing: end, in: chapter, ids: &ids)
+        project.removeDecision(lost)
+
+        project.goBack(to: old)
+        #expect(project.decisions.map(\.id) == [replaced, takenBack, kept, lost, answer, moved])
+        #expect(project.decisions.flatMap(\.passages).allSatisfy(project.stillReads))
+    }
+
+    @Test("Going back does not bring back what the author replaced or took back while the words were there")
+    func answersTakenBack() throws {
+        var ids = IdentityMaker.repeatable(9), project = Project(id: ids.make())
+        let chapter = try project.addSection(role: .chapter, ids: &ids), world = project.worlds[0].id
+        try project.type("Mara met Tom.", replacing: 0..<0, in: chapter, ids: &ids)
+        let replaced = project.addDecision(.sameThing, names: ["Mara", "Tom"], in: world, ids: &ids)
+        let block = project.sections[chapter]!.blocks[0].id
+        let takenBack = project.addDecision(.misread, passages: [project.passage(in: block, 0..<4)!], ids: &ids)
+        let old = project
+        project.removeDecision(replaced)
+        project.removeDecision(takenBack)
+        let answer = project.addDecision(.differentThings, names: ["Mara", "Tom"], in: world, ids: &ids)
+        try project.type("Again ", replacing: 0..<0, in: chapter, ids: &ids)
+        project.goBack(to: old)
+        #expect(project.decisions.map(\.id) == [answer] && project.sections == old.sections)
     }
 
     @Test("A label that was removed comes back with its chapter, unless there is one with its name by now")

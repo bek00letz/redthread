@@ -169,7 +169,8 @@ Decided by the author from mockups.
 
 - **Facts first.** Short labelled facts, each with its chapter. Clicking one goes to its sentence.
 - **In your head** is a part of the same card, for what the author knows and has not written. Each note says whether it is on the page yet.
-- **Doubt is a question on the card,** with Yes, No and Later. It never interrupts writing.
+- **Doubt is a question on the card,** with Yes, No, "Not now" and "Not this one". It never interrupts writing.
+- **Not now** puts a question off, and it may come back after seven days (agreed with the author). **Not this one** means it is never asked again. Undo takes either back.
 - **A contradiction shows both sentences.** The author says one is wrong, or both are right.
 - A place card adds look, sound, smell and what has not been described, and shows what it is inside of and what it holds.
 - A place can change during the story. The card shows it as it is at the point being worked on.

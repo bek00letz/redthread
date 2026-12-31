@@ -1,6 +1,6 @@
 # The project file
 
-Status: format 1.1. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
+Status: format 1.2. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
 
 A project is a folder that the Finder shows as one document. Inside are plain text files (JSON) and the pictures exactly as they were added. The author's words can be read with any text editor, without this app.
 
@@ -12,7 +12,7 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 | `project.json` | Title, author, language, form, word targets, outline, story worlds, kinds, labels and their colours |
 | `sections/<identity>.json` | One chapter, story, essay, poem or act: its words and everything in them |
 | `story.json` | People, places, questions and other items: their identity and what the author said about them |
-| `decisions.json` | The author's decisions, including the kind they gave a card and what they told the memory |
+| `decisions.json` | The author's decisions, including the kind they gave a card and what they said about people, facts and dates |
 | `history/<year>.json` | How many words were written on which day, in which section |
 | `assets/<fingerprint>.<type>` | Pictures, never recompressed. The same picture is stored once. |
 | `versions/` | Named versions of the whole project. Chapters that did not change between versions share one copy. |
@@ -59,6 +59,8 @@ A selection inside one scene is text. Scene breaks *inside* the selection are co
 An item can also be added under an identity the caller already uses for it, such as someone the memory found. That is refused if anything in the project has it.
 
 **Decisions about a passage** name a block, a range and the words as they were. The place follows its words through edits. If the words go, the decision stays, and the app can tell that the words changed. A passage can also be in a footnote or caption. It moves with its paragraph, but does not yet follow edits inside it.
+
+**Words that are cut take their passages along,** also a sentence from the middle of a paragraph, and pasting puts the passages back on them. A second paste is a copy and takes nothing.
 
 ## Kinds and colours
 
@@ -108,7 +110,7 @@ For the author only: a day, a section, the words added and removed, and the word
 
 - What was in this book already is not brought in, whichever way it is pasted. The app's own clipboard type says which book its words are from.
 - What a paste replaces is not counted.
-- The field is only there if there were any. A day from before it existed has none, and nothing can be said about it. An older build carries it along like any field it does not know, so the format version stays.
+- The field is only there if there were any. A day from before it existed has none, and nothing can be said about it. It came with 1.2. An older build carries it along like any field it does not know.
 
 **How it is counted:**
 
@@ -139,6 +141,48 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 - A later answer to the same question replaces the earlier one. The order of the list is the order they were given.
 - **Names are words in the text,** not links to a card. Renaming only the card changes no answer. Renaming everywhere goes through `Project.rename`, which changes both. [RENAMING.md](RENAMING.md) says how the places are found.
 - `Packages/StoryMemory` turns these into its own type and back, in one file. `ProjectCore` knows nothing about the memory.
+
+## What the author said about facts, dates and questions
+
+New in 1.2. The same rules hold: each is a decision, follows its words, is one undo, and is kept in versions. An older program carries them along.
+
+| Kind | Holds |
+|---|---|
+| `fact` | One passage that says something about the subject, a person or place, and what sort of fact in `answer`, such as `looks` |
+| `not-about` | One passage that is not about the subject. Also for "her father", who is not him |
+| `misread` | One passage that says nothing about anyone |
+| `still-fits` | The passages that don't match and are both right: two facts, or one or two passages with dates or ages |
+| `time-anchor` | One passage: the date the story hangs on |
+| `real-history` | One passage: a date that stays when the story moves |
+| `not-a-date` | One passage that is no date, age or distance in time |
+| `counted-from` | Two passages: a distance in time, then what it is counted from |
+| `same-time` | Two passages |
+| `born` | The person as subject and the date in `answer`: `1902`, `1902-05` or `1902-05-01`. `real` is true if it stays when the story moves |
+| `later` | A question put off, and in `comesBack` the first day it may be asked again |
+| `never-ask` | A question refused for good |
+
+- **`misread` and `still-fits` were names without a meaning in 1.1,** and nothing wrote them.
+- **Somebody the project has no item for** is known by identity and by name. `names` holds what they are called and `world` where, for `fact`, `not-about`, `born` and `mention`. The name counts when the identity is gone, for example after a rename or on another Mac.
+- **`later` and `never-ask` say what was asked:** `answer` is the kind of decision that would settle it, such as `same-thing` or `fact`. A question about names holds the names, one about words the passages. [READING.md](READING.md#never-asked-twice) says when it still counts.
+- **`comesBack` is a plain day** like those in the writing history (`2031-04-02`), on the author's calendar when they answered. Changing time zone moves nothing.
+- A day that can't be read stays in the file as it is, and the question stays away.
+- `Packages/StoryReading` turns these into its own types and back, in one file.
+
+## Going back to an older version
+
+**Everything is as it was, except what the author has said since.** They should not have to say it twice.
+
+| Answer | After going back |
+|---|---|
+| In the old version, and still given now | Stays, with its names and passages as they were then |
+| Given since, about words the old version has | Stays |
+| Given since, about words it doesn't have | Goes, with the words |
+| In the old version, but replaced or taken back since | Does not return |
+| The same, but its words are not in the book now | Returns with the words. It may only have been taken back because they were gone |
+
+- "Has the words" means: every passage is in the same paragraph, at its place or as the only one like it, and every name is written somewhere in the text or on a card.
+- What there was is saved as a version first, so nothing in this table is lost, and one undo takes it all back.
+- Cards, kinds and labels are those of the old version. Bringing back a single chapter changes no answer.
 
 ## Opening
 
@@ -288,7 +332,7 @@ Deleting a picture from the text leaves its file alone: older versions, Undo and
 
 **Why 30 days:** another Mac can't be asked. It may have the book open with writing that shows the picture. A Mac that stays away longer finds the note in its place. The days are counted from save to save. A clock that went back begins them again, and no more than 7 days count between two saves, so a clock that jumped ahead takes nothing away.
 
-`manifest.json` has two lists for this. They are written in one step with the list of files, so they never disagree with it:
+New in 1.2: `manifest.json` has two lists for this. They are written in one step with the list of files, so they never disagree with it:
 
 | Field | Each entry |
 |---|---|
@@ -308,6 +352,13 @@ Deleting a picture from the text leaves its file alone: older versions, Undo and
 - Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
 
+### What each version added
+
+| Version | New |
+|---|---|
+| 1.1 | Labels, word targets, and `names` and `world` in decisions |
+| 1.2 | `comesBack` and `real` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
+
 ## Checked on paper for later
 
 Nothing here is built. Each fits as a minor version, without changing what exists.
@@ -316,7 +367,6 @@ Nothing here is built. Each fits as a minor version, without changing what exist
 |---|---|---|
 | **Pinboard** with pictures, PDFs, notes, links and free positions | A new `board.json`: pins with an identity, a position, what they show, and the item or scene they belong to. Files go in `assets/` under their fingerprint. | An older program carries the file but leaves it out of the versions it makes. A version without a board must leave the current one alone. |
 | **Margin comments** on a passage | Decisions of a new kind, with the comment in `answer` and new fields for who made it, its sources and whether it was looked at. | A list of their own would not follow the words in an older program. |
-| **A question put off or refused** | Decisions of two new kinds, with what was asked, its passages, and the day it may come back. | |
 | **Suggested wording** beside a passage | A decision of a new kind, with its passage and a new field for the wording. | It is not text of the book: not counted, exported or read by the memory. |
 | **People and places shared in a series** | Each book keeps its own item, with a new field naming the shared identity, and the project names its series. Each book opens alone. Copying a person to another project gives a new item with the same shared identity. | The shared identity is a link, not the item's own. Facts kept once for all books need a file of their own beside them. |
 | **Scripts with page conventions** | The kinds of paragraph exist. Page layout belongs to the form and is worked out. Scene numbers go on the scene, dual dialogue on the paragraph. | Locked pages need marks that follow the words, so they are passages in decisions. |
