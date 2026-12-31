@@ -2,9 +2,12 @@ import AppKit
 import Testing
 @testable import ProjectEditor
 
-/// Nothing here waits: a popover is still fading right after it was closed, however fast the machine is.
+/// Nothing here depends on how long a popover fades, or whether it does. Where that matters, the test says itself what AppKit
+/// would say.
+///
+/// A popover needs a window on a screen, so this would flash in front of whoever works at the Mac. It runs on GitHub.
 @MainActor
-@Suite("Small panels", .serialized)
+@Suite("Small panels", .serialized, .enabled(if: ProcessInfo.processInfo.environment["CI"] != nil, "It shows windows"))
 final class SmallPanelTests {
     private final class Content: NSViewController, SmallPanelContent {
         var isGone = false
@@ -54,12 +57,28 @@ final class SmallPanelTests {
         let one = Content(), two = Content()
         #expect(open(one))
         let first = try #require(panel.popover)
-        panel.close()
+        let closes = Notification(name: NSPopover.willCloseNotification, object: first)
+        // From here on only the test speaks for the first one.
+        first.delegate = nil
+        first.close()
+        panel.popoverWillClose(closes)
+        #expect(!panel.isOpen && closings == 1)
         #expect(open(two) && !one.isGone)
-        panel.popoverWillClose(Notification(name: NSPopover.willCloseNotification, object: first))
+        panel.popoverWillClose(closes)
         panel.popoverDidClose(Notification(name: NSPopover.didCloseNotification, object: first))
         #expect(one.isGone && first.contentViewController == nil)
         #expect(panel.isOpen && !two.isGone && panel.popover?.contentViewController === two && closings == 1)
+    }
+
+    @Test("A panel that is gone at once, without fading, leaves the next one alone as well")
+    func withoutFading() throws {
+        let two = Content()
+        #expect(open())
+        try #require(panel.popover).animates = false
+        panel.close()
+        #expect(!panel.isOpen && closings == 1)
+        #expect(open(two) && panel.isOpen)
+        #expect(!two.isGone && panel.popover?.contentViewController === two && closings == 1)
     }
 
     @Test("The click that closes a panel doesn't open it again, and the next one does")
