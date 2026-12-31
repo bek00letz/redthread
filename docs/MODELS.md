@@ -124,7 +124,17 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 
 **Show the amount of text, not money,** because prices don't hold still: Google's Gemini 3.8 Flash doubles on 1 January 2027, the day after this was written. Anthropic, OpenAI and Google don't give prices in their lists of models, so an amount in the app would be typed in by us, and wrong sooner or later. OpenRouter does give them, and there it can be shown.
 
-The question says how many words, roughly how many tokens, that the author pays the service, and links to its price page. Afterwards "What was sent" shows what was really used, which every service reports with its answer.
+The question says how many words go, why that is more than the book has, roughly how many tokens the model reads, that the author pays the service, and links to its price page. Whoever asks a question gives it to be counted exactly as it goes, with our instructions (`questions(for:)`), and three bytes count as one token. English has about four to one, so that is a little too much.
+
+Measured with an invented service, names and ties together:
+
+| | Words in the book | Words sent | Tokens shown |
+| --- | --- | --- | --- |
+| The invented sample book | about 250 | about 750 | 6,800 |
+| A novel in the public domain, cut at 90,000 words | 91,000 | 281,000 | 866,000 |
+
+The text goes twice for names and once for ties. In the sample our instructions are four fifths of it, because its chapters are tiny and each short phrase is a question of its own. In the novel they are a little over a third, and four fifths of that come from asking about names 260 words at a time, which was measured with Apple's model. Longer passages for models that hold more would save about a fifth, but whether they then miss names has to be measured with a real one first.
+Afterwards "What was sent" shows what was really used, which every service reports with its answer.
 
 **So that it's clear what we are talking about**, a novel of 120,000 words, read once for ties and facts, at prices of 31 December 2026:
 

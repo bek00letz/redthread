@@ -40,7 +40,7 @@ import Testing
 
         // The next time there is nothing to ask.
         outcome = nil
-        let next = self.strip(ReadingAmounts(ties: ReadingAmount(chapters: 1, words: 800, questions: 1), chapters: 1)) { if case .read(let one) = $0 { outcome = one } }
+        let next = self.strip(ReadingAmounts(ties: ReadingAmount(chapters: 1, words: 800, questions: 1, tokens: 2_000), chapters: 1)) { if case .read(let one) = $0 { outcome = one } }
         try next.press("Read 1 chapter")
         try await wait { outcome != nil }
         guard case .read = outcome else { Issue.record("\(String(describing: outcome))"); return }
@@ -60,7 +60,7 @@ import Testing
     @Test func twoServicesAreTwoQuestions() async throws {
         models.change { $0.add(Invented.small) }
         models.choose(.added(Invented.small.id), for: .names)
-        let both = ReadingAmounts(names: ReadingAmount(chapters: 3, words: 900, questions: 9), ties: ReadingAmount(chapters: 3, words: 1_000, questions: 3), chapters: 3)
+        let both = ReadingAmounts(names: ReadingAmount(chapters: 3, words: 900, questions: 9, tokens: 5_400), ties: ReadingAmount(chapters: 3, words: 1_000, questions: 3, tokens: 3_200), chapters: 3)
         #expect(models.amounts(both).map(\.model.service.name) == ["OpenAI", "Anthropic"])
         var outcome: ReadOutcome?
         try strip(both) { if case .read(let one) = $0 { outcome = one } }.press("Read 3 chapters")
@@ -115,7 +115,7 @@ import Testing
     }
 
     @Test func afterTwiceAsMuchTheQuestionIsAboutWhatIsLeft() throws {
-        let left = ReadingAmounts(ties: ReadingAmount(chapters: 2, words: 5_000, questions: 2), chapters: 2)
+        let left = ReadingAmounts(ties: ReadingAmount(chapters: 2, words: 5_000, questions: 2, tokens: 10_800), chapters: 2)
         let again = try #require(Consent(again: Invented.book, to: Invented.sonnet, hadYes: true, left, models))
         #expect(again.title == "Go on sending “The Salt Ferry” to Anthropic?" && again.words == "About 5,000 words")
         #expect(Consent(again: Invented.book, to: Invented.small, hadYes: true, left, models) == nil, "Nothing goes there")
@@ -187,6 +187,21 @@ import Testing
         let full = Shown(ModelsSettings(models), width: 480)
         #expect(full.spoken.filter { $0.role == .popUpButton }.map(\.words) == ["For everything", "Names", "Ties between people"])
         #expect(full.says("More for Claude Sonnet 5.6"))
+    }
+
+    /// Whatever is chosen and however large the words are, the menus end where the row ends, as "Stop" and "…" below do.
+    @Test(arguments: [1, 26 / 17, 37 / 17]) func theMenusEndWhereTheRowEnds(_ scale: CGFloat) throws {
+        let long = AddedModel(OnlineCard(id: "long", name: "tarrow-labs/lamplighter-instruct-extended-thinking-preview-2026-12-14"), at: Invented.copy)
+        for (models, choice) in [(Bench(Invented.sonnet).models, ModelChoice.apple), (Bench(long).models, .added(long.id))] {
+            models.choose(choice, for: .names)
+            let shown = Shown(ModelsSettings(models), scale: scale)
+            let menus = shown.spoken.filter { $0.role == .popUpButton }.map(\.frame)
+            #expect(menus.count == 3, "\(shown.spoken.map { "\($0.role?.rawValue ?? "") \($0.words)" })")
+            let end = shown.window.frame.minX + shown.host.fittingSize.width - 20 - 12
+            // Where the page has to scroll, a scroll bar may stand beside the rows.
+            let bar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+            #expect(Set(menus.map(\.maxX)).count == 1 && menus.allSatisfy { [0, bar].contains(end - $0.maxX) && $0.width <= 200 * 1.6 }, "\(menus) and \(end)")
+        }
     }
 
     /// Whatever the size of the words, a sheet fits on the screen, and its buttons with it.
@@ -277,7 +292,7 @@ import Testing
     }
 
     @Test func aScriptIsCountedInWhatItIsMadeOf() async throws {
-        let play = Book(id: "p", title: "The Ferry", form: .screenplay), consent = Consent(play, to: Invented.sonnet, for: [.ties], ReadingAmount(chapters: 1, words: 90, questions: 1))
+        let play = Book(id: "p", title: "The Ferry", form: .screenplay), consent = Consent(play, to: Invented.sonnet, for: [.ties], ReadingAmount(chapters: 1, words: 90, questions: 1, tokens: 580))
         #expect(!consent.goes.contains("chapter") && consent.goes.hasPrefix("The text of 1 "), "\(consent.goes)")
         #expect(consent.goes.contains(play.counted(1)))
     }

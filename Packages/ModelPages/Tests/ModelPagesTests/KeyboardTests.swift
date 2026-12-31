@@ -1,6 +1,7 @@
 import AppKit
 import OffScreen
 import OnlineModels
+import ProjectEditor
 import SwiftUI
 import Testing
 @testable import ModelPages
@@ -158,5 +159,65 @@ import Testing
             try await Task.sleep(for: .milliseconds(10))
             #expect(field(with: "Name", in: window) != nil)
         }
+    }
+
+    // MARK: The order of the keys
+
+    /// What a page of SwiftUI brings later is in the order by itself.
+    @Test func tabGoesOnFromTheKey() async throws {
+        let adding = Adding(bench.models) {}, window = try await window(AddModelPage(adding), buttonsTakeKeyboard: true)
+        adding.choose(Invented.anthropic)
+        try await wait { field(with: "Key", in: window) != nil }
+        try await Task.sleep(for: .milliseconds(1_100))
+        var seen: Set<ObjectIdentifier> = []
+        for _ in 0..<8 {
+            // In a field it is the field that hears Tab.
+            if let typing = window.firstResponder as? NSTextView { typing.doCommand(by: #selector(NSResponder.insertTab(_:))) } else { window.selectNextKeyView(nil) }
+            if let view = window.firstResponder as? NSView, buttons(in: window).contains(view) { seen.insert(ObjectIdentifier(view)) }
+        }
+        // The link, Back and Cancel. Check can't be pressed yet.
+        #expect(seen.count == 3)
+    }
+
+    /// The panel beside the page. The line about models came later than its window, and with the keyboard alone nobody got there.
+    @Test func whatComesLaterIsInTheOrder() async throws {
+        // In a sheet or a page of this package SwiftUI's buttons say that they take the keyboard.
+        _ = try await window(AddModelPage(Adding(bench.models) {}), buttonsTakeKeyboard: true)
+        let window = KeyOrderWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: .titled, backing: .buffered, defer: true)
+        #expect(KeyOrderWindow(contentViewController: NSViewController()).autorecalculatesKeyViewLoop)
+        window.isReleasedWhenClosed = false
+        let page = NSTextView(frame: NSRect(x: 0, y: 0, width: 480, height: 600)), panel = NSView(frame: NSRect(x: 500, y: 0, width: 300, height: 600))
+        let list = NSTableView(), scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 400)), strip = ModelStripView()
+        list.addTableColumn(NSTableColumn(identifier: .init("Row")))
+        scroll.documentView = list
+        panel.addSubview(scroll)
+        window.contentView?.addSubview(page)
+        window.contentView?.addSubview(panel)
+        window.recalculateKeyViewLoop()
+        window.makeFirstResponder(list)
+        window.selectNextKeyView(nil)
+        #expect(window.firstResponder === page)
+
+        panel.addSubview(strip, positioned: .below, relativeTo: scroll)
+        NSLayoutConstraint.activate([
+            strip.leadingAnchor.constraint(equalTo: panel.leadingAnchor), strip.widthAnchor.constraint(equalToConstant: 300), strip.bottomAnchor.constraint(equalTo: scroll.topAnchor),
+        ])
+        strip.show(ModelStrip.Content(bench.models, Invented.book, Invented.waiting), Invented.book, bench.models, scale: 1) { _ in }
+        window.layoutIfNeeded()
+        func way(_ step: () -> Void) -> [NSView] {
+            window.makeFirstResponder(list)
+            return (0..<4).compactMap { _ in
+                step()
+                return window.firstResponder as? NSView
+            }
+        }
+        // "Change" and "Read 41 chapters".
+        try await wait {
+            window.layoutIfNeeded()
+            return way { window.selectPreviousKeyView(nil) }.filter { $0.isDescendant(of: strip) }.count == 2
+        }
+        let back = way { window.selectPreviousKeyView(nil) }, forward = way { window.selectNextKeyView(nil) }
+        #expect(back.last === list && back[2] === page && back[0].isDescendant(of: strip) && back[1].isDescendant(of: strip))
+        #expect(forward.last === list && Array(forward.dropLast().reversed()) == Array(back.dropLast()))
     }
 }

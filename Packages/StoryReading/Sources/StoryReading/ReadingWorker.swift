@@ -24,8 +24,12 @@ public struct ReadingAmount: Hashable, Sendable {
     /// How many words would leave this Mac, or be paid for. Counted as whoever sends them does.
     public var words: Int
     public var questions: Int
+    /// About how much a model has to read for them, with the instructions that go along with each.
+    public var tokens: Int
 
-    public init(chapters: Int, words: Int, questions: Int) { (self.chapters, self.words, self.questions) = (chapters, words, questions) }
+    public init(chapters: Int, words: Int, questions: Int, tokens: Int) {
+        (self.chapters, self.words, self.questions, self.tokens) = (chapters, words, questions, tokens)
+    }
 }
 
 /// The same for each job, because each may have a model of its own.
@@ -71,6 +75,21 @@ actor ReadingWorker {
         var isAboutTies: Bool { if case .ties = self { true } else { false } }
     }
 
+    /// How many questions, how many words of the book go with them, and how much a model reads in all.
+    private struct Amount {
+        var questions = 0, words = 0, tokens = 0
+
+        init(_ asked: [ModelQuestion]?) {
+            for question in asked ?? [] {
+                questions += 1
+                words += Asking.words(in: question.text)
+                tokens += question.tokensToRead
+            }
+        }
+
+        static func += (sum: inout Amount, one: Amount) { (sum.questions, sum.words, sum.tokens) = (sum.questions + one.questions, sum.words + one.words, sum.tokens + one.tokens) }
+    }
+
     private let model: ReadingModel?
     nonisolated let gate: Gate
     private let conditions: any ReadingConditions
@@ -108,8 +127,8 @@ actor ReadingWorker {
     /// A question that is finished whatever the author does meanwhile.
     private var flight: (question: Question, task: Task<Duration, any Error>)?
     private var isTurned = false
-    /// How many questions one of them is, and how many words of the book go with it. Counting takes a while in a long book.
-    private var amounts: [String: (questions: Int, words: Int)] = [:]
+    /// What goes with each of them. Counting takes a while in a long book.
+    private var amounts: [String: Amount] = [:]
     private var saved = ContinuousClock.now
 
     /// How long questions of each sort take, in seconds. The first values are what Apple's model needed.
@@ -206,38 +225,38 @@ actor ReadingWorker {
 
     /// What only the author can let go on, also when they did already and it isn't done.
     var leftForAuthor: ReadingAmounts? {
-        var names: [SectionID: (questions: Int, words: Int)] = [:], ties = names
+        var names: [SectionID: Amount] = [:], ties = names
         for question in everythingOpen where access(question)?.waitsForAuthor ?? false {
-            let (questions, words) = amount(question)
-            if question.isAboutTies { ties[question.section, default: (0, 0)].questions += questions; ties[question.section]!.words += words } else {
-                names[question.section, default: (0, 0)].questions += questions
-                names[question.section]!.words += words
-            }
+            if question.isAboutTies { ties[question.section, default: Amount(nil)] += amount(question) } else { names[question.section, default: Amount(nil)] += amount(question) }
         }
         // Where it isn't known yet who is there, nobody can be asked how they are tied. That comes as soon as it is, after the
         // same yes, so it has to be in what the author sees before.
-        if model?.ties != nil, model?.tiesAccess.waitsForAuthor ?? false {
-            for (section, passages) in open where !passages.isEmpty {
-                let words = passages.reduce(0) { $0 + Asking.words(in: $1.request.passage) }, known = ties[section] ?? (0, 0)
-                ties[section] = (max(known.questions, 1), max(known.words, words))
+        if let asker = model?.ties, model?.tiesAccess.waitsForAuthor ?? false {
+            for (section, passages) in open {
+                guard let language = passages.first?.request.language else { continue }
+                let whole = TieQuestion(passage: passages.map(\.request.passage).joined(separator: "\n"), people: [], language: language)
+                let guess = Amount(asker.questions(for: whole)), known = ties[section]
+                if known.map({ $0.words < guess.words }) ?? true { ties[section] = guess }
             }
         }
-        func sum(_ all: [SectionID: (questions: Int, words: Int)]) -> ReadingAmount? {
-            all.isEmpty ? nil : ReadingAmount(chapters: all.count, words: all.values.reduce(0) { $0 + $1.words }, questions: all.values.reduce(0) { $0 + $1.questions })
+        func sum(_ all: [SectionID: Amount]) -> ReadingAmount? {
+            var sum = Amount(nil)
+            for one in all.values { sum += one }
+            return all.isEmpty ? nil : ReadingAmount(chapters: all.count, words: sum.words, questions: sum.questions, tokens: sum.tokens)
         }
         let chapters = Set(names.keys).union(ties.keys).count
         return chapters == 0 ? nil : ReadingAmounts(names: sum(names), ties: sum(ties), chapters: chapters)
     }
 
     /// Whoever asks says what they send, so what the author is shown can't be something else.
-    private func amount(_ question: Question) -> (questions: Int, words: Int) {
+    private func amount(_ question: Question) -> Amount {
         if let known = amounts[question.id] { return known }
-        let texts: [String]? = switch question {
-        case .names(let open): model?.names?.texts(for: open.request)
-        case .kind(let open): model?.phrases?.texts(for: open.question)
-        case .ties(let open): model?.ties?.texts(for: open.question)
+        let asked: [ModelQuestion]? = switch question {
+        case .names(let open): model?.names?.questions(for: open.request)
+        case .kind(let open): model?.phrases?.questions(for: open.question)
+        case .ties(let open): model?.ties?.questions(for: open.question)
         }
-        let new = (questions: texts?.count ?? 0, words: (texts ?? []).reduce(0) { $0 + Asking.words(in: $1) })
+        let new = Amount(asked)
         amounts[question.id] = new
         return new
     }

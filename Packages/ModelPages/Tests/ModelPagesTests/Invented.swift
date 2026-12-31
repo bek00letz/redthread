@@ -96,7 +96,7 @@ enum Invented {
     static let sonnet = AddedModel(OnlineCard(id: "claude-sonnet", name: "Claude Sonnet 5.6", holds: 200_000), at: anthropic)
     static let small = AddedModel(OnlineCard(id: "gpt-small", name: "GPT small"), at: openAI, isGoodForTies: false)
     static let book = Book(id: "book-1", title: "The Salt Ferry")
-    static let waiting = ReadingAmounts(ties: ReadingAmount(chapters: 41, words: 96_412, questions: 44), chapters: 41)
+    static let waiting = ReadingAmounts(ties: ReadingAmount(chapters: 41, words: 96_412, questions: 44, tokens: 210_424), chapters: 41)
 
     /// Stands in for Apple's model. It is never asked.
     static var apple: ReadingModel {

@@ -9,7 +9,7 @@ final class SettingsWindowController: NSWindowController {
     private let pages = SettingsPages()
 
     init() {
-        let window = NSWindow(contentViewController: pages)
+        let window = KeyOrderWindow(contentViewController: pages)
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.isRestorable = false

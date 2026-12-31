@@ -156,18 +156,40 @@ public struct ModelsSettings: View {
     }
 }
 
-/// What it is on the left, and what is chosen on the right. All menus are equally wide, whatever stands in them.
+/// What it is on the left, and what is chosen at the right edge, as in System Settings.
 private struct ChoiceRow<Choice: View>: View {
     let title: String, below: String
     @Environment(\.wordScale) private var scale
     @ViewBuilder let choice: Choice
 
     var body: some View {
-        HStack(spacing: 16) {
+        WordsAndControl(mostOfControl: (200 * min(max(scale, 1), 1.6)).rounded()) {
             TwoLines(title: title, below: below)
-            Spacer(minLength: 0)
-            choice.labelsHidden().truncationMode(.middle).frame(width: (200 * min(max(scale, 1), 1.6)).rounded())
+            choice.labelsHidden().truncationMode(.middle)
         }
+    }
+}
+
+/// The control is as wide as what stands in it, up to a limit, and ends where the row ends. The words get all the rest.
+struct WordsAndControl: Layout {
+    var mostOfControl: CGFloat
+    private static let between: CGFloat = 16
+
+    private func sizes(_ width: CGFloat?, _ subviews: Subviews) -> (words: CGSize, control: CGSize) {
+        let most = min(mostOfControl, width.map { max($0 / 2, 0) } ?? .infinity), wished = subviews[1].sizeThatFits(.unspecified)
+        let control = wished.width <= most ? wished : subviews[1].sizeThatFits(ProposedViewSize(width: most, height: nil))
+        return (subviews[0].sizeThatFits(ProposedViewSize(width: width.map { max($0 - control.width - Self.between, 0) }, height: nil)), control)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (words, control) = sizes(proposal.width, subviews)
+        return CGSize(width: proposal.width ?? words.width + Self.between + control.width, height: max(words.height, control.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (words, control) = sizes(bounds.width, subviews)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(words))
+        subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: ProposedViewSize(control))
     }
 }
 
