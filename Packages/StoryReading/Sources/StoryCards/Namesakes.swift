@@ -21,6 +21,14 @@ extension BookReading {
     /// The same as an answer to choose, where the others stand beside it.
     func choice(_ entity: StoryEntity, _ chapter: (SectionID) -> String) -> String { isAlone(entity) ? title(entity) : called(entity, chapter) }
 
+    /// The sentence somebody comes in with.
+    fileprivate func opening(_ passage: Passage) -> String? {
+        sentence(around: passage, lead: 12).map { found in
+            let words = (found.before + found.words + found.after).trimmingCharacters(in: .whitespaces), short = words.prefix(32)
+            return CardWords.quoted(short.count == words.count ? words : short.prefix(upTo: short.lastIndex(of: " ") ?? short.endIndex) + "…")
+        }
+    }
+
     private func isAlone(_ entity: StoryEntity) -> Bool {
         guard let shared = record.sharedName(of: entity.id) else { return true }
         return shared.all.compactMap(record.entity).count { $0.label == entity.label } == 1
@@ -34,7 +42,10 @@ extension BookReading {
         guard !isAlone(entity) || entity.label == plainName(of: shared) else { return nil }
         // Not what the book says of the others too.
         let others = Set(shared.people.filter { $0 != entity.id }.flatMap { facts(about: $0) }.map(\.said))
-        return facts(about: entity.id).first { !others.contains($0.said) }.map { CardWords.quoted($0.words.quote.string) }
+        if let fact = facts(about: entity.id).first(where: { !others.contains($0.said) }) { return CardWords.quoted(fact.words.quote.string) }
+        // Where they come in, unless that is another one's chapter too.
+        guard let first = entity.mentions.first, shared.people.contains(where: { $0 != entity.id && self.entity($0)?.mentions.first?.section == first.section }) else { return nil }
+        return opening(first.passage)
     }
 }
 
@@ -42,11 +53,11 @@ extension Fact {
     fileprivate var said: String { words.quote.string.lowercased() }
 }
 
-/// The places where a name of two people stands, chapter by chapter, for the author to say whom each one means.
+/// The places where a name of several people stands, chapter by chapter, for the author to say whom each one means.
 public struct NamesakeList: Hashable, Sendable {
     /// Whom a place or a chapter means.
     public enum Who: Hashable, Sendable {
-        case one(Int), both, unclear
+        case one(Int), several(Int), unclear
     }
 
     public struct Chapter: Hashable, Sendable {
@@ -80,6 +91,8 @@ public struct NamesakeList: Hashable, Sendable {
     public let explanation: String
     /// What each of them is called here, as long as they are being told apart.
     public let names: [String]
+    /// What to call one more, who is somebody new. They would be the next one after `names`.
+    public let another: String
     public let rows: [Row]
     /// What stays unclear, or why it can't be kept yet. Empty if there is nothing to say.
     public let remark: String
@@ -90,17 +103,18 @@ public struct NamesakeList: Hashable, Sendable {
         _ separation: Separation, in reading: BookReading, turned: Set<SectionID> = [], follow: (Passage) -> FollowedPassage, chapter: (SectionID) -> String
     ) {
         let isPlace = separation.kind == .known(.place)
-        title = "Two \(isPlace ? "places" : "people") called \(separation.name)"
+        title = "\(CardWords.several(separation.count, isPlace: isPlace)) called \(separation.name)"
         explanation = "Say who is meant where. The places nearby follow."
         let names = CardWords.names(of: separation, reading, chapter)
         self.names = names
+        another = names.count == 1 ? "The other \(separation.name)" : "Another \(separation.name)"
         func who(_ place: Int) -> Who { separation.person(at: place).map(Who.one) ?? .unclear }
         let numbers = Dictionary(grouping: separation.places.indices) { separation.places[$0].section }
         var seen: Set<SectionID> = []
         let sections = separation.places.map(\.section).filter { seen.insert($0).inserted }
         rows = sections.flatMap { section -> [Row] in
             let all = numbers[section]!, whos = Set(all.map(who))
-            let together: Who = whos.count == 1 ? whos.first! : whos.contains(.unclear) && whos.count == 2 ? .unclear : .both
+            let together: Who = whos.count == 1 ? whos.first! : whos.contains(.unclear) && whos.count == 2 ? .unclear : .several(whos.subtracting([.unclear]).count)
             let isOpen = (whos.count > 1 || whos.contains(.unclear)) != turned.contains(section)
             let head = Chapter(title: chapter(section), line: all.count == 1 ? "1 place" : "\(all.count) places", who: together, places: all, isOpen: isOpen, section: section)
             return [.chapter(head)] + (isOpen ? all : []).compactMap { number in
@@ -117,8 +131,8 @@ public struct NamesakeList: Hashable, Sendable {
         let unclear = separation.places.indices.count { separation.person(at: $0) == nil }
         canKeep = separation.isReady
         remark = Set(separation.places.indices.compactMap(separation.person)).count < 2
-            ? "First say where the other \(separation.name) is meant."
-            : unclear > 0 ? "\(unclear == 1 ? "1 place stays" : "\(unclear) places stay") unclear. What the book says there goes on neither card." : ""
+            ? "First say where \(separation.count == 2 ? "the other" : "another") \(separation.name) is meant."
+            : unclear > 0 ? "\(unclear == 1 ? "1 place stays" : "\(unclear) places stay") unclear. What the book says there goes on \(separation.count == 2 ? "neither" : "no") card." : ""
     }
 }
 
@@ -128,14 +142,17 @@ extension CardWords {
     /// "Old Tom" where the book says so. Otherwise the one who had the card keeps the name, and the other one is the other.
     static func names(of separation: Separation, _ reading: BookReading, _ chapter: (SectionID) -> String) -> [String] {
         let found = separation.people.map { person -> String? in
-            if separation.isNew { return person.byname.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
-            return person.id.flatMap(reading.record.entity).map { reading.choice($0, chapter) }
+            if let entity = person.id.flatMap(reading.record.entity), !separation.isNew { return reading.choice(entity, chapter) }
+            return person.byname.map { $0.prefix(1).uppercased() + $0.dropFirst() }
         }
+        let origins = separation.people.map { $0.origin.map { separation.places[$0] } }
         return found.enumerated().map { index, name in
-            guard let name, found.count(where: { $0 == name }) == 1 else {
-                return index == 0 ? separation.name : separation.people.count == 2 ? "The other \(separation.name)" : "Another \(separation.name)"
-            }
-            return name
+            if let name, found.count(where: { $0 == name }) == 1 { return name }
+            if index == 0 { return separation.name }
+            // Of more than two, each by where they come in.
+            guard found.count > 2, let origin = origins[index] else { return "The other \(separation.name)" }
+            let isAlone = origins.count { $0?.section == origin.section } == 1
+            return "\(separation.name), \(isAlone ? "from \(chapter(origin.section))" : reading.opening(origin.passage) ?? "")"
         }
     }
 }

@@ -56,10 +56,10 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
                 answers = [
                     Answer(title: "Person", reply: .kind(.person)), Answer(title: "Place", reply: .kind(.place)), Answer(title: "Neither", reply: .notAName),
                 ]
-            case .shared(let one):
+            case .shared(let one, let count):
                 let isPlace = reading.entity(one)?.kind == .known(.place)
-                words = "Is \(name(one)) one \(isPlace ? "place" : "person") or two?"
-                answers = [Answer(title: isPlace ? "One place" : "One person", reply: .onlyOne), Answer(title: isPlace ? "Two places…" : "Two people…", reply: .two)]
+                words = "Is \(name(one)) one \(isPlace ? "place" : "person") or \(CardWords.number(count))?"
+                answers = [Answer(title: isPlace ? "One place" : "One person", reply: .onlyOne), Answer(title: "\(CardWords.several(count, isPlace: isPlace))…", reply: .several)]
             case .meant(_, let people):
                 words = "Which \(question.passages.first?.quote.string ?? "") is this?"
                 answers = people.compactMap(reading.entity).map { Answer(title: reading.choice($0, chapter), reply: .one($0.id)) }

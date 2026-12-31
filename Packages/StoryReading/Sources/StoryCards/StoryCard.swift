@@ -92,8 +92,8 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
             case facts([FactAnswer]), who(AuthorAnswer)
             /// Show the places where the name stands: `BookReader.separation(of:)`.
             case tellApart(ItemID)
-            /// All with this name are one: `BookReader.join(_:)`.
-            case join(ItemID)
+            /// These two are one, or everybody with this name is if there is no second: `BookReader.join(_:with:)`.
+            case join(ItemID, with: ItemID?)
         }
         public let title: String
         public let answer: Answer
@@ -215,18 +215,24 @@ extension StoryCard {
         // Who is only known by words such as "her father" is not known by a name that could be settled everywhere.
         // Of several with one name, only that can be said of the name: which one is which.
         if let shared {
-            let others = shared.people.filter { $0 != entity.id }.compactMap(reading.entity), isPlace = known == .place
-            let join = shared.rest == entity.id || others.count != 1 ? "They are all one \(isPlace ? "place" : "person")" : "This is the same \(isPlace ? "place" : "person") as \(reading.called(others[0], chapter))"
-            corrections = [Correction(title: "Say which one is meant where…", answer: .tellApart(entity.id)), Correction(title: join, answer: .join(entity.id))]
+            let others = shared.rest == entity.id ? [] : shared.people.filter { $0 != entity.id }.compactMap(reading.entity), thing = known == .place ? "place" : "person"
+            corrections = [Correction(title: "Say which one is meant where…", answer: .tellApart(entity.id))]
+                + others.map { Correction(title: "This is the same \(thing) as \(reading.called($0, chapter))", answer: .join(entity.id, with: $0.id)) }
+                + (others.count == 1 ? [] : [Correction(title: "They are all one \(thing)", answer: .join(entity.id, with: nil))])
             return
         }
         corrections = !entity.isNamed ? [] : [
-            known == nil || entity.mentions.count < 2 ? nil : Correction(title: known == .place ? "This is two places…" : "This is two people…", answer: .tellApart(entity.id)),
+            known == nil || entity.mentions.count < 2 ? nil : Correction(
+                title: "This is \(CardWords.several(reading.record.signsOfSeveral(entity.id).count, isPlace: known == .place).lowercased())…", answer: .tellApart(entity.id)
+            ),
             entity.kind == .known(.person) ? nil : Correction(title: "This is a person", answer: .who(.kind(entity.label, .person, in: entity.world))),
             entity.kind == .known(.place) ? nil : Correction(title: "This is a place", answer: .who(.kind(entity.label, .place, in: entity.world))),
             Correction(title: "This is no person and no place", answer: .who(.notAName(entity.label, in: entity.world))),
         ].compactMap { $0 }
     }
+
+    /// That this is more than one, for where two things said of them don't match.
+    public var tellApart: Correction? { corrections.first { if case .tellApart = $0.answer { true } else { false } } }
 
     /// Where it is, and who says so if it isn't the story itself.
     private static func line(_ fact: Fact, _ reading: BookReading, _ chapter: String, isAuthors: Bool, isLater: Bool) -> String {

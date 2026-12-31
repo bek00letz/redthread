@@ -60,11 +60,11 @@ extension BookReader {
             case (.which(let one, let options), _): return try options.map { try tie(one, $0) { .different($0, $1, in: $2) } }
             case (.kind(let one), .kind(let kind)): return [.memory(.kind(try name(one), kind, in: world))]
             case (.kind(let one), _): return [.memory(.notAName(try name(one), in: world))]
-            case (.shared, .two): throw AnswerProblem.notAnAnswer
-            case (.shared(let one), _): return [.memory(.onlyOne(try name(one), in: world))]
+            case (.shared, .several): throw AnswerProblem.notAnAnswer
+            case (.shared(let one, _), _): return [.memory(.onlyOne(try name(one), in: world))]
             case (.meant(_, _), .one(let who)):
                 // The others are found by the words the author points at, because the name is not only theirs.
-                let first = reading.record.sharedName(of: who).map { $0.bare ?? $0.before }
+                let first = reading.record.sharedName(of: who)?.first
                 return try question.passages.map { .memory(.mention(try now($0), is: who), called: first == who ? try name(who) : nil) }
             case (.meant, _): throw AnswerProblem.notAnAnswer
             case (.inside(let inner, let outer), _):

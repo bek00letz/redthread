@@ -66,13 +66,16 @@ struct SharedSigns: Sendable {
             found.people = [.first] + newcomers.map { .new($0, $0.side) }
             for (index, one) in newcomers.enumerated() { found.sides[newcomers.count == 1 ? one.side.direction : one.side] = index + 1 }
             if Set(newcomers.map(\.side.direction)).count == 1 { found.sides[newcomers[0].side.opposite] = 0 }
-            let who = Namesakes.Sides(known: found.sides, people: found.people.count)
+            let who = Namesakes.Sides(known: found.sides, people: Set(found.people.indices))
             if !signs.contains(where: { who[$0.side] == 0 }) { found.bare = 0 }
         } else {
             let marks = numbers.count > 1 ? numbers : sides.count == 2 ? [.elder, .younger] : []
             found.people = marks.map { .new(nil, $0) }
             found.sides = Dictionary(uniqueKeysWithValues: marks.enumerated().map { ($0.element, $0.offset) })
         }
+        // What each word means now holds when the author knows of more people.
+        let who = Namesakes.Sides(known: found.sides, people: Set(found.people.indices))
+        for side in Set(signs.map(\.side)) { if let one = who[side] { found.sides[side] = one } }
         // Old Tom, young Tom and one more.
         if found.bare == nil, !found.people.isEmpty, stated == found.people.count + 1 {
             found.bare = found.people.count
@@ -140,8 +143,9 @@ extension Resolver {
                     name.people += authors
                 } else {
                     // The author told them apart in their own way. Those are the people, and "old" means whom the author says it does.
-                    name = SharedName(people: [holder] + authors, bare: holder, isAuthors: true)
+                    name = SharedName(people: [holder] + authors, bare: holder)
                 }
+                name.authors = Set(authors)
             }
             if name.people.count > 1 {
                 apply(name, entity, found, said)
@@ -198,7 +202,9 @@ extension Resolver {
         let rule = Namesakes(name), guesses = rule.guesses(all, people: name.people.count)
         var name = name
         let sides = rule.sides(all, people: name.people.count)
-        name.sides = sides.known.mapValues { name.people[$0] }
+        let everyone = name.people
+        name.sides = sides.known.mapValues { everyone[$0] }
+        if sides.people.count > 1 { name.people = everyone.enumerated().filter { sides.people.contains($0.offset) }.map(\.element) }
         let holder = name.bare ?? name.rest ?? entity.id, isAuthors = places.contains { $0.settled != nil }
         var mentions: [ItemID: [Mention]] = [:], asked: Set<Int> = []
         for (place, guess) in zip(places, guesses) {
@@ -215,7 +221,7 @@ extension Resolver {
                     record.questions.append(question(.meant(holder, name.people), entity.world, [.severalShareThisName], [], [mention.passage]))
                 }
             }
-            mentions[guess.person.map { name.people[$0] } ?? holder, default: []].append(mention)
+            mentions[guess.person.map { everyone[$0] } ?? holder, default: []].append(mention)
         }
         for id in name.all {
             let known = record.entities.firstIndex { $0.id == id }
@@ -227,7 +233,7 @@ extension Resolver {
             let elsewhere = isOther ? one.mentions.filter { !here.contains($0.passage) } : []
             one.mentions = (elsewhere + mine).sorted { $0.spot < $1.spot }
             // Somebody with a card of their own is called what they were.
-            if elsewhere.isEmpty { one.names = names(of: one, entity, name, found) { side in sides[side].map { name.people[$0] } == id } }
+            if elsewhere.isEmpty { one.names = names(of: one, entity, name, found) { side in sides[side].map { everyone[$0] } == id } }
             if let known { record.entities[known] = one } else { record.entities.append(one) }
         }
         record.shared.append(name)

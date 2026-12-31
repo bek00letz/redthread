@@ -4,7 +4,7 @@ import ProjectModel
 import StoryCards
 import StoryMemory
 
-/// Which of two with one name is meant where, in the place of the card. Everything is filled in as far as the book shows it,
+/// Which of several with one name is meant where, in the place of the card. Everything is filled in as far as the book shows it,
 /// so the author only corrects what is wrong: a whole chapter at once, or one place, which the others nearby follow.
 /// Nothing is kept before they press the button.
 final class TellApartPage: NSViewController {
@@ -128,13 +128,15 @@ final class TellApartPage: NSViewController {
     private func words(_ who: NamesakeList.Who) -> String {
         switch who {
         case .one(let person): shown?.names[person] ?? ""
-        case .both: "Both"
+        case .several(let count): shown?.names.count == 2 ? "Both" : "\(count) of them"
         case .unclear: "Not clear"
         }
     }
 
     private func choices(_ who: NamesakeList.Who, _ places: [Int]) -> [NSMenuItem] {
-        (shown?.names ?? []).enumerated().map { person, name in
+        guard let shown else { return [] }
+        // One more is always possible. Families use a name again and again.
+        return (shown.names + [shown.another]).enumerated().map { person, name in
             let item = NSMenuItem.doing(name, isChosen: who == .one(person)) { [weak self] in self?.onSay(person, places) }
             if person < 9 { (item.keyEquivalent, item.keyEquivalentModifierMask) = ("\(person + 1)", []) }
             return item
@@ -150,7 +152,7 @@ final class TellApartPage: NSViewController {
 
     /// The number of a person, as it stands in the menus, for the chosen row.
     private func say(_ digit: Int) -> Bool {
-        guard let row = list.chosen, let names = shown?.names, (1...names.count).contains(digit) else { return false }
+        guard let row = list.chosen, let names = shown?.names, (1...names.count + 1).contains(digit) else { return false }
         switch row {
         case .chapter(let chapter): onSay(digit - 1, chapter.places)
         case .place(let place): onSay(digit - 1, [place.number])
@@ -167,8 +169,8 @@ final class TellApartPage: NSViewController {
 private final class WhoButton: FooterButton {
     var choices: () -> [NSMenuItem] = { [] }
 
-    override init() {
-        super.init()
+    init() {
+        super.init(height: 24)
         image = NSImage(systemSymbolName: "chevron.up.chevron.down", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9, weight: .medium))
         imagePosition = .imageTrailing
         imageHugsTitle = true
@@ -177,6 +179,9 @@ private final class WhoButton: FooterButton {
         setAccessibilityRole(.popUpButton)
         setContentHuggingPriority(.required, for: .horizontal)
     }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
 
     @objc private func open() {
         let menu = NSMenu()
@@ -295,9 +300,7 @@ private final class NamesakePlaceCell: NSTableCellView, ListCell {
         words.toolTip = sentence
         words.setAccessibilityLabel([sentence, called, row.isSaid ? "You said so" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         words.spokenActions = {
-            choices().compactMap { item in
-                item.action.map { action in NSAccessibilityCustomAction(name: item.title) { NSApp.sendAction(action, to: item.target, from: item) } }
-            }
+            NSAccessibilityCustomAction.doing(choices())
         }
         who.choices = choices
         who.setAccessibilityLabel("Who is meant: \(called)")
@@ -326,5 +329,14 @@ private final class NamesakePlaceCell: NSTableCellView, ListCell {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         dress(place, isInHand: false)
+    }
+}
+
+extension NSAccessibilityCustomAction {
+    /// What a menu offers, for VoiceOver.
+    static func doing(_ items: [NSMenuItem]) -> [NSAccessibilityCustomAction] {
+        items.compactMap { item in
+            item.action.map { action in NSAccessibilityCustomAction(name: item.title) { NSApp.sendAction(action, to: item.target, from: item) } }
+        }
     }
 }

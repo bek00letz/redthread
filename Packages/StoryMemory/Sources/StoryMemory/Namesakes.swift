@@ -23,7 +23,7 @@ public enum Side: Hashable, Sendable {
     }
 
     /// Older or younger, whatever else the word says.
-    var direction: Side {
+    public var direction: Side {
         switch self {
         case .elder, .numbered(1), .related(.parent), .related(.grandparent), .related(.uncle): .elder
         case .younger, .numbered, .related: .younger
@@ -41,8 +41,8 @@ public struct SharedName: Hashable, Sendable {
     public var rest: ItemID?
     /// Whom words beside the name mean, such as "old".
     public var sides: [Side: ItemID] = [:]
-    /// The author told them apart, and not the text.
-    public var isAuthors = false
+    /// Those of whom only the author knows, and not the text.
+    public var authors: Set<ItemID> = []
     /// Whom the name meant before a second one came into the story, and where that was.
     public var before: ItemID?
     public var opening: Mention.Spot?
@@ -113,12 +113,13 @@ public struct Namesakes: Sendable {
         var known: [Side: Int]
         /// The author said that the same word means now one and now the other.
         var unsure: Set<Side> = []
-        var people: Int
+        /// Everyone who is anywhere.
+        var people: Set<Int>
 
         /// "Old Tom" is the only one of them who is older. "His nephew Tom" may be somebody else again, unless they are two.
         subscript(side: Side) -> Int? {
             if let one = known[side] { return one }
-            guard !unsure.contains(side), side == side.direction || people == 2 else { return nil }
+            guard !unsure.contains(side), side == side.direction || people.count == 2 else { return nil }
             let found = Set(known.filter { $0.key.direction == side.direction }.values)
             return found.count == 1 ? found.first : nil
         }
@@ -126,14 +127,19 @@ public struct Namesakes: Sendable {
 
     /// With what the author said of places with such a word.
     func sides(_ places: [Place], people: Int) -> Sides {
-        var found = Sides(known: sides, people: people)
+        var found = Sides(known: sides, people: Set(0..<people))
+        // Whoever the author found to be somebody else everywhere is nobody any more.
+        found.people = found.people.filter { one in
+            one == 0 || one == bare || places.contains { $0.settled == one || $0.settled == nil && ($0.shown ?? $0.side.flatMap { found[$0] }) == one }
+        }
+        found.known = found.known.filter { found.people.contains($0.value) }
         for (side, places) in Dictionary(grouping: places.filter { $0.side != nil }, by: { $0.side! }) {
             let said = Set(places.compactMap(\.settled))
             if said.count == 1 { found.known[side] = said.first } else if said.count > 1 { (found.known[side], _) = (nil, found.unsure.insert(side)) }
         }
         // Of two, the other one is the other one.
-        for side in [Side.elder, .younger] where people == 2 && found[side] == nil && !found.unsure.contains(where: { $0.direction == side }) {
-            if let one = found[side.opposite] { found.known[side] = 1 - one }
+        for side in [Side.elder, .younger] where found.people.count == 2 && found[side] == nil && !found.unsure.contains(where: { $0.direction == side }) {
+            if let one = found[side.opposite] { found.known[side] = found.people.first { $0 != one } }
         }
         return found
     }
@@ -155,13 +161,11 @@ public struct Namesakes: Sendable {
         return places.map { place in
             if let one = place.settled { return .settled(one) }
             if let one = place.shown ?? place.side.flatMap({ sides[$0] }) { return .shown(one) }
-            if !isAuthors, let before, let opening, place.spot < opening { return .near(before) }
-            for signs in [scenes[place.spot.scene], chapters[place.section]] {
-                guard let signs else { continue }
-                if !signs.said.isEmpty { return signs.said.count == 1 ? .near(signs.said.first!) : .open }
-                // "Old Tom looked at Tom": next to somebody who is called something else, the bare name may be either.
-                if !signs.shown.isEmpty { return bare == nil && signs.shown.count == 1 ? .alone(signs.shown.first!) : .open }
-            }
+            let nearby = [scenes[place.spot.scene], chapters[place.section]].compactMap(\.self)
+            if let said = nearby.first(where: { !$0.said.isEmpty })?.said { return said.count == 1 ? .near(said.first!) : .open }
+            if let before, let opening, place.spot < opening { return .near(before) }
+            // "Old Tom looked at Tom": next to somebody who is called something else, the bare name may be either.
+            if let shown = nearby.first(where: { !$0.shown.isEmpty })?.shown { return bare == nil && shown.count == 1 ? .alone(shown.first!) : .open }
             return bare.map { isAuthors ? .near($0) : .alone($0) } ?? .open
         }
     }

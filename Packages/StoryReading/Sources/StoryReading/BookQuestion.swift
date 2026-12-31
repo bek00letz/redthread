@@ -41,8 +41,8 @@ public enum Reply: Hashable, Sendable {
     case notAName
     /// Everyone called this is one.
     case onlyOne
-    /// There are two. That alone says nothing about who is meant where, so it can't be kept: show `BookReader.separation(of:)`.
-    case two
+    /// There are several. That alone says nothing about who is meant where, so it can't be kept: show `BookReader.separation(of:)`.
+    case several
     /// These two don't match, and that's how it should be.
     case bothRight
     /// These words say nothing about anyone.
@@ -63,9 +63,9 @@ extension BookQuestion {
         var asked = left(questions), first: [ItemID: BookQuestion] = [:]
         for question in asked {
             guard let who = question.clashAbout, first[who] == nil, let world = record.entity(who)?.world else { continue }
-            let isAsked = asked.contains { if case .who(let one) = $0.subject { one.subject == .shared(who) } else { false } }
+            let isAsked = asked.contains { if case .who(let one) = $0.subject, case .shared(who, _) = one.subject { true } else { false } }
             guard isAsked || record.hints[who] != nil else { continue }
-            let isOne = BookQuestion(MemoryQuestion(isOne: who, in: world, evidence: question.passages), record)
+            let isOne = BookQuestion(MemoryQuestion(isOne: who, or: record.signsOfSeveral(who).count, in: world, evidence: question.passages), record)
             if isAsked || !left([isOne]).isEmpty { first[who] = isOne }
         }
         guard !first.isEmpty else { return asked }
@@ -101,9 +101,9 @@ extension BookQuestion {
         case .kind(let one):
             about = [one]
             replies = [.kind(.person), .kind(.place), .notAName] + [.notThisOne]
-        case .shared(let one):
+        case .shared(let one, _):
             about = [one]
-            replies = [.onlyOne, .two] + [.notThisOne]
+            replies = [.onlyOne, .several] + [.notThisOne]
         case .meant(let one, let people):
             about = [one] + people.filter { $0 != one }
             replies = people.map(Reply.one) + [.notThisOne]

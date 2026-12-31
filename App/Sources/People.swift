@@ -35,7 +35,7 @@ final class PeopleController: NSViewController {
     /// The card that is open, under the identity it was opened with.
     private(set) var open: ItemID?
     private var visit = CardVisit()
-    /// Two with one name, as long as the author is telling them apart. Nothing of it is kept yet.
+    /// Several with one name, as long as the author is telling them apart. Nothing of it is kept yet.
     private(set) var separation: Separation?
     /// Chapters they opened or closed there.
     private var turned: Set<SectionID> = []
@@ -203,8 +203,8 @@ final class PeopleController: NSViewController {
     }
 
     private func answer(_ question: CardQuestion, _ reply: Reply) {
-        // That there are two says nothing yet about which one is where.
-        if reply == .two, let open { return tellApart(open) }
+        // That there are several says nothing yet about which one is where.
+        if reply == .several, let open { return tellApart(open) }
         keep { try reader?.answer(question.question, reply) }
     }
 
@@ -214,7 +214,7 @@ final class PeopleController: NSViewController {
             switch answer {
             case .facts(let answers): try reader?.keep(answers)
             case .who(let answer): try reader?.keep(answer)
-            case .join(let id): try reader?.join(id)
+            case .join(let id, let other): try reader?.join(id, with: other)
             case .tellApart: break
             }
         }
@@ -250,7 +250,7 @@ final class PeopleController: NSViewController {
         refresh()
     }
 
-    // MARK: Two with one name
+    // MARK: Several with one name
 
     private func tellApart(_ id: ItemID) {
         session.attention.turned()

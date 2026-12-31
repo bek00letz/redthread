@@ -68,6 +68,11 @@ final class CardPage: NSViewController {
             if self?.card?.question?.asksToChange == true { self?.onLeave() }
         }
         foot.onAnswer = { [weak self] in self?.onAnswer($0, $1) }
+        // Two that don't match may be two people. No button of its own: it is in the "…" above as well.
+        foot.more = { [weak self] in
+            guard let self, let card, card.question?.asksToChange == true, let apart = card.tellApart else { return [] }
+            return [.doing(apart.title) { [weak self] in self?.onCorrect(apart.answer) }]
+        }
 
         view = NSView()
         foot.translatesAutoresizingMaskIntoConstraints = false

@@ -53,9 +53,15 @@ extension StoryRecord {
     /// reading, or whoever alone is called what the answer says. An identity may change with a rename or on another Mac.
     public func meant(by decision: Decision, in project: Project) -> ItemID? {
         guard decision.subjects.count == 1, decision.subjects[0].form == .item else { return nil }
-        let id = ItemID(decision.subjects[0].uuid)
+        return whoIsNow(ItemID(decision.subjects[0].uuid), called: decision.names.first, in: decision.world, project)
+    }
+
+    /// Who somebody kept in the project is in this reading. Everything that belongs to a person or a place goes by this one rule.
+    /// - Parameter name: what they are called, if they can be found by it.
+    /// - Returns: the same identity if nobody is found.
+    public func whoIsNow(_ id: ItemID, called name: ExactString?, in world: WorldID?, _ project: Project) -> ItemID {
         if let item = project.item(id) { return item.id }
-        guard entity(id) == nil, let name = decision.names.first, let world = decision.world else { return id }
+        guard entity(id) == nil, let name, let world else { return id }
         // Whoever was told apart from somebody with the same name is never taken for that one.
         let apart = project.toldApart
         guard !apart.contains(id) else { return id }

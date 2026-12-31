@@ -47,7 +47,8 @@ struct NamesakeTests {
     private func meant(_ separation: Separation, _ people: [ItemID], _ reader: BookReader) -> [Int?] {
         separation.places.map { place in
             for (number, id) in people.enumerated() {
-                if reader.reading!.entity(id)!.mentions.contains(where: { $0.passage == place.passage && !$0.isOpen }) { return number }
+                // Whoever is nobody any more leads to whoever has their places.
+                if reader.reading!.record.entity(id)?.mentions.contains(where: { $0.passage == place.passage && !$0.isOpen }) == true { return number }
             }
             return nil
         }
@@ -55,18 +56,22 @@ struct NamesakeTests {
 
     // MARK: Telling them apart
 
-    @Test func whatIsShownIsWhatTheNextReadingSays() async throws {
-        let chapters = [
+    @Test(arguments: [
+        [
             "Tom built the mill. Tom slept.", "Old Tom sat by the stove. Then Tom woke, and Ilse saw Tom go.", "They saw Tom swim. Tom laughed.",
             "Nobody liked old Tom. Tom ate.", "Later Tom left.",
-        ]
+        ],
+        // The text knows of three, and the author may know better.
+        ["They saw Tom teach his son Tom. Tom slept.", "Later Tom saw his grandson Tom.", "They saw old Tom. Then Tom ate.", "They heard young Tom sing. Tom left."],
+        ["They saw old Tom scold young Tom. Then Tom left.", "Later Tom came back. Tom ate.", "Nobody liked old Tom."],
+    ]) func whatIsShownIsWhatTheNextReadingSays(chapters: [String]) async throws {
         var dice = Dice(11)
         for _ in 0..<25 {
             let reader = try await open(chapters)
-            for _ in 0..<2 {
+            for _ in 0..<3 {
                 var separation = try #require(reader.separation(of: try tom(reader)))
                 for _ in 0..<Int.random(in: 1...3, using: &dice) {
-                    separation.say(Int.random(in: 0...1, using: &dice), at: [Int.random(in: separation.places.indices, using: &dice)])
+                    separation.say(Int.random(in: 0...min(3, separation.people.count), using: &dice), at: [Int.random(in: separation.places.indices, using: &dice)])
                 }
                 guard separation.isReady else { continue }
                 let people = try reader.keep(separation)
@@ -170,6 +175,73 @@ struct NamesakeTests {
         await reader.close()
     }
 
+    // MARK: More than two
+
+    @Test func threeAreToldApartLikeTwo() async throws {
+        let reader = try await open(["They saw Tom swim. Tom had red hair.", "They heard Tom sing.", "They found Tom asleep.", "Nobody missed Tom."])
+        var separation = try #require(reader.separation(of: try tom(reader)))
+        #expect(separation.people.count == 1 && separation.count == 2)
+        separation.say(1, at: [2])
+        separation.say(2, at: [3])
+        #expect(separation.people.count == 3 && separation.places.indices.map(separation.person) == [0, 0, 1, 2, 0])
+        let list = NamesakeList(separation, in: reader.reading!, follow: reader.place) { "Chapter \($0)" }
+        #expect(list.title == "Three people called Tom" && list.another == "Another Tom" && Set(list.names).count == 3 && !list.names.contains { $0.contains("(") })
+        // Somebody nobody is meant by any more is not kept.
+        var fewer = separation
+        fewer.say(1, at: [3])
+        #expect(fewer.people.count == 2)
+        let before = reader.session.project, people = try reader.keep(separation)
+        try await wait { reader.isAtRest }
+        #expect(reader.reading!.record.shared.first?.people == people && meant(separation, people, reader) == [0, 0, 1, 2, 0])
+        // Two of them are one after all, and the third stays who that is.
+        let menu = try card(people[1], reader).corrections
+        #expect(menu.map(\.answer) == [
+            .tellApart(people[1]), .join(people[1], with: people[0]), .join(people[1], with: people[2]), .join(people[1], with: nil),
+        ])
+        #expect(Set(menu.map(\.title)).count == 4)
+        let words = try #require(reader.session.project.passage(in: separation.places[3].passage.block, 0..<21))
+        try reader.keep(.fact(words, of: people[2], .habits))
+        try await wait { reader.isAtRest }
+        try reader.join(people[2], with: people[1])
+        try await wait { reader.isAtRest }
+        #expect(reader.reading!.record.shared.first?.people == [people[0], people[1]] && meant(separation, people, reader) == [0, 0, 1, 1, 0])
+        #expect(reader.reading!.facts(about: people[1]).contains { $0.words == words && $0.judgement == .author } && reader.lostAnswers.isEmpty)
+        reader.session.undo()
+        reader.session.undo()
+        reader.session.undo()
+        #expect(reader.session.project == before)
+        await reader.close()
+    }
+
+    @Test func oneMoreThanTheTextKnows() async throws {
+        let reader = try await open(["They saw Tom teach his grandson Tom. Tom had red hair.", "They heard Tom sing.", "They found old Tom asleep.", "Nobody missed Tom."])
+        var separation = try #require(reader.separation(of: try tom(reader)))
+        #expect(!separation.isNew && separation.people.count == 2)
+        let place = try #require(separation.places.indices.last)
+        separation.say(2, at: [place])
+        let people = try reader.keep(separation)
+        try await wait { reader.isAtRest }
+        #expect(reader.reading!.record.shared.first?.people == people && people.count == 3)
+        #expect(meant(separation, people, reader) == separation.places.indices.map(separation.person))
+        #expect((0..<2).map(separation.person) == [0, 1])
+        // Whom the text told apart can be joined with one of the others too.
+        try reader.join(people[1], with: people[0])
+        try await wait { reader.isAtRest }
+        #expect(reader.reading!.record.shared.first?.people == [people[0], people[2]] && reader.lostAnswers.isEmpty)
+        try reader.join(people[2])
+        try await wait { reader.isAtRest }
+        #expect(reader.reading!.record.shared.isEmpty && reader.reading!.entity(people[0])?.mentions.count == separation.places.count)
+        await reader.close()
+    }
+
+    @Test func threeAreAskedAbout() async throws {
+        let reader = try await open(["There were three Toms in the mill.", "They saw old Tom swim. Then Tom left."]), id = try tom(reader)
+        let asked = try #require(try card(id, reader).question)
+        #expect(asked.words == "Is Tom one person or three?" && asked.answers.map(\.title) == ["One person", "Three people…"])
+        #expect(try card(id, reader).corrections.first?.title == "This is three people…")
+        await reader.close()
+    }
+
     // MARK: Asking
 
     @Test func whoComesBeforeWhatDoesNotMatch() async throws {
@@ -178,7 +250,7 @@ struct NamesakeTests {
         #expect(!reader.questions.contains(where: isClash))
         let asked = try #require(try card(id, reader).question)
         #expect(asked.words == "Is Tom one person or two?" && asked.quotes.count == 2 && asked.answers.map(\.title) == ["One person", "Two people…"])
-        #expect(throws: AnswerProblem.notAnAnswer) { try reader.answer(question, .two) }
+        #expect(throws: AnswerProblem.notAnAnswer) { try reader.answer(question, .several) }
         // One person: now it is a contradiction.
         try reader.answer(question, .onlyOne)
         try await wait { reader.isAtRest }
@@ -242,7 +314,7 @@ struct NamesakeTests {
         #expect(entries[0].line.contains("red") && entries[1].line.contains("black"), "\(entries.map(\.line))")
         #expect(!list().contains { $0.name.contains("(") })
         let menu = try card(people[1], reader).corrections
-        #expect(menu.map(\.answer) == [.tellApart(people[1]), .join(people[1])] && menu[1].title.hasPrefix("This is the same person as Tom, “"))
+        #expect(menu.map(\.answer) == [.tellApart(people[1]), .join(people[1], with: people[0])] && menu[1].title.hasPrefix("This is the same person as Tom, “"))
         #expect(try card(people[1], reader).line.hasPrefix("Person · “"))
         await reader.close()
     }
