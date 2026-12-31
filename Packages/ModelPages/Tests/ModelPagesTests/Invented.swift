@@ -59,15 +59,31 @@ final class PretendHelper: OnlineHelping, Transport, Notebook {
         if isFull { throw CocoaError(.fileWriteOutOfSpace) }
         state.withLock { $0.pages[name] = data }
     }
-    func setAside(_ name: String) throws {}
+    func setAside(_ name: String) throws { state.withLock { $0.pages[name + " aside"] = $0.pages.removeValue(forKey: name) } }
+    func hasSetAside(_ name: String) throws -> Bool { state.withLock { $0.pages[name + " aside"] != nil } }
+    /// The file is damaged, or gone.
+    func put(_ text: String?, _ name: String) { state.withLock { $0.pages[name] = text.map { Data($0.utf8) } } }
+    var yeses: [Yes] { get async { if case .yeses(let all, _) = await Helper(self, self).reply(to: .yeses(book: nil)) { all } else { [] } } }
+    var sent: [Sent] { get async { if case .sent(let all, _) = await Helper(self, self).reply(to: .sent(book: nil)) { all } else { [] } } }
 }
 
 actor PretendKeys: KeyStore {
     private(set) var all: [ServiceAddress: ServiceKey] = [:]
     var problem: KeyProblem?
+    /// Called while a key is being kept, before that is done.
+    var whileKeeping: (@Sendable () async -> Void)?
     func fail(_ problem: KeyProblem?) { self.problem = problem }
-    func key(for address: ServiceAddress) throws(KeyProblem) -> ServiceKey? { all[address] }
-    func keep(_ key: ServiceKey) throws(KeyProblem) { if let problem { throw problem } else { all[key.address] = key } }
+    func whileKeeping(_ body: (@Sendable () async -> Void)?) { whileKeeping = body }
+    func key(for address: ServiceAddress) throws(KeyProblem) -> ServiceKey? {
+        if problem == .ofAnotherBuild { throw .ofAnotherBuild }
+        return all[address]
+    }
+    func keep(_ key: ServiceKey) async throws(KeyProblem) {
+        let body = whileKeeping
+        whileKeeping = nil
+        await body?()
+        if let problem { throw problem } else { all[key.address] = key }
+    }
     func forget(_ address: ServiceAddress) throws(KeyProblem) { if let problem { throw problem } else { all[address] = nil } }
 }
 

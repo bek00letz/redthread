@@ -31,8 +31,14 @@ public enum ReadOutcome: Sendable {
     // Nothing is wanted of one service before all of them have a yes.
     for part in wanted {
         switch try? await models.helper.send(.yeses(book: book.id)) {
-        case .yeses(let yeses):
-            if !yeses.contains(where: { $0.address == part.model.service.address }) { return .ask(Consent(book, to: part.model, for: part.jobs, part.amount)) }
+        case .yeses(let yeses, _):
+            let address = part.model.service.address
+            guard yeses.contains(where: { $0.address == address }) else {
+                var consent = Consent(book, to: part.model, for: part.jobs, part.amount)
+                consent.reason = models.reason(book, address)
+                return .ask(consent)
+            }
+            models.remember(book, address)
         case .problem(let problem): return stopped(problem, part.model)
         default: return stopped(.noHelper, part.model)
         }
@@ -66,7 +72,7 @@ struct ConsentButton: View {
             defer { isSending = false }
             switch try? await models.helper.send(.sayYes(book: consent.book.id, consent.service, words: consent.amount.words)) {
             case .done:
-                models.remember(consent.book)
+                models.remember(consent.book, consent.service.address)
                 onDone(await begin(consent.book, waiting, models))
             case .problem(let problem): onDone(.problem(problem, consent.model))
             default: onDone(.problem(.noHelper, consent.model))

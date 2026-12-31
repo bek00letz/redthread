@@ -26,7 +26,7 @@ public struct ModelsSettings: View {
 
     @Environment(\.wordScale) private var scale
     @Environment(\.mostHeight) private var mostHeight
-    @State private var notForgotten: Service?
+    @State private var left: (service: Service, what: Models.Leftovers)?
 
     public var body: some View {
         Scrolling(most: mostHeight) { page }
@@ -42,10 +42,16 @@ public struct ModelsSettings: View {
                 }
             }
             .confirmationDialog("Remove \(leaving?.name ?? "")?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { model in
-                Button("Remove", role: .destructive) { Task { notForgotten = await models.remove(model) ? nil : model.service } }
+                Button("Remove", role: .destructive) {
+                    Task {
+                        left = (model.service, await models.remove(model))
+                        // Only now it is known which books may no longer be sent.
+                        await books.look()
+                    }
+                }
             } message: { model in
                 let isLast = !models.choices.added.contains { $0.id != model.id && $0.service.address == model.service.address }
-                Text("What it found stays." + (isLast ? " The key for \(model.service.name) is taken out of your Mac’s keychain." : ""))
+                Text("What it found stays." + (isLast ? " The key for \(model.service.name) is taken out of your Mac’s keychain, and no book may be sent there any more." : ""))
             }
     }
 
@@ -64,10 +70,8 @@ public struct ModelsSettings: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            if let notForgotten {
-                Text("The key for \(notForgotten.name) couldn’t be taken out of your keychain. You can delete it in the app Keychain Access.")
-                    .words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
-            }
+            if let left, left.what.contains(.key) { note("A key for \(left.service.name) is still in your keychain, and this app couldn’t take it out. You can delete it in the app Keychain Access.") }
+            if let left, left.what.contains(.yeses) { note("This Mac couldn’t note that no more books go to \(left.service.name). Without the key nothing goes there. Press Stop below to try again.") }
             sent
             Button("Add a model…") { open { Adding(models, onDone: $0) } }.buttonStyle(QuietButtonStyle())
         }
@@ -124,7 +128,7 @@ public struct ModelsSettings: View {
     @ViewBuilder private var sent: some View {
         if let entries = books.entries, !entries.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Heading("Books that may be sent")
+                Heading(entries.contains { $0.isAllowed } ? "Books that may be sent" : "Books that were sent")
                 Rows {
                     ForEach(entries) { entry in
                         HStack(spacing: 8) {
@@ -140,7 +144,12 @@ public struct ModelsSettings: View {
                 }
             }
         }
-        if let problem = books.problem, models.hasAdded { Text(problem).words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true) }
+        ForEach(books.missing, id: \.self) { note($0) }
+        if let problem = books.problem, models.hasAdded { note(problem) }
+    }
+
+    private func note(_ words: String) -> some View {
+        Text(words).words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
     }
 }
 

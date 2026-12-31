@@ -28,12 +28,12 @@ struct Pictures {
     }
 
     private func adding(_ bench: Bench, _ service: Service? = Invented.anthropic, _ prepare: (PretendHelper) -> Void) async throws -> Adding {
-        let adding = Adding(bench.models, rest: .zero) {}
+        let adding = Adding(bench.models) {}
         prepare(bench.helper)
         adding.choose(service)
         if service == nil { (adding.name, adding.address) = ("Tarrow Models", "https://models.example/v1") }
         adding.key = Invented.secret
-        if service == nil { adding.again() }
+        adding.go()
         try await wait { switch adding.check { case .works, .problem: true; default: false } }
         return adding
     }
@@ -49,6 +49,10 @@ struct Pictures {
         try keep("2-another-service") { AddModelPage(other) }
         let works = try await adding(bench) { $0.answer(models: ["Claude Sonnet 5.6", "Claude Opus 5.6"]) }
         try keep("2-key-works") { AddModelPage(works) }
+        let another = Adding(bench.models) {}
+        another.choose(Invented.openAI)
+        another.key = "sk-ant-invented"
+        try keep("2-key-of-another-service") { AddModelPage(another) }
         let wrong = try await adding(bench) { $0.refuse(401) }
         try keep("2-key-wrong") { AddModelPage(wrong) }
         let poor = try await adding(bench) { $0.refuse(402, "billing_error") }
@@ -73,6 +77,9 @@ struct Pictures {
         try keep("3-the-yes-unknown-service-long-name") {
             page(Consent(Book(id: "b", title: "The Salt Ferry, or What the Tide Left on the Steps of Marrow End"), to: Self.long, for: [.names, .ties], Invented.waiting.ties!), problem: .notNoted)
         }
+        var again = consent
+        again.reason = .anotherFile
+        try keep("3-the-yes-for-a-copy") { page(again) }
         try keep("3-the-yes-largest-text", scale: 37 / 17) { page(consent) }
         let question = ModelQuestion("You read fiction. You get a passage and the people in it.\nSay how they are tied to each other.", about: "Passage:\n\(TryOut.page)\n\nPeople:\nWenna Tarrow, Wenna\nCorin", mostTokens: 9)
         try keep("3-what-is-sent") { page(consent, showing: question) }
@@ -86,7 +93,7 @@ struct Pictures {
         let key = ServiceKey(Invented.secret, for: Invented.anthropic.address)!
         for (book, title) in [("book-1", "The Salt Ferry"), ("book-2", "Three Bells")] {
             _ = try await bench.helper.send(.sayYes(book: book, Invented.anthropic, words: 100_000))
-            models.remember(Book(id: book, title: title))
+            models.remember(Book(id: book, title: title), Invented.anthropic.address)
         }
         for (job, chapters) in [("ties", 41), ("names", 3)] {
             for chapter in 0..<chapters {
@@ -101,6 +108,10 @@ struct Pictures {
         try keep("4-settings-larger-text", scale: 26 / 17) { ModelsSettings(models, books) }
         let entry = try #require(books.entries?.first { !$0.lines.isEmpty })
         try keep("4-what-was-sent") { SentPage(entry: entry) {} }
+        var cut = entry
+        cut.isWhole = false
+        cut.lines[0].maybeWords = 2_320
+        try keep("4-what-was-sent-maybe") { SentPage(entry: cut) {} }
         var none = entry
         none.lines = []
         try keep("4-what-was-sent-nothing") { SentPage(entry: none) {} }

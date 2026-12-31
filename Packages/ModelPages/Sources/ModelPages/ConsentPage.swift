@@ -42,6 +42,7 @@ public struct ConsentPage: View {
         Sheet {
             VStack(alignment: .leading, spacing: 16) {
                 SheetTitle(title: consent.title, below: consent.purpose)
+                if let why = consent.why { Label(why, systemImage: "info.circle").fixedSize(horizontal: false, vertical: true) }
                 Rows(haveSigns: true) {
                     point("text.book.closed", "The text goes", consent.goes)
                     point("house", "The rest stays", "Your notes, the pinboard, the title and your name are not sent.")

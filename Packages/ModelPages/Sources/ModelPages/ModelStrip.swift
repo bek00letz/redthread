@@ -15,16 +15,17 @@ public struct ModelStrip: View {
         public var wholeLine: String
         public var waiting: ReadingAmounts?
         public var trouble: ModelTrouble?
+        /// "3 chapters"
+        private var chapters: String
 
         @MainActor public init(_ models: Models, _ book: Book, _ waiting: ReadingAmounts?) {
             (line, wholeLine) = (models.choices.line(longest: 22), models.choices.line)
-            (self.waiting, trouble) = (waiting, models.trouble(in: book.id))
+            (self.waiting, trouble, chapters) = (waiting, models.trouble(in: book.id), book.counted(waiting?.chapters ?? 0))
         }
 
         /// "Read 3 chapters"
         var button: String? {
-            guard let waiting, trouble == nil else { return nil }
-            return waiting.chapters == 1 ? "Read 1 chapter" : "Read \(waiting.chapters.formatted()) chapters"
+            waiting == nil || trouble != nil ? nil : "Read \(chapters)"
         }
 
         var amount: String? {

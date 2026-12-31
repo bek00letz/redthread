@@ -22,6 +22,8 @@ public final class Adding {
         case trying
         case works(TryOutResult)
         case problem(OnlineProblem)
+        /// By how it begins, the key belongs to this service and not to the chosen one. It isn't sent.
+        case keyOf(Service)
         /// The keychain didn't take it.
         case notKept
     }
@@ -46,16 +48,14 @@ public final class Adding {
     @ObservationIgnored private let models: Models
     @ObservationIgnored private let onDone: () -> Void
     @ObservationIgnored private var working: Task<Void, Never>?
-    /// How long the hands rest before a pasted key is looked at.
-    @ObservationIgnored private let rest: Duration
 
-    public init(_ models: Models, rest: Duration = .milliseconds(500), onDone: @escaping () -> Void) {
-        (self.models, self.rest, self.onDone, stage, isReplacing) = (models, rest, onDone, .services, false)
+    public init(_ models: Models, onDone: @escaping () -> Void) {
+        (self.models, self.onDone, stage, isReplacing) = (models, onDone, .services, false)
     }
 
     /// For a key that stopped working, or that the author wants to change.
-    public init(_ models: Models, newKeyFor model: AddedModel, rest: Duration = .milliseconds(500), onDone: @escaping () -> Void) {
-        (self.models, self.rest, self.onDone, stage, isReplacing) = (models, rest, onDone, .details, true)
+    public init(_ models: Models, newKeyFor model: AddedModel, onDone: @escaping () -> Void) {
+        (self.models, self.onDone, stage, isReplacing) = (models, onDone, .details, true)
         (service, chosen, found) = (model.service, model.card, [model.card])
     }
 
@@ -70,10 +70,23 @@ public final class Adding {
         guard let service else { return }
         // Somebody who adds a second model of a service has given the key already.
         working = Task {
-            guard let kept = try? await models.keys.key(for: service.address), !Task.isCancelled, key.isEmpty else { return }
+            let found: ServiceKey?
+            do { found = try await models.keys.key(for: service.address) } catch {
+                if error as? KeyProblem == .ofAnotherBuild, !Task.isCancelled, key.isEmpty { check = .problem(.keyOfAnotherBuild) }
+                return
+            }
+            guard let found, !Task.isCancelled, key.isEmpty else { return }
             usesKeptKey = true
-            await look(service, kept)
+            await look(service, found)
         }
+    }
+
+    /// The key was pasted at the wrong service, and stays as it is.
+    func chooseOwner() {
+        guard case .keyOf(let owner) = check, !isReplacing else { return }
+        let key = key
+        choose(owner)
+        self.key = key
     }
 
     func back() {
@@ -99,19 +112,29 @@ public final class Adding {
     }
 
     /// Everything is there to be looked at. An address the author is still typing is somebody else's, and gets no key.
-    var canCheck: Bool { typedKey != nil && check != .looking && check != .trying }
+    var canCheck: Bool {
+        switch check {
+        case .nothingYet, .problem, .notKept: usesKeptKey || typedKey != nil
+        case .looking, .trying, .works, .keyOf: false
+        }
+    }
     var canAdd: Bool {
         guard case .works = check, chosen != nil else { return false }
         return !isAdding
     }
 
-    /// Looks again, or for the first time if the author typed the address.
+    /// The one main button, and Return: first it is looked at, and what works can be added.
+    func go() { if canAdd { add() } else if canCheck { again() } }
+
+    /// Only now does the key go anywhere.
     func again() {
-        guard let service = currentService else { return }
+        guard let service = currentService, usesKeptKey || keyOwner == nil else { return }
         working?.cancel()
+        check = .looking
         working = Task {
             let kept = usesKeptKey ? try? await models.keys.key(for: service.address) : typedKey
-            guard let kept, !Task.isCancelled else { return }
+            if Task.isCancelled { return }
+            guard let kept else { check = .problem(usesKeptKey ? .keyNotRead : .noKey); return }
             if let chosen, found.count > 1 || isReplacing { await tryOut(chosen, service, kept) } else { await look(service, kept) }
         }
     }
@@ -122,8 +145,15 @@ public final class Adding {
         let new = usesKeptKey ? nil : typedKey
         working = Task {
             if let new {
+                let before = try? await models.keys.key(for: new.address)
+                if Task.isCancelled { return }
                 do { try await models.keys.keep(new) } catch {
-                    (isAdding, check) = (false, .notKept)
+                    if !Task.isCancelled { (isAdding, check) = (false, .notKept) }
+                    return
+                }
+                // The author changed their mind while the keychain took its time. Then it is as it was.
+                if Task.isCancelled {
+                    if let before { try? await models.keys.keep(before) } else { try? await models.keys.forget(new.address) }
                     return
                 }
             }
@@ -154,21 +184,17 @@ public final class Adding {
     private func otherChanged() {
         guard isOther else { return }
         working?.cancel()
-        (found, chosen, check) = ([], nil, .nothingYet)
+        (found, chosen, check) = ([], nil, keyOwner.map(Check.keyOf) ?? .nothingYet)
     }
 
     private func keyChanged() {
         working?.cancel()
         if !isReplacing { (found, chosen) = ([], nil) }
-        check = .nothingYet
-        // Where a key goes that the app knows the address of, nobody has to press anything.
-        guard !isOther, let service, let typed = typedKey else { return }
-        working = Task {
-            try? await Task.sleep(for: rest)
-            guard !Task.isCancelled else { return }
-            if isReplacing, let chosen { await tryOut(chosen, service, typed) } else { await look(service, typed) }
-        }
+        check = keyOwner.map(Check.keyOf) ?? .nothingYet
     }
+
+    /// Whose key was typed, if that is certain and it is somebody else's than whoever would get it.
+    private var keyOwner: Service? { Service.owner(ofKey: key).flatMap { $0.address == currentService?.address ? nil : $0 } }
 
     private func look(_ service: Service, _ key: ServiceKey) async {
         check = .looking
@@ -203,6 +229,7 @@ public final class Adding {
         case .looking: return ("Looking which models there are…", "Only the key goes to \(service).")
         case .trying: return ("Trying it…", "On a page we made up. Nothing of yours is sent.")
         case .works(let result): return (result.isGoodForTies ? "It works" : "It works, but not well enough for ties", result.words)
+        case .keyOf(let owner): return ("This is a key for \(owner.name)", "You can tell by how it begins. It only works there, so it wasn’t sent.")
         case .notKept: return ("The key wasn’t kept", "Your Mac’s keychain didn’t take it, so nothing was added. Try Add again.")
         case .problem(let problem):
             guard let service = currentService else { return nil }
@@ -239,7 +266,7 @@ struct TryOutResult: Equatable {
 
     init(_ answer: String, after time: Duration) {
         self.time = time
-        for line in answer.split(whereSeparator: \.isNewline) {
+        for line in AnswerLines.read(answer) {
             let parts = line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count == 4 else { continue }
             let isThere = [parts[0], parts[2]].allSatisfy { Quote.find($0, in: TryOut.page) != nil } && Quote.find(parts[3], in: TryOut.page) != nil

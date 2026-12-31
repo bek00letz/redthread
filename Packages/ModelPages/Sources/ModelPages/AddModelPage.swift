@@ -91,7 +91,7 @@ public struct AddModelPage: View {
                         } else {
                             VStack(alignment: .leading, spacing: 4) {
                                 // Dots from the first letter on. It is emptied when it was kept, and never filled again.
-                                SecureField("Key", text: $adding.key, prompt: Text("Paste it here")).focused($focus, equals: .key).onSubmit { adding.again() }
+                                SecureField("Key", text: $adding.key, prompt: Text("Paste it here")).focused($focus, equals: .key).onSubmit { adding.go() }
                                 note("Kept in your Mac’s keychain. Never in a book.")
                             }
                         }
@@ -105,13 +105,15 @@ public struct AddModelPage: View {
             if !adding.isReplacing { Button("Back") { adding.back() }.buttonStyle(QuietButtonStyle()).disabled(adding.isAdding) }
             Spacer()
             Button("Cancel", role: .cancel) { adding.cancel() }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
-            if adding.isOther, adding.found.isEmpty {
-                Button("Check") { adding.again() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!adding.canCheck)
-            } else {
-                Button(adding.isReplacing ? "Replace" : "Add") { adding.add() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!adding.canAdd)
-            }
+            Button(mainButton) { adding.go() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!adding.canAdd && !adding.canCheck)
         }
         .onAppear { focus = adding.isOther ? .name : .key }
+    }
+
+    /// Nothing goes anywhere before it is pressed, so it says what it does next.
+    private var mainButton: String {
+        guard case .works = adding.check else { return "Check" }
+        return adding.isReplacing ? "Replace" : "Add"
     }
 
     private var title: String {
@@ -169,6 +171,9 @@ public struct AddModelPage: View {
                             Button("Try again") { adding.again() }
                         }
                         .buttonStyle(WordsButtonStyle())
+                    }
+                    if case .keyOf(let owner) = adding.check, !adding.isReplacing {
+                        Button("Use it for \(owner.name)") { adding.chooseOwner() }.buttonStyle(WordsButtonStyle())
                     }
                 }
             }

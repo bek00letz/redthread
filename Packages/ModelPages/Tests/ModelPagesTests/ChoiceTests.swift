@@ -11,7 +11,7 @@ import Testing
         #expect(choices.doing(.names) == .apple)
         #expect(choices.doing(.ties) == .nobody, "Apple’s was measured and isn’t good enough")
         #expect(choices.line == "Names by Apple’s model, ties by plain rules")
-        let model = Bench().models.readingModel(for: "book-1")
+        let model = Bench().models.readingModel(for: { "book-1" })
         #expect(model.names != nil && model.ties == nil && !model.access.waitsForAuthor)
     }
 
@@ -50,10 +50,26 @@ import Testing
         #expect(await bench.keys.all.isEmpty, "Nothing needs the key any more")
     }
 
+    /// Whoever adds it again one day is asked again.
+    @Test func theYesesOfAServiceGoWithItsLastModel() async throws {
+        let other = AddedModel(OnlineCard(id: "claude-small"), at: Invented.anthropic), bench = Bench(Invented.sonnet, other, Invented.small)
+        for service in [Invented.anthropic, Invented.openAI] {
+            _ = try await bench.helper.send(.sayYes(book: "book-1", service, words: 100))
+            bench.models.remember(Invented.book, service.address)
+        }
+        #expect(await bench.models.remove(other) == [])
+        #expect(await bench.helper.yeses.count == 2, "The other one still needs it")
+        #expect(await bench.models.remove(Invented.sonnet) == [])
+        #expect(await bench.helper.yeses.map(\.address) == [Invented.openAI.address])
+        #expect(bench.models.books["book-1"]?.yeses == [Invented.openAI.address])
+        bench.helper.isFull = true
+        #expect(await bench.models.remove(Invented.small) == .yeses, "It is said if that can't be noted")
+    }
+
     @Test func aKeyThatCantBeTakenOutIsSaid() async throws {
         let bench = Bench(Invented.sonnet)
         await bench.keys.fail(.notAllowed)
-        #expect(await !bench.models.remove(Invented.sonnet))
+        #expect(await bench.models.remove(Invented.sonnet) == .key)
         #expect(!bench.models.hasAdded)
     }
 
@@ -74,7 +90,7 @@ import Testing
 
     /// One question at a time for each model, whatever book or job it is for.
     @Test func booksShareTheLineOfAModel() {
-        let models = Bench(Invented.sonnet).models, one = models.readingModel(for: "book-1"), two = models.readingModel(for: "book-2")
+        let models = Bench(Invented.sonnet).models, one = models.readingModel(for: { "book-1" }), two = models.readingModel(for: { "book-2" })
         #expect(one.access.line === two.access.line && one.access.line === one.tiesAccess.line)
         #expect(one.access.waitsForAuthor && one.tiesAccess.waitsForAuthor)
         #expect(one.names?.fingerprint == two.names?.fingerprint)

@@ -8,7 +8,7 @@ import Testing
 @MainActor final class AddingTests {
     private let bench = Bench()
     private var isDone = false
-    private lazy var adding = Adding(bench.models, rest: .milliseconds(20)) { [weak self] in self?.isDone = true }
+    private lazy var adding = Adding(bench.models) { [weak self] in self?.isDone = true }
 
     private var works: Bool { if case .works = adding.check { true } else { false } }
     private var problem: OnlineProblem? { if case .problem(let problem) = adding.check { problem } else { nil } }
@@ -17,11 +17,13 @@ import Testing
         bench.helper.answer(models: ["Claude Sonnet 5.6", "Claude Opus 5.6"])
         adding.choose(Invented.anthropic)
         adding.key = " \(Invented.secret)\n"
+        #expect(adding.canCheck && !adding.canAdd)
+        adding.go()
         try await wait { works }
         #expect(adding.chosen?.name == "Claude Sonnet 5.6" && adding.found.count == 2)
         #expect(adding.words?.title == "It works")
         #expect(await bench.keys.all.isEmpty && !bench.models.hasAdded, "Nothing is kept before Add")
-        adding.add()
+        adding.go()
         try await wait { isDone }
         #expect(bench.models.choices.line == "Read by Claude Sonnet 5.6")
         #expect(await bench.keys.all[Invented.anthropic.address]?.secret == Invented.secret)
@@ -32,13 +34,12 @@ import Testing
         #expect(!kept.contains { $0.contains(Invented.secret) })
     }
 
-    @Test func aHalfTypedKeyOrAddressGoesNowhere() async throws {
+    @Test func aKeyGoesNowhereByItself() async throws {
         bench.helper.answer(models: ["lamp"])
         adding.choose(Invented.anthropic)
-        for end in 1...6 {
-            adding.key = String(Invented.secret.prefix(end))
-            try await Task.sleep(for: .milliseconds(2))
-        }
+        adding.key = Invented.secret
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(bench.helper.requests.isEmpty, "Nothing is tried before the author says so")
         adding.back()
         adding.choose(nil)
         adding.key = Invented.secret
@@ -65,6 +66,7 @@ import Testing
             answer()
             adding.key = ""
             adding.key = Invented.secret
+            adding.go()
             try await wait { problem != nil }
             #expect(!adding.canAdd)
             return try #require(adding.words).text
@@ -85,6 +87,7 @@ import Testing
         bench.helper.answer(models: ["lamp-2", "lamp-1"])
         adding.choose(Invented.anthropic)
         adding.key = Invented.secret
+        adding.go()
         try await wait { works }
         bench.helper.refuse(404, "not_found_error")
         adding.choose("lamp-1")
@@ -114,6 +117,7 @@ import Testing
         await bench.keys.fail(.notAllowed)
         adding.choose(Invented.anthropic)
         adding.key = Invented.secret
+        adding.go()
         try await wait { works }
         adding.add()
         try await wait { adding.check == .notKept }
@@ -126,9 +130,10 @@ import Testing
         bench.models.state.note(.wrongKey, Invented.anthropic.address, model: "claude-sonnet", book: "book-1")
         #expect(bench.models.trouble(in: "book-1")?.steps == [.pasteKey])
         var isDone = false
-        let adding = Adding(bench.models, newKeyFor: Invented.sonnet, rest: .milliseconds(5)) { isDone = true }
+        let adding = Adding(bench.models, newKeyFor: Invented.sonnet) { isDone = true }
         bench.helper.refuse(401)
         adding.key = Invented.secret
+        adding.go()
         try await wait { adding.check == .problem(.wrongKey) }
         #expect(await bench.keys.all.values.first?.secret == "old")
         bench.helper.answer(models: ["Claude Sonnet 5.6"])
@@ -144,10 +149,76 @@ import Testing
         bench.helper.isHeld = true
         adding.choose(Invented.anthropic)
         adding.key = Invented.secret
+        adding.go()
         try await wait { !bench.helper.requests.isEmpty }
         adding.cancel()
         bench.helper.isHeld = false
         try await Task.sleep(for: .milliseconds(30))
         #expect(isDone && adding.key.isEmpty && adding.found.isEmpty && adding.check == .nothingYet)
+    }
+
+    /// Two buttons, or Return and the button, at the same moment.
+    @Test func pressingTwiceTriesOnce() async throws {
+        bench.helper.answer(models: ["lamp"])
+        adding.choose(Invented.anthropic)
+        adding.key = Invented.secret
+        adding.go()
+        adding.go()
+        try await wait { works }
+        #expect(bench.helper.told == ["models", "tryOut"])
+        adding.go()
+        adding.go()
+        try await wait { isDone }
+        #expect(bench.models.choices.added.count == 1)
+    }
+
+    @Test func aKeyOfAnotherServiceIsToldAndNotSent() async throws {
+        bench.helper.answer(models: ["lamp"])
+        adding.choose(Invented.openAI)
+        adding.key = "sk-ant-invented-0123456789"
+        #expect(adding.words?.title == "This is a key for Anthropic")
+        #expect(!adding.canCheck && !adding.canAdd)
+        adding.go()
+        adding.again()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(bench.helper.requests.isEmpty)
+        // Nor to an address somebody typed.
+        adding.choose(nil)
+        adding.key = "sk-ant-invented-0123456789"
+        adding.address = "https://models.example/v1"
+        #expect(!adding.canCheck)
+        adding.chooseOwner()
+        #expect(adding.service == Invented.anthropic && adding.canCheck)
+        adding.go()
+        try await wait { works }
+        #expect(Set(bench.helper.requests.compactMap { $0.url?.host() }) == ["api.anthropic.com"])
+    }
+
+    /// Cancel is pressed while the keychain asks something or takes its time.
+    @Test(arguments: [nil, "old"]) func cancelWhileItIsAddedAddsNothing(_ before: String?) async throws {
+        if let before { try await bench.keys.keep(ServiceKey(before, for: Invented.anthropic.address)!) }
+        bench.helper.answer(models: ["lamp"])
+        adding.choose(Invented.anthropic)
+        if before != nil {
+            try await wait { works }
+            adding.useAnotherKey()
+        }
+        adding.key = Invented.secret
+        adding.go()
+        try await wait { works }
+        await bench.keys.whileKeeping { [adding] in await adding.cancel() }
+        adding.add()
+        try await wait { isDone }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(!bench.models.hasAdded)
+        #expect(await bench.keys.all.values.map(\.secret) == [before].compactMap(\.self), "The key from before is there again")
+    }
+
+    @Test func aKeyOfAnotherBuildIsSaid() async throws {
+        await bench.keys.fail(.ofAnotherBuild)
+        adding.choose(Invented.anthropic)
+        try await wait { adding.check == .problem(.keyOfAnotherBuild) }
+        #expect(try #require(adding.words).text.contains("Another version of this app keeps the key"))
+        #expect(!adding.canCheck && adding.key.isEmpty)
     }
 }
