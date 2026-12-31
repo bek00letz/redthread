@@ -107,6 +107,52 @@ struct PictureTests {
         try same("All but one let go")
     }
 
+    @Test("With larger text everything at actual size is larger, and what was seen at actual size still is")
+    func textSize() {
+        let desk = Desk(), board = desk.board, middle = board.camera.viewport.center
+        board.viewport = BoardViewport(center: middle, zoom: 1)
+        board.textSize = 1.5
+        #expect(board.camera.viewport == BoardViewport(center: middle, zoom: 1.5))
+        board.zoomOut(nil)
+        #expect(abs(board.camera.zoom - 1.2) < 0.001)
+        board.zoomToActualSize(nil)
+        #expect(board.camera.zoom == 1.5)
+        // Smaller than this on the screen, words are only a name. Larger text comes to that sooner.
+        #expect(Detail(zoom: 0.8, shown: CGSize(width: 147, height: 61), textSize: 1.5) == .name)
+        #expect(Detail(zoom: 0.8, shown: CGSize(width: 147, height: 61)) == .full)
+        board.textSize = 0
+        #expect(board.textSize == 0.75)
+        board.textSize = .nan
+        #expect(board.textSize == 1)
+        // Where the author looked is where they look again, whatever comes first.
+        let other = BoardView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
+        other.viewport = BoardViewport(center: middle, zoom: 1.5)
+        other.textSize = 1.5
+        other.layoutSubtreeIfNeeded()
+        other.show(Desk.four)
+        #expect(other.camera.zoom == 1.5)
+    }
+
+    @Test("A card shows what there is room for, and nothing is cut in half")
+    func roomOnCards() {
+        func lines(_ name: String, _ detail: String, _ height: CGFloat) -> CardLines {
+            CardLines(BoardCard(name, detail: detail, kind: "Place", icon: "mappin", color: .gray), in: CGSize(width: BoardCard.size.width, height: height))
+        }
+        let long = "The lighthouse keeper's cottage at Stane"
+        #expect(lines("Stane", "Six scenes", BoardCard.size.height).below == "Six scenes")
+        #expect(lines(long, "Six scenes", BoardCard.size.height).name == 35, "Two lines")
+        #expect(lines("Stane", "Six scenes", 44).showsKind && lines("Stane", "Six scenes", 44).below == nil)
+        #expect(!lines(long, "Six scenes", 24).showsKind)
+        for height in stride(from: 24.0, through: 140, by: 1) {
+            for name in ["Stane", long] {
+                for detail in ["", "Six scenes"] {
+                    let lines = lines(name, detail, height), used = (lines.showsKind ? 16 : 0) + lines.name + (lines.below == nil ? 0 : 16)
+                    #expect(lines.top >= 3 && lines.top * 2 + used <= height + 0.01, "\(name), \(height)")
+                }
+            }
+        }
+    }
+
     @Test("While the zoom changes nothing is drawn anew, what is outside comes from the small picture, and then all is sharp")
     func zooming() throws {
         let contents = PracticeBoard.large(things: 80, threads: 120, .own), desk = Desk(contents, size: CGSize(width: 700, height: 500), moves: true), board = desk.board
@@ -184,6 +230,17 @@ struct PictureTests {
             desk.board.picked = ["perrin"]
             _ = try picture(desk.board, appearance, name)
         }
+        // Large text, and a name that takes two lines.
+        var contents = Self.pinned
+        let place = contents.things.firstIndex { $0.id == "harbour" }!
+        contents.things[place].face = .card(BoardCard(
+            "The old harbour below Stane lighthouse", detail: "Six scenes", kind: "Place", icon: "mappin.and.ellipse", color: PracticeBoard.Colors.own.place
+        ))
+        let larger = Desk(contents, size: CGSize(width: 1100, height: 720))
+        larger.board.look = look
+        larger.board.viewport = BoardViewport(center: CGPoint(x: 480, y: 270), zoom: 1)
+        larger.board.textSize = 1.5
+        _ = try picture(larger.board, .aqua, "5-large-text")
         // A card in the hand, falling into line with two others.
         let desk = family(look), start = desk.middle("harbour"), goal = desk.board.camera.toView(CGPoint(x: 92 + 3, y: 480))
         desk.board.press(start)

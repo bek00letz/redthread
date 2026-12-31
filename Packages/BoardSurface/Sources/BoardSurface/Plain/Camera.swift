@@ -5,7 +5,7 @@ import CoreGraphics
 public struct BoardViewport: Hashable, Codable, Sendable {
     /// The point of the board in the middle of the view.
     public var center: CGPoint
-    /// 1 is actual size.
+    /// 1 is actual size, with the usual size of text.
     public var zoom: CGFloat
 
     public init(center: CGPoint, zoom: CGFloat) {
@@ -20,7 +20,13 @@ public struct BoardViewport: Hashable, Codable, Sendable {
 /// How far in and out it goes.
 struct ZoomLimits: Equatable {
     var lowest: CGFloat = 0.1
-    var highest: CGFloat = 4
+    /// Where words have the size the author chose for text. Larger text is seen from closer by, so cards, the room between
+    /// them and the words on them grow together, and nothing is cut off or pushed aside.
+    let actual: CGFloat
+    var highest: CGFloat { 4 * actual }
+
+    init(actual: CGFloat = 1) { self.actual = actual }
+
     static let steps: [CGFloat] = [0.1, 0.17, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3, 4]
 
     func clamp(_ zoom: CGFloat) -> CGFloat { min(max(zoom, lowest), highest) }
@@ -36,8 +42,8 @@ struct ZoomLimits: Equatable {
     /// The next step from here, for the keyboard.
     func next(from zoom: CGFloat, isCloser: Bool) -> CGFloat {
         // From 99.9% the next step isn't 100%.
-        let next = isCloser ? Self.steps.first { $0 > zoom * 1.02 } : Self.steps.last { $0 < zoom / 1.02 }
-        return clamp(next ?? (isCloser ? highest : lowest))
+        let next = isCloser ? Self.steps.first { $0 * actual > zoom * 1.02 } : Self.steps.last { $0 * actual < zoom / 1.02 }
+        return clamp(next.map { $0 * actual } ?? (isCloser ? highest : lowest))
     }
 }
 
@@ -77,11 +83,12 @@ struct Camera: Equatable {
         )
     }
 
-    /// Everything in sight, and never larger than it is.
-    func fitting(_ rect: CGRect, margins: Margins = Margins(), around: CGFloat = 40) -> BoardViewport {
+    /// Everything in sight.
+    /// - Parameter actual: never closer than this.
+    func fitting(_ rect: CGRect, actual: CGFloat = 1, margins: Margins = Margins(), around: CGFloat = 40) -> BoardViewport {
         let width = max(size.width - margins.left - margins.right - 2 * around, 40)
         let height = max(size.height - margins.top - margins.bottom - 2 * around, 40)
-        let zoom = min(1, width / max(rect.width, 1), height / max(rect.height, 1))
+        let zoom = min(actual, width / max(rect.width, 1), height / max(rect.height, 1))
         return BoardViewport(
             center: CGPoint(
                 x: rect.midX + (margins.right - margins.left) / 2 / zoom, y: rect.midY + (margins.bottom - margins.top) / 2 / zoom

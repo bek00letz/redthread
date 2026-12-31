@@ -10,8 +10,8 @@ enum Detail: Hashable {
     case sign
 
     /// - Parameter shown: its size in the view.
-    init(zoom: CGFloat, shown: CGSize) {
-        self = zoom >= 0.62 ? .full : shown.height >= 22 && shown.width >= 56 ? .name : .sign
+    init(zoom: CGFloat, shown: CGSize, textSize: CGFloat = 1) {
+        self = zoom >= 0.62 * textSize ? .full : shown.height >= 22 * textSize && shown.width >= 56 * textSize ? .name : .sign
     }
 }
 
@@ -21,6 +21,7 @@ struct FaceDrawing {
     let look: BoardLook
     let appearance: NSAppearance
     let icons: Icons
+    var textSize: CGFloat = 1
 
     func draw(_ face: BoardThing.Face, size: CGSize, _ detail: Detail, zoom: CGFloat) {
         let rect = CGRect(origin: .zero, size: size)
@@ -89,21 +90,20 @@ struct FaceDrawing {
 
     private func words(_ card: BoardCard, _ rect: CGRect, _ colors: CardColors) {
         let ink = ink(card, colors), quiet = card.isOpenPlace ? look.ink : card.ended == nil ? colors.quiet : colors.ink
-        let below = card.ended ?? card.detail
-        let inside = rect.insetBy(dx: 12, dy: 0), lines: CGFloat = below.isEmpty ? 36 : 52
-        var top = max((rect.height - lines) / 2, 4)
-        icon(card.icon, in: CGRect(x: inside.minX, y: top, width: 14, height: 14), quiet, size: 11)
-        line(card.kind, .systemFont(ofSize: 11, weight: .medium), quiet, CGRect(x: inside.minX + 18, y: top, width: inside.width - 18, height: 14))
-        top += 16
-        line(card.name, .systemFont(ofSize: 14, weight: .semibold), ink, CGRect(x: inside.minX, y: top, width: inside.width, height: 18))
-        top += 20
-        if !below.isEmpty, top + 14 <= rect.height {
-            line(below, .systemFont(ofSize: 11), quiet, CGRect(x: inside.minX, y: top, width: inside.width, height: 14))
+        let lines = CardLines(card, in: rect.size), inside = rect.insetBy(dx: CardLines.edge, dy: 0)
+        var top = lines.top
+        if lines.showsKind {
+            icon(card.icon, in: CGRect(x: inside.minX, y: top, width: 14, height: 14), quiet, size: 11)
+            line(card.kind, .systemFont(ofSize: 11, weight: .medium), quiet, CGRect(x: inside.minX + 18, y: top, width: inside.width - 18, height: 14))
+            top += 16
         }
+        line(card.name, CardLines.nameFont, ink, CGRect(x: inside.minX, y: top, width: inside.width, height: lines.name), wraps: lines.name > 18)
+        top += lines.name + 2
+        if let below = lines.below { line(below, .systemFont(ofSize: 11), quiet, CGRect(x: inside.minX, y: top, width: inside.width, height: 14)) }
     }
 
     private func name(_ card: BoardCard, _ rect: CGRect, _ colors: CardColors, _ zoom: CGFloat) {
-        let ink = ink(card, colors), size = min(11 / zoom, rect.height * 0.42), edge = min(12, rect.height * 0.16)
+        let ink = ink(card, colors), size = min(11 * textSize / zoom, rect.height * 0.42), edge = min(12, rect.height * 0.16)
         let sign = size * 1.15, middle = rect.midY
         icon(card.icon, in: CGRect(x: rect.minX + edge, y: middle - sign / 2, width: sign, height: sign), ink, size: sign * 0.9)
         let start = rect.minX + edge + sign * 1.3
@@ -113,10 +113,11 @@ struct FaceDrawing {
         )
     }
 
-    private func line(_ words: String, _ font: NSFont, _ color: NSColor, _ rect: CGRect) {
+    private func line(_ words: String, _ font: NSFont, _ color: NSColor, _ rect: CGRect, wraps: Bool = false) {
         guard !words.isEmpty, rect.width > 4 else { return }
         let style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byTruncatingTail
+        // Wrapped words are cut off with dots at the end of the last line all the same.
+        style.lineBreakMode = wraps ? .byWordWrapping : .byTruncatingTail
         let text = NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
         text.draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
@@ -130,6 +131,28 @@ struct FaceDrawing {
             in: CGRect(x: rect.midX - drawn.width / 2, y: rect.midY - drawn.height / 2, width: drawn.width, height: drawn.height),
             from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
         )
+    }
+}
+
+/// What of a card there is room for. The name always, over two lines when it is long, then the kind, then the line below.
+struct CardLines: Equatable {
+    static let edge: CGFloat = 12
+    @MainActor static let nameFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
+
+    var showsKind = false
+    /// The height of the name.
+    var name: CGFloat = 18
+    var below: String?
+    var top: CGFloat = 0
+
+    @MainActor init(_ card: BoardCard, in size: CGSize) {
+        let room = size.height - 6, last = card.ended ?? card.detail
+        var height = name
+        if height + 16 <= room { showsKind = true; height += 16 }
+        if !last.isEmpty, height + 16 <= room { below = last; height += 16 }
+        let width = NSAttributedString(string: card.name, attributes: [.font: Self.nameFont]).size().width
+        if width > size.width - 2 * Self.edge, height + 17 <= room { name += 17; height += 17 }
+        top = (size.height - height) / 2
     }
 }
 

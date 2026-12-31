@@ -9,6 +9,19 @@ public final class BoardView: NSView {
     public var look = BoardLook() {
         didSet { canvas.forgetFaces() }
     }
+    /// How large words are, where 1 is the usual size. The app gives the size its author chose. macOS has a setting of its own
+    /// but tells it to no other app; should text styles ever follow it, the board does too.
+    public var textSize = NSFont.preferredFont(forTextStyle: .body).pointSize / 13 {
+        didSet {
+            textSize = textSize.isFinite ? min(max(textSize, 0.75), 3) : 1
+            guard textSize != oldValue else { return }
+            canvas.forgetFaces()
+            // What was seen at actual size still is.
+            if hasLooked { glide = nil; place(camera.zoomed(to: camera.zoom * textSize / oldValue, at: middle)) }
+        }
+    }
+    /// From here on every word on a card is shown.
+    var readable: CGFloat { 0.62 * textSize }
     public private(set) var contents = BoardContents()
     /// Things and threads. Setting it doesn't tell the owner, who knows already.
     public var picked: Set<BoardID> {
@@ -182,16 +195,16 @@ public final class BoardView: NSView {
     }
 
     var limits: ZoomLimits {
-        var limits = ZoomLimits()
+        var limits = ZoomLimits(actual: textSize)
         // Everything always fits, however large the board is.
-        if let all = plan.bounds, camera.size.width > 0 { limits.lowest = min(limits.lowest, camera.fitting(all, margins: margins).zoom) }
+        if let all = plan.bounds, camera.size.width > 0 { limits.lowest = min(limits.lowest, camera.fitting(all, actual: textSize, margins: margins).zoom) }
         return limits
     }
 
     private func lookForTheFirstTime() {
         guard camera.size.width > 0, camera.size.height > 0, wanted != nil || !contents.things.isEmpty else { return }
         hasLooked = true
-        let start = wanted ?? camera.fitting(plan.bounds ?? .zero, margins: margins)
+        let start = wanted ?? camera.fitting(plan.bounds ?? .zero, actual: textSize, margins: margins)
         wanted = nil
         place(start)
     }
@@ -274,8 +287,8 @@ public final class BoardView: NSView {
 
     @objc public func zoomIn(_ sender: Any?) { step(closer: true) }
     @objc public func zoomOut(_ sender: Any?) { step(closer: false) }
-    @objc public func zoomToActualSize(_ sender: Any?) { go(to: camera.zoomed(to: 1, at: middle)) }
-    @objc public func zoomToFit(_ sender: Any?) { go(to: camera.fitting(plan.bounds ?? .zero, margins: margins)) }
+    @objc public func zoomToActualSize(_ sender: Any?) { go(to: camera.zoomed(to: textSize, at: middle)) }
+    @objc public func zoomToFit(_ sender: Any?) { go(to: camera.fitting(plan.bounds ?? .zero, actual: textSize, margins: margins)) }
 
     enum PinchPhase { case begins, goesOn, ends }
 
@@ -303,8 +316,8 @@ public final class BoardView: NSView {
     /// Two fingers tapped twice: what is there fills the view, and again: everything.
     func lookCloser(at place: CGPoint) {
         guard case .thing(let id) = plan.hit(place, camera), let frame = plan.frame(of: id) else { return zoomToFit(nil) }
-        let close = camera.fitting(frame, margins: margins)
-        go(to: abs(camera.zoom - close.zoom) < 0.01 ? camera.fitting(plan.bounds ?? .zero, margins: margins) : close)
+        let close = camera.fitting(frame, actual: textSize, margins: margins)
+        go(to: abs(camera.zoom - close.zoom) < 0.01 ? camera.fitting(plan.bounds ?? .zero, actual: textSize, margins: margins) : close)
     }
 
     /// The zoom changes from one moment to the next. Fingers that stay on the trackpad and don't move are at rest.
@@ -487,7 +500,7 @@ public final class BoardView: NSView {
 
 extension BoardView: NSViewToolTipOwner {
     public func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData: UnsafeMutableRawPointer?) -> String {
-        guard camera.zoom < 0.62 else { return "" }
+        guard camera.zoom < readable else { return "" }
         switch plan.hit(point, camera) {
         case .thing(let id): return plan.index(of: id).map { contents.things[$0].spokenName } ?? ""
         case .thread(let id): return spokenName(ofThread: id) ?? ""

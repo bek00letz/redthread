@@ -131,7 +131,7 @@ final class Painter {
             }
         }
         context.restoreGState()
-        if zoom >= 0.62 { for index in shown { drawLabel(index, plan, camera, look, screen) } }
+        if zoom >= board.readable { for index in shown { drawLabel(index, plan, camera, look, screen) } }
     }
 
     func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {
@@ -159,7 +159,7 @@ final class Painter {
 
     func drawThings(_ shown: [Int], _ plan: Plan, _ camera: Camera, _ board: BoardView, _ context: CGContext, _ sheet: Sheet) {
         let look = board.look, held = board.held, screen = sheet.screen
-        let drawing = FaceDrawing(look: look, appearance: appearance, icons: faces.icons)
+        let drawing = FaceDrawing(look: look, appearance: appearance, icons: faces.icons, textSize: board.textSize)
         // Lifted off the board. Among many, or from far away, nobody sees it, and it takes long to draw.
         let isLifted = held.count <= Flock.few && camera.zoom > 0.3
         func draw(_ index: Int, isHeld: Bool) {
@@ -171,7 +171,7 @@ final class Painter {
                 if isHeld, isLifted {
                     context.setShadow(offset: CGSize(width: 0, height: -5 * screen), blur: 14 * screen, color: NSColor.black.withAlphaComponent(0.28).cgColor)
                 }
-                if let image = faces.image(of: thing, Detail(zoom: camera.zoom, shown: shown), zoom: camera.zoom, sheet, drawing) {
+                if let image = faces.image(of: thing, Detail(zoom: camera.zoom, shown: shown, textSize: board.textSize), zoom: camera.zoom, sheet, drawing) {
                     let sharp = CGSize(width: CGFloat(image.width) / screen, height: CGFloat(image.height) / screen)
                     let isSharp = abs(sharp.width - shown.width) * screen <= 1 && abs(sharp.height - shown.height) * screen <= 1
                     context.interpolationQuality = isSharp ? .none : .low

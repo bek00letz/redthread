@@ -72,7 +72,8 @@ struct CameraTests {
 
     @Test("The keyboard goes from step to step and stops at the ends")
     func steps() {
-        let limits = ZoomLimits(lowest: 0.06, highest: 4)
+        var limits = ZoomLimits()
+        limits.lowest = 0.06
         #expect(limits.next(from: 1, isCloser: true) == 1.25 && limits.next(from: 1, isCloser: false) == 0.8)
         #expect(limits.next(from: 0.999, isCloser: true) == 1.25)
         #expect(limits.next(from: 4, isCloser: true) == 4)
