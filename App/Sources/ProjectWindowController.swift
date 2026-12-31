@@ -48,6 +48,7 @@ final class ProjectWindowController: NSWindowController {
             if versions == nil { split.stepRow(step) } else { NSSound.beep() }
         }
         window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
+        window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
         window.minSize = NSSize(width: 380, height: 320)
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed
@@ -137,11 +138,14 @@ final class ProjectWindowController: NSWindowController {
     /// One message at a time, the most important first.
     func refreshMessages() {
         var messages: [Message] = []
-        if let saveProblem { messages.append(.saveFailed(saveProblem)) }
-        if session.trouble.contains(.journalStopped) { messages.append(.journalStopped) }
+        let isStopped = session.trouble.contains(.journalStopped)
+        if let saveProblem { messages.append(isStopped ? .nothingWorks(saveProblem) : .saveFailed(saveProblem)) }
+        if isStopped { messages.append(.journalStopped) }
+        if session.isInTrash { messages.append(.inTrash(session.package.location?.deletingPathExtension().lastPathComponent ?? "")) }
         if case .readOnly(let reason) = session.package.access { messages.append(.readOnly(reason)) }
         if let passing { messages.append(passing) }
         if let note { messages.append(.note(note)) }
+        if let waiting = session.waiting { messages.append(.waiting(waiting)) }
         if case .broughtBack = session.recovery { messages.append(.broughtBack) }
         if let notice = Message.notices(session.package.notices) { messages.append(notice) }
         let absence = session.absence
@@ -165,13 +169,13 @@ final class ProjectWindowController: NSWindowController {
     }
 
     private func act(_ message: Message) {
-        guard let document = document as? NSDocument else { return }
+        guard let document = document as? ProjectDocument else { return }
         switch message.action {
         case .goBack:
             // Going back is an undo, so Redo brings the writing here again.
             split.undoRecovery()
             dismiss(message)
-        case .saveCopy: document.saveAs(nil)
+        case .saveCopy: document.saveCopy()
         case .tryAgain, .saveNow: document.save(nil)
         case .lookOver: lookOverChapters(nil)
         case .whereWasI:

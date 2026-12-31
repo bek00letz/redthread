@@ -22,6 +22,8 @@ final class SidebarController: NSViewController {
 
     /// A row was chosen, with a click or by moving there with the keyboard.
     var onOpen: (ContentsItem.ID, _ isClick: Bool) -> Void = { _, _ in }
+    /// The author wants a row on the second page.
+    var onOpenBeside: (ContentsItem.ID) -> Void = { _ in }
     /// The author opened or closed a row.
     var onFold: (Folding) -> Void = { _ in }
     /// Return, Tab or Escape: back to the text.
@@ -35,7 +37,7 @@ final class SidebarController: NSViewController {
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }
-    /// The same moves for VoiceOver, which can't drag.
+    /// What VoiceOver offers for a row: opening it beside, and the same moves, because it can't drag.
     var spokenMoves: (ContentsItem.ID) -> [NSAccessibilityCustomAction] = { _ in [] }
 
     struct Naming {
@@ -448,6 +450,10 @@ final class SidebarScrollView: NSScrollView {
 
 final class SidebarOutline: NSOutlineView {
     var onLeave: () -> Void = {}
+    /// Option and Return: the chosen row goes on the second page.
+    var onLeaveBeside: () -> Void = {}
+    /// Option and a click on a row. False if it can't be opened.
+    var onOpenBeside: (Int) -> Bool = { _ in false }
     var onDelete: () -> Void = {}
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
@@ -516,6 +522,15 @@ final class SidebarOutline: NSOutlineView {
     /// further in, there is room for the mark of a label beside the arrow.
     func start(ofLevel level: Int) -> CGFloat { 33 + CGFloat(max(0, level - 1)) * indentationPerLevel }
 
+    /// With Option, a click is about the second page. The list keeps out of it: nothing is chosen in it, and the keyboard
+    /// stays where the author writes.
+    override func mouseDown(with event: NSEvent) {
+        let keys = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        guard keys == .option else { return super.mouseDown(with: event) }
+        let index = row(at: convert(event.locationInWindow, from: nil))
+        if event.clickCount == 1, index >= 0, !onOpenBeside(index) { super.mouseDown(with: event) }
+    }
+
     override func resignFirstResponder() -> Bool {
         let isResigning = super.resignFirstResponder()
         if isResigning { onRest() }
@@ -524,6 +539,7 @@ final class SidebarOutline: NSOutlineView {
 
     override func keyDown(with event: NSEvent) {
         switch event.charactersIgnoringModifiers {
+        case "\r" where event.modifierFlags.contains(.option), "\u{3}" where event.modifierFlags.contains(.option): onLeaveBeside()
         case "\r", "\t", "\u{1B}", "\u{3}": onLeave()
         case "\u{7F}", "\u{F728}": onDelete()
         default: super.keyDown(with: event)

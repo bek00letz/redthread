@@ -216,8 +216,22 @@ final class WordOpener {
     }
 
     /// Quitting asks nothing. A book the author was arranging is made as it is now, and is there next time.
-    func keepForQuitting() {
-        for window in windows where window.lookOver.arrangement.isChanged { _ = try? window.arranged.keep(in: Product.folders) }
+    /// - Returns: false if one could not be written. The app then stays, and those that were made are open.
+    func keepForQuitting() -> Bool {
+        var made: [(window: LookOverWindowController, book: OpenedProject)] = []
+        for window in windows where window.lookOver.arrangement.isChanged {
+            do {
+                made.append((window, try window.arranged.keep(in: Product.folders)))
+            } catch {
+                for (window, book) in made {
+                    AppDelegate.shared?.show(book)
+                    window.close()
+                }
+                if let sheet = window.window { Self.explanation(error).show(on: sheet) }
+                return false
+            }
+        }
+        return true
     }
 }
 

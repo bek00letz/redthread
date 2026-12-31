@@ -13,8 +13,13 @@ extension LibraryListController {
         guard opening[project.id] == nil else { return }
         switch project.id {
         case .unnamed(let id):
-            AppDelegate.shared?.openUnnamed(id)
-            view.window?.close()
+            do {
+                try AppDelegate.shared?.openUnnamed(id)
+                view.window?.close()
+            } catch {
+                explain(error, project.shownTitle)
+                refresh()
+            }
         case .file:
             let library = self.library, id = project.id
             opening[id] = Task { [weak self] in

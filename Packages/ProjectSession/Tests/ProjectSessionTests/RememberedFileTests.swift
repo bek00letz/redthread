@@ -9,6 +9,8 @@ struct RememberedFileTests {
         var memory = WindowMemory()
         let spot = WritingPlace.Spot(block: BlockID(UUID()), offset: 7)
         memory.place = WritingPlace(section: SectionID(UUID()), caret: spot, selected: 3, top: spot, topDistance: 4.5)
+        memory.second = memory.place.map { SecondPage(place: $0, isOnTheLeft: true, isClosed: true) }
+        memory.leftShare = 0.4
         memory.folding.choose(.section(SectionID(UUID())), isOpen: false)
         memory.isInspectorOpen = true
         memory.recent = [WorkedOn(section: "s", scene: "c", spot: spot, day: "2031-04-02")]

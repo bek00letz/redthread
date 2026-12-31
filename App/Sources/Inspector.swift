@@ -14,7 +14,7 @@ final class InspectorController: NSViewController {
     private(set) var isShowingLastPlaces = false
 
     init(_ session: ProjectSession) {
-        jotting = JottingEditor(session, margin: PanelHeading.margin)
+        jotting = JottingEditor(session, clipboard: Clipboard(type: Product.clipboardType), margin: PanelHeading.margin)
         scenePage = ScenePage(jotting)
         super.init(nibName: nil, bundle: nil)
     }

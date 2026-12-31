@@ -75,11 +75,23 @@ public struct WordReport: Hashable, Sendable, Codable {
         change(&lines[index].items[last])
     }
 
+    /// For whoever has no use for it.
+    public mutating func forget(_ subject: Subject) { lines.removeAll { $0.subject == subject } }
+
     mutating func add(_ other: WordReport) {
         for line in other.lines {
             add(line.subject, count: line.count)
             if let index = lines.firstIndex(where: { $0.subject == line.subject }) { lines[index].items += line.items }
         }
+    }
+
+    /// Takes over what was found in a file inside this one, whose text now begins at this paragraph.
+    mutating func add(_ other: WordReport, from start: Int) {
+        var moved = other
+        for line in moved.lines.indices {
+            for item in moved.lines[line].items.indices { moved.lines[line].items[item].place?.paragraph += start }
+        }
+        add(moved)
     }
 
     /// Fills in how each paragraph begins, once all of them are known.
@@ -102,7 +114,7 @@ extension WordReport {
         // Left out when a Word file comes in.
         case tables, textBoxes, comments, equations, deletedText, hiddenText, unusedNotes, repeatedNotes
         case headersAndFooters, tableOfContents, linkedPictures, unreadablePictures, picturesInside, drawings
-        case embeddedObjects
+        case embeddedObjects, fieldChoices, documentDetails
         case placeholders, readingAids, unknownSymbols, macros, unrecognised
         // Left out when a Word file is made.
         case unplacedSections, unwrittenScenes, emptySections, sceneTitles, privateNotes, privateDecisions
@@ -111,6 +123,7 @@ extension WordReport {
         case trackedInsertions, trackedMoves, trackedFormatting, endnotes, noteMarks, fields, internalLinks
         case pictureLinks, croppedPictures, listNumbers, headingNumbers, highlights, colours, capitals, alignment
         case indentedQuotes, dropCaps, symbols, titleFormatting, titleElements, pageBreaks, blankLines, appearance
+        case insertedFiles
         // Changed when a Word file is made.
         case nestedNotes, convertedPictures, pictureDetails, clashingStyles, textKinds, headingLevels
         // Kept.
@@ -123,14 +136,14 @@ extension WordReport {
             switch self {
             case .tables, .textBoxes, .comments, .equations, .deletedText, .hiddenText, .unusedNotes, .repeatedNotes,
                  .headersAndFooters, .tableOfContents, .linkedPictures, .unreadablePictures, .picturesInside, .drawings,
-                 .embeddedObjects, .placeholders, .readingAids, .unknownSymbols, .macros, .unrecognised,
+                 .embeddedObjects, .fieldChoices, .documentDetails, .placeholders, .readingAids, .unknownSymbols, .macros, .unrecognised,
                  .unplacedSections, .unwrittenScenes, .emptySections, .sceneTitles, .privateNotes, .privateDecisions,
                  .storyRecord, .missingPictures, .unknownElements, .unknownStyles, .controlCharacters:
                 .leftOut
             case .trackedInsertions, .trackedMoves, .trackedFormatting, .endnotes, .noteMarks, .fields,
                  .internalLinks, .pictureLinks, .croppedPictures, .listNumbers, .headingNumbers, .highlights,
                  .colours, .capitals, .alignment, .indentedQuotes, .dropCaps, .symbols, .titleFormatting,
-                 .titleElements, .pageBreaks, .blankLines, .appearance, .nestedNotes, .convertedPictures,
+                 .titleElements, .pageBreaks, .blankLines, .appearance, .insertedFiles, .nestedNotes, .convertedPictures,
                  .pictureDetails, .clashingStyles, .textKinds, .headingLevels:
                 .changed
             case .sections, .sceneBreaks, .paragraphs, .headings, .emphasis, .otherMarks, .quotes, .lineBreaks, .notes, .pictures, .captions,
@@ -155,8 +168,10 @@ extension WordReport {
             case .linkedPictures: ("1 picture was not inside the document, only linked to. It was left out and nothing was downloaded.", "# pictures were not inside the document, only linked to. They were left out and nothing was downloaded.")
             case .unreadablePictures: ("1 picture could not be read and was left out.", "# pictures could not be read and were left out.")
             case .picturesInside: ("1 picture inside a table, text box or note above was left out with it.", "# pictures inside tables, text boxes or notes above were left out with them.")
-            case .drawings: ("1 drawing, shape or chart was left out.", "# drawings, shapes or charts were left out.")
+            case .drawings: ("1 drawing, shape or chart was left out. Any text in it is kept here.", "# drawings, shapes or charts were left out. Any text in them is kept here.")
             case .embeddedObjects: ("1 object from another app was left out.", "# objects from other apps were left out.")
+            case .fieldChoices: ("The other choices of 1 drop-down field were left out. They are kept here.", "The other choices of # drop-down fields were left out. They are kept here.")
+            case .documentDetails: ("1 detail about the document, such as its keywords, was left out. It is kept here.", "# details about the document, such as its keywords, were left out. They are kept here.")
             case .placeholders: ("1 empty form field was left out.", "# empty form fields were left out.")
             case .readingAids: ("1 reading aid above the text was left out. It is kept here.", "# reading aids above the text were left out. They are kept here.")
             case .unknownSymbols: ("1 symbol from a special font could not be read.", "# symbols from special fonts could not be read.")
@@ -196,6 +211,7 @@ extension WordReport {
             case .pageBreaks: ("1 page break was left out. Pages are laid out later.", "# page breaks were left out. Pages are laid out later.")
             case .blankLines: ("1 blank line used for spacing was left out.", "# blank lines used for spacing were left out.")
             case .appearance: ("1 paragraph had its own fonts, sizes or spacing. It follows the design of the book now.", "# paragraphs had their own fonts, sizes or spacing. They follow the design of the book now.")
+            case .insertedFiles: ("1 file inside the document became part of its text.", "# files inside the document became part of its text.")
             case .nestedNotes: ("1 footnote inside another was added to the end of the outer one.", "# footnotes inside others were added to the end of the outer ones.")
             case .convertedPictures: ("1 picture was converted to a type Word can show.", "# pictures were converted to a type Word can show.")
             case .pictureDetails: ("Hidden details, such as where it was taken, were removed from 1 picture.", "Hidden details, such as where they were taken, were removed from # pictures.")

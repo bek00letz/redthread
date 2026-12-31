@@ -19,7 +19,7 @@ struct JottingTests {
         bench = try Bench(project, section: chapter.id)
         scenes = chapter.scenes.map { .scene($0.id) }
         let bench = bench
-        editor = JottingEditor(bench.session)
+        editor = JottingEditor(bench.session, clipboard: bench.editor.clipboard)
         editor.place = { bench.editor.selection }
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 270, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -30,6 +30,46 @@ struct JottingTests {
         }
         editor.show(scenes[0], named: "Scene 1")
         window.makeFirstResponder(editor.page)
+    }
+
+    @Test("What is pasted here keeps the words of its notes, which can only be words here")
+    func pastingNotes() throws {
+        let sample = try InventedText.notesAndPictures()
+        let other = try Bench(sample.project, section: sample.project.outline.all[1], pictures: sample.pictures)
+        other.page.selectAll(nil)
+        other.board.clearContents()
+        #expect(other.page.writeSelection(to: other.board, types: other.page.writablePasteboardTypes))
+        #expect(editor.page.readSelection(from: other.board, type: .string))
+        #expect(note(0)?.contains("from memory [By whom, nobody has ever said.], and memory") == true)
+        #expect(note(0)?.contains("[The crossing, as it was remembered.]") == true)
+        #expect(note(0) == editor.page.string)
+    }
+
+    @Test("What the project refuses isn't on the page either, and the caret stays, typed, composed or pasted")
+    func refused() async throws {
+        type("Salt water")
+        editor.page.setSelectedRange(NSRange(location: 2, length: 3))
+        let books = [Departure.Book(session) { try await bench.session.saveUnnamed() }]
+        #expect(await Departure.prepare(books).isEmpty)
+        let before = session.project
+        var said = 0
+        editor.onLeftBehind = { _ in said += 1 }
+        bench.board.clearContents()
+        bench.board.setData(Data(#"{\rtf1\ansi pasted {\v hidden} words}"#.utf8), forType: .rtf)
+        for step in ["paste", "drop", "letter", "compose"] {
+            switch step {
+            case "paste": _ = editor.page.readSelection(from: bench.board, type: .string)
+            case "drop": #expect(!editor.page.onDrag { editor.page.readSelection(from: bench.board, type: .string) })
+            case "letter": type("x")
+            default: compose("に")
+            }
+            for _ in 0..<3 { await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } } }
+            #expect(session.project == before && editor.page.string == "Salt water" && !editor.page.hasMarkedText(), "\(step)")
+            #expect(editor.page.selectedRange() == NSRange(location: 2, length: 3) && said == 0, "\(step)")
+        }
+        Departure.stay(books)
+        #expect(editor.page.readSelection(from: bench.board, type: .string))
+        #expect(note(0) == editor.page.string && note(0)?.contains("pasted") == true && said == 1)
     }
 
     private var session: ProjectSession { bench.session }

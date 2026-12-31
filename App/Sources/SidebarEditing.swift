@@ -12,11 +12,17 @@ extension SidebarController {
     func prepareForEditing() {
         outline.doubleAction = #selector(doubleClicked)
         for view in [outline, scroll] as [NSView] { view.registerForDraggedTypes([.sidebarRow]) }
-        outline.setDraggingSourceOperationMask(.move, forLocal: true)
+        // Moved in the list, or opened on a page.
+        outline.setDraggingSourceOperationMask([.move, .generic], forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
         let menu = NSMenu(title: "Row")
         menu.delegate = self
         outline.menu = menu
+        outline.onOpenBeside = { [weak self] index in
+            guard let self, naming == nil, let row = outline.item(atRow: index) as? Row, row.item.id.section != nil else { return false }
+            onOpenBeside(row.item.id)
+            return true
+        }
         outline.onDelete = { [weak self] in
             guard let self, let chosen else { return NSSound.beep() }
             onDelete(chosen)

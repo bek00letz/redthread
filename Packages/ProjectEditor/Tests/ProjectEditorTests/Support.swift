@@ -1,5 +1,6 @@
 import AppKit
 import InventedText
+import ProjectFile
 import ProjectModel
 import ProjectSession
 import ProjectText
@@ -10,13 +11,15 @@ import Testing
 @MainActor
 final class Bench {
     let session: ProjectSession
-    let editor: SectionEditor
+    /// The page with the keyboard.
+    var editor: SectionEditor { pages.writing }
+    let pages: PagesController
     let window: NSWindow
     let board: NSPasteboard
     var canvas: NSBitmapImageRep?
     private let folder: URL
 
-    init(_ project: Project? = nil, section: SectionID? = nil, size: NSSize = NSSize(width: 760, height: 700)) throws {
+    init(_ project: Project? = nil, section: SectionID? = nil, size: NSSize = NSSize(width: 760, height: 700), beside: SectionID? = nil, pictures: [Data] = []) throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "editor-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let folders = WorkFolders(root: folder, fileExtension: "project")
@@ -26,26 +29,36 @@ final class Bench {
             try OpenedProject.new(folders: folders, language: "en", ids: &fresh), ids: IdentityMaker(InventedText.Dice(99))
         )
         if let project {
-            try session.change("Sample") { current, _ in
+            let files = pictures.compactMap { data in AssetName(data: data, fileExtension: "png").map { ($0, data) } }
+            try session.change("Sample", bringing: Dictionary(files) { first, _ in first }) { current, _ in
                 current = project
                 return nil
             }
         }
         let first = section ?? session.project.outline.all[0]
-        editor = SectionEditor(session: session, section: first, clipboard: Clipboard(type: "test.fragment"))
+        let clipboard = Clipboard(type: "test.fragment")
+        let editor = SectionEditor(session: session, section: first, clipboard: clipboard)
+        pages = PagesController(editor)
         board = NSPasteboard(name: NSPasteboard.Name("editor-\(UUID().uuidString)"))
         window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable], backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
-        window.contentViewController = editor
+        window.contentViewController = pages
         window.setContentSize(size)
         window.layoutIfNeeded()
-        // The runner's own settings must not decide what a test types.
-        editor.page.isAutomaticQuoteSubstitutionEnabled = false
-        editor.page.isAutomaticDashSubstitutionEnabled = false
-        editor.page.isAutomaticSpellingCorrectionEnabled = false
-        editor.page.isAutomaticTextReplacementEnabled = false
+        if let beside {
+            pages.add(SectionEditor(session: session, section: beside, clipboard: clipboard))
+            pages.showOther(true)
+            window.layoutIfNeeded()
+        }
+        for editor in pages.pages {
+            // The runner's own settings must not decide what a test types.
+            editor.page.isAutomaticQuoteSubstitutionEnabled = false
+            editor.page.isAutomaticDashSubstitutionEnabled = false
+            editor.page.isAutomaticSpellingCorrectionEnabled = false
+            editor.page.isAutomaticTextReplacementEnabled = false
+        }
         window.makeFirstResponder(editor.page)
     }
 
@@ -65,9 +78,18 @@ final class Bench {
     }
 
     /// The page and the project agree: the same words byte for byte, the same looks as if it were opened now,
-    /// and reading the page back without help from the model gives the same section.
+    /// and reading the page back without help from the model gives the same section. Both pages, if there are two.
     func check(_ comment: @autoclosure () -> String = "", _ place: SourceLocation = #_sourceLocation) {
-        let storage = editor.storage
+        for editor in pages.pages { check(editor, comment(), place) }
+    }
+
+    private func check(_ editor: SectionEditor, _ comment: @autoclosure () -> String, _ place: SourceLocation) {
+        let storage = editor.storage, page = editor.page
+        guard let current = session.project.sections[editor.section] else {
+            Issue.record("the page shows a chapter that is gone: \(comment())", sourceLocation: place)
+            return
+        }
+        let text = current.plainText
         #expect(storage.string.utf8.elementsEqual(text.utf8), "words: \(comment())", sourceLocation: place)
         #expect(session.project.problems() == [], "\(comment())", sourceLocation: place)
         #expect(page.selectedRange().upperBound < storage.length, "caret: \(comment())", sourceLocation: place)

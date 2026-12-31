@@ -18,6 +18,8 @@ final class FindController {
     private var arrivedAt: BookSearch.Place?
     /// The section whose words are marked.
     private var marked: SectionID?
+    /// The page they are marked on.
+    private weak var markedPage: SectionEditor?
     private var telling: DispatchWorkItem?
 
     init(_ split: ProjectSplitController) {
@@ -112,6 +114,9 @@ final class FindController {
 
     private func mark() {
         guard let editor = split.editor else { return }
+        // Of two pages, only the one the search is about shows what was found.
+        if markedPage !== editor { markedPage?.showFound([], current: nil) }
+        markedPage = editor
         marked = editor.section
         let chapter = search.result.chapters.first { $0.id == editor.section }
         editor.showFound(chapter.map { Array(search.result.matches[$0.matches]) } ?? [], current: search.currentMatch?.id)
@@ -124,9 +129,10 @@ final class FindController {
 
     /// The caret or the page moved, or there is another section on it.
     func pageMoved() {
-        guard search.isOpen, let section = split.editor?.section, section != marked else { return }
+        guard search.isOpen, let editor = split.editor, editor.section != marked || editor !== markedPage else { return }
+        let isAnother = editor.section != marked
         mark()
-        search.pageChanged(to: section)
+        if isAnother { search.pageChanged(to: editor.section) }
     }
 
     /// Where the author is, if that is not where they were brought.

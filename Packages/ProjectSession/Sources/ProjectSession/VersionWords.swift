@@ -34,10 +34,10 @@ extension VersionFailure {
         case .arranging: "Your book is as it was."
         }
         let advice = switch self {
-        case .readOnly: "This project can only be read here. Save a copy of it to change something."
+        case .readOnly: "This project can only be read here. The bar above the page says why."
         case .fileIsGone: "The project’s file isn’t where it was. Put it back, or save the project again, and try once more."
         case .driveIsAway: "The drive with the project isn’t connected. Connect it and try again."
-        case .changedElsewhere: "Another Mac or app changed the file in the meantime. Save the project first, then try again."
+        case .changedElsewhere: "Another Mac or app changed the file in the meantime. Save a copy of the project first, then try again."
         case .diskIsFull: "The disk is full. Make some room and try again."
         case .notAllowed: "The Mac doesn’t allow changes to the file. Check in the Finder that it isn’t locked."
         case .keptChanging where attempt == .arranging: "The text changed in the meantime. Look it over again to change them."
@@ -65,6 +65,7 @@ extension SavedVersion {
         case .author: "Saved version"
         case .beforeRestore: "Before bringing something back"
         case .beforeChange: "Before a large change"
+        case .replaced: "What was in the file before"
         default: "Version"
         }
     }

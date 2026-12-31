@@ -1,9 +1,10 @@
 import ProjectModel
 
 extension ProjectSession {
-    /// Whether there is nothing in the project that anyone wrote. Closing such a project asks nothing.
+    /// Whether there is nothing in the project that anyone made: no text, and no title, note, label or version either.
+    /// Closing such a project asks nothing. One that could not be read whole is never blank.
     public var isBlank: Bool {
-        project.sections.count <= 1 && project.sections.values.allSatisfy { $0.title.isEmpty && $0.length <= 1 }
+        project.isUntouched && !package.hasVersions && package.access == .editable && package.notices.isEmpty
     }
 
     /// Adds a chapter, or whatever this kind of project is made of, after the one the author is in.

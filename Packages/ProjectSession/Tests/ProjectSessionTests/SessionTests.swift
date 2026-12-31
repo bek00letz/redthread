@@ -78,6 +78,48 @@ struct SessionTests {
         #expect(session.text(session.firstChapter) == "\n")
     }
 
+    @Test("Dragging is a paste and a deletion. If one is refused, whichever it is, neither happened and it says so", arguments: [0, 1, 2])
+    func drag(_ refused: Int) throws {
+        struct Refused: Error {}
+        let session = try desk.new()
+        try session.type("One. ")
+        let before = session.project, names = session.history.past.map(\.name)
+        var seen: [Project] = []
+        session.observe(desk) { _ in seen.append(session.project) }
+        let isMoved = session.drag {
+            // A view may keep quiet about it.
+            for step in 0..<2 {
+                if step == refused { _ = try? session.change("Half") { _, _ in throw Refused() } } else { try? session.type("Half. ") }
+            }
+            return true
+        }
+        #expect(isMoved == (refused == 2))
+        if refused == 2 {
+            #expect(session.history.past.map(\.name) == names + [ProjectSession.dragName])
+            #expect(session.undo())
+        } else {
+            #expect(session.history.past.map(\.name) == names)
+        }
+        #expect(session.project == before && seen.last == before)
+    }
+
+    @Test("What is being composed is finished once, before the app looks whether everything is safe, and nothing is written after")
+    func composingWhenQuitting() async throws {
+        let session = try desk.new()
+        var finished = 0
+        session.beforeChanges(desk) {
+            finished += 1
+            try? session.type("last ")
+        }
+        let books = [Departure.Book(session) { try await session.saveUnnamed() }]
+        #expect(await Departure.prepare(books).isEmpty)
+        #expect(finished == 1 && session.text(session.firstChapter) == "last \n")
+        #expect(throws: PackageError.readOnly) { try session.type("late") }
+        #expect(!session.undo() && finished == 1)
+        Departure.stay(books)
+        #expect(await Departure.mayClose(session, isUnwanted: false) && finished == 2)
+    }
+
     @Test("A change that fails changes nothing")
     func failure() throws {
         let session = try desk.new()
@@ -122,6 +164,32 @@ struct SafetyTests {
         #expect(again.project == saved)
         #expect(again.redo())
         #expect(again.project == written)
+    }
+
+    @Test("After a crash a pasted picture is back, with its file, and is stored once however often it was pasted")
+    func crashWithPicture() async throws {
+        let url = try desk.save(InventedText.novel(), as: "Novel")
+        let session = try desk.open(url), picture = InventedText.drawing(width: 40, height: 30)
+        let name = try #require(AssetName(data: picture, fileExtension: "png")), id = try #require(session.project.outline.all.first)
+        let before = session.project
+        for _ in 0..<2 {
+            try session.change("Paste", bringing: [name: picture]) { project, ids in
+                let fragment = Fragment(lines: [.init(inlines: [.picture(Picture(id: ids.make(), asset: name))])])
+                try project.paste(fragment, replacing: 0..<0, in: id, ids: &ids)
+                return nil
+            }
+        }
+        #expect(session.undo() && session.undo() && session.project == before)
+        #expect(session.redo() && session.redo())
+        await session.flush()
+        let written = session.project
+        await desk.crash(session)
+
+        let again = try desk.open(url)
+        #expect(again.project == written && again.package.missingPictures().isEmpty)
+        #expect(try again.package.picture(name) == picture)
+        try await again.save(to: url)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: url.appending(path: "assets").path) == [name.description])
     }
 
     @Test("Writing reaches the journal by itself, within a second or two")

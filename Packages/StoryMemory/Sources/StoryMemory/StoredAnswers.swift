@@ -65,7 +65,7 @@ extension AuthorAnswer {
     }
 
     /// Nil if the decision is about something else, or says something this version does not know.
-    init?(_ decision: Decision) {
+    public init?(_ decision: Decision) {
         if decision.kind == .mention {
             guard decision.passages.count == 1, decision.subjects.count == 1, decision.subjects[0].form == .item else { return nil }
             self = .mention(decision.passages[0], is: ItemID(decision.subjects[0].uuid))

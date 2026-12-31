@@ -42,7 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Brings back every project as it was. The first launch, and any with nothing to bring back, starts a new one.
     func reopen() {
-        for id in Product.folders.unnamedProjects() { openUnnamed(id) }
+        let unnamed = Product.folders.unnamedProjects()
+        for lost in Product.folders.strandedProjects() { showMissing(lost.id, name: lost.name) }
+        for id in unnamed { reopenUnnamed(id) }
         let files = openFiles.all
         guard !files.isEmpty else { return openNewIfNothingIsOpen() }
         let controller = NSDocumentController.shared, inFront = wasAskedToOpen ? controller.currentDocument : nil
@@ -68,28 +70,86 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Brings one to the front that has no name, opening it first if it isn't.
-    func openUnnamed(_ id: ProjectID) {
-        let open = NSDocumentController.shared.documents.first { ($0 as? ProjectDocument)?.session?.project.id == id }
+    func openUnnamed(_ id: ProjectID) throws {
+        let open = NSDocumentController.shared.documents.first {
+            ($0 as? ProjectDocument)?.session.map { $0.isUnnamed && $0.project.id == id } == true
+        }
         if let open { return open.showWindows() }
         do {
-            if let opened = try OpenedProject.openUnnamed(id, folders: Product.folders) { show(opened) }
+            guard let opened = try OpenedProject.openUnnamed(id, folders: Product.folders) else { return }
+            show(opened)
+            showApart(opened.setApart, from: "")
         } catch {
-            present(error)
+            throw MessageError(openingUnnamed: error)
+        }
+    }
+
+    private func reopenUnnamed(_ id: ProjectID) {
+        do {
+            try openUnnamed(id)
+        } catch where (error as? MessageError)?.isOpenElsewhere == true {
+            // Another copy of the app has it. Nobody asked for it here.
+        } catch {
+            pointOut(id)
+        }
+    }
+
+    /// The row of a project says that it can't be read. It stays there until the author decides.
+    private func pointOut(_ id: ProjectID) {
+        Task {
+            await library.refresh()
+            libraryWindow.show(pointingAt: .unnamed(id))
+        }
+    }
+
+    /// Shows writing that did not fit to its file, each a project of its own by now. After the window of that file, so
+    /// what needs a decision is in front.
+    func showApart(_ projects: [ProjectID], from name: String) {
+        guard !projects.isEmpty else { return }
+        DispatchQueue.main.async { [self] in
+            for id in projects {
+                // If it can't be opened now, it is in the library.
+                if let opened = try? OpenedProject.openUnnamed(id, folders: Product.folders) { show(opened, note: .keptApart(name)) }
+            }
         }
     }
 
     private func handleMissing(_ entry: OpenFiles.Entry, _ problem: any Error) {
         // Its file is gone, but this Mac may still hold writing that never reached it.
-        let isMissing = (problem as? MessageError)?.isMissing == true
-        if isMissing, let id = ProjectID(entry.project), let opened = try? OpenedProject.openMissing(id, folders: Product.folders) {
-            show(opened, note: .fileMissing(entry.name))
-        } else if isMissing, let row = library.projects.first(where: { $0.project.map { "\($0)" } == entry.project }) {
+        let isMissing = (problem as? MessageError)?.isMissing == true, id = ProjectID(entry.project)
+        if isMissing, let id {
+            switch showMissing(id, name: entry.name) {
+            case .shown, .failed: return openFiles.forget(entry)
+            case .nothingThere: break
+            }
+        }
+        if isMissing, let row = library.projects.first(where: { $0.project.map { "\($0)" } == entry.project }) {
             // Its row says what became of it, and offers to find it.
             libraryWindow.show(pointingAt: row.id)
         } else {
             present(problem)
         }
-        openFiles.forget(entry.project)
+        openFiles.forget(entry)
+    }
+
+    private enum Missing { case shown, failed, nothingThere }
+
+    /// Shows what this Mac still holds of a project whose file is gone.
+    @discardableResult
+    private func showMissing(_ id: ProjectID, name: String) -> Missing {
+        do {
+            guard let opened = try OpenedProject.openMissing(id, folders: Product.folders) else { return .nothingThere }
+            show(opened, note: .fileMissing(name))
+            showApart(opened.setApart, from: name)
+            return .shown
+        } catch OpeningFailure.isOpen {
+            // Here a moment ago, or in another copy of the app.
+            return .shown
+        } catch {
+            // It is in the library now, among those without a name.
+            pointOut(id)
+            return .failed
+        }
     }
 
     private func openNewIfNothingIsOpen() {
@@ -166,18 +226,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isQuitting = true
         let documents = NSDocumentController.shared.documents.compactMap { $0 as? ProjectDocument }
         openFiles.note(documentsBackToFront(documents))
-        WordOpener.shared.keepForQuitting()
+        let books = documents.compactMap(\.book)
         Task {
-            var isSafe = true
-            for document in documents {
-                if await document.finishForQuitting() == false { isSafe = false }
+            // Windows that were closed a moment ago.
+            for closing in closings { await closing.value }
+            closings = []
+            // First everything is made safe, and only if all of it is does anything close.
+            let unsafe = await Departure.prepare(books)
+            let isSafe = unsafe.isEmpty && WordOpener.shared.keepForQuitting()
+            if isSafe {
+                for document in documents { await document.finishNoting() }
+                await Departure.close(books)
+            } else {
+                Departure.stay(books)
+                isQuitting = false
+                for document in documents { document.refreshEdited() }
+                // The window that keeps the app open says why.
+                documents.first { document in unsafe.contains { $0 === document.session } }?.showWindows()
             }
-            // Only if neither the file nor the journal could be written is there anything to lose.
-            isQuitting = isSafe
             NSApp.reply(toApplicationShouldTerminate: isSafe)
         }
         return .terminateLater
     }
+
+    private var closings: [Task<Void, Never>] = []
+    /// Quitting waits for windows that are still putting their writing away.
+    func isClosing(_ closing: Task<Void, Never>) { closings.append(closing) }
 
     private func documentsBackToFront(_ documents: [ProjectDocument]) -> [ProjectDocument] {
         let order = NSApp.orderedWindows.reversed().compactMap { $0.windowController?.document as? ProjectDocument }

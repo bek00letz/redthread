@@ -301,6 +301,19 @@ public struct ProjectHistory: Sendable {
         if !past.isEmpty { past.removeLast() }
     }
 
+    /// Something of the project that could not be read before is there now, such as a chapter that had not arrived.
+    /// It was part of the book all along, so every earlier and later state gets it too. Otherwise an undo would take
+    /// it out again, and the next save would delete it.
+    public mutating func takeIn(_ change: (inout Project) -> Void) {
+        func changed(_ step: Step) -> Step {
+            var project = step.project
+            change(&project)
+            return step.holding(project)
+        }
+        past = past.map(changed)
+        future = future.map(changed)
+    }
+
     /// Counts the latest step as writing. Call it after `record`, and again after every `extendLatest`:
     /// the whole step is counted afresh, so a slip corrected at once never shows.
     public mutating func countLatest(in writing: inout WritingHistory, now project: Project, on day: CalendarDay) {

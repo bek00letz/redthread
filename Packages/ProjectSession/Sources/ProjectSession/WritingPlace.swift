@@ -45,9 +45,29 @@ extension ProjectSection {
     }
 }
 
+/// The other one of two pages side by side, which is not the one the author writes in.
+public struct SecondPage: Codable, Hashable, Sendable {
+    public var place: WritingPlace
+    /// It stands to the left of the page the author writes in.
+    public var isOnTheLeft: Bool
+    /// The author closed it. Opening a second page brings this one back.
+    public var isClosed: Bool
+
+    public init(place: WritingPlace, isOnTheLeft: Bool = false, isClosed: Bool = false) {
+        self.place = place
+        self.isOnTheLeft = isOnTheLeft
+        self.isClosed = isClosed
+    }
+}
+
 /// What the window remembers about a project between launches.
 public struct WindowMemory: Codable, Hashable, Sendable {
+    /// On the page the author writes in.
     public var place: WritingPlace?
+    /// The page beside it. Nil if there never was one.
+    public var second: SecondPage?
+    /// How much of the room for two pages the left one has.
+    public var leftShare = 0.5
     /// What the author opened and closed in the sidebar.
     public var folding = Folding()
     /// The author opened the panel on the right. It is closed at first.
@@ -72,6 +92,7 @@ extension WindowMemory: Remembered {
     // A new field in one of these needs nothing more here than its value in the initialiser.
     static var usualParts: [String: any Encodable] {
         let nowhere = WritingPlace.Spot(block: BlockID(UUID()), offset: 0)
-        return ["place": WritingPlace(section: SectionID(UUID()), caret: nowhere), "place.top": nowhere]
+        let place = WritingPlace(section: SectionID(UUID()), caret: nowhere)
+        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere]
     }
 }

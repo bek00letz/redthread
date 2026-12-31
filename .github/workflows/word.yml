@@ -1,17 +1,7 @@
 name: Word files
 
+# Only by hand. packages.yml does this now, all packages on one Mac. Kept until that has proven itself.
 on:
-  pull_request:
-    paths: &paths
-      - "Packages/WordFiles/**"
-      - "Packages/ProjectCore/Package.swift"
-      - "Packages/ProjectCore/Sources/**"
-      - "Packages/ProjectSession/Package.swift"
-      - "Packages/ProjectSession/Sources/**"
-      - ".github/workflows/word.yml"
-  push:
-    branches: [main]
-    paths: *paths
   workflow_dispatch:
     inputs:
       first_seed:

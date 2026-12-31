@@ -121,6 +121,35 @@ struct PageElementTests {
         return try #require(bench.editor.note)
     }
 
+    private func words(of note: NoteEditor) -> String {
+        bench.current.footnote(note.note)?.note.content.map(\.plainText).joined(separator: "\n") ?? ""
+    }
+
+    @Test("Every step of composing in a footnote is in the project at once, as one undo, however the note closes", arguments: [false, true])
+    func noteComposing(isLeft: Bool) throws {
+        let note = try openNote(), before = words(of: note), steps = bench.session.history.past.count
+        let end = note.page.string.utf16.count - 1
+        note.page.setSelectedRange(NSRange(location: end, length: 0))
+        for step in ["か", "かn", "かん"] {
+            note.page.setMarkedText(step, selectedRange: NSRange(location: (step as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+            #expect(words(of: note) == before + step)
+            #expect(note.page.hasMarkedText(), "The input method goes on")
+        }
+        if isLeft {
+            let section = bench.editor.section
+            bench.editor.show(try #require(bench.session.project.outline.all.first { $0 != section }))
+            bench.editor.show(section)
+            #expect(words(of: note) == before + "かん")
+        } else {
+            note.page.insertText("漢", replacementRange: NSRange(location: NSNotFound, length: 0))
+            #expect(words(of: note) == before + "漢" && !note.page.hasMarkedText())
+            #expect(bench.session.history.past.count == steps + 1)
+            bench.session.undo()
+            #expect(words(of: note) == before && note.page.string == before + "\n")
+        }
+        note.close()
+    }
+
     @Test("Return opens a selected footnote and changes nothing")
     func opening() throws {
         let before = bench.current

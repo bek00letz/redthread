@@ -75,6 +75,8 @@ public final class ProjectSession {
     public private(set) var package: ProjectPackage
     public private(set) var history = ProjectHistory()
     public let recovery: OpenedProject.Recovery
+    /// Writing from before that could not be brought back this time.
+    public let waiting: OpenedProject.Waiting?
     /// Only shows something, such as an older version. It has no file and no journal, and nothing can be written in it.
     public let isOnlyLooking: Bool
     /// A copy to try things on, with an undo of its own. Nothing of it is kept until it is adopted.
@@ -102,16 +104,27 @@ public final class ProjectSession {
 
     private var ids: IdentityMaker
     private let journal: JournalKeeper
+    private var finishers: [(owner: () -> AnyObject?, finish: () -> Void)] = []
+    private var isFinishing = false
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var troubleHandler: (() -> Void)?
+    /// How long closing waits for whoever asked to be told.
+    var closingLimit = Duration.seconds(1)
+    private var closers: [(owner: () -> AnyObject?, finish: () async -> Void)] = []
     /// The project as its file has it, or as it was when it was new and empty.
     private var savedProject: Project?
-    private var recordedProject: Project
+    /// What the journal holds. Nil if it could not be written yet.
+    private var recordedProject: Project?
     private var recordedState: String?
+    private let journalFolder: URL?
     private var recording: Task<Void, Never>?
     private var isMemoryUnsaved = false
     private var pending: Task<Void, Never>?
     private var isClosed = false
+    /// Nothing can be written while the app looks whether all of it is safe, so that nothing comes in behind its back.
+    private var isHeld = false
+    /// How often a change threw.
+    private var refusals = 0
     private var run: (run: Run, length: Int, time: ContinuousClock.Instant)?
     private var group: (name: String, project: Project, place: Place?)?
 
@@ -131,12 +144,14 @@ public final class ProjectSession {
         isTrial = false
         owner = nil
         recovery = opened.recovery
+        waiting = opened.waiting
         isUnnamed = opened.isUnnamed
         memory = opened.memory
         folders = opened.folders
         file = FileKeeper(safeFolder: opened.folders.arriving)
         journal = JournalKeeper(opened.journal)
-        recordedProject = opened.package.project
+        journalFolder = opened.journal.folder
+        recordedProject = opened.isJournalBehind ? nil : opened.package.project
         recordedState = opened.package.savedState
         self.ids = ids
         savedProject = opened.isNew || opened.package.savedState != nil ? opened.package.project : nil
@@ -145,6 +160,7 @@ public final class ProjectSession {
             // Going back to the last save is an ordinary undo, so it can itself be undone.
             history.record(recoveredName, before: saved)
         }
+        if opened.isJournalBehind { trouble = [.journalStopped] }
     }
 
     /// Something to look at on the page, drawn by the same code as writing. Nothing of it reaches the disk, and
@@ -167,11 +183,13 @@ public final class ProjectSession {
         isOnlyLooking = !isTrial
         self.isTrial = isTrial
         recovery = .nothing
+        waiting = nil
         isUnnamed = true
         memory = WindowMemory()
         self.folders = folders
         file = FileKeeper(safeFolder: folders.arriving)
         journal = JournalKeeper(nil)
+        journalFolder = nil
         recordedProject = project
         ids = IdentityMaker()
         savedProject = project
@@ -217,6 +235,28 @@ public final class ProjectSession {
         observers.append(({ [weak owner] in owner }, tell))
     }
 
+    /// Calls right before anything changes the project: an edit, Undo and Redo, or another state of the file. A view in which
+    /// a letter is being composed ends that here, so the input method never goes on with words that are no longer there.
+    /// This is the one place for it, so no command has to remember. The view that makes the change itself does nothing.
+    public func beforeChanges(_ owner: AnyObject, _ finish: @escaping () -> Void) {
+        finishers.append(({ [weak owner] in owner }, finish))
+    }
+
+    func finishComposing() {
+        // What is handed over now is a change as well.
+        if isFinishing { return }
+        isFinishing = true
+        defer { isFinishing = false }
+        finishers.removeAll { $0.owner() == nil }
+        for finisher in finishers { finisher.finish() }
+    }
+
+    /// For those who keep files of their own about the project. The author's words are safe before anyone is called, so
+    /// closing gives them `closingLimit` and goes on without them.
+    public func beforeClosing(_ owner: AnyObject, _ finish: @escaping () async -> Void) {
+        closers.append(({ [weak owner] in owner }, finish))
+    }
+
     public func onTrouble(_ tell: @escaping () -> Void) { troubleHandler = tell }
 
     private func tell(_ cause: Change.Cause, previous: Project) {
@@ -234,26 +274,41 @@ public final class ProjectSession {
     ///   - place: the selection before the change. The closure returns the one after it.
     ///   - isWriting: words were typed, dictated or deleted in the text, so they count for the day. Nothing else does
     ///     (docs/FORMAT.md, "Writing history"), so whoever says nothing is not counted.
+    ///   - pictures: the files of the pictures the change brings along. The project keeps each once, however often it is
+    ///     brought, and undoing the change leaves the file for Redo and for older versions.
     @discardableResult
     public func change(
-        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false,
+        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:],
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
-        try change(name, run: run, at: place, isWriting: isWriting, jotting: nil, body)
+        try change(name, run: run, at: place, isWriting: isWriting, bringing: pictures, jotting: nil, body)
     }
 
     /// - Parameter owner: whose note in the author's head changes. It isn't writing, and still work on that scene.
     @discardableResult
     func change(
-        _ name: String, run: Run?, at place: Place?, isWriting: Bool, jotting owner: NoteOwner?,
+        _ name: String, run: Run?, at place: Place?, isWriting: Bool, bringing pictures: [AssetName: Data] = [:], jotting owner: NoteOwner?,
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
-        guard isEditable else { throw PackageError.readOnly }
+        var isRefused = true
+        defer { if isRefused { refusals += 1 } }
+        guard isEditable, !isHeld else { throw PackageError.readOnly }
+        finishComposing()
         let previous = project
         var changed = previous
         let after = try body(&changed, &ids)
-        guard changed != previous else { return after }
+        guard changed != previous else {
+            isRefused = false
+            return after
+        }
+        if !pictures.isEmpty {
+            // All of them, or none.
+            var package = package
+            for (name, data) in pictures { _ = try package.addPicture(data, fileExtension: name.fileExtension) }
+            self.package = package
+        }
         package.project = changed
+        isRefused = false
         if group == nil {
             if let run, joins(run) {
                 history.extendLatest(after: after)
@@ -298,8 +353,10 @@ public final class ProjectSession {
     }
 
     /// Makes several changes one undo, such as dragging words from one place to another. That is never writing.
+    /// If the closure throws, none of them happened.
     public func together<Result>(_ name: String, at place: Place? = nil, _ body: () throws -> Result) rethrows -> Result {
         if group != nil { return try body() }
+        finishComposing()
         group = (name, project, place)
         run = nil
         defer {
@@ -307,7 +364,31 @@ public final class ProjectSession {
             group = nil
             run = nil
         }
-        return try body()
+        do { return try body() } catch {
+            if let group, group.project != project {
+                let previous = project
+                package.project = group.project
+                schedule()
+                tell(.edit, previous: previous)
+            }
+            throw error
+        }
+    }
+
+    /// What Undo calls words that were dragged.
+    public static let dragName = "Move text"
+
+    /// Dragging words is a paste and a deletion, and AppKit makes them one after the other. The author sees one move, so it
+    /// is one undo, and if one half is refused the other didn't happen either. Otherwise the words would be nowhere.
+    /// - Returns: false also when something was refused, so whoever the words come from keeps them.
+    public func drag(at place: Place? = nil, _ body: () -> Bool) -> Bool {
+        struct Refused: Error {}
+        let earlier = refusals
+        return (try? together(Self.dragName, at: place) {
+            let isDone = body()
+            if refusals != earlier { throw Refused() }
+            return isDone
+        }) ?? false
     }
 
     public var undoName: String? { history.past.last?.name }
@@ -326,7 +407,8 @@ public final class ProjectSession {
     } }
 
     private func travel(_ move: (inout ProjectHistory, inout Project, inout WritingHistory) -> Place??) -> Bool {
-        guard isEditable, group == nil else { return false }
+        guard isEditable, !isHeld, group == nil else { return false }
+        finishComposing()
         let previous = project
         var project = previous
         guard let place = move(&history, &project, &package.writing) else { return false }
@@ -337,18 +419,52 @@ public final class ProjectSession {
         return true
     }
 
-    /// The file was changed by something else and nothing here was unsaved, so this is now the project.
-    public func reload(_ opened: OpenedProject) async {
+    // MARK: Going to the file as it is now
+
+    /// The file was changed by something else, and this is how it is now. Nothing waits in here, so there is no moment
+    /// in which a letter could be typed and lost.
+    /// - Returns: false if there is unsaved writing. Then nothing happened, because the author has to say what they want.
+    @discardableResult
+    public func reload(_ fresh: ProjectPackage) -> Bool {
+        if hasUnsavedChanges { return false }
+        show(fresh)
+        return true
+    }
+
+    /// The author chose the file over what is here. What is here is saved as a version in that file first, so when this
+    /// throws, nothing has changed.
+    public func goBack(to fresh: ProjectPackage, keeping name: String) async throws(VersionFailure) {
+        guard hasUnsavedChanges else { return show(fresh) }
+        guard fresh.access == .editable, isEditable else { throw .readOnly }
+        var next = fresh
+        for _ in 0..<3 {
+            await flush()
+            let open = package
+            var copy = next, ids = IdentityMaker()
+            copy.keepVersion(ofOpen: open, named: ExactString(name), at: .now, ids: &ids)
+            // The copy starts from the file as it is now, not from the one saved here last.
+            file.forget()
+            do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
+            next = package
+            next.project = copy.project
+            next.writing = copy.writing
+            // Written on while it was being saved? Then the version lacks those words, and another one is needed.
+            if project == open.project { return show(next) }
+        }
+        throw .keptChanging
+    }
+
+    private func show(_ fresh: ProjectPackage) {
+        finishComposing()
         let previous = project
-        await opened.discardJournal()
         file.forget()
-        package = opened.package
-        savedProject = package.project
+        package = fresh
+        savedProject = fresh.project
         history = ProjectHistory()
         run = nil
-        recordedProject = package.project
-        recordedState = package.savedState
-        try? await journal.reset(to: package)
+        // The journal begins again from this file.
+        recordedProject = nil
+        schedule()
         tell(.travel(nil), previous: previous)
     }
 
@@ -392,7 +508,7 @@ public final class ProjectSession {
                     at: folders.draftFolder(project.id), withIntermediateDirectories: true
                 )
             }
-            try await journal.record(package)
+            try await journal.record(package, for: isUnnamed ? nil : package.location)
             recordedProject = package.project
             recordedState = package.savedState
             settle(.journalStopped, isGone: true)
@@ -412,18 +528,46 @@ public final class ProjectSession {
         return package
     }
 
+    /// Whether everything here would survive if the app were gone now: it is in the file or in the journal.
+    public var isSafe: Bool {
+        !isEditable || !hasUnsavedChanges || recordedProject == project && !trouble.contains(.journalStopped)
+            || isUnnamed && isBlank
+    }
+
+    /// The project's file is in the Trash, where it would go with everything else.
+    public var isInTrash: Bool { !isUnnamed && package.location.map(LibraryLook.isInTrash) == true }
+
+    /// Writes a copy that this project doesn't go on in.
+    public func fileForCopy() -> FileKeeper { FileKeeper(safeFolder: folders.arriving) }
+
+    func hold(_ isHeld: Bool) {
+        if isHeld, !self.isHeld { finishComposing() }
+        self.isHeld = isHeld
+    }
+
     /// Takes note of a save that is done. The author may have written on since the copy was made.
     /// - Parameter isNamed: the file is where the author put it.
     public func saved(_ saved: ProjectPackage, isNamed: Bool) {
+        let previous = project, known = package.lateParts
         package.adoptFile(of: saved)
+        // Chapters that arrived while the project was open. An undo must not take them out again.
+        let late = package.lateParts.subtracting(known)
+        if !late.isEmpty { history.takeIn { [package] in package.addLateParts(late, to: &$0) } }
         savedProject = saved.project
         // The journal now has to start from the new file, even if nothing is typed again.
         schedule()
-        if isNamed, let url = saved.location { Task { [journal] in await journal.note(url) } }
+        if isNamed, let url = saved.location { note(url) }
         if isNamed, isUnnamed {
             isUnnamed = false
+            // Only now, because the journal says by itself which file it is for.
             try? FileManager.default.removeItem(at: folders.draftFolder(project.id))
         }
+        if project != previous { tell(.edit, previous: previous) }
+    }
+
+    private func note(_ url: URL) {
+        // If this can't be written, the next record sees to it.
+        if let journalFolder, !isClosed { try? JournalClaims.note(url, in: journalFolder) }
     }
 
     /// Saves a project that has no name yet among the app's own files, away from the main thread.
@@ -445,7 +589,11 @@ public final class ProjectSession {
     }
 
     /// The Finder moved or renamed the file while it is open. Versions and pictures are read from there now.
-    public func fileMoved(to url: URL) { package.moved(to: url) }
+    public func fileMoved(to url: URL) {
+        package.moved(to: url)
+        file.moved(to: url)
+        note(url)
+    }
 
     /// Saves one exact copy wherever this project's file is, named or not.
     func save(_ copy: ProjectPackage) async throws {
@@ -457,27 +605,82 @@ public final class ProjectSession {
         if !isClosed { saved(result, isNamed: true) }
     }
 
-    /// The project is no longer open.
-    /// - Parameter discarding: the author chose not to keep a project they never named.
-    public func close(discarding: Bool = false) async {
-        if isClosed { return }
+    /// The project is no longer open. What is not in its file stays in the journal, and what could never get into its
+    /// file, because that is gone, becomes a project without a name. So everything is offered again.
+    /// - Parameters:
+    ///   - discarding: the author said that they do not want to keep a project they never named. It goes to the Trash.
+    ///   - isQuitting: the project comes back at the next launch, so whatever has to be settled can wait until then.
+    /// - Returns: the project that was made of writing whose file is gone.
+    @discardableResult
+    public func close(discarding: Bool = false, isQuitting: Bool = false) async -> ProjectID? {
+        if isClosed { return nil }
+        hold(true)
         pending?.cancel()
         pending = nil
         await flush()
         isClosed = true
-        await journal.close(removing: discarding || !hasUnsavedChanges)
-        // The words in there are the author's too, and they chose not to keep them.
-        if isUnnamed, discarding { try? FileManager.default.removeItem(at: folders.arrival(project.id)) }
-        if isUnnamed, discarding || package.savedState == nil && !hasUnsavedChanges {
-            try? FileManager.default.removeItem(at: folders.draftFolder(project.id))
-            try? FileManager.default.removeItem(at: folders.place(project.id))
+        if isUnnamed { return await closeUnnamed(discarding) }
+        if hasUnsavedChanges, !isQuitting, let url = package.location, JournalClaims.isGone(url.path) {
+            let apart = await Task.detached { [package, folders] in try? OpenedProject.setApart(package, folders: folders) }.value
+            await finishClosers()
+            await journal.close(removing: apart != nil)
+            return apart
         }
+        await finishClosers()
+        await journal.close(removing: !hasUnsavedChanges)
+        return nil
     }
-}
 
-extension OpenedProject {
-    /// Gives up the journal claimed while opening, for a file that was already open.
-    func discardJournal() async {
-        await JournalKeeper(journal).close(removing: true)
+    private func closeUnnamed(_ discarding: Bool) async -> ProjectID? {
+        var isOver = isBlank
+        if !isOver, discarding {
+            isOver = await Task.detached { [package, file, folders] in
+                // If it can't go to the Trash, it stays among the projects without a name.
+                (try? OpenedProject.throwAway(package, file, folders: folders, trash: folders.throwAway)) ?? false
+            }.value
+        }
+        let late = await finishClosers()
+        await journal.close(removing: isOver || package.savedState != nil && !hasUnsavedChanges)
+        if isOver {
+            folders.forgetUnnamed(project.id)
+            // One that comes after the limit may write its file again, with names from a book that was thrown away.
+            if let late { Task { [folders, id = project.id] in
+                await late.value
+                try? FileManager.default.removeItem(at: folders.reading(id))
+            } }
+        }
+        return nil
+    }
+
+    /// Nothing the author wrote depends on what happens here.
+    /// - Returns: what is still going on, if the time was up.
+    @discardableResult
+    private func finishClosers() async -> Task<Void, Never>? {
+        // Side by side, so one that hangs takes no time from the others.
+        let finishing = closers.filter { $0.owner() != nil }.map { closer in Task { await closer.finish() } }
+        closers = []
+        if finishing.isEmpty { return nil }
+        let all = Task { for one in finishing { await one.value } }
+        let limit = closingLimit
+        let isInTime = await withCheckedContinuation { (answer: CheckedContinuation<Bool, Never>) in
+            var isAnswered = false
+            func say(_ isInTime: Bool) {
+                if isAnswered { return }
+                isAnswered = true
+                answer.resume(returning: isInTime)
+            }
+            let clock = Task {
+                try? await Task.sleep(for: limit)
+                say(false)
+            }
+            Task {
+                await all.value
+                say(true)
+                clock.cancel()
+            }
+        }
+        if isInTime { return nil }
+        for one in finishing { one.cancel() }
+        return all
     }
 }
