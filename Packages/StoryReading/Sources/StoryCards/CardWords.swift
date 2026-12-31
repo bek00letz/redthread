@@ -29,9 +29,9 @@ enum CardWords {
     /// A kind that only a newer version knows is shown by its own name.
     static func title(_ kind: FactKind) -> String { kinds[kind] ?? kind.name.string.prefix(1).uppercased() + kind.name.string.dropFirst() }
 
-    /// "look, light and smell"
+    /// "look, light and smell", without a comma before "and", as everywhere in the app.
     static func list(_ words: [String], _ join: ListFormatStyle<StringStyle, [String]>.ListType = .and) -> String {
-        words.formatted(.list(type: join).locale(Locale(identifier: "en")))
+        words.formatted(.list(type: join).locale(Locale(identifier: "en_GB")))
     }
 
     static func quoted(_ words: String) -> String { "“\(words)”" }

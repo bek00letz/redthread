@@ -36,7 +36,10 @@ public struct CastList: Hashable, Sendable {
     /// - Parameter chapter: what a section is called in the sidebar.
     public init(_ reading: BookReading?, _ words: ReadingWords, chapter: (SectionID) -> String) {
         let remarks = words.remarks.map(Row.remark)
-        guard let reading else { return rows = remarks }
+        guard let reading else {
+            rows = remarks
+            return
+        }
         let known = Dictionary(uniqueKeysWithValues: reading.record.entities.map { ($0.id, $0) })
         let all = reading.order.compactMap { known[$0] }
         rows = [FoundKind.known(.person), .known(.place), .unknown].flatMap { kind -> [Row] in

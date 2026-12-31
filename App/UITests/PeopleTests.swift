@@ -65,7 +65,7 @@ final class PeopleTests: AppTestCase {
     func testAnEmptyBookSaysSo() {
         launch("nobody")
         showList()
-        assertComes(row("No people or places yet", in: list), "A word about it")
+        assertComes(list.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "No people or places yet")).firstMatch, "A word about it")
     }
 
     // MARK: Pictures

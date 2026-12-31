@@ -25,7 +25,7 @@ nonisolated enum Product {
     }()
 
     /// What helps with reading the book. A rehearsal goes without, so that it finds the same on every Mac.
-    static var readingModel: ReadingModel? {
+    @MainActor static var readingModel: ReadingModel? {
         #if DEBUG
         if Rehearsal.folderName != nil { return Rehearsal.model }
         #endif

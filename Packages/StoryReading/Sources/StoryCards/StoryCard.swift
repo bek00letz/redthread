@@ -3,6 +3,7 @@ import ProjectSession
 import StoryFacts
 import StoryMemory
 import StoryReading
+import StoryTime
 
 /// The card of one person or place: what the book says, each with its chapter and the words it comes from.
 ///
@@ -109,7 +110,11 @@ extension StoryCard {
         name = entity.title
         kind = entity.kind
         line = CardWords.title(entity.kind)
-        question = (questions.filter { $0.id == asked } + questions).lazy.compactMap { CardQuestion($0, on: entity, in: reading, follow: follow, chapter: chapter) }.first
+        var first: CardQuestion?
+        for question in questions.filter({ $0.id == asked }) + questions where first == nil {
+            first = CardQuestion(question, on: entity, in: reading, follow: follow, chapter: chapter)
+        }
+        question = first
 
         func place(_ passage: Passage, _ section: SectionID) -> Place {
             let now = follow(passage), section = now.section ?? section
