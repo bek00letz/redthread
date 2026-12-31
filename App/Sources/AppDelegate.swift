@@ -7,6 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var isQuitting = false
     /// Someone opened a file to start the app. That project belongs in front.
     private var wasAskedToOpen = false
+    /// How many of those files are still being opened, and what waits for them.
+    private var askedToOpen = 0
+    private var afterwards: [() -> Void] = []
     let openFiles = OpenFiles(folder: Product.folders.root)
     let library = ProjectLibrary(folders: Product.folders)
     /// Made when it is first asked for.
@@ -43,7 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Brings back every project as it was. The first launch, and any with nothing to bring back, starts a new one.
     func reopen() {
         let unnamed = Product.folders.unnamedProjects()
-        for lost in Product.folders.strandedProjects() { showMissing(lost.id, name: lost.name) }
+        // A book that was moved to another drive takes its writing with it, if it is the one being opened right now.
+        whenAskedFilesAreOpen { [self] in
+            for lost in Product.folders.strandedProjects() { showMissing(lost.id, name: lost.name) }
+        }
         for id in unnamed { reopenUnnamed(id) }
         let files = openFiles.all
         guard !files.isEmpty else { return openNewIfNothingIsOpen() }
@@ -67,6 +73,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    private func whenAskedFilesAreOpen(_ body: @escaping () -> Void) {
+        if askedToOpen == 0 { body() } else { afterwards.append(body) }
+    }
+
+    private func askedFileIsDone() {
+        askedToOpen -= 1
+        guard askedToOpen == 0 else { return }
+        let waiting = afterwards
+        afterwards = []
+        for body in waiting { body() }
     }
 
     /// Brings one to the front that has no name, opening it first if it isn't.
@@ -123,7 +141,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .nothingThere: break
             }
         }
-        if isMissing, let row = library.projects.first(where: { $0.project.map { "\($0)" } == entry.project }) {
+        let rows = library.projects.filter { $0.project != nil && $0.project == id }
+        let isOpen = NSDocumentController.shared.documents.contains {
+            ($0 as? ProjectDocument)?.session.map { $0.project.id == id } == true
+        }
+        if isMissing, isOpen, !rows.contains(where: { $0.url?.path == entry.path }) {
+            // It was moved, and is open from its new place.
+        } else if isMissing, let row = rows.first(where: { $0.url?.path == entry.path }) ?? rows.first {
             // Its row says what became of it, and offers to find it.
             libraryWindow.show(pointingAt: row.id)
         } else {
@@ -198,9 +222,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         wasAskedToOpen = true
+        askedToOpen += urls.count
         for url in urls {
-            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { [weak self] _, _, error in
                 if let error { NSApp.presentError(error) }
+                self?.askedFileIsDone()
             }
         }
     }
