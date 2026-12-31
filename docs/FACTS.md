@@ -8,7 +8,7 @@ It finds between a quarter and a half of what a careful reader would. What it sh
 
 1. The memory says who and where is in the story, and `StoryTime` says what is speech, a letter, a dream or a memory. There is no second copy of either.
 2. Plain rules cut out short phrases that say how somebody is: "had red hair", "was the harbour master", "lived above the chandlery", "smelled of tar".
-3. The rules decide whose it is. **If that isn't certain, it is a question and never a statement.** "Tom looked at Mara. Her hair was red" is a question until the book has shown that Mara is a "she".
+3. The rules decide whose it is. **If that isn't certain, it is a question and never a statement.** "Tom looked at Mara. Her hair was red" is a question until the book has shown that Mara is a "she". What belongs to somebody without a name is nobody's: "Greta combed her daughter's black hair" says only that Greta has a daughter. "Greta had her mother's green eyes" is about Greta.
 4. The rules decide how it is said: by the story, or by somebody.
 5. Where the words themselves don't show what kind of fact it is ("carried a pocket watch"), Apple's on-device model names the kind. It sees only the phrase, one at a time.
 6. The author's answers are applied. They always win.

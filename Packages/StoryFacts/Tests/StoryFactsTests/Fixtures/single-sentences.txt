@@ -201,3 +201,25 @@ fact: the chapel | holds | a piano | told
 > Oskar was born in Lisbon and raised in Turin.
 fact: Oskar | origin | born in Lisbon | told
 fact: Oskar | origin | raised in Turin | told
+
+# From the second reader, after the second version
+> Greta combed her daughter's black hair.
+fact: Greta | ties | her daughter | told
+none: Greta | black hair
+
+> Hanna had none of her mother's red hair.
+fact: Hanna | ties | her mother | told
+none: Hanna | red hair
+
+> Oskar laughed at his brother's wife's crooked nose.
+fact: Oskar | ties | his brother | told
+none: Oskar | nose
+
+> Greta combed the red hair of her daughter.
+none: Greta | red hair
+
+> The chapel's keeper's lamp was bright.
+none: the chapel | lamp
+
+> Greta had her mother's green eyes.
+fact: Greta | looks | her mother's green eyes | told

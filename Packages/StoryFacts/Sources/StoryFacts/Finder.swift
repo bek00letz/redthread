@@ -267,10 +267,18 @@ struct Finder {
         return nil
     }
 
+    /// Whether a word is somebody unnamed whom something belongs to: the daughter in "her daughter's hair", the keeper in
+    /// "the chapel's keeper's lamp". What follows is theirs, whoever stands before.
+    private func isSomebodyElses(_ index: Int) -> Bool {
+        tokens[index].isPossessive && tokens[index].name == nil && !has("subject", index) && !has("there", index)
+    }
+
     /// Whose a thing is, from the words right before it: "her brown", "Mara's old". Gives where the owner's words stand.
+    /// Nil for "her daughter's black".
     private func possessor(before index: Int) -> (owner: Owner?, at: Int)? {
         var at = index - 1
         while at >= 0, joins(at + 1), index - at < 7 {
+            if isSomebodyElses(at) { return nil }
             if tokens[at].name != nil { return tokens[at].isPossessive ? (named(at), at) : nil }
             if let group = page.value("possessive", at) { return (pronoun(group, at), at) }
             guard !hasAny(["article", "preposition", "boundary", "be", "have", "state", "subject"], at) || has("and", at) else { return nil }
@@ -538,7 +546,9 @@ struct Finder {
 
     private mutating func readHaving(_ index: Int, _ saying: Saying) {
         guard let owner = subject(of: index), !has("to", index + 1), !has("not", index + 1) else { return }
-        guard joins(index + 1), !has("be", index + 1) else { return }
+        guard joins(index + 1), !has("be", index + 1),
+              // "Never had her mother's eyes", "did not have"
+              !(max(page.stretch(of: index).lowerBound, index - 3)..<index).contains(where: { has("not", $0) && joins($0 + 1) }) else { return }
         var start = index + 1
         while joins(start), isAdverb(start), !has("not", start) { start += 1 }
         guard joins(start), !has("not", start), !has("be", start), !has("state", start), !has("preposition", start) else { return }
@@ -590,6 +600,10 @@ struct Finder {
               // "One above the other"
               words.count < 2 || !has("preposition", words.lowerBound + 1) else { return }
         let describes = (words.lowerBound...head).contains { has("describing", $0) || has("colour", $0) }
+        // "She had her mother's green eyes" says how she looks. "She had her mother's coat" and "her daughter's hair cut" don't.
+        if verb == "had", (words.lowerBound..<head).contains(where: { isSomebodyElses($0) || tokens[$0].isPossessive && tokens[$0].name != nil }) {
+            guard head == words.upperBound, hasAny(["bodyPart", "mark"], head) else { return }
+        }
         // "The look of someone", "the face of an angel" are comparisons.
         if about == .person, !describes, has("definite", words.lowerBound), has("of", head + 1) { return }
         var kind = other
@@ -639,6 +653,8 @@ struct Finder {
                 take(index...last, of: owner, .person, .body, saying, isEarlier: isEarlier)
             default:
                 guard last > index else { return }
+                // "Carried her brother's bag"
+                if value == "?belongings", (index + 1...last).contains(where: { isSomebodyElses($0) || tokens[$0].isPossessive && tokens[$0].name != nil }) { return }
                 let allowed = Set(value.dropFirst().split(separator: " ").map { FactKind(name: ExactString(String($0))) })
                 take(index...last, of: owner, .person, nil, saying, allowing: allowed, isEarlier: isEarlier)
             }
@@ -736,7 +752,7 @@ struct Finder {
             while start - 1 > words.lowerBound, !has("and", start - 1), !has("possessive", start - 1), !has("article", start - 1) { start -= 1 }
             if start - 1 > words.lowerBound, let group = page.value("possessive", start - 1), !people.may(owner, be: group) { return }
             guard (start..<thing).contains(where: { has("describing", $0) || has("colour", $0) }),
-                  !(start...thing).contains(where: { has("preposition", $0) || has("not", $0) || has("passing", $0) || tokens[$0].name != nil }) else { continue }
+                  !(start...thing).contains(where: { has("preposition", $0) || has("not", $0) || has("passing", $0) || tokens[$0].name != nil || isSomebodyElses($0) }) else { continue }
             take(start...thing, of: owner, .person, .looks, saying)
         }
     }
@@ -816,7 +832,7 @@ struct Finder {
         let kind = FactKind(name: ExactString(value))
         var subject = first
         while subject < index, has("article", subject) { subject += 1 }
-        if isExcepted(subject) { return }
+        if isExcepted(subject) || (first..<index).contains(where: isSomebodyElses) { return }
         if subject < index, tokens[subject].place != nil, !tokens[subject].isPossessive {
             return take(index...last, of: named(subject), .place, kind, saying)
         }
