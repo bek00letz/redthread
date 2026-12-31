@@ -19,7 +19,7 @@ struct OnlineModelTests {
 
     private func model(_ network: InventedNetwork, keys: InventedKeys = InventedKeys(Invented.key(Invented.anthropic)), yes: Bool = true, state: OnlineState? = nil) async -> OnlineModel {
         OnlineModel(
-            Invented.model, at: Invented.anthropic, for: Invented.errand, helper: Direct(helper: await helper(network, yesTo: yes ? Invented.anthropic : nil)), keys: keys,
+            Invented.model, at: Invented.anthropic, for: Invented.errand.job, of: { Invented.errand.book }, helper: Direct(helper: await helper(network, yesTo: yes ? Invented.anthropic : nil)), keys: keys,
             state: state ?? OnlineState(now: { [clock] in clock.now })
         )
     }
@@ -48,10 +48,10 @@ struct OnlineModelTests {
         let network = InventedNetwork(.init(body: Invented.message("Wenna")))
         let helper = await helper(network, yesTo: Invented.anthropic)
         let model = OnlineModel(
-            Invented.model, at: Invented.anthropic, for: Invented.errand, helper: Direct(helper: helper), keys: InventedKeys(Invented.key(Invented.anthropic)), state: OnlineState()
+            Invented.model, at: Invented.anthropic, for: Invented.errand.job, of: { Invented.errand.book }, helper: Direct(helper: helper), keys: InventedKeys(Invented.key(Invented.anthropic)), state: OnlineState()
         )
         _ = try await Asking.$chapters.withValue(["chapter-7"]) { try await model.answer(question) }
-        guard case .sent(let sent) = await helper.reply(to: .sent(book: Invented.errand.book)) else { return #expect(Bool(false)) }
+        guard case .sent(let sent, _) = await helper.reply(to: .sent(book: Invented.errand.book)) else { return #expect(Bool(false)) }
         #expect(sent.map(\.errand.chapters) == [["chapter-7"]])
         #expect(!String(decoding: network.sent[0].httpBody ?? Data(), as: UTF8.self).contains("chapter-7"))
     }

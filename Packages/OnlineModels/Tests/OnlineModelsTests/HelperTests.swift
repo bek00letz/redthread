@@ -40,7 +40,7 @@ struct HelperTests {
 
     @Test func aYesCanBeTakenBackAndStaysOtherwise() async {
         let first = await helper(network, notebook, yesTo: Invented.anthropic)
-        #expect(await first.reply(to: .yeses(book: "book-1")) == .yeses([Yes(book: "book-1", address: Invented.anthropic.address, given: Invented.day, left: 2_000)]))
+        #expect(await first.reply(to: .yeses(book: "book-1")) == .yeses([Yes(book: "book-1", address: Invented.anthropic.address, given: Invented.day, most: 2_000)]))
         // The helper is started anew by macOS all the time.
         let second = Helper(network, notebook)
         #expect(await second.reply(to: Invented.ask(Invented.anthropic)) == .answer("Wenna", Used(read: 25, written: 7)))
@@ -73,7 +73,7 @@ struct HelperTests {
         #expect(await helper.reply(to: .readOn(book: "book-1", Invented.openAI.address, words: 100)) == .problem(.noYes))
         #expect(await helper.reply(to: .readOn(book: "book-2", Invented.anthropic.address, words: 100)) == .problem(.noYes))
         #expect(await helper.reply(to: Invented.ask(Invented.openAI)) == .problem(.noYes))
-        #expect(Yes.most(shown: -5) == 0 && Yes.most(shown: .max) == .max)
+        #expect(Yes.most(shown: -5) == 0 && Yes.most(shown: .max) == Count.most)
         #expect(network.sent.isEmpty)
     }
 
@@ -117,7 +117,7 @@ struct HelperTests {
         let network = InventedNetwork(.init(body: Invented.message("", stop: "refusal")))
         let helper = await helper(network, notebook, yesTo: Invented.anthropic)
         #expect(await helper.reply(to: Invented.ask(Invented.anthropic)) == .problem(.refused))
-        guard case .sent(let lines) = await helper.reply(to: .sent(book: "book-1")) else { return #expect(Bool(false)) }
+        guard case .sent(let lines, _) = await helper.reply(to: .sent(book: "book-1")) else { return #expect(Bool(false)) }
         #expect(lines.map(\.used) == [Used(read: 25, written: 7)])
     }
 

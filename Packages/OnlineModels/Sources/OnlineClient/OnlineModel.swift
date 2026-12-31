@@ -8,14 +8,16 @@ import ProjectModel
 public struct OnlineModel: LanguageModel {
     public let service: Service
     public let model: OnlineCard
-    public let errand: Errand
+    private let job: String
+    /// Asked before every question, because the book can become another file while it is open.
+    private let book: @Sendable () -> String
     private let helper: any OnlineHelping
     private let keys: any KeyStore
     private let state: OnlineState
 
-    public init(_ model: OnlineCard, at service: Service, for errand: Errand, helper: any OnlineHelping, keys: any KeyStore, state: OnlineState) {
-        (self.model, self.service, self.errand, self.helper, self.keys, self.state) = (model, service, errand, helper, keys, state)
-    }
+    public init(
+        _ model: OnlineCard, at service: Service, for job: String, of book: @escaping @Sendable () -> String, helper: any OnlineHelping, keys: any KeyStore, state: OnlineState
+    ) { (self.model, self.service, self.job, self.book, self.helper, self.keys, self.state) = (model, service, job, book, helper, keys, state) }
 
     public var card: ModelCard {
         let version = "\(service.address)#\(model.id)"
@@ -26,26 +28,28 @@ public struct OnlineModel: LanguageModel {
     public func problem(in language: LanguageTag?) -> ModelProblem? { halt.map { ModelProblem($0.problem) } }
 
     /// Why it isn't asked now, as exactly as it can be told.
-    public var halt: OnlineState.Halt? { state.halt(service.address, model: model.id, book: errand.book) }
+    public var halt: OnlineState.Halt? { state.halt(service.address, model: model.id, book: book()) }
 
     public func answer(_ question: ModelQuestion) async throws -> String {
         if let halt { throw ModelProblem(halt.problem) }
+        let book = book()
         do {
-            let answer = try await ask(OnlineQuestion(question.instructions, about: question.text, mostTokens: question.mostTokens))
-            state.answered(service.address, model: model.id, book: errand.book)
+            let answer = try await ask(OnlineQuestion(question.instructions, about: question.text, mostTokens: question.mostTokens), book)
+            state.answered(service.address, model: model.id, book: book)
             return answer
         } catch let problem as OnlineProblem {
-            state.note(problem, service.address, model: model.id, book: errand.book)
+            state.note(problem, service.address, model: model.id, book: book)
             throw ModelProblem(problem)
         }
     }
 
-    private func ask(_ question: OnlineQuestion) async throws -> String {
+    private func ask(_ question: OnlineQuestion, _ book: String) async throws -> String {
         let key: ServiceKey?
-        do { key = try await keys.key(for: service.address) } catch { throw OnlineProblem.keyNotRead }
+        do { key = try await keys.key(for: service.address) } catch { throw error == .ofAnotherBuild ? OnlineProblem.keyOfAnotherBuild : .keyNotRead }
         guard let key else { throw OnlineProblem.noKey }
-        var errand = errand
-        errand.chapters = Asking.chapters
+        // The last moment. Since the question was put together it may have stood in line, and the keychain may have asked.
+        guard Asking.mayGo() else { throw ModelProblem.notAsked }
+        let errand = Errand(book: book, job: job, chapters: Asking.chapters)
         switch try await helper.send(.ask(question, service, key, model: model, for: errand)) {
         case .answer(let answer, _): return answer
         case .problem(let problem): throw problem
@@ -62,7 +66,7 @@ extension ModelProblem {
         case .refused: .refused
         case .tooLong: .tooLong
         case .cutOff, .unreadable: .unreadable
-        case .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
+        case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
              .modelGone, .noYes, .amountReached, .otherAddress, .notNoted, .noHelper, .failed: .unavailable
         }
     }

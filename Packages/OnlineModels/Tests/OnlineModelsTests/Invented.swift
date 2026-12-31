@@ -50,6 +50,7 @@ final class InventedNotebook: Notebook {
             state.pages[name] = data
         }
     }
+    func hasSetAside(_ name: String) throws -> Bool { state.withLock { $0.pages[name + " aside"] != nil } }
     func setAside(_ name: String) throws { state.withLock { $0.pages[name + " aside"] = $0.pages.removeValue(forKey: name) } }
 }
 

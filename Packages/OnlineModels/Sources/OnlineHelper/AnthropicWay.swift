@@ -13,8 +13,8 @@ struct AnthropicWay: Talking {
             var display_name: String?
             var lifecycle: String?
             var retires_at: String?
-            var max_input_tokens: Int?
-            var max_tokens: Int?
+            var max_input_tokens: Number?
+            var max_tokens: Number?
         }
         var data: [Model]
         var has_more: Bool?
@@ -32,10 +32,10 @@ struct AnthropicWay: Talking {
     private struct Answer: Decodable {
         struct Block: Decodable { var type: String, text: String? }
         struct Usage: Decodable {
-            var input_tokens: Int?
-            var cache_creation_input_tokens: Int?
-            var cache_read_input_tokens: Int?
-            var output_tokens: Int?
+            var input_tokens: Number?
+            var cache_creation_input_tokens: Number?
+            var cache_read_input_tokens: Number?
+            var output_tokens: Number?
         }
         var content: [Block]
         var stop_reason: String?
@@ -49,7 +49,7 @@ struct AnthropicWay: Talking {
     func models(in data: Data) throws(OnlineProblem) -> (models: [OnlineCard], next: String?) {
         guard let listing = try? JSONDecoder().decode(Listing.self, from: data) else { throw .unreadable }
         let models = listing.data.filter { $0.lifecycle != "retired" }.map {
-            OnlineCard(id: $0.id, name: $0.display_name, holds: $0.max_input_tokens, mostTokens: $0.max_tokens, ends: $0.retires_at)
+            OnlineCard(id: $0.id, name: $0.display_name, holds: $0.max_input_tokens?.value, mostTokens: $0.max_tokens?.value, ends: $0.retires_at)
         }
         return (models, listing.has_more == true ? listing.last_id : nil)
     }
@@ -63,8 +63,8 @@ struct AnthropicWay: Talking {
     func answer(in data: Data) -> (Result<String, OnlineProblem>, Used) {
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return (.failure(.unreadable), Used()) }
         let usage = answer.usage
-        let read = [usage?.input_tokens, usage?.cache_creation_input_tokens, usage?.cache_read_input_tokens].compactMap(\.self)
-        let used = Used(read: read.isEmpty ? nil : read.reduce(0, +), written: usage?.output_tokens)
+        let read = [usage?.input_tokens, usage?.cache_creation_input_tokens, usage?.cache_read_input_tokens].compactMap { $0?.value }
+        let used = Used(read: read.isEmpty ? nil : read.reduce(0, +), written: usage?.output_tokens?.value)
         switch answer.stop_reason {
         case "end_turn", "stop_sequence":
             let text = answer.content.filter { $0.type == "text" }.compactMap(\.text).joined()

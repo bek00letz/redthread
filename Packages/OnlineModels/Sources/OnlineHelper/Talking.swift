@@ -17,6 +17,17 @@ struct Letter {
 
 enum Asked { case list, question }
 
+/// A number as a service writes it. One that is no whole number, or is beyond everything, doesn't spoil the answer around it.
+struct Number: Decodable {
+    let value: Int?
+
+    init(from decoder: any Decoder) throws {
+        let one = try decoder.singleValueContainer()
+        value = (try? one.decode(Int.self)).map(Count.limited)
+            ?? (try? one.decode(Double.self)).flatMap { $0.isFinite ? Int(min(max($0, 0), Double(Count.most))) : nil }
+    }
+}
+
 /// A way of talking to a service. Another way is another value of this type.
 protocol Talking: Sendable {
     func listing(after: String?) -> Letter
@@ -76,7 +87,7 @@ struct Refusal {
         func number(_ name: String) -> Double? { response.value(forHTTPHeaderField: name).flatMap(Double.init) }
         let named = number("Retry-After-Ms").map { $0 / 1000 } ?? number("Retry-After")
             ?? response.value(forHTTPHeaderField: "Retry-After").flatMap(Self.date).map { $0.timeIntervalSince(now) }
-        wait = named.flatMap { $0.isFinite ? max($0, 0) : nil }
+        wait = named.flatMap { $0.isFinite ? min(max($0, 0), OnlineProblem.longestWait) : nil }
     }
 
     private static func date(_ text: String) -> Date? {

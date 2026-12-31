@@ -13,6 +13,8 @@ public protocol KeyStore: Sendable {
 public enum KeyProblem: Error, Hashable, Sendable {
     /// The author, or this Mac, didn't allow it.
     case notAllowed
+    /// This build has none, and another build of the app does.
+    case ofAnotherBuild
     /// The number macOS gave.
     case failed(Int32)
 }

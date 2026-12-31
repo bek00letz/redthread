@@ -6,6 +6,8 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
     case noKey
     /// There may be one, and the keychain didn't hand it over.
     case keyNotRead
+    /// Another build of the app kept it, signed by somebody else or by nobody. macOS keeps the two apart.
+    case keyOfAnotherBuild
     case wrongKey
     /// The key is right and may not do this.
     case notAllowed
@@ -39,10 +41,13 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
     case noHelper
     case failed
 
+    /// Nobody is told to wait longer than a day. By then somebody has to look again anyway.
+    public static let longestWait: Double = 86_400
+
     /// Asking again is no use before the author did something, so nothing more is asked.
     public var isStanding: Bool {
         switch self {
-        case .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .nobodyThere, .modelGone, .noYes, .amountReached, .otherAddress, .notNoted: true
+        case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .nobodyThere, .modelGone, .noYes, .amountReached, .otherAddress, .notNoted: true
         case .offline, .busy, .tooSlow, .refused, .tooLong, .cutOff, .unreadable, .noHelper, .failed: false
         }
     }
@@ -67,7 +72,9 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
         func open(_ page: URL?) -> [Step] { page.map { [.open($0)] } ?? [] }
         switch self {
         case .noKey: return ("There is no key for \(name).", [.pasteKey, .anotherModel])
-        case .keyNotRead: return ("This Mac didn’t hand over the key for \(name).", [.goOn, .pasteKey])
+        case .keyNotRead: return ("This Mac didn’t hand over the key for \(name). Choose Go on to be asked by macOS again, or paste a key.", [.goOn, .pasteKey])
+        case .keyOfAnotherBuild:
+            return ("Another version of this app keeps the key for \(name), and macOS doesn’t share it between them. Paste the key here too.", [.pasteKey, .anotherModel])
         case .wrongKey: return ("\(name) didn’t accept the key. It may have been deleted, or a part is missing.", [.pasteKey])
         case .notAllowed:
             return ("This key isn’t allowed to use \(model). Make another one at \(name), for one workspace or project.", open(service.keysPage) + [.pasteKey, .anotherModel])
@@ -77,8 +84,9 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
         case .offline: return ("This Mac is offline. Reading goes on when it is back.", [])
         case .nobodyThere: return ("Nobody answers at \(service.address.url.host() ?? name). Check the address.", [.goOn, .anotherModel])
         case .busy(let wait):
-            let minutes = Int(((wait ?? 60) / 60).rounded(.up))
-            return ("\(name) is busy. Trying again in \(minutes < 2 ? "a minute" : "\(minutes) minutes").", [])
+            let minutes = Int((min(max(wait ?? 60, 60), Self.longestWait) / 60).rounded(.up)), hours = (minutes + 59) / 60
+            let time = minutes < 2 ? "a minute" : minutes <= 90 ? "\(minutes) minutes" : "\(hours) hours"
+            return ("\(name) is busy. Trying again in \(time).", [])
         case .tooSlow: return ("\(name) is taking too long. Trying again in a minute.", [])
         case .refused: return ("\(model) wouldn’t read this. Plain rules read it.", [.showPassages, .anotherModel])
         case .modelGone: return ("\(model) is no longer offered. Pick another to go on.", [.anotherModel])

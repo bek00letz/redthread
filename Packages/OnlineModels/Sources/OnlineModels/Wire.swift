@@ -9,7 +9,7 @@ package enum Wire: Codable, Sendable {
     case ask(OnlineQuestion, Service, Key, model: OnlineCard, errand: Errand)
     case sayYes(book: String, Service, words: Int)
     case readOn(book: String, ServiceAddress, words: Int)
-    case takeBack(book: String, ServiceAddress)
+    case takeBack(book: String?, ServiceAddress)
     case yeses(book: String?)
     case sent(book: String?)
     /// The caller no longer waits for what it asked on this line. macOS tells the other side only after the answer is
