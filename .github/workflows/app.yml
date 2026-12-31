@@ -108,7 +108,8 @@ jobs:
           log show --last 20m --style compact --predicate 'subsystem == "Rehearsal"' | tail -200
       - name: Look at it with more contrast
         id: contrast
-        if: always()
+        # Not after a cancel: the tests that were stopped can still be running, and would start and quit the same app.
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
           sudo defaults write /Library/Preferences/com.apple.universalaccess increaseContrast -bool true || true
@@ -122,7 +123,7 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
       - name: Kill it while typing
         id: kill
-        if: always()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
           set -o pipefail
