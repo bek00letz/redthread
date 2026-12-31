@@ -5,6 +5,9 @@ import ProjectSession
 
 /// The bottom of the sidebar: how many words there are, and which rows are shown. Small and grey, because it is there
 /// to be looked for, not to be noticed.
+///
+/// It takes no part in drags. AppKit passes over a view that is registered for none and gives them to the list, which goes
+/// on behind it, so the list scrolls at the edge of the window as every list does. Registering this view would end that.
 final class SidebarFooter: NSView {
     var onCount: () -> Void = {}
     var onShowAll: () -> Void = {}
@@ -90,22 +93,6 @@ final class SidebarFooter: NSView {
     static var font: NSFont {
         .monospacedDigitSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .regular)
     }
-
-    // MARK: Dragging
-
-    /// The list, which goes on behind the footer. What is dragged over the footer is dragged over the list, so that it
-    /// scrolls at the edge of the window, as every list does. AppKit would stop at the footer.
-    weak var behind: NSView? { didSet { registerForDraggedTypes(behind?.registeredDraggedTypes ?? []) } }
-
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { behind?.draggingEntered(sender) ?? [] }
-    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { behind?.draggingUpdated(sender) ?? [] }
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) { behind?.draggingExited(sender) }
-    override func draggingEnded(_ sender: any NSDraggingInfo) { behind?.draggingEnded(sender) }
-    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { behind?.prepareForDragOperation(sender) ?? false }
-    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { behind?.performDragOperation(sender) ?? false }
-    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) { behind?.concludeDragOperation(sender) }
-    override func updateDraggingItemsForDrag(_ sender: (any NSDraggingInfo)?) { behind?.updateDraggingItemsForDrag(sender) }
-    override func wantsPeriodicDraggingUpdates() -> Bool { behind?.wantsPeriodicDraggingUpdates() ?? true }
 
     // MARK: Words
 
