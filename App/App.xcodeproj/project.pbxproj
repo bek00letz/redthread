@@ -18,6 +18,7 @@
 		F10000000000000000000062 /* AppleReading in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000063 /* AppleReading */; };
 		F10000000000000000000064 /* StoryCards in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000065 /* StoryCards */; };
 		F10000000000000000000067 /* PinboardPage in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000068 /* PinboardPage */; };
+		F10000000000000000000070 /* AskMe in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000071 /* AskMe */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -75,6 +76,7 @@
 				F10000000000000000000062 /* AppleReading in Frameworks */,
 				F10000000000000000000064 /* StoryCards in Frameworks */,
 				F10000000000000000000067 /* PinboardPage in Frameworks */,
+				F10000000000000000000070 /* AskMe in Frameworks */,
 				F10000000000000000000007 /* InventedText in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -151,6 +153,7 @@
 				F10000000000000000000063 /* AppleReading */,
 				F10000000000000000000065 /* StoryCards */,
 				F10000000000000000000068 /* PinboardPage */,
+				F10000000000000000000071 /* AskMe */,
 				F10000000000000000000008 /* InventedText */,
 			);
 			productName = App;
@@ -209,6 +212,7 @@
 				F10000000000000000000024 /* XCLocalSwiftPackageReference "../Packages/ProjectEditor" */,
 				F10000000000000000000066 /* XCLocalSwiftPackageReference "../Packages/StoryReading" */,
 				F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */,
+				F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F10000000000000000000018 /* Products */;
@@ -408,6 +412,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/PinboardPage;
 		};
+		F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/AskMe;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -465,6 +473,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */;
 			productName = PinboardPage;
+		};
+		F10000000000000000000071 /* AskMe */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */;
+			productName = AskMe;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

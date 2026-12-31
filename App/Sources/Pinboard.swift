@@ -15,10 +15,10 @@ final class Pinboard: PinboardGuide {
     let desk: PinboardDesk
     private weak var split: ProjectSplitController?
     private let row = PinboardRow()
-    private(set) var isOpen = false
     /// Made when it is opened for the first time.
     private(set) lazy var page = makePage()
     private var isMade = false
+    var isOpen: Bool { isMade && split?.host.cover === page }
     private var session: ProjectSession { desk.session }
 
     init(_ session: ProjectSession) {
@@ -45,7 +45,7 @@ final class Pinboard: PinboardGuide {
         let page = PinboardController(desk)
         isMade = true
         page.textSize = textSize
-        page.onLeave = { [weak self] in self?.leave() }
+        page.onLeave = { [weak self] in self?.split?.leaveCover() }
         page.onProblem = { [weak self] in self?.split?.sayLeftBehind($0) }
         page.mayGiveOutside = { [weak self] pins, place in
             // Every one of them hears of it, so that the one that answered before stops.
@@ -69,41 +69,13 @@ final class Pinboard: PinboardGuide {
 
     /// - Parameter pin: what the author wants to see there.
     func open(showing pin: PinID? = nil) {
-        guard let split else { return }
-        if !isOpen {
-            split.putAway()
-            if let pages = split.pages { split.keyboard?.setAside(pages.view) }
-            isOpen = true
-            split.host.cover(with: page)
-            say()
-        } else { page.focus() }
+        split?.cover(with: page)
         if let pin { page.reveal(pin) }
     }
 
-    /// Back to the page, for someone who wants something there. If the keyboard was on the board, it is where the author wrote
-    /// from now on, and whoever wants it elsewhere can see that. In a list it stays.
-    func close() { close(isToWrite: false) }
-
-    /// Back to where the author wrote.
-    func leave() { close(isToWrite: true) }
-
-    private func close(isToWrite: Bool) {
-        guard isOpen, let split else { return }
-        let hadKeyboard = split.keyboard?.isIn(page.view) == true
-        isOpen = false
-        split.host.cover(with: nil)
+    func coverChanged() {
         updateRow()
-        say()
-        // Whatever was open on the board gives it back only when the board goes.
-        guard isToWrite || hadKeyboard || split.keyboard?.isIn(page.view) == true else { return }
-        if let pages = split.pages, split.keyboard?.takeUp(pages.view) == true { return }
-        split.focusText()
-    }
-
-    private func say() {
         row.isChosen = isOpen
-        split?.sidebar.isElsewhere = isOpen
-        session.attention.turned()
     }
 
     func rememberPlace() { if isOpen { page.rememberPlace() } }
@@ -182,18 +154,12 @@ final class Pinboard: PinboardGuide {
 }
 
 extension ProjectSplitController {
-    @objc func togglePinboard(_ sender: Any?) { if pinboard.isOpen { pinboard.leave() } else { pinboard.open() } }
+    @objc func togglePinboard(_ sender: Any?) { if pinboard.isOpen { leaveCover() } else { pinboard.open() } }
 
     @objc func showRowOnPinboard(_ sender: Any?) {
         guard let row = (sender as? NSMenuItem)?.representedObject as? ContentsItem.ID else { return }
         pinboard.show(row)
     }
-
-    /// Whoever leads the author to somewhere on the page calls this first. There is no other way back.
-    func showPage() { pinboard.close() }
-
-    /// Where the keyboard goes if the author wrote nowhere else, or that place is gone.
-    var placeForKeyboard: NSView? { host.cover?.placeForKeyboard ?? editor?.placeToType }
 
     /// Beside the pinboard, where things can be dropped on it. The keyboard stays there.
     func showCard(of id: ItemID) {
@@ -203,8 +169,7 @@ extension ProjectSplitController {
         inspector.people.openCard(id)
     }
 
-    /// Whether a command can be used now that has to do with the pinboard, or that is about a page nobody sees meanwhile. Nil
-    /// for every other.
+    /// Whether a command can be used now that has to do with the pinboard. Nil for every other.
     func isPinboardCommandAvailable(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
         let menuItem = item as? NSMenuItem
         switch item.action {
@@ -212,11 +177,6 @@ extension ProjectSplitController {
             menuItem?.state = pinboard.isOpen ? .on : .off
             return session.isEditable || pinboard.desk.hasPins
         case #selector(showRowOnPinboard(_:)): return session.isEditable
-        case #selector(newScene(_:)), #selector(setAsLooseScene(_:)), #selector(jumpToSelection(_:)): return pinboard.isOpen ? false : nil
-        case #selector(toggleSecondPage(_:)):
-            guard pinboard.isOpen else { return nil }
-            menuItem?.title = "Open second page"
-            return editor != nil
         default: return nil
         }
     }

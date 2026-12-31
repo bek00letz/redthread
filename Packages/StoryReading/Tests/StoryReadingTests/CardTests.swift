@@ -54,9 +54,9 @@ struct CardTests {
         #expect(names().contains("Marek"))
         try session.addPin(.note("He can’t swim."), at: PinPlace(x: 0, y: 0), belongingTo: [.item(marek.id)])
         #expect(names() == ["Larkhouse"], "The author said something")
-        // In the invented book everybody has something on their card, or comes up too seldom.
+        // In the invented book everybody has something on their card, or comes up too seldom. Only one place is left.
         let (_, other) = try await open()
-        #expect(!other.littleKnown.contains { ["Tobin", "Ilse Brandt"].contains($0.name) })
+        #expect(other.littleKnown.map(\.name) == ["Vell"])
     }
 
     private func chapter(_ session: ProjectSession) -> (SectionID) -> String {

@@ -321,7 +321,7 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
 
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
-        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): isWriting && split.editor != nil && !split.pinboard.isOpen && session.isEditable
+        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): isWriting && split.editor != nil && !split.isPageCovered && session.isEditable
         default: true
         }
     }

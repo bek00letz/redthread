@@ -216,7 +216,13 @@ final class PinboardTests: AppTestCase {
         case onThePage
     }
 
-    /// Goes every way into the board and the pages of the panel, and out again. After each comes one letter at once, as from
+    private var done: XCUIElement { window.buttons["Done"].firstMatch }
+    private func ask() {
+        choose("View", "Ask me something")
+        assertComes(window.staticTexts["AskMeQuestion"].firstMatch, "The question")
+    }
+
+    /// Goes every way into the board, the question and the pages of the panel, and out again. After each comes one letter at once, as from
     /// someone who doesn't look, and then the whole book is compared. A new way in or out belongs here.
     func testOneLetterAfterEveryWayInAndOut() {
         launch("pinboard ways", whole)
@@ -275,6 +281,17 @@ final class PinboardTests: AppTestCase {
                 self.drag(self.middle(of: greta), to: self.board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)), holding: 0.5)
             }),
             ("back once more", .whereTheyWrote, toggleBoard),
+
+            ("a question", .nowhere, { self.choose("View", "Ask me something") }),
+            ("In my head, beside the question", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
+            ("back to the question", .nowhere, escape),
+            ("back from the question, with Escape", .whereTheyWrote, escape),
+            ("back from a question, with Done", .whereTheyWrote, { self.ask(); self.done.click() }),
+            ("back from a question, from the menu", .whereTheyWrote, { self.ask(); self.choose("View", "Ask me something") }),
+            ("a question, from the board", .nowhere, { self.openBoard(); self.ask() }),
+            ("the board, from a question", .nowhere, openBoard),
+            ("back from both", .whereTheyWrote, toggleBoard),
+            ("a chapter, from a question", .onThePage, { self.ask(); sidebar.staticTexts["The lamp"].firstMatch.click() }),
 
             ("the last places", .nowhere, { self.choose("View", "Where was I?") }),
             ("back from them", .whereTheyWrote, escape),

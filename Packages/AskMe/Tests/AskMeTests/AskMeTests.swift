@@ -167,7 +167,7 @@ struct AskMeTests {
         #expect(evening.session.project.belongings.owners(of: note) == [scene])
         #expect(evening.session.project.sections == before && evening.session.project.holes.count == 1 && evening.undos == ["Note"])
         // Half written, and kept.
-        evening.page.disappear()
+        evening.page.closed()
         #expect(evening.pins == [note])
         // Undo takes it away while it is written, and the next letter makes a new one.
         evening.page.appear()
@@ -229,19 +229,38 @@ struct AskMeTests {
     func lookingUp() throws {
         let evening = try Evening(holes: Self.holes)
         var gone: [Passage] = []
-        evening.page.onGo = { passage, _ in gone.append(passage) }
+        evening.page.onGo = { [weak page = evening.page] passage, _ in
+            gone.append(passage)
+            page?.closed()
+        }
         evening.page.appear()
         let first = try #require(evening.page.question)
         try evening.jot("Half a th")
         evening.page.column.place.performClick(nil)
-        evening.page.disappear()
         evening.page.appear()
         #expect(gone == [first.raisedBy] && evening.page.question?.id == first.id && evening.page.note.words == "Half a th")
         try evening.jot("ought")
         #expect(evening.pins.map(\.shows) == [.note("Half a thought")])
-        evening.page.disappear()
+        evening.page.closed()
         evening.page.appear()
         #expect(evening.page.question?.id != first.id, "Closed, it is over")
+    }
+
+    @Test("Something else has the window for a while, such as older versions, and the question doesn't change meanwhile")
+    func outOfSight() throws {
+        let evening = try Evening(holes: Self.holes)
+        evening.page.appear()
+        let first = try #require(evening.page.question)
+        try evening.jot("Half a th")
+        evening.page.disappear()
+        evening.page.appear()
+        #expect(evening.page.question?.id == first.id && evening.page.note.words == "Half a th" && evening.session.memory.asked.count == 1)
+        // Without a letter as well.
+        evening.page.askAnother()
+        let second = evening.page.question?.id
+        evening.page.disappear()
+        evening.page.appear()
+        #expect(evening.page.question?.id == second && evening.pins.count == 1)
     }
 
     @Test("A new book has nothing to ask, says so, and makes nothing up")

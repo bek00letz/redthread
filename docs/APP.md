@@ -329,16 +329,17 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Pictures are read as sharp as their size on the board needs** (`PinPictures.edges`), and the one before stays until the next is there.
 - **`IncomingReader` reads what is dropped or pasted.** Nothing is fetched from the internet. Words come before a picture of them. Somebody dragged from a list carries the identity of their book, and is a stranger in every other.
 - **`TakingView` stands for somebody,** such as a card in the panel: it answers with a ring before it takes anything. A note in it takes words for itself and passes files and pictures on (`JottingEditor.pass`). `OwnPinsView` shows what belongs to them. Its notes are those of the board, not copies.
-- **It stands over the page, which is only hidden** (`PageHost.cover`), so going back finds everything as it was. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board.
+- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageCover.swift` is the one way in and out for whatever does so, the pinboard and the question alike. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board.
 - **What the sidebar lists is what can be pinned.** A chapter whose only scene isn't listed is meant as a whole. Beside a scene the panel shows what belongs to it and to its chapter.
 - **Renaming someone** offers the author's own notes as a group of their own (`RenamePlan.ownNotes`). Clippings, links and PDFs are never changed. The window for it isn't in the app yet.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it, light and dark, narrow and empty.
 
 ## Ask me something
 
-`Packages/AskMe` is the one question from the author's own book and the note below it. It isn't connected to the app yet. How it is meant is in [DESIGN.md](DESIGN.md#ask-me-something).
+`Packages/AskMe` is the one question from the author's own book and the note below it. `App/Sources/Asking.swift` is its place in the window, and the one command in the View menu. How it is meant is in [DESIGN.md](DESIGN.md#ask-me-something).
 
 - **A `QuestionSource` finds questions of one kind.** For each it gives an identity that stays the same, the question, the exact words that raised it (`Passage`), the section they stand in, whom a note belongs to, and who may be refused. A new kind, such as a model that wonders about things nobody explained, is one more source and changes nothing else. A question without words in the book that raised it can't be made.
+- **It stays the same question until the author is done with it** (`AskMeController.closed`). Older versions or a minimised window only hide it, and whoever goes to its sentence finds it again. A hole there is offered as from the list of holes; other words get the caret behind them.
 - **`NextQuestion` is the only one who chooses.** Each source has the same chance. What was asked lately is in `WindowMemory.asked`, on this Mac only and without the words.
 - **Who is little known** is decided by the reading (`BookReader.littleKnown`): named in four paragraphs or more, in at least two scenes, at most one thing on their card, nothing the author wrote about them. A place only counts if somebody is there in the story (`FactReading.isSomebodyThere`), so a city that is only named never comes up.
 - **`NewNoteView` writes a new note from anywhere in the app.** The first letter pins it, and brings whoever it belongs to into the book in the same undo (`JottingEditor.beforeNew`).

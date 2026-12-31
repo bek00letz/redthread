@@ -22,8 +22,10 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
     private var dice: any RandomNumberGenerator
     public private(set) var question: OwnQuestion?
     private var source: (any QuestionSource)?
-    /// They went to look something up. The same question waits for them, with the note they began.
+    /// It is out of sight and not done: they went to look something up, or something else has the window for a while. The
+    /// same question waits for them, with the note they began.
     private var left: (pin: PinID?, Void)?
+    private var isLookingUp = false
     private var isShown = false
 
     let column = AskMeColumn()
@@ -73,7 +75,7 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
         guard !isShown else { return }
         isShown = true
         defer { left = nil }
-        // Whoever comes back from looking something up goes on with it, unless it isn't open any more.
+        // Whoever comes back goes on with it, unless it isn't open any more.
         guard let left, let question else { return next(after: nil) }
         let all = sources.map { $0.questions() }, pin = left.pin.flatMap { session.words(of: .pin($0)) == nil ? nil : $0 }
         if let now = all.joined().first(where: { $0.id == question.id }) {
@@ -87,7 +89,15 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
     func disappear() {
         guard isShown else { return }
         isShown = false
+        if left == nil { left = (note.pin, ()) }
         note.end()
+    }
+
+    /// The author left it, and the next time they are asked something else. Only who went to look something up comes back to it.
+    public func closed() {
+        disappear()
+        if !isLookingUp { left = nil }
+        isLookingUp = false
     }
 
     /// The note, or with nothing to ask the page itself, so that Escape leaves it.
@@ -142,7 +152,7 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
 
     private func look() {
         guard let question else { return }
-        left = (note.pin, ())
+        isLookingUp = true
         onGo(question.raisedBy, question.section)
     }
 
