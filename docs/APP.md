@@ -274,6 +274,19 @@ One bar above the page, one message at a time (`MessageQueue`, tested without a 
 
 A bar that leaves at the first letter leaves its room behind until the author turns to the app (`MessageBarController.isEmpty`). At the top of a chapter the page would move up otherwise, with the line being written.
 
+## The board surface
+
+`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files, and the app doesn't use it yet.
+
+- **The owner has the truth.** It gives `BoardView` everything there is with `show`, and hears through `BoardOwner` what the author's hand did. A finished move or a held arrow key is one `didMove`, so one undo. The owner calls `show` before it returns. If it doesn't, things glide back.
+- **The board does nothing by itself.** It never opens, moves or arranges anything. A double click, Return and Delete only ask.
+- **`Plain` is arithmetic without a view:** the camera, the routes of threads, lining up, what is under the pointer. It is tested without a window.
+- **`Canvas` keeps the picture it drew last** and draws only the strip that came into sight or the part that changed. Whatever changes how something looks has to say so with `renew`. A test compares the kept picture with one drawn anew.
+- **Scrolling is Apple's,** with an empty view in the scroll view and the canvas behind it. The zoom is ours, because the canvas has to know it at every moment.
+- **Colours come from the owner:** `kind.color.chosen` for a card, `PageColor.line` as the accent. `CardColors` works out the words that can be read on them. Every open choice about the look is in `BoardLook`.
+- **One thing at a time can be worked in with a real view** (`work(on:with:)`), such as a note being written. Everything else is drawn.
+- **`swift run -c release -Xswiftc -enable-testing MeasureBoard`** measures it with 1,000 things and 1,500 threads. `BOARD_PICTURES=folder swift test` keeps pictures of it.
+
 ## Checks
 
 `.github/workflows/packages.yml` tests every other package a change can affect, all on one Mac. `Tools/PackageChecks/choose.py` works out which, from the Package.swift files, so a new package needs no workflow of its own.
