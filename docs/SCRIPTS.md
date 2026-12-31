@@ -5,7 +5,7 @@ Screenplays and stage plays. **Built: writing, pages, Fountain files and a page 
 ## Saying what a project is
 
 - **File ▸ Kind of project** has Novel, Screenplay and Stage play. A project that is something else, such as a memoir, finds that there too.
-- **On a page that is still empty** a quiet line has the same three. It is only there while the whole project has no word, goes with the first letter and doesn't come back while somebody writes.
+- **On a page that is still empty** a quiet line has the same three. It is only there while the whole project has no word, goes with the first letter and doesn't come back while somebody writes. It belongs to the page: while the pinboard, a question or the pages to read stand there, it is away with it, and it is back with it afterwards.
 - **It changes no word, and one undo takes it back.** A chapter becomes a script or an act and comes back as a chapter. What a screenplay calls action is a stage direction in a play, and the other way. Paragraphs stay paragraphs, and nothing is guessed into names and lines.
 - **One script is called "Script".** Only a series counts them.
 

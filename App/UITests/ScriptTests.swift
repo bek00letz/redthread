@@ -16,6 +16,15 @@ final class ScriptTests: AppTestCase {
         app.menuBars.menuItems["Export"].firstMatch.hover()
         wait("The way to a PDF") { self.isInOpenMenu("PDF…") }
     }
+    /// Reads as pages, finds these words as the page shows them, and goes back.
+    private func assertPage(shows words: String, _ name: String, line: UInt = #line) {
+        choose("View", "Read as pages")
+        let page = window.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'ReadingPage' AND value CONTAINS %@", words)).firstMatch
+        assertComes(page, "The page with \(words)", line: line)
+        keep(name)
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(page, "The pages", line: line)
+    }
     /// macOS gives the first word of a line a capital, if the Mac is set to that.
     private func assertText(_ words: String, line: UInt = #line) { XCTAssertEqual(text.lowercased(), words.lowercased(), line: line) }
 
@@ -26,6 +35,15 @@ final class ScriptTests: AppTestCase {
         XCTAssertTrue(isMarked(kind("Novel")))
         keep("empty-page-novel")
         let place = kind("Novel").frame
+        // The line belongs to the page, so it goes with it and comes back with it.
+        let board = window.layoutAreas["Pinboard"].firstMatch
+        choose("View", "Pinboard")
+        assertComes(board, "The board")
+        assertGoes(kind("Novel"), "The line on the page behind the board")
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(board, "The board")
+        assertComes(kind("Novel"), "The line, as it was")
+        XCTAssertEqual(kind("Novel").frame, place)
         kind("Screenplay").click()
         wait("It is a screenplay") { self.isMarked(self.kind("Screenplay")) }
         XCTAssertEqual(kind("Novel").frame, place, "Nothing moves")
@@ -43,6 +61,7 @@ final class ScriptTests: AppTestCase {
         keep("screenplay-page")
         app.typeKey("0", modifierFlags: [.command, .option])
         keep("screenplay-line-changed")
+        assertPage(shows: "ANSGAR", "screenplay-read")
     }
 
     /// One item in the File menu says it at any time, and one undo takes it back.
@@ -111,6 +130,9 @@ final class ScriptTests: AppTestCase {
         XCTAssertFalse(isInOpenMenu("Aside"))
         app.typeKey(.escape, modifierFlags: [])
         keep("passage-page")
+        assertPage(shows: "INT. KITCHEN - NIGHT", "passage-read")
+        app.typeText(" And again.")
+        wait("They write on where they were") { self.text.lowercased().contains("she read it twice. and again.") }
     }
 
     func testPicturesOfAPlay() {

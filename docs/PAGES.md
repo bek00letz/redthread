@@ -47,6 +47,7 @@ How a project becomes pages for paper, a PDF and the screen, and how it becomes 
 - Drawn with 360 dots to an inch at most. A photo is packed anew, so a PDF doesn't say where or when it was taken.
 - A PDF knows what is a title, a paragraph, a footnote or a picture, with the author's description of it, for whoever has it read aloud.
 - Not shown, and said: a picture whose file is missing, damaged or removed, and one inside a footnote.
+- **A note, a caption and whatever is inside them** speak the language of what is right around them, unless they name their own. Hyphens, capitals and quotation marks follow it, as in Word files and e-books.
 
 ## Front and back matter
 
