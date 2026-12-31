@@ -35,6 +35,8 @@ struct WhoIsWho {
     private var sideBySide: Set<Two> = []
     /// The kin somebody has: "father", "mother".
     private var kin: [ItemID: Set<String>] = [:]
+    /// The same, where the book doesn't say who that is: "her sister", and the words.
+    private var relatives: [ItemID: [(String, Passage)]] = [:]
     /// In how many sentences both are named.
     private var together: [Two: Int] = [:]
 
@@ -67,8 +69,14 @@ struct WhoIsWho {
         let byBlock = Dictionary(pages.map { ($0.block, $0) }, uniquingKeysWith: { first, _ in first })
         for tie in ties {
             guard case .item(let owner)? = tie.owner, let page = byBlock[tie.words.block] else { continue }
-            for index in page.tokens.indices where page.tokens[index].range.overlaps(tie.words.range) {
-                if let word = page.value("kin", index) { kin[owner, default: []].insert(word) }
+            let words = page.tokens.indices.filter { page.tokens[$0].range.overlaps(tie.words.range) }
+            for index in words {
+                guard let word = page.value("kin", index) else { continue }
+                kin[owner, default: []].insert(word)
+                // "Her sister Jane" says who, and "her brother-in-law" is something else.
+                if index == words.last, !words.contains(where: { page.tokens[$0].person != nil && page.tokens[$0].person!.item != owner }) {
+                    relatives[owner, default: []].append((word, tie.words))
+                }
             }
             // "Mrs. Vance is my mother," said Marta. Nobody is their own.
             for token in page.tokens where token.range.overlaps(tie.sentence.range) {
@@ -232,5 +240,61 @@ struct WhoIsWho {
                 return (one.id, other.id, one.entity.world)
             }
         }
+    }
+}
+
+// MARK: - Ties
+
+/// Two who are most likely family, because each of them has somebody the other may be: her husband, and his wife.
+/// Only ever a question. That two people have one name doesn't make them anything to each other.
+public struct LikelyTie: Hashable, Sendable {
+    public enum Relation: String, Hashable, Sendable, CaseIterable {
+        case married
+        /// The first one is the parent.
+        case parent
+        case siblings = "sibling"
+    }
+
+    public var one: ItemID
+    public var two: ItemID
+    public var relation: Relation
+    public var world: WorldID
+    /// Where the book says that the first one has such a relative, and where it says the same of the second.
+    public var halves: [Passage]
+}
+
+extension WhoIsWho {
+    /// What each relation is called from either end, and which of the two the word speaks of.
+    private static let halves: [(LikelyTie.Relation, one: [String: String?], two: [String: String?])] = [
+        (.married, ["husband": "he", "wife": "she"], ["husband": "he", "wife": "she"]),
+        // The parent has a daughter, and the child has a mother.
+        (.parent, ["daughter": "she", "son": "he", "child": nil], ["mother": "she", "father": "he", "parent": nil]),
+        (.siblings, ["sister": "she", "brother": "he", "twin": nil], ["sister": "she", "brother": "he", "twin": nil]),
+    ]
+
+    /// - Parameter open: what is asked about who is who. Whoever may be somebody else is nobody's sister yet.
+    func ties(besides open: [MemoryQuestion]) -> [LikelyTie] {
+        let unclear = Set(open.compactMap { question in
+            switch question.subject { case .same(let one, _), .which(let one, _): one; case .kind, .shared, .meant, .inside: nil }
+        })
+        let all = record.entities.compactMap { people[$0.id] }.filter { !unclear.contains($0.id) && $0.entity.kind == .known(.person) && relatives[$0.id] != nil }
+        var found: [LikelyTie] = []
+        for (index, first) in all.enumerated() {
+            for second in all[(index + 1)...] where first.entity.world == second.entity.world && !first.families.isDisjoint(with: second.families) {
+                let ties = [(first, second), (second, first)].lazy.flatMap { one, two in
+                    Self.halves.compactMap { relation, hasOne, hasTwo -> LikelyTie? in
+                        // The word on the one's card has to fit the other, and the other way round.
+                        guard let words = relatives[one.id]!.first(where: { word, _ in hasOne[word].map { $0 == nil || two.pronoun == nil || $0 == two.pronoun } ?? false }),
+                              let others = relatives[two.id]!.first(where: { word, _ in hasTwo[word].map { $0 == nil || one.pronoun == nil || $0 == one.pronoun } ?? false }) else { return nil }
+                        // Husband and wife go by one name, and so do brother and sister. Only "Mr." and "Mrs." tell them apart.
+                        if relation == .married, ![one, two].allSatisfy({ !$0.titles.isDisjoint(with: ["mr", "mrs", "sir", "lady", "lord"]) }) { return nil }
+                        return LikelyTie(one: one.id, two: two.id, relation: relation, world: one.entity.world, halves: [words.1, others.1])
+                    }
+                }
+                // Two ways to be family are one too many to guess.
+                if Set(ties.map(\.relation)).count == 1, let tie = ties.first { found.append(tie) }
+            }
+        }
+        return found
     }
 }
