@@ -288,7 +288,7 @@ struct ScriptPageTests {
         #expect([0, 11, 16, 23].map(word) == ["scene heading", nil, "name", "line"])
         // The text of a book needs no word, and a page of script in it does from its first line.
         let book = try self.bench(.novel, [(.paragraph, "Fog."), (.quote, "Salt"), (.action, "Rain."), (.cue, "Ansgar")])
-        #expect(book.editor.scriptLines(in: NSRange(location: 0, length: 22)).map(\.1) == ["script", "name"])
+        #expect(book.editor.spokenLines(in: NSRange(location: 0, length: 22)).map(\.1) == ["script", "name"])
     }
 
     @Test("A name with a hole in it is marked like any other")

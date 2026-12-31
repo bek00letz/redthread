@@ -207,7 +207,8 @@ final class PinboardRow: NSButton {
         words.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         for part in [selection, icon, words] as [NSView] {
             part.translatesAutoresizingMaskIntoConstraints = false
-            part.setAccessibilityElement(false)
+            // The button has the name.
+            if let part = part as? NSControl { part.isSpoken = false } else { part.setAccessibilityElement(false) }
             addSubview(part)
         }
         // In line with the rows of the list, whose selection keeps the same distance from the sides.

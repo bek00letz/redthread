@@ -125,7 +125,7 @@ A diary written like a film, a scene somebody acts out. The same in every form t
 | Word | A style for each kind. The capitals belong to the style and the brackets have a mark, so both are gone again when the file comes back. No "* * *" before a scene that begins with its heading. It isn't set as script pages: that is what PDF is for. |
 | EPUB | Works for a play. Not offered for a screenplay. |
 | Copying | Other apps get what the page shows. Pasted into a script again, it is what was typed. |
-| VoiceOver | Says what a line is, and reads the name as a name and not letter by letter. What is offered is said quietly, with "Tab to take". |
+| VoiceOver | Says what a line is, and reads the name as a name and not letter by letter. What is offered is said quietly, with "Tab to take", and again as the help of the page. The line on an empty page is a group of radio buttons below the text. |
 
 ## Order
 
