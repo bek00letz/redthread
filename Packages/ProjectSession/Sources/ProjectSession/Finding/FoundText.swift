@@ -161,6 +161,8 @@ public struct FindResult: Sendable {
 public struct PagePlaces {
     private var blocks: [BlockID: (start: Int, block: TextBlock)] = [:]
     private var elements: [UUID: Int] = [:]
+    /// The paragraphs of footnotes and captions, by the number or the picture they belong to.
+    private var inner: [BlockID: Int] = [:]
 
     public init(_ section: ProjectSection) {
         var position = 0
@@ -168,8 +170,12 @@ public struct PagePlaces {
             blocks[block.id] = (position, block)
             for inline in block.inlines {
                 switch inline {
-                case .footnote(let note): elements[note.id.uuid] = position
-                case .picture(let picture): elements[picture.id.uuid] = position
+                case .footnote(let note):
+                    elements[note.id.uuid] = position
+                    for block in note.content { inner[block.id] = position }
+                case .picture(let picture):
+                    elements[picture.id.uuid] = position
+                    for block in picture.caption { inner[block.id] = position }
                 case .text, .unknown: break
                 }
                 position += inline.length
@@ -190,6 +196,13 @@ public struct PagePlaces {
         case .caption(let id): return elements[id.uuid].map { $0..<($0 + 1) }
         case .title, .sceneTitle: return nil
         }
+    }
+
+    /// The same for words that something else than a search has found. Nil when the paragraph isn't in this section.
+    public func range(of passage: Passage) -> Range<Int>? {
+        if let position = inner[passage.block] { return position..<(position + 1) }
+        guard let (start, block) = blocks[passage.block], passage.range.upperBound <= block.length else { return nil }
+        return (start + passage.range.lowerBound)..<(start + passage.range.upperBound)
     }
 
     /// The same for many, in the order of the page. A footnote that holds several is there several times.

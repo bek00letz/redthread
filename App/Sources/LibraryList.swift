@@ -16,7 +16,7 @@ final class LibraryListController: NSViewController {
     let undoer = UndoManager()
 
     let table = LibraryTable()
-    private let scroll = NSScrollView()
+    private let scroll = MarginScroll()
     private let empty = LibraryEmptyView()
     private let trouble = NSTextField(wrappingLabelWithString: "This list can’t be kept right now. The disk may be full. Your projects are safe.")
     private lazy var troubleLine = NSStackView(views: [trouble])
@@ -62,9 +62,8 @@ final class LibraryListController: NSViewController {
         table.onKey = { [weak self] in self?.handle($0) ?? false }
 
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.backgroundColor = .textBackgroundColor
+        scroll.standsOnPage()
+        scroll.automaticallyAdjustsContentInsets = true
 
         trouble.font = .preferredFont(forTextStyle: .callout)
         trouble.textColor = RowLook.quiet

@@ -4,7 +4,9 @@ import XCTest
 final class KeyboardTests: AppTestCase {
     private var window: XCUIElement { app.windows.firstMatch }
     private var wordCount: XCUIElement { window.buttons["WordCount"].firstMatch }
-    private var target: XCUIElement { app.popovers.textFields["Target for this chapter"].firstMatch }
+    /// A plain number, and the box that opens with a click on it.
+    private var target: XCUIElement { app.popovers.buttons["Target for this chapter"].firstMatch }
+    private var targetBox: XCUIElement { app.popovers.textFields["Target for this chapter"].firstMatch }
     private var history: XCUIElement { app.popovers.outlines["WritingHistory"].firstMatch }
     private var bold: XCUIElement { app.popovers.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Bold")).firstMatch }
     private var note: XCUIElement { window.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "In my head")).firstMatch }
@@ -28,7 +30,9 @@ final class KeyboardTests: AppTestCase {
     private func setTarget(_ words: String) {
         wordCount.click()
         assertComes(target, "The word count")
+        XCTAssertFalse(targetBox.exists, "A box is there before anybody asked for one")
         target.click()
+        assertComes(targetBox, "The box for the target")
         app.typeKey("a", modifierFlags: .command)
         if words.isEmpty { app.typeKey(.delete, modifierFlags: []) } else { app.typeText(words) }
     }
@@ -75,7 +79,7 @@ final class KeyboardTests: AppTestCase {
                 self.window.toolbars.buttons["Text styles"].firstMatch.click()
                 self.assertComes(self.bold, "The styles")
             }, clickOutside),
-            ("the labels, with Done", { self.choose("Section", "Edit labels…") }, {
+            ("the labels, with Done", { self.choose("Section", "Label", "Edit labels…") }, {
                 let button = self.window.sheets.firstMatch.buttons["Done"].firstMatch
                 self.assertComes(button, "The labels")
                 button.click()

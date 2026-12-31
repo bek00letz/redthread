@@ -27,6 +27,7 @@ final class WritingWatch: NSObject {
         for (name, object) in [
             (NSMenu.didBeginTrackingNotification, nil), (NSPopover.willShowNotification, nil),
             (NSWindow.willBeginSheetNotification, window), (NSWindow.didResignKeyNotification, window),
+            (NSWindow.willEnterFullScreenNotification, window), (NSWindow.willExitFullScreenNotification, window),
         ] as [(Notification.Name, AnyObject?)] {
             center.addObserver(self, selector: #selector(turned), name: name, object: object)
         }

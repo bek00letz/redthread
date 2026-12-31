@@ -8,6 +8,8 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
     private var message: Message?
     /// On its way out.
     var isLeaving = false
+    /// It can't be seen or pressed, and its room is still there. So the line the author writes in stays where it is.
+    private(set) var isEmpty = false
 
     private let icon = NSImageView()
     private let text = NSTextField(wrappingLabelWithString: "")
@@ -33,7 +35,7 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
         close.target = self
         close.action = #selector(putAway)
         for view in [icon, button, close] as [NSView] { view.setContentHuggingPriority(.required, for: .horizontal) }
-        let row = FoldingRow([icon, text, button, close], roomy: [(text, 150)], folding: [button], spacing: 10)
+        let row = BarRow([icon, text, button, close], roomy: [(text, 150)], folding: [button], spacing: 10)
         row.edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 12)
         close.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
         close.heightAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
@@ -42,6 +44,7 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
     }
 
     func show(_ message: Message) {
+        setEmpty(false)
         guard message != self.message else { return }
         self.message = message
         if isViewLoaded { fill() }
@@ -50,6 +53,13 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
             .announcement: message.text,
             .priority: (message.isProblem ? NSAccessibilityPriorityLevel.high : .medium).rawValue,
         ])
+    }
+
+    func setEmpty(_ isEmpty: Bool) {
+        guard isEmpty != self.isEmpty else { return }
+        self.isEmpty = isEmpty
+        (view as? BarRow)?.isEmpty = isEmpty
+        Motion.fade(view, to: isEmpty ? 0 : 1)
     }
 
     private func fill() {
@@ -64,4 +74,11 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
 
     @objc private func act() { if let message { onAct(message) } }
     @objc private func putAway() { if let message { onPutAway(message) } }
+}
+
+/// Clicks go through it while it is empty.
+private final class BarRow: FoldingRow {
+    var isEmpty = false
+    override func hitTest(_ point: NSPoint) -> NSView? { isEmpty ? nil : super.hitTest(point) }
+    override func accessibilityChildren() -> [Any]? { isEmpty ? [] : super.accessibilityChildren() }
 }

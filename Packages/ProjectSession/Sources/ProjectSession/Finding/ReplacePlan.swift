@@ -120,6 +120,22 @@ public struct FoundSentence: Hashable, Sendable {
         state = !isNew ? .found : new.isEmpty ? .takenOut : .new
         self.words = state == .new ? new : Self.line(text.substring(with: NSRange(match.range)))
         after = words(match.range.upperBound..<sentence.upperBound, others(1))
+        trim()
+    }
+
+    /// The sentence around words that something else than a search has found.
+    /// - Parameter text: the paragraph the range is in.
+    public init(around range: Range<Int>, in text: ExactString, lead: Int = .max) {
+        let text = text.string as NSString
+        let range = min(range.lowerBound, text.length)..<min(range.upperBound, text.length), sentence = Self.sentence(around: range, in: text)
+        func words(_ range: Range<Int>) -> String { Self.line(text.substring(with: NSRange(range))) }
+        before = Self.end(of: words(sentence.lowerBound..<range.lowerBound), lead)
+        self.words = words(range)
+        after = words(range.upperBound..<sentence.upperBound)
+        trim()
+    }
+
+    private mutating func trim() {
         while before.first?.isWhitespace == true { before.removeFirst() }
         while after.last?.isWhitespace == true { after.removeLast() }
     }

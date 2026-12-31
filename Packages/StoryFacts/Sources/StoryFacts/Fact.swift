@@ -34,22 +34,25 @@ public struct KindRow: Hashable, Sendable {
     public var means: String
     /// Whether a place card says so when the book has nothing of this kind.
     public var isSense: Bool
+    /// Whether the story can change it. What was so all along, and is only told later, is not.
+    public var canChange: Bool
 
-    public init(_ kind: FactKind, _ about: EntityKind, _ means: String, isSense: Bool = false) {
+    public init(_ kind: FactKind, _ about: EntityKind, _ means: String, isSense: Bool = false, canChange: Bool = true) {
         self.kind = kind
         self.about = about
         self.means = means
         self.isSense = isSense
+        self.canChange = canChange
     }
 
     public static let standard = [
         KindRow(.looks, .person, "face, hair, build, clothes"),
         KindRow(.body, .person, "health, injuries, strength, senses"),
         KindRow(.work, .person, "a job, a trade, a rank"),
-        KindRow(.ties, .person, "family, marriage, friends"),
+        KindRow(.ties, .person, "family, marriage, friends", canChange: false),
         KindRow(.belongings, .person, "things or animals they own or carry"),
         KindRow(.habits, .person, "what they often or never do, character, taste"),
-        KindRow(.origin, .person, "where they were born or come from"),
+        KindRow(.origin, .person, "where they were born or come from", canChange: false),
         KindRow(.home, .person, "where they live"),
         KindRow(.whatItIs, .place, "what sort of place it is"),
         KindRow(.inside, .place, "what it is inside of"),

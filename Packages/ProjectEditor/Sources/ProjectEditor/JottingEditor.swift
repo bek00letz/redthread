@@ -73,11 +73,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         page.allowsUndo = false
         page.isAutomaticLinkDetectionEnabled = false
         page.isAutomaticDataDetectionEnabled = false
-        page.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
-        page.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
-        page.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
-        page.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
-        page.isContinuousSpellCheckingEnabled = true
+        page.checks(for: session)
         page.writingToolsBehavior = .none
         page.inlinePredictionType = .no
         page.onFocus = { [weak self] in self?.onFocus() }
@@ -241,7 +237,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
 }
 
 /// A plain text view that says what it does with the clipboard, and shows a line while it is empty.
-final class JottingView: NSTextView {
+final class JottingView: CheckedView {
     var onFocus: () -> Void = {}
     /// AppKit doesn't tell the delegate about a character that is still being composed.
     var onCompose: () -> Void = {}

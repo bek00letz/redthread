@@ -26,8 +26,9 @@ final class ProjectWindowController: NSWindowController {
     private lazy var styles = StylesController(session)
     private(set) var titleRoom: TitleRoom?
     private var saveProblem: MessageError?
-    private var putAway: [Message] = []
+    private let queue: MessageQueue<Message>
     private let watch: WritingWatch
+    private(set) var alone: PageAlone?
     /// The author has been away for a while and hasn't written since.
     private var isAbsenceKnown = false
     private let note: Message.Note?
@@ -43,6 +44,7 @@ final class ProjectWindowController: NSWindowController {
             backing: .buffered, defer: true
         )
         watch = WritingWatch(window, session.attention)
+        queue = MessageQueue(session.attention) { $0.kind }
         super.init(window: window)
         window.contentViewController = split
         window.onStep = { [weak self] step in
@@ -54,6 +56,7 @@ final class ProjectWindowController: NSWindowController {
         }
         window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
         window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
+        alone = PageAlone(window, split) { [weak self] in self?.queue.shown.map { $0.kind != .news } ?? false }
         window.minSize = NSSize(width: 380, height: 320)
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed
@@ -70,6 +73,8 @@ final class ProjectWindowController: NSWindowController {
         placeWindow(window)
         split.onMessage = { [weak self] message in self?.act(message) }
         split.onPutAway = { [weak self] message in self?.dismiss(message) }
+        queue.onShow = { [weak self] in self?.show($0) }
+        queue.onWrittenOver = { [weak self] in self?.remember(putAway: $0) }
         window.layoutIfNeeded()
         titleRoom = TitleRoom(window, sides: [split.splitViewItems[0], split.splitViewItems[2]], of: split.splitView)
         titleRoom?.update()
@@ -124,15 +129,24 @@ final class ProjectWindowController: NSWindowController {
         // Cancelling the save panel is not a problem.
         if (error as? CocoaError)?.code == .userCancelled { return }
         saveProblem = error.map { $0 as? MessageError ?? MessageError(saving: $0, name: window?.title ?? "") }
-        if error == nil, !session.isUnnamed { if let note { putAway.append(.note(note)) } }
+        if error == nil, !session.isUnnamed { if let note { queue.putAway(.note(note)) } }
         refreshMessages()
     }
 
-    /// Something that went well. It goes away by itself.
+    /// Something that went well. It goes away by itself, once it was there to be read.
     func say(_ message: Message) {
         passing = message
-        putAway.removeAll { $0 == message }
+        queue.renew(message)
         refreshMessages()
+    }
+
+    private func show(_ message: Message?) {
+        // Words at risk are never faded, and bring everything back at once.
+        if let message, message.kind != .news { alone?.comeBack() }
+        split.show(message)
+        // Once is enough. "Look over chapters and scenes" in the File menu is the way back.
+        if message?.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }
+        guard let message, message == passing else { return }
         Task {
             try? await Task.sleep(for: .seconds(6))
             if passing == message { passing = nil }
@@ -140,7 +154,7 @@ final class ProjectWindowController: NSWindowController {
         }
     }
 
-    /// One message at a time, the most important first.
+    /// Collects what there is to say, the most important first. What is shown of it, and when, is up to the queue.
     func refreshMessages() {
         var messages: [Message] = []
         let isStopped = session.trouble.contains(.journalStopped)
@@ -154,31 +168,35 @@ final class ProjectWindowController: NSWindowController {
         if let passing { messages.append(passing) }
         if let note { messages.append(.note(note)) }
         for waiting in session.waiting { messages.append(.waiting(waiting)) }
-        if case .broughtBack = session.recovery { messages.append(.broughtBack) }
+        // Going back undoes what came back. With anything written or changed since, it would undo that as well.
+        if case .broughtBack = session.recovery, session.history.past.count == 1 { messages.append(.broughtBack) }
         if let came = session.cameAfterAll { messages.append(.cameAfterAll(came.count, isVersion: came.isVersion)) }
         messages += Message.notices(session.package.notices)
         let absence = session.absence
         isAbsenceKnown = absence != nil
         if let absence { messages.append(.absence(since: DayWords(today: session.clock.today).name(of: absence))) }
         if let arrival, !arrival.isPutAway { messages.append(.arrived(arrival.words)) }
-        split.show(messages.first { !putAway.contains($0) })
+        queue.messages = messages
     }
 
     private func projectDidChange() {
         updateButtons()
-        // As soon as the author writes, they know where they are.
-        if isAbsenceKnown, session.absence == nil { refreshMessages() }
+        // As soon as the author writes, they know where they are. And whatever they change, going back would undo it too.
+        if isAbsenceKnown && session.absence == nil || queue.shown == .broughtBack { refreshMessages() }
     }
 
     private func dismiss(_ message: Message) {
-        putAway.append(message)
+        remember(putAway: message)
+        queue.putAway(message)
+    }
+
+    private func remember(putAway message: Message) {
         if message.action == .whereWasI { session.putAwayAbsence() }
-        if message.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }
-        refreshMessages()
     }
 
     private func act(_ message: Message) {
-        guard let document = document as? ProjectDocument else { return }
+        // Not one that is on its way out.
+        guard message == queue.shown, let document = document as? ProjectDocument else { return }
         switch message.action {
         case .goBack:
             // Going back is an undo, so Redo brings the writing here again.

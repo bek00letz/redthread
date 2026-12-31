@@ -11,6 +11,8 @@ protocol ListCell: NSView {
 /// a click does. The row's own view can't be the one: it would lie over the row, and nothing that points at the row reaches it.
 final class RowWords: NSTextField {
     var onPress: () -> Bool = { false }
+    /// What else can be done with the row.
+    var spokenActions: () -> [NSAccessibilityCustomAction] = { [] }
 
     override class var cellClass: AnyClass? {
         get { Cell.self }
@@ -20,7 +22,22 @@ final class RowWords: NSTextField {
     /// VoiceOver only knows the cell.
     private final class Cell: NSTextFieldCell {
         override func accessibilityPerformPress() -> Bool { (controlView as? RowWords)?.onPress() ?? false }
+        override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { (controlView as? RowWords)?.spokenActions() }
     }
+}
+
+/// A list that Return opens and Escape leaves.
+final class KeyTable: NSTableView {
+    var onReturn: () -> Void = {}, onEscape: () -> Void = {}
+
+    override func keyDown(with event: NSEvent) {
+        switch event.specialKey {
+        case .carriageReturn, .enter, .newline: onReturn()
+        default: super.keyDown(with: event)
+        }
+    }
+
+    override func cancelOperation(_ sender: Any?) { onEscape() }
 }
 
 extension NSTableRowView {

@@ -51,6 +51,8 @@ extension ProjectSplitController {
 
     /// The author is on the other page now. All that speaks of their page follows.
     private func authorTurned() {
+        // The strips say which page has the keyboard now.
+        session.attention.turned()
         if let left = pages?.other { keyboard?.setAside(left.view) }
         authorMoved()
     }

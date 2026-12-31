@@ -179,6 +179,7 @@ public final class BookReader {
         follower = nil
         // The new reading knows the answers by itself. One that is still asked was not enough.
         settled = [:]
+        session.names.words = new.spellings
         tell(.reading)
     }
 

@@ -16,8 +16,14 @@ extension ProjectSplitController {
             }
             if bar.isHidden || bar.isLeaving { moveBar(isHidden: false, moves) }
         } else if isThere, !bar.isLeaving {
-            moveBar(isHidden: true, moves)
+            // At the top of a chapter the page moves up with it, and the author has just begun to write there.
+            if session.attention.state == .writing { bar.setEmpty(true) } else { moveBar(isHidden: true, moves) }
         }
+    }
+
+    /// The author looks at the app, so the room of a bar that went while they wrote can go too.
+    func closeEmptyBar() {
+        if bar.isEmpty, !bar.isLeaving { moveBar(isHidden: true, view.window?.isVisible == true && !Motion.isReduced) }
     }
 
     /// The bar slides, because the author may be reading just below it, or typing.
@@ -41,8 +47,7 @@ extension ProjectSplitController {
     }
 
     func undoRecovery() {
-        // Everything typed since is part of what is left behind, and Redo has all of it.
-        while session.history.past.count > 1 { guard session.undo() else { return } }
-        session.undo()
+        // Never anything the author did since. The message is gone by then.
+        if session.history.past.count == 1 { session.undo() }
     }
 }

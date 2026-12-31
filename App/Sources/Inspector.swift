@@ -2,20 +2,32 @@ import AppKit
 import ProjectEditor
 import ProjectModel
 import ProjectSession
+import StoryReading
 
-/// The panel on the right: what the app knows about the place the author is at. For now that is their own note about the
-/// scene, which is theirs alone and never part of the book. What comes later goes below it, on `ScenePage`.
+/// The panel on the right: what the app knows about the place the author is at, and about the people and places in the
+/// book. The first is their own note about the scene, which is theirs alone and never part of the book.
 ///
-/// "Where was I?" takes its place for a while. It never comes by itself, and the panel always begins with the scene.
+/// "Where was I?" takes the place of the note for a while. It never comes by itself.
 final class InspectorController: NSViewController {
+    enum Page: Int { case scene, people, lastPlaces }
+
     let jotting: JottingEditor
     let lastPlaces = LastPlacesPage()
-    private let scenePage: ScenePage
-    private(set) var isShowingLastPlaces = false
+    let people: PeopleController
+    private let scenePage: ScenePage, session: ProjectSession
+    /// The names are the headings of the pages. Here they would not fit into a narrow panel.
+    private let tabs = NSSegmentedControl()
+    private(set) var page: Page
+    var isShowingLastPlaces: Bool { page == .lastPlaces }
+    /// The author chose a page. The first one follows the caret and has to be brought up to date.
+    var onTurn: () -> Void = {}
 
-    init(_ session: ProjectSession) {
+    init(_ session: ProjectSession, model: ReadingModel?) {
+        self.session = session
         jotting = JottingEditor(session, clipboard: Clipboard(type: Product.clipboardType), margin: PanelHeading.margin)
         scenePage = ScenePage(jotting)
+        people = PeopleController(session, model: model)
+        page = .scene
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -27,19 +39,38 @@ final class InspectorController: NSViewController {
         view.setAccessibilityElement(true)
         view.setAccessibilityRole(.group)
         view.setAccessibilityLabel("Inspector")
-        for page in [scenePage, lastPlaces] as [NSViewController] {
+        tabs.segmentCount = 2
+        for (index, symbol, name) in [(0, "text.bubble", "In my head"), (1, "person.2", "People and places")] {
+            tabs.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: name), forSegment: index)
+            tabs.setToolTip(name, forSegment: index)
+            tabs.setWidth(44, forSegment: index)
+        }
+        tabs.trackingMode = .selectOne
+        tabs.target = self
+        tabs.action = #selector(turn)
+        tabs.setAccessibilityLabel("What the inspector shows")
+        tabs.setAccessibilityIdentifier("InspectorPages")
+        tabs.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(tabs)
+        NSLayoutConstraint.activate([
+            tabs.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8), tabs.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+        ])
+        for page in pages.values {
             addChild(page)
             page.view.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(page.view)
             NSLayoutConstraint.activate([
-                page.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+                page.view.topAnchor.constraint(equalTo: tabs.bottomAnchor, constant: 4),
                 page.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
                 page.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 page.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             ])
+            page.view.isHidden = page !== pages[self.page]
         }
-        lastPlaces.view.isHidden = true
+        tabs.selectedSegment = page == .people ? 1 : 0
     }
+
+    private var pages: [Page: NSViewController] { [.scene: scenePage, .people: people, .lastPlaces: lastPlaces] }
 
     /// The scene the author is at now.
     func follow(_ owner: NoteOwner?, _ name: PlaceName?) {
@@ -48,22 +79,19 @@ final class InspectorController: NSViewController {
         jotting.show(owner, named: name?.title ?? "")
     }
 
-    /// Goes to "Where was I?" and back.
-    func showLastPlaces(_ isShown: Bool) {
+    func show(_ new: Page) {
         loadViewIfNeeded()
-        guard isShown != isShowingLastPlaces else { return }
-        isShowingLastPlaces = isShown
-        let new = isShown ? lastPlaces.view : scenePage.view, old = isShown ? scenePage.view : lastPlaces.view
-        new.isHidden = false
-        // Out of the way at once for the keyboard and for VoiceOver.
-        old.isHidden = true
-        guard view.window?.isVisible == true, !Motion.isReduced else { return new.alphaValue = 1 }
-        new.alphaValue = 0
-        NSAnimationContext.runAnimationGroup { context in
-            Motion.settle(context, 0.25)
-            new.animator().alphaValue = 1
-        }
+        guard new != page else { return }
+        page = new
+        // Finding back is about the scenes, so it counts as their page.
+        tabs.selectedSegment = new == .people ? 1 : 0
+        // The others are out of the way at once for the keyboard and for VoiceOver.
+        for (page, controller) in pages { controller.view.isHidden = page != new }
+        pages[new]?.view.fadeIn()
+        onTurn()
     }
+
+    @objc private func turn() { show(tabs.selectedSegment == 1 ? .people : .scene) }
 }
 
 /// The colour of the sidebar, which is not the colour of the page.
@@ -78,10 +106,10 @@ final class PanelHeading: NSStackView {
     /// Where words begin, in the lists as well.
     static let margin: CGFloat = 20
 
-    init(_ words: String) {
+    init(_ words: String, _ style: NSFont.TextStyle = .headline) {
         title = NSTextField(labelWithString: words)
         super.init(frame: .zero)
-        title.font = .preferredFont(forTextStyle: .headline)
+        title.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: style).pointSize, weight: .semibold)
         title.speakAsHeading()
         line.font = .preferredFont(forTextStyle: .subheadline)
         line.textColor = RowLook.quiet
@@ -99,6 +127,11 @@ final class PanelHeading: NSStackView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
+
+    func call(_ words: String) {
+        title.stringValue = words
+        title.toolTip = words
+    }
 
     /// The line keeps its room when there is nothing to say, so that nothing below it moves.
     func say(_ words: String, tip: String? = nil) {

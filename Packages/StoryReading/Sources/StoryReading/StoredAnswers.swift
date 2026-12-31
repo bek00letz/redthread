@@ -48,6 +48,8 @@ extension Project {
         case .notADate(let words):
             takeBack([.notADate, .realHistory, .timeAnchor, .countedFrom], at: words)
             return addDecision(.notADate, passages: [words], ids: &ids)
+        // One decision, whether the words say an age or anything else.
+        case .notTheirs(let words, let id): return keep(id.map { .notAbout(words, $0) } ?? FactAnswer.notAFact(words), called: name, ids: &ids)
         case .distance(let words, let from):
             takeBack([.notADate, .countedFrom], at: words)
             return addDecision(.countedFrom, passages: [words, from], ids: &ids)
@@ -117,17 +119,23 @@ extension Project {
     func factAnswers(_ record: StoryRecord) -> [FactAnswer] { decisions.compactMap { FactAnswer($0, record, self) } }
     func timeAnswers(_ record: StoryRecord) -> [TimeAnswer] { decisions.compactMap { TimeAnswer($0, record, self) } }
 
-    /// Answers that said something and whose words the reading could not find any more. A no has nothing left to say
-    /// then, so the author is not asked about it.
-    func lostDecisions(_ record: StoryRecord, _ memory: ReadingReport, _ facts: FactReport, _ timeline: Timeline) -> [Decision] {
+    /// Answers whose words the reading could not find any more, or that are about somebody it didn't find, oldest first.
+    /// - Parameters:
+    ///   - homes: the section of every paragraph that was read.
+    ///   - isStillReading: the model may yet find whoever is missing.
+    func lostAnswers(
+        _ record: StoryRecord, _ memory: ReadingReport, _ facts: FactReport, _ timeline: Timeline, homes: [BlockID: SectionID], isStillReading: Bool
+    ) -> [LostAnswer] {
+        guard !decisions.isEmpty else { return [] }
         let answers = Set(memory.unplacedAnswers), about = Set(facts.unplacedAnswers), times = Set(timeline.unplacedAnswers)
-        guard !answers.isEmpty || !about.isEmpty || !times.isEmpty else { return [] }
-        return decisions.filter { decision in
-            if [.misread, .notAbout, .stillFits, .notADate].contains(decision.kind) { return false }
+        // A chapter this Mac can't open may have the words, and the people.
+        let isWhole = outline.all.allSatisfy { sections[$0] != nil }
+        return decisions.compactMap { decision in
             let isUnplaced = AuthorAnswer(decision).map(answers.contains) == true || FactAnswer(decision, record, self).map(about.contains) == true
                 || TimeAnswer(decision, record, self).map(times.contains) == true
             // In a language without rules nothing is placed, and nothing is lost either.
-            return isUnplaced && !decision.passages.allSatisfy(stillReads)
+            let lost = LostAnswer(decision, record, self, isUnplaced: isUnplaced) { !isWhole && homes[$0.block] == nil }
+            return lost?.gone == nil && (isStillReading || !isWhole) ? nil : lost
         }
     }
 }
@@ -156,6 +164,10 @@ extension TimeAnswer {
         case (.timeAnchor, 1): self = .anchor(passages[0])
         case (.realHistory, 1): self = .realHistory(passages[0])
         case (.notADate, 1): self = .notADate(passages[0])
+        case (.notAbout, 1):
+            guard let who = record.meant(by: decision, in: project) else { return nil }
+            self = .notTheirs(passages[0], who)
+        case (.misread, 1): self = .notTheirs(passages[0], nil)
         case (.countedFrom, 2): self = .distance(passages[0], from: passages[1])
         case (.sameTime, 2): self = .sameTime(passages[0], passages[1])
         case (.stillFits, 1...): self = .fits(passages)
