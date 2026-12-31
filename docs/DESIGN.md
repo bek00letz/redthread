@@ -50,7 +50,7 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 
 The coordinator's brief; the arrangement is a proposal the author can overrule.
 
-- **The inspector is the panel at the right,** in the colour of the sidebar. ⌥⌘I or its button shows it. For now it has one thing: "In my head", with the name of the scene below, and one free text.
+- **The inspector is the panel at the right,** in the colour of the sidebar. ⌥⌘I or its button shows it. It has two pages, chosen at its top: "In my head", with the name of the scene below and one free text, and "People and places".
 - **It can't be taken for the book.** The page is paper with the book's letters. The note is on the tint, in the letters of the Mac, a little smaller. Empty, it says "What you picture here. It stays out of the book."
 - ⌥⌘→ goes into the note, as ⌥⌘← goes to the sidebar. Escape goes back to the page. Opening the panel leaves the cursor where it is.
 - **The sidebar has no sign for a scene with a note.** A row already has a label and the sign for not written. One more on some rows would make the others look unfinished, and a note is not a task. It shows as soon as the author is in the scene.
@@ -173,6 +173,15 @@ Decided by the author from mockups.
 - A place card adds look, sound, smell and what has not been described, and shows what it is inside of and what it holds.
 - A place can change during the story. The card shows it as it is at the point being worked on.
 - Later, with pictures: the author can put their own sketch, floor plan or photo on a place card.
+
+What is there now. The notes in the author's head, rename and the boards are not.
+
+- **People and places are the second page of the inspector,** next to the text. People come first, then places, then what could be either, each in the order of the story. A card opens in the place of the list. Escape goes back to the list, and from there to the page.
+- **Clicking a fact shows its words selected on the page.** The page moves only if they can't be seen. The keyboard stays in the card, so the arrow keys go from fact to fact, and a letter typed by accident replaces nothing.
+- **The question is at the foot of the card,** below the facts, so it moves none of them when it comes or goes. The one that is shown stays until it is answered or its words change. The list has no sign that there are questions, and no count.
+- **The author has the last word on every line.** "…" on a fact puts it under another heading, takes it off this card, or says it means nothing. "+" adds the words selected on the page. "…" beside the name says that this is a place, a person or neither.
+- **Nothing jumps while the book is read.** The row the author is at stays where it is and the others make room. How far the reading is has its line under the heading, whose room is always kept.
+- **It says what is missing, never as a warning.** No language model on this Mac, a language only partly understood, and chapters that can't be opened are each one quiet sentence below the list. Facts whose paragraph is being read again are a little paler.
 
 ## Three boards, not one
 

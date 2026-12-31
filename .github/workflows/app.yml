@@ -8,6 +8,8 @@ on:
       - "Packages/ProjectCore/**"
       - "Packages/ProjectSession/**"
       - "Packages/ProjectEditor/**"
+      - "Packages/Story*/Package.swift"
+      - "Packages/Story*/Sources/**"
       - "Packages/WordFiles/Package.swift"
       - "Packages/WordFiles/Sources/**"
       - ".github/workflows/app.yml"

@@ -1,6 +1,6 @@
 # Reading in the background
 
-Status: works without an interface. The code is in `Packages/StoryReading`. It puts together what [MEMORY.md](MEMORY.md), [FACTS.md](FACTS.md) and [DATES.md](DATES.md) describe. Rules for the app are marked **App**.
+Status: the app shows it as the list and the cards of people and places (see [APP.md](APP.md#people-and-places)). The code is in `Packages/StoryReading`. It puts together what [MEMORY.md](MEMORY.md), [FACTS.md](FACTS.md) and [DATES.md](DATES.md) describe. Rules for the app are marked **App**.
 
 ```swift
 let reader = BookReader(session, model: .apple)   // one for each open project

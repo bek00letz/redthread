@@ -39,6 +39,16 @@
 - **`JottingEditor` hands every letter to the project,** also in the middle of composing a character. There is nothing that could be lost or land on another scene when the caret moves on. Letters typed in one go are one undo, and Undo leads to the scene the note belongs to. A note counts no words.
 - **What comes later about a scene goes on `ScenePage`,** below the note.
 
+## People and places
+
+- **`StoryCards` has every word on the list, the cards and the questions,** and decides what is on them. It is in the StoryReading package, knows no views, and is tested there (`CardTests`). The app only draws `CastList`, `StoryCard` and `ReadingWords`.
+- **`PeopleController` has the one `BookReader` of the project** and is the only one that talks to it. A project that can only be looked at has none. It works out the list and the card at most four times a second, and only while they can be seen.
+- **`SteadyList` is a list that changes while it is used.** It compares by identity, holds the row the author is at, and fills the others again in place. Another list that grows by itself should be one too.
+- **Every answer goes through `keep`.** It lets the page finish a letter being composed first, so the letter and the answer are two undos.
+- **`SectionEditor.look(at:)` selects words on the page without taking the keyboard.** A passage in a footnote or a caption leads to the number or the picture it belongs to.
+- **Which card is open is remembered per project** (`WindowMemory.openCard`), and comes back once the book is read.
+- **A rehearsal reads without a language model,** so UI tests find the same people on every Mac (`PeopleTests`, sample `cast`).
+
 ## Two pages
 
 - **The second page is another `SectionEditor`.** `PagesController`, in the ProjectEditor package, holds the two and knows nothing of the window. `ProjectSplitController.editor` is always `writing`, the page with the keyboard or the one that had it last. Commands, the sidebar, find, the word count and the inspector ask only for that, and need to know nothing of a second one.
@@ -195,7 +205,7 @@ Words never disappear without a word, however they arrive.
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and the scenes worked on last (`Places`), the library's list (`Library`), what was found by reading each book (`Readings`), and which files were open (`Open.json`). Damaged journals are kept whole in `Set aside`. `WorkFolders.forgetUnnamed` is the one place that removes what is kept about a project without a name, so anything new kept about one is added there. Which of it may go, and when, is in [FORMAT.md](FORMAT.md#what-may-be-removed-and-when).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and with which card, and the scenes worked on last (`Places`), the library's list (`Library`), what was found by reading each book (`Readings`), and which files were open (`Open.json`). Damaged journals are kept whole in `Set aside`. `WorkFolders.forgetUnnamed` is the one place that removes what is kept about a project without a name, so anything new kept about one is added there. Which of it may go, and when, is in [FORMAT.md](FORMAT.md#what-may-be-removed-and-when).
 
 ## Closing and quitting
 
