@@ -226,10 +226,15 @@ public final class BoardView: NSView {
         return limits
     }
 
+    /// As when it is seen for the first time.
+    public func lookFromTheBeginning() { go(to: beginning) }
+
+    private var beginning: BoardViewport { camera.beginning(plan.bounds ?? .zero, least: readable, actual: textSize, margins: margins) }
+
     private func lookForTheFirstTime() {
         guard camera.size.width > 0, camera.size.height > 0, wanted != nil || !contents.things.isEmpty else { return }
         hasLooked = true
-        let start = wanted ?? camera.beginning(plan.bounds ?? .zero, least: readable, actual: textSize, margins: margins)
+        let start = wanted ?? beginning
         wanted = nil
         place(start)
     }

@@ -7,7 +7,7 @@ import StoryFacts
 import StoryReading
 
 /// The people of the book in the place of the page. It draws itself, and is worked out only while it can be seen.
-public final class PeopleController: NSViewController, InPlaceOfPage, BoardOwner, NSMenuItemValidation {
+public final class PeopleBoardController: NSViewController, InPlaceOfPage, BoardOwner, NSMenuItemValidation {
     public let board = BoardView()
     public let desk: PeopleDesk
     private var session: ProjectSession { desk.session }
@@ -76,8 +76,9 @@ public final class PeopleController: NSViewController, InPlaceOfPage, BoardOwner
     func appear() {
         guard !isShown else { return }
         isShown = true
-        if let last = session.memory.people { board.viewport = BoardViewport(center: CGPoint(x: last.x, y: last.y), zoom: last.zoom) }
         refresh()
+        // Once everybody is there. An empty board has nothing far from its middle to look at.
+        if let last = session.memory.people { board.viewport = BoardViewport(center: CGPoint(x: last.x, y: last.y), zoom: last.zoom) }
     }
 
     func disappear() {
@@ -138,7 +139,12 @@ public final class PeopleController: NSViewController, InPlaceOfPage, BoardOwner
                 kind: person.look.kind, icon: person.look.icon, color: person.look.color,
                 ended: person.id.relative == nil && dead.contains(person.id.person) ? "Died" : nil, isOpenPlace: person.isOpen
             )))
-        }, threads: lines.threads))
+        }, threads: lines.threads.filter(isSeen)))
+    }
+
+    /// Family always, and the rest for whoever is picked. All friends and enemies at once would be a tangle.
+    private func isSeen(_ thread: BoardThread) -> Bool {
+        thread.style == .family || board.picked.contains(thread.id) || !board.picked.isDisjoint(with: thread.from.things + thread.to.things)
     }
 
     private func detail(of person: PeopleCast.Person, _ picked: PeopleCast.Person?, isAsked: Bool) -> String {
@@ -231,7 +237,7 @@ public final class PeopleController: NSViewController, InPlaceOfPage, BoardOwner
     @objc public func putInOrder(_ sender: Any?) {
         attempt { try desk.putInOrder() }
         refresh()
-        board.zoomToFit(nil)
+        board.lookFromTheBeginning()
     }
 
     @objc public override func selectAll(_ sender: Any?) { board.picked = Set(people.keys) }

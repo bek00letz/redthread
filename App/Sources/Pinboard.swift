@@ -14,7 +14,7 @@ final class Pinboard: PinboardGuide {
 
     let desk: PinboardDesk
     private weak var split: ProjectSplitController?
-    private let row = PinboardRow()
+    private let row = PageRow(Pinboard.name, icon: "pin", identifier: "PinboardRow")
     /// Made when it is opened for the first time.
     private(set) lazy var page = makePage()
     private var isMade = false
@@ -58,12 +58,7 @@ final class Pinboard: PinboardGuide {
     var textSize = PageLook.usualSize { didSet { if isMade { page.textSize = textSize } } }
 
     /// There once something is pinned. While the board is open it doesn't go away under the author's hand.
-    private func updateRow() {
-        let isHidden = !desk.hasPins && (row.isHidden || !isOpen)
-        guard row.isHidden != isHidden else { return }
-        row.isHidden = isHidden
-        if !isHidden { row.fadeIn() }
-    }
+    private func updateRow() { row.show(if: desk.hasPins, isOpen: isOpen) }
 
     // MARK: Opening it, and going back
 
@@ -75,7 +70,6 @@ final class Pinboard: PinboardGuide {
 
     func coverChanged() {
         updateRow()
-        row.isChosen = isOpen
     }
 
     func rememberPlace() { if isOpen { page.rememberPlace() } }
@@ -180,84 +174,4 @@ extension ProjectSplitController {
         default: return nil
         }
     }
-}
-
-/// The way to the pinboard in the sidebar, looking like a row of the list.
-final class PinboardRow: NSButton {
-    var onPress: () -> Void = {}
-    /// The board is open.
-    var isChosen = false { didSet { if isChosen != oldValue { dress() } } }
-    private let selection = SelectionView(), icon = NSImageView(), words = NSTextField(labelWithString: Pinboard.name)
-    private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
-
-    init() {
-        super.init(frame: .zero)
-        isBordered = false
-        title = ""
-        target = self
-        action = #selector(press)
-        focusRingType = .default
-        translatesAutoresizingMaskIntoConstraints = false
-        setAccessibilityLabel(Pinboard.name)
-        setAccessibilityIdentifier("PinboardRow")
-        icon.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)
-        icon.symbolConfiguration = .init(textStyle: .body)
-        words.font = .preferredFont(forTextStyle: .body)
-        words.lineBreakMode = .byTruncatingTail
-        words.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        for part in [selection, icon, words] as [NSView] {
-            part.translatesAutoresizingMaskIntoConstraints = false
-            part.setAccessibilityElement(false)
-            addSubview(part)
-        }
-        // In line with the rows of the list, whose selection keeps the same distance from the sides.
-        let side = SidebarRowView.inset - SidebarFooter.inset
-        NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 28),
-            selection.leadingAnchor.constraint(equalTo: leadingAnchor, constant: side), selection.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -side),
-            selection.topAnchor.constraint(equalTo: topAnchor), selection.bottomAnchor.constraint(equalTo: bottomAnchor),
-            icon.centerXAnchor.constraint(equalTo: selection.leadingAnchor, constant: 16), icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            words.leadingAnchor.constraint(equalTo: selection.leadingAnchor, constant: 30), words.centerYAnchor.constraint(equalTo: centerYAnchor),
-            words.trailingAnchor.constraint(lessThanOrEqualTo: selection.trailingAnchor, constant: -8),
-        ])
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
-        dress()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
-
-    @objc private func press() { onPress() }
-
-    override func mouseEntered(with event: NSEvent) { isPointedAt = true }
-    override func mouseExited(with event: NSEvent) { isPointedAt = false }
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        dress()
-    }
-
-    /// The whole row takes the click.
-    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
-
-    private func dress() {
-        let place: RowLook.Place = isChosen ? .chosen : .list
-        let look = RowLook(.title, place, in: effectiveAppearance)
-        selection.place = place
-        selection.isHidden = !isChosen
-        words.textColor = look.words
-        icon.contentTintColor = look.sign
-        setAccessibilitySelected(isChosen)
-        needsDisplay = true
-    }
-
-    private var shape: NSBezierPath { NSBezierPath(roundedRect: selection.frame, xRadius: SidebarRowView.radius, yRadius: SidebarRowView.radius) }
-
-    override func draw(_ dirty: NSRect) {
-        guard !isChosen, isPointedAt || isHighlighted else { return }
-        NSColor.labelColor.withAlphaComponent(isHighlighted ? 0.1 : 0.05).setFill()
-        shape.fill()
-    }
-
-    override func drawFocusRingMask() { shape.fill() }
-    override var focusRingMaskBounds: NSRect { selection.frame }
 }

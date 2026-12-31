@@ -33,13 +33,15 @@ struct TookTooLong: Error {}
 final class Stage {
     let session: ProjectSession, reader: BookReader
     private(set) var desk: PeopleDesk
-    private(set) var page: PeopleController
+    private(set) var page: PeopleBoardController
     var opened: [ItemID] = [], went: [Passage] = []
     private let folder: URL
 
-    /// - Parameter chapters: one text each.
+    /// - Parameters:
+    ///   - chapters: one text each.
+    ///   - sample: a whole book instead of them.
     init(
-        _ chapters: [String], _ names: [String], ties: [SaidTie] = [], size: CGSize = CGSize(width: 960, height: 640), appearance: NSAppearance.Name = .aqua
+        _ chapters: [String], _ names: [String], ties: [SaidTie] = [], hasModel: Bool = true, book sample: Project? = nil, size: CGSize = CGSize(width: 960, height: 640), appearance: NSAppearance.Name = .aqua
     ) async throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "people-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -53,7 +55,7 @@ final class Stage {
                 let id = try book.addSection(role: .chapter, ids: &ids)
                 try book.type(text, replacing: 0..<0, in: id, ids: &ids)
             }
-            project = book
+            project = sample ?? book
             return nil
         }
         var pace = ReadingPace()
@@ -61,9 +63,9 @@ final class Stage {
         pace.betweenResults = .milliseconds(50)
         pace.betweenSaves = .milliseconds(20)
         let model = ReadingModel(names: Listed(names: names), phrases: PracticeSorter(PracticeSuggester()), ties: ties.isEmpty ? nil : ToldTies(ties: ties))
-        reader = BookReader(session, model: model, conditions: Quiet(), pace: pace)
+        reader = BookReader(session, model: hasModel ? model : nil, conditions: Quiet(), pace: pace)
         desk = PeopleDesk(session, reader)
-        page = PeopleController(desk)
+        page = PeopleBoardController(desk)
         try await settle()
         set(size, appearance)
         page.appear()
@@ -85,7 +87,7 @@ final class Stage {
         page.disappear()
         let size = page.view.frame.size
         desk = PeopleDesk(session, reader)
-        page = PeopleController(desk)
+        page = PeopleBoardController(desk)
         set(size, appearance)
         page.appear()
     }

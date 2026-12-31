@@ -3,8 +3,10 @@ import OffScreen
 import ProjectEditor
 import ProjectModel
 import ProjectSession
+import StoryReading
 import Testing
 @testable import AskMe
+@testable import PeopleBoard
 @testable import PinboardPage
 @testable import ProjectEditor
 @testable import ReadingPages
@@ -14,15 +16,16 @@ import Testing
 @MainActor
 private final class Room {
     final class List: NSView { override var acceptsFirstResponder: Bool { true } }
-    enum Place: String, CaseIterable { case page, board, question, reading }
+    enum Place: String, CaseIterable { case page, board, people, question, reading }
 
     let evening: Evening, host = PageHost(), window: NSWindow, list = List(), desk: KeyboardDesk
     private(set) var pages: PagesController?
-    let board: PinboardController, reading: ReadingController
+    let board: PinboardController, people: PeopleBoardController, reading: ReadingController
 
     init(_ evening: Evening) {
         self.evening = evening
         board = PinboardController(evening.desk)
+        people = PeopleBoardController(PeopleDesk(evening.session, BookReader(evening.session, model: nil)))
         reading = ReadingController(evening.session)
         window = OffScreenSeenWindow(NSSize(width: 900, height: 700))
         let host = host, reading = reading, all = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 700)), room = window
@@ -44,6 +47,7 @@ private final class Room {
         reading.whereTheyWrote = { box.pages?.writing.place }
         reading.onLeave = { [weak host] in host?.uncover(isToWrite: true) }
         evening.page.onLeave = { [weak host] in host?.uncover(isToWrite: true) }
+        people.onLeave = { [weak host] in host?.uncover(isToWrite: true) }
         board.onLeave = { [weak host] in host?.uncover(isToWrite: true) }
         setPages = { box.pages = $0 }
         open()
@@ -71,6 +75,7 @@ private final class Room {
         switch place {
         case .page: nil
         case .board: board
+        case .people: people
         case .question: evening.page
         case .reading: reading
         }

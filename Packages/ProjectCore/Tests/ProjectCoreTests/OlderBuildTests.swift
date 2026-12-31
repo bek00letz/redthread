@@ -179,6 +179,7 @@ struct OlderBuildTests {
     func unknownAnswers() throws {
         let kinds: [(Decision.Kind, ExactString)] = [
             (.related, "married"), (.related, "parent"), (.notRelated, "siblings"), (.neverAsk, "related"),
+            (.died, ""), (.standsAt, "people 120.5 64"), (.standsAt, "people -12 8 mother"),
             // Nothing writes these. They stand for whatever comes next.
             ("came-later", "same-thing"), (.neverAsk, "came-later"),
         ]

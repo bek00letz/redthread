@@ -17,6 +17,7 @@ final class ProjectSplitController: NSSplitViewController {
     let inspector: InspectorController
     /// Stands in the page's place for a while.
     let pinboard: Pinboard
+    let board = Board()
     let asking: Asking
     let reading: Reading
     let host = PageHost()
@@ -98,6 +99,7 @@ final class ProjectSplitController: NSSplitViewController {
         self.inspectorItem = inspectorItem
         prepareInspector()
         pinboard.prepare(self)
+        board.prepare(self)
         asking.prepare(self)
         reading.prepare(self)
 
@@ -397,6 +399,7 @@ final class ProjectSplitController: NSSplitViewController {
             inspector.lastPlaces.textSize = size
             inspector.people.textSize = size
             pinboard.textSize = size
+            board.textSize = size
             asking.textSize = size
             inspector.holes.textSize = size
         }
@@ -520,6 +523,7 @@ final class ProjectSplitController: NSSplitViewController {
         remembering?.cancel()
         remembering = nil
         pinboard.rememberPlace()
+        board.rememberPlace()
         guard let pages else { return }
         session.memory.place = pages.writing.place
         if let other = pages.other { session.memory.second = SecondPage(place: other.place, isOnTheLeft: pages.isOtherOnTheLeft) }
@@ -554,6 +558,6 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        isCoveredCommandAvailable(item) ?? isPinboardCommandAvailable(item) ?? isAskingAvailable(item) ?? isReadingAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
+        isCoveredCommandAvailable(item) ?? isPinboardCommandAvailable(item) ?? isBoardAvailable(item) ?? isAskingAvailable(item) ?? isReadingAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
 }

@@ -19,6 +19,7 @@
 		F10000000000000000000062 /* AppleReading in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000063 /* AppleReading */; };
 		F10000000000000000000064 /* StoryCards in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000065 /* StoryCards */; };
 		F10000000000000000000067 /* PinboardPage in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000068 /* PinboardPage */; };
+		F1000000000000000000006D /* PeopleBoard in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000006E /* PeopleBoard */; };
 		F10000000000000000000070 /* AskMe in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000071 /* AskMe */; };
 		F10000000000000000000076 /* ReadingPages in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000077 /* ReadingPages */; };
 		F1000000000000000000006A /* ListDrops in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000006B /* ListDrops */; };
@@ -110,6 +111,7 @@
 				F10000000000000000000064 /* StoryCards in Frameworks */,
 				F10000000000000000000073 /* PrintedPages in Frameworks */,
 				F10000000000000000000067 /* PinboardPage in Frameworks */,
+				F1000000000000000000006D /* PeopleBoard in Frameworks */,
 				F10000000000000000000070 /* AskMe in Frameworks */,
 				F10000000000000000000076 /* ReadingPages in Frameworks */,
 				F1000000000000000000006A /* ListDrops in Frameworks */,
@@ -202,6 +204,7 @@
 				F10000000000000000000065 /* StoryCards */,
 				F10000000000000000000074 /* PrintedPages */,
 				F10000000000000000000068 /* PinboardPage */,
+				F1000000000000000000006E /* PeopleBoard */,
 				F10000000000000000000071 /* AskMe */,
 				F10000000000000000000077 /* ReadingPages */,
 				F1000000000000000000006B /* ListDrops */,
@@ -287,6 +290,7 @@
 				F10000000000000000000066 /* XCLocalSwiftPackageReference "../Packages/StoryReading" */,
 				F10000000000000000000075 /* XCLocalSwiftPackageReference "../Packages/PrintedPages" */,
 				F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */,
+				F1000000000000000000006F /* XCLocalSwiftPackageReference "../Packages/PeopleBoard" */,
 				F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */,
 				F10000000000000000000078 /* XCLocalSwiftPackageReference "../Packages/ReadingPages" */,
 				F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */,
@@ -553,6 +557,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/PinboardPage;
 		};
+		F1000000000000000000006F /* XCLocalSwiftPackageReference "../Packages/PeopleBoard" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/PeopleBoard;
+		};
 		F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/AskMe;
@@ -631,6 +639,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */;
 			productName = PinboardPage;
+		};
+		F1000000000000000000006E /* PeopleBoard */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000006F /* XCLocalSwiftPackageReference "../Packages/PeopleBoard" */;
+			productName = PeopleBoard;
 		};
 		F10000000000000000000071 /* AskMe */ = {
 			isa = XCSwiftPackageProductDependency;

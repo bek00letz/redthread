@@ -115,6 +115,8 @@ struct Pictures {
 
         let families = try await Books.families(appearance)
         families.board.zoomToFit(nil)
+        families.board.picked = [try families.name(Crowd.names(1)[0])]
+        families.page.board(families.board, didPick: families.board.picked)
         try write(families.page.view, "4-three-families", look)
         for (count, name) in [(60, "5-sixty"), (300, "6-three-hundred")] {
             let large = try await Books.large(count, appearance)

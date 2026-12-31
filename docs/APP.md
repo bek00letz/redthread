@@ -321,7 +321,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 
 ## The board surface
 
-`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files. The pinboard is the first to use it.
+`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files. The pinboard and the board of people use it.
 
 - **The owner has the truth.** It gives `BoardView` everything there is with `show`, and hears through `BoardOwner` what the author's hand did. A finished move or a held arrow key is one `didMove`, so one undo. The owner calls `show` before it returns. If it doesn't, things glide back.
 - **The board does nothing by itself.** It never opens, moves or arranges anything. A double click, Return and Delete only ask.
@@ -337,6 +337,18 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **A name that has no room far out becomes `BoardCard.shortName`,** if the owner knows one. The board never shortens a name to a part of its own choice.
 - **`swift run -c release -Xswiftc -enable-testing MeasureBoard`** measures it with 1,000 things and 1,500 threads. `BOARD_PICTURES=folder swift test` keeps pictures of it.
 
+## The board of people
+
+`Packages/PeopleBoard` draws the people of a book from its reading. It knows a reader, and nothing of windows. `App/Sources/Board.swift` is its place in the window, behind the entry "Board", which comes with the first person. How it is meant is in [DESIGN.md](DESIGN.md#three-boards-not-one).
+
+- **`PeopleCast` is who is there and what they are to each other,** made new from each reading and kept nowhere. It has only ties that the cards show as well. What is only suggested is no line: the card on the board says that there is a question.
+- **`PeopleLayout` is where everybody would stand if nobody had moved anybody.** A family hangs down from its oldest, the first husband or wife in the same row and each further one below the children of the one before, so no line crosses a card. Friends and the like stand at the side of whom they have to do with. Whoever has no tie stands apart below, who appears most first.
+- **`PeoplePlaces` changes as little as it can.** The author's places come first (`stands-at` in the book), then where people stood before (`WindowMemory.stood`, only on this Mac), and only who is new gets a place. One thing moves by itself: whoever stood among the strangers goes to their own once the book says what they are to somebody. "Put in order" forgets both.
+- **`PeopleLines` works the lines out from where people stand now.** Children hang from the line between their parents (`BoardThread.End.knot`). A line between two says everything they are to each other, and has a question mark if that can't all be so.
+- **`BookReading.openPlaces` are those without a name,** such as "Isolde’s father", as long as nobody with a name is that.
+- **It is worked out only while it can be seen.** Closed, it only follows new names, so that everybody is found where they stood.
+- **`BOARD_PICTURES=folder swift test`** keeps pictures of it.
+
 ## The pinboard
 
 `Packages/PinboardPage` is the pinboard of a book. It knows a session, and nothing of windows, of the page or of how people are found. `App/Sources/Pinboard.swift` is its place in the window. How it is meant is in [DESIGN.md](DESIGN.md#the-pinboard).
@@ -346,7 +358,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Pictures are read as sharp as their size on the board needs** (`PinPictures.edges`), and the one before stays until the next is there.
 - **`IncomingReader` reads what is dropped or pasted.** Nothing is fetched from the internet. Words come before a picture of them. Somebody dragged from a list carries the identity of their book, and is a stranger in every other.
 - **`TakingView` stands for somebody,** such as a card in the panel: it answers with a ring before it takes anything. A note in it takes words for itself and passes files and pictures on (`JottingEditor.pass`). `OwnPinsView` shows what belongs to them. Its notes are those of the board, not copies.
-- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageHost` in `ProjectEditor` is the one way in and out for whatever does so, the pinboard, the question and the book as pages alike, and `PageCover.swift` ties it to the rest of the window. `PageHostTests` goes at random between all of them, at any moment of a fade, and looks after each step whether exactly the right one is there, with the keyboard. Something new that stands there belongs in its list. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
+- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageHost` in `ProjectEditor` is the one way in and out for whatever does so, the pinboard, the board, the question and the book as pages alike, and `PageCover.swift` ties it to the rest of the window. `PageHostTests` goes at random between all of them, at any moment of a fade, and looks after each step whether exactly the right one is there, with the keyboard. Something new that stands there belongs in its list. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
 - **What the sidebar lists is what can be pinned.** A chapter whose only scene isn't listed is meant as a whole. Beside a scene the panel shows what belongs to it and to its chapter.
 - **Renaming someone** offers the author's own notes as a group of their own (`RenamePlan.ownNotes`), only if there are any, with the words on threads. Clippings, links and PDFs are never changed. Choosing a pinned note in the list shows it on the board.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it, light and dark, narrow and empty.

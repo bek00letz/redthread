@@ -95,8 +95,9 @@ public final class PinboardController: NSViewController, InPlaceOfPage, BoardOwn
         guard !isShown else { return }
         isShown = true
         desk.sight = { [weak self] in self.flatMap { $0.isShown && $0.board.visible.width > 0 ? $0.board.visible : nil } }
-        if let last = session.memory.pinboard { board.viewport = BoardViewport(center: CGPoint(x: last.x, y: last.y), zoom: last.zoom) }
         refresh()
+        // Once the pins are there. An empty board has nothing far from its middle to look at.
+        if let last = session.memory.pinboard { board.viewport = BoardViewport(center: CGPoint(x: last.x, y: last.y), zoom: last.zoom) }
     }
 
     func disappear() {

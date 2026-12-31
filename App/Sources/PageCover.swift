@@ -1,7 +1,7 @@
 import AppKit
 import ProjectEditor
 
-/// What stands in the page's place for a while: the pinboard, a question the author asked for, or the book as pages, and only
+/// What stands in the page's place for a while: the pinboard, the board, a question the author asked for, or the book as pages, and only
 /// because the author wants it there. How one comes and goes, and the keyboard with it, is in `PageHost`.
 extension ProjectSplitController {
     var isPageCovered: Bool { host.cover != nil }
@@ -21,6 +21,7 @@ extension ProjectSplitController {
 
     func coverChanged() {
         pinboard.coverChanged()
+        board.coverChanged()
         asking.coverChanged()
         let isOther = reading.coverChanged()
         // Whoever reads is in a chapter, and the sidebar says in which.

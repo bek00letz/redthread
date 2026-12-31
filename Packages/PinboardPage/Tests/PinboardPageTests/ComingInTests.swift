@@ -1,4 +1,5 @@
 import AppKit
+import BoardSurface
 import InventedText
 import ProjectModel
 import Testing

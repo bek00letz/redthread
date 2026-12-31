@@ -15,7 +15,7 @@ struct PeopleLayout {
         var relation: Relation
     }
 
-    static let size = BoardCard.size, across: CGFloat = 92, down: CGFloat = 30, apart: CGFloat = 80
+    static let size = BoardCard.size, across: CGFloat = 116, down: CGFloat = 30, apart: CGFloat = 80
     /// Between those without a tie, where no line has to pass.
     static let close: CGFloat = 24
 

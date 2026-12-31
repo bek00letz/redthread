@@ -1,4 +1,5 @@
 import AppKit
+import InventedText
 @testable import BoardSurface
 import ProjectModel
 import ProjectSession
@@ -46,6 +47,10 @@ import Testing
         try stage.reader.answer(question, .yes)
         try await stage.settle()
         stage.page.refresh()
+        #expect(stage.board.contents.threads.isEmpty, "Friends are shown for whoever is picked")
+        let mara = try stage.name("Mara Voss")
+        stage.board.picked = [mara]
+        stage.page.board(stage.board, didPick: [mara])
         #expect(stage.board.contents.threads.map(\.label) == ["friends"] && stage.board.contents.threads.map(\.style) == [.tie])
         #expect(try stage.card("Mara Voss").detail == "In 1 chapter")
     }
@@ -73,17 +78,31 @@ import Testing
         stage.page.refresh()
         let toms = stage.desk.cast.people.filter { $0.name.contains("Tom") }
         #expect(toms.count == 2 && Set(toms.map(\.id)).count == 2 && toms.allSatisfy { $0.difference != nil } && toms[0].difference != toms[1].difference)
-        #expect(stage.board.contents.threads.count == 1, "Whoever had the tie has it")
+        #expect(stage.page.lines.threads.count == 1, "Whoever had the tie has it")
     }
 
     @Test func pickedSaysWhatTheyShare() async throws {
         let stage = try await Books.small(), perrin = try stage.name("Perrin Quill")
         stage.board.picked = [perrin]
         stage.page.board(stage.board, didPick: [perrin])
+        let friends = try #require(stage.board.contents.threads.first { $0.label == "friends" })
+        // A click on the line picks it, and it stays to be read.
+        stage.board.picked = [friends.id]
+        stage.page.board(stage.board, didPick: [friends.id])
+        #expect(stage.board.contents.threads.contains { $0.id == friends.id })
+        stage.board.picked = [perrin]
+        stage.page.board(stage.board, didPick: [perrin])
         #expect(try stage.card("Isolde").detail == "2 chapters in common" && stage.card("Perrin Quill").detail == "In 3 chapters")
         stage.board.picked = []
         stage.page.board(stage.board, didPick: [])
         #expect(try stage.card("Isolde").detail == "In 3 chapters")
+        #expect(!stage.board.contents.threads.contains { $0.label == "friends" } && !stage.board.contents.threads.isEmpty)
+    }
+
+    /// The window tests look at this book, on a Mac without a model.
+    @Test func theSampleHasAFamily() async throws {
+        let stage = try await Stage([], [], hasModel: false, book: InventedText.cast())
+        #expect(try stage.board.contents.things.contains { try $0.id == stage.name("Tobin") } && stage.board.contents.threads.contains { $0.name?.contains("Tobin") == true })
     }
 
     // MARK: Going on from there
@@ -101,13 +120,13 @@ import Testing
 
     @Test func everyLineHasItsWords() async throws {
         let stage = try await Books.small()
-        for thread in stage.board.contents.threads {
+        for thread in stage.page.lines.threads {
             let paper = try #require(stage.page.paper(for: thread.id))
             #expect(!paper.parts.isEmpty && paper.parts.allSatisfy { !$0.sentence.isEmpty && ($0.isAuthors || !$0.places.isEmpty) }, "\(thread.name ?? "")")
             _ = paper.view
             #expect(paper.preferredContentSize.height > 40)
         }
-        let friends = try #require(stage.board.contents.threads.first { $0.label == "friends" })
+        let friends = try #require(stage.page.lines.threads.first { $0.label == "friends" })
         #expect(stage.page.paper(for: friends.id)?.parts.map(\.isAuthors) == [true])
     }
 
@@ -201,6 +220,16 @@ import Testing
         #expect(stage.board.viewport.zoom >= 0.6)
         let first = try #require(stage.board.contents.things.first), seen = try #require(stage.board.place(of: first.id))
         #expect(stage.board.bounds.contains(seen))
+        // Where the author looked is where they look again, also far from the middle.
+        for place in [BoardViewport(center: CGPoint(x: 2600, y: 1300), zoom: 1), BoardViewport(center: CGPoint(x: 1700, y: 900), zoom: 0.35)] {
+            stage.board.viewport = place
+            let was = stage.board.viewport
+            stage.openAgain()
+            let now = stage.board.viewport
+            #expect(abs(now.center.x - was.center.x) < 1 && abs(now.center.y - was.center.y) < 1 && abs(now.zoom - was.zoom) < 0.001, "\(now), not \(was)")
+        }
+        stage.page.putInOrder(nil)
+        #expect(stage.board.viewport.zoom >= 0.6)
         let clock = ContinuousClock(), opened = clock.measure { stage.page.refresh() }
         #expect(opened < .milliseconds(400), "\(opened)")
         let asked = clock.measure { for _ in 0..<100 { _ = stage.desk.hasSomebody } }

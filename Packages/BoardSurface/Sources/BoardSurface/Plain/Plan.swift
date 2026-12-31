@@ -523,7 +523,7 @@ extension BoardThread.End {
     }
 
     /// Everything it moves with.
-    var things: [BoardID] {
+    public var things: [BoardID] {
         switch self {
         case .thing(let id, _): [id]
         case .knot(_, let one, let two): [one, two]

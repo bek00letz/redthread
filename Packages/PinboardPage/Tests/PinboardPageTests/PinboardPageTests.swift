@@ -14,6 +14,21 @@ struct PinboardPageTests {
     private var desk: PinboardDesk { table.desk }
     private func pin(_ incoming: Incoming, at place: CGPoint = .zero) throws -> PinID { try #require(try desk.pin([incoming], at: place, isDropped: true).first) }
 
+    /// Also far from where the first pin lies. An empty board has nothing out there to look at, so the pins come first.
+    @Test func theAuthorLooksWhereTheyLookedLast() throws {
+        let table = try Table()
+        for x in [0, 5000] { _ = try table.desk.pin([.pin(.note("Salt"))], at: CGPoint(x: x, y: x), isDropped: true) }
+        table.board.viewport = BoardViewport(center: CGPoint(x: 4900, y: 4950), zoom: 1)
+        let was = table.board.viewport
+        table.page.disappear()
+        let page = PinboardController(PinboardDesk(table.session, clipboard: "test.fragment"))
+        page.view.frame = table.page.view.frame
+        page.view.layoutSubtreeIfNeeded()
+        page.appear()
+        let now = page.board.viewport
+        #expect(abs(now.center.x - was.center.x) < 1 && abs(now.center.y - was.center.y) < 1 && now.zoom == was.zoom, "\(now), not \(was)")
+    }
+
     @Test("A double click begins a note, its first letter pins it, and what is written in one go is one undo")
     func writing() throws {
         table.page.board(table.board, asksForNewAt: CGPoint(x: 200, y: 100))

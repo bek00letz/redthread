@@ -150,9 +150,12 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 | `mention` | One passage, and the item it means as subject. The item may not be in the project yet. |
 | `inside`, `not-inside` | The inner place, then the outer |
 | `related`, `not-related` | Two people, and what they are or were taken for in `answer`. Also who they are as subjects, and the passages that say it |
+| `died` | One person who has died, by the author's word. Nothing in `answer` |
+| `stands-at` | One person, and where the author put them on a board, in `answer`: the board, two numbers, and the word for somebody without a name, such as `people 120.5 64 mother` |
 
 - A later answer to the same question replaces the earlier one. The order of the list is the order they were given.
 - **`related` and `not-related` came to 1.2 later,** without a new number. A program that doesn't know them carries them along and reads them as nothing. `OlderBuildTests` lets the builds people have show it, also for a kind that nobody writes yet.
+- **So did `died` and `stands-at`.** Neither changes what is read. Only whom the author moved has a place here. Where the app put everybody else is remembered on the Mac and is no part of the book.
 - **`answer` of `related` is a word,** and what it says is said of the first of the two.
   - From both ends the same: `married`, `engaged`, `siblings`, `family`, `friends`, `enemies`.
   - The first is that to the second: `parent`, `works-for`, a word for other family such as `uncle`, or any word of the author's own such as `godfather`.
