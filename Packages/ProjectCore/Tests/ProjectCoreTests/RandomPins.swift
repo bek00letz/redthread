@@ -105,7 +105,9 @@ extension RandomSession {
         guard let kind = log.last else { return }
         func isStep(_ names: [String]) -> Bool { names.contains { kind.hasPrefix("\($0) ") } }
         if !isStep(["pin", "move pins", "change pin", "unpin", "tie pins", "untie pins", "give pin", "take pin", "pins to the front", "undo", "redo"]) {
-            if was.withoutNames != now.withoutNames { throw failure("something else changed the pinboard") }
+            // A new name also goes into the author's own notes, and only there: a clipping is somebody else's words.
+            let isRename = isStep(["rename"]), old = was.withoutNames, new = now.withoutNames
+            if isRename ? old.withoutNoteWords != new.withoutNoteWords : old != new { throw failure("something else changed the pinboard") }
         }
         if !isStep(["undo", "redo"]) {
             let old = before.belongings, new = project.belongings
@@ -134,6 +136,12 @@ extension Pinboard {
     fileprivate var withoutNames: Pinboard {
         var board = self
         for index in board.pins.indices { if case .card(let subject, _) = board.pins[index].shows { board.pins[index].shows = .card(subject) } }
+        return board
+    }
+
+    fileprivate var withoutNoteWords: Pinboard {
+        var board = self
+        for index in board.pins.indices { if case .note = board.pins[index].shows { board.pins[index].shows = .note("") } }
         return board
     }
 }
