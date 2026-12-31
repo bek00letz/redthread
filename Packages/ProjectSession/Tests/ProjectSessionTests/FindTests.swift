@@ -155,7 +155,7 @@ struct FindTests {
             let range = try #require(pages.range(of: match)), words = text.substring(with: NSRange(range))
             if match.text.kind == .words { #expect(words.lowercased() == "tide") } else { #expect(words == "\u{FFFC}") }
         }
-        #expect(pages.ranges(of: page.matches).count == 8)
+        #expect(pages.all(page.matches).count == 8)
     }
 
     @Test func aRowIsTheSameRowAfterTypingAroundIt() async throws {

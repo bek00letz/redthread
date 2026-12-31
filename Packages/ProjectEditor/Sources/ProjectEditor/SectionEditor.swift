@@ -67,6 +67,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         // The words come and go around the line that is being read.
         show(section, at: before)
     }
+    /// The words that were found, while the author looks for something.
+    var foundMarks = FoundMarks()
     let pictures: PictureShelf?
     /// The footnote that is open.
     private(set) var note: NoteEditor?
@@ -172,6 +174,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         shown.fill(storage, with: section, language, look, notesBefore: notesBefore, changes: shownMarks)
         isShowing = false
         showMarks()
+        placeFound()
         pending = nil
         touched = nil
         isComposing = false
@@ -492,8 +495,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     private func viewReplaced(_ range: NSRange, delta: Int) {
-        if isShowing { return }
         let old = range.location..<(range.upperBound - delta)
+        if foundMarks.follow(old, delta) { page.needsDisplay = true }
+        if isShowing { return }
         guard let earlier = pending else {
             pending = (old, range.upperBound, 1)
             return

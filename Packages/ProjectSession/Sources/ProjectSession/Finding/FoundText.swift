@@ -182,18 +182,18 @@ public struct PagePlaces {
         }
     }
 
-    /// The same for many, in order and without repeating a footnote that holds several.
-    public func ranges(of matches: some Sequence<FindMatch>) -> [Range<Int>] {
-        var ranges: [Range<Int>] = [], last: (text: FoundText, start: Int?)?
+    /// The same for many, in the order of the page. A footnote that holds several is there several times.
+    public func all(_ matches: some Sequence<FindMatch>) -> [(match: FindMatch, range: Range<Int>)] {
+        var places: [(match: FindMatch, range: Range<Int>)] = [], last: (text: FoundText, start: Int?)?
         for match in matches {
             guard case .words = match.text.kind else {
-                if let range = range(of: match), range != ranges.last { ranges.append(range) }
+                if let range = range(of: match) { places.append((match, range)) }
                 continue
             }
             // Many can be in one paragraph, which is compared only once.
             if last?.text !== match.text { last = (match.text, range(of: match).map { $0.lowerBound - match.range.lowerBound }) }
-            if let start = last?.start { ranges.append((start + match.range.lowerBound)..<(start + match.range.upperBound)) }
+            if let start = last?.start { places.append((match, (start + match.range.lowerBound)..<(start + match.range.upperBound))) }
         }
-        return ranges.sorted { $0.lowerBound < $1.lowerBound }
+        return places.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 }
