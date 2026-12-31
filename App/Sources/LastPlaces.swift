@@ -19,7 +19,7 @@ final class LastPlacesPage: NSViewController {
     private let back = NSButton(title: "In my head", target: nil, action: nil)
     private let heading = PanelHeading("Where was I?")
     private let table = KeyTable()
-    private let scroll = NSScrollView()
+    private let scroll = MarginScroll()
     private let nothing = NSTextField(wrappingLabelWithString: "Nothing here yet. The scenes you work on will show up here.")
 
     override func loadView() {
@@ -51,10 +51,6 @@ final class LastPlacesPage: NSViewController {
         table.onEscape = { [weak self] in self?.onBack() }
         table.setAccessibilityLabel("Where was I?")
         scroll.documentView = table
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets.bottom = 12
         nothing.font = .preferredFont(forTextStyle: .callout)
         nothing.textColor = RowLook.quiet

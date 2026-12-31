@@ -1,7 +1,8 @@
 import AppKit
 
-/// What is in it keeps its width whether or not it scrolls. The bar is in the margin beside the rows, also for whoever has it
-/// always shown: there AppKit would take its room from the rows, and all of them would jump when a list gets longer.
+/// For every list. What is in it keeps its width whether or not it scrolls. The bar is in the margin beside the rows, also
+/// for whoever has it always shown: there AppKit would take its room from the rows, and all of them would jump when a list
+/// gets longer.
 final class MarginScroll: NSScrollView {
     init() {
         super.init(frame: .zero)
@@ -12,6 +13,12 @@ final class MarginScroll: NSScrollView {
         autohidesScrollers = true
         drawsBackground = false
         automaticallyAdjustsContentInsets = false
+    }
+
+    /// Rows on the colour of the page, and not on what is behind the list.
+    func standsOnPage() {
+        drawsBackground = true
+        backgroundColor = .textBackgroundColor
     }
 
     @available(*, unavailable)

@@ -29,7 +29,7 @@ final class HistoryListController: NSViewController {
     private var days: WritingDays?
     private var words = DayWords(today: CalendarDay(.now, in: .current))
     private var gone = ""
-    private let scroll = NSScrollView(), nothing = NSTextField(wrappingLabelWithString: "")
+    private let scroll = MarginScroll(), nothing = NSTextField(wrappingLabelWithString: "")
     private let added = NSTextField(labelWithString: "Added"), deleted = NSTextField(labelWithString: "Deleted")
 
     // MARK: Building
@@ -84,10 +84,6 @@ final class HistoryListController: NSViewController {
         table.setAccessibilityLabel("Writing history")
         table.setAccessibilityIdentifier("WritingHistory")
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
-        scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets.bottom = Self.air
 
         nothing.font = .preferredFont(forTextStyle: .callout)
@@ -101,8 +97,6 @@ final class HistoryListController: NSViewController {
             part.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(part)
         }
-        // A scroll bar that never hides takes some of the width, from the headings as well.
-        let list = scroll.contentView
         NSLayoutConstraint.activate([
             title.topAnchor.constraint(equalTo: view.topAnchor, constant: 14), title.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             title.leadingAnchor.constraint(greaterThanOrEqualTo: back.trailingAnchor, constant: 8),
@@ -117,7 +111,7 @@ final class HistoryListController: NSViewController {
             nothing.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 32),
             nothing.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -32),
             nothing.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
-        ] + HistoryCell.columns(added, deleted, in: view, until: list.trailingAnchor))
+        ] + HistoryCell.columns(added, deleted, in: view, until: view.trailingAnchor))
         head = [added, deleted, line]
     }
 
