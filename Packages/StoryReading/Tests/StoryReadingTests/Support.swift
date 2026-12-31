@@ -50,6 +50,7 @@ extension ReadingPace {
         pace.betweenSaves = .milliseconds(20)
         pace.limits.timePerPiece = .milliseconds(200)
         pace.timePerPhrase = .milliseconds(200)
+        pace.timePerChapter = .milliseconds(400)
         return pace
     }
 }

@@ -35,13 +35,15 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
 
         public enum ID: Hashable, Sendable {
             case heading(String), fact(Fact.ID), name(String), card(ItemID, String), note(String), lost(DecisionID)
+            /// Words that say what somebody is to this other one.
+            case tie(ItemID, String)
         }
 
         public var id: ID {
             switch self {
             case .heading(let title): .heading(title)
             case .words(let words): words.id
-            case .card(let id, _, let heading): .card(id, heading)
+            case .card(let id, let name, let heading): .card(id, "\(heading) \(name)")
             case .note(let words): .note(words)
             case .lost(let words): .lost(words.id)
             }
@@ -175,6 +177,30 @@ extension StoryCard {
         let changing = Set(table.filter(\.canChange).map(\.kind))
         let later = all.filter { changing.contains($0.kind) && !$0.isEarlier && order.isAfter($0.section, point) }
         let facts = all.filter { !later.contains($0) }
+        func familyRows(_ facts: [Fact], _ title: String) -> [Row] {
+            var left = facts, rows: [Row] = []
+            for one in family {
+                rows.append(.card(one.id, name: CardWords.row(reading.entity(one.id).map(reading.title) ?? "", one.relative), heading: title))
+                let mine = left.filter { fact in one.tie.quotes.contains { quote in ([fact.words] + fact.alsoAt).contains { $0.isAt(quote) } } }
+                left.removeAll(where: mine.contains)
+                rows += mine.map { row($0) }
+                // "Mrs. John Vance" is on the row above already.
+                let names = Set([entity, reading.entity(one.id)].compactMap(\.self).flatMap(\.names).map(\.text))
+                let others = one.tie.quotes.filter { quote in
+                    !names.contains(quote.quote.string) && !mine.contains { fact in ([fact.words] + fact.alsoAt).contains { $0.isAt(quote) } }
+                }
+                rows += others.reduce(into: [Passage]()) { kept, next in if !kept.contains(where: { $0.quote == next.quote }) { kept.append(next) } }.prefix(3).compactMap { quote in
+                    guard let section = reading.section(of: quote) else { return nil }
+                    let there = place(quote, section), words = quote.quote.string
+                    return .words(Words(
+                        id: .tie(one.id, words), text: words, line: there.chapter, conclusion: nil,
+                        sentence: reading.sentence(around: quote).map { $0.before + $0.words + $0.after } ?? words, place: there, alsoAt: [], isLater: false,
+                        isAuthors: false, corrections: [], kinds: []
+                    ))
+                }
+            }
+            return rows + left.map { row($0) }
+        }
         /// The order of the table, and after it whatever a newer version knows.
         let kinds = table.map(\.kind) + facts.map(\.kind).filter { kind in !table.contains { $0.kind == kind } }.uniqued()
         for kind in kinds {
@@ -184,8 +210,8 @@ extension StoryCard {
             let others = kind == .inside ? ties.filter { $0.inner == entity.id }.map(\.outer) : kind == .holds ? ties.filter { $0.outer == entity.id }.map(\.inner) : []
             let title = CardWords.title(kind)
             part = others.uniqued().compactMap { reading.entity($0) }.map { .card($0.id, name: reading.title($0), heading: title) } + part
-            // What the author said, or the name itself does: "Mrs. John Vance". What may be is a question.
-            if kind == .ties { part = family.map { .card($0.id, name: "\(reading.entity($0.id).map(reading.title) ?? ""), \($0.relative.rawValue)", heading: title) } + part }
+            // Whom they have to do with, each with the words that say so. What only may be is a question.
+            if kind == .ties { part = known == .person ? familyRows(facts.filter { $0.kind == kind }, title) : part }
             if !part.isEmpty { rows += [.heading(title)] + part }
         }
         if rows.isEmpty, later.isEmpty { rows.append(.note(entity.kind == .unknown ? "Facts come once it’s clear what this is." : "No facts found yet.")) }
@@ -224,7 +250,7 @@ extension StoryCard {
                 + (others.count == 1 ? [] : [Correction(title: "They are all one \(thing)", answer: .join(entity.id, with: nil))])
             return
         }
-        let whose = CardWords.whose(name)
+        let this = name
         corrections = !entity.isNamed ? [] : [
             known == nil || entity.mentions.count < 2 ? nil : Correction(
                 title: "This is \(CardWords.several(reading.record.signsOfSeveral(entity.id).count, isPlace: known == .place).lowercased())…", answer: .tellApart(entity.id)
@@ -233,9 +259,9 @@ extension StoryCard {
             entity.kind == .known(.place) ? nil : Correction(title: "This is a place", answer: .who(.kind(entity.label, .place, in: entity.world))),
             Correction(title: "This is no person and no place", answer: .who(.notAName(entity.label, in: entity.world))),
         ].compactMap { $0 } + family.map { one in
-            var answer = one.answer
-            answer.isTrue = false
-            return Correction(title: "\(reading.entity(one.id).map(reading.title) ?? "") isn’t \(whose) \(one.relative.rawValue)", answer: .family(answer))
+            let sides = CardWords.sides(reading.entity(one.id).map(reading.title) ?? "", this, one.relative)
+            let names = [one.tie.one, one.tie.two].map { reading.entity($0)?.label ?? "" }
+            return Correction(title: "\(sides.who) isn’t \(sides.what)", answer: .family(FamilyAnswer(one.tie, called: names, isTrue: false)))
         }
     }
 
@@ -272,6 +298,8 @@ extension Sequence where Element: Hashable {
 }
 
 extension Passage {
+    fileprivate func isAt(_ other: Passage) -> Bool { block == other.block && range.overlaps(other.range) }
+
     /// Without the spaces around the words, which come along when words are selected. Nil if there are no words.
     public var trimmed: Passage? {
         let text = Array(quote.string.utf16)

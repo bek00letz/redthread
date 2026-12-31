@@ -115,7 +115,7 @@ final class WhoIsWhoTests {
 
     static let couple = "Mrs. Holm put down her cup. Mrs. Holm waited for her husband.\nMr. Holm lit his pipe. Mr. Holm thought of his wife."
 
-    private func ties(_ reader: BookReader) -> [LikelyTie] { reader.questions.compactMap { if case .family(let tie) = $0.subject { tie } else { nil } } }
+    private func ties(_ reader: BookReader) -> [Tie] { reader.questions.compactMap { if case .family(let tie) = $0.subject { tie } else { nil } } }
 
     private func card(_ name: String, _ reader: BookReader) throws -> StoryCard {
         let reading = reader.reading!, one = try #require(reading.record.entities.first { $0.label == name })
@@ -187,9 +187,9 @@ final class WhoIsWhoTests {
     @Test func theBookSaysWhoseNameItIs() async throws {
         let wife = "\nMrs. Tobin Hale put down her cup. Mrs. Tobin Hale waited."
         let his = try await open("Tobin Hale lit his pipe. Tobin Hale took off his coat. Tobin Hale rubbed his hands." + wife)
-        #expect(asked(his).isEmpty && his.reading!.facts.marriages.count == 1)
+        #expect(asked(his).isEmpty && his.reading!.facts.ties.count { $0.basis == .name } == 1)
         let hers = try await open("Tobin Hale opened her letter. Tobin Hale took off her coat. Tobin Hale rubbed her hands." + wife)
-        #expect(asked(hers).count == 1 && hers.reading!.facts.marriages.isEmpty)
+        #expect(asked(hers).count == 1 && !hers.reading!.facts.ties.contains { $0.basis == .name })
     }
 
     /// Whoever married a Holm has a sister of another name.

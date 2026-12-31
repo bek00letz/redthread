@@ -105,11 +105,32 @@ struct QuoteTests {
     ])
     func findsWhatStandsThereAsItIsWritten(_ words: String, _ found: String) { #expect(Quote.find(words, in: text) == found) }
 
+    @Test func everyPlaceIsFound() {
+        #expect(Quote.places(of: "he", in: "He said he would. The end.").map { "He said he would. The end."[$0] } == ["he"])
+        #expect(Quote.places(of: "Maud", in: "Maud, Maudlin, “Maud”").count == 2)
+        #expect(Quote.isSame("O'Hara", "O’Hara") && !Quote.isSame("Hara", "O’Hara"))
+    }
+
     @Test(arguments: ["Maudl", "Vell", "a captain", "Winnie", "", "…", "he said the captain"])
     func whatIsMadeUpIsNothing(_ words: String) { #expect(Quote.find(words, in: text) == nil) }
 }
 
+struct ModelCardTests {
+    /// What is left for a text never depends on which model it is, only on how much it holds.
+    @Test func aBiggerModelTakesMore() {
+        #expect(ModelCard(name: "small", version: "1").room(beside: "Answer.", answer: 96) == 4_000 * 3 - 7)
+        #expect(ModelCard(name: "big", version: "1", holds: 100_000).room(beside: "", answer: 1_000) == 297_000)
+        // Never nothing at all, so that a book is always cut into something.
+        #expect(ModelCard(name: "tiny", version: "1", holds: 10).room(beside: "Answer.", answer: 96) == 1_000)
+    }
+}
+
 struct ModelProblemTests {
+    @Test func aRefusalInWordsIsOne() {
+        #expect(ModelProblem(notUnderstanding: "I’m sorry, I can’t help with that.") == .refused && ModelProblem(notUnderstanding: "Lamp") == .unreadable)
+    }
+
+
     /// These names are in files on people's Macs, and in recordings.
     @Test func theNamesInFilesStay() {
         let names: [ModelProblem: String] = [.refused: "refused", .unreadable: "unreadable", .unsupportedLanguage: "unsupportedLanguage"]

@@ -291,6 +291,20 @@ extension Project {
                 isReal: decision.isReal, conclusions: decision.conclusions, ids: &ids
             )
         }
+        // What two people are to each other. A yes to it counts more than a no, and nobody is anything to themselves.
+        for decision in decisions {
+            guard var answer = FamilyAnswer(decision, record, self), !answer.tie.both.isDisjoint(with: gone) else { continue }
+            removeDecision(decision.id)
+            func moved(_ id: ItemID, _ index: Int) -> ItemID {
+                guard gone.contains(id) else { return id }
+                answer.names[index] = name ?? record.entity(one)?.label ?? answer.names[index]
+                return one
+            }
+            (answer.tie.one, answer.tie.two) = (moved(answer.tie.one, 0), moved(answer.tie.two, 1))
+            let said = familyAnswers(record).filter { $0.tie.isSame(as: answer.tie) }
+            if answer.tie.one == answer.tie.two || said.contains(where: { $0.isTrue || !answer.isTrue }) { continue }
+            keep(answer, record, ids: &ids)
+        }
         // Whoever is an item of the project has a note, and pins that belong to them. All of it follows the item.
         for other in gone {
             guard let item = item(other) else { continue }

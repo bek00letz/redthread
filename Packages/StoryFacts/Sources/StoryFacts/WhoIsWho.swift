@@ -41,6 +41,8 @@ struct WhoIsWho {
     private var kin: [ItemID: Set<String>] = [:]
     /// The same, where the book doesn't say who that is: "her sister", and the words.
     private var relatives: [ItemID: [(String, Passage)]] = [:]
+    /// What the book calls somebody to anybody: Jane is a sister, from "her sister Jane".
+    private var called: [ItemID: Set<String>] = [:]
     /// Whom the book says it of by name: "her sister Jane".
     private var named: Set<Two> = []
     /// By the wife, where her name says who it is.
@@ -75,6 +77,7 @@ struct WhoIsWho {
             }
         }
         let byBlock = Dictionary(pages.map { ($0.block, $0) }, uniquingKeysWith: { first, _ in first })
+        for case (let who?, let word) in ties.map({ ($0.kin?.who, $0.kin?.word ?? "") }) { called[who, default: []].insert(word) }
         for tie in ties {
             guard case .item(let owner)? = tie.owner, let page = byBlock[tie.words.block] else { continue }
             let words = page.tokens.indices.filter { page.tokens[$0].range.overlaps(tie.words.range) }
@@ -270,35 +273,9 @@ struct WhoIsWho {
 
 // MARK: - Ties
 
-/// Two who are most likely family, because each of them has somebody the other may be: her husband, and his wife.
-/// Only ever a question. That two people have one name doesn't make them anything to each other.
-public struct LikelyTie: Hashable, Sendable {
-    /// The names are in the file.
-    public enum Relation: String, Hashable, Sendable, CaseIterable {
-        case married
-        /// The first one is the parent.
-        case parent
-        case siblings
-    }
-
-    public var one: ItemID
-    public var two: ItemID
-    public var relation: Relation
-    public var world: WorldID
-    /// Where the book says that the first one has such a relative, and where it says the same of the second.
-    public var halves: [Passage]
-}
-
-/// What somebody is to another.
-public enum Relative: String, Hashable, Sendable {
-    case wife, husband, mother, father, daughter, son, sister, brother
-    /// Where nobody knows whether they are he or she.
-    case spouse, parent, child, sibling
-}
-
 extension WhoIsWho {
     /// What each relation is called from either end, and which of the two the word speaks of.
-    private static let halves: [(LikelyTie.Relation, one: [String: String?], two: [String: String?])] = [
+    private static let halves: [(Relation, one: [String: String?], two: [String: String?])] = [
         (.married, ["husband": "he", "wife": "she"], ["husband": "he", "wife": "she"]),
         // The parent has a daughter, and the child has a mother.
         (.parent, ["daughter": "she", "son": "he", "child": nil], ["mother": "she", "father": "he", "parent": nil]),
@@ -306,20 +283,48 @@ extension WhoIsWho {
     ]
 
     /// What somebody is to one of the two, by the words of the book where it has any: "her brother".
-    func relative(_ other: ItemID, of id: ItemID, _ relation: LikelyTie.Relation, isParent: Bool) -> Relative {
-        let words: [String: String?], neutral: Relative, byPronoun: [String: Relative]
+    /// - Parameters:
+    ///   - isFirst: whether the other one is the first of the two, such as the parent.
+    ///   - word: what the first is to the second, if the relation doesn't say it.
+    func relative(_ other: ItemID, of id: ItemID, _ relation: Relation, isFirst: Bool, word: String?) -> Relative {
+        let words: [String: String?], neutral: String, byPronoun: [String: String]
         switch relation {
-        case .married: (words, neutral, byPronoun) = (Self.halves[0].one, .spouse, ["she": .wife, "he": .husband])
-        case .parent where isParent: (words, neutral, byPronoun) = (Self.halves[1].two, .parent, ["she": .mother, "he": .father])
-        case .parent: (words, neutral, byPronoun) = (Self.halves[1].one, .child, ["she": .daughter, "he": .son])
-        case .siblings: (words, neutral, byPronoun) = (Self.halves[2].one, .sibling, ["she": .sister, "he": .brother])
+        case .married: (words, neutral, byPronoun) = (Self.halves[0].one, "spouse", ["she": "wife", "he": "husband"])
+        case .parent where isFirst: (words, neutral, byPronoun) = (Self.halves[1].two, "parent", ["she": "mother", "he": "father"])
+        case .parent: (words, neutral, byPronoun) = (Self.halves[1].one, "child", ["she": "daughter", "he": "son"])
+        case .siblings: (words, neutral, byPronoun) = (Self.halves[2].one, "sibling", ["she": "sister", "he": "brother"])
+        case .engaged: (words, neutral, byPronoun) = ([:], "fiancé", ["she": "fiancée"])
+        case .family where word == nil: return Relative(word: "relative")
+        case .friends: return Relative(word: "friend")
+        case .enemies: return Relative(word: "enemy")
+        case .worksFor: return Relative(word: isFirst ? "employee" : "employer")
+        default: return Relative(word: word ?? relation.name.string, isOfOther: isFirst)
         }
-        if let pronoun = people[other]?.pronoun, let word = byPronoun[pronoun] { return word }
-        return relatives[id]?.lazy.compactMap { word, _ in words[word] == nil ? nil : Relative(rawValue: word) }.first ?? neutral
+        if let pronoun = people[other]?.pronoun, let word = byPronoun[pronoun] { return Relative(word: word) }
+        // A sister is a daughter, and the book needn't say that as well.
+        let pronouns = Set(Self.halves.flatMap { [$0.one, $0.two] }.flatMap { table in (called[other] ?? []).compactMap { table[$0] ?? nil } })
+        if pronouns.count == 1, let word = byPronoun[pronouns.first!] { return Relative(word: word) }
+        return Relative(word: relatives[id]?.lazy.compactMap { word, _ in words[word] == nil ? nil : word }.first ?? neutral)
+    }
+
+    /// What the rules know for certain, and what only the author can say: by name, in one place, and from two halves.
+    /// - Parameters:
+    ///   - said: what the book says in one place, and what a model says it does.
+    ///   - open: what is asked about who is who.
+    func allTies(_ said: [Tie], besides open: [MemoryQuestion]) -> [Tie] {
+        // Whether they are two people at all comes first.
+        let maybeOne = open.flatMap { question -> [Set<ItemID>] in
+            switch question.subject {
+            case .same(let one, let two): [[one, two]]
+            case .which(let one, let options): options.map { [one, $0] }
+            case .kind, .shared, .meant, .inside: []
+            }
+        }
+        return marriages() + said.filter { $0.isShown || !maybeOne.contains($0.both) } + ties(besides: open)
     }
 
     /// "Mrs. John Vance" is John Vance's wife. The name says it, so there is nothing to ask, unless there are two of them.
-    func marriages() -> [LikelyTie] {
+    func marriages() -> [Tie] {
         record.entities.compactMap { entity in
             guard let wife = people[entity.id], let name = wife.names.first(where: { $0.husband != nil }), wife.husbands.count == 1 else { return nil }
             let men = record.entities.compactMap { people[$0.id] }.filter { other in
@@ -327,22 +332,24 @@ extension WhoIsWho {
                     && other.names.contains { $0.first == name.husband && $0.family == name.family }
             }
             guard men.count == 1, let words = entity.mentions.first(where: { PersonName($0.passage.quote.string, titleWords: record.titleWords)?.titles == name.titles })?.passage else { return nil }
-            return LikelyTie(one: men[0].id, two: wife.id, relation: .married, world: entity.world, halves: [words])
+            return Tie(men[0].id, wife.id, .married, in: entity.world, quotes: [words], basis: .name)
         }
     }
 
+    /// Two who are most likely family, because each of them has somebody the other may be: her husband, and his wife.
+    /// Only ever a question. That two people have one name doesn't make them anything to each other.
     /// - Parameter open: what is asked about who is who. Whoever may be somebody else is nobody's sister yet.
-    func ties(besides open: [MemoryQuestion]) -> [LikelyTie] {
+    private func ties(besides open: [MemoryQuestion]) -> [Tie] {
         let unclear = Set(open.compactMap { question in
             switch question.subject { case .same(let one, _), .which(let one, _): one; case .kind, .shared, .meant, .inside: nil }
         })
         let all = record.entities.compactMap { people[$0.id] }.filter { !unclear.contains($0.id) && $0.entity.kind == .known(.person) && relatives[$0.id] != nil }
         let marriages = marriages(), known = Set(marriages.map { Two($0.one, $0.two) }), married = Set(marriages.flatMap { [$0.one, $0.two] })
-        var found: [LikelyTie] = []
+        var found: [Tie] = []
         for (index, first) in all.enumerated() {
             for second in all[(index + 1)...] where first.entity.world == second.entity.world && !first.families.isDisjoint(with: second.families) {
                 let ties = [(first, second), (second, first)].lazy.flatMap { one, two in
-                    Self.halves.compactMap { relation, hasOne, hasTwo -> LikelyTie? in
+                    Self.halves.compactMap { relation, hasOne, hasTwo -> Tie? in
                         // The word on the one's card has to fit the other, and the other way round.
                         guard let words = relatives[one.id]!.first(where: { word, _ in hasOne[word].map { $0 == nil || two.pronoun == nil || $0 == two.pronoun } ?? false }),
                               let others = relatives[two.id]!.first(where: { word, _ in hasTwo[word].map { $0 == nil || one.pronoun == nil || $0 == one.pronoun } ?? false }) else { return nil }
@@ -351,7 +358,7 @@ extension WhoIsWho {
                         // Husband and wife go by one name, and so do brother and sister. Only "Mr." and "Mrs." tell them apart.
                         if relation == .married, married.contains(one.id) || married.contains(two.id) { return nil }
                         if relation == .married, ![one, two].allSatisfy({ !$0.titles.isDisjoint(with: LanguageRules.misters.union(LanguageRules.wives).union(["sir", "lady", "lord"])) }) { return nil }
-                        return LikelyTie(one: one.id, two: two.id, relation: relation, world: one.entity.world, halves: [words.1, others.1])
+                        return Tie(one.id, two.id, relation, in: one.entity.world, quotes: [words.1, others.1], basis: .halves)
                     }
                 }
                 // The book says it in one place, so there is nothing to ask.

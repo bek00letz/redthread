@@ -15,6 +15,7 @@ struct Phrase: Hashable, Sendable {
     var allowed: Set<FactKind>?
     var saying: Saying
     var isEarlier: Bool
+    var kin: Kin?
 }
 
 /// Finds the phrases of one paragraph.
@@ -297,12 +298,12 @@ struct Finder {
     /// `kind` nil asks a model, unless `isAsked` is false.
     private mutating func take(
         _ words: ClosedRange<Int>, of owner: Owner?, _ about: EntityKind, _ kind: FactKind?, _ saying: Saying, asking question: String? = nil,
-        allowing allowed: Set<FactKind>? = nil, isEarlier: Bool = false
+        allowing allowed: Set<FactKind>? = nil, isEarlier: Bool = false, kin: Kin? = nil
     ) {
         guard let owner, !owner.candidates.isEmpty else { return }
         found.append(Phrase(
             owner: owner, about: about, kind: kind, words: words, question: question ?? text(words), allowed: allowed, saying: saying,
-            isEarlier: isEarlier || page.stretch(of: words.lowerBound).contains { has("earlier", $0) }
+            isEarlier: isEarlier || page.stretch(of: words.lowerBound).contains { has("earlier", $0) }, kin: kin
         ))
     }
 
@@ -338,15 +339,31 @@ struct Finder {
            // In speech, a name after a comma may be who is spoken to.
            joins(index + 1) || !isSpoken && tokens[index + 1].gap == ", " && tokens[index + 1].stretch == tokens[index].stretch
            && (index + 2 >= tokens.count || !joins(index + 2)) { last = index + 1 }
+        let isBeside = whose.at > 0 && tokens[whose.at].gap == ", " && tokens[whose.at - 1].person != nil && !tokens[whose.at - 1].isPossessive && !isSpoken
+            && tokens[last].name == nil && (last + 1 >= tokens.count || !joins(last + 1))
+        let kin = kin(isBeside ? named(whose.at - 1) : tokens[last].name != nil ? named(last) : nil, of: whose.owner, index)
         // Whose mother she is, where nobody is named and it isn't clear, is not worth a question.
-        if case .open? = whose.owner, last == index || tokens[last].name == nil {} else { take(whose.at...last, of: whose.owner, .person, .ties, saying) }
+        if case .open? = whose.owner, last == index || tokens[last].name == nil {} else { take(whose.at...last, of: whose.owner, .person, .ties, saying, kin: kin) }
         // "Tom, Ilse's brother" is about Tom as well.
-        if whose.at > 0, tokens[whose.at].gap == ", ", tokens[whose.at - 1].person != nil, !tokens[whose.at - 1].isPossessive, !isSpoken,
-           tokens[last].name == nil, last + 1 >= tokens.count || !joins(last + 1) {
-            take(whose.at...last, of: named(whose.at - 1), .person, .ties, saying)
+        if isBeside {
+            take(whose.at...last, of: named(whose.at - 1), .person, .ties, saying, kin: kin)
         } else if tokens[last].name != nil {
-            take(whose.at...last, of: named(last), .person, .ties, saying)
+            take(whose.at...last, of: named(last), .person, .ties, saying, kin: kin)
         }
+    }
+
+    /// Who is named at a word, unless it is about somebody of theirs: "married to Tobin's brother".
+    private func somebody(_ index: Int) -> Owner? { tokens.indices.contains(index) && joins(index) && !tokens[index].isPossessive ? named(index) : nil }
+
+    /// Who is what to whom, if one of them is certain. Nobody is that to themselves.
+    /// - Parameter word: where the word for it stands. "Brother-in-law" is one.
+    private func kin(_ who: Owner?, of whose: Owner?, _ word: Int) -> Kin? {
+        func certain(_ owner: Owner?) -> ItemID? { if case .one(.item(let id))? = owner { id } else { nil } }
+        let who = certain(who), whose = certain(whose)
+        guard who != whose else { return nil }
+        var last = word
+        while last + 1 < tokens.count, tokens[last + 1].gap == "-" { last += 1 }
+        return Kin(who: who, whose: whose, word: last > word ? text(word...last) : page.value("kin", word) ?? tokens[word].key)
     }
 
     // MARK: Face and body
@@ -468,7 +485,10 @@ struct Finder {
             return
         }
         if has("single", start), about == .person { return take(start...start, .ties) }
-        if has("married", start) { return joins(start + 1) && has("to", start + 1) ? take(start...end(from: start), .ties) : () }
+        if has("married", start) {
+            guard joins(start + 1), has("to", start + 1) else { return }
+            return self.take(start...end(from: start), of: owner, about, .ties, saying, isEarlier: isEarlier, kin: kin(owner, of: somebody(start + 2), start))
+        }
         if has("from", start) { return joins(start + 1) && tokens[start + 1].place != nil ? take(start...end(from: start), .origin) : () }
         // "Was singing" happens, and "was at the gate" passes.
         if ends(start, "going"), !has("describing", start) { return }
@@ -489,11 +509,12 @@ struct Finder {
                 if about == .person {
                     if let whose = possessor(before: head), has("kin", head) {
                         // "He was Mara's brother" was taken as a tie of Mara's already, and is one of his.
-                        self.take(whose.at...last, of: owner, .person, .ties, saying)
+                        self.take(whose.at...last, of: owner, .person, .ties, saying, kin: kin(owner, of: whose.owner, head))
                     } else if has("job", head) {
                         take(words, .work)
                     } else if has("kin", head) {
-                        take(words, .ties)
+                        // "She was the sister of Tobin Hale."
+                        self.take(words, of: owner, about, .ties, saying, isEarlier: isEarlier, kin: has("of", head + 1) ? kin(owner, of: somebody(head + 2), head) : nil)
                     } else {
                         let isKnown = (start...head).contains { has("describing", $0) || has("colour", $0) }
                         if head > start + 1 || last > head { take(words, isKnown ? .looks : nil) }
@@ -793,7 +814,10 @@ struct Finder {
         var word = be + 1
         while joins(word), isAdverb(word), !has("not", word) { word += 1 }
         guard joins(word), has("kin", word) || has("married", word), !joins(word + 1) || has("boundary", word + 1) && !has("like", word + 1) else { return }
-        for one in [last - 2, last] { take(last - 2...word, of: named(one), .person, .ties, saying, isEarlier: isEarlier) }
+        // "Were sisters" is to each other. "Were mothers" is not, and "were nieces" is to somebody else.
+        let isMutual = has("married", word) || ["sister", "brother", "twin", "cousin"].contains(page.value("kin", word) ?? "")
+        let kin = isMutual ? kin(named(last - 2), of: named(last), word) : nil
+        for one in [last - 2, last] { take(last - 2...word, of: named(one), .person, .ties, saying, isEarlier: isEarlier, kin: kin) }
     }
 
     /// "There was a piano in the chapel."

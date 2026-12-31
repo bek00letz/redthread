@@ -39,11 +39,12 @@ actor ReadingWorker {
     }
 
     private enum Question {
-        case names(OpenPassage), kind(OpenPhrase)
+        case names(OpenPassage), kind(OpenPhrase), ties(OpenTies)
 
-        var id: String { switch self { case .names(let open): open.id; case .kind(let open): open.id } }
-        var language: LanguageTag { switch self { case .names(let open): open.request.language; case .kind(let open): open.question.language } }
-        var isNames: Bool { if case .names = self { true } else { false } }
+        var id: String { switch self { case .names(let open): open.id; case .kind(let open): open.id; case .ties(let open): open.id } }
+        var language: LanguageTag {
+            switch self { case .names(let open): open.request.language; case .kind(let open): open.question.language; case .ties(let open): open.question.language }
+        }
     }
 
     private let model: ReadingModel?
@@ -62,6 +63,10 @@ actor ReadingWorker {
     /// What is still to be asked, by section, names before phrases.
     private var open: [SectionID: ArraySlice<OpenPassage>] = [:]
     private var openPhrases: [SectionID: ArraySlice<OpenPhrase>] = [:]
+    /// Asked last, because every new name would change the question.
+    private var openTies: [SectionID: ArraySlice<OpenTies>] = [:]
+    /// Something was answered since the last result that may change who is in the book.
+    private var isUnsettled = false
     private var sections: [SectionID] = []
     /// Sections with new names since the last result. Their phrases may be others by now.
     private var renewed: Set<SectionID> = []
@@ -75,7 +80,7 @@ actor ReadingWorker {
     private var saved = ContinuousClock.now
 
     /// How long questions of each sort take, in seconds. The first values are what Apple's model needed.
-    private var timePerPassage = RunningMean(5), timePerPhrase = RunningMean(0.7)
+    private var timePerPassage = RunningMean(5), timePerPhrase = RunningMean(0.7), timePerPart = RunningMean(20)
     private var asked = Duration.zero, fraction = 0.0, isShowingProgress = false
 
     init(model: ReadingModel?, secondOpinion: (any SecondOpinion)?, source: (any FactSource)?, conditions: any ReadingConditions, pace: ReadingPace, file: ReadingFile) {
@@ -85,7 +90,7 @@ actor ReadingWorker {
         self.file = file
         self.source = source
         memory = MemoryReader(suggester: model?.names, secondOpinion: secondOpinion, limits: pace.limits)
-        facts = FactReader(sorter: model?.phrases, timePerPhrase: pace.timePerPhrase)
+        facts = FactReader(sorter: model?.phrases, ties: model?.ties, timePerPhrase: pace.timePerPhrase, timePerChapter: pace.timePerChapter)
     }
 
     // MARK: Working out
@@ -104,14 +109,15 @@ actor ReadingWorker {
         if Task.isCancelled { return nil }
         let what = await facts.read(
             project, record: who.record, timeline: timeline, read: source?.facts(in: project, about: who.record) ?? ReadFacts(),
-            answers: project.factAnswers(who.record), cache: stored.facts, previous: last?.facts, isAsking: false
+            answers: project.factAnswers(who.record), cache: stored.facts, ties: stored.ties, previous: last?.facts, isAsking: false
         )
         if Task.isCancelled { return nil }
 
-        let current = Set(who.open.map(\.id) + what.open.map(\.id))
+        let current = Set(who.open.map(\.id) + what.open.map(\.id) + what.openTies.map(\.id))
         file.change { stored in
             stored.memory = who.cache
             stored.facts = what.cache
+            stored.ties = what.tieCache
             stored.setAside = stored.setAside.filter { current.contains($0.key) }
         }
         let setAside = file.stored.setAside
@@ -119,8 +125,9 @@ actor ReadingWorker {
         func isLeft(_ id: String) -> Bool { setAside[id] == nil && !Self.isGivenUp(failed[id]) }
         open = Dictionary(grouping: who.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
         openPhrases = Dictionary(grouping: what.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
+        openTies = Dictionary(grouping: what.openTies.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
         sections = project.outline.all.filter { project.sections[$0] != nil }
-        (renewed, askedSince, isNew) = ([], .zero, false)
+        (renewed, askedSince, isNew, isUnsettled) = ([], .zero, false, false)
 
         let result = BookReading(
             project, memory: who, time: time, timeline: timeline, facts: what, setAside: setAside, model: modelState(project.language), after: last
@@ -173,9 +180,14 @@ actor ReadingWorker {
                     let answer = try await memory.ask(passage)
                     file.change { $0.memory.keep(answer, about: passage) }
                     renewed.insert(passage.section)
+                    isUnsettled = true
                 case .kind(let phrase):
                     let answer = try await facts.ask(phrase)
                     file.change { $0.facts.keep(answer, about: phrase) }
+                    isUnsettled = true
+                case .ties(let part):
+                    let answer = try await facts.ask(part)
+                    file.change { $0.ties.keep(answer, about: part) }
                 }
                 time = clock.duration(to: .now)
             }
@@ -210,12 +222,16 @@ actor ReadingWorker {
             if let passage = open[section]?.first { return .names(passage) }
             if !renewed.contains(section), let phrase = openPhrases[section]?.first { return .kind(phrase) }
         }
+        // First a result with everybody in it.
+        if isUnsettled { return nil }
+        for index in near { if let part = openTies[sections[index]]?.first { return .ties(part) } }
         return nil
     }
 
     private func remove(_ question: Question) {
         for section in open.keys where open[section]?.first?.id == question.id { open[section]?.removeFirst() }
         for section in openPhrases.keys where openPhrases[section]?.first?.id == question.id { openPhrases[section]?.removeFirst() }
+        for section in openTies.keys where openTies[section]?.first?.id == question.id { openTies[section]?.removeFirst() }
     }
 
     private func setAside(_ question: Question, _ problem: ModelProblem) {
@@ -258,14 +274,19 @@ actor ReadingWorker {
     private func took(_ time: Duration, _ question: Question) {
         askedSince += time
         asked += time
-        if question.isNames { timePerPassage.add(time.inSeconds) } else { timePerPhrase.add(time.inSeconds) }
+        switch question {
+        case .names: timePerPassage.add(time.inSeconds)
+        case .kind: timePerPhrase.add(time.inSeconds)
+        case .ties: timePerPart.add(time.inSeconds)
+        }
     }
 
     /// Nil unless the reading takes long enough to be worth a sign.
     func progress(_ waiting: Waiting? = nil) -> ReadingProgress? {
         let passages = open.values.reduce(0) { $0 + $1.count }, phrases = openPhrases.values.reduce(0) { $0 + $1.count }
-        let left = Double(passages) * timePerPassage.value + Double(phrases) * timePerPhrase.value
-        guard passages + phrases > 0, model != nil else { return nil }
+        let parts = openTies.values.reduce(0) { $0 + $1.count }
+        let left = Double(passages) * timePerPassage.value + Double(phrases) * timePerPhrase.value + Double(parts) * timePerPart.value
+        guard passages + phrases + parts > 0, model != nil else { return nil }
         if !isShowingProgress {
             isShowingProgress = asked.inSeconds + left >= pace.worthProgress.inSeconds && (asked >= pace.beforeProgress || waiting != nil)
         }

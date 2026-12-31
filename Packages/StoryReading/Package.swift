@@ -27,14 +27,14 @@ let package = Package(
         // The jobs of the reading, asked of one model. Apple's is the one there is.
         .target(name: "AppleReading", dependencies: [
             "StoryReading", core, models, .product(name: "AppleLanguageModel", package: "LanguageModels"),
-            .product(name: "AskingNames", package: "StoryMemory"), .product(name: "AskingPhrases", package: "StoryFacts"),
+            .product(name: "AskingNames", package: "StoryMemory"), .product(name: "AskingPhrases", package: "StoryFacts"), .product(name: "AskingTies", package: "StoryFacts"),
         ]),
         // What the cards of people and places say, in words and in order. No interface.
         .target(name: "StoryCards", dependencies: ["StoryReading", core, session, memory, facts, time, renaming]),
         // An invented book of any length and models that behave badly. Used by the tests and the trial.
         .target(name: "PracticeBook", dependencies: ["StoryReading", core, models, memory, facts]),
         // Run by hand on a Mac with Apple's model, on invented text.
-        .executableTarget(name: "TryReading", dependencies: ["StoryReading", "AppleReading", "PracticeBook", core, session]),
+        .executableTarget(name: "TryReading", dependencies: ["StoryReading", "AppleReading", "PracticeBook", core, session, facts]),
         .testTarget(name: "StoryReadingTests", dependencies: [
             "StoryReading", "AppleReading", "StoryCards", "PracticeBook", core, session, models, .product(name: "InventedText", package: "ProjectSession"), memory, facts, time, renaming,
             .product(name: "PracticeModel", package: "LanguageModels"),

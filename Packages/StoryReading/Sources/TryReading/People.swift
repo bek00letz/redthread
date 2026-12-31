@@ -1,5 +1,6 @@
 import Foundation
 import ProjectModel
+import StoryFacts
 import StoryReading
 
 /// Reads a novel with the rules alone and writes down, as JSON, whom it found and what it would ask about who is who.
@@ -18,6 +19,13 @@ import StoryReading
 
     private struct Tie: Encodable {
         let relation: String, one: Int, two: Int, words: [String]
+        /// On the cards, and not only asked about.
+        let isShown: Bool
+
+        init(_ tie: StoryFacts.Tie, _ one: Int, _ two: Int) {
+            (relation, self.one, self.two, isShown) = (tie.relation.name.string, one, two, tie.isShown)
+            words = (tie.basis == .name ? ["by name"] : []) + tie.quotes.map(\.quote.string)
+        }
     }
 
     /// One paragraph per line, and a line that starts with # opens a chapter.
@@ -49,13 +57,13 @@ import StoryReading
                 }
             case .family(let tie):
                 guard let one = places[tie.one], let two = places[tie.two] else { continue }
-                found.family.append(Tie(relation: tie.relation.rawValue, one: one, two: two, words: tie.halves.map(\.quote.string)))
+                found.family.append(Tie(tie, one, two))
             case .whose, .twoFacts, .dates, .countedFrom: break
             }
         }
-        for tie in reading.facts.marriages {
+        for tie in reading.ties {
             guard let one = places[tie.one], let two = places[tie.two] else { continue }
-            found.family.append(Tie(relation: tie.relation.rawValue, one: one, two: two, words: ["by name"] + tie.halves.map(\.quote.string)))
+            found.family.append(Tie(tie, one, two))
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

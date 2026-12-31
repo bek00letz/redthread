@@ -32,10 +32,20 @@ public struct ModelCard: Hashable, Sendable {
     public var name: String
     /// Changes when the model may be another one under the same name.
     public var version: String
+    /// How much a question and its answer may take together, counted as the model counts.
+    public var holds: Int
 
-    public init(name: String, version: String) {
+    /// - Parameter holds: as little as Apple's model, if nobody knows.
+    public init(name: String, version: String, holds: Int = 4_096) {
         self.name = name
         self.version = version
+        self.holds = holds
+    }
+
+    /// How long a text may be, in bytes, beside instructions and an answer. A guess on the careful side: a piece as models
+    /// count is about four letters of English, and fewer in most other languages, whose letters take more bytes.
+    public func room(beside instructions: String, answer mostTokens: Int) -> Int {
+        max((holds - mostTokens) * 3 - instructions.utf8.count, 1_000)
     }
 
     /// Kept beside every answer. Another model, or another way of asking, makes another one, and old answers are not

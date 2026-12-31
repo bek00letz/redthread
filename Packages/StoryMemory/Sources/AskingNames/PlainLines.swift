@@ -104,7 +104,7 @@ enum PlainLines {
         for name in names {
             if let fuller = name.sameAs, !names.contains(where: { $0.written == fuller }) { names.append(.init(fuller, as: name.kind, form: form(of: fuller))) }
         }
-        guard understood > 0 else { throw isApology(answer) ? ModelProblem.refused : ModelProblem.unreadable }
+        guard understood > 0 else { throw ModelProblem(notUnderstanding: answer) }
         return names
     }
 
@@ -117,11 +117,5 @@ enum PlainLines {
         case "my", "your", "his", "her", "its", "our", "their": return .implied
         default: return .name
         }
-    }
-
-    /// The model sometimes refuses in words instead of with an error.
-    private static func isApology(_ answer: String) -> Bool {
-        let answer = answer.lowercased().replacingOccurrences(of: "’", with: "'")
-        return ["sorry", "can't", "cannot", "unable to"].contains(where: answer.contains)
     }
 }

@@ -54,7 +54,7 @@ public struct BookReading: Sendable {
     let homes: [BlockID: SectionID]
 
     /// Whether a model has read all of it.
-    public var isComplete: Bool { gaps.isEmpty && facts.open.isEmpty }
+    public var isComplete: Bool { gaps.isEmpty && facts.open.isEmpty && facts.openTies.isEmpty }
 
     /// Who an identity means in this reading. A card keeps the one it was opened with, also when two turned out to be one.
     public func current(_ id: ItemID) -> ItemID {
@@ -68,24 +68,16 @@ public struct BookReading: Sendable {
     }
 
     public func entity(_ id: ItemID) -> StoryEntity? { record.entity(current(id)) }
-    /// Whom the author said to be family of somebody, or who is by name like "Mrs. John Vance", and what they are to them.
-    public func family(of id: ItemID) -> [(id: ItemID, relative: Relative, answer: FamilyAnswer)] {
+    /// Who is what to whom, as far as it can be shown: what the author said, and what the book says in plain words or by the very
+    /// name, like "Mrs. John Vance", unless the author says otherwise. Each with every place that says it.
+    public let ties: [Tie]
+
+    /// What somebody has to do with whom.
+    public func family(of id: ItemID) -> [(id: ItemID, relative: Relative, tie: Tie)] {
         let id = current(id)
-        let said = project.decisions.compactMap(FamilyAnswer.init)
-        let byName = facts.marriages.compactMap { tie -> FamilyAnswer? in
-            guard let one = record.entity(tie.one)?.label, let two = record.entity(tie.two)?.label,
-                  // The author's word counts, whatever they said the two are.
-                  !said.contains(where: { $0.world == tie.world && Set([$0.one, $0.two]) == [one, two] }) else { return nil }
-            return FamilyAnswer(one, two, tie.relation, in: tie.world, isTrue: true)
-        }
-        return (said + byName).filter(\.isTrue).compactMap { answer in
-            func who(_ name: String) -> ItemID? {
-                let all = record.entities(named: name, in: answer.world), exact = all.filter { $0.label == name }
-                return all.count == 1 ? all[0].id : exact.count == 1 ? exact[0].id : nil
-            }
-            guard let one = who(answer.one), let two = who(answer.two), one != two, [one, two].contains(id) else { return nil }
-            let other = one == id ? two : one
-            return (other, facts.relative(other, of: id, answer.relation, isParent: other == one), answer)
+        return ties.filter { $0.both.contains(id) }.map { tie in
+            let other = tie.one == id ? tie.two : tie.one
+            return (other, facts.relative(other, of: id, in: tie), tie)
         }
     }
     public func facts(about id: ItemID) -> [Fact] { facts.facts(about: .item(current(id))) }
@@ -129,8 +121,15 @@ extension BookReading {
             }
         }
         self.homes = homes
+        let said = project.familyAnswers(record), yes = said.filter(\.isTrue)
+        ties = [Tie].joined(yes.map(\.tie) + facts.ties.filter { tie in
+            // A model's words stand under what the author said yes to.
+            yes.contains { $0.tie.isSame(as: tie) } || tie.isShown && !said.contains { $0.settles(tie) }
+        }) { position[$0.block] ?? .max }
+        // What the author said of either side settles a contradiction.
+        let pairs = facts.pairs.filter { pair in !facts.ties(in: pair).contains { tie in said.contains { $0.settles(tie) } } }
         let all = BookQuestion.askingWhoFirst(
-            BookQuestion.all(record, facts.questions.compactMap(settled.withoutRefused), facts.likelyTies, facts.pairs, timeline), record, settled.left
+            BookQuestion.all(record, facts.questions.compactMap(settled.withoutRefused), facts.ties.filter { !$0.isShown }, pairs, timeline), record, settled.left
         )
         putOff = settled.putOff(among: all)
         questions = all.enumerated().sorted { one, two in

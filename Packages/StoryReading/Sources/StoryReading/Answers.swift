@@ -74,7 +74,7 @@ extension BookReader {
         case (.whose(let fact), .one(let who)): return [.fact(.fact(try now(fact.words), of: who, fact.kind), called: try name(who))]
         case (.whose(let fact), .notOne(let who)): return [.fact(.notAbout(try now(fact.words), who), called: try name(who))]
         case (.whose(let fact), _): return [.fact(.notAFact(try now(fact.words)))]
-        case (.family(let tie), _): return [.family(FamilyAnswer(try name(tie.one), try name(tie.two), tie.relation, in: tie.world, isTrue: reply == .yes))]
+        case (.family(let tie), _): return [.family(FamilyAnswer(tie, called: [try name(tie.one), try name(tie.two)], isTrue: reply == .yes))]
         case (.twoFacts(let pair), _): return [.fact(.bothRight(try now(pair.first.words), try now(pair.second.words), pair.first.conclusion, pair.second.conclusion))]
         case (.dates(let mismatch), _): return [.time(.fits(try mismatch.passages.map(now)))]
         case (.countedFrom(let distance), .from(let words)): return [.time(.distance(try now(distance.passage), from: try now(words)))]
@@ -154,8 +154,18 @@ extension BookReader {
         }
     }
 
-    /// The same about who is family.
-    public func keep(_ answer: FamilyAnswer) throws { _ = try keep([.family(answer)]) }
+    /// The same about who is family or a friend. Whatever it settles is not asked any more.
+    public func keep(_ answer: FamilyAnswer) throws {
+        let made = try keep([.family(answer)])
+        for question in reading?.questions ?? [] {
+            let ties: [Tie] = switch question.subject {
+            case .family(let tie): [tie]
+            case .twoFacts(let pair): reading!.facts.ties(in: pair)
+            case .who, .whose, .dates, .countedFrom: []
+            }
+            if ties.contains(where: answer.settles) { settled(question, by: made) }
+        }
+    }
 
     private func name(_ id: ItemID) throws -> String {
         guard let name = reading?.entity(id)?.label ?? session.project.item(id)?.name.string else { throw AnswerProblem.wordsChanged }
@@ -192,7 +202,13 @@ extension BookReader {
 
     /// - Parameter earlier: the decision that put this question off, from a version that did so.
     private func keep(_ answers: [Kept], instead earlier: DecisionID? = nil) throws -> [DecisionID] {
-        guard !answers.isEmpty else { throw AnswerProblem.wordsChanged }
+        guard !answers.isEmpty, let record = reading?.record else { throw AnswerProblem.wordsChanged }
+        // Who is meant is clear by now, so words that changed since are only left out.
+        let answers = answers.map { answer in
+            guard case .family(var family) = answer else { return answer }
+            family.tie.quotes = family.tie.quotes.compactMap { place(of: $0).passage }
+            return .family(family)
+        }
         var made: [DecisionID] = []
         try session.change(Self.undoName) { project, ids in
             if let earlier { project.removeDecision(earlier) }
@@ -201,7 +217,7 @@ extension BookReader {
                 case .memory(let answer, let name): made.append(project.keep(answer, called: name, ids: &ids))
                 case .fact(let answer, let name): made.append(project.keep(answer, called: name, ids: &ids))
                 case .time(let answer, let name): made += project.keep(answer, called: name, ids: &ids).map { [$0] } ?? []
-                case .family(let answer): made.append(project.keep(answer, ids: &ids))
+                case .family(let answer): made.append(project.keep(answer, record, ids: &ids))
                 case .dismissed(let asked):
                     made.append(project.addDecision(
                         .neverAsk, passages: asked.passages, answer: asked.kind.name, names: asked.names.map { ExactString($0) },

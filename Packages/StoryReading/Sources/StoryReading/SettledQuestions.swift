@@ -13,6 +13,8 @@ struct AskedQuestion {
     var names: [String] = []
     /// The words it is about. Empty for a question about names, which are asked about wherever they are written.
     var passages: [Passage] = []
+    /// What two people are asked to be to each other.
+    var tie: Tie?
     /// What was concluded from each of them, or nothing if it is about the words themselves.
     var conclusions: [ExactString] = []
 
@@ -38,7 +40,7 @@ struct AskedQuestion {
             names = who.map { record.entity($0)?.label ?? "" }
         case .whose(let fact): (kind, passages) = (.fact, [fact.words])
         case .family(let tie):
-            (kind, world, who) = (.related, tie.world, [tie.one, tie.two])
+            (kind, world, who, self.tie) = (.related, tie.world, [tie.one, tie.two], tie)
             names = who.map { record.entity($0)?.label ?? "" }
         case .twoFacts(let pair):
             conclusions = .init(of: pair.first.conclusion, pair.second.conclusion)
@@ -72,6 +74,7 @@ struct SettledQuestions {
         var kind: Decision.Kind
         var words: [Words]
         var who: ItemID?
+        var family: FamilyAnswer?
     }
 
     private let settled: [Settled]
@@ -85,7 +88,7 @@ struct SettledQuestions {
                 let stillReads = project.stillReads(passage)
                 return Words(passage: passage, stillReads: stillReads, next: stillReads ? nil : project.block(after: passage.block))
             }
-            return Settled(decision: decision, kind: kind, words: words, who: record.meant(by: decision, in: project))
+            return Settled(decision: decision, kind: kind, words: words, who: record.meant(by: decision, in: project), family: FamilyAnswer(decision, record, project))
         }
     }
 
@@ -170,8 +173,10 @@ struct SettledQuestions {
             // "Don't ask who Miss Bennet is" holds also when only one is left whom she may be.
             if one.decision.kind == .neverAsk, one.decision.names.count == 1, let first = asked.who.first, isCalled([first], one.decision.names, asked.world, one) { return true }
             return isCalled(asked.who, one.decision.names, asked.world, one) || isCalled(asked.who, one.decision.names.reversed(), asked.world, one)
-        // Whatever they were asked to be to each other.
         case .related:
+            if let family = one.family, let tie = asked.tie { return family.settles(tie) }
+            // "Don't ask this" holds whatever they are asked to be to each other.
+            guard [.neverAsk, .later].contains(one.decision.kind) else { return false }
             return isCalled(asked.who, one.decision.names, asked.world, one) || isCalled(asked.who, one.decision.names.reversed(), asked.world, one)
         default:
             return isCalled(asked.who, one.decision.names, asked.world, one)

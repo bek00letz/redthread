@@ -15,16 +15,34 @@ struct Clashes {
         var beside: Set<String>
     }
 
+    /// Her brother here, and her cousin there. Both are shown, and the author is asked which is right.
+    func ties(_ ties: [Tie], besides answers: [FactAnswer]) -> [Pair] {
+        let shown = ties.filter { $0.basis == .words }
+        return shown.indices.flatMap { index in
+            shown[..<index].filter { $0.contradicts(shown[index]) }.compactMap { other in
+                func fact(_ tie: Tie, of who: ItemID) -> Fact? {
+                    facts.first { fact in fact.owner == .item(who) && fact.kin.map { [$0.who, $0.whose] as Set == tie.both } ?? false && tie.quotes.contains(fact.words) }
+                }
+                // On the card of whichever of the two has both sentences.
+                guard let who = [other.one, other.two].first(where: { fact(other, of: $0) != nil && fact(shown[index], of: $0) != nil }),
+                      let one = fact(other, of: who), let two = fact(shown[index], of: who), !isFine(one, two, answers) else { return nil }
+                return Pair(first: one, second: two)
+            }
+        }
+    }
+
+    /// Whether the author said that both are right.
+    private func isFine(_ one: Fact, _ two: Fact, _ answers: [FactAnswer]) -> Bool {
+        func isMeant(_ words: Passage, _ conclusion: Conclusion?, _ fact: Fact) -> Bool { conclusion == fact.conclusion && words.isMeant(by: fact.words) }
+        return answers.contains { answer in
+            guard case .bothRight(let first, let second, let concluded, let other) = answer else { return false }
+            return isMeant(first, concluded, one) && isMeant(second, other, two) || isMeant(second, other, one) && isMeant(first, concluded, two)
+        }
+    }
+
     /// - Parameter named: those that somebody else who read the book holds against each other.
     func pairs(besides answers: [FactAnswer], and named: [ReadFacts.Two] = []) -> [Pair] {
-        typealias Side = (words: Passage, conclusion: Conclusion?)
-        let fine: [(Side, Side)] = answers.compactMap { answer in
-            if case .bothRight(let one, let two, let first, let second) = answer { ((one, first), (two, second)) } else { nil }
-        }
-        func isFine(_ one: Fact, _ two: Fact) -> Bool {
-            func isMeant(_ side: Side, _ fact: Fact) -> Bool { side.conclusion == fact.conclusion && side.words.isMeant(by: fact.words) }
-            return fine.contains { isMeant($0, one) && isMeant($1, two) || isMeant($1, one) && isMeant($0, two) }
-        }
+        func isFine(_ one: Fact, _ two: Fact) -> Bool { self.isFine(one, two, answers) }
         let pages = Dictionary(finders.map { ($0.page.block, $0.page) }, uniquingKeysWith: { first, _ in first })
         var result: [Pair] = []
         // Only what the story itself tells as so, about somebody certain, and not as already past.

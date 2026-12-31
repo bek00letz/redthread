@@ -1,3 +1,5 @@
+import Foundation
+
 /// Why there is no answer. The one list for every model and every job; any other error counts as `failed`.
 ///
 /// The names are written into files on people's Macs, so none may change. An older build can't read a name it doesn't know,
@@ -27,6 +29,12 @@ public enum ModelProblem: String, Error, Codable, Hashable, Sendable {
     /// What any error means.
     public init(_ error: any Error) {
         self = error as? ModelProblem ?? (error is CancellationError ? .notAsked : .failed)
+    }
+
+    /// An answer in which nothing was understood. A model sometimes refuses in words instead of with an error.
+    public init(notUnderstanding answer: String) {
+        let answer = answer.lowercased().replacingOccurrences(of: "’", with: "'")
+        self = ["sorry", "can't", "cannot", "unable to"].contains(where: answer.contains) ? .refused : .unreadable
     }
 
     /// Nothing can be asked at all, so it says nothing about the text.

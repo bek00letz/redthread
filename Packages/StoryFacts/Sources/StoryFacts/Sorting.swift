@@ -1,5 +1,3 @@
-import CryptoKit
-import Foundation
 import LanguageModels
 import ProjectModel
 import StoryMemory
@@ -41,8 +39,7 @@ public struct FactCache: Codable, Hashable, Sendable {
     public mutating func keep(_ answer: String, about phrase: OpenPhrase) { answers[Self.key(phrase.question)] = answer }
 
     static func key(_ question: PhraseQuestion) -> String {
-        let words = [question.language.description, question.about.rawValue, question.phrase].joined(separator: "\u{0}")
-        return SHA256.hash(data: Data(words.utf8)).map { String(format: "%02x", $0) }.joined()
+        fingerprint(question.language.description, question.about.rawValue, question.phrase)
     }
 }
 

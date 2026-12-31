@@ -16,11 +16,24 @@ struct StoredReading: Codable, Equatable {
     var project: String
     var memory = ReadingCache()
     var facts = FactCache()
+    var ties = TieCache()
     /// Questions the model can't answer, by fingerprint. They are not asked again until the words or the model change.
     var setAside: [String: ModelProblem] = [:]
     var isPaused = false
 
     init(project: ProjectID) { self.project = project.description }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        project = try container.decode(String.self, forKey: .project)
+        memory = try container.decode(ReadingCache.self, forKey: .memory)
+        facts = try container.decode(FactCache.self, forKey: .facts)
+        // Older builds asked nothing about ties. They read a file that has some, and leave them out.
+        ties = try container.decodeIfPresent(TieCache.self, forKey: .ties) ?? TieCache()
+        setAside = try container.decode([String: ModelProblem].self, forKey: .setAside)
+        isPaused = try container.decode(Bool.self, forKey: .isPaused)
+    }
 }
 
 /// Keeps it in one file. Nothing here runs on the main thread, and closing never waits for a reading that is under way.

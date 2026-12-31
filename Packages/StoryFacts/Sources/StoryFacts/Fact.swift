@@ -125,6 +125,20 @@ public struct Fact: Hashable, Sendable, Identifiable {
     public var when: MomentID?
     /// Where the same is said again in the same words, such as "her brother", or the same is concluded from others.
     public var alsoAt: [Passage]
+    /// Which two people the words tie to each other.
+    var kin: Kin?
+}
+
+/// "Her brother Tobin": who it is, whose, and the word for it. One of them may not be certain, until the author says so.
+struct Kin: Hashable, Sendable {
+    var who: ItemID?
+    var whose: ItemID?
+    var word: String
+
+    func with(_ item: ItemID) -> Kin {
+        guard who != item, whose != item else { return self }
+        return who == nil ? Kin(who: item, whose: whose, word: word) : whose == nil ? Kin(who: who, whose: item, word: word) : self
+    }
 }
 
 /// Two facts about one person or place that can't both be true at once. A question for the author, never an error.

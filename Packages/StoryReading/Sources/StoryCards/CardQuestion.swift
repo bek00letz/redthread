@@ -75,8 +75,8 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
         case .family(let tie):
             // From this card: "Is Ada Holm Mr. Holm’s daughter?"
             let other = entity.id == tie.one ? tie.two : tie.one
-            let relative = reading.facts.relative(other, of: entity.id, tie.relation, isParent: other == tie.one)
-            words = "Is \(name(other)) \(CardWords.whose(name(entity.id))) \(relative.rawValue)?"
+            let sides = CardWords.sides(name(other), name(entity.id), reading.facts.relative(other, of: entity.id, in: tie))
+            words = "Is \(sides.who) \(sides.what)?"
             answers = yesOrNo
         case .twoFacts(let pair):
             (facts, asksToChange) = ([pair.first, pair.second], true)

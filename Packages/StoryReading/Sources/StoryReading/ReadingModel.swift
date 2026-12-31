@@ -39,17 +39,21 @@ public enum ModelState: Hashable, Sendable {
 public struct ReadingModel: Sendable {
     public var names: any NameSuggester
     public var phrases: any PhraseSorter
+    /// Something that says how the people of a chapter are tied to each other. Nil unless this model was found to be good at it:
+    /// every wrong tie is a question the author has to answer. Tools/WhoIsWho/ties.py measures that.
+    public var ties: (any TieSuggester)?
     /// Where the reading waits for its turn. Everything that asks the same model has to share it.
     public var line: ModelLine
     /// Asked before every question, away from the main thread, so it has to be quick.
     public var state: @Sendable (LanguageTag) -> ModelState
 
     public init(
-        names: any NameSuggester, phrases: any PhraseSorter, line: ModelLine = ModelLine(),
+        names: any NameSuggester, phrases: any PhraseSorter, ties: (any TieSuggester)? = nil, line: ModelLine = ModelLine(),
         state: @escaping @Sendable (LanguageTag) -> ModelState = { _ in .ready }
     ) {
         self.names = names
         self.phrases = phrases
+        self.ties = ties
         self.line = line
         self.state = state
     }

@@ -62,6 +62,8 @@ public struct ReadingPace: Sendable {
     public var worthProgress: Duration = .seconds(30)
     public var limits = ReadingLimits()
     public var timePerPhrase: Duration = .seconds(20)
+    /// For a whole chapter at once, or as much of it as the model takes.
+    public var timePerChapter: Duration = .seconds(180)
 
     public init() {}
 }
