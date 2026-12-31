@@ -8,6 +8,10 @@ Everything here was invented for these tests. No real people or places are meant
 
 All three, with their marks, were written by the agent that wrote the code. No one else has checked them.
 
+Before the second story was scored, one thing in both changed after the first commit: places without a name of their own are written with "the" in the `place:` lines ("the kitchen"), because the memory takes them only that way. No text and no other mark was touched.
+
+**`recorded-….json`** holds the raw answers of Apple's on-device model to the phrases of each text, made by `swift run -c release RecordFacts` on macOS 27.2. GitHub's machines don't have the model.
+
 ## Marks
 
 A line starting with `#` opens a chapter. A paragraph starting with `> ` is a letter. Below the line `===`:

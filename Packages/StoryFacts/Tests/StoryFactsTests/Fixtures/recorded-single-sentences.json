@@ -1,0 +1,10 @@
+{
+  "answers" : {
+    "person" : {
+      "eyes were tired" : "senses",
+      "hair was wet" : "hair",
+      "hand was cold" : "moment"
+    }
+  },
+  "model" : "apple-on-device/12586622/27.2"
+}

@@ -1,0 +1,212 @@
+import Foundation
+import PracticeFacts
+import ProjectModel
+import StoryFacts
+import StoryMemory
+import StoryTime
+import Synchronization
+import Testing
+
+/// Answers every phrase with the same word and counts how often it was asked.
+final class Fake: PhraseSorter {
+    let answer: String?
+    let phrases = Mutex<[String]>([])
+    let fingerprint = "fake"
+    init(_ answer: String?) { self.answer = answer }
+    func sort(_ question: PhraseQuestion) async throws -> String {
+        phrases.withLock { $0.append(question.phrase) }
+        guard let answer else { throw SuggesterProblem.failed }
+        return answer
+    }
+}
+
+/// A short invented text, what the memory knows about it, and shorthand for looking at a reading.
+struct Desk {
+    var text: PracticeText
+    var record: StoryRecord
+
+    init(_ chapters: String..., language: LanguageTag = "en", kinds: [BlockKind] = []) async throws {
+        text = PracticeText(chapters: chapters, language: language)
+        text.names = [("Mara", .person, ["Mara"]), ("Tom", .person, ["Tom"]), ("mill", .place, ["the mill"]), ("cellar", .place, ["the cellar"])]
+        if !kinds.isEmpty {
+            try Self.change(&text) { index, block in TextBlock(id: block.id, kind: kinds[index], text: ExactString(block.plainText)) }
+        }
+        record = await text.record()
+    }
+
+    /// Replaces words in the text, with every paragraph keeping its identity, and reads the names again.
+    mutating func edit(_ old: String, _ new: String) async throws {
+        try Self.change(&text) { _, block in TextBlock(id: block.id, kind: block.kind, text: ExactString(block.plainText.replacing(old, with: new))) }
+        record = await text.record()
+    }
+
+    private static func change(_ text: inout PracticeText, _ each: (Int, TextBlock) -> TextBlock) throws {
+        for id in text.project.outline.all {
+            let section = text.project.sections[id]!
+            try text.project.setSection(ProjectSection(header: section.header, opening: section.opening.enumerated().map { each($0.offset, $0.element) }))
+        }
+    }
+
+    func read(_ sorter: (any PhraseSorter)? = nil, _ answers: [FactAnswer] = [], cache: FactCache = FactCache()) async -> FactReading {
+        await FactReader(sorter: sorter).read(text.project, record: record, timeline: Timeline(TimeReader().read(text.project, record: record)), answers: answers, cache: cache)
+    }
+
+    func id(_ name: String) -> ItemID { record.entities.first { $0.names.contains { $0.text == name } }!.id }
+    func about(_ name: String, _ reading: FactReading) -> [String] { reading.facts(about: .item(id(name))).map { "\($0.kind): \($0.words.quote)" } }
+    func words(_ words: String) -> Passage { text.passage(words)! }
+}
+
+struct FactTests {
+    // MARK: Without a model, or with one that fails
+
+    @Test func withoutAModelItSaysWhatItCouldNotRead() async throws {
+        let desk = try await Desk("Mara had green eyes. Tom had a plan.")
+        let reading = await desk.read()
+        #expect(desk.about("Mara", reading) == ["looks: green eyes"])
+        #expect(desk.about("Tom", reading).isEmpty)
+        #expect(reading.report.unsorted.map(\.quote.string) == ["a plan"])
+        #expect(reading.report.problems == [.unavailable] && !reading.report.isComplete)
+    }
+
+    @Test func aFailingModelIsLeftAlone() async throws {
+        let desk = try await Desk("Mara had a plan. Mara had a boat. Mara had a debt. Mara had a secret. Mara had a kite.")
+        let fake = Fake(nil), reading = await desk.read(fake)
+        #expect(fake.phrases.withLock(\.count) == 3)
+        #expect(reading.report.unsorted.count == 5 && reading.report.problems == [.failed, .notAsked])
+    }
+
+    @Test func anAnswerThatFitsNoKindIsNoFact() async throws {
+        let desk = try await Desk("Mara had a plan.")
+        for answer in ["moment", "I'm sorry, I can't help with that.", "", "sound"] {
+            let reading = await desk.read(Fake(answer))
+            #expect(desk.about("Mara", reading).isEmpty && reading.report.isComplete)
+        }
+    }
+
+    // MARK: Reading again
+
+    @Test func onlyNewPhrasesAreAskedAbout() async throws {
+        var desk = try await Desk("Mara had a boat.", "Tom had a kite.")
+        let first = await desk.read(Fake("belongings"))
+        #expect(first.report.asked == 2)
+        try await desk.edit("a kite", "a drum")
+        let fake = Fake("belongings"), again = await desk.read(fake, cache: first.cache), fresh = await desk.read(Fake("belongings"))
+        #expect(fake.phrases.withLock { $0 } == ["had a drum"])
+        #expect(again.facts == fresh.facts && again.report.reused == 1)
+        // What was asked before is still known when the model is away.
+        #expect(await desk.read(cache: again.cache).facts == fresh.facts)
+    }
+
+    // MARK: The author's answers
+
+    @Test func answersWinAndSurviveEdits() async throws {
+        var desk = try await Desk("Mara and Tom sat down. Her green eyes were tired. Tom kept bees. Mara had a scar.")
+        let answers: [FactAnswer] = [
+            .fact(desk.words("green eyes"), of: desk.id("Mara"), .looks), .fact(desk.words("kept bees"), of: desk.id("Tom"), .work),
+            .notAFact(desk.words("a scar")),
+        ]
+        for _ in 0..<2 {
+            let reading = await desk.read(nil, answers)
+            #expect(desk.about("Mara", reading) == ["looks: green eyes"] && desk.about("Tom", reading) == ["work: kept bees"])
+            #expect(reading.facts.allSatisfy { $0.judgement == .author } && reading.questions.isEmpty)
+            #expect(reading.report.unplacedAnswers.isEmpty)
+            // The answers hold where the words now stand.
+            try await desk.edit("Mara and Tom sat down.", "Late that day, Mara and Tom sat down.")
+        }
+        try await desk.edit("kept bees", "sold honey")
+        let reading = await desk.read(nil, answers)
+        #expect(reading.report.unplacedAnswers == [answers[1]])
+        #expect(desk.about("Tom", reading).isEmpty)
+    }
+
+    @Test func aFactCanBeTakenAwayFromSomebody() async throws {
+        let desk = try await Desk("Mara had green eyes.")
+        let reading = await desk.read(nil, [.notAbout(desk.words("green eyes"), desk.id("Mara"))])
+        #expect(reading.facts.isEmpty && reading.questions.isEmpty)
+    }
+
+    @Test func bothMayBeRight() async throws {
+        let desk = try await Desk("The day began. Mara had green eyes.", "It rained. Mara had brown eyes.")
+        let reading = await desk.read()
+        let pair = try #require(reading.pairs.first)
+        #expect(reading.pairs.count == 1 && pair.first.words.quote == "green eyes" && pair.second.sentence.quote == "Mara had brown eyes.")
+        #expect(await desk.read(nil, [.bothRight(desk.words("brown eyes"), desk.words("green eyes"))]).pairs.isEmpty)
+        // One of the two is not hers after all.
+        #expect(await desk.read(nil, [.notAbout(desk.words("brown eyes"), desk.id("Mara"))]).pairs.isEmpty)
+    }
+
+    // MARK: Who says it, and when
+
+    @Test func aLetterIsWhatItsWriterSays() async throws {
+        let desk = try await Desk("> I have green eyes. Mara", "> I have green eyes.")
+        let reading = await desk.read()
+        #expect(reading.facts.map(\.saying) == [.said(by: .item(desk.id("Mara")))])
+        #expect(desk.about("Mara", reading) == ["looks: green eyes"])
+    }
+
+    @Test func aScriptSaysWhoSpeaks() async throws {
+        let desk = try await Desk("Mara\n\nI have green eyes.\n\nTom had brown eyes.", kinds: [.cue, .dialogue, .paragraph])
+        let reading = await desk.read()
+        #expect(reading.facts(about: .item(desk.id("Mara"))).map(\.saying) == [.said(by: .item(desk.id("Mara")))])
+        #expect(reading.facts(about: .item(desk.id("Tom"))).map(\.saying) == [.told])
+    }
+
+    @Test func whoeverTellsTheStoryHasACardToo() async throws {
+        let desk = try await Desk("I had green eyes.")
+        let reading = await desk.read()
+        #expect(reading.facts.map(\.owner) == [.narrator(desk.text.project.outline.all.first!)])
+    }
+
+    @Test func aFactKnowsItsPointInTheStory() async throws {
+        let desk = try await Desk("Mara had green eyes. In May 1901 the river froze. Mara had red hair.")
+        let reading = await desk.read(), facts = reading.facts(about: .item(desk.id("Mara")))
+        #expect(facts.count == 2 && facts[0].when == nil && facts[1].when != nil)
+    }
+
+    // MARK: Places
+
+    @Test func aPlaceSaysWhatWasNotFound() async throws {
+        let desk = try await Desk("Mara went into the cellar. The cellar smelled of apples.", "Tom stood in the mill. The mill was red.")
+        let reading = await desk.read()
+        #expect(reading.notFound(about: desk.id("the cellar")) == [.look, .light, .sound])
+        #expect(reading.notFound(about: desk.id("the mill")) == [.light, .sound, .smell])
+    }
+
+    // MARK: What else speaks of it
+
+    @Test func everyPassageAboutAFactIsListed() async throws {
+        let desk = try await Desk(
+            "It was late. Mara had green eyes.", "Tom laughed. “Mara has eyes like a cat,” he said.", "Tom had tired eyes.",
+            "It rained. Mara was a green-eyed woman."
+        )
+        let reading = await desk.read(), fact = try #require(reading.facts(about: .item(desk.id("Mara"))).first)
+        #expect(reading.echoes(of: fact).map(\.sentence.quote.string) == [
+            "Mara had green eyes.", "“Mara has eyes like a cat,” he said.", "Mara was a green-eyed woman.",
+        ])
+    }
+
+    // MARK: What it doesn't know
+
+    @Test func aLanguageWithoutATableIsReported() async throws {
+        let desk = try await Desk("Mara hatte grüne Augen.", language: "de")
+        let reading = await desk.read()
+        #expect(reading.facts.isEmpty && reading.questions.isEmpty)
+        #expect(reading.report.unknownLanguages == ["de"] && !reading.report.isComplete)
+    }
+
+    /// A novel in the public domain, with its people named by hand. It contradicts itself nowhere the reading looks.
+    @Test func aWholeNovelRaisesNoFalseAlarm() async throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Engine/Fixtures/pride-and-prejudice.txt")
+        let book = try String(contentsOf: file, encoding: .utf8)
+        var text = PracticeText(chapters: ("\n" + book).components(separatedBy: "\n# ").dropFirst().map {
+            $0.drop { $0 != "\n" }.trimmingCharacters(in: .newlines)
+        })
+        text.names = [
+            ["Elizabeth Bennet", "Elizabeth", "Lizzy"], ["Mr. Darcy", "Darcy"], ["Jane"], ["Mr. Bingley", "Bingley"], ["Mr. Collins"], ["Mrs. Bennet"],
+            ["Mr. Bennet"], ["Lydia"], ["Mr. Wickham", "Wickham"], ["Charlotte"], ["Miss Bingley"], ["Lady Catherine"],
+        ].map { ($0[0], .person, $0) }
+        let reading = await FactReader(sorter: nil).read(text.project, record: await text.record())
+        #expect(!reading.facts.isEmpty && reading.pairs.isEmpty)
+        #expect(reading.facts.allSatisfy { $0.sentence.quote.string.contains($0.words.quote.string) })
+    }
+}

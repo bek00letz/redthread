@@ -144,16 +144,16 @@ person: pip = Philippa Drace / Pip / Philippa
 person: varga = Varga / Old Varga
 person: agnes = Agnes Drace / Agnes
 place: harrow = Low Harrow
-place: house = ferry house
-place: quay = quay
+place: house = the ferry house
+place: quay = the quay
 place: vell = Vell
 place: sands = Carrow Sands
-place: kitchen = kitchen
-place: chandlery = chandlery
-place: engine = engine room
-place: church = church
-place: tower = tower room
-place: boarding = boarding house
+place: kitchen = the kitchen
+place: chandlery = the chandlery
+place: engine = the engine room
+place: church = the church
+place: tower = the tower room
+place: boarding = the boarding house
 
 fact: runa | work | kept the ferry | told
 fact: runa | looks | tall woman | told

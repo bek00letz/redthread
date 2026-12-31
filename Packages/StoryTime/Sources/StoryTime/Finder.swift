@@ -46,7 +46,7 @@ struct Finder {
     // MARK: Who says it
 
     /// One for each word.
-    private static func tellings(_ all: [Token], _ kind: BlockKind, isAside: Bool, _ ready: ReadyLanguage) -> [Telling] {
+    static func tellings(_ all: [Token], _ kind: BlockKind, isAside: Bool, _ ready: ReadyLanguage) -> [Telling] {
         let isWritten = isAside || [.letter, .quote, .epigraph].contains(kind)
         var result: [Telling] = [], start = 0, isDream = false
         while start < all.count {

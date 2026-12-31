@@ -148,15 +148,15 @@ person: rosa = Rosa Morrow
 person: beatriz = Beatriz
 person: josefa = Josefa Lind / Josefa
 place: sorrel = Mount Sorrel
-place: observatory = observatory
-place: dome = dome
-place: library = library
-place: workshop = workshop
+place: observatory = the observatory
+place: dome = the dome
+place: library = the library
+place: workshop = the workshop
 place: tarn = Tarn
 place: lisbon = Lisbon
-place: gatehouse = gatehouse
-place: cellar = coal cellar
-place: yard = yard
+place: gatehouse = the gatehouse
+place: cellar = the coal cellar
+place: yard = the yard
 
 fact: observatory | holds | one telescope, two astronomers | told
 maybe: observatory | look | no heating | told
