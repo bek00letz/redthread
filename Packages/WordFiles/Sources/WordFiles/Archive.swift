@@ -12,7 +12,10 @@ final class WordArchive {
 
     let limits: ReadingLimits
     private let zip: ZipReader
-    private var remaining: Int
+    /// How much may still be unpacked.
+    private(set) var remaining: Int
+    /// Every part somebody asked for, as the archive spells it.
+    private var opened: Set<String> = []
     private(set) var mainPart = "word/document.xml"
 
     init(_ data: Data, limits: ReadingLimits = .standard) throws {
@@ -62,7 +65,14 @@ final class WordArchive {
 
     var holdsMacros: Bool { zip.entries.keys.contains { $0.hasSuffix("vbaproject.bin") } }
 
+    /// The parts nobody asked for yet, in a fixed order.
+    var unopened: [String] { zip.entries.filter { !opened.contains($0.key) }.map(\.value.name).sorted() }
+
+    /// Counts a part as dealt with, for one that is left out as a whole.
+    func pass(_ part: String) { opened.insert(ZipReader.key(part)) }
+
     func read(_ part: String, limit: Int) throws -> Data? {
+        pass(part)
         let data = try zip.read(part, limit: min(limit, remaining))
         remaining -= data?.count ?? 0
         return data

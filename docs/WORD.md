@@ -23,9 +23,15 @@ One line for each kind of thing: left out, changed or kept. Each has a count, a 
 | Page headers and footers, table of contents | Links inside the document and automatic fields become plain text | Quotes, and verse, letters and epigraphs from our own exports |
 | Notes nothing points to | List bullets and automatic numbers go, their text stays | Footnotes, web links, languages |
 | Linked pictures, which are never fetched | Highlights, colours, alignment, fonts and sizes | Pictures byte for byte, descriptions, captions |
-| Drawings, charts, objects from other apps, macros (never run) | Cropped pictures come in whole | |
+| Drawings, charts, lettering, objects from other apps, macros (never run) | Cropped pictures come in whole | |
+| The other choices of a drop-down list | A file inserted into the document becomes part of the text | The choice a drop-down list shows |
+| Subject, keywords and comments of the file | | |
 
-Anything the reader does not recognise is reported too, with any words in it.
+**The rule behind the table:** every part of the file that holds words and isn't brought over is in the report. It doesn't rest on a list of things to look for. The reader marks what it read, and `Leftovers` goes through everything else at the end: elements and attributes in the text, and every other part of the file. What it finds is "not recognised", with its words. What is only wiring has a list there, so a new kind of thing is reported until someone says otherwise.
+
+**Left out on purpose without a line:** names of styles, fonts, bookmarks and of the people who commented, and settings.
+
+**A file inside the document** (`w:altChunk`) is read as what it is: a Word file, rich text, a web page or plain text, three deep at most. A saved web archive is only named.
 
 ### How chapters and scenes are found
 
@@ -37,6 +43,15 @@ Anything the reader does not recognise is reported too, with any words in it.
 ### Files that cannot be read
 
 Each has a sentence saying what is wrong and one saying what to do: a password, a missing end, damage, another kind of file, or far too large. Limits are in `ReadingLimits`. Nothing is written to disk while reading, and nothing is ever fetched.
+
+## Pasting
+
+`PastedText` is what arrives by pasting or dropping: the text, the files of its pictures and what stayed behind. The editor asks for it, and [APP.md](APP.md#copying-and-pasting) says what it does with it.
+
+- **A piece of a Word file goes through the same reader** as a whole one. Nobody sees a report there, so tables, text boxes, lettering and equations come along as ordinary paragraphs, and only what is left is named.
+- **Rich text** (`RichText`): macOS reads the letters. Notes, comments, boxes and pictures, which it passes over without a word, are lifted out of the file first and read one by one.
+- **Web pages** (`WebPage`): read by the libxml2 that comes with macOS. Nothing is ever fetched. A picture that is only linked is named.
+- **From rich text and web pages only bold and italic are kept.** The rest is how that app or page happens to look.
 
 ## Making one
 
@@ -66,7 +81,7 @@ If a file goes through another program in between, its bookmarks and styles may 
 ## How this is checked
 
 - **Our own reader:** 2,000 random projects go out and come back in every run. The list above is also code, in `RoundTripTests`: anything else that differs is a failure. The seed is printed.
-- **Nothing lost in silence:** 2,400 tangled files in which every word is different. Each word must turn up in the project or in the report.
+- **Nothing lost in silence:** 2,400 tangled files in which every word is different. Each word must turn up in the project or in the report. Another 1,000 files (`LeftoverTests`) are full of invented elements, attributes and parts that no program knows, for opening and for pasting.
 - **Other readers:** 61 exported files are opened by Microsoft's validator for the format, by LibreOffice and by the reader in macOS. The last two must find every paragraph in order.
 - **Hostile files:** cut off, locked, changed at random, over-compressed, nested without end, or pointing at the network or outside the archive.
 

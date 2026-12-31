@@ -124,6 +124,32 @@ struct SafetyTests {
         #expect(again.project == written)
     }
 
+    @Test("After a crash a pasted picture is back, with its file, and is stored once however often it was pasted")
+    func crashWithPicture() async throws {
+        let url = try desk.save(InventedText.novel(), as: "Novel")
+        let session = try desk.open(url), picture = InventedText.drawing(width: 40, height: 30)
+        let name = try #require(AssetName(data: picture, fileExtension: "png")), id = try #require(session.project.outline.all.first)
+        let before = session.project
+        for _ in 0..<2 {
+            try session.change("Paste", bringing: [name: picture]) { project, ids in
+                let fragment = Fragment(lines: [.init(inlines: [.picture(Picture(id: ids.make(), asset: name))])])
+                try project.paste(fragment, replacing: 0..<0, in: id, ids: &ids)
+                return nil
+            }
+        }
+        #expect(session.undo() && session.undo() && session.project == before)
+        #expect(session.redo() && session.redo())
+        await session.flush()
+        let written = session.project
+        await desk.crash(session)
+
+        let again = try desk.open(url)
+        #expect(again.project == written && again.package.missingPictures().isEmpty)
+        #expect(try again.package.picture(name) == picture)
+        try await again.save(to: url)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: url.appending(path: "assets").path) == [name.description])
+    }
+
     @Test("Writing reaches the journal by itself, within a second or two")
     func journalTiming() async throws {
         let session = try desk.new()

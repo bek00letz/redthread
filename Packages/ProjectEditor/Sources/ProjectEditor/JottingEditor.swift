@@ -16,6 +16,8 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     public var place: () -> ProjectSession.Place? = { nil }
     /// The author is about to write here.
     public var onFocus: () -> Void = {}
+    /// Something that was pasted could not come along whole. In words for the author.
+    public var onLeftBehind: (String) -> Void = { _ in }
     /// The author is done, and said so with the keyboard.
     public var onLeave: () -> Void = {}
 
@@ -32,11 +34,16 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
 
 
     /// - Parameter margin: at the left and right of the words.
-    public init(_ session: ProjectSession, margin: CGFloat = 20) {
+    public init(_ session: ProjectSession, clipboard: Clipboard, margin: CGFloat = 20) {
         self.session = session
         self.margin = margin
         page = JottingView(usingTextLayoutManager: false)
         super.init(nibName: nil, bundle: nil)
+        page.words = { [weak self] board in
+            guard let (words, leftBehind) = clipboard.plain(from: board) else { return nil }
+            if let leftBehind { self?.onLeftBehind(leftBehind) }
+            return words
+        }
     }
 
     @available(*, unavailable)
@@ -220,6 +227,8 @@ final class JottingView: NSTextView {
     /// AppKit doesn't tell the delegate about a character that is still being composed.
     var onCompose: () -> Void = {}
     var onDrag: (() -> Bool) -> Bool = { $0() }
+    /// What there is to paste or to drop, as words.
+    var words: (NSPasteboard) -> String? = { $0.string(forType: .string) }
     /// What Undo calls the change that is being made. Nil for typing.
     private(set) var command: String?
     var hint = "" {
@@ -248,6 +257,12 @@ final class JottingView: NSTextView {
 
     override func paste(_ sender: Any?) { run("Paste") { super.pasteAsPlainText(sender) } }
     override func pasteAsPlainText(_ sender: Any?) { run("Paste") { super.pasteAsPlainText(sender) } }
+    /// Pasting and dropping both end here.
+    override func readSelection(from board: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard let words = words(board) else { return false }
+        insertText(words, replacementRange: selectedRange())
+        return true
+    }
     override func cut(_ sender: Any?) { run("Cut") { super.cut(sender) } }
     override func performDragOperation(_ info: any NSDraggingInfo) -> Bool {
         onDrag { run("Move text") { super.performDragOperation(info) } }

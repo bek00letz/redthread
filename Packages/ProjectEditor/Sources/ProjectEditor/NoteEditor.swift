@@ -2,6 +2,7 @@ import AppKit
 import ProjectModel
 import ProjectSession
 import ProjectText
+import WordFiles
 
 /// The words of one footnote, in a small popover at its number. They are written with the same view as the page, so
 /// typing, input methods, bold, languages and the clipboard work alike.
@@ -15,6 +16,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     let look = PageLook(size: 15)
     /// The author is done. True if they said so with the keyboard, and not by clicking somewhere else.
     var onClose: (Bool) -> Void = { _ in }
+    var onLeftBehind: (String) -> Void = { _ in }
     private var isLeftByKey = false
 
     private let storage = NSTextStorage()
@@ -182,12 +184,22 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
 
     private func fill() {
         guard let content = session.project.sections[section]?.footnote(note)?.note.content else { return }
-        let caret = page.selectedRange()
+        let caret = page.selectedRange(), fresh = render(content)
         shown = content
         isShowing = true
-        storage.setAttributedString(render(content))
+        // Only what is different, because a view that drags words remembers where the others are.
+        let old = storage.string as NSString, new = fresh.string as NSString
+        let most = min(old.length, new.length)
+        var start = 0, end = 0
+        while start < most, old.character(at: start) == new.character(at: start) { start += 1 }
+        while end < most - start, old.character(at: old.length - 1 - end) == new.character(at: new.length - 1 - end) { end += 1 }
+        storage.replaceCharacters(
+            in: NSRange(location: start, length: old.length - start - end),
+            with: fresh.attributedSubstring(from: NSRange(location: start, length: new.length - start - end))
+        )
         isShowing = false
         page.setSelectedRange(caret)
+        dress()
         fitHeight()
     }
 
@@ -257,34 +269,35 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     func insertParagraphBreak() { page.insertText("\n", replacementRange: page.selectedRange()) }
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
-        guard let fragment = clipboard.read(type, from: board) else { return false }
-        // A note holds words. A picture or another note has no place in it.
-        let lines = fragment.lines.map { line in
-            line.inlines.reduce(into: NSMutableAttributedString()) { text, inline in
-                guard case .text(let words, let marks) = inline else { return }
-                text.append(NSAttributedString(string: words.string, attributes: marks == .none ? [:] : [.textMarks: AttributeBox(marks)]))
+        guard let text = clipboard.read(from: board)?.withoutScenes else { return false }
+        if let words = text.report.leftBehind { onLeftBehind(words) }
+        if page.hasMarkedText() { page.unmarkText() }
+        guard !text.isEmpty, let range = Range(page.selectedRange()) else { return true }
+        do {
+            let end = storage.length - range.upperBound
+            try session.change(command ?? "Paste", at: place, bringing: text.pictures) { [self] project, ids in
+                try project.paste(text.fragment, replacing: range, inNote: note, of: section, ids: &ids)
+                return place
             }
+            // The project told this view already, so the words are here.
+            page.setSelectedRange(NSRange(location: max(0, storage.length - end), length: 0))
+            page.scrollRangeToVisible(page.selectedRange())
+        } catch {
+            NSSound.beep()
         }
-        let text = NSMutableAttributedString()
-        for (index, line) in lines.enumerated() {
-            if index > 0 { text.append(NSAttributedString(string: "\n")) }
-            text.append(line)
-        }
-        guard text.length > 0, page.shouldChangeText(in: page.selectedRange(), replacementString: text.string) else { return text.length == 0 }
-        let start = page.selectedRange()
-        storage.replaceCharacters(in: start, with: text)
-        page.setSelectedRange(NSRange(location: start.location + text.length, length: 0))
-        take("Paste", isTyping: false)
         return true
     }
 
     func pastePlain(from board: NSPasteboard) {
-        guard let text = board.string(forType: .string) else { return NSSound.beep() }
+        guard let (text, leftBehind) = clipboard.plain(from: board) else { return NSSound.beep() }
+        if let leftBehind { onLeftBehind(leftBehind) }
         run("Paste") { page.insertText(text, replacementRange: page.selectedRange()) }
     }
 
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
-        clipboard.write(Clipboard.fragment(storage.attributedSubstring(from: page.selectedRange())), as: type, to: board)
+        guard let range = Range(page.selectedRange()), !range.isEmpty,
+              let fragment = try? session.project.copy(range, inNote: note, of: section) else { return false }
+        return clipboard.write(fragment, as: type, to: board) { try? session.packageOfPictures.picture($0) }
     }
 
     func cutSelection() {

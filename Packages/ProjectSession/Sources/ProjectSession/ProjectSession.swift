@@ -234,18 +234,20 @@ public final class ProjectSession {
     ///   - place: the selection before the change. The closure returns the one after it.
     ///   - isWriting: words were typed, dictated or deleted in the text, so they count for the day. Nothing else does
     ///     (docs/FORMAT.md, "Writing history"), so whoever says nothing is not counted.
+    ///   - pictures: the files of the pictures the change brings along. The project keeps each once, however often it is
+    ///     brought, and undoing the change leaves the file for Redo and for older versions.
     @discardableResult
     public func change(
-        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false,
+        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:],
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
-        try change(name, run: run, at: place, isWriting: isWriting, jotting: nil, body)
+        try change(name, run: run, at: place, isWriting: isWriting, bringing: pictures, jotting: nil, body)
     }
 
     /// - Parameter owner: whose note in the author's head changes. It isn't writing, and still work on that scene.
     @discardableResult
     func change(
-        _ name: String, run: Run?, at place: Place?, isWriting: Bool, jotting owner: NoteOwner?,
+        _ name: String, run: Run?, at place: Place?, isWriting: Bool, bringing pictures: [AssetName: Data] = [:], jotting owner: NoteOwner?,
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
         guard isEditable else { throw PackageError.readOnly }
@@ -253,6 +255,7 @@ public final class ProjectSession {
         var changed = previous
         let after = try body(&changed, &ids)
         guard changed != previous else { return after }
+        for (name, data) in pictures { _ = try package.addPicture(data, fileExtension: name.fileExtension) }
         package.project = changed
         if group == nil {
             if let run, joins(run) {

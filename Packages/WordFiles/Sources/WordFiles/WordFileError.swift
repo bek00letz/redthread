@@ -77,6 +77,8 @@ struct ReadingLimits: Sendable {
     var elements = 12_000_000
     var depth = 200
     var parts = 60_000
+    /// Files inside files.
+    var nesting = 3
 
     static let standard = ReadingLimits()
 }

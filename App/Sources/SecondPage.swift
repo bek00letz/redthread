@@ -21,8 +21,14 @@ extension ProjectSplitController {
             // The other page moves when it is scrolled, or when the words on it change. The author is not there.
             if page === self.editor { self.authorMoved() } else { self.rememberSoon() }
         }
+        page.onLeftBehind = { [weak self] in self?.sayLeftBehind($0) }
         page.pageMenuItems = { WritingMenu.pageItems() }
         return page
+    }
+
+    /// Something that was pasted could not come along whole.
+    func sayLeftBehind(_ words: String) {
+        (view.window?.windowController as? ProjectWindowController)?.say(.leftBehind(words))
     }
 
     func prepare(_ pages: PagesController) {

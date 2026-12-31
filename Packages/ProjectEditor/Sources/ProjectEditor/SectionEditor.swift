@@ -2,6 +2,7 @@ import AppKit
 import ProjectModel
 import ProjectSession
 import ProjectText
+import WordFiles
 
 /// Shows one section of an open project and lets the author write in it.
 ///
@@ -17,6 +18,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public private(set) var section: SectionID
     /// The caret or the page moved, or another section is shown.
     public var onMove: () -> Void = {}
+    /// Something that was pasted could not come along whole. In words for the author.
+    public var onLeftBehind: (String) -> Void = { _ in }
     /// What the menu of a right click offers besides what every text has.
     public var pageMenuItems: () -> [NSMenuItem] = { [] }
     /// Whether this is the page the author writes in. Two can stand side by side, and then only that one goes where Undo
@@ -864,13 +867,13 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Runs a command on the selection. The closure returns where the caret goes.
     private func perform(
-        _ name: String, isWriting: Bool = false, _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
+        _ name: String, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:], _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
     ) {
         finishTyping()
         guard session.isEditable else { return NSSound.beep() }
         let place = selection
         do {
-            let after = try session.change(name, at: place, isWriting: isWriting) { project, ids in
+            let after = try session.change(name, at: place, isWriting: isWriting, bringing: pictures) { project, ids in
                 let caret = try body(&project, &ids, place.section, place.range)
                 return Place(section: place.section, range: caret..<caret)
             }
@@ -1039,6 +1042,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         note?.close()
         select(position..<(position + 1))
         let editor = NoteEditor(id, in: section, session, clipboard, pictures)
+        editor.onLeftBehind = { [weak self] in self?.onLeftBehind($0) }
         editor.onClose = { [weak self, weak editor] byKey in
             guard let self, let editor, self.note === editor else { return }
             self.note = nil
@@ -1079,15 +1083,17 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard range.length > 0,
               let fragment = try? session.project.copy(range.location..<range.upperBound, in: section)
         else { return false }
-        return clipboard.write(fragment, as: type, to: board)
+        return clipboard.write(fragment, as: type, to: board, pictures: picture)
     }
+
+    private func picture(_ name: AssetName) -> Data? { try? session.packageOfPictures.picture(name) }
 
     func cutSelection() {
         let board = NSPasteboard.general, clipboard = self.clipboard
         perform("Cut") { project, ids, id, range in
             let fragment = try project.cut(range, in: id, ids: &ids)
             board.clearContents()
-            for type in clipboard.written where !clipboard.write(fragment, as: type, to: board) {
+            for type in clipboard.written where !clipboard.write(fragment, as: type, to: board, pictures: picture) {
                 throw CocoaError(.fileWriteUnknown)
             }
             return range.lowerBound
@@ -1095,13 +1101,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
-        guard let fragment = clipboard.read(type, from: board) else { return false }
-        paste(fragment)
+        guard let text = clipboard.read(from: board) else { return false }
+        paste(text)
         return true
     }
 
     func pastePlain(from board: NSPasteboard) {
-        guard let text = board.string(forType: .string) else { return NSSound.beep() }
+        guard let (text, leftBehind) = clipboard.plain(from: board) else { return NSSound.beep() }
+        if let leftBehind { onLeftBehind(leftBehind) }
         // Like typing, it takes on the style of what it lands in.
         perform("Paste") { project, ids, id, range in
             let length = project.sections[id]?.length ?? 0
@@ -1110,10 +1117,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
     }
 
-    private func paste(_ fragment: Fragment) {
-        perform("Paste") { project, ids, id, range in
+    private func paste(_ text: PastedText) {
+        if let words = text.report.leftBehind { onLeftBehind(words) }
+        if text.isEmpty { return }
+        perform("Paste", bringing: text.pictures) { project, ids, id, range in
             let length = project.sections[id]?.length ?? 0
-            try project.paste(fragment, replacing: range, in: id, ids: &ids)
+            try project.paste(text.fragment, replacing: range, in: id, ids: &ids)
             return range.upperBound + (project.sections[id]?.length ?? 0) - length
         }
     }

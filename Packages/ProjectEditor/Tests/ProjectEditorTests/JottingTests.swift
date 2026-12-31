@@ -19,7 +19,7 @@ struct JottingTests {
         bench = try Bench(project, section: chapter.id)
         scenes = chapter.scenes.map { .scene($0.id) }
         let bench = bench
-        editor = JottingEditor(bench.session)
+        editor = JottingEditor(bench.session, clipboard: bench.editor.clipboard)
         editor.place = { bench.editor.selection }
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 270, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -30,6 +30,19 @@ struct JottingTests {
         }
         editor.show(scenes[0], named: "Scene 1")
         window.makeFirstResponder(editor.page)
+    }
+
+    @Test("What is pasted here keeps the words of its notes, which can only be words here")
+    func pastingNotes() throws {
+        let sample = try InventedText.notesAndPictures()
+        let other = try Bench(sample.project, section: sample.project.outline.all[1], pictures: sample.pictures)
+        other.page.selectAll(nil)
+        other.board.clearContents()
+        #expect(other.page.writeSelection(to: other.board, types: other.page.writablePasteboardTypes))
+        #expect(editor.page.readSelection(from: other.board, type: .string))
+        #expect(note(0)?.contains("from memory [By whom, nobody has ever said.], and memory") == true)
+        #expect(note(0)?.contains("[The crossing, as it was remembered.]") == true)
+        #expect(note(0) == editor.page.string)
     }
 
     private var session: ProjectSession { bench.session }
