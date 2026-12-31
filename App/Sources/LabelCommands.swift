@@ -9,6 +9,8 @@ extension ProjectSplitController {
     /// Labels are in sight only in a book that has them, and as long as only the rows with one are shown.
     var usesLabels: Bool { session.project.usesLabels || sidebar.filter != nil }
 
+    func offerLabels() { sidebar.footer.offersFilter = usesLabels }
+
     /// From a menu item that carries a `RowLabel`.
     @objc func setRowLabel(_ sender: Any?) {
         guard let choice = (sender as? NSMenuItem)?.representedObject as? RowLabel, let item = target(sender),
@@ -36,7 +38,7 @@ extension ProjectSplitController {
         // Letters just typed can still be waiting to be listed.
         contents.update(session.project)
         sidebar.show(contents, only: session.project.labels.first { $0.id == id })
-        sidebar.footer.offersFilter = usesLabels
+        offerLabels()
         followCaret()
         guard sidebar.filter != nil else { return }
         let count = id.map(contents.count(of:)) ?? 0

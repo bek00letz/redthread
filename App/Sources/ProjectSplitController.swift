@@ -319,6 +319,7 @@ final class ProjectSplitController: NSSplitViewController {
     func start() {
         fitSidebar()
         sidebar.show(contents, workingIn: rememberedPlace.flatMap { SectionID($0.section) } ?? session.firstToWrite)
+        offerLabels()
         countWords()
         if session.project.sections.isEmpty { return host.show(nil) }
         openPages()
@@ -415,7 +416,7 @@ final class ProjectSplitController: NSSplitViewController {
         followCaret()
         if session.attention.state == .writing { return }
         isBehind = false
-        sidebar.footer.offersFilter = usesLabels
+        offerLabels()
         countWords()
     }
 
