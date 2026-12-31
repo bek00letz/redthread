@@ -19,6 +19,10 @@ final class ProjectWindowController: NSWindowController {
     /// What is remembered of that file, if there was one.
     let arrival: Arrival?
     private(set) var writingToolbar: NSToolbar?
+    /// Pages that are being printed or saved.
+    var pageWork: PageWork?
+    /// What there is to say about them.
+    var pageMessage: Message?
     /// Said once, for a moment.
     private var passing: Message?
     /// What the + button opens.
@@ -144,6 +148,12 @@ final class ProjectWindowController: NSWindowController {
         refreshMessages()
     }
 
+    /// Something that stays until it is over or put away, and is news again each time.
+    func renew(_ message: Message?) {
+        if let message { queue.renew(message) }
+        refreshMessages()
+    }
+
     private func show(_ message: Message?) {
         // Words at risk are never faded, and bring everything back at once.
         if let message, message.kind != .news { alone?.comeBack() }
@@ -169,6 +179,7 @@ final class ProjectWindowController: NSWindowController {
         if isStopped { messages.append(.journalStopped) }
         if session.isInTrash { messages.append(.inTrash(session.package.location?.deletingPathExtension().lastPathComponent ?? "")) }
         if case .readOnly(let reason) = session.package.access { messages.append(.readOnly(reason)) }
+        if let pageMessage { messages.append(pageMessage) }
         if let passing { messages.append(passing) }
         if let note { messages.append(.note(note)) }
         for waiting in session.waiting { messages.append(.waiting(waiting)) }
@@ -225,6 +236,7 @@ final class ProjectWindowController: NSWindowController {
                     failure.words(about: writing.name, app: Product.name).show(on: window)
                 }
             }
+        case .stopPages: stopPages(nil)
         case .showInFinder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case nil: break
         }

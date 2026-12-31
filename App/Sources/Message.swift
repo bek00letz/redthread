@@ -14,7 +14,7 @@ struct Message: Equatable {
     }
 
     enum Action: Equatable {
-        case goBack, saveCopy, keepWhatIsHere, tryAgain, saveNow, lookOver, whereWasI
+        case goBack, saveCopy, keepWhatIsHere, tryAgain, saveNow, lookOver, whereWasI, stopPages
         case showInFinder(URL)
         case openCopy(UnsavedWriting)
 
@@ -27,6 +27,7 @@ struct Message: Equatable {
             case .saveNow: "Save…"
             case .lookOver: "Look it over"
             case .whereWasI: MainMenu.lastPlaces
+            case .stopPages: "Cancel"
             case .showInFinder: "Show in Finder"
             case .openCopy: "Open a copy"
             }
@@ -42,6 +43,8 @@ struct Message: Equatable {
     var isDismissable = true
     /// A problem stays until it is solved. Everything else can be put away.
     var isProblem = false
+    /// Something goes on that will end by itself.
+    var isUnderWay = false
 
     static func saveFailed(_ problem: MessageError) -> Message {
         Message(
@@ -186,8 +189,27 @@ struct Message: Equatable {
         kind: .news, symbol: "checkmark.circle", text: "The chapters and scenes are changed. The book as it was before is under Older versions."
     )
 
-    static func exported(_ name: String, _ url: URL) -> Message {
-        Message(kind: .news, symbol: "checkmark.circle", text: "\(Quoted.name(name)) is saved as a Word file.", action: .showInFinder(url))
+    /// - Parameter kind: "Word file", "PDF".
+    static func exported(_ name: String, _ kind: String, _ url: URL) -> Message {
+        Message(kind: .news, symbol: "checkmark.circle", text: "\(Quoted.name(name)) is saved as a \(kind).", action: .showInFinder(url))
+    }
+
+    /// It waits for a pause and stays, or whoever writes on would send a book with something missing.
+    static func savedWithLosses(_ name: String, _ losses: String, _ url: URL) -> Message {
+        Message(kind: .risk, symbol: "exclamationmark.triangle", text: "\(Quoted.name(name)) is saved as a PDF. \(losses)", action: .showInFinder(url))
+    }
+
+    static func notExported(_ problem: MessageError) -> Message {
+        Message(kind: .risk, symbol: "exclamationmark.triangle", text: "\(problem.title). \(problem.exportAdvice)")
+    }
+
+    static func pagesUnderWay(_ kind: PageWork.Kind, _ name: String) -> Message {
+        let words = switch kind {
+        case .laying: "Getting the pages of \(Quoted.name(name)) ready…"
+        case .saving: "Making the PDF of \(Quoted.name(name))…"
+        case .printing: "Sending \(Quoted.name(name)) to the printer…"
+        }
+        return Message(kind: .news, symbol: "printer", text: words, action: .stopPages, isUnderWay: true)
     }
 
     static let broughtBack = Message(
@@ -274,6 +296,9 @@ nonisolated struct MessageError: LocalizedError, Equatable {
         default: advice = "Something went wrong while reading it. Nothing was changed, so you can try again."
         }
     }
+
+    /// The project isn't what couldn't be saved, so a copy of it is no help.
+    var exportAdvice: String { needsCopy ? "You can’t write in that folder. Choose another one." : advice }
 
     init(saving error: any Error, name: String) {
         title = "“\(name)” can’t be saved"

@@ -95,13 +95,19 @@ enum MainMenu {
             item("Save…", #selector(NSDocument.save(_:)), "s"),
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move to…", #selector(NSDocument.move(_:))),
-            menu("Export", [item("Word…", #selector(ProjectWindowController.exportWord(_:)), "e", [.command, .shift])]),
+            menu("Export", [
+                item("Word…", #selector(ProjectWindowController.exportWord(_:)), "e", [.command, .shift]),
+                item("PDF…", #selector(ProjectWindowController.exportPDF(_:))),
+            ]),
             .separator(),
             item("Save a version…", #selector(ProjectWindowController.saveVersion(_:)), "s", [.command, .option]),
             item("Older versions", #selector(ProjectWindowController.showVersions(_:)), "v", [.command, .control]),
             item("Look over chapters and scenes", #selector(ProjectWindowController.lookOverChapters(_:))),
             .separator(),
             item("Free up space…", #selector(ProjectWindowController.freeUpSpace(_:))),
+            .separator(),
+            item("Print…", #selector(ProjectWindowController.printPages(_:)), "p"),
+            item("Stop printing", #selector(ProjectWindowController.stopPages(_:))),
         ])
 
         let checker = #selector(NSText.checkSpelling(_:))

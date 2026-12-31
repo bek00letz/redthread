@@ -17,9 +17,28 @@ How a project becomes pages for paper, a PDF and later the Pages view. The code 
 
 `PageChoice` is all the author can choose: manuscript or book pages, and the size. It is kept in the project (`pages`, see [FORMAT.md](FORMAT.md#pages)). `PageChoiceView` asks for it, in the window that saves a PDF and in the one that prints.
 
-- **When printing, a manuscript fills the paper chosen in macOS's part of the window.** Asking for its size a second time would only raise the question which of the two counts. A book page keeps its size and stands in the middle of the sheet.
+- **When printing, a manuscript fills the paper chosen in macOS's part of the window,** so there is no question about its size. The row for it comes last and keeps its room, so nothing moves when the choice changes. A book page keeps its size and stands in the middle of the sheet.
 - **The preview follows the choice** once the new pages are laid out in the background. If Print is pressed before that, they are laid out first: what is printed is what was chosen.
-- **App:** not connected yet. `File > Print…` runs `BookPrinting.operation()` on the window, `File > Export > PDF…` puts a `PageChoiceView` into the save panel. Both go through `afterHoles`, and `PageChoice.save` keeps what was chosen, as a change that can be undone.
+- **`File > Print…` (⌘P) and `File > Export > PDF…`** are in `PageCommands.swift`. The question about holes comes before both. What was chosen is kept in the project, as a change that can be undone, and only if it is another choice than before.
+- **The author can write on.** Pages are laid out and written by `PageMaker`. For paper, macOS asks for them on a thread of its own (`canSpawnSeparateThread`), so `SheetsView` can't need the main one. After a second the bar above the page says what is going on, with Cancel, and the File menu has "Stop printing" for as long. If something is missing or went wrong, the bar says so, and no window comes over the page.
+- **A PDF is made in a folder of the app** and put in place in one piece, the way a Word file is. Until then, and if it fails or is stopped, a file that was there before stays.
+- **Rehearsals print into a file.** `BookPrinting.print(on:into:)` shows no window then, so no test can reach a printer.
+- The app has the right to print (`com.apple.security.print`), which every sandboxed app has to ask for.
+
+## Pictures
+
+- `PictureReader` reads one from the project, once for its size when pages are laid out and again for each page that is drawn. A long book never has all of them in memory.
+- **In the text** a picture stands between its paragraphs, as large as it says it is (144 dots to an inch if it says nothing), and at most as wide as the text and three quarters as high. Its caption is always on the same page. One right under a title is made to fit there.
+- **An ornament** stays small. **With a page to itself** a picture fills the text area of the page after the one it belongs to, and the text goes on without a gap. The app has no way to choose that yet, only the format.
+- Drawn with 360 dots to an inch at most. A photo is packed anew, so a PDF doesn't say where or when it was taken.
+- A PDF knows what is a title, a paragraph, a footnote or a picture, with the author's description of it, for whoever has it read aloud.
+- Not shown, and said: a picture whose file is missing, damaged or removed, and one inside a footnote.
+
+## Front and back matter
+
+- **A title page, a dedication, a motto and the name of a part without text** have only their few words on them, a third of the way down. In a book nothing else is on such a page, no number either, and its back stays empty. So does the page before the first chapter, if that would begin on the left.
+- Everything else, such as a foreword or thanks, looks like a chapter, with the line above its title as on the writing page.
+- A manuscript leaves no sheet empty and numbers every one but the title page.
 
 ## Lines and pages
 
@@ -38,4 +57,4 @@ No page begins with the last line of a paragraph or ends with the first one of t
 
 ## Not yet
 
-Pictures (reported, their captions are there), the page layout of scripts (reported), printed contents, EPUB.
+The page layout of scripts (reported), printed contents, EPUB, the Pages view.

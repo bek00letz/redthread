@@ -87,6 +87,13 @@ extension ProjectWindowController: NSMenuItemValidation {
         }
     }
 
+    /// Only there while there is something to stop.
+    private func offerToStop(_ item: NSMenuItem) -> Bool {
+        item.isHidden = pageWork == nil
+        if let pageWork { item.title = pageWork.stopTitle }
+        return pageWork != nil
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(saveVersion(_:)): session.isEditable
@@ -94,6 +101,8 @@ extension ProjectWindowController: NSMenuItemValidation {
         case #selector(showVersions(_:)): isWriting
         case #selector(lookOverChapters(_:)): isWriting && arrival != nil
         case #selector(exportWord(_:)): isWriting
+        case #selector(exportPDF(_:)), #selector(printPages(_:)): canMakePages
+        case #selector(stopPages(_:)): offerToStop(item)
         default: true
         }
     }

@@ -63,6 +63,9 @@ The rest is a proposal the author can overrule:
 - **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet. The small line on the writing page follows the same rule. Neither says "Story 2" or "Dedication": a book doesn't. The sidebar still does.
 - **A title page is made from title and author** if there is none. It has no number.
 - **Between two scenes** a book has an empty line, and a sign only where that would fall on the edge of a page. A manuscript always has "* * *".
+- **A dedication, a motto and the name of a part stand alone,** in a book always on the right, with an empty back. The first chapter begins on the right too.
+- **A picture stands where it is in the text, with its caption.** If it doesn't fit below the last paragraph, it goes to the top of the next page and leaves the room empty, because the words before it may be about it.
+- **Printing and saving a PDF never hold up writing.** Only what takes longer than a second is mentioned, in the bar above the page.
 
 ## Styles, moving and deleting
 
@@ -82,7 +85,7 @@ Chosen by the author, for writing on when something isn't known yet: a name, a s
 - **The first click on a hole selects it,** so the next letter takes its place, and one undo brings it back. The second click goes into its own words. This is the only place where the app offers words for replacing, because the author made them for that. Everywhere else, looking is never a selection.
 - **"Not a hole"** in the menu of a right click makes real brackets ordinary again.
 - **The list "Holes" is the third page of the inspector,** and an item in the View menu. Neither exists before the first hole does, and both come only when the author turns to the app. Each row has the words and the chapter. A click goes there and offers the hole, the arrow keys only look. No number, no reminder.
-- **Before exporting, one question** says that something is still open: export anyway, show it, or cancel. In the file a hole stands as on the page, brackets and all, so nothing is missing without a sign. Printing will ask the same.
+- **Before exporting, one question** says that something is still open: export anyway, show it, or cancel. In the file a hole stands as on the page, brackets and all, so nothing is missing without a sign. Printing asks the same.
 - **The app never fills one and never suggests how.** Holes are not counted as words, not spelled, and not read: "[his father's name]" is no fact.
 
 ## Loose scenes
