@@ -11,13 +11,15 @@ extension BookReading {
     }
 
     /// The same inside a sentence. Somebody whom only the name would name is told apart by what the book says: "Tom, “red hair”".
-    func called(_ entity: StoryEntity) -> String {
+    /// Where the book says nothing yet, by the chapter: "Tom, from Chapter 3".
+    func called(_ entity: StoryEntity, _ chapter: (SectionID) -> String) -> String {
         guard entity.isNamed else { return CardWords.quoted(entity.label) }
-        return isAlone(entity) ? entity.label : "\(entity.label)\(difference(entity).map { ", \($0)" } ?? "")"
+        guard !isAlone(entity), let told = difference(entity) ?? entity.mentions.first.map({ "from \(chapter($0.section))" }) else { return entity.label }
+        return "\(entity.label), \(told)"
     }
 
     /// The same as an answer to choose, where the others stand beside it.
-    func choice(_ entity: StoryEntity) -> String { isAlone(entity) ? title(entity) : called(entity) }
+    func choice(_ entity: StoryEntity, _ chapter: (SectionID) -> String) -> String { isAlone(entity) ? title(entity) : called(entity, chapter) }
 
     private func isAlone(_ entity: StoryEntity) -> Bool {
         guard let shared = record.sharedName(of: entity.id) else { return true }
@@ -90,7 +92,7 @@ public struct NamesakeList: Hashable, Sendable {
         let isPlace = separation.kind == .known(.place)
         title = "Two \(isPlace ? "places" : "people") called \(separation.name)"
         explanation = "Say who is meant where. The places nearby follow."
-        let names = CardWords.names(of: separation, reading)
+        let names = CardWords.names(of: separation, reading, chapter)
         self.names = names
         func who(_ place: Int) -> Who { separation.person(at: place).map(Who.one) ?? .unclear }
         let numbers = Dictionary(grouping: separation.places.indices) { separation.places[$0].section }
@@ -124,10 +126,10 @@ extension CardWords {
     static let unclear = "Not clear which one"
 
     /// "Old Tom" where the book says so. Otherwise the one who had the card keeps the name, and the other one is the other.
-    static func names(of separation: Separation, _ reading: BookReading) -> [String] {
+    static func names(of separation: Separation, _ reading: BookReading, _ chapter: (SectionID) -> String) -> [String] {
         let found = separation.people.map { person -> String? in
             if separation.isNew { return person.byname.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
-            return person.id.flatMap(reading.record.entity).map(reading.choice)
+            return person.id.flatMap(reading.record.entity).map { reading.choice($0, chapter) }
         }
         return found.enumerated().map { index, name in
             guard let name, found.count(where: { $0 == name }) == 1 else {

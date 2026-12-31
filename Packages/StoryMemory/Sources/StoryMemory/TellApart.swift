@@ -133,9 +133,10 @@ extension Resolver {
             return place
         }
         places.sort { $0.mention.spot < $1.mention.spot }
-        let guesses = Namesakes(name).guesses(places.map {
-            Namesakes.Place(spot: $0.mention.spot, section: $0.mention.section, side: $0.mention.side, settled: $0.settled)
-        }, people: name.people.count)
+        let all = places.map { Namesakes.Place(spot: $0.mention.spot, section: $0.mention.section, side: $0.mention.side, settled: $0.settled) }
+        let rule = Namesakes(name), guesses = rule.guesses(all, people: name.people.count)
+        var name = name
+        name.sides = rule.sides(all, people: name.people.count).mapValues { name.people[$0] }
         let holder = name.bare ?? name.rest ?? entity.id, isAuthors = places.contains { $0.settled != nil }
         var mentions: [ItemID: [Mention]] = [:], asked: Set<Int> = []
         for (place, guess) in zip(places, guesses) {
@@ -161,8 +162,10 @@ extension Resolver {
             one.id = id
             // The author may have joined these words to somebody who has a card already.
             let mine = mentions[id] ?? [], here = Set(mine.map(\.passage))
-            one.mentions = ((isOther ? one.mentions.filter { !here.contains($0.passage) } : []) + mine).sorted { $0.spot < $1.spot }
-            one.names = names(of: one, entity, name.sides.first { $0.value == id }?.key, name, found)
+            let elsewhere = isOther ? one.mentions.filter { !here.contains($0.passage) } : []
+            one.mentions = (elsewhere + mine).sorted { $0.spot < $1.spot }
+            // Somebody with a card of their own is called what they were.
+            if elsewhere.isEmpty { one.names = names(of: one, entity, name.sides.first { $0.value == id }?.key, name, found) }
             if let known { record.entities[known] = one } else { record.entities.append(one) }
         }
         record.shared.append(name)
@@ -170,11 +173,12 @@ extension Resolver {
 
     /// What one of them is called: first what tells them apart, then what they all are called.
     private func names(of one: StoryEntity, _ entity: StoryEntity, _ side: Side?, _ name: SharedName, _ found: SharedSigns) -> [FoundName] {
-        // An item, or somebody with a card of their own, is called what they were.
-        if one.id != entity.id, one.names != entity.names { return one.names }
+        // So is an item of the project.
+        if one.id != entity.id, project.item(one.id) != nil { return one.names }
         let own = entity.names.filter { Form(written: $0.text)?.side.map { $0 == side } ?? true }
         let names = own.isEmpty ? entity.names : own
-        guard let side, one.id != name.bare, project.item(one.id) == nil else { return names }
+        if project.item(one.id) != nil { return names }
+        guard let side, one.id != name.bare else { return names }
         let written = found.signs.filter { $0.side == side && $0.strength != .relation }.map(\.words.quote.string)
         guard let called = written.first(where: { $0.first?.isLowercase == true }) ?? written.first else { return names }
         return [FoundName(called, Judgement(.likely, [.mainName]))] + names.filter { $0.text != called }

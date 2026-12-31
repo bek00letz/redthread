@@ -197,6 +197,8 @@ struct NamesakeTests {
         try reader.keep(separation)
         try await wait { reader.isAtRest }
         #expect(!reader.questions.contains(where: isClash) && !reader.questions.contains(where: isShared))
+        // The words of the book go on naming whoever the author meant by them.
+        #expect(reader.reading!.record.shared[0].people.map { reader.reading!.entity($0)!.label } == ["Tom", "old Tom"])
         await reader.close()
     }
 

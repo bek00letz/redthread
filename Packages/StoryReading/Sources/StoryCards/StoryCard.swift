@@ -156,7 +156,7 @@ extension StoryCard {
             let isAuthors = fact.judgement.certainty == .certain
             let alsoAt = fact.alsoAt.map { place($0, reading.section(of: $0) ?? fact.section) }, now = ([first] + alsoAt).compactMap(\.passage)
             let corrections = first.passage == nil ? [] : [
-                Correction(title: "Not about \(reading.called(entity))", answer: .facts(now.map { .notAbout($0, entity.id, fact.conclusion) })),
+                Correction(title: "Not about \(reading.called(entity, chapter))", answer: .facts(now.map { .notAbout($0, entity.id, fact.conclusion) })),
                 Correction(title: "This was misread", answer: .facts(now.map { .notAFact($0, fact.conclusion) })),
             ]
             let words = fact.words.quote.string, line = Self.line(fact, reading, first.chapter, isAuthors: isAuthors, isLater: isLater)
@@ -214,7 +214,7 @@ extension StoryCard {
         // Of several with one name, only that can be said of the name: which one is which.
         if let shared {
             let others = shared.people.filter { $0 != entity.id }.compactMap(reading.entity), isPlace = known == .place
-            let join = shared.rest == entity.id || others.count != 1 ? "They are all one \(isPlace ? "place" : "person")" : "This is the same \(isPlace ? "place" : "person") as \(reading.called(others[0]))"
+            let join = shared.rest == entity.id || others.count != 1 ? "They are all one \(isPlace ? "place" : "person")" : "This is the same \(isPlace ? "place" : "person") as \(reading.called(others[0], chapter))"
             corrections = [Correction(title: "Say which one is meant where…", answer: .tellApart(entity.id)), Correction(title: join, answer: .join(entity.id))]
             return
         }

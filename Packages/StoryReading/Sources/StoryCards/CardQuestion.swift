@@ -37,7 +37,7 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
     init?(
         _ question: BookQuestion, on entity: StoryEntity, in reading: BookReading, follow: (Passage) -> FollowedPassage, chapter: (SectionID) -> String
     ) {
-        func name(_ id: ItemID) -> String { reading.entity(id).map(reading.called) ?? "" }
+        func name(_ id: ItemID) -> String { reading.entity(id).map { reading.called($0, chapter) } ?? "" }
         let yesOrNo = [Answer(title: "Yes", reply: .yes), Answer(title: "No", reply: .no)]
         /// More than two of the same name say nothing new.
         var passages = Array(question.passages.prefix(2)), facts: [Fact] = [], asksToChange = false
@@ -62,7 +62,7 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
                 answers = [Answer(title: isPlace ? "One place" : "One person", reply: .onlyOne), Answer(title: isPlace ? "Two places…" : "Two people…", reply: .two)]
             case .meant(_, let people):
                 words = "Which \(question.passages.first?.quote.string ?? "") is this?"
-                answers = people.compactMap(reading.entity).map { Answer(title: reading.choice($0), reply: .one($0.id)) }
+                answers = people.compactMap(reading.entity).map { Answer(title: reading.choice($0, chapter), reply: .one($0.id)) }
             case .inside(let inner, let outer):
                 words = "Is \(name(inner)) inside \(name(outer))?"
                 answers = yesOrNo
@@ -70,7 +70,7 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
         case .whose(let fact):
             // The words in their sentence. The sentence itself is the second passage.
             passages = [fact.words]
-            words = "Is this about \(reading.called(entity))?"
+            words = "Is this about \(reading.called(entity, chapter))?"
             answers = [Answer(title: "Yes", reply: .one(entity.id)), Answer(title: "No", reply: .notOne(entity.id))]
         case .twoFacts(let pair):
             (facts, asksToChange) = ([pair.first, pair.second], true)
