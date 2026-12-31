@@ -93,7 +93,7 @@ public struct MemoryReader: Sendable {
     ///   - isAsking: false to work with what is known and leave the rest in `open`, for whoever asks at their own pace
     ///     with `ask`.
     ///   - obstacle: only without asking. Why no model will read a passage, as far as the caller knows, or nil if one will.
-    ///     It decides where the plain rules speak.
+    ///     It decides where the plain rules speak. `tooSlow` and `failed` mean here that the caller has given up on it for now.
     public func read(
         _ project: Project, answers: [AuthorAnswer] = [], cache: ReadingCache = ReadingCache(), isAsking: Bool = true,
         obstacle: @Sendable (OpenPassage) -> SuggesterProblem? = { _ in nil }
@@ -104,7 +104,7 @@ public struct MemoryReader: Sendable {
         var next = ReadingCache()
         report.pieces = pieces.count
 
-        var claims: [WorldID: [Claim]] = [:], open: [OpenPassage] = [], problems: [String: SuggesterProblem] = [:]
+        var claims: [WorldID: [Claim]] = [:], open: [OpenPassage] = [], prospects: [String: Prospect] = [:]
         var failures = 0, isUnavailable = suggester == nil
         for piece in pieces {
             let known = cache.answers[piece.key]
@@ -129,7 +129,7 @@ public struct MemoryReader: Sendable {
                 } catch {
                     let problem = SuggesterProblem(error)
                     open.append(left)
-                    problems[piece.key] = problem
+                    prospects[piece.key] = problem.prospect(isAsking: isAsking)
                     switch problem {
                     case .unavailable: (failures, isUnavailable) = (limits.failuresBeforeStopping, true)
                     case .tooSlow, .failed: failures += 1
@@ -147,7 +147,7 @@ public struct MemoryReader: Sendable {
             claims[piece.world, default: []].append(Claim(blocks: piece.blocks, suggestion: answer.suggestion))
         }
         next.shown = cache.shown
-        search(blocks, pieces, unread: problems, &next, &report) { claims[$0, default: []].append($1) }
+        search(blocks, pieces, unread: prospects, &next, &report) { claims[$0, default: []].append($1) }
 
         var opinions: [NameOpinion] = []
         if let secondOpinion {
@@ -181,12 +181,12 @@ public struct MemoryReader: Sendable {
     /// | was left out by a model wherever it read it | Not shown |
     /// | anything else | Shown |
     private func search(
-        _ blocks: [ReadBlock], _ pieces: [Piece], unread: [String: SuggesterProblem], _ cache: inout ReadingCache, _ report: inout ReadingReport,
+        _ blocks: [ReadBlock], _ pieces: [Piece], unread: [String: Prospect], _ cache: inout ReadingCache, _ report: inout ReadingReport,
         _ add: (WorldID, Claim) -> Void
     ) {
         struct Text: Hashable { var world: WorldID, language: LanguageTag }
         let before = Set(cache.shown)
-        guard let finder, !unread.isEmpty, !before.isEmpty || unread.values.contains(where: { $0.prospect != .soon }) else {
+        guard let finder, !unread.isEmpty, !before.isEmpty || unread.values.contains(where: { $0 != .soon }) else {
             // Everything was read, or everything will be and nothing was shown yet.
             cache.shown = []
             return
@@ -215,7 +215,7 @@ public struct MemoryReader: Sendable {
 
             // Which words the unread passages have. More than the signs, because "Mara slept." alone is no sign of a name.
             let left: [(Piece, Prospect, Set<String>)] = pieces.compactMap { piece in
-                unread[piece.key].map { (piece, $0.prospect, Set(blocks[piece.blocks].flatMap { $0.words.lazy.map(\.key) })) }
+                unread[piece.key].map { (piece, $0, Set(blocks[piece.blocks].flatMap { $0.words.lazy.map(\.key) })) }
             }
             func id(_ name: String) -> String { "\(one.world)\n\(language)\n\(name)" }
             typealias Written = [(word: String, inCapitals: String)]
@@ -289,16 +289,18 @@ extension SuggesterProblem {
 private enum Prospect {
     /// It is there and hasn't come to it, or will try again.
     case soon
-    /// Only if there is a model one day.
+    /// Not now, but one day it may: once there is a model, or after a new start.
     case perhapsLater
     /// Not these words.
     case never
 }
 
 extension SuggesterProblem {
-    fileprivate var prospect: Prospect {
+    /// - Parameter isAsking: whether this came from asking just now. Otherwise the caller says so, who won't ask again for now.
+    fileprivate func prospect(isAsking: Bool) -> Prospect {
         switch self {
-        case .notAsked, .tooSlow, .failed: .soon
+        case .notAsked: .soon
+        case .tooSlow, .failed: isAsking ? .soon : .perhapsLater
         case .unavailable: .perhapsLater
         case .refused, .unreadable, .unsupportedLanguage: .never
         }

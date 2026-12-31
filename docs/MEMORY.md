@@ -52,14 +52,14 @@ With `isAsking: false` it asks nothing and lists in `open` what is left, for who
 
 ## Without a model
 
-An older Mac, Apple Intelligence switched off, a language the model doesn't know, a passage it refuses: there `NameFinder` looks for names by plain rules and with the Mac's own word tagger. No model, no network.
+An older Mac, Apple Intelligence switched off or still downloading, a language the model doesn't know, a passage it refuses or fails at twice: there `NameFinder` looks for names by plain rules and with the Mac's own word tagger. No model, no network.
 
-**It speaks only where no model will.** While one is there and on its way through the book, still downloading, paused or late, the passages ahead of it show nothing from the rules, so no name appears only to go again.
+**It speaks only where no model will.** One that is still downloading is no model yet, because a download can hang for ever. While one is there and on its way through the book, busy, late, paused or waiting for power, the passages ahead of it show nothing from the rules, so no name appears only to go again.
 
 | A name the rules found | |
 |---|---|
 | Stands in a passage a model will still read | Not shown, unless it was shown before |
-| Was shown before there was a model | Stays, with its identity, until the model has read every passage it is written in. Then the model's answer counts |
+| Was shown before, and a model may still read it | Stays, with its identity, until the model has read every passage it is written in. Then the model's answer counts |
 | Was left out by a model wherever it read it | Not shown, also not in a refused passage |
 | Anything else | Shown |
 

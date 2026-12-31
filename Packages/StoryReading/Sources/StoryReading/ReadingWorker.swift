@@ -68,6 +68,8 @@ actor ReadingWorker {
     /// Questions that failed, and how often. After the second time they wait for the next launch.
     private var failed: [String: Int] = [:]
     private var failuresInARow = 0
+    /// Too many of them, and a result comes before the rest that is due.
+    private var needsRest = false
     private var trouble: ModelState?
     /// Why no model would read each language when the last result was made. Once that changes, the result is another.
     private var obstacles: [LanguageTag: SuggesterProblem?] = [:]
@@ -97,14 +99,14 @@ actor ReadingWorker {
         let clock = ContinuousClock.now, stored = file.stored
         // Asked once for each language, so that one result has one answer.
         let known = Mutex<[LanguageTag: SuggesterProblem?]>([:])
-        let who = await memory.read(project, answers: project.authorAnswers, cache: stored.memory, isAsking: false) { [model] passage in
+        let who = await memory.read(project, answers: project.authorAnswers, cache: stored.memory, isAsking: false) { [model, failed] passage in
             let language = passage.request.language
             let general = known.withLock { known in
                 let answer = known[language] ?? Self.obstacle(model, language)
                 known[language] = .some(answer)
                 return answer
             }
-            return stored.setAside[passage.id] ?? general
+            return stored.setAside[passage.id] ?? general ?? (Self.isGivenUp(failed[passage.id]) ? .failed : nil)
         }
         obstacles = known.withLock { $0 }
         if Task.isCancelled { return nil }
@@ -124,7 +126,7 @@ actor ReadingWorker {
         }
         let setAside = file.stored.setAside
         failed = failed.filter { current.contains($0.key) }
-        func isLeft(_ id: String) -> Bool { setAside[id] == nil && failed[id, default: 0] < 2 }
+        func isLeft(_ id: String) -> Bool { setAside[id] == nil && !Self.isGivenUp(failed[id]) }
         open = Dictionary(grouping: who.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
         openPhrases = Dictionary(grouping: what.open.filter { isLeft($0.id) }, by: \.section).mapValues { $0[...] }
         sections = project.outline.all.filter { project.sections[$0] != nil }
@@ -144,12 +146,16 @@ actor ReadingWorker {
         return state == .ready ? trouble ?? .ready : state
     }
 
-    /// Why no model is going to read this language. Nil if one is, now or soon: a busy one is tried again.
+    /// What failed twice waits for the next launch.
+    private static func isGivenUp(_ failures: Int?) -> Bool { failures ?? 0 >= 2 }
+
+    /// Why no model is going to read this language. Nil if one is, now or soon: a busy one is tried again. One that is still
+    /// downloading is none, because a download can hang for ever.
     private static func obstacle(_ model: ReadingModel?, _ language: LanguageTag) -> SuggesterProblem? {
         switch model?.state(language) ?? .none {
-        case .none, .notOnThisMac, .switchedOff: .unavailable
+        case .none, .notOnThisMac, .switchedOff, .downloading: .unavailable
         case .unknownLanguage: .unsupportedLanguage
-        case .ready, .downloading, .busy, .notAnswering: nil
+        case .ready, .busy, .notAnswering: nil
         }
     }
 
@@ -159,7 +165,9 @@ actor ReadingWorker {
     func ask(near place: SectionID?) async -> Step {
         guard let model else { return .without(.none) }
         guard let question = next(near: place) else {
-            if isNew { return .workOut }
+            // What failed once is asked a second time, and the next result opens it again.
+            if isNew || failed.values.contains(where: { !Self.isGivenUp($0) }) { return .workOut }
+            needsRest = false
             (asked, fraction, isShowingProgress) = (.zero, 0, false)
             return .done
         }
@@ -168,6 +176,7 @@ actor ReadingWorker {
         if let before = obstacles[question.language], before != Self.obstacle(model, question.language) { return .workOut }
         if file.stored.isPaused { return stop(.wait(.paused)) }
         if let waiting = conditions.waiting { return stop(.wait(waiting)) }
+        if needsRest { return restFromFailing() }
         switch model.state(question.language) {
         case .ready: break
         case .unknownLanguage:
@@ -204,6 +213,11 @@ actor ReadingWorker {
     /// Before a wait that may be long, what was answered goes into a result.
     private func stop(_ step: Step) -> Step { isNew ? .workOut : step }
 
+    private func restFromFailing() -> Step {
+        needsRest = isNew
+        return stop(.without(.notAnswering))
+    }
+
     private func next(near place: SectionID?) -> Question? {
         let here = place.flatMap(sections.firstIndex) ?? 0
         // The chapter the author is in, then the one after it, the one before, and so on.
@@ -224,6 +238,7 @@ actor ReadingWorker {
     private func setAside(_ question: Question, _ problem: SuggesterProblem) {
         let id = question.id
         file.change { $0.setAside[id] = problem }
+        failed[id] = nil
         remove(question)
         // So that the result says it.
         isNew = true
@@ -241,12 +256,14 @@ actor ReadingWorker {
             return .passed
         case .tooSlow, .failed:
             failed[question.id, default: 0] += 1
+            // From now on plain rules speak there.
+            if question.isNames, Self.isGivenUp(failed[question.id]) { isNew = true }
             remove(question)
             failuresInARow += 1
             guard failuresInARow >= pace.limits.failuresBeforeStopping else { return .passed }
             failuresInARow = 0
             trouble = .notAnswering
-            return stop(.without(.notAnswering))
+            return restFromFailing()
         }
     }
 

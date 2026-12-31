@@ -208,6 +208,14 @@ import Testing
             let all = await reader.read(project, cache: waiting.cache, isAsking: false) { _ in problem }
             #expect(names(all).isSuperset(of: ["Mara", "Tobin", "Pell"]) && all.report.unread.allSatisfy { $0.problem == problem && $0.wasSearched })
         }
+        // Given up until the next launch: the rules speak there and nowhere else. Then it is asked for again, and what was
+        // shown stays.
+        for problem in [SuggesterProblem.tooSlow, .failed] {
+            let given = await reader.read(project, cache: waiting.cache, isAsking: false) { $0.id == refused ? problem : nil }
+            #expect(names(given) == ["Tobin"] && given.report.unread.map(\.wasSearched) == [false, true, false])
+            let launched = await reader.read(project, cache: given.cache, isAsking: false)
+            #expect(names(launched) == ["Tobin"] && launched.record.one("Tobin")?.id == given.record.one("Tobin")?.id)
+        }
         // An answer that is late or broken is asked for again, so nothing is shown meanwhile.
         for problem in [SuggesterProblem.tooSlow, .failed] {
             let late = await MemoryReader(suggester: Asked { _ in throw problem }, finder: Self.silent).read(project)

@@ -41,11 +41,11 @@ Plain rules without a model take seconds and show no progress.
 
 `reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. With anything but "ready" the plain search goes on alone and the text not read is in `gaps`.
 
-**Without a model plain rules look for names** and find fewer than a model does ([MEMORY.md](MEMORY.md#without-a-model)). That text stays in `gaps`, and a model reads it as soon as there is one. The rules speak only where no model will: none, not on this Mac, switched off, a language it doesn't know, or a passage it refused. While one is ready, downloading, busy, late, paused or waiting for power, only the names it has read are shown. When a model arrives, names from the rules stay until it has read every passage they are in. Dates are found all the same.
+**Without a model plain rules look for names** and find fewer than a model does ([MEMORY.md](MEMORY.md#without-a-model)). That text stays in `gaps`, and a model reads it as soon as there is one. The rules speak only where no model will: none, not on this Mac, switched off, still downloading, a language it doesn't know, a passage it refused, or one it failed at twice, until the next launch. While one is ready, busy, late, paused or waiting for power, only the names it has read are shown. When a model arrives, names from the rules stay until it has read every passage they are in. Dates are found all the same.
 
 A model is a value of `ReadingModel`: something that names, something that sorts phrases, and its state. Another model is another value. `secondOpinion` is the place for the engine. Neither is built.
 
-What the model refuses is not asked again until the words or the model change. What fails twice waits for the next launch. After three failures in a row it rests for a minute.
+What the model refuses is not asked again until the words or the model change. What fails is asked a second time, and what fails twice waits for the next launch. After three failures in a row it rests for a minute.
 
 ## Answers
 
