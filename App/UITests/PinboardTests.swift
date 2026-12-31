@@ -35,7 +35,7 @@ final class PinboardTests: AppTestCase {
         entry.click()
         assertComes(thing("Note, Who buys the oil?", in: board), "The note")
         // A chapter leads back as well.
-        window.outlines.firstMatch.staticTexts["The crossing"].firstMatch.click()
+        window.outlines.firstMatch.staticTexts["Chapter 1"].firstMatch.click()
         assertGoes(board, "The board")
     }
 
@@ -231,14 +231,15 @@ final class PinboardTests: AppTestCase {
         app.typeKey(.return, modifierFlags: [])
         let field = app.popovers.textFields["A few words"].firstMatch
         assertComes(field, "The field")
-        app.typeText("paid")
+        app.typeText("Paid")
         head.click()
-        // Longer than the panel takes to fade, and with a T, which would begin a thread on the board.
-        let words = "the gulls took it to the other side and let it go"
+        // Longer than the panel takes to fade, and with a T, which would begin a thread on the board. It begins with a capital,
+        // because macOS may make it one, in a note as on the page.
+        let words = "The gulls took it to the other side and let it go"
         app.typeText(words)
         wait("All of it is in the note, and there is \(head.value ?? "nothing")") { (head.value as? String)?.trimmingCharacters(in: .newlines) == words }
         assertGoes(field, "The field")
-        wait("The thread has its words") { thread.label.contains("paid") }
+        wait("The thread has its words") { thread.label.contains("Paid") }
         // Once more after everything has faded.
         app.typeText("t")
         wait("The keyboard is still in the note") { (head.value as? String)?.trimmingCharacters(in: .newlines) == words + "t" }
@@ -312,7 +313,11 @@ final class PinboardTests: AppTestCase {
             ("done with it", .nowhere, escape),
             ("back to the list, with the button", .nowhere, { self.window.buttons["Back to People and places"].firstMatch.click() }),
             ("out of the list", .whereTheyWrote, escape),
-            ("the page, with a click beside a card", .onThePage, { self.openTobin(); self.page.click() }),
+            ("the page, with a click beside a card", .onThePage, {
+                self.openTobin()
+                // Beside the end of a line. In the middle of a word, macOS might correct the half before the letter.
+                self.page.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).click()
+            }),
             ("telling two apart, from the page", .nowhere, { self.chooseOnCard("This is two people") }),
             ("back to the card", .nowhere, escape),
             ("a look at words, from the board", .nowhere, {

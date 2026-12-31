@@ -135,12 +135,25 @@ struct PinboardPageTests {
         view.layoutSubtreeIfNeeded()
         #expect(view.rows.map(\.words) == ["Never sleeps", "Counts boats", "The lamp"] && !view.isHidden)
         // One note, wherever it is changed.
+        let before = view.rows
         try table.session.write("Counts every boat", in: .pin(note), at: nil)
+        try table.session.write("Never sleeps, nor sits", in: .item(ItemID(table.ilse.uuid)), at: nil)
         table.session.attention.turned()
         view.refresh()
-        #expect(view.rows.map(\.words) == ["Never sleeps", "Counts every boat", "The lamp"])
+        #expect(view.rows.map(\.words) == ["Never sleeps, nor sits", "Counts every boat", "The lamp"])
+        #expect(view.rows.map { $0.accessibilityLabel() } == view.rows.map(\.words))
+        #expect(view.rows.elementsEqual(before, by: ===), "The note in the small panel hangs from its row, and would close with it")
         view.show(table.larkhouse)
         #expect(view.isHidden && view.rows.isEmpty)
+    }
+
+    @Test("A note that is being written stays while it has no words, and goes when it is closed")
+    func emptied() throws {
+        let id = ItemID(table.ilse.uuid)
+        try table.session.write("Never sleeps", in: .item(id), at: nil)
+        try table.session.write("", in: .item(id), at: nil)
+        #expect(OwnPinsView.entries(of: table.ilse, in: table.session.project, writing: .item(id)) == [.own(id, "")])
+        #expect(OwnPinsView.entries(of: table.ilse, in: table.session.project).isEmpty)
     }
 
     @Test("A card in the panel takes pins from the board only while the pointer is on it")
