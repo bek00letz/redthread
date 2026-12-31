@@ -172,8 +172,7 @@ final class RenameController {
                 isPressed = true
                 workSoon(after: 0)
             case let failure?:
-                let failure = failure as? VersionFailure ?? .notSaved("\(failure)")
-                if let window = split.view.window { failure.words(.renaming, app: Product.name).show(on: window) }
+                if let window = split.view.window { VersionFailure(failure).words(.renaming, app: Product.name).show(on: window) }
             }
         }
     }
