@@ -39,8 +39,7 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     @objc func showVersions(_ sender: Any?) {
         guard isWriting, let window else { return }
-        split.editor?.finishTyping()
-        split.rememberPlace()
+        split.putAway()
         let versions = VersionsController(session, at: split.editor?.place)
         self.versions = versions
         versions.onLeave = { [weak self] _ in self?.leaveVersions() }

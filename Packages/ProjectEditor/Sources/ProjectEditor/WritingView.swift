@@ -32,6 +32,9 @@ protocol WritingViewOwner: AnyObject {
     var quoteMarks: [ShownText.QuoteMark] { get }
     /// What was cut and added since an older version.
     var shownMarks: MarkedSection? { get }
+    var foundMarks: FoundMarks { get }
+    /// Where words were found in the title, on the page.
+    var foundInTitle: [(frame: NSRect, isCurrent: Bool)] { get }
     var look: PageLook { get }
     var pictures: PictureShelf? { get }
     /// Shows the footnote whose number stands at a position.
@@ -248,15 +251,16 @@ final class WritingView: NSTextView {
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         guard let owner, let layoutManager, let textContainer,
-              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || owner.shownMarks != nil
+              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty
         else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawChanges(.added, owner, visible)
+        drawFound(.behind, owner)
         drawSceneBreaks(owner, visible, layoutManager, textContainer)
         drawLetterEdges(owner, visible, layoutManager)
     }
 
-    private func characters(in rect: NSRect, _ layoutManager: NSLayoutManager, _ container: NSTextContainer) -> NSRange {
+    func characters(in rect: NSRect, _ layoutManager: NSLayoutManager, _ container: NSTextContainer) -> NSRange {
         let origin = textContainerOrigin
         let glyphs = layoutManager.glyphRange(
             forBoundingRect: rect.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: 0, dy: -(owner?.sceneGap ?? 0)),
@@ -265,12 +269,29 @@ final class WritingView: NSTextView {
         return layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
     }
 
+    /// Worked out once for each time the page is drawn, because they are drawn in two parts, behind the words and over them.
+    var foundFrames: [Bool: [NSRect]]?
+
+    /// A frame around found words reaches a little past the line that AppKit draws again.
+    override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
+        let isFramed = owner?.foundMarks.isEmpty == false && !rect.isInfinite
+        super.setNeedsDisplay(isFramed ? rect.insetBy(dx: -4, dy: -3) : rect, avoidAdditionalLayout: flag)
+    }
+
     override func draw(_ rect: NSRect) {
+        if let owner, let layoutManager, let textContainer, !owner.foundMarks.isEmpty {
+            foundFrames = findFrames(owner, characters(in: rect, layoutManager, textContainer))
+        }
+        defer { foundFrames = nil }
+        // AppKit leaves drawing cut off at the edges of the text, and a frame around the first word reaches past them.
+        NSGraphicsContext.saveGraphicsState()
         super.draw(rect)
+        NSGraphicsContext.restoreGraphicsState()
         // On top, because the colour of a selection may reach past the words.
-        guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil else { return }
+        guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawChanges(.cut, owner, visible)
+        drawFound(.over, owner)
         for mark in owner.quoteMarks where NSLocationInRange(mark.position, visible) {
             owner.look.quoteMark(mark.words, isRightToLeft: mark.isRightToLeft)
                 .draw(with: NSRect(origin: place(of: mark, owner.look, layoutManager, textContainer).baseline, size: .zero), options: [])
@@ -354,15 +375,17 @@ final class WritingView: NSTextView {
 
     // MARK: Reading aloud
 
-    /// What was cut and added since an older version is said in words.
+    /// What was cut and added since an older version, and what was found, is said in words.
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
         let text = super.accessibilityAttributedString(for: range)
-        guard let text, let stretches = owner?.shownMarks?.stretches, !stretches.isEmpty else { return text }
+        let marks = (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
+            + (owner?.foundMarks.words ?? []).map { ($0.range, $0.isCurrent ? "found, current" : "found") }
+        guard let text, !marks.isEmpty else { return text }
         let spoken = NSMutableAttributedString(attributedString: text)
-        for stretch in stretches {
-            guard let part = NSRange(stretch.range).intersection(range), part.length > 0, part.upperBound - range.location <= spoken.length else { continue }
+        for (place, word) in marks {
+            guard let part = NSRange(place).intersection(range), part.length > 0, part.upperBound - range.location <= spoken.length else { continue }
             spoken.addAttribute(.accessibilityAnnotationTextAttribute, value: [[
-                NSAccessibility.AnnotationAttributeKey.label: stretch.mark.word,
+                NSAccessibility.AnnotationAttributeKey.label: word,
                 NSAccessibility.AnnotationAttributeKey.location: NSAccessibilityAnnotationPosition.fullRange.rawValue,
             ] as [NSAccessibility.AnnotationAttributeKey: Any]], range: NSRange(location: part.location - range.location, length: part.length))
         }

@@ -488,10 +488,10 @@ extension VersionsController: NSMenuItemValidation, NSToolbarItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(undo(_:)):
-            item.title = session.undoName.map { "Undo \($0)" } ?? "Undo"
+            item.title = UndoWords.title("Undo", session.undoName)
             return session.undoName != nil && !isBusy
         case #selector(redo(_:)):
-            item.title = session.redoName.map { "Redo \($0)" } ?? "Redo"
+            item.title = UndoWords.title("Redo", session.redoName)
             return session.redoName != nil && !isBusy
         case #selector(bringBackEverything(_:)): return canBringBackEverything
         default: return true

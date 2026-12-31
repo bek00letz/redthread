@@ -406,6 +406,103 @@ struct PageTests {
         later.check()
     }
 
+    @Test("A page at its top stays there when the title needs more lines")
+    func topOfThePage() throws {
+        let bench = try Bench(try InventedText.novel(), size: NSSize(width: 900, height: 500))
+        bench.editor.show(try #require(bench.session.project.sections.values.first { $0.title == "The crossing" }).id)
+        bench.window.layoutIfNeeded()
+        let clip = bench.editor.scrollView.contentView, height = bench.editor.titleView.frame.height
+        #expect(clip.bounds.minY == -clip.contentInsets.top)
+        bench.window.setContentSize(NSSize(width: 190, height: 500))
+        bench.window.layoutIfNeeded()
+        #expect(bench.editor.titleView.frame.height > height)
+        #expect(clip.bounds.minY == -clip.contentInsets.top)
+    }
+
+    /// Where the lines of the title end, as words.
+    private func lines(_ title: PageTitle) -> [String] {
+        let text = title.stringValue as NSString
+        var lines: [String] = [], last: CGFloat?
+        for index in 0..<text.length {
+            guard let frame = title.frames(of: index..<(index + 1)).first else { continue }
+            if last.map({ frame.minY > $0 + 1 }) ?? true { lines.append("") }
+            last = frame.minY
+            lines[lines.count - 1] += text.substring(with: NSRange(location: index, length: 1))
+        }
+        return lines.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    @Test("A long word in a title gets smaller before it breaks, and ordinary titles always have the same size")
+    func longWordsInTitles() throws {
+        func bench(_ title: String, _ width: CGFloat, _ size: CGFloat) throws -> (Bench, PageTitle) {
+            let bench = try Bench(try InventedText.novel(), size: NSSize(width: width, height: 500))
+            bench.editor.show(try #require(bench.session.project.sections.values.first { $0.title == "The crossing" }).id)
+            bench.editor.textSize = size
+            let id = bench.editor.section
+            try bench.session.change("Title") { project, _ in
+                try project.updateSection(id) { $0.title = ExactString(title) }
+                return nil
+            }
+            bench.window.layoutIfNeeded()
+            return (bench, try #require(bench.editor.titleView as? PageTitle))
+        }
+        func size(_ title: PageTitle) -> CGFloat { title.font?.pointSize ?? 0 }
+
+        // Beside a list in the narrowest window, in that window by itself, and with large text.
+        for (width, text, long) in [(182.0, 17.0, "The lighthouse"), (380, 17, "An incomprehensible harbour"), (380, 37, "The thunderstorm")] {
+            for words in ["The crossing", long] {
+                let (bench, title) = try bench(words, width, text)
+                #expect(!title.breaksWords && lines(title).joined(separator: " ") == words, "\(words), \(width), \(text): \(lines(title))")
+                #expect(size(title) >= text && size(title) <= (text * 1.75).rounded())
+                #expect(title.frame.maxY <= bench.page.topMargin)
+            }
+        }
+        // The largest that fits: a little more and the word would be too wide.
+        let (_, full) = try bench("The crossing", 380, 17)
+        #expect(size(full) == 30)
+        let (narrow, title) = try bench("The thunderstorm", 380, 37)
+        #expect(size(title) < 65)
+        // Dragging the edge of the window changes it little by little.
+        var last = size(title)
+        for width in stride(from: 380.0, through: 340, by: -4) {
+            narrow.window.setContentSize(NSSize(width: width, height: 500))
+            narrow.window.layoutIfNeeded()
+            #expect(size(title) <= last && last - size(title) < 1.5, "\(width)")
+            last = size(title)
+        }
+
+        // Too long even at the size of the text: a hyphen, and only in that word.
+        let word = "Counterrevolutionaries", (_, broken) = try bench("The \(word) at sea", 182, 26)
+        #expect(broken.breaksWords && size(broken) == 26)
+        #expect(lines(broken).joined().replacing(" ", with: "").contains(word) && lines(broken).first == "The" && lines(broken).last?.hasSuffix("at sea") == true)
+        #expect(broken.stringValue == "The \(word) at sea")
+    }
+
+    @Test("The size of a title stays while it is typed, and a long word keeps the caret where it is")
+    func typingALongTitle() throws {
+        let bench = try Bench(try InventedText.novel(), size: NSSize(width: 380, height: 500))
+        bench.editor.show(try #require(bench.session.project.sections.values.first { $0.title == "The crossing" }).id)
+        let title = try #require(bench.editor.titleView as? PageTitle), full = title.font?.pointSize
+        bench.window.makeFirstResponder(title)
+        let field = try #require(bench.window.firstResponder as? NSTextView)
+        field.selectAll(nil)
+        func type(_ text: String) { for letter in text { field.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)) } }
+        for letter in "What the harbour kept to itself all winter" {
+            type(String(letter))
+            #expect(title.font?.pointSize == full)
+        }
+        type(" incomprehensibilities")
+        #expect(title.font.map { $0.pointSize < 30 } == true && !title.breaksWords)
+        type("andcounterrevolutionaries")
+        #expect(title.breaksWords)
+        field.setSelectedRange(NSRange(location: 9, length: 0))
+        type("old ")
+        #expect(field.selectedRange().location == 13 && title.stringValue.hasPrefix("What the old harbour"))
+        #expect(bench.session.project.sections[bench.editor.section]?.title.string == title.stringValue)
+        bench.window.makeFirstResponder(bench.page)
+        #expect(title.breaksWords && bench.session.project.sections[bench.editor.section]?.title.string == title.stringValue)
+    }
+
     @Test("Nothing is cut off or scrolls sideways, however narrow or wide the window is")
     func widths() throws {
         for width in [240.0, 420, 900, 2600] {

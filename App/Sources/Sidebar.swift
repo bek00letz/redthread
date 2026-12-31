@@ -146,6 +146,31 @@ final class SidebarController: NSViewController {
         view = back
     }
 
+    /// Puts something else in the place of the list for a while, or takes it away again. The list stays as it was.
+    func cover(with other: NSViewController?) {
+        for child in children {
+            child.view.removeFromSuperview()
+            child.removeFromParent()
+        }
+        if let other {
+            addChild(other)
+            other.view.frame = view.bounds
+            other.view.autoresizingMask = [.width, .height]
+            view.addSubview(other.view)
+        }
+        // Hidden, so that neither the keyboard nor VoiceOver finds what can't be seen.
+        for part in [scroll, footer] as [NSView] { part.isHidden = other != nil }
+        nothing.alphaValue = other == nil ? 1 : 0
+        guard animates else { return }
+        for shown in other.map({ [$0.view] }) ?? [scroll, footer] {
+            shown.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { context in
+                Motion.settle(context, 0.22)
+                shown.animator().alphaValue = 1
+            }
+        }
+    }
+
     /// Below the toolbar, with a little air above the first heading, and down to the footer.
     override func viewDidLayout() {
         super.viewDidLayout()

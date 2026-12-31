@@ -10,6 +10,7 @@
 ## Rules
 
 - **Every change goes through `ProjectSession.change`.** That is what puts it in undo, the journal and the file. A view never keeps its own copy of the text; it hears of every change through `observe`.
+- **`UndoDesk` decides who answers Undo and Redo.** Both menu items end there. In a text field they belong to the typing in that field, and with nothing left nothing happens: the book could change out of sight. A change to the book made from inside the field takes its turn among the typing, and a replacement can be taken back from any field while it is the latest change. Everywhere else the one with the keyboard answers, and in a sheet or popover the project it hangs on.
 - **The editor's boundary is `SectionEditor`:** `show`, `place`, `reveal`, a few commands, and `onMove`. Everything behind it can be replaced.
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
 - **Nothing on the main thread waits for the disk** while someone writes.
@@ -63,6 +64,7 @@
 ## Footnotes and pictures
 
 - **Each is one character in the text,** U+FFFC, and `PageElement` is what is seen of it. So selecting, deleting, copying and undo need no rules of their own.
+- **A long word makes a title smaller before it breaks** (`PageTitle.fit`). The size is the largest at which the longest word fits on a line, and never less than that of the text. Titles of ordinary words always have the full size, so it doesn't change while they are typed. A word too long even then is hyphenated by the rules of the chapter's language.
 - **A chapter's number is not said twice.** Titles such as “Chapter 1: The lamp”, “IV” or “Prologue” say which part they are, so the small line above them stays empty; its place is kept and nothing moves. `HeadingWords` in ProjectModel decides, for the page as for finding chapters in a Word file, and `SectionNames.beside` and `full` are the only way to put a name next to a title. The title itself is never changed, and where the two numbers differ only the author's shows.
 - **A footnote's number is counted, never saved,** through the whole book in reading order. `SectionEditor` keeps the count of each section.
 - **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
@@ -130,6 +132,19 @@
 - **Footnotes on a marked page are numbered by `MarkedSection`.** One that is still there has the number it has now, a cut one keeps its old number, crossed out.
 - **Looking back stands in the window in place of the writing** (`VersionsController`). The writing keeps its page behind it, which is why leaving returns to the same line.
 - **Every failure and every kind of change has its words in `VersionWords`.** A new one does not compile without them.
+
+## Find and replace
+
+- **`BookFinder` searches the author's text, never what the page shows.** It works away from the main thread, keeps every section ready, and reads only the ones that changed. Quotation marks the app draws and the numbers of footnotes can't be found.
+- **`FindPattern` is the one answer to what matches.** Curly and straight quotation marks are the same, and so are curly and straight apostrophes, accents typed as one character or as two, and spaces that don't break. «These» are only found as themselves. A plain letter finds the accented one, an accented letter only itself. `FindTests` compares it with a slow, plain search over random text.
+- **What isn't searched:** notes, descriptions of pictures and what was kept of joined scenes, because none of it could be shown.
+- **`BookSearch` holds what is looked for, what was found and where the author is.** The bar and the list both show it, so they can't disagree. When the project changes, the current place and what was unticked go along with the text.
+- **Without a decision there is no `ReplacePlan`.** An empty field is none: the author types new words or ticks “Remove the words” (`BookSearch.isRemoving`).
+- **`ReplacePlan` is the preview and the order.** The list draws its sentences from it, and `ProjectSession.replaceAll` does exactly it, through `Project.rename`: every paragraph has to read as it did in the preview, or nothing changes. It is a `largeChange`, so a version is saved first and it doesn't count as writing.
+- **The bar isn't AppKit's `NSTextFinder`.** That compares letters in its own way, sees the text of one view, and replaces by typing into it. Titles, footnotes, the look of what is replaced and the version from before would all be missing.
+- **A search ends when something else takes the writing's place** (`ProjectSplitController.putAway`): older versions, or looking over chapters and scenes.
+- **`FoundMarks` draws the frames.** They follow an edit until the search has caught up, and only frames that changed are drawn again. The colour behind the words is opaque: see-through, it took most of the time a page takes to draw.
+- **The words come from the pasteboard every Mac app shares for finding,** and go there when the author goes on to the next one, as in Apple's apps.
 
 ## Where things are kept
 

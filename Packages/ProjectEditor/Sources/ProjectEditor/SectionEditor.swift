@@ -25,7 +25,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     let clipboard: Clipboard
     /// Owns the layout. A text view made by hand does not keep its storage alive.
     let storage = NSTextStorage()
-    let layout = NSLayoutManager()
+    let layout: NSLayoutManager = PageLayout()
     let page: WritingView
     private let scroll = NSScrollView()
     private let titleField = PageTitle()
@@ -67,6 +67,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         // The words come and go around the line that is being read.
         show(section, at: before)
     }
+    /// The words that were found, while the author looks for something.
+    var foundMarks = FoundMarks()
     let pictures: PictureShelf?
     /// The footnote that is open.
     private(set) var note: NoteEditor?
@@ -159,7 +161,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     @objc private func pageDidScroll() { if !isLayingOut { onMove() } }
 
     private func dress() {
-        titleField.dress((look.size * 1.75).rounded())
+        titleField.dress((look.size * 1.75).rounded(), least: look.size)
         nameLabel.font = .systemFont(ofSize: max(11, (look.size * 0.72).rounded()), weight: .medium)
         hint.font = PageLook.font(look.size)
         hint.sizeToFit()
@@ -172,6 +174,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         shown.fill(storage, with: section, language, look, notesBefore: notesBefore, changes: shownMarks)
         isShowing = false
         showMarks()
+        placeFound()
         pending = nil
         touched = nil
         isComposing = false
@@ -184,6 +187,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func updateTitle() {
         let title = session.project.sections[section]?.title.string ?? "", name = nameOfSection(section)
         if titleField.stringValue != title { titleField.stringValue = title }
+        titleField.language = language.name.string
         titleField.setName(name)
         // With a title of its own, the chapter's number moves to the small line above. Its place is always there, so
         // nothing moves when the title says the number itself and the line stays empty.
@@ -224,6 +228,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let nameHeight = ceil(nameLabel.font?.boundingRectForFont.height ?? 16)
         nameLabel.frame = NSRect(x: side - nudge, y: y, width: column + nudge * 2, height: nameHeight)
         y += nameHeight + 2
+        titleField.fit(column + nudge * 2)
         let titleHeight = titleField.height(for: column + nudge * 2)
         titleField.frame = NSRect(x: side - nudge, y: y, width: column + nudge * 2, height: titleHeight)
         y += titleHeight + (look.size * 1.4).rounded()
@@ -269,9 +274,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         scroll.reflectScrolledClipView(clip)
     }
 
-    /// Changes the layout while the line at the top stays where it is.
+    /// Changes the layout while the line at the top stays where it is. At the very top that is the title, which may need
+    /// more lines now, so there the page stays as it is.
     private func keepingLine(_ change: () -> Void) {
-        let top = topLine()
+        let top = visibleTop > 0 ? topLine() : nil
         isLayingOut = true
         change()
         if let top { scrollTo(top.position, distance: top.distance) }
@@ -509,8 +515,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     private func viewReplaced(_ range: NSRange, delta: Int) {
-        if isShowing { return }
         let old = range.location..<(range.upperBound - delta)
+        if foundMarks.follow(old, delta) { page.needsDisplay = true }
+        if isShowing { return }
         guard let earlier = pending else {
             pending = (old, range.upperBound, 1)
             return

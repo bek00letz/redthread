@@ -115,7 +115,11 @@ private struct AimField: View {
             .onAppear { text = shown }
             // Undone, or set in another way.
             .onChange(of: row.aim) { text = shown }
-            .onSubmit(commit)
+            // Return is the end of typing, so Undo takes back the target next.
+            .onSubmit {
+                commit()
+                isFocused = false
+            }
             .onChange(of: isFocused) { if !isFocused { commit() } }
             .onDisappear(perform: commit)
     }

@@ -18,6 +18,8 @@ final class ProjectSplitController: NSSplitViewController {
     private let host = PageHost()
     var editor: SectionEditor?
     let bar = MessageBarController()
+    /// Find and replace, in the bar above the page and in the sidebar's place.
+    private(set) lazy var find = FindController(self)
     private var sidebarItem: NSSplitViewItem?
     var pageItem: NSSplitViewItem?
     private var inspectorItem: NSSplitViewItem?
@@ -60,11 +62,14 @@ final class ProjectSplitController: NSSplitViewController {
         sidebarItem.minimumThickness = SidebarFit.least
         sidebarItem.maximumThickness = SidebarFit.most
         sidebarItem.canCollapseFromWindowResize = false
+        // By itself AppKit makes a narrow window wider by the whole sidebar, and leaves it so.
+        sidebarItem.collapseBehavior = .useConstraints
         addSplitViewItem(sidebarItem)
         self.sidebarItem = sidebarItem
         let page = NSSplitViewItem(viewController: host)
-        // Half of the smallest window, so asking for the sidebar there never makes the window grow.
-        page.minimumThickness = SidebarFit.least
+        // Less than half of the smallest window, because the sidebar has a margin besides its width. So asking for it
+        // there never makes the window grow.
+        page.minimumThickness = SidebarFit.least - 20
         addSplitViewItem(page)
         pageItem = page
         let inspectorItem = NSSplitViewItem(inspectorWithViewController: inspector)
@@ -96,6 +101,7 @@ final class ProjectSplitController: NSSplitViewController {
         host.canAdd = session.isEditable
         // Before the page hears of a change, because the page asks what its chapter is called.
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        UndoDesk.shared.follow(session) { [weak self] in self?.viewIfLoaded?.window }
     }
 
     @available(*, unavailable)
@@ -286,6 +292,7 @@ final class ProjectSplitController: NSSplitViewController {
             return [section.title] + section.scenes.map(\.title)
         }
         updating?.cancel()
+        if project.sections.isEmpty { find.close() }
         if change.cause != .edit || project.outline != previous.outline || shape(project) != shape(previous) {
             updateSidebar()
         } else {
@@ -317,6 +324,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     private func authorMoved() {
         followCaret()
+        find.pageMoved()
         guard remembering == nil else { return }
         let work = DispatchWorkItem { [weak self] in self?.rememberPlace() }
         remembering = work
@@ -337,6 +345,13 @@ final class ProjectSplitController: NSSplitViewController {
             section: place.section, caret: caret, selected: place.range.count, top: isInTheMiddle ? caret : nil,
             topDistance: isInTheMiddle ? host.view.safeAreaRect.height / 2 : 0
         ))
+    }
+
+    /// Something else takes the writing's place in the window. A search stays behind with nobody to close it, so it ends.
+    func putAway() {
+        editor?.finishTyping()
+        find.close()
+        rememberPlace()
     }
 
     func rememberPlace() {
@@ -368,7 +383,7 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        isAvailable(item) ?? super.validateUserInterfaceItem(item)
+        isAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
 }
 

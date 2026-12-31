@@ -14,6 +14,8 @@ public enum VersionFailure: Error, Hashable, Sendable {
     case notAllowed
     /// The author kept writing while the version was being saved, so it never held what was there.
     case keptChanging
+    /// The words that were to change read otherwise by now.
+    case textChanged
     case notSaved(String)
     /// Parts of the version are damaged. Bringing it back whole would lose what is in them.
     case damaged([SectionID])
@@ -29,6 +31,10 @@ public enum VersionFailure: Error, Hashable, Sendable {
     public init(_ error: any Error, file: URL? = nil) {
         if let failure = error as? VersionFailure {
             self = failure
+            return
+        }
+        if error as? EditError == .textChanged {
+            self = .textChanged
             return
         }
         switch error as? PackageError {
