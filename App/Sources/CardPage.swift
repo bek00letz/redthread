@@ -54,6 +54,7 @@ final class CardPage: NSViewController {
             button.action = action
             button.widthAnchor.constraint(equalToConstant: 28).isActive = true
         }
+        more.setAccessibilityIdentifier("CardMore")
         list.canChoose = { $0.leadsOn }
         list.onGo = { [weak self] row, isDone in self?.go(row, isDone) }
         list.menuItems = { [weak self] row in self?.menu(for: row) ?? [] }

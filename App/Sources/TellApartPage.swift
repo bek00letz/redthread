@@ -178,6 +178,9 @@ private final class WhoButton: FooterButton {
         action = #selector(open)
         setAccessibilityRole(.popUpButton)
         setContentHuggingPriority(.required, for: .horizontal)
+        // "Tom, from Chapter 12" may be longer than there is room for.
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        cell?.lineBreakMode = .byTruncatingTail
     }
 
     @available(*, unavailable)
@@ -222,7 +225,7 @@ private final class NamesakeChapterCell: NSTableCellView, ListCell {
             line.trailingAnchor.constraint(equalTo: title.trailingAnchor), line.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -7),
             who.trailingAnchor.constraint(equalTo: trailingAnchor, constant: FooterButton.padding - margin),
             who.centerYAnchor.constraint(equalTo: title.firstBaselineAnchor, constant: -4),
-            who.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.5),
+            who.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.45),
         ])
     }
 
@@ -241,6 +244,7 @@ private final class NamesakeChapterCell: NSTableCellView, ListCell {
         title.setAccessibilityLabel("\(chapter.title), \(chapter.line), \(called), \(chapter.isOpen ? "open" : "closed")")
         who.choices = choices
         who.setAccessibilityLabel("Who is meant in \(chapter.title): \(called)")
+        who.toolTip = called
         dress(place, isInHand: false)
     }
 

@@ -29,7 +29,7 @@ extension BookReading {
         }
     }
 
-    private func isAlone(_ entity: StoryEntity) -> Bool {
+    fileprivate func isAlone(_ entity: StoryEntity) -> Bool {
         guard let shared = record.sharedName(of: entity.id) else { return true }
         return shared.all.compactMap(record.entity).count { $0.label == entity.label } == 1
     }
@@ -142,7 +142,10 @@ extension CardWords {
     /// "Old Tom" where the book says so. Otherwise the one who had the card keeps the name, and the other one is the other.
     static func names(of separation: Separation, _ reading: BookReading, _ chapter: (SectionID) -> String) -> [String] {
         let found = separation.people.map { person -> String? in
-            if let entity = person.id.flatMap(reading.record.entity), !separation.isNew { return reading.choice(entity, chapter) }
+            if let entity = person.id.flatMap(reading.record.entity), !separation.isNew {
+                guard !reading.isAlone(entity), reading.difference(entity) == nil, let first = entity.mentions.first else { return reading.choice(entity, chapter) }
+                return "From \(chapter(first.section))"
+            }
             return person.byname.map { $0.prefix(1).uppercased() + $0.dropFirst() }
         }
         let origins = separation.people.map { $0.origin.map { separation.places[$0] } }
@@ -152,7 +155,8 @@ extension CardWords {
             // Of more than two, each by where they come in.
             guard found.count > 2, let origin = origins[index] else { return "The other \(separation.name)" }
             let isAlone = origins.count { $0?.section == origin.section } == 1
-            return "\(separation.name), \(isAlone ? "from \(chapter(origin.section))" : reading.opening(origin.passage) ?? "")"
+            // The name is in the heading, and there is little room beside a chapter.
+            return isAlone ? "From \(chapter(origin.section))" : reading.opening(origin.passage) ?? "Another \(separation.name)"
         }
     }
 }
