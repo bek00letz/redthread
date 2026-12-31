@@ -174,3 +174,79 @@ struct Route: Equatable {
         return clean.count > 1 ? clean : [a, b]
     }
 }
+
+extension Route {
+    /// Which stretches of the way lie in any of these, measured along it from the start. In order, and never overlapping.
+    func stretches(in rects: [CGRect]) -> [ClosedRange<CGFloat>] {
+        var found: [ClosedRange<CGFloat>] = [], passed: CGFloat = 0, here = CGPoint.zero
+        path.flattened(threshold: 0.5).applyWithBlock { element in
+            let next = element.pointee.points[0]
+            defer { here = next }
+            guard element.pointee.type == .addLineToPoint else { return }
+            let length = hypot(next.x - here.x, next.y - here.y)
+            for rect in rects {
+                if let part = Self.part(from: here, to: next, in: rect) { found.append(passed + part.lowerBound * length...passed + part.upperBound * length) }
+            }
+            passed += length
+        }
+        var joined: [ClosedRange<CGFloat>] = []
+        for part in found.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = joined.last, part.lowerBound <= last.upperBound + 0.01 {
+                joined[joined.count - 1] = last.lowerBound...max(last.upperBound, part.upperBound)
+            } else {
+                joined.append(part)
+            }
+        }
+        return joined
+    }
+
+    /// Which part of a straight line is in there, where 0 is its start and 1 its end.
+    private static func part(from a: CGPoint, to b: CGPoint, in rect: CGRect) -> ClosedRange<CGFloat>? {
+        var low: CGFloat = 0, high: CGFloat = 1
+        for (from, way, least, most) in [(a.x, b.x - a.x, rect.minX, rect.maxX), (a.y, b.y - a.y, rect.minY, rect.maxY)] {
+            if way == 0 {
+                if from < least || from > most { return nil }
+                continue
+            }
+            let one = (least - from) / way, other = (most - from) / way
+            low = max(low, min(one, other))
+            high = min(high, max(one, other))
+        }
+        return low < high ? low...high : nil
+    }
+}
+
+/// How a line is broken: drawn, left out, drawn, and so on.
+struct Dashes: Equatable {
+    private(set) var lengths: [CGFloat] = []
+
+    /// - Parameter dash: how the line is broken anyway, drawn first. Empty for one that isn't.
+    /// - Parameter length: of the line, or more. The pattern would start again after its end.
+    init(leaving gaps: [ClosedRange<CGFloat>], dash: [CGFloat], length: CGFloat) {
+        guard !gaps.isEmpty else { lengths = dash; return }
+        var place: CGFloat = 0
+        for gap in gaps {
+            var drawn = max(gap.lowerBound - place, 0)
+            if dash.count == 2 {
+                // As many whole dashes as there is room for, and what is left becomes part of the gap.
+                while drawn > dash[0] + dash[1] {
+                    lengths += dash
+                    drawn -= dash[0] + dash[1]
+                }
+                let last = min(drawn, dash[0])
+                lengths += [last, drawn - last + gap.upperBound - gap.lowerBound]
+            } else {
+                lengths += [drawn, gap.upperBound - gap.lowerBound]
+            }
+            place = gap.upperBound
+        }
+        if dash.count == 2 {
+            while place < length {
+                lengths += dash
+                place += dash[0] + dash[1]
+            }
+        } else {
+            lengths += [max(length - place, 1), 0]
+        }
+    }
+}

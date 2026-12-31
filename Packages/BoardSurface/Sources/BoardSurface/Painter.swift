@@ -105,12 +105,16 @@ final class Painter {
             let width = max(style.width, 0.75 / zoom), color = look.color(style.color)
             // From far away the gap can't be seen.
             let passed = zoom > 0.3 ? plan.passed(byThread: index).filter { lets(plan.ids[$0]) } : []
-            context.saveGState()
-            if !passed.isEmpty { leaveOut(passed.map { plan.frames[$0] }, route.bounds, look, context) }
-            defer { context.restoreGState() }
+            // Dashes as fine as the eye can't tell apart are only slow.
+            let dash: [CGFloat] = style.isDashed && zoom > 0.3 ? [5, 4] : []
+            // A thread that only passes a card stops a little before it and goes on after it. So it is seen to be tied to
+            // nothing there. As a break in the line it costs next to nothing, unlike cutting the cards out.
+            let gaps = passed.isEmpty ? [] : route.stretches(in: passed.map { plan.frames[$0].insetBy(dx: -look.threadGap, dy: -look.threadGap) })
+            // No thread goes back and forth more than this.
+            let length = 3 * (route.bounds.width + route.bounds.height), breaks = Dashes(leaving: gaps, dash: [], length: length)
             if board.picked.contains(thread.id) {
                 context.setLineCap(.round)
-                context.setLineDash(phase: 0, lengths: [])
+                context.setLineDash(phase: 0, lengths: breaks.lengths)
                 context.setStrokeColor(look.accent.withAlphaComponent(0.45).cgColor)
                 context.setLineWidth(width + 8 / zoom)
                 context.addPath(route.path)
@@ -118,14 +122,8 @@ final class Painter {
             }
             context.setStrokeColor(color.cgColor)
             context.setLineWidth(width)
-            // Dashes as fine as the eye can't tell apart are only slow.
-            if style.isDashed, zoom > 0.3 {
-                context.setLineCap(.butt)
-                context.setLineDash(phase: 0, lengths: [5, 4])
-            } else {
-                context.setLineCap(.round)
-                context.setLineDash(phase: 0, lengths: [])
-            }
+            context.setLineCap(dash.isEmpty ? .round : .butt)
+            context.setLineDash(phase: 0, lengths: dash.isEmpty ? breaks.lengths : Dashes(leaving: gaps, dash: dash, length: length).lengths)
             context.addPath(route.path)
             context.strokePath()
             context.setLineDash(phase: 0, lengths: [])
@@ -140,16 +138,6 @@ final class Painter {
         }
         context.restoreGState()
         if zoom >= board.readable { for index in shown { drawLabel(index, plan, camera, look, screen) } }
-    }
-
-    /// A thread that only passes a card stops a little before it and goes on after it. So it is seen to be tied to nothing there.
-    private func leaveOut(_ frames: [CGRect], _ all: CGRect, _ look: BoardLook, _ context: CGContext) {
-        for frame in frames {
-            let gap = frame.insetBy(dx: -look.threadGap, dy: -look.threadGap), corner = min(look.corner, frame.height / 3, frame.width / 3) + look.threadGap
-            context.addRect(all.union(gap).insetBy(dx: -40, dy: -40))
-            context.addPath(CGPath(roundedRect: gap, cornerWidth: corner, cornerHeight: corner, transform: nil))
-            context.clip(using: .evenOdd)
-        }
     }
 
     func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {

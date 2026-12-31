@@ -18,6 +18,17 @@ struct CameraTests {
         ])
         #expect(plan.passed(byThread: 0) == [1])
         #expect(plan.passed(byThread: 1).isEmpty)
+        // From 100 to 400 across, past 200 to 300 with 7 on each side.
+        let gaps = plan.routes[0]!.stretches(in: [plan.frames[1].insetBy(dx: -7, dy: -7)])
+        #expect(gaps.count == 1 && isNear(gaps[0].lowerBound, 93, 0.01) && isNear(gaps[0].upperBound, 207, 0.01))
+        #expect(Dashes(leaving: gaps, dash: [], length: 300).lengths.prefix(2).map { ($0 * 10).rounded() / 10 } == [93, 114])
+        #expect(Dashes(leaving: [], dash: [5, 4], length: 300).lengths == [5, 4] && Dashes(leaving: [], dash: [], length: 300).lengths.isEmpty)
+        // Dashes stop in time, and go on where the gap ends.
+        let dashed = Dashes(leaving: [20...50], dash: [5, 4], length: 5_000).lengths
+        #expect(dashed.reduce(0, +) >= 5_000 && dashed.allSatisfy { $0 <= 30 }, "However long it is, it stays dashed")
+        #expect(Array(dashed.prefix(8)) == [5, 4, 5, 4, 2, 30, 5, 4])
+        // One gap where two things overlap.
+        #expect(plan.routes[0]!.stretches(in: [CGRect(x: 200, y: 0, width: 50, height: 50), CGRect(x: 240, y: 0, width: 50, height: 50)]).count == 1)
     }
 
     @Test("A place in the view is the same place on the board, there and back")
