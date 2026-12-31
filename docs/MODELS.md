@@ -8,14 +8,14 @@ A proposal for how the app connects to a language model. Nothing of it is built,
 - Apple's model stays the default until the author picks another. One choice for everything, and a different one per job where wanted.
 - A book goes online only after a yes for that book and that service. It is read when the author says so, not by itself.
 - Before the yes the app shows how much text it is, not an amount of money.
-- First to build: the door itself with Apple's model behind it, then one model on this Mac, then family ties for the People board.
+- First to build: the door itself with Apple's model behind it, then online models with the author's own key, then family ties for the People board. Models on this Mac come later.
 
 **For the author to decide**
 
 1. **Does online reading start by itself, or with a button?** Recommended: a button. It keeps sending and cost in sight.
 2. **One yes per book and service, for all jobs?** Recommended: yes.
 3. **Amount of text, or money?** Recommended: text, with a link to the prices.
-4. **A signing certificate before the first key?** Recommended: yes. Apple's costs a yearly fee.
+4. **Sign the app with a certificate before the first key?** Recommended: yes. This Mac already has suitable ones from Apple, so there is no new fee. Whether to use one is still open.
 
 Six pictures go with this, each light and dark: adding a model, the key, the yes, a model for each job, no credit left, and the quick change. They are drawn from real views off screen, with invented words, and kept outside the repository.
 
@@ -55,7 +55,7 @@ Nothing is asked at first launch. Without a model everything works as today.
 
 - **The try-out** uses a page we invented. It checks that names come back, that quotes stand in the text, and how long it took. So "It works" means it works for this job, not only that something answered. For an online model it costs a fraction of a cent.
 - **The key** lives in the Mac's keychain. It is never in the book's file, the settings file, a log or an error message. After it is pasted it can be replaced or removed, not shown.
-- **Before keys: a signing certificate.** The app is signed without one today. As far as Apple's notes tell, macOS then takes each new build for a different app, and would ask for permission to read the key after every update. Not tried, because that would have made this Mac ask.
+- **Before keys: a signing certificate.** The app is signed without one today, though this Mac has suitable ones. As far as Apple's notes tell, macOS then takes each new build for a different app, and would ask for permission to read the key after every update. Not tried, because that would have made this Mac ask.
 
 **When something is wrong.** The words stand where the job is, never over the page. What was found stays.
 
@@ -213,13 +213,13 @@ public protocol LanguageModel: Sendable {
 | | Step | What the author has after it |
 | --- | --- | --- |
 | 1 | The boundary, with Apple's model behind it and the three jobs moved onto it | Nothing new. It must find the same as before |
-| 2 | Ollama and LM Studio, the helper, adding a model, the try-out | A stronger model with nothing sent |
+| 2 | Certificate, keychain, the helper, the yes, what was sent, adding a model, the try-out, Anthropic and one more | Online models |
 | 3 | Ties for the People board, measured on a public-domain novel | **A People board with people in it** |
-| 4 | Certificate, keychain, the yes, what was sent, Anthropic and one more | Online models |
-| 5 | The rows per job, other services, traits and facts in the same reading | Choice |
+| 4 | The rows per job, other services, traits and facts in the same reading | Choice |
+| 5 | Ollama and LM Studio | A stronger model with nothing sent, on a Mac that can run one |
 | 6 | Ask me something, wording, critique, each with a proposal of its own | |
 
-If the author has no local model and doesn't want one, step 4 comes before 3.
+Online comes before local, because the author wants to choose among services, and a Mac with 16 GB can't run the big local models.
 
 **Costly to change later**
 
