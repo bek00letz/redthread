@@ -182,6 +182,7 @@ final class PlaceButton: NSButton {
     private static func gap(_ font: NSFont) -> NSTextAttachment {
         let size = NSSize(width: (font.pointSize * 3).rounded(), height: (font.ascender - font.descender).rounded(.up)), gap = NSTextAttachment()
         let radius = max(3, (font.pointSize / 5).rounded()), tint = HoleLook.tint
+        // The system draws it when it needs it, on any thread.
         gap.image = NSImage(size: size, flipped: false) { @Sendable room in
             tint.setFill()
             NSBezierPath(roundedRect: room, xRadius: radius, yRadius: radius).fill()

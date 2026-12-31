@@ -160,7 +160,7 @@ struct CardTests {
             let mara = try id("Mara", reader), before = session.project
             func question(_ reader: BookReader, _ session: ProjectSession) -> CardQuestion? {
                 let doubts = reader.questions(about: mara).filter {
-                    switch $0.subject { case .twoFacts, .dates: true; case .who, .whose, .countedFrom: false }
+                    switch $0.subject { case .twoFacts, .dates: true; case .who, .whose, .family, .countedFrom: false }
                 }
                 return StoryCard(mara, in: reader.reading!, questions: doubts, follow: reader.place, chapter: chapter(session))?.question
             }

@@ -149,8 +149,10 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 | `is-a` | One name, and `answer`: `person` or `place` |
 | `mention` | One passage, and the item it means as subject. The item may not be in the project yet. |
 | `inside`, `not-inside` | The inner place, then the outer |
+| `related`, `not-related` | Two people, and what they are or were taken for in `answer`: `married`, `siblings` or `parent`, with the parent first |
 
 - A later answer to the same question replaces the earlier one. The order of the list is the order they were given.
+- **`related` and `not-related` came to 1.2 later,** without a new number. A program that doesn't know them carries them along and reads them as nothing. `OlderBuildTests` lets the builds people have show it, also for a kind that nobody writes yet.
 - **Names are words in the text,** not links to a card. Renaming only the card changes no answer. Renaming everywhere goes through `Project.rename`, which changes both. [RENAMING.md](RENAMING.md) says how the places are found.
 - `Packages/StoryMemory` turns these into its own type and back, in one file. `ProjectCore` knows nothing about the memory.
 
@@ -440,7 +442,7 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 - **What an older program does with a new field** when it edits: a field on a scene, section, item or decision stays with that record, and is copied when the scene or section is duplicated. A field on a paragraph is copied to both halves when the paragraph is split, so nothing that must be unique belongs there. Passages follow the words only in `decisions`.
 - **A new field is written after all those that were there before,** where an older program writes what it doesn't know. So the file stays the same, byte for byte, whoever saves it.
 - Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
-- **No book may become unreadable or read-only for a build that people have.** `Tools/OlderBuild/run.py` takes those builds' own file code from git, lists them in `builds.txt`, and lets them take turns with this one on the same books.
+- **No book may become unreadable or read-only for a build that people have.** `Tools/OlderBuild/run.py` takes those builds' own code for files and for reading from git, lists them in `builds.txt`, and lets them take turns with this one on the same books.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
 
 ### What each version added

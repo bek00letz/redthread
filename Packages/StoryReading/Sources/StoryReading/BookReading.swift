@@ -67,6 +67,26 @@ public struct BookReading: Sendable {
     }
 
     public func entity(_ id: ItemID) -> StoryEntity? { record.entity(current(id)) }
+    /// Whom the author said to be family of somebody, or who is by name like "Mrs. John Vance", and what they are to them.
+    public func family(of id: ItemID) -> [(id: ItemID, relative: Relative, answer: FamilyAnswer)] {
+        let id = current(id)
+        let said = project.decisions.compactMap(FamilyAnswer.init)
+        let byName = facts.marriages.compactMap { tie -> FamilyAnswer? in
+            guard let one = record.entity(tie.one)?.label, let two = record.entity(tie.two)?.label,
+                  // The author's word counts, whatever they said the two are.
+                  !said.contains(where: { $0.world == tie.world && Set([$0.one, $0.two]) == [one, two] }) else { return nil }
+            return FamilyAnswer(one, two, tie.relation, in: tie.world, isTrue: true)
+        }
+        return (said + byName).filter(\.isTrue).compactMap { answer in
+            func who(_ name: String) -> ItemID? {
+                let all = record.entities(named: name, in: answer.world), exact = all.filter { $0.label == name }
+                return all.count == 1 ? all[0].id : exact.count == 1 ? exact[0].id : nil
+            }
+            guard let one = who(answer.one), let two = who(answer.two), one != two, [one, two].contains(id) else { return nil }
+            let other = one == id ? two : one
+            return (other, facts.relative(other, of: id, answer.relation, isParent: other == one), answer)
+        }
+    }
     public func facts(about id: ItemID) -> [Fact] { facts.facts(about: .item(current(id))) }
     /// The section words were in when they were read, also those of a footnote or a caption.
     public func section(of passage: Passage) -> SectionID? { homes[passage.block] }
@@ -81,7 +101,11 @@ extension BookReading {
         model: ModelState, after previous: BookReading?
     ) {
         self.project = project
-        self.record = memory.record
+        var record = memory.record
+        // The memory goes by the names alone. The facts know more about whom they may mean.
+        let settled = SettledQuestions(project, record)
+        record.questions = facts.whoIsWho.compactMap(settled.withoutRefused)
+        self.record = record
         spellings = memory.record.spellings
         self.timeline = timeline
         self.facts = facts
@@ -104,9 +128,8 @@ extension BookReading {
             }
         }
         self.homes = homes
-        let settled = SettledQuestions(project, memory.record)
         let all = BookQuestion.askingWhoFirst(
-            BookQuestion.all(memory.record, facts.questions.compactMap(settled.withoutRefused), facts.pairs, timeline), memory.record, settled.left
+            BookQuestion.all(record, facts.questions.compactMap(settled.withoutRefused), facts.likelyTies, facts.pairs, timeline), record, settled.left
         )
         putOff = settled.putOff(among: all)
         questions = all.enumerated().sorted { one, two in

@@ -4,7 +4,7 @@
     run.py              every build in builds.txt
     run.py <commit>     only this one
 
-The older build's own file code is taken from git and compiled with main.swift. The tests in `OlderBuildTests` then take
+The older build's own code for files and for reading is taken from git and compiled with main.swift. The tests in `OlderBuildTests` then take
 turns with it on the same files. Nothing is installed, no window opens, and no book of anybody's is touched.
 """
 import io
@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BUILD = Path(os.environ.get("PACKAGE_BUILD", ROOT / ".build/packages"))
 CORE = "Packages/ProjectCore"
+READING = "Packages/StoryReading"
 JOBS = [] if "GITHUB_ACTIONS" in os.environ else ["-j", "2"]
 
 
@@ -43,15 +44,13 @@ def tool(name):
     """Compiles the older file code with main.swift, and says where the program is."""
     full = commit(name)
     folder = ROOT / ".build/older" / full
-    package = folder / CORE
+    package = folder / READING
     if not package.exists():
         folder.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(fileobj=io.BytesIO(git("archive", full, CORE))) as archive:
+        with tarfile.open(fileobj=io.BytesIO(git("archive", full, "Packages"))) as archive:
             archive.extractall(folder, filter="data")
         with open(package / "Package.swift", "a") as manifest:
-            manifest.write(
-                '\npackage.targets.append(.executableTarget(name: "OlderBuild", dependencies: ["ProjectModel", "ProjectFile"]))\n'
-            )
+            manifest.write('\npackage.targets.append(.executableTarget(name: "OlderBuild", dependencies: ["StoryReading", core, session]))\n')
     source = package / "Sources/OlderBuild/main.swift"
     source.parent.mkdir(exist_ok=True)
     text = (HERE / "main.swift").read_text()

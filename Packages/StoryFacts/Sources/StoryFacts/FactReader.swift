@@ -28,12 +28,19 @@ public struct FactReading: Sendable {
     public internal(set) var questions: [Fact] = []
     /// Two that don't seem to fit.
     public internal(set) var pairs: [Pair] = []
+    /// What the memory asks, narrowed to what the book leaves open, and who else may be one person.
+    public internal(set) var whoIsWho: [MemoryQuestion] = []
+    /// Who may be family, though the book never says it in one place. A question, and never a fact.
+    public internal(set) var likelyTies: [LikelyTie] = []
+    /// Who is married by their very names: John Vance and "Mrs. John Vance". Nothing to ask, but the author can say no.
+    public internal(set) var marriages: [LikelyTie] = []
     public internal(set) var report = FactReport()
     /// What is still to be asked, each question once, in reading order.
     public internal(set) var open: [OpenPhrase] = []
     /// Hand this to the next reading.
     public internal(set) var cache = FactCache()
 
+    var who: WhoIsWho?
     var pages: [Page] = []
     var finders: [Finder] = []
     /// What was cut out of each page.
@@ -42,6 +49,12 @@ public struct FactReading: Sendable {
 
     /// What a card shows about one person or place.
     public func facts(about who: Who) -> [Fact] { facts.filter { $0.owner == who } }
+
+    /// What somebody is to another, once it is known how they are family.
+    /// - Parameter isParent: of a parent and a child, whether the first one is the parent.
+    public func relative(_ other: ItemID, of one: ItemID, _ relation: LikelyTie.Relation, isParent: Bool) -> Relative {
+        who?.relative(other, of: one, relation, isParent: isParent) ?? .sibling
+    }
 
     /// Which of look, light, sound and smell nothing was found about, for a place. It says only that. Where a word near the
     /// place hints that the book may say something after all, the sense is left out.
@@ -177,6 +190,11 @@ public struct FactReader: Sendable {
         let merged = Self.joined(found)
         reading.facts = merged.filter { $0.owner != nil }
         reading.questions = merged.filter { $0.owner == nil }
+        let who = WhoIsWho(record, reading.pages, reading.finders.first?.people, ties: merged.filter { $0.kind == .ties })
+        reading.whoIsWho = who.questions()
+        reading.marriages = who.marriages()
+        reading.likelyTies = who.ties(besides: reading.whoIsWho)
+        reading.who = who
         reading.pairs = Clashes(facts: found, finders: reading.finders).pairs(besides: answers, and: read.pairs)
         return reading
     }

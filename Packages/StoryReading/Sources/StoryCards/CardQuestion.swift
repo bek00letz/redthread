@@ -72,6 +72,12 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
             passages = [fact.words]
             words = "Is this about \(reading.called(entity, chapter))?"
             answers = [Answer(title: "Yes", reply: .one(entity.id)), Answer(title: "No", reply: .notOne(entity.id))]
+        case .family(let tie):
+            // From this card: "Is Ada Holm Mr. Holm’s daughter?"
+            let other = entity.id == tie.one ? tie.two : tie.one
+            let relative = reading.facts.relative(other, of: entity.id, tie.relation, isParent: other == tie.one)
+            words = "Is \(name(other)) \(CardWords.whose(name(entity.id))) \(relative.rawValue)?"
+            answers = yesOrNo
         case .twoFacts(let pair):
             (facts, asksToChange) = ([pair.first, pair.second], true)
             words = "These two don’t seem to match. If one is wrong, click it to change it."

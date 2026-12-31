@@ -10,10 +10,13 @@
 //   OlderBuild free <book> <file>            takes a picture out of every version
 //   OlderBuild record <book> <journal> <words>   writes, and is gone before it saves
 //   OlderBuild recover <book> <journal>      what it brings back from a journal, and saves that
+//   OlderBuild read <book> <folder>          who and what it finds in the text, and what it would ask the author
 
 import Foundation
 import ProjectFile
 import ProjectModel
+import ProjectSession
+import StoryReading
 
 func say(_ words: String) { FileHandle.standardOutput.write(Data((words + "\n").utf8)) }
 
@@ -31,7 +34,27 @@ func write(_ words: String, in project: inout Project, _ ids: inout IdentityMake
     try project.type(words + " ", replacing: 0..<0, in: first, ids: &ids)
 }
 
-func run() throws {
+/// Reads with that build's own rules and no model. Everything is said in words, so two books can be compared.
+@MainActor func read(_ book: URL, in folder: URL) async throws {
+    let opened = try OpenedProject.open(book, folders: WorkFolders(root: folder, fileExtension: "project"))
+    let reader = BookReader(ProjectSession(opened), model: nil)
+    var looks = 0
+    while !(reader.reading != nil && reader.isCurrent) {
+        looks += 1
+        if looks > 6000 { throw CocoaError(.userCancelled) }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    guard let reading = reader.reading else { return }
+    func name(_ id: ItemID) -> String { reading.entity(id)?.label ?? "nobody" }
+    for id in reading.order { say("found \(name(id)), \(reading.facts(about: id).count) facts") }
+    for question in reader.questions {
+        let kind = String(describing: question.subject).prefix { $0 != "(" }
+        say("asks \(kind) about \(question.about.map(name).joined(separator: " and ")): \(question.passages.map(\.quote.string).joined(separator: " / "))")
+    }
+    say("lost \(reading.lostAnswers.count)")
+}
+
+func run() async throws {
     guard arguments.count >= 2 else { throw CocoaError(.featureUnsupported) }
     func url(_ index: Int) -> URL { URL(filePath: arguments[index], directoryHint: .isDirectory) }
     var ids = IdentityMaker(), book = try ProjectPackage.open(url(1))
@@ -80,12 +103,13 @@ func run() throws {
             say("separate copy")
             try copy.save(to: url(2).appending(path: "copy", directoryHint: .isDirectory))
         }
+    case "read": try await read(url(1), in: url(2))
     default: throw CocoaError(.featureUnsupported)
     }
 }
 
 do {
-    try run()
+    try await run()
 } catch {
     FileHandle.standardError.write(Data("\(error)\n".utf8))
     exit(2)
