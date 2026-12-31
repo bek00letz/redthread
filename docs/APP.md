@@ -103,7 +103,7 @@
 ## Find and replace
 
 - **`BookFinder` searches the author's text, never what the page shows.** It works away from the main thread, keeps every section ready, and reads only the ones that changed. Quotation marks the app draws and the numbers of footnotes can't be found.
-- **`FindPattern` is the one answer to what matches.** Quotation marks and apostrophes of every shape are the same, and so are composed and decomposed accents and spaces of every width. A plain letter finds the accented one, an accented letter only itself. `FindTests` compares it with a slow, plain search over random text.
+- **`FindPattern` is the one answer to what matches.** Curly and straight quotation marks are the same, and so are curly and straight apostrophes, accents typed as one character or as two, and spaces that don't break. «These» are only found as themselves. A plain letter finds the accented one, an accented letter only itself. `FindTests` compares it with a slow, plain search over random text.
 - **What isn't searched:** notes, descriptions of pictures and what was kept of joined scenes, because none of it could be shown.
 - **`BookSearch` holds what is looked for, what was found and where the author is.** The bar and the list both show it, so they can't disagree. When the project changes, the current place and what was unticked go along with the text.
 - **`ReplacePlan` is the preview and the order.** The list draws its sentences from it, and `ProjectSession.replaceAll` does exactly it, through `Project.rename`: every paragraph has to read as it did in the preview, or nothing changes. It is a `largeChange`, so a version is saved first and it doesn't count as writing.
