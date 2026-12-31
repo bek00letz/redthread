@@ -134,8 +134,12 @@ final class PeopleTests: AppTestCase {
         XCTAssertTrue(places.exists && keepApart.isEnabled, "What they said so far is gone")
         window.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back to the card'")).firstMatch.click()
         assertComes(card, "The card")
+        // The keyboard was on the page. Now it is here, so a number is an answer and no letter in the book.
+        let words = text
         correct("This is two people")
         assertComes(places, "The places")
+        app.typeText("2")
+        XCTAssertEqual(text, words, "A number was written into the book")
         app.typeKey(.escape, modifierFlags: [])
         assertComes(card, "Escape leads back to the card")
         app.typeKey(.escape, modifierFlags: [])

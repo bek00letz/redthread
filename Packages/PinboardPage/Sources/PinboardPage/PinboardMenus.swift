@@ -140,7 +140,8 @@ extension PinboardController {
 
     // MARK: Small panels
 
-    /// It hangs from what it is about.
+    /// It hangs from what it is about. When it closes, `KeyboardDesk` gives the keyboard back to the board. Nobody does it
+    /// here: a field also ends when the author clicks elsewhere, and by then they may be typing there.
     private func open(_ content: NSViewController, from id: BoardID) {
         guard let rect = board.place(of: id)?.intersection(board.bounds), !rect.isNull else { return }
         panel.open(content, .beside(rect, of: board, .maxY))
@@ -152,7 +153,6 @@ extension PinboardController {
         open(WordsField("A few words", thread.label.string, hint: "Such as “paid for it”") { [weak self] words in
             self?.panel.close()
             if let words, words != thread.label.string { self?.attempt { try session.labelThread(thread.id, words) } }
-            self?.focus()
         }, from: BoardID(thread.id.uuid))
     }
 
@@ -181,7 +181,6 @@ extension PinboardController {
                     }
                 }
             }
-            self?.focus()
         }, from: name(pin.id))
     }
 
@@ -196,7 +195,6 @@ extension PinboardController {
         let page = OwnerPage(guide.choices, chosen: owners) { [weak self] subject in
             self?.panel.close()
             if let subject { self?.attempt { owners.contains(subject) ? try self?.desk.take(ids, from: subject) : try self?.desk.give(ids, to: subject) } }
-            self?.focus()
         }
         open(page, from: name(first.id))
     }

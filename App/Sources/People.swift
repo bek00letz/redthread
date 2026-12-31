@@ -14,7 +14,7 @@ import StoryReading
 ///
 /// While the author writes, nothing here moves, changes or asks. It comes up to date when they turn to the app, which
 /// `WritingAttention` knows, and not before.
-final class PeopleController: NSViewController {
+final class PeopleController: NSViewController, KeyboardKeeper {
     /// Nil in a project that can only be looked at.
     let reader: BookReader?
     private let session: ProjectSession
@@ -202,6 +202,7 @@ final class PeopleController: NSViewController {
         let hadKeyboard = hasKeyboard
         for other in pages where other !== page { other.view.isHidden = true }
         page.view.isHidden = false
+        // A list takes it for itself once more when a click in it is done. By then it is out of sight, and `KeyboardDesk` asks here.
         if hadKeyboard { focus() }
         page.view.fadeIn()
     }
@@ -267,11 +268,15 @@ final class PeopleController: NSViewController {
 
     // MARK: Several with one name
 
+    /// They asked for this page, and its numbers and Escape are for the keyboard. A click on a button leaves that where it
+    /// was, and on the page a number would be written into the book.
     private func tellApart(_ id: ItemID) {
+        beforeKeeping()
         session.attention.turned()
         guard let new = reader?.separation(of: id) else { return NSSound.beep() }
         (separation, turned) = (new, [])
         showApart(isAnother: true)
+        focus()
     }
 
     private func showApart(isAnother: Bool = false) {

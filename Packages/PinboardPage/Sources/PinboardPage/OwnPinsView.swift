@@ -146,7 +146,6 @@ public final class OwnPinsView: NSView {
         session.endRun()
         let page = NotePage(session, desk.clipboard, jotting) { [weak self] in self?.panel.close() }
         panel.open(page, size: NSSize(width: 280, height: 180), .beside(row.bounds, of: row, .minX))
-        page.focus()
     }
 
     private func closed() {
@@ -162,7 +161,7 @@ public final class OwnPinsView: NSView {
 }
 
 /// A note in a small panel, to write in.
-private final class NotePage: NSViewController {
+private final class NotePage: NSViewController, KeyboardKeeper {
     private let paper: NotePaper
 
     init(_ session: ProjectSession, _ clipboard: Clipboard, _ jotting: Jotting, _ done: @escaping () -> Void) {
@@ -177,10 +176,6 @@ private final class NotePage: NSViewController {
     required init?(coder: NSCoder) { nil }
 
     override func loadView() { view = paper }
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        focus()
-    }
     func focus() { paper.editor.focus() }
 }
 

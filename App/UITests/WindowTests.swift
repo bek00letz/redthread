@@ -801,12 +801,8 @@ final class WindowTests: AppTestCase {
                 MainActor.assumeIsolated { self.keepScreen(picture) }
             }
         }
-        point(title, 0.3, 0.5)
-            .click(forDuration: 0.6, thenDragTo: target, withVelocity: .init(CGFloat(Self.dragSpeed)), thenHoldForDuration: holding)
+        drag(point(title, 0.3, 0.5), to: target, holding: holding)
     }
-
-    /// Points in a second, about as fast as a careful hand.
-    private static let dragSpeed = 300.0
 
     func testDraggingASceneToAnotherChapter() {
         launch("dragging scene", ["RehearsalSample": "novel", "RehearsalLook": "dark"])

@@ -388,6 +388,7 @@ extension BoardView {
     public override func menu(for event: NSEvent) -> NSMenu? { menu(at: place(of: event)) }
 
     public override func rightMouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
         if let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) } else { super.rightMouseDown(with: event) }
     }
 
