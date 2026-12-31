@@ -2,6 +2,7 @@ import AppKit
 import ProjectEditor
 import ProjectModel
 import ProjectSession
+import WordOpening
 
 /// One window for one project: what is in it on the left, the page on the right.
 final class ProjectWindowController: NSWindowController {
@@ -10,6 +11,11 @@ final class ProjectWindowController: NSWindowController {
     /// Set while the author looks back at older versions.
     var versions: VersionsController?
     let versionsToolbar = VersionsToolbar()
+    /// Set while the author looks over the chapters and scenes of a book that came from a Word file.
+    var lookOver: LookOverController?
+    var lookOverToolbar: LookOverToolbar?
+    /// What is remembered of that file, if there was one.
+    let arrival: Arrival?
     private(set) var writingToolbar: NSToolbar?
     /// Said once, for a moment.
     private var passing: Message?
@@ -24,6 +30,7 @@ final class ProjectWindowController: NSWindowController {
     init(_ session: ProjectSession, note: Message.Note?) {
         self.session = session
         self.note = note
+        arrival = Arrival.of(session.project.id, in: session.folders)
         split = ProjectSplitController(session)
         let window = ProjectWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1080, height: 760),
@@ -32,8 +39,12 @@ final class ProjectWindowController: NSWindowController {
         )
         super.init(window: window)
         window.contentViewController = split
-        // While looking back the rows are out of sight, so nothing may move them.
-        window.onStep = { [weak self] in if self?.versions == nil { self?.split.stepRow($0) } else { NSSound.beep() } }
+        window.onStep = { [weak self] step in
+            guard let self else { return }
+            if let lookOver { return lookOver.step(step) }
+            // While looking back the rows are out of sight, so nothing may move them.
+            if versions == nil { split.stepRow(step) } else { NSSound.beep() }
+        }
         window.minSize = NSSize(width: 380, height: 320)
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed
@@ -51,6 +62,7 @@ final class ProjectWindowController: NSWindowController {
         split.onMessage = { [weak self] message in self?.act(message) }
         split.onPutAway = { [weak self] message in
             self?.putAway.append(message)
+            if message.action == .lookOver { Arrival.putAway(session.project.id, in: session.folders) }
             self?.refreshMessages()
         }
         window.layoutIfNeeded()
@@ -133,6 +145,7 @@ final class ProjectWindowController: NSWindowController {
         if let note { messages.append(.note(note)) }
         if case .broughtBack = session.recovery { messages.append(.broughtBack) }
         if let notice = Message.notices(session.package.notices) { messages.append(notice) }
+        if let arrival, !arrival.isPutAway { messages.append(.arrived(arrival.words)) }
         split.show(messages.first { !putAway.contains($0) })
     }
 
@@ -146,12 +159,21 @@ final class ProjectWindowController: NSWindowController {
             refreshMessages()
         case .saveCopy: document.saveAs(nil)
         case .tryAgain, .saveNow: document.save(nil)
+        case .lookOver: lookOverChapters(nil)
+        case .showInFinder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case nil: break
         }
     }
 }
 
 extension ProjectWindowController: NSWindowDelegate {
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        // What was arranged isn't in the book yet, so closing asks about that first.
+        guard let lookOver, lookOver.isBusy || lookOver.arrangement.isChanged else { return true }
+        lookOver.leave(sender)
+        return false
+    }
+
     func windowDidResize(_ notification: Notification) {
         window?.saveFrame(usingName: "Project")
         split.fitSidebar()
@@ -215,7 +237,7 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
 
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
-        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): versions == nil && split.editor != nil && session.isEditable
+        case #selector(showStyles(_:)), #selector(showStylesAtCursor(_:)): isWriting && split.editor != nil && session.isEditable
         default: true
         }
     }

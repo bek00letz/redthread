@@ -1,0 +1,1 @@
+../WordFilesTests/Support.swift

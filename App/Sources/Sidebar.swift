@@ -584,8 +584,7 @@ final class SidebarCell: NSTableCellView {
         mark.isHidden = !item.isUnwritten
         mark.toolTip = "Not written yet"
         labelMark.label = item.label
-        var spoken = item.hasOwnTitle ? "\(item.name), \(item.title)" : item.title
-        if case .scene = item.id, !item.hasOwnTitle { spoken = "\(item.name), \(item.title)" }
+        var spoken = [item.nameBeside, item.title].compactMap(\.self).joined(separator: ", ")
         if item.isUnwritten { spoken += ", not written yet" }
         if let label = item.label { spoken += ", label \(label.name.string)" }
         label.setAccessibilityLabel(spoken)
@@ -600,7 +599,7 @@ final class SidebarCell: NSTableCellView {
         let field = NamingField(font: label.font)
         field.stringValue = item.hasOwnTitle ? item.title : ""
         field.placeholderString = item.title
-        field.setAccessibilityLabel("Title of \(item.name)")
+        field.setAccessibilityLabel(item.titleFieldName)
         field.delegate = delegate
         self.field = field
         addSubview(field)
@@ -797,6 +796,7 @@ final class SidebarRowView: NSTableRowView {
     private func update() {
         selection.isHidden = !isSelected
         selection.place = place
+        dressArrow(place)
         for case let cell as SidebarCell in subviews { cell.place = place }
     }
 }

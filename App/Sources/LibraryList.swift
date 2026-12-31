@@ -242,7 +242,7 @@ extension LibraryListController: NSTableViewDataSource, NSTableViewDelegate {
 
     private func files(_ info: any NSDraggingInfo) -> [URL] {
         let found = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        return found.filter { $0.pathExtension == Product.fileExtension }
+        return found.filter { OpenableFiles.isProject($0) || OpenableFiles.isText($0) }
     }
 
     func tableView(

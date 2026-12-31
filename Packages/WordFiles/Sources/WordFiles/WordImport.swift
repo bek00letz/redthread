@@ -11,6 +11,9 @@ public struct WordImport: Sendable {
     /// Where each paragraph of the manuscript is now, so a line of the report can lead to it.
     /// Paragraphs that became titles or breaks are not listed.
     public let blocks: [Int: BlockID]
+    /// Which place of the structure each section and scene began at. One that began without a place is not listed.
+    public let sections: [SectionID: Int]
+    public let scenes: [SceneID: Int]
 
     /// Ready to be saved wherever the author likes.
     public func package() throws -> ProjectPackage {
@@ -36,6 +39,8 @@ private struct ProjectBuilder {
         var title = ""
         var note = ""
         var blocks: [(paragraph: Int, block: DraftBlock)] = []
+        /// The place it began at.
+        var place: Int?
         var isEmpty: Bool { title.isEmpty && note.isEmpty && blocks.isEmpty }
     }
 
@@ -49,6 +54,7 @@ private struct ProjectBuilder {
         var isMarked = false
         /// The heading level of its title. Headings in its text count from there.
         var level: Int
+        var place: Int?
         var opening: [(paragraph: Int, block: DraftBlock)] = []
         var scenes: [OpenScene] = []
     }
@@ -59,6 +65,8 @@ private struct ProjectBuilder {
     let rules: ProjectForm
     private var report: WordReport
     private var sections: [OpenSection] = []
+    private var placesOfSections: [SectionID: Int] = [:]
+    private var placesOfScenes: [SceneID: Int] = [:]
 
     init(manuscript: WordManuscript, structure: WordStructure, form: FormID) {
         self.manuscript = manuscript
@@ -84,6 +92,7 @@ private struct ProjectBuilder {
                 role: section.role, title: ExactString(section.title), in: section.zone, inside: parents.last?.id, ids: &ids
             )
             parents.append((section.depth, section.zone, id))
+            placesOfSections[id] = section.place
             try fill(id, with: section, in: &project, &blocks, &ids)
         }
         report.add(.sections, count: sections.count)
@@ -92,7 +101,8 @@ private struct ProjectBuilder {
         report.describePlaces { WordManuscript.beginning(of: $0, in: paragraphs) }
         let used = project.pictures
         return WordImport(
-            project: project, pictures: manuscript.pictures.filter { used.contains($0.key) }, report: report, blocks: blocks
+            project: project, pictures: manuscript.pictures.filter { used.contains($0.key) }, report: report, blocks: blocks,
+            sections: placesOfSections, scenes: placesOfScenes
         )
     }
 
@@ -117,6 +127,7 @@ private struct ProjectBuilder {
             switch place?.choice {
             case .section(let role, let zone, let depth)?:
                 begin(role, zone, depth, isMarked: place?.reasons == [.marked])
+                sections[sections.count - 1].place = index
                 if place?.usesParagraphAsTitle == true {
                     takeTitle(draft, index)
                     isTaken = true
@@ -129,7 +140,7 @@ private struct ProjectBuilder {
                     }
                 }
             case .scene?:
-                beginScene()
+                beginScene(at: index)
                 if place?.usesParagraphAsTitle == true {
                     takeSceneTitle(draft, index)
                     isTaken = true
@@ -172,10 +183,13 @@ private struct ProjectBuilder {
         return sections.count - 1
     }
 
-    private mutating func beginScene() {
+    private mutating func beginScene(at place: Int? = nil) {
         let section = currentSection()
-        if let last = sections[section].scenes.last, last.isEmpty { return }
-        sections[section].scenes.append(OpenScene())
+        if let last = sections[section].scenes.last, last.isEmpty {
+            sections[section].scenes[sections[section].scenes.count - 1].place = place ?? last.place
+            return
+        }
+        sections[section].scenes.append(OpenScene(place: place))
     }
 
     private mutating func takeTitle(_ draft: DraftParagraph, _ index: Int) {
@@ -260,7 +274,7 @@ private struct ProjectBuilder {
 
     // MARK: Filling
 
-    private func fill(
+    private mutating func fill(
         _ id: SectionID, with section: OpenSection, in project: inout Project, _ blocks: inout [Int: BlockID],
         _ ids: inout IdentityMaker
     ) throws {
@@ -287,6 +301,7 @@ private struct ProjectBuilder {
                 id: ids.make(), title: ExactString(scene.title), note: ExactString(scene.note), blocks: made(scene.blocks)
             )
         }
+        for (scene, draft) in zip(scenes, section.scenes) { placesOfScenes[scene.id] = draft.place }
         try project.setSection(ProjectSection(header: header, opening: opening, scenes: scenes))
     }
 

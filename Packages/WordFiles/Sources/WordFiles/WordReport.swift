@@ -4,11 +4,11 @@ import Foundation
 ///
 /// Every line has a count and a plain sentence, and its items say where each one was. Words that could not be
 /// brought across are in the items, so the author can always reach them.
-public struct WordReport: Hashable, Sendable {
-    public enum Outcome: Int, Hashable, Sendable, CaseIterable { case leftOut, changed, kept }
+public struct WordReport: Hashable, Sendable, Codable {
+    public enum Outcome: Int, Hashable, Sendable, Codable, CaseIterable { case leftOut, changed, kept }
 
     /// Where something was: the paragraph it was in or came after, counted from the start of the text.
-    public struct Place: Hashable, Sendable {
+    public struct Place: Hashable, Sendable, Codable {
         public var paragraph: Int
         /// How that paragraph begins, so it can be recognised.
         public var near: String
@@ -21,7 +21,7 @@ public struct WordReport: Hashable, Sendable {
         }
     }
 
-    public struct Item: Hashable, Sendable {
+    public struct Item: Hashable, Sendable, Codable {
         /// Nil when it belongs to no particular place, such as a page header.
         public var place: Place?
         /// The words themselves, or what is known about the thing.
@@ -33,7 +33,7 @@ public struct WordReport: Hashable, Sendable {
         }
     }
 
-    public struct Line: Hashable, Sendable, Identifiable {
+    public struct Line: Hashable, Sendable, Codable, Identifiable {
         public var subject: Subject
         public var count: Int
         public var items: [Item]
@@ -98,7 +98,7 @@ public struct WordReport: Hashable, Sendable {
 
 extension WordReport {
     /// Everything a report can speak of. In the order it is shown.
-    public enum Subject: String, Hashable, Sendable, CaseIterable {
+    public enum Subject: String, Hashable, Sendable, Codable, CaseIterable {
         // Left out when a Word file comes in.
         case tables, textBoxes, comments, equations, deletedText, hiddenText, unusedNotes, repeatedNotes
         case headersAndFooters, tableOfContents, linkedPictures, unreadablePictures, picturesInside, drawings

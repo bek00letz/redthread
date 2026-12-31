@@ -7,7 +7,7 @@ import Testing
 /// The same small book, shaped the way four programs write it.
 ///
 /// These were put together by hand after how those programs structure their files. They were NOT made by the
-/// programs themselves. Two tests use files that were: the one from macOS below, and the one LibreOffice saved,
+/// programs themselves. Three tests use files that were: the two from macOS below, and the one LibreOffice saved,
 /// in `OutsideTests`.
 @Suite("Files shaped like those of other programs")
 struct ProgramShapeTests {
@@ -130,5 +130,45 @@ struct ProgramShapeTests {
         // macOS leaves the address of a link out of the Word files it writes, so there is none to bring in.
         let body = try #require(try ZipReader(data, limits: .standard).read("word/document.xml", limit: 1 << 20))
         #expect(!String(decoding: body, as: UTF8.self).contains("example.com"))
+    }
+
+    /// Real files as well: a page is turned into Word by the converter that comes with macOS. There are no styles in
+    /// them, blank lines are paragraphs with an empty run, and only size and weight tell a heading.
+    @Test("a file really made by macOS from a web page or rich text", arguments: ["html", "rtf"])
+    func converted(_ kind: String) throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "converted-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func convert(_ from: String, _ to: String) throws {
+            let tool = try Process.run(URL(filePath: "/usr/bin/textutil"), arguments: [
+                "-convert", to, folder.appending(path: "book.\(from)").path, "-output", folder.appending(path: "book.\(to)").path,
+            ])
+            tool.waitUntilExit()
+            #expect(tool.terminationStatus == 0)
+        }
+        try Data("""
+            <html><head><meta charset="utf-8"><style>h1 { font: bold 20px Georgia } p { font: 13px Georgia; margin: 0 } .c { text-align: center }</style></head><body>
+            <h1>Chapter One: The lamp</h1><p>The lamp went out at <i>nine</i>, and nobody said a word.</p><p>“It knows the <b>way</b> back.”</p>
+            <p><br></p><p class="c">* * *</p><p><br></p><p>By morning the boat was tied where no boat could be.</p>
+            <h1>Chapter Two: High water</h1><p>Water stood in the cellar.</p><p><br></p><p>Later she counted the steps again.</p></body></html>
+            """.utf8).write(to: folder.appending(path: "book.html"))
+        if kind == "rtf" { try convert("html", "rtf") }
+        try convert(kind, "docx")
+        let manuscript = try WordManuscript.read(Data(contentsOf: folder.appending(path: "book.docx")))
+        var ids = IdentityMaker.repeatable(1)
+        let result = try manuscript.makeProject(manuscript.structure(), ids: &ids)
+        #expect(result.project.titles == ["Chapter One: The lamp", "Chapter Two: High water"])
+        #expect(result.project.sceneTexts == [
+            ["The lamp went out at nine, and nobody said a word.", "“It knows the way back.”"],
+            ["By morning the boat was tied where no boat could be."],
+            // A single blank line stays as it was written, and the author can make a scene of it.
+            ["Water stood in the cellar.", "", "Later she counted the steps again."],
+        ])
+        #expect(manuscript.structure().places.contains { $0.reasons == [.blankLine] && $0.choice == .text })
+        let inlines = result.project.inOrder.flatMap(\.blocks).flatMap(\.inlines)
+        for (word, style) in [("nine", InlineStyle.emphasis), ("way", .strong)] {
+            #expect(inlines.contains { if case .text(let text, let marks) = $0 { text.string == word && marks.styles == [style] } else { false } })
+        }
+        #expect(result.report.lines(.leftOut).isEmpty, "\(result.report.lines(.leftOut).map(\.sentence))")
     }
 }

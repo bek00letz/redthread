@@ -10,6 +10,8 @@ extension VersionFailure {
         case bringingBack(String?)
         /// Words that were found.
         case replacing
+        /// The chapters and scenes, as they were arranged on a copy.
+        case arranging
     }
 
     /// Whatever was about to change did not change, and the words say so wherever the author could wonder.
@@ -20,6 +22,7 @@ extension VersionFailure {
         case .bringingBack(let name?): "\(Quoted.name(name)) wasn’t brought back"
         case .bringingBack(nil): "The version wasn’t brought back"
         case .replacing: "The words weren’t replaced"
+        case .arranging: "The chapters and scenes weren’t changed"
         }
         // Bringing back starts with a version of what is there now. That is usually what failed.
         let calm = switch attempt {
@@ -27,6 +30,7 @@ extension VersionFailure {
         case .looking: "Nothing is lost. Your writing is still here."
         case .bringingBack: "Nothing was changed."
         case .replacing: "Nothing was changed."
+        case .arranging: "Your book is as it was."
         }
         let advice = switch self {
         case .readOnly: "This project can only be read here. Save a copy of it to change something."
@@ -35,6 +39,7 @@ extension VersionFailure {
         case .changedElsewhere: "Another Mac or app changed the file in the meantime. Save the project first, then try again."
         case .diskIsFull: "The disk is full. Make some room and try again."
         case .notAllowed: "The Mac doesn’t allow changes to the file. Check in the Finder that it isn’t locked."
+        case .keptChanging where attempt == .arranging: "The text changed in the meantime. Look it over again to change them."
         case .keptChanging: "The text kept changing while it was being saved. Pause for a moment, then try again."
         case .textChanged: "The text changed in the meantime. Look at what is found now, then try again."
         case .notSaved: "The file couldn’t be written. Try again in a moment, or save the project somewhere else."
@@ -73,10 +78,7 @@ extension SavedVersion {
 
 extension ProjectDifference.Section {
     /// What to call it in a list of chapters.
-    public var name: String {
-        guard let label = after ?? before else { return "" }
-        return label.title.isEmpty ? label.name : "\(label.name) · \(label.title)"
-    }
+    public var name: String { (after ?? before)?.full ?? "" }
 
     /// Everything that changed since the older state, in one line. The most telling comes first.
     public var words: String {

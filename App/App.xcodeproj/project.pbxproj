@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		F10000000000000000000001 /* ProjectCore in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000002 /* ProjectCore */; };
 		F10000000000000000000003 /* ProjectSession in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000004 /* ProjectSession */; };
+		F1000000000000000000002B /* WordFiles in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000002D /* WordFiles */; };
+		F1000000000000000000002C /* WordOpening in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000002E /* WordOpening */; };
 		F10000000000000000000005 /* ProjectEditor in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000006 /* ProjectEditor */; };
 		F10000000000000000000007 /* InventedText in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000008 /* InventedText */; };
 /* End PBXBuildFile section */
@@ -60,6 +62,8 @@
 			files = (
 				F10000000000000000000001 /* ProjectCore in Frameworks */,
 				F10000000000000000000003 /* ProjectSession in Frameworks */,
+				F1000000000000000000002B /* WordFiles in Frameworks */,
+				F1000000000000000000002C /* WordOpening in Frameworks */,
 				F10000000000000000000005 /* ProjectEditor in Frameworks */,
 				F10000000000000000000007 /* InventedText in Frameworks */,
 			);
@@ -129,6 +133,8 @@
 			packageProductDependencies = (
 				F10000000000000000000002 /* ProjectCore */,
 				F10000000000000000000004 /* ProjectSession */,
+				F1000000000000000000002D /* WordFiles */,
+				F1000000000000000000002E /* WordOpening */,
 				F10000000000000000000006 /* ProjectEditor */,
 				F10000000000000000000008 /* InventedText */,
 			);
@@ -184,6 +190,7 @@
 			packageReferences = (
 				F10000000000000000000022 /* XCLocalSwiftPackageReference "../Packages/ProjectCore" */,
 				F10000000000000000000023 /* XCLocalSwiftPackageReference "../Packages/ProjectSession" */,
+				F1000000000000000000002F /* XCLocalSwiftPackageReference "../Packages/WordFiles" */,
 				F10000000000000000000024 /* XCLocalSwiftPackageReference "../Packages/ProjectEditor" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -364,6 +371,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/ProjectCore;
 		};
+		F1000000000000000000002F /* XCLocalSwiftPackageReference "../Packages/WordFiles" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/WordFiles;
+		};
 		F10000000000000000000023 /* XCLocalSwiftPackageReference "../Packages/ProjectSession" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/ProjectSession;
@@ -379,6 +390,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000022 /* XCLocalSwiftPackageReference "../Packages/ProjectCore" */;
 			productName = ProjectCore;
+		};
+		F1000000000000000000002D /* WordFiles */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000002F /* XCLocalSwiftPackageReference "../Packages/WordFiles" */;
+			productName = WordFiles;
+		};
+		F1000000000000000000002E /* WordOpening */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000002F /* XCLocalSwiftPackageReference "../Packages/WordFiles" */;
+			productName = WordOpening;
 		};
 		F10000000000000000000004 /* ProjectSession */ = {
 			isa = XCSwiftPackageProductDependency;

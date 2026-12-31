@@ -75,6 +75,8 @@ public final class ProjectSession {
     public let recovery: OpenedProject.Recovery
     /// Only shows something, such as an older version. It has no file and no journal, and nothing can be written in it.
     public let isOnlyLooking: Bool
+    /// A copy to try things on, with an undo of its own. Nothing of it is kept until it is adopted.
+    public let isTrial: Bool
     /// What was given to look at, without marks.
     private var looked: Project?
     private let owner: ProjectSession?
@@ -124,6 +126,7 @@ public final class ProjectSession {
     ) {
         package = opened.package
         isOnlyLooking = false
+        isTrial = false
         owner = nil
         recovery = opened.recovery
         isUnnamed = opened.isUnnamed
@@ -145,11 +148,22 @@ public final class ProjectSession {
     /// Something to look at on the page, drawn by the same code as writing. Nothing of it reaches the disk, and
     /// nothing of it is counted as written.
     /// - Parameter owner: the session of the open project. Older versions share their pictures with it.
-    public init(lookingAt project: Project, folders: WorkFolders, besides owner: ProjectSession? = nil) {
+    public convenience init(lookingAt project: Project, folders: WorkFolders, besides owner: ProjectSession? = nil) {
+        self.init(outOfFile: project, folders: folders, besides: owner, isTrial: false)
+    }
+
+    /// A copy to rearrange before anything is decided: every command and undo work as always, and nothing of it
+    /// reaches the disk or the open project. `adopt` takes over what came of it.
+    public convenience init(trying project: Project, folders: WorkFolders, besides owner: ProjectSession? = nil) {
+        self.init(outOfFile: project, folders: folders, besides: owner, isTrial: true)
+    }
+
+    private init(outOfFile project: Project, folders: WorkFolders, besides owner: ProjectSession?, isTrial: Bool) {
         self.owner = owner
         looked = project
         package = ProjectPackage(project: project)
-        isOnlyLooking = true
+        isOnlyLooking = !isTrial
+        self.isTrial = isTrial
         recovery = .nothing
         isUnnamed = true
         memory = WindowMemory()
@@ -440,6 +454,8 @@ public final class ProjectSession {
         await flush()
         isClosed = true
         await journal.close(removing: discarding || !hasUnsavedChanges)
+        // The words in there are the author's too, and they chose not to keep them.
+        if isUnnamed, discarding { try? FileManager.default.removeItem(at: folders.arrival(project.id)) }
         if isUnnamed, discarding || package.savedState == nil && !hasUnsavedChanges {
             try? FileManager.default.removeItem(at: folders.draftFolder(project.id))
             try? FileManager.default.removeItem(at: folders.place(project.id))

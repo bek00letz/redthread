@@ -106,11 +106,11 @@ import Testing
     }
 
     @Test func everyKindOfDifferenceHasItsOwnWords() {
-        let label = ProjectDifference.Section.Label(name: "Chapter 3", title: "")
+        let label = ProjectDifference.Section.Label(name: "Chapter 3", title: "", full: "Chapter 3")
         let all = ProjectDifference.Section.Change.allInOrder
         let words = all.map { ProjectDifference.Section(id: SectionID(UUID()), before: label, after: label, changes: [$0]).words }
         #expect(Set(words).count == all.count && words.allSatisfy { !$0.isEmpty })
-        let together = ProjectDifference.Section(id: SectionID(UUID()), before: .init(name: "Chapter 2", title: "Fog"), after: label, changes: [.moved, .renamed, .text])
+        let together = ProjectDifference.Section(id: SectionID(UUID()), before: .init(name: "Chapter 2", title: "Fog", full: "Chapter 2 · Fog"), after: label, changes: [.moved, .renamed, .text])
         #expect(together.words == "The text changed, was called “Fog”, moved, was Chapter 2")
     }
 }

@@ -45,6 +45,15 @@ final class ProjectDocument: NSDocument {
         to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType
     ) -> Bool { true }
 
+    /// A book made from a Word file has its title before it has a file.
+    override var displayName: String! {
+        get {
+            guard fileURL == nil, let title = session?.project.title.string, !title.isEmpty else { return super.displayName }
+            return title
+        }
+        set { super.displayName = newValue }
+    }
+
     // MARK: Opening
 
     override nonisolated func read(from url: URL, ofType typeName: String) throws {

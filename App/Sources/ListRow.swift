@@ -7,6 +7,17 @@ protocol ListCell: NSView {
     func dress(_ place: RowLook.Place, isInHand: Bool)
 }
 
+extension NSTableRowView {
+    /// Gives the arrow that opens a row the colour that belongs to what it stands on. AppKit only knows light and dark, and
+    /// in dark mode its light arrow can't be seen on lavender.
+    func dressArrow(_ place: RowLook.Place) {
+        let sign = RowLook(.title, place, in: effectiveAppearance).sign
+        for case let arrow as NSButton in subviews where arrow.identifier == NSOutlineView.disclosureButtonIdentifier {
+            arrow.contentTintColor = place == .chosenWithKeyboard ? sign : nil
+        }
+    }
+}
+
 /// Shows which row is chosen, in the same way as the sidebar, and which one is pointed at.
 final class ListRowView: NSTableRowView {
     private let air: CGFloat
@@ -48,6 +59,7 @@ final class ListRowView: NSTableRowView {
     private func update() {
         selection.isHidden = !isSelected
         selection.place = place
+        dressArrow(place)
         for case let cell as any ListCell in subviews { cell.dress(place, isInHand: isSelected || isPointedAt) }
         needsDisplay = true
     }

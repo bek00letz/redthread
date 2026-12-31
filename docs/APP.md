@@ -45,6 +45,7 @@
 ## Footnotes and pictures
 
 - **Each is one character in the text,** U+FFFC, and `PageElement` is what is seen of it. So selecting, deleting, copying and undo need no rules of their own.
+- **A chapter's number is not said twice.** Titles such as “Chapter 1: The lamp”, “IV” or “Prologue” say which part they are, so the small line above them stays empty; its place is kept and nothing moves. `HeadingWords` in ProjectModel decides, for the page as for finding chapters in a Word file, and `SectionNames.beside` and `full` are the only way to put a name next to a title. The title itself is never changed, and where the two numbers differ only the author's shows.
 - **A footnote's number is counted, never saved,** through the whole book in reading order. `SectionEditor` keeps the count of each section.
 - **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
 - **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
@@ -82,6 +83,18 @@
 - **"Find it" goes through `find`,** which refuses any project but the missing one.
 - The window goes away once a project is open. It comes with ⇧⌘L, from the Dock, and by itself when the app has nothing else to show.
 
+## Word files
+
+- **Every file is opened in one place,** `DocumentController`, whether it comes from the menu, the Dock, the Finder or the library. A project becomes a document. Anything else goes to `WordOpener`, one file at a time, and is only ever read.
+- **Files from other writing apps can be chosen too,** so the app can say how to get a Word file out of them. In grey they would say nothing. `WordFileError` has the words, with a menu path only where it is certain.
+- **Looking over works on a copy** (`Arrangement`), before the book exists and after the author has written in it. Every step is one of the project's own changes on the text as it is, so words written since simply go along. Nothing is worked out again from the file.
+- **On an open book the copy is taken over by `ProjectSession.adopt`:** a version first, one undo, nothing counted as written. If the book changed in the meantime it refuses and says so.
+- **`Arrangement.offers` is the one list of what can be done with a row.** The buttons, the keyboard and VoiceOver all use it.
+- **Joining and splitting never cost a word.** A title that came from the file goes back into the text as a heading when there is no place for it, and blank lines come back. A test joins, splits and moves at random and compares every word.
+- **What came with the file is kept in `Arrivals`,** by project: the report, and why each chapter and scene begins where it does. It is written before the book is. The report is a file of its own, so damage to the rest can't cost its words. It stays after the bar is put away, and goes only with a book that is thrown away before it has a name.
+- **Quitting while looking over** keeps a new book as it is arranged then. On an open book, what was arranged and not yet taken over is dropped.
+- **Private things are off at every export,** whatever was chosen the last time.
+
 ## Versions
 
 - **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
@@ -113,7 +126,7 @@
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret and the rows opened or closed by hand (`Places`), the library's list (`Library`), and which files were open (`Open.json`).
 
 ## When something goes wrong
 

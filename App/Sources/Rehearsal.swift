@@ -51,6 +51,16 @@ enum Rehearsal {
     /// - Returns: true if this launch does not open the usual projects.
     static func start() -> Bool {
         if startLibrary() { return true }
+        if let file = value("RehearsalFile"), let data = Data(base64Encoded: file) {
+            // Opened like any file, by its address.
+            let url = Product.folders.root.appending(path: value("RehearsalName") ?? "The Late Boat.docx")
+            do {
+                try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
+                try data.write(to: url)
+            } catch { fatalError("The file can't be made: \(error)") }
+            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+            return true
+        }
         if let sample = value("RehearsalSample") {
             do { try open(sample) } catch { fatalError("The sample can't be made: \(error)") }
             return true

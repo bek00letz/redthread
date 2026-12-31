@@ -28,6 +28,8 @@ public struct ProjectDifference: Hashable, Sendable {
         public struct Label: Hashable, Sendable {
             public let name: String
             public let title: String
+            /// Both in one line, with nothing said twice.
+            public let full: String
         }
 
         public let id: SectionID
@@ -60,7 +62,11 @@ public struct ProjectDifference: Hashable, Sendable {
 
         let names = (old: SectionNames.all(in: old), new: SectionNames.all(in: new))
         func label(_ id: SectionID, _ project: Project, _ names: [SectionID: String]) -> Section.Label {
-            Section.Label(name: names[id] ?? "", title: SectionNames.line(project.sections[id]?.title.string ?? ""))
+            let name = names[id] ?? ""
+            return Section.Label(
+                name: name, title: SectionNames.line(project.sections[id]?.title.string ?? ""),
+                full: SectionNames.full(name, id, in: project)
+            )
         }
         let moved = Self.moved(from: old.outline, to: new.outline)
         let before = old.outline.all, after = new.outline.all

@@ -20,6 +20,8 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
     public var title: String
     /// What a section is, such as "Chapter 3". Read aloud before its title, and shown when it has none.
     public var name: String
+    /// The name where it is said beside the title. Nil when the title says it already, or is nothing but the name.
+    public var nameBeside: String?
     /// The title is the author's own, not something that stands in for one.
     public var hasOwnTitle: Bool
     /// A scene that is planned but not written.
@@ -35,6 +37,9 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
         let name = SectionNames.name(of: zone)
         return ContentsItem(id: .zone(zone), title: name, name: name, hasOwnTitle: false, isUnwritten: false, children: children)
     }
+
+    /// What VoiceOver calls the field its title is typed in.
+    public var titleFieldName: String { SectionNames.titleField(name, isSaid: hasOwnTitle && nameBeside == nil) }
 }
 
 public struct Contents: Hashable, Sendable {
@@ -74,6 +79,7 @@ public struct Contents: Hashable, Sendable {
                 // Its file could not be read. The place is kept, and the author is told.
                 return ContentsItem(
                     id: .section(node.section), title: "Can’t be read", name: names[node.section] ?? "",
+                    nameBeside: names[node.section],
                     hasOwnTitle: false, isUnwritten: false, children: children
                 )
             }
@@ -86,13 +92,13 @@ public struct Contents: Hashable, Sendable {
                 if title.isEmpty { title = SectionNames.firstWords(of: scene) }
                 return ContentsItem(
                     id: .section(section.id), title: title.isEmpty ? "Empty scene" : title, name: "Scene",
-                    hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, label: label(scene.header.record.labels),
+                    nameBeside: "Scene", hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, label: label(scene.header.record.labels),
                     children: children
                 )
             }
             return ContentsItem(
                 id: .section(section.id), title: title.isEmpty ? name : title, name: name,
-                hasOwnTitle: hasOwnTitle, isUnwritten: false, label: label(section.header.labels),
+                nameBeside: SectionNames.beside(name, section.id, in: project), hasOwnTitle: hasOwnTitle, isUnwritten: false, label: label(section.header.labels),
                 children: scenes(of: section) + children
             )
         }
@@ -118,7 +124,7 @@ public struct Contents: Hashable, Sendable {
                 let words = title.isEmpty ? SectionNames.firstWords(of: scene) : title
                 return ContentsItem(
                     id: .scene(scene.id, in: section.id), title: words.isEmpty ? "Empty scene" : words,
-                    name: "Scene \(index + 1)", hasOwnTitle: !title.isEmpty, isUnwritten: scene.isUnwritten,
+                    name: "Scene \(index + 1)", nameBeside: "Scene \(index + 1)", hasOwnTitle: !title.isEmpty, isUnwritten: scene.isUnwritten,
                     label: label(scene.header.record.labels), children: []
                 )
             }
@@ -173,6 +179,30 @@ public enum SectionNames {
             visit(project.outline[zone])
         }
         return names
+    }
+
+    /// The name as it stands beside a section's title, or nil where it does not.
+    ///
+    /// Most books come with titles such as "Chapter 1: The lamp". A second "Chapter 1" above that looks like a mistake,
+    /// and where the two numbers differ, the author's is the right one. Only what is shown depends on this.
+    public static func beside(_ name: String, _ id: SectionID, in project: Project) -> String? {
+        guard !name.isEmpty, let section = project.sections[id] else { return nil }
+        let title = line(section.title.string)
+        if title.isEmpty || HeadingWords.isSaid(in: title, as: section.header.role, language: project.language(of: id)) { return nil }
+        return name
+    }
+
+    /// A section in a list of chapters: "Chapter 3 · The ledger", or only the half that says it all.
+    public static func full(_ name: String, _ id: SectionID, in project: Project) -> String {
+        let title = line(project.sections[id]?.title.string ?? "")
+        if title.isEmpty { return name }
+        return beside(name, id, in: project).map { "\($0) · \(title)" } ?? title
+    }
+
+    /// What VoiceOver calls the field a title is typed in.
+    /// - Parameter isSaid: the title in it says the number itself, and may give another one.
+    public static func titleField(_ name: String, isSaid: Bool) -> String {
+        isSaid || name.isEmpty ? "Title" : "Title of \(name)"
     }
 
     /// Text on one line, for a title that may hold breaks.

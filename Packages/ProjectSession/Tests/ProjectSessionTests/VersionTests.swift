@@ -359,7 +359,7 @@ struct DifferenceTests {
             chapters[0]: [.text, .renamed], chapters[1]: [.removed], bells: [.notes, .label], added: [.added],
         ])
         let removed = try #require(difference.sections.first { $0.id == chapters[1] })
-        #expect(removed.before == .init(name: "Chapter 2", title: "A letter under the chair") && removed.after == nil)
+        #expect(removed.before == .init(name: "Chapter 2", title: "A letter under the chair", full: "Chapter 2 · A letter under the chair") && removed.after == nil)
         var only = old
         only.extras["later"] = "something"
         #expect(ProjectDifference(from: old, to: only).project == [.other])
