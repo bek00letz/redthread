@@ -56,7 +56,10 @@ struct OpeningTests {
         #expect(book.pictures.count == 1)
         let session = ProjectSession(try book.keep(in: desk.folders))
         #expect(session.project == book.project && session.isUnnamed && !session.hasUnsavedChanges && !session.isBlank)
-        #expect(session.undoName == nil && session.package.writing == ProjectPackage(project: book.project).writing)
+        // The day has all of its words, as brought in and not as written.
+        let day = WritingClock().today, writing = session.package.writing
+        #expect(session.undoName == nil && writing.words() == WordChange(brought: book.project.wordCount) && book.project.wordCount > 0)
+        #expect(writing.byDay.keys.allSatisfy { $0.days(until: day) <= 1 } && writing.byDay.count == 1)
         #expect(try session.package.picture(#require(book.pictures.keys.first)) == picture)
         #expect(desk.folders.unnamedProjects() == [book.project.id])
         await session.close()

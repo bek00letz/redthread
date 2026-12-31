@@ -204,7 +204,14 @@ struct WordsView: View {
                     }
                     AimField(row: row, isEditable: model.isEditable) { model.onAim(row.target, $0) }
                 }
-                .help(row.target == .day ? "Opens the writing history. Words you typed, dictated or deleted count. Pasted, cut and moved words don’t." : "")
+                .help(row.target == .day ? "Opens the writing history. The words you type or dictate count. Pasted and dropped ones, and those from a file, are in the history as brought in." : "")
+            }
+            // Beside a target it would seem to be missing words on a day with a lot of pasting.
+            GridRow {
+                Text("Today’s target counts only the words you write.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .gridCellColumns(3)
             }
         }
         .lineLimit(1)
@@ -269,6 +276,7 @@ private struct AimField: View {
             .focused($isFocused)
             .disabled(!isEditable)
             .accessibilityLabel("Target for \(row.name.prefix(1).lowercased() + row.name.dropFirst())")
+            .accessibilityHint(row.target == .day ? "Counts only the words you write" : "")
             .onAppear { text = shown }
             // Undone, or set in another way.
             .onChange(of: row.aim) { text = shown }

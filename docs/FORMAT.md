@@ -96,13 +96,19 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 
 ## Writing history
 
-For the author only: a day, a section, and the words added and removed. No times, and nothing about the Mac.
+For the author only: a day, a section, the words added and removed, and the words brought in. No times, and nothing about the Mac.
 
-**What counts is typing, dictating and deleting in the text.** These don't count:
+**`added` and `removed` are typing, dictating and deleting in the text.** They are what the daily target goes by. These don't count:
 
-- Pasting, cutting, dragging, importing and duplicating. Words keep the day they were written, and the app can't know that day for words from elsewhere.
+- Pasting, cutting, dragging, importing and duplicating.
 - Moving, splitting, joining or deleting whole scenes and sections.
 - Going back to a version, find and replace, renaming, and wording the app or an assistant suggested.
+
+**`brought` is the words that came from outside the book that day:** pasted, dropped, or from a Word or Pages file. They were written some other day, which the app can't know, so they are never part of `added`.
+
+- What was in this book already is not brought in, whichever way it is pasted. The app's own clipboard type says which book its words are from.
+- What a paste replaces is not counted.
+- The field is only there if there were any. A day from before it existed has none, and nothing can be said about it. An older build carries it along like any field it does not know, so the format version stays.
 
 **How it is counted:**
 
@@ -116,7 +122,7 @@ For the author only: a day, a section, and the words added and removed. No times
 
 One file a year, so a day's writing touches one small file: at most about 50 KB for writing in two sections every day of the year.
 
-**App:** after a change that is writing, call `ProjectHistory.countLatest(in:now:on:)` with `ProjectPackage.writing`, also when the change joined the last undo step. Use the `undo` and `redo` that take the history.
+**App:** after a change that is writing, call `ProjectHistory.countLatest(in:now:on:)` with `ProjectPackage.writing`, also when the change joined the last undo step. For words that were brought in, make `WrittenWords(…, broughtIn: true)` and call `countLatest(_:in:)`. Use the `undo` and `redo` that take the history.
 
 ## What the author told the memory
 

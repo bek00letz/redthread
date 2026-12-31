@@ -135,7 +135,7 @@ public final class ProjectSession {
     /// How often a change threw.
     private var refusals = 0
     private var run: (run: Run, length: Int, time: ContinuousClock.Instant)?
-    private var group: (name: String, project: Project, place: Place?)?
+    private var group: (name: String, project: Project, place: Place?, brought: WrittenWords?)?
 
     /// The longest a change waits before it is written to the journal.
     public static let journalDelay = Duration.milliseconds(500)
@@ -305,20 +305,24 @@ public final class ProjectSession {
     ///   - place: the selection before the change. The closure returns the one after it.
     ///   - isWriting: words were typed, dictated or deleted in the text, so they count for the day. Nothing else does
     ///     (docs/FORMAT.md, "Writing history"), so whoever says nothing is not counted.
+    ///   - broughtIn: the words come from outside the book, by pasting or dropping. They are in the history as that, and
+    ///     never as written. Words that were in the book already are neither.
     ///   - pictures: the files of the pictures the change brings along. The project keeps each once, however often it is
     ///     brought, and undoing the change leaves the file for Redo and for older versions.
     @discardableResult
     public func change(
-        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:],
+        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false, broughtIn: Bool = false,
+        bringing pictures: [AssetName: Data] = [:],
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
-        try change(name, run: run, at: place, isWriting: isWriting, bringing: pictures, jotting: nil, body)
+        try change(name, run: run, at: place, isWriting: isWriting, broughtIn: broughtIn, bringing: pictures, jotting: nil, body)
     }
 
     /// - Parameter owner: whose note in the author's head changes. It isn't writing, and still work on that scene.
     @discardableResult
     func change(
-        _ name: String, run: Run?, at place: Place?, isWriting: Bool, bringing pictures: [AssetName: Data] = [:], jotting owner: NoteOwner?,
+        _ name: String, run: Run?, at place: Place?, isWriting: Bool, broughtIn: Bool = false, bringing pictures: [AssetName: Data] = [:],
+        jotting owner: NoteOwner?,
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
         var isRefused = true
@@ -340,7 +344,11 @@ public final class ProjectSession {
         }
         package.project = changed
         isRefused = false
-        if group == nil {
+        let brought = broughtIn ? WrittenWords(from: previous, to: changed, on: clock.today, broughtIn: true) : nil
+        if let earlier = group {
+            // Counted with the whole of it, at the end.
+            if let brought { group?.brought = earlier.brought?.and(brought) ?? brought }
+        } else {
             if let run, joins(run) {
                 history.extendLatest(after: after)
                 // A row that is back where it began. An undo that does nothing would only puzzle.
@@ -356,6 +364,7 @@ public final class ProjectSession {
                 self.run = nil
             }
             if isWriting { history.countLatest(in: &package.writing, now: changed, on: clock.today) }
+            if let brought { history.countLatest(brought, in: &package.writing) }
         }
         if isWriting || owner != nil { rememberWork(at: after, jotting: owner) }
         if let run {
@@ -383,15 +392,19 @@ public final class ProjectSession {
         run = nil
     }
 
-    /// Makes several changes one undo, such as dragging words from one place to another. That is never writing.
+    /// Makes several changes one undo, such as dragging words from one place to another. That is never writing. Words
+    /// that came from outside the book with it are in the history as that.
     /// If the closure throws, none of them happened.
     public func together<Result>(_ name: String, at place: Place? = nil, _ body: () throws -> Result) rethrows -> Result {
         if group != nil { return try body() }
         finishComposing()
-        group = (name, project, place)
+        group = (name, project, place, nil)
         run = nil
         defer {
-            if let group, group.project != project { history.record(group.name, before: group.project, at: group.place) }
+            if let group, group.project != project {
+                history.record(group.name, before: group.project, at: group.place)
+                if let words = group.brought { history.countLatest(words, in: &package.writing) }
+            }
             group = nil
             run = nil
         }

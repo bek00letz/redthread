@@ -83,7 +83,7 @@ struct PasteTests {
         let one = try illustrated(), two = try Bench()
         let fragment = try one.session.project.copy(0..<one.current.length - 1, in: one.current.id)
         one.board.clearContents()
-        #expect(one.editor.clipboard.write(fragment, as: one.editor.clipboard.type, to: one.board) { _ in Data("something else".utf8) })
+        #expect(one.editor.clipboard.write(fragment, of: one.session.project.id, as: one.editor.clipboard.type, to: one.board) { _ in Data("something else".utf8) })
         #expect(two.page.readSelection(from: one.board))
         two.check()
         #expect(two.session.package.missingPictures() == fragment.assets)

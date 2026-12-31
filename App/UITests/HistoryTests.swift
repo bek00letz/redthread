@@ -20,7 +20,7 @@ final class HistoryTests: AppTestCase {
         assertComes(today, "The word count")
         today.click()
         assertComes(list, "The writing history")
-        XCTAssertTrue(row("Yesterday, 53 words written, 475 words deleted").exists)
+        XCTAssertTrue(row("Yesterday, 53 words written, 4,210 words brought in, 475 words deleted").exists)
         app.popovers.buttons["Back to the word count"].firstMatch.click()
         assertComes(today, "The word count")
         app.typeKey(.escape, modifierFlags: [])
@@ -29,9 +29,10 @@ final class HistoryTests: AppTestCase {
 
     func testADayOpensToItsChaptersAndAChapterToItsPage() {
         open("history chapters")
-        row("Yesterday, 53 words written, 475 words deleted").click()
-        let bells = row("Chapter 4 · Three bells for the door, 12 words written, 95 words deleted")
+        row("Yesterday, 53 words written, 4,210 words brought in, 475 words deleted").click()
+        let bells = row("Chapter 4 · Three bells for the door, 12 words written, 4,210 words brought in, 95 words deleted")
         assertComes(bells, "The chapter")
+        XCTAssertTrue(row("53 written, 4,210 brought in").exists)
         bells.click()
         assertGoes(list, "The panel")
         app.typeText("Here. ")
@@ -68,7 +69,7 @@ final class HistoryTests: AppTestCase {
         for look in ["light", "dark"] {
             for (size, sample) in [("1080x760", "history"), ("560x480", "long history")] {
                 open("history \(look) \(size)", ["RehearsalLook": look, "RehearsalSize": size, "RehearsalSample": sample])
-                if sample == "history" { row("Yesterday, 53 words written, 475 words deleted").click() }
+                if sample == "history" { row("Yesterday, 53 words written, 4,210 words brought in, 475 words deleted").click() }
                 Thread.sleep(forTimeInterval: 0.8)
                 keepScreen("history-\(look)-\(size)")
                 app.terminate()
@@ -80,7 +81,7 @@ final class HistoryTests: AppTestCase {
         try XCTSkipUnless(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast, "Increase contrast is off")
         for look in ["light", "dark"] {
             open("history contrast \(look)", ["RehearsalLook": look])
-            row("Yesterday, 53 words written, 475 words deleted").click()
+            row("Yesterday, 53 words written, 4,210 words brought in, 475 words deleted").click()
             Thread.sleep(forTimeInterval: 0.8)
             keepScreen("history-contrast-\(look)")
             app.terminate()
