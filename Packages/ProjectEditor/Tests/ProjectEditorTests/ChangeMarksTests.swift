@@ -60,8 +60,7 @@ struct ChangeMarksTests {
         #expect(top(editor) == line && abs(editor.place.topDistance - before.topDistance) < 1)
         let stretch = try #require(marked.stretches.first)
         #expect(stretch.mark == .added)
-        #expect(editor.layout.temporaryAttribute(.backgroundColor, atCharacterIndex: stretch.range.lowerBound, effectiveRange: nil) != nil)
-        #expect(editor.layout.temporaryAttribute(.backgroundColor, atCharacterIndex: stretch.range.upperBound + 1, effectiveRange: nil) == nil)
+        #expect(!editor.page.pieces(of: stretch, editor.look).isEmpty, "The added words are marked")
         // The marks are no part of the words, so nothing that is copied carries them.
         #expect(editor.storage.attribute(.backgroundColor, at: stretch.range.lowerBound, effectiveRange: nil) == nil)
 
@@ -169,5 +168,71 @@ struct ChangeMarksTests {
         board.clearContents()
         #expect(editor.write(.string, to: board))
         #expect(board.string(forType: .string) == (editor.storage.string as NSString).substring(with: range))
+    }
+
+    @Test("Between cut and added words there is room but no character")
+    func gap() throws {
+        let old = try InventedText.novel(), id = try #require(old.sections.values.first { $0.title == "The crossing" }).id
+        var new = old, ids = IdentityMaker()
+        let range = (try #require(new.sections[id]).plainText as NSString).range(of: "knee")
+        try new.type("soaked", replacing: range.location..<range.upperBound, in: id, ids: &ids)
+        let marked = try #require(MarkedSection(from: old.sections[id], to: new.sections[id]))
+        let editor = looking(at: old, id), window = window(editor)
+        defer { window.close() }
+        editor.show(marked)
+        #expect(editor.storage.string == marked.section.plainText && editor.storage.string.contains("kneesoaked"))
+        try expectRoom(editor, marked)
+        #expect(editor.freshText.map { editor.storage.looks(like: $0) } == true, "Opening it again looks the same")
+        editor.show(nil)
+        #expect(editor.storage.attribute(.changeGap, at: range.upperBound - 1, effectiveRange: nil) == nil)
+    }
+
+    /// The second mark begins clear of the first, on the same line.
+    private func expectRoom(_ editor: SectionEditor, _ marked: MarkedSection, _ line: SourceLocation = #_sourceLocation) throws {
+        try #require(marked.stretches.map(\.mark) == [.cut, .added] && marked.joints.count == 1, sourceLocation: line)
+        let joint = marked.joints[0], page = editor.page, first = page.frame(of: joint - 1), second = page.frame(of: joint)
+        #expect(abs(first.midY - second.midY) < 1, "Both are on one line", sourceLocation: line)
+        let gap = editor.storage.attribute(.changeGap, at: joint - 1, effectiveRange: nil) as? CGFloat
+        #expect(gap == ChangeLook.gap(editor.look), sourceLocation: line)
+        let added = try #require(page.pieces(of: marked.stretches[1], editor.look).first, sourceLocation: line)
+        let cut = page.pieces(of: marked.stretches[0], editor.look).last?.frame.maxX ?? first.maxX - (gap ?? 0)
+        #expect(added.frame.minX - cut >= ChangeLook.gap(editor.look) - 1, "There is room between the marks", sourceLocation: line)
+    }
+
+    @Test("The highlight is as high as the letters, the same on every line, and ends with the words")
+    func highlight() throws {
+        let old = try InventedText.novel(), id = try #require(old.sections.values.first { $0.title == "The crossing" }).id
+        var new = old, ids = IdentityMaker()
+        try new.type(String(repeating: "Not that anyone had asked. ", count: 12), replacing: 0..<0, in: id, ids: &ids)
+        let marked = try #require(MarkedSection(from: old.sections[id], to: new.sections[id]))
+        let editor = looking(at: old, id), window = window(editor)
+        defer { window.close() }
+        editor.show(marked)
+        let pieces = editor.page.pieces(of: try #require(marked.stretches.first), editor.look), font = PageLook.font(editor.look.size)
+        #expect(pieces.count > 2)
+        #expect(Set(pieces.map(\.frame.height)) == [(font.ascender - font.descender).rounded()])
+        for (piece, next) in zip(pieces, pieces.dropFirst()) { #expect(piece.frame.maxY < next.frame.minY, "The lines stay apart") }
+        let edge = editor.page.textContainerOrigin.x + (editor.page.textContainer?.size.width ?? 0)
+        #expect(pieces.allSatisfy { $0.frame.maxX <= edge + 1 })
+    }
+
+    @Test("A footnote that is still there has the number it has now, and a cut one keeps its old one")
+    func numbers() throws {
+        let old = try InventedText.notesAndPictures().project, id = old.outline.all[1]
+        var new = old, ids = IdentityMaker()
+        let note = try #require(old.sections[id]?.blocks[0].inlines.compactMap { if case .footnote(let note) = $0 { note } else { nil } }.first)
+        try new.setFootnote(note.id, to: [TextBlock(id: ids.make(), text: "By the harbour master.")], in: id)
+        let marked = try #require(MarkedSection(from: old.sections[id], to: new.sections[id], notesBefore: (3, 5)))
+        let editor = looking(at: old, id), window = window(editor)
+        defer { window.close() }
+        func shown() -> [Int] { elements(editor).compactMap { if case .note(_, let number, _) = $0.element.content { number } else { nil } } }
+        let before = shown(), count = before.count
+        editor.show(marked)
+        #expect(shown() == [4, 6] + (0..<(count - 1)).map { 7 + $0 }, "Nothing after the changed one is counted twice")
+        #expect(shown() == marked.noteNumbers)
+        #expect(elements(editor).first?.element.label.hasPrefix("Cut. Footnote 4") == true)
+        try expectRoom(editor, marked)
+        editor.show(nil)
+        #expect(shown() == before)
     }
 }

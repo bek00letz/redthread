@@ -19,11 +19,15 @@ public struct MarkedSection: Hashable, Sendable {
     public let stretches: [Stretch]
     /// Where a scene begins whose break is only in one of the two, as characters are counted above.
     public let sceneBreaks: [Int: Mark]
+    /// The number of each footnote, in reading order. One that is still there has the number it has now, and one that
+    /// was cut the one it had, so nothing after it is counted wrong.
+    public let noteNumbers: [Int]
     /// Hardly anything of the older text is left, so marks would only be in the way of reading it.
     public let isMostlyRewritten: Bool
 
     /// The same section, before and after. Nil where it did not exist. Titles, notes and labels are the older ones.
-    public init?(from old: ProjectSection?, to new: ProjectSection?) {
+    /// - Parameter notesBefore: how many footnotes the book had, and has now, before this section.
+    public init?(from old: ProjectSection?, to new: ProjectSection?, notesBefore: (old: Int, new: Int) = (0, 0)) {
         guard let header = old?.header ?? new?.header else { return nil }
         var pages = Builder(), stretches: [Stretch] = [], sceneBreaks: [Int: Mark] = [:]
         var position = 0, words = (before: 0, after: 0, kept: 0)
@@ -80,12 +84,34 @@ public struct MarkedSection: Hashable, Sendable {
         }
         section = pages.section(header)
         self.stretches = stretches
+        noteNumbers = Self.numbers(section, stretches, notesBefore)
         self.sceneBreaks = sceneBreaks
         isMostlyRewritten = words.before > 0 && words.kept * 3 < max(words.before, words.after)
     }
 
     /// Whether anything can be marked at all.
     public var hasMarks: Bool { !stretches.isEmpty || !sceneBreaks.isEmpty }
+
+    private static func numbers(_ section: ProjectSection, _ stretches: [Stretch], _ before: (old: Int, new: Int)) -> [Int] {
+        var numbers: [Int] = [], before = before, position = 0, rest = stretches[...]
+        for block in section.blocks {
+            for inline in block.inlines {
+                if case .footnote = inline {
+                    while let first = rest.first, first.range.upperBound <= position { rest = rest.dropFirst() }
+                    let mark = rest.first.flatMap { $0.range.contains(position) ? $0.mark : nil }
+                    if mark != .added { before.old += 1 }
+                    if mark != .cut { before.new += 1 }
+                    numbers.append(mark == .cut ? before.old : before.new)
+                }
+                position += inline.length
+            }
+            position += 1
+        }
+        return numbers
+    }
+
+    /// Where something was cut and something else added right after it, or the other way round.
+    public var joints: [Int] { zip(stretches, stretches.dropFirst()).filter { $0.range.upperBound == $1.range.lowerBound }.map { $1.range.lowerBound } }
 
     /// What happened to one character since.
     public func mark(at position: Int) -> Mark? { stretches.first { $0.range.contains(position) }?.mark }

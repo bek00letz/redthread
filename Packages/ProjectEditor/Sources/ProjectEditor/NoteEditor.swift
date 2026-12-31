@@ -170,7 +170,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         for block in blocks {
             let start = text.length
             text.append(SectionText.render(block, in: nil, appearance: attributes))
-            ShownText.showElements(of: block, in: text, at: start, firstNote: 1, look)
+            ShownText.showElements(of: block, in: text, at: start, look)
         }
         return text
     }

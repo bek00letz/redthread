@@ -62,7 +62,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         self.marks = marks
         session.look(atBoth: marks)
         guard isViewLoaded else { return }
-        showMarks()
+        update()
         layOutPage()
         // The words come and go around the line that is being read.
         show(section, at: before)
@@ -169,7 +169,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard let section = session.project.sections[section] else { return }
         isShowing = true
         pictures?.keep(section.assets)
-        shown.fill(storage, with: section, language, look, notesBefore: notesBefore)
+        shown.fill(storage, with: section, language, look, notesBefore: notesBefore, changes: shownMarks)
         isShowing = false
         showMarks()
         pending = nil
@@ -467,7 +467,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         isShowing = true
         isUpToDate = true
         let marks = shown.drawn
-        shown.update(storage, to: current, language, look, notesBefore: notesBefore, touched: touched, composing: composing)
+        shown.update(storage, to: current, language, look, notesBefore: notesBefore, changes: shownMarks, touched: touched, composing: composing)
         touched = nil
         isShowing = false
         showMarks()
@@ -879,7 +879,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var quoteMarks: [ShownText.QuoteMark] { shown.drawn.quoteMarks }
     var sceneGap: CGFloat { look.sceneGap }
     /// What the page would look like if it were opened now. Tests compare it with what is there.
-    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look, notesBefore: notesBefore) } }
+    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look, notesBefore: notesBefore, changes: shownMarks) } }
     var scrollView: NSScrollView { scroll }
     var titleView: NSTextField { titleField }
 }

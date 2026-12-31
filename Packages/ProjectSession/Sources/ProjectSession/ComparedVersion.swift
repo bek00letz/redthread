@@ -43,7 +43,17 @@ public struct ComparedVersion: Sendable {
     /// The chapter with every change in it. Nil if neither state can be read.
     public func marked(_ id: SectionID) async -> MarkedSection? {
         let old = contents.project.sections[id], new = now.sections[id]
-        return await Background.run { MarkedSection(from: old, to: new) }
+        let before = contents.project, now = self.now
+        return await Background.run {
+            MarkedSection(from: old, to: new, notesBefore: (before.noteCount(before: id), now.noteCount(before: id)))
+        }
+    }
+}
+
+extension Project {
+    /// How many footnotes the book has before a section, in the order it is read.
+    func noteCount(before id: SectionID) -> Int {
+        outline.all.prefix { $0 != id }.reduce(0) { $0 + (sections[$1]?.noteCount ?? 0) }
     }
 }
 

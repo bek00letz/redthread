@@ -1,5 +1,6 @@
 import AppKit
 import ProjectModel
+import ProjectSession
 
 /// What stands on the page for something that is not a letter: a footnote, a picture, or an element from a newer
 /// version. In the text each is one character, so it is selected, deleted, copied and undone like a letter.
@@ -19,6 +20,10 @@ final class PageElement: NSTextAttachment, @unchecked Sendable {
         var size: CGFloat
         /// How much narrower than the column its paragraph is.
         var inset: CGFloat = 0
+        /// What happened to it since an older version.
+        var mark: MarkedSection.Mark?
+        /// Room behind it, where something else was cut or added.
+        var gap: CGFloat = 0
     }
 
     let content: Content
@@ -35,6 +40,13 @@ final class PageElement: NSTextAttachment, @unchecked Sendable {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    @MainActor
+    func with(gap: CGFloat) -> PageElement {
+        var looks = looks
+        looks.gap = gap
+        return PageElement(content, looks)
+    }
+
     override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? PageElement else { return false }
         return other === self || (other.content == content && other.looks == looks)
@@ -46,6 +58,11 @@ final class PageElement: NSTextAttachment, @unchecked Sendable {
         hasher.combine(looks)
         return hasher.finalize()
     }
+}
+
+extension PageElement {
+    /// What VoiceOver says. A note that was changed is there twice, with one number.
+    var label: String { [looks.mark?.word.capitalized, content.label].compactMap { $0 }.joined(separator: ". ") }
 }
 
 extension PageElement.Content {
@@ -107,10 +124,10 @@ final class ElementCell: NSTextAttachmentCell {
         case .note(_, let number, _):
             let font = Self.numberFont(looks.size), text = Self.number(number, looks.size, .textColor)
             // Raised, and never making its line higher than the others.
-            return NSRect(x: 0, y: (looks.size * 0.36).rounded(), width: text.size().width.rounded(.up) + 1, height: font.capHeight.rounded(.up) + 1)
+            return NSRect(x: 0, y: (looks.size * 0.36).rounded(), width: text.size().width.rounded(.up) + 1 + looks.gap, height: font.capHeight.rounded(.up) + 1)
         case .unknown:
             let size = chip.size()
-            return NSRect(x: 0, y: -(looks.size * 0.3).rounded(), width: min(size.width + looks.size * 1.6, column(container)).rounded(.up), height: (looks.size * 1.35).rounded())
+            return NSRect(x: 0, y: -(looks.size * 0.3).rounded(), width: min(size.width + looks.size * 1.6 + looks.gap, column(container)).rounded(.up), height: (looks.size * 1.35).rounded())
         case .picture(let picture):
             let width = column(container)
             let shelf = Self.shelf(container)
@@ -145,11 +162,13 @@ final class ElementCell: NSTextAttachmentCell {
     }
 
     override func draw(withFrame frame: NSRect, in view: NSView?, characterIndex: Int) {
+        var frame = frame
+        frame.size.width -= looks.gap
         switch content {
         case .note(_, let number, _):
             let font = Self.numberFont(looks.size)
             // Its baseline is the lower edge of the frame.
-            Self.number(number, looks.size, PageColor.line)
+            Self.number(number, looks.size, looks.mark == .cut ? ChangeLook.cut : PageColor.line)
                 .draw(at: NSPoint(x: frame.minX, y: frame.maxY - font.ascender))
         case .unknown: drawChip(frame, "questionmark.square.dashed", chip)
         case .picture(let picture):
@@ -160,9 +179,7 @@ final class ElementCell: NSTextAttachmentCell {
                 frame.fill(using: .sourceOver)
             }
         }
-        if let owner = (view as? WritingView)?.owner, let mark = owner.shownMarks?.mark(at: characterIndex) {
-            ChangeLook.draw(mark, on: content, in: frame, owner.look)
-        }
+        if let mark = looks.mark { ChangeLook.draw(mark, on: content, in: frame, looks.size) }
     }
 
     private static func numberFont(_ size: CGFloat) -> NSFont { PageLook.font((size * 0.68).rounded(), weight: .medium) }
