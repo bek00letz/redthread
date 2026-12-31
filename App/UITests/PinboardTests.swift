@@ -424,6 +424,19 @@ final class PinboardTests: AppTestCase {
             ("the next chapter, while reading", .nowhere, { self.app.typeKey(.downArrow, modifierFlags: [.command, .option]); self.assertComes(self.pages, "The pages") }),
             ("the whole book", .nowhere, { self.window.buttons["ReadingPlace"].firstMatch.click() }),
             ("back to the pages", .nowhere, { self.escape(); self.assertComes(self.pages, "The pages") }),
+            // Many people click twice on whatever they want to open. The second click comes to the pages that are there by then.
+            ("an opening of the whole book, with a double click", .nowhere, {
+                self.window.buttons["ReadingPlace"].firstMatch.click()
+                let small = self.window.descendants(matching: .any)["WholeBook"].firstMatch
+                self.assertComes(small, "The whole book")
+                small.buttons.element(boundBy: 1).doubleClick()
+                self.assertGoes(small, "The whole book")
+                self.assertComes(self.pages, "The pages")
+            }),
+            ("a click beside the pages", .nowhere, {
+                self.pages.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).click()
+                self.assertComes(self.pages, "The pages")
+            }),
             ("In my head, beside the pages", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
             ("back to reading", .nowhere, escape),
             ("the book printed, from the pages", .nowhere, {
@@ -440,6 +453,10 @@ final class PinboardTests: AppTestCase {
             ("the pages, from a question", .nowhere, read),
             ("the board, from the pages", .nowhere, openBoard),
             ("back from all of them", .whereTheyWrote, toggleBoard),
+            ("out of the pages, which came after the board", .whereTheyWrote, { self.openBoard(); self.read(); self.escape() }),
+            ("out of the pages, which came after a question", .whereTheyWrote, { self.ask(); self.read(); self.window.buttons["ReadingBack"].firstMatch.click() }),
+            ("out of a question, which came after the pages", .whereTheyWrote, { self.read(); self.ask(); self.escape() }),
+            ("out of the board, which came after the pages", .whereTheyWrote, { self.read(); self.openBoard(); self.escape() }),
             ("a word on a page", .onThePage, {
                 self.read()
                 sidebar.staticTexts["A coat on the hook"].firstMatch.click()

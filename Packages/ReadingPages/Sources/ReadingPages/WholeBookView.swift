@@ -25,7 +25,7 @@ final class WholeBookView: NSScrollView {
 
     override func layout() {
         super.layout()
-        grid.fill(contentView.bounds.width - contentInsets.left - contentInsets.right)
+        grid.fill()
     }
 }
 
@@ -35,9 +35,9 @@ final class BookGrid: NSView {
     var onLeave: () -> Void = {}
 
     private var book: PrintedPages?, images: PageImages?
-    private var openings = Openings(pages: 0, isBound: true, inPairs: true)
+    private(set) var openings = Openings(pages: 0, isBound: true, inPairs: true)
     private(set) var chosen = 0
-    private var pointed: Int? { didSet { if pointed != oldValue { mark() } } }
+    private(set) var pointed: Int? { didSet { if pointed != oldValue { mark() } } }
     private var shown: [Int: OpeningLayer] = [:]
     private let ring = CAShapeLayer(), hover = CAShapeLayer()
     private var spoken: [Int: SpokenOpening] = [:]
@@ -81,13 +81,14 @@ final class BookGrid: NSView {
         }
         openings = Openings(pages: book.pages.count, isBound: book.design.isBound, inPairs: true)
         chosen = openings.opening(with: page)
+        fill()
         place()
         reveal(inTheMiddle: true)
     }
 
     func close() {
         clear()
-        (book, images, pointed) = (nil, nil, nil)
+        (book, images, pointed, isPointerHere) = (nil, nil, nil, false)
         openings.pages = 0
     }
 
@@ -106,12 +107,16 @@ final class BookGrid: NSView {
         return PageFit(page: CGSize(width: Self.sheetWidth, height: (Self.sheetWidth * size.height / size.width).rounded()), gap: isBound ? 0 : 4)
     }
 
-    func fill(_ width: CGFloat) {
-        guard let fit, width > 1 else { return }
+    /// As wide as there is room, and at least as high, so that a click below a short book is one on the book too.
+    func fill() {
+        guard let fit, let around = enclosingScrollView else { return }
+        let insets = around.contentInsets, room = around.contentView.bounds.size, width = room.width - insets.left - insets.right
+        guard width > 1 else { return }
         let step = fit.size.width + Self.gap.width, columns = max(1, Int((width - 2 * Self.edge + Self.gap.width) / step))
         let left = max(((width - CGFloat(columns) * step + Self.gap.width) / 2).rounded(), 8)
         let rows = (openings.count + columns - 1) / columns
-        let size = NSSize(width: width, height: 2 * Self.edge + CGFloat(rows) * (fit.size.height + Self.gap.height) - Self.gap.height)
+        let height = 2 * Self.edge + CGFloat(rows) * (fit.size.height + Self.gap.height) - Self.gap.height
+        let size = NSSize(width: width, height: max(height, room.height - insets.top - insets.bottom))
         guard columns != self.columns || left != self.left || size != frame.size else { return }
         (self.columns, self.left) = (columns, left)
         setFrameSize(size)
@@ -134,7 +139,11 @@ final class BookGrid: NSView {
         return index < openings.count && frame(of: index).contains(point) ? index : nil
     }
 
-    @objc func scrolled() { place() }
+    @objc func scrolled() {
+        place()
+        // The pointer rests, and something else is under it now.
+        if isPointerHere { pointed = openingAtPointer }
+    }
 
     /// Only what can be seen, and a little around it, has layers and pictures.
     private func place() {
@@ -208,8 +217,13 @@ final class BookGrid: NSView {
 
     func open(_ opening: Int) { if let page = openings.pages(in: opening).first?.page { onOpen(page) } }
 
+    /// Where the pointer is in the window. Tests say so themselves.
+    lazy var pointer: () -> CGPoint? = { [weak self] in self?.window?.mouseLocationOutsideOfEventStream }
     /// The opening under the pointer, for whoever spreads their fingers there.
-    var openingAtPointer: Int? { window.flatMap { opening(at: convert($0.mouseLocationOutsideOfEventStream, from: nil)) } }
+    var openingAtPointer: Int? {
+        guard let point = pointer().map({ convert($0, from: nil) }), visibleRect.contains(point) else { return nil }
+        return opening(at: point)
+    }
 
     override func keyDown(with event: NSEvent) {
         switch ReadingKey(event) {
@@ -230,16 +244,22 @@ final class BookGrid: NSView {
         }
     }
 
-    override func mouseMoved(with event: NSEvent) { pointed = opening(at: convert(event.locationInWindow, from: nil)) }
-    override func mouseExited(with event: NSEvent) { pointed = nil }
+    private var isPointerHere = false
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+    override func mouseMoved(with event: NSEvent) { (isPointerHere, pointed) = (true, opening(at: convert(event.locationInWindow, from: nil))) }
+    override func mouseExited(with event: NSEvent) { (isPointerHere, pointed) = (false, nil) }
+    /// The opening the button went down on. Whoever lets go somewhere else thought better of it.
+    private var pressed: Int?
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        guard let hit = opening(at: convert(event.locationInWindow, from: nil)) else { return }
-        chosen = hit
+        pressed = opening(at: convert(event.locationInWindow, from: nil))
+        guard let pressed else { return }
+        chosen = pressed
         mark()
     }
     override func mouseUp(with event: NSEvent) {
-        if let hit = opening(at: convert(event.locationInWindow, from: nil)), hit == chosen { open(hit) }
+        defer { pressed = nil }
+        if let pressed, opening(at: convert(event.locationInWindow, from: nil)) == pressed { open(pressed) }
     }
 
     // MARK: Read aloud
