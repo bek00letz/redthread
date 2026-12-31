@@ -152,10 +152,19 @@ public enum SectionNames {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
+    /// Whether a project is a novel, a screenplay or a play, as a menu calls it.
+    public static let kindOfProject = "Kind of project"
+    public static func name(of form: FormID) -> String {
+        let words = form.name.string.replacingOccurrences(of: "-", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
     static func all(in project: Project) -> [SectionID: String] {
-        let numbers = project.sectionNumbers
+        let numbers = project.sectionNumbers, scripts = project.sections.values.count { $0.header.role == .script }
         return project.sections.reduce(into: [:]) { names, entry in
             let name = name(of: entry.value.header.role)
+            // A film is one script. Only a series has a first one.
+            if entry.value.header.role == .script, scripts == 1 { return names[entry.key] = name }
             names[entry.key] = numbers[entry.key].map { "\(name) \($0)" } ?? name
         }
     }

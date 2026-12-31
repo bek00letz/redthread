@@ -9,7 +9,7 @@ import ProjectSession
 ///
 /// Whoever shows the menu keeps this, because a menu does not hold on to its delegate.
 final class WritingMenu: NSObject, NSMenuDelegate {
-    enum Kind { case adding, section, format, view }
+    enum Kind { case adding, section, format, view, kind }
 
     /// What the items were made from. They are made again only when this differs.
     private struct Source: Equatable {
@@ -51,10 +51,20 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         case .adding: adding(form, new.existing)
         case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels, areUsed: new.usesLabels) + [.separator()] + moving
         case .format: looks(form)
+        case .kind: Self.kinds(form.id)
         case .view: MainMenu.view(rows: new.usesLabels ? Self.shownRows(new.labels) : [], hasHoles: new.hasHoles)
         }
         // A button that opens a menu takes the first item put into it for its own title, and hides it.
         menu.items.first?.isHidden = false
+    }
+
+    /// What the project can be. The line on an empty page has the same.
+    private static func kinds(_ current: FormID) -> [NSMenuItem] {
+        ProjectForm.choices(with: current).map { form in
+            let item = MainMenu.item(SectionNames.name(of: form), #selector(ProjectWindowController.setKind(_:)))
+            item.representedObject = form
+            return item
+        }
     }
 
     // MARK: Adding

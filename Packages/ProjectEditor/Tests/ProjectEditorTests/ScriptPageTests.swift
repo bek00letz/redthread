@@ -198,6 +198,27 @@ struct ScriptPageTests {
         bench.check()
     }
 
+    @Test("An empty page asks what this is going to be, until the first letter")
+    func kinds() throws {
+        var ids = IdentityMaker(InventedText.Dice(3)), project = Project(id: ids.make(), form: .novel)
+        let id = try project.addSection(role: .chapter, ids: &ids)
+        let bench = try Bench(project, section: id), row = bench.editor.kinds
+        #expect(row.isOffered && row.buttons.map(\.words) == ["Novel", "Screenplay", "Stage play"])
+        #expect(row.buttons.map(\.isChosen) == [true, false, false])
+        row.fit(200)
+        #expect(row.buttons.allSatisfy { $0.frame.maxX <= row.bounds.maxX && $0.frame.maxY <= row.bounds.maxY })
+        row.buttons[1].onPress()
+        #expect(bench.session.project.form == .screenplay && row.isOffered && row.buttons.map(\.isChosen) == [false, true, false])
+        #expect(bench.current.blocks.map(\.kind) == [.sceneHeading])
+        #expect(bench.session.undo() && bench.session.project.form == .novel && bench.current.blocks.map(\.kind) == [.paragraph])
+        bench.type("A")
+        #expect(!row.isOffered)
+        // Taking the letter back is still writing, and nothing comes while someone writes.
+        bench.page.deleteBackward(nil)
+        #expect(bench.session.project.hasNoWords && !row.isOffered)
+        bench.check()
+    }
+
     @Test("Other apps get what the page shows, and this one gets the words")
     func copying() throws {
         let bench = try bench(.screenplay, [(.sceneHeading, "int. ferry"), (.cue, "Ansgar"), (.parenthetical, "quietly"), (.dialogue, "Stand.")])

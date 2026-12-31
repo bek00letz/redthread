@@ -87,6 +87,12 @@ extension ProjectWindowController: NSMenuItemValidation {
         }
     }
 
+    /// Not there in a screenplay: its lines are made for one size of page, and nobody reads one as an e-book.
+    private func offerEBook(_ item: NSMenuItem) -> Bool {
+        item.isHidden = ProjectForm.named(session.project.form).pageLayout == .screenplayPages
+        return canMakePages && !item.isHidden
+    }
+
     /// Only there while there is something to stop.
     private func offerToStop(_ item: NSMenuItem) -> Bool {
         item.isHidden = pageWork == nil
@@ -94,14 +100,31 @@ extension ProjectWindowController: NSMenuItemValidation {
         return pageWork != nil
     }
 
+    /// From a menu item that carries a `FormID`.
+    @objc func setKind(_ sender: Any?) {
+        guard let form = (sender as? NSMenuItem)?.representedObject as? FormID else { return }
+        split.editor?.finishTyping()
+        do { try session.setForm(form, at: split.editor?.selection) } catch { NSSound.beep() }
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(setKind(_:)):
+            item.state = item.representedObject as? FormID == session.project.form ? .on : .off
+            return isWriting && session.isEditable
+        default: return isAvailable(item)
+        }
+    }
+
+    private func isAvailable(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(saveVersion(_:)): session.isEditable
         case #selector(freeUpSpace(_:)), #selector(removeFromAllVersions(_:)): isWriting && session.isEditable && !isRemovingPictures
         case #selector(showVersions(_:)): isWriting
         case #selector(lookOverChapters(_:)): isWriting && arrival != nil
         case #selector(exportWord(_:)): isWriting
-        case #selector(exportPDF(_:)), #selector(exportEBook(_:)), #selector(printPages(_:)): canMakePages
+        case #selector(exportPDF(_:)), #selector(printPages(_:)): canMakePages
+        case #selector(exportEBook(_:)): offerEBook(item)
         case #selector(stopPages(_:)): offerToStop(item)
         default: true
         }

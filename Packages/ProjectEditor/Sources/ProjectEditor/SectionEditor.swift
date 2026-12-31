@@ -39,6 +39,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private let titleField = PageTitle()
     private let nameLabel = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "Start writing")
+    /// What the project is going to be. Only there while nothing is written yet.
+    let kinds = KindRow()
+    /// Whether anything was written since this page was opened.
+    private var hasBegun = false
     private(set) var look: PageLook
     private(set) var shown = ShownText()
 
@@ -167,7 +171,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         nameLabel.isSpoken = false
         hint.textColor = .placeholderTextColor
         hint.isSpoken = false
-        for view in [titleField, nameLabel, hint] as [NSView] { page.addSubview(view) }
+        kinds.isHidden = true
+        kinds.wantsLayer = true
+        for view in [titleField, nameLabel, hint, kinds] as [NSView] { page.addSubview(view) }
         titleField.onKeyboard = { [weak self] in self?.stay() }
 
         scroll.documentView = page
@@ -197,8 +203,43 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func dress() {
         titleField.dress((look.size * 1.75).rounded(), least: look.size)
         nameLabel.font = .systemFont(ofSize: max(11, (look.size * 0.72).rounded()), weight: .medium)
-        hint.font = PageLook.font(look.size)
+        dressHint()
+    }
+
+    /// A script begins with where it is, so the first line says that.
+    private func dressHint() {
+        let first = session.project.sections[section]?.blocks.first?.kind
+        let words = first != .sceneHeading || !look.form.isScript ? "Start writing" : look.form.shown(.sceneHeading) == .inCapitals ? "INT. KITCHEN - NIGHT" : "Where it is set"
+        hint.font = PageLook.font(look.size, weight: words == "Start writing" ? .regular : .semibold)
+        hint.stringValue = words
         hint.sizeToFit()
+    }
+
+    /// Comes only with the page, never while someone types: whoever takes their first letter back sees no choice again.
+    private func updateKinds() {
+        if storage.length > 1 || page.hasMarkedText() { hasBegun = true }
+        let isDue = !hasBegun && session.isEditable && isWritten() && session.project.hasNoWords
+        if isDue {
+            kinds.show(session.project.form) { [weak self] form in
+                guard let self else { return }
+                do { try session.setForm(form, at: selection) } catch { NSSound.beep() }
+            }
+            placeKinds()
+        }
+        if isDue { kinds.isHidden = false }
+        guard kinds.isOffered != isDue else { return }
+        kinds.isOffered = isDue
+        if isDue || kinds.isHidden { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            if let self, !kinds.isOffered { kinds.isHidden = true }
+        }
+    }
+
+    private func placeKinds() {
+        guard let width = page.textContainer?.size.width else { return }
+        kinds.fit(width)
+        kinds.setFrameOrigin(NSPoint(x: page.sideMargin - QuietButton.edge, y: page.topMargin + (look.size * 2.6).rounded()))
     }
 
     private func fill() {
@@ -266,6 +307,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     private func updateHint(isAnimated: Bool) {
         let isEmpty = storage.length <= 1 && session.isEditable
+        if isEmpty { dressHint() }
+        updateKinds()
         guard isEmpty == hint.isHidden || hint.alphaValue != (isEmpty ? 1 : 0) else { return }
         if isEmpty || !isAnimated || Motion.isReduced {
             hint.alphaValue = isEmpty ? 1 : 0
@@ -300,6 +343,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         titleField.frame = NSRect(x: side - nudge, y: y, width: column + nudge * 2, height: titleHeight)
         y += titleHeight + (look.size * 1.4).rounded()
         hint.setFrameOrigin(NSPoint(x: side - nudge, y: y))
+        defer { if !kinds.isHidden { placeKinds() } }
 
         let bottom = roomBelow
         page.sideMargin = side
@@ -499,6 +543,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             session.endRun()
             note?.close()
             section = id
+            hasBegun = false
             fill()
         }
         // The chapter can have changed since the place was remembered. Without its paragraph, nothing is selected.

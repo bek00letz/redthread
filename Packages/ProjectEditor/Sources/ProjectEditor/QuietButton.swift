@@ -7,6 +7,9 @@ public final class QuietButton: NSButton {
     private let icon: String?
     private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
 
+    /// The one of several that is so already.
+    public var isChosen = false { didSet { if isChosen != oldValue { needsDisplay = true } } }
+
     public var words: String { didSet { if words != oldValue { setAccessibilityLabel(words); invalidateIntrinsicContentSize(); needsDisplay = true } } }
 
     public init(_ words: String, icon: String? = nil) {
@@ -32,7 +35,7 @@ public final class QuietButton: NSButton {
     private var text: NSAttributedString {
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
-        return NSAttributedString(string: words, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium), .foregroundColor: isPointedAt ? NSColor.labelColor : RowLook.quiet, .paragraphStyle: style])
+        return NSAttributedString(string: words, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium), .foregroundColor: isPointedAt || isChosen ? NSColor.labelColor : RowLook.quiet, .paragraphStyle: style])
     }
     private var lead: CGFloat { icon == nil ? 0 : 17 }
     public override var intrinsicContentSize: NSSize { NSSize(width: text.size().width.rounded(.up) + 1 + lead + 2 * Self.edge, height: Self.height) }
