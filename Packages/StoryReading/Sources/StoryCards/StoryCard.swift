@@ -30,9 +30,11 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
         /// Another card.
         case card(ItemID, name: String, heading: String)
         case note(String)
+        /// What the author said about words that are gone.
+        case lost(LostWords)
 
         public enum ID: Hashable, Sendable {
-            case heading(String), fact(Fact.ID), name(String), card(ItemID, String), note(String)
+            case heading(String), fact(Fact.ID), name(String), card(ItemID, String), note(String), lost(DecisionID)
         }
 
         public var id: ID {
@@ -41,12 +43,13 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
             case .words(let words): words.id
             case .card(let id, _, let heading): .card(id, heading)
             case .note(let words): .note(words)
+            case .lost(let words): .lost(words.id)
             }
         }
-        /// Whether it leads somewhere.
+        /// Whether it leads somewhere, or something can be done about it.
         public var leadsOn: Bool {
             switch self {
-            case .words, .card: true
+            case .words, .card, .lost: true
             case .heading, .note: false
             }
         }
@@ -97,13 +100,14 @@ extension StoryCard {
     /// - Parameters:
     ///   - id: any identity whoever it is ever had.
     ///   - questions: what is left to ask about them.
+    ///   - lost: what the author said about words that are gone. Only what is about this one is shown.
     ///   - asked: the question that is on the card already. It stays for as long as it is open.
     ///   - follow: where words of the reading are now.
     ///   - chapter: what a section is called in the sidebar.
     /// - Returns: nil if nobody in the reading is this one.
     public init?(
-        _ id: ItemID, in reading: BookReading, questions: [BookQuestion], asked: BookQuestion.ID? = nil, follow: (Passage) -> FollowedPassage,
-        chapter: (SectionID) -> String
+        _ id: ItemID, in reading: BookReading, questions: [BookQuestion], lost: [LostAnswer] = [], asked: BookQuestion.ID? = nil,
+        follow: (Passage) -> FollowedPassage, chapter: (SectionID) -> String
     ) {
         guard let entity = reading.entity(id) else { return nil }
         self.id = entity.id
@@ -175,7 +179,8 @@ extension StoryCard {
                 ], kinds: []
             ))
         }
-        self.rows = rows
+        let gone = lost.filter { $0.about == entity.id }.map { Row.lost(LostWords($0, in: reading, isOnCard: true)) }
+        self.rows = rows + (gone.isEmpty ? [] : [.heading(CardWords.gone)] + gone)
 
         // Who is only known by words such as "her father" is not known by a name that could be settled everywhere.
         corrections = !entity.isNamed ? [] : [

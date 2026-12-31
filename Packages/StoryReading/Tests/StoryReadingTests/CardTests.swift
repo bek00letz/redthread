@@ -89,6 +89,105 @@ struct CardTests {
         await session.close()
     }
 
+    // MARK: Words that are gone
+
+    private func gone(_ id: ItemID, _ session: ProjectSession, _ reader: BookReader) -> [LostWords] {
+        (StoryCard(id, in: reader.reading!, questions: [], lost: reader.lostAnswers, follow: reader.place, chapter: chapter(session))?.rows ?? [])
+            .compactMap { if case .lost(let words) = $0 { words } else { nil } }
+    }
+
+    private func goneFromTheList(_ session: ProjectSession, _ reader: BookReader) -> [LostWords] {
+        CastList(reader.reading, words(reader), lost: reader.lostAnswers, chapter: chapter(session)).rows
+            .compactMap { if case .lost(let words) = $0 { words } else { nil } }
+    }
+
+    private func replace(_ words: String, with new: String, _ session: ProjectSession, _ reader: BookReader) async throws {
+        for id in session.project.outline.all {
+            let place = (session.project.sections[id]!.plainText as NSString).range(of: words)
+            guard place.location != NSNotFound else { continue }
+            try session.type(new, replacing: Range(place)!, in: id)
+            return try await wait { reader.isAtRest }
+        }
+        Issue.record("\(words) is nowhere")
+    }
+
+    private func passage(_ words: String, _ session: ProjectSession) throws -> Passage {
+        for id in session.project.outline.all {
+            let place = (session.project.sections[id]!.plainText as NSString).range(of: words)
+            guard place.location != NSNotFound else { continue }
+            let start = session.project.sections[id]!.location(at: place.location)
+            return try #require(session.project.passage(in: start.block, start.offset..<(start.offset + place.length)))
+        }
+        throw CocoaError(.fileNoSuchFile)
+    }
+
+    @Test func anAnswerWhoseWordsAreGoneWaitsOnItsCard() async throws {
+        let (session, reader) = try await open(), tobin = try id("Tobin", reader)
+        try reader.keep(.fact(try passage("a brass key", session), of: tobin, .belongings))
+        try await wait { reader.isAtRest }
+        #expect(gone(tobin, session, reader).isEmpty)
+        try await replace(" and carried a brass key everywhere", with: "", session, reader)
+        let lost = try #require(gone(tobin, session, reader).first)
+        #expect(lost.text == "a brass key" && lost.line == "You said so · Belongings" && lost.place != nil && goneFromTheList(session, reader).isEmpty)
+        #expect(!facts(card(tobin, session, reader)).contains { $0.text == "a brass key" })
+
+        // On other words it is the same answer, and one undo brings it back to where it was.
+        let before = session.project
+        try reader.move(lost.answer, to: try passage("a crate of apples", session))
+        #expect(gone(tobin, session, reader).isEmpty && session.project.decisions.count == before.decisions.count)
+        try await wait { reader.isAtRest }
+        #expect(facts(card(tobin, session, reader)).contains { $0.text == "a crate of apples" && $0.isAuthors && $0.kinds.contains { $0.isChosen && $0.kind == .belongings } })
+        session.undo()
+        #expect(session.project == before)
+        try await wait { reader.isAtRest }
+        #expect(gone(tobin, session, reader) == [lost])
+
+        try reader.forget(lost.id)
+        #expect(gone(tobin, session, reader).isEmpty && session.project.decisions.isEmpty)
+        session.undo()
+        try await wait { reader.isAtRest }
+        // Writing the words again is an answer too.
+        session.undo()
+        try await wait { reader.isAtRest }
+        #expect(gone(tobin, session, reader).isEmpty && facts(card(tobin, session, reader)).contains { $0.text == "a brass key" })
+        await session.close()
+    }
+
+    @Test func whoeverWentWithTheWordsIsNotForgotten() async throws {
+        let (session, reader) = try await open(), merrow = try id("Merrow", reader)
+        try reader.keep(.fact(try passage("not on the list", session), of: merrow, .habits))
+        try await wait { reader.isAtRest }
+        try await replace("Merrow had been mentioned twice. Merrow was not on the list.", with: "The rest was silence.", session, reader)
+        #expect(reader.reading!.entity(merrow) == nil)
+        #expect(goneFromTheList(session, reader).map(\.line) == ["You said so about Merrow · Habits"])
+        await session.close()
+    }
+
+    @Test func aDateWhoseWordsAreGoneIsOnTheList() async throws {
+        var project = try InventedText.cast(), ids = IdentityMaker(Dice(8))
+        let section = try project.addSection(role: .chapter, ids: &ids)
+        try project.type("It was 3 May 1911. Three years later the post was early. On 4 June 1920 the lamp went out.", replacing: 0..<0, in: section, ids: &ids)
+        let session = try desk.open(project), reader = BookReader(session, nil)
+        try await wait { reader.isAtRest }
+        try reader.keep(.anchor(try passage("4 June 1920", session)))
+        try reader.keep(.distance(try passage("Three years later", session), from: try passage("3 May 1911", session)))
+        try await wait { reader.isAtRest }
+        #expect(reader.lostAnswers.isEmpty)
+        try await replace("On 4 June 1920 the lamp", with: "The lamp", session, reader)
+        #expect(goneFromTheList(session, reader).map(\.line) == ["You said the story hangs on this date"])
+        try await replace("It was 3 May 1911. ", with: "", session, reader)
+        let rows = goneFromTheList(session, reader)
+        #expect(rows.map(\.line) == ["You said the story hangs on this date", "You said “Three years later” counts from this"])
+        #expect(rows.last?.text == "3 May 1911")
+        // Only the words that are gone are put elsewhere.
+        let answer = try #require(rows.last?.answer)
+        try await replace("The lamp went", with: "In 1912 the lamp went", session, reader)
+        try reader.move(answer, to: try passage("1912", session))
+        try await wait { reader.isAtRest }
+        #expect(session.project.decisions.last?.passages.map(\.quote.string) == ["Three years later", "1912"] && goneFromTheList(session, reader).count == 1)
+        await session.close()
+    }
+
     /// The buttons and what the reader takes are two lists, and only one of them knows the words.
     @Test func everyQuestionOffersOnlyWhatCanBeAnswered() async throws {
         for project in [try InventedText.cast(), try PracticeBook.project(chapters: 4, wordsPerChapter: 1_500)] {
@@ -215,6 +314,17 @@ struct CardTests {
         #expect(words(isPaused: true).button == .goOn)
         for waiting in [Waiting.lowPowerMode, .lowBattery, .hot] { #expect(words(progress(waiting)).line.hasPrefix("Waiting")) }
         await session.close()
+
+        // A chapter this Mac can't open, or that has not arrived.
+        let torn = try InventedText.cast(), away = "\(torn.outline.all[1])"
+        await (try desk.open(torn)).close()
+        let place = desk.url.appending(path: "\(torn.id).project"), all = FileManager.default.enumerator(at: place, includingPropertiesForKeys: nil)!
+        let file = try #require(all.lazy.compactMap { $0 as? URL }.first { $0.lastPathComponent.hasPrefix(away) })
+        try Data("{".utf8).write(to: file)
+        let partly = try desk.open(torn), rest = BookReader(partly, nil)
+        try await wait { rest.isAtRest }
+        #expect(self.words(rest).remarks.last == "Chapters that can’t be opened were not read.")
+        await partly.close()
 
         var ids = IdentityMaker(Dice(9)), blank = Project(id: ids.make())
         _ = try blank.addSection(role: .chapter, ids: &ids)

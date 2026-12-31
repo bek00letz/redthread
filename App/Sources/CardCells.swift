@@ -1,5 +1,6 @@
 import AppKit
 import ProjectEditor
+import StoryCards
 
 /// A line of the author's words or a name, and quietly below it where that is.
 final class WordsCell: NSTableCellView, ListCell {
@@ -89,6 +90,11 @@ final class WordsCell: NSTableCellView, ListCell {
         dress()
     }
 
+    /// Words that are gone from the text. All there is to do about them is in the menu.
+    func show(_ lost: LostWords, menu: @escaping () -> [NSMenuItem]) {
+        show(lost.text, lost.line, isFading: true, menu: menu) { [weak self] in self?.showMenu() }
+    }
+
     /// The menu, one step deep, for whoever can't see it.
     private static func actions(_ items: [NSMenuItem]) -> [NSAccessibilityCustomAction] {
         items.flatMap { item -> [NSAccessibilityCustomAction] in
@@ -129,7 +135,9 @@ final class WordsCell: NSTableCellView, ListCell {
         more.contentTintColor = quiet
     }
 
-    @objc private func showMore() {
+    @objc private func showMore() { showMenu() }
+
+    func showMenu() {
         let menu = NSMenu()
         menu.items = makeMenu?() ?? []
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: more.isFlipped ? more.bounds.maxY + 4 : -4), in: more)

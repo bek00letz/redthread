@@ -13,6 +13,8 @@ final class CardPage: NSViewController {
     var onOpen: (ItemID) -> Void = { _ in }
     var onCorrect: (StoryCard.Correction.Answer) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
+    /// What can be done about an answer whose words are gone.
+    var lostMenu: (LostWords) -> [NSMenuItem] = { _ in [] }
     /// The words selected on the page, if a fact can be made of them.
     var selectedWords: () -> Passage? = { nil }
     var textSize = PageLook.usualSize {
@@ -114,6 +116,7 @@ final class CardPage: NSViewController {
         switch row {
         case .words(let words): onGo(words.place, isDone)
         case .card(let id, _, _): if isDone { onOpen(id) }
+        case .lost: if isDone { list.showMenu(of: row.id) }
         case .heading, .note: break
         }
     }
@@ -133,6 +136,10 @@ final class CardPage: NSViewController {
             let cell = cell(.card)
             cell.show(name, "", tip: "Open the card") { [weak self] in self?.go(row, true) }
             return cell
+        case .lost(let words):
+            let cell = cell(.quote)
+            cell.show(words) { [weak self] in self?.lostMenu(words) ?? [] }
+            return cell
         case .heading(let words), .note(let words):
             var isHeading = false
             if case .heading = row { isHeading = true }
@@ -147,6 +154,7 @@ final class CardPage: NSViewController {
     private func menu(for row: StoryCard.Row) -> [NSMenuItem] {
         switch row {
         case .heading, .note: return []
+        case .lost(let words): return lostMenu(words)
         case .card: return [.doing("Open the card") { [weak self] in self?.go(row, true) }]
         case .words(let words):
             var items: [NSMenuItem] = [.doing("Go to these words") { [weak self] in self?.go(row, true) }]
@@ -175,8 +183,7 @@ final class CardPage: NSViewController {
         func remark(_ words: String) -> [NSMenuItem] { [NSMenuItem(title: words, action: nil, keyEquivalent: "")] }
         guard let card, !card.kinds.isEmpty else { return remark("First say if this is a person or a place") }
         guard let words = selectedWords() else { return remark("First select words on the page") }
-        let quote = words.quote.string
-        return [.sectionHeader(title: "Add “\(quote.count > 32 ? quote.prefix(30) + "…" : quote)” to")] + kinds(card.kinds, words)
+        return [.sectionHeader(title: "Add “\(words.short)” to")] + kinds(card.kinds, words)
     }
 
     private func open(_ items: [NSMenuItem], from button: NSButton) {
@@ -193,4 +200,9 @@ final class CardPage: NSViewController {
 
     @objc private func goBack() { onBack() }
     override func cancelOperation(_ sender: Any?) { onBack() }
+}
+
+extension Passage {
+    /// The words, or the beginning of them, for a menu.
+    var short: String { quote.string.count > 32 ? quote.string.prefix(30) + "…" : quote.string }
 }

@@ -20,6 +20,9 @@ enum CardWords {
         }
     }
 
+    /// Over what the author said about words that are gone.
+    static let gone = "No longer in the text"
+
     private static let kinds: [FactKind: String] = [
         .looks: "Looks", .body: "Health", .work: "Work", .ties: "Family and friends", .belongings: "Belongings", .habits: "Habits",
         .origin: "From", .home: "Lives", .whatItIs: "What it is", .inside: "Inside", .holds: "In it", .look: "Look", .light: "Light",

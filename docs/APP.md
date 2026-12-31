@@ -44,6 +44,7 @@
 - **`StoryCards` has every word on the list, the cards and the questions,** and decides what is on them. It is in the StoryReading package, knows no views, and is tested there (`CardTests`). The app only draws `CastList`, `StoryCard` and `ReadingWords`.
 - **`PeopleController` has the one `BookReader` of the project** and is the only one that talks to it. A project that can only be looked at has none. It works out the list and the card at most four times a second, and only while they can be seen.
 - **`SteadyList` is a list that changes while it is used.** It compares by identity, holds the row the author is at, and fills the others again in place. Another list that grows by itself should be one too.
+- **`MarginScroll` keeps the width of its rows whether or not they scroll.** With scroll bars always shown, AppKit takes their room from the content, and all rows jump when a list gets longer.
 - **Every answer goes through `keep`.** It lets the page finish a letter being composed first, so the letter and the answer are two undos.
 - **`SectionEditor.look(at:)` selects words on the page without taking the keyboard.** A passage in a footnote or a caption leads to the number or the picture it belongs to.
 - **Which card is open is remembered per project** (`WindowMemory.openCard`), and comes back once the book is read.

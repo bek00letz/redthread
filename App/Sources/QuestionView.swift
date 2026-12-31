@@ -18,7 +18,7 @@ final class QuestionView: NSView {
     }
 
     private(set) var question: CardQuestion?
-    private let edge = NSBox(), scroll = NSScrollView(), stack = FlippedStack(), words = NSTextField(wrappingLabelWithString: "")
+    private let edge = NSBox(), scroll = MarginScroll(), stack = FlippedStack(), words = NSTextField(wrappingLabelWithString: "")
     private let remark = NSTextField(wrappingLabelWithString: "These words were just changed. They are being read again.")
     private var none: NSLayoutConstraint?
 
@@ -44,10 +44,6 @@ final class QuestionView: NSView {
         stack.detachesHiddenViews = true
         stack.edgeInsets = NSEdgeInsets(top: 12, left: PanelHeading.margin, bottom: 14, right: PanelHeading.margin)
         scroll.documentView = stack
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.automaticallyAdjustsContentInsets = false
         for part in [scroll, edge, stack] as [NSView] { part.translatesAutoresizingMaskIntoConstraints = false }
         for part in [scroll, edge] as [NSView] { addSubview(part) }
         let asHighAsNeeded = scroll.heightAnchor.constraint(equalTo: stack.heightAnchor)

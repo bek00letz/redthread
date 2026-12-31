@@ -70,7 +70,7 @@ What the model refuses is not asked again until the words or the model change. W
 - **When the story moves,** call `project.moveBirths(with:in:)` in the same change that gives the anchor its new date. The births the author gave move along, and one undo takes back both.
 - A later answer replaces what it contradicts.
 - `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is.
-- `reading.lostAnswers` are answers that said something and whose words are gone or changed. **App:** ask, and take them back with `forget`. A no is never listed: with its words gone it has nothing left to say.
+- `reader.lostAnswers` are answers that said something and whose words are gone from the text. `move(_:to:)` puts one on other words, `forget` lets it go, each as one undo. If the words come back, the answer holds again by itself. A no is never listed: with its words gone it has nothing left to say.
 
 ## Never asked twice
 

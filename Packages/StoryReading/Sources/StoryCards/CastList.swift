@@ -13,28 +13,33 @@ public struct CastList: Hashable, Sendable {
     }
 
     public enum Row: Hashable, Sendable, Identifiable {
-        case heading(FoundKind)
+        case heading(String)
         case entry(Entry)
         case remark(String)
+        /// What the author said about words that are gone, and that belongs on no card.
+        case lost(LostWords)
 
-        public enum ID: Hashable, Sendable { case heading(FoundKind), entry(ItemID), remark(String) }
+        public enum ID: Hashable, Sendable { case heading(String), entry(ItemID), remark(String), lost(DecisionID) }
         public var id: ID {
             switch self {
-            case .heading(let kind): .heading(kind)
+            case .heading(let title): .heading(title)
             case .entry(let entry): .entry(entry.id)
             case .remark(let words): .remark(words)
+            case .lost(let words): .lost(words.id)
             }
         }
         /// The heading of a group.
-        public var heading: String? { if case .heading(let kind) = self { CardWords.heading(kind) } else { nil } }
+        public var heading: String? { if case .heading(let title) = self { title } else { nil } }
         public var entry: Entry? { if case .entry(let entry) = self { entry } else { nil } }
     }
 
     /// In the order that stays from one reading to the next.
     public let rows: [Row]
 
-    /// - Parameter chapter: what a section is called in the sidebar.
-    public init(_ reading: BookReading?, _ words: ReadingWords, chapter: (SectionID) -> String) {
+    /// - Parameters:
+    ///   - lost: what the author said about words that are gone. Here is what has no card: dates, and whoever went with them.
+    ///   - chapter: what a section is called in the sidebar.
+    public init(_ reading: BookReading?, _ words: ReadingWords, lost: [LostAnswer] = [], chapter: (SectionID) -> String) {
         let remarks = words.remarks.map(Row.remark)
         guard let reading else {
             rows = remarks
@@ -42,6 +47,7 @@ public struct CastList: Hashable, Sendable {
         }
         let known = Dictionary(uniqueKeysWithValues: reading.record.entities.map { ($0.id, $0) })
         let all = reading.order.compactMap { known[$0] }
+        let gone = lost.filter { $0.about == nil }.map { Row.lost(LostWords($0, in: reading, isOnCard: false)) }
         rows = [FoundKind.known(.person), .known(.place), .unknown].flatMap { kind -> [Row] in
             let entries = all.filter { $0.kind == kind }.map { entity in
                 Entry(
@@ -49,8 +55,8 @@ public struct CastList: Hashable, Sendable {
                     kind: kind
                 )
             }
-            return entries.isEmpty ? [] : [.heading(kind)] + entries.map(Row.entry)
-        } + remarks
+            return entries.isEmpty ? [] : [.heading(CardWords.heading(kind))] + entries.map(Row.entry)
+        } + (gone.isEmpty ? [] : [.heading(CardWords.gone)] + gone) + remarks
     }
 }
 

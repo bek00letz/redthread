@@ -7,6 +7,8 @@ final class PeopleListPage: NSViewController {
     var onOpen: (CastList.Entry) -> Void = { _ in }
     var onLeave: () -> Void = {}
     var onButton: (ReadingWords.Button) -> Void = { _ in }
+    /// What can be done about an answer whose words are gone.
+    var lostMenu: (LostWords) -> [NSMenuItem] = { _ in [] }
     var textSize = PageLook.usualSize { didSet { if textSize != oldValue { list.refill() } } }
 
     let list = SteadyList<CastList.Row>("People and places", height: 46)
@@ -14,9 +16,10 @@ final class PeopleListPage: NSViewController {
     private var words: ReadingWords?
 
     override func loadView() {
-        list.canChoose = { $0.entry != nil }
+        list.canChoose = { row in if case .lost = row { true } else { row.entry != nil } }
         list.name = { $0.entry?.name }
-        list.onGo = { [weak self] row, isDone in if isDone, let entry = row.entry { self?.onOpen(entry) } }
+        list.onGo = { [weak self] row, isDone in self?.go(row, isDone) }
+        list.menuItems = { [weak self] row in if case .lost(let words) = row { self?.lostMenu(words) ?? [] } else { [] } }
         list.cell = { [weak self] row, old in self?.cell(row, old) ?? NSView() }
         list.table.onEscape = { [weak self] in self?.onLeave() }
         list.table.setAccessibilityIdentifier("PeopleAndPlaces")
@@ -56,12 +59,22 @@ final class PeopleListPage: NSViewController {
 
     func focus() { if !list.focus() { view.window?.makeFirstResponder(list.table) } }
 
+    private func go(_ row: CastList.Row, _ isDone: Bool) {
+        guard isDone else { return }
+        if let entry = row.entry { onOpen(entry) } else { list.showMenu(of: row.id) }
+    }
+
     private func cell(_ row: CastList.Row, _ old: NSView?) -> NSView {
         switch row {
         case .entry(let entry):
             let cell = old as? WordsCell ?? list.table.makeView(withIdentifier: WordsCell.id(.name, textSize), owner: nil) as? WordsCell
                 ?? WordsCell(.name, textSize)
             cell.show(entry.name, entry.line, tip: entry.name) { [weak self] in self?.onOpen(entry) }
+            return cell
+        case .lost(let words):
+            let cell = old as? WordsCell ?? list.table.makeView(withIdentifier: WordsCell.id(.quote, textSize), owner: nil) as? WordsCell
+                ?? WordsCell(.quote, textSize)
+            cell.show(words) { [weak self] in self?.lostMenu(words) ?? [] }
             return cell
         case .heading, .remark:
             let cell = old as? RemarkCell ?? RemarkCell(isHeading: row.heading != nil)

@@ -117,17 +117,15 @@ extension Project {
     func factAnswers(_ record: StoryRecord) -> [FactAnswer] { decisions.compactMap { FactAnswer($0, record, self) } }
     func timeAnswers(_ record: StoryRecord) -> [TimeAnswer] { decisions.compactMap { TimeAnswer($0, record, self) } }
 
-    /// Answers that said something and whose words the reading could not find any more. A no has nothing left to say
-    /// then, so the author is not asked about it.
-    func lostDecisions(_ record: StoryRecord, _ memory: ReadingReport, _ facts: FactReport, _ timeline: Timeline) -> [Decision] {
+    /// Answers whose words the reading could not find any more, oldest first.
+    func lostAnswers(_ record: StoryRecord, _ memory: ReadingReport, _ facts: FactReport, _ timeline: Timeline) -> [LostAnswer] {
         let answers = Set(memory.unplacedAnswers), about = Set(facts.unplacedAnswers), times = Set(timeline.unplacedAnswers)
         guard !answers.isEmpty || !about.isEmpty || !times.isEmpty else { return [] }
-        return decisions.filter { decision in
-            if [.misread, .notAbout, .stillFits, .notADate].contains(decision.kind) { return false }
+        return decisions.compactMap { decision in
             let isUnplaced = AuthorAnswer(decision).map(answers.contains) == true || FactAnswer(decision, record, self).map(about.contains) == true
                 || TimeAnswer(decision, record, self).map(times.contains) == true
             // In a language without rules nothing is placed, and nothing is lost either.
-            return isUnplaced && !decision.passages.allSatisfy(stillReads)
+            return isUnplaced ? LostAnswer(decision, record, self) : nil
         }
     }
 }

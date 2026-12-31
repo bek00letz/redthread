@@ -4,7 +4,7 @@ import ProjectEditor
 /// A list that goes on changing while the author uses it. The row they are at stays where it is, the others make room, and
 /// rows that only say something else are filled again in place.
 final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
-    let table = KeyTable(), scroll = NSScrollView()
+    let table = KeyTable(), scroll = MarginScroll()
     private(set) var rows: [Row] = []
     private var isMarking = false
 
@@ -39,10 +39,6 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         menu.delegate = self
         table.menu = menu
         scroll.documentView = table
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets.bottom = 12
         scroll.translatesAutoresizingMaskIntoConstraints = false
     }
@@ -139,6 +135,12 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         guard let first = rows.first(where: canChoose) else { return false }
         if chosen == nil { choose(first.id) }
         return table.window?.makeFirstResponder(table) ?? false
+    }
+
+    /// For a row whose menu is all there is to it.
+    func showMenu(of id: Row.ID) {
+        guard let row = rows.firstIndex(where: { $0.id == id }) else { return }
+        (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? WordsCell)?.showMenu()
     }
 
     private func go(isDone: Bool) { if let chosen { onGo(chosen, isDone) } }

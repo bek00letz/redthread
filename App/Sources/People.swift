@@ -12,7 +12,7 @@ import StoryReading
 /// answers, which are decisions in the project like any other. So undo and versions hold for them without more ado.
 final class PeopleController: NSViewController {
     /// Nil in a project that can only be looked at.
-    private let reader: BookReader?
+    let reader: BookReader?
     private let session: ProjectSession
     let listPage = PeopleListPage(), cardPage = CardPage()
     /// What a section is called in the sidebar.
@@ -58,6 +58,8 @@ final class PeopleController: NSViewController {
         cardPage.onOpen = { [weak self] id in self?.openCard(id) }
         cardPage.onGo = { [weak self] place, isDone in self?.go(to: place, isDone) }
         cardPage.onCorrect = { [weak self] answer in self?.correct(answer) }
+        listPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
+        cardPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.onAnswer = { [weak self] question, reply in self?.answer(question, reply) }
         Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -92,13 +94,15 @@ final class PeopleController: NSViewController {
         guard isShown else { return }
         loadViewIfNeeded()
         let words = reader.map { ReadingWords($0.reading, $0.progress, isPaused: $0.isPaused, language: LanguageChoices.name) } ?? .onlyLooking
-        if reader == nil || reader?.reading != nil || isSlow { listPage.show(CastList(reader?.reading, words, chapter: chapter), words) }
+        if reader == nil || reader?.reading != nil || isSlow { listPage.show(CastList(reader?.reading, words, lost: reader?.lostAnswers ?? [], chapter: chapter), words) }
         if open != nil { showCard() }
     }
 
     private func showCard(isAnother: Bool = false) {
         guard let open, let reader, let reading = reader.reading else { return }
-        guard let card = StoryCard(open, in: reading, questions: reader.questions(about: open), asked: asked, follow: reader.place, chapter: chapter) else {
+        guard let card = StoryCard(
+            open, in: reading, questions: reader.questions(about: open), lost: reader.lostAnswers, asked: asked, follow: reader.place, chapter: chapter
+        ) else {
             // One that was open the last time and isn't there any more was nobody's wish just now.
             if cardPage.view.isHidden { closeCard() } else { cardPage.showGone() }
             return
@@ -160,6 +164,23 @@ final class PeopleController: NSViewController {
             case .who(let answer): try reader?.keep(answer)
             }
         }
+    }
+
+    /// What the author said still stands, and only they can say what becomes of it.
+    private func menu(for lost: LostWords) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
+        if let words = cardPage.selectedWords() {
+            items.append(.doing("Use “\(words.short)” instead") { [weak self] in self?.keep { try self?.reader?.move(lost.answer, to: words) } })
+        } else {
+            items.append(NSMenuItem(title: "To use other words, select them on the page", action: nil, keyEquivalent: ""))
+        }
+        if let place = lost.place, let section = lost.section.flatMap({ session.project.sections[$0] }), let range = PagePlaces(section).range(of: place) {
+            items.append(.doing("Go to where they were") { [weak self] in
+                self?.onGo(.init(section: section.id, range: range), true)
+                self?.onLeave()
+            })
+        }
+        return items + [.separator(), .doing("Let go of this answer") { [weak self] in self?.keep { try self?.reader?.forget(lost.id) } }]
     }
 
     private func keep(_ work: () throws -> Void) {

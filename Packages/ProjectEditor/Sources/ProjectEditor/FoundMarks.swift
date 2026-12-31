@@ -109,14 +109,14 @@ extension SectionEditor {
     public func look(at place: Place) {
         finishTyping()
         show(place.section)
-        guard section == place.section, !place.range.isEmpty, place.range.upperBound <= storage.length else { return }
+        guard section == place.section, place.range.upperBound <= storage.length else { return }
         select(inView: place.range)
     }
 
     private func select(inView range: Range<Int>) {
         page.setSelectedRange(NSRange(range))
         layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: min(storage.length, range.upperBound)))
-        bringIntoView(page.frame(of: range.lowerBound).union(page.frame(of: range.upperBound - 1)))
+        bringIntoView(page.frame(of: range.lowerBound).union(page.frame(of: max(range.lowerBound, range.upperBound - 1))))
     }
 
     /// Puts the keyboard where the words are: on the page, in the title, or in the footnote.

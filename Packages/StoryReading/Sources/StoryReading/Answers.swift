@@ -146,13 +146,13 @@ extension BookReader {
 
     /// Takes an answer back, such as one whose words are gone.
     public func forget(_ answer: DecisionID) throws {
-        try session.change("Forget answer") { project, _ in
+        try session.change("Let go of answer") { project, _ in
             project.removeDecision(answer)
             return nil
         }
     }
 
-    private static let undoName = "Answer"
+    static let undoName = "Answer"
 
     /// The words of a reading as they are in the text by now.
     private func now(_ passage: Passage) throws -> Passage {
