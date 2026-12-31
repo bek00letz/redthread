@@ -65,8 +65,8 @@ final class ScriptTests: AppTestCase {
     }
 
     /// Everything that lies on the page beside its words, as another program gets it. The page's own answer is tested in
-    /// Packages/ProjectEditor, but macOS stands in between: if it can't hand out one thing of a list, the whole list is gone, and
-    /// the title with it. So every case is read before anything fails, and each keeps the tree it was read from.
+    /// Packages/ProjectEditor, but macOS stands in between and may throw the whole list away, the title with it. So every case is
+    /// read before anything fails, and each keeps the tree it was read from.
     /// What macOS doesn't give a test is the help and what is said with a line: the name in grey, and the dots of a new scene.
     func testWhatIsFoundOnThePage() {
         continueAfterFailure = true
