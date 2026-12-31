@@ -251,16 +251,11 @@ extension ProjectSession {
                     try project.updateSection(id) { $0.role = role }
                 }
             case (.section(let id), .scene(let target, let index)):
-                guard let scene = project.sections[id]?.looseScene else { throw EditError.noSuchScene }
-                let title = project.sections[id]?.title ?? ""
-                if scene.title.isEmpty, !title.isEmpty { try project.updateScene(scene.id) { $0.title = title } }
-                try project.moveScene(scene.id, to: target, at: index, ids: &ids)
-                try project.deleteSection(id)
+                try project.moveLooseScene(from: id, to: target, at: index, ids: &ids)
             case (.scene(let scene, _), .scene(let target, let index)):
                 try project.moveScene(scene, to: target, at: index, ids: &ids)
             case (.scene(let scene, _), .section(let zone, let parent, let index)):
-                let holder = try project.addSection(role: .loose, in: zone, inside: parent, at: index, ids: &ids)
-                try project.moveScene(scene, to: holder, at: 0, ids: &ids)
+                try project.setAside(scene, in: zone, inside: parent, at: index, ids: &ids)
             }
             return place.map { Self.follow($0, from: before, to: project) }
         }

@@ -80,7 +80,7 @@ extension ProjectDifference.Section {
             case .added: "written since"
             case .removed: "not in the project any more"
             case .unreadable: "can’t be compared, because one of the two can’t be read"
-            case .text: "other text"
+            case .text: "the text changed"
             case .renamed:
                 if let before, !before.title.isEmpty { "was called \(Quoted.name(before.title))" } else { "had no title" }
             case .moved:

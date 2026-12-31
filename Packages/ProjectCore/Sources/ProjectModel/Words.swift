@@ -35,9 +35,14 @@ extension TextBlock {
     }
 }
 
+extension TextBlock {
+    /// Words in the paragraph, its footnotes and its captions.
+    public var wordCount: Int { Words.starts(in: readText).count }
+}
+
 extension ProjectSection {
     /// Words in the text, its footnotes and its captions. Titles and notes are not part of it.
-    public var wordCount: Int { blocks.reduce(0) { $0 + Words.starts(in: $1.readText).count } }
+    public var wordCount: Int { blocks.reduce(0) { $0 + $1.wordCount } }
 }
 
 /// How many words came and went.

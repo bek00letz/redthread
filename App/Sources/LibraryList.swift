@@ -49,7 +49,7 @@ final class LibraryListController: NSViewController {
         table.backgroundColor = .textBackgroundColor
         table.usesAutomaticRowHeights = true
         table.rowHeight = 76
-        table.intercellSpacing = NSSize(width: 0, height: 4)
+        table.intercellSpacing = .zero
         table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         table.dataSource = self
         table.delegate = self

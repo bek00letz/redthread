@@ -57,7 +57,7 @@ extension ProjectSession {
         let after = end + text.utf16.count
         try change(
             "Typing", run: Run(.typing, in: id, from: end, to: after, isWordEnd: text.first == " "),
-            at: Place(section: id, range: end..<end)
+            at: Place(section: id, range: end..<end), isWriting: true
         ) { project, ids in
             try project.type(text, replacing: end..<end, in: id, ids: &ids)
             return Place(section: id, range: after..<after)

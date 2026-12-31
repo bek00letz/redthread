@@ -81,7 +81,7 @@ extension SidebarController: NSTextFieldDelegate {
 extension SidebarController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard let row = outline.item(atRow: outline.clickedRow) as? Row, row.item.id.section != nil else { return menu.items = [] }
-        menu.items = WritingMenu.rowCommands(for: row.item.id)
+        menu.items = WritingMenu.rowCommands(for: row.item.id, labels())
     }
 }
 
@@ -94,7 +94,7 @@ extension NSPasteboard.PasteboardType {
 
 extension SidebarController {
     func outlineView(_ view: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-        guard naming == nil, let row = item as? Row, moves(row.item.id) != nil else { return nil }
+        guard naming == nil, filter == nil, let row = item as? Row, moves(row.item.id) != nil else { return nil }
         let writer = NSPasteboardItem()
         writer.setString("", forType: .sidebarRow)
         return writer

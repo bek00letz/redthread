@@ -86,13 +86,17 @@ public struct MarkedSection: Hashable, Sendable {
 
     /// Whether anything can be marked at all.
     public var hasMarks: Bool { !stretches.isEmpty || !sceneBreaks.isEmpty }
+
+    /// What happened to one character since.
+    public func mark(at position: Int) -> Mark? { stretches.first { $0.range.contains(position) }?.mark }
 }
 
-/// Collects paragraphs into scenes. The older and the newer text can share identities, and on one page each needs its own.
+/// Collects paragraphs into scenes. The older and the newer text can share identities, and on one page each needs its
+/// own. A footnote whose words changed is there twice, and each has to open its own words.
 private struct Builder {
     private var opening: [TextBlock] = []
     private var scenes: [(header: SceneHeader, blocks: [TextBlock])] = []
-    private var usedBlocks: Set<BlockID> = [], usedScenes: Set<SceneID> = []
+    private var usedBlocks: Set<BlockID> = [], usedScenes: Set<SceneID> = [], usedElements: Set<UUID> = []
 
     mutating func add(_ block: TextBlock) {
         var block = block
@@ -100,7 +104,22 @@ private struct Builder {
             block.header.id = BlockID(UUID())
             usedBlocks.insert(block.id)
         }
+        if block.inlines.contains(where: \.isElement) {
+            block = TextBlock(header: block.header, inlines: block.inlines.map { own($0) })
+        }
         if scenes.isEmpty { opening.append(block) } else { scenes[scenes.count - 1].blocks.append(block) }
+    }
+
+    private mutating func own(_ inline: Inline) -> Inline {
+        switch inline {
+        case .footnote(var note):
+            if !usedElements.insert(note.id.uuid).inserted { note.id = FootnoteID(UUID()) }
+            return .footnote(note)
+        case .picture(var picture):
+            if !usedElements.insert(picture.id.uuid).inserted { picture.id = PictureID(UUID()) }
+            return .picture(picture)
+        case .text, .unknown: return inline
+        }
     }
 
     mutating func begin(_ header: SceneHeader) {

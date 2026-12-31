@@ -17,6 +17,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public private(set) var section: SectionID
     /// The caret or the page moved, or another section is shown.
     public var onMove: () -> Void = {}
+    /// What the menu of a right click offers besides what every text has.
+    public var pageMenuItems: () -> [NSMenuItem] = { [] }
     /// What sections are called when they have no title, such as "Chapter 3".
     public var nameOfSection: (SectionID) -> String = { _ in "" }
 
@@ -45,34 +47,41 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Where the last change left the caret. Anywhere else, the author moved it.
     private var expected: NSRange?
     /// Styles and a language chosen with no text selected. They apply to what is typed next.
-    private var nextMarks: Marks?
+    private var nextMarks: Marks? { didSet { if nextMarks != oldValue { onNextMarks() } } }
+    /// Bold or italic was chosen for what is typed next. The project knows nothing of that yet.
+    public var onNextMarks: () -> Void = {}
     /// Where the author was in the sections they left.
     private var visited: [SectionID: WritingPlace] = [:]
-    /// What was cut and added since, when an older version is on the page. Its section is shown instead of the one the
-    /// project has. Only for a session that looks.
-    public var marks: MarkedSection? {
-        willSet { if isViewLoaded, newValue != marks { placeBeforeMarks = place } }
-        didSet {
-            guard let before = placeBeforeMarks else { return }
-            placeBeforeMarks = nil
-            update()
-            layOutPage()
-            // The words come and go around the line that is being read.
-            show(section, at: before)
-        }
-    }
-    private var placeBeforeMarks: WritingPlace?
+    /// What was cut and added since, when an older version is on the page. Only for a session that looks, which then
+    /// has the section with both texts in place of its own, so footnotes, copying and all else are about what is seen.
+    public private(set) var marks: MarkedSection?
 
-    private func shownSection(_ id: SectionID) -> ProjectSection? {
-        if let marks, session.isOnlyLooking, marks.section.id == id { return marks.section }
-        return session.project.sections[id]
+    public func show(_ marks: MarkedSection?) {
+        guard session.isOnlyLooking, marks != self.marks else { return }
+        let before = isViewLoaded ? place : nil
+        self.marks = marks
+        session.look(atBoth: marks)
+        guard isViewLoaded else { return }
+        showMarks()
+        layOutPage()
+        // The words come and go around the line that is being read.
+        show(section, at: before)
     }
+    let pictures: PictureShelf?
+    /// The footnote that is open.
+    private(set) var note: NoteEditor?
+    /// How many footnotes each section has. Counted again only for a section that changed.
+    private var noteCounts: [SectionID: (section: ProjectSection, count: Int)] = [:]
 
     public init(session: ProjectSession, section: SectionID, clipboard: Clipboard, textSize: CGFloat = PageLook.usualSize) {
         self.session = session
         self.section = section
         self.clipboard = clipboard
         look = PageLook(size: textSize)
+        pictures = PictureShelf { [weak session] in
+            guard let package = session?.packageOfPictures else { return { _ in throw CocoaError(.fileNoSuchFile) } }
+            return { try package.picture($0) }
+        }
         let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         container.widthTracksTextView = false
@@ -142,6 +151,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         view = scroll
 
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        pictures?.onArrival = { [weak self] in self?.pictureArrived($0) }
         dress()
         fill()
     }
@@ -156,9 +166,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     private func fill() {
-        guard let section = shownSection(section) else { return }
+        guard let section = session.project.sections[section] else { return }
         isShowing = true
-        shown.fill(storage, with: section, language, look)
+        pictures?.keep(section.assets)
+        shown.fill(storage, with: section, language, look, notesBefore: notesBefore)
         isShowing = false
         showMarks()
         pending = nil
@@ -171,7 +182,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     private func updateTitle() {
-        let title = shownSection(section)?.title.string ?? "", name = nameOfSection(section)
+        let title = session.project.sections[section]?.title.string ?? "", name = nameOfSection(section)
         if titleField.stringValue != title { titleField.stringValue = title }
         titleField.setName(name)
         // With a title of its own, the chapter's number moves to the small line above, which is always there.
@@ -287,12 +298,13 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Shows a section at a remembered place, with the same line at the top.
     public func show(_ id: SectionID, at place: WritingPlace?) {
-        guard let new = shownSection(id) else { return }
+        guard let new = session.project.sections[id] else { return }
         loadViewIfNeeded()
         finishTyping()
         if id != section || storage.length != new.length {
             if session.project.sections[section] != nil { visited[section] = self.place }
             session.endRun()
+            note?.close()
             section = id
             fill()
         }
@@ -324,7 +336,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Brings a scene of the shown section into view, with the caret at its first word.
     public func reveal(_ scene: SceneID) {
-        guard let current = shownSection(section),
+        guard let current = session.project.sections[section],
               let block = current.scenes.first(where: { $0.id == scene })?.blocks.first,
               let position = current.position(of: block.id)
         else { return }
@@ -351,7 +363,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Where the author is now, to come back to.
     public var place: WritingPlace {
         let selection = page.selectedRange()
-        guard let current = shownSection(section) else {
+        guard let current = session.project.sections[section] else {
             return WritingPlace(section: section, caret: .init(block: BlockID(UUID()), offset: 0))
         }
         let top = topLine()
@@ -384,7 +396,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// The scene the caret is in, or nil in a section's opening.
     public var scene: SceneID? {
-        guard let current = shownSection(section) else { return nil }
+        guard let current = session.project.sections[section] else { return nil }
         let block = current.location(at: page.selectedRange().location).block
         return current.scenes.first { $0.blocks.contains { $0.id == block } }?.id
     }
@@ -410,10 +422,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
     }
 
-    /// Begins a new scene at the caret. What follows the caret becomes the new scene's text.
+    /// Begins a new scene at the caret. What follows the caret becomes the new scene's text. Selected words stay, and
+    /// begin the new scene.
     public func addSceneBreak() {
         perform("New scene") { project, ids, id, range in
-            if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
             let scene = try project.splitScene(at: range.lowerBound, in: id, ids: &ids)
             guard let section = project.sections[id] else { return range.lowerBound }
             // At the start of a scene's text the new, empty scene is the one above.
@@ -450,12 +462,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Makes the page show what the project has.
     private func update() {
-        guard let current = shownSection(section) else { return }
+        guard let current = session.project.sections[section] else { return }
         let composing = page.hasMarkedText() ? page.markedRange() : nil
         isShowing = true
         isUpToDate = true
         let marks = shown.drawn
-        shown.update(storage, to: current, language, look, touched: touched, composing: composing)
+        shown.update(storage, to: current, language, look, notesBefore: notesBefore, touched: touched, composing: composing)
         touched = nil
         isShowing = false
         showMarks()
@@ -557,7 +569,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
                     to: old.lowerBound
                 )
         let id = section, marks = nextMarks
-        try session.change(isTyping || wasComposing ? "Typing" : "Delete", run: run, at: Place(section: id, range: before)) {
+        try session.change(isTyping || wasComposing ? "Typing" : "Delete", run: run, at: Place(section: id, range: before), isWriting: true) {
             project, ids in
             try project.type(text, replacing: old, in: id, ids: &ids)
             if let marks, isTyping {
@@ -573,7 +585,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// The fallback docs/FORMAT.md describes: the whole section, read from the page with its tags and marks.
     private func readBack(before: Range<Int>) throws {
         let id = section, storage = self.storage, caret = page.selectedRange()
-        try session.change("Typing", at: Place(section: id, range: before)) { project, ids in
+        try session.change("Typing", at: Place(section: id, range: before), isWriting: true) { project, ids in
             guard let current = project.sections[id] else { return nil }
             try project.setSection(SectionText.read(storage, into: current, ids: &ids).section)
             return Place(section: id, range: caret.location..<caret.upperBound)
@@ -597,13 +609,13 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Runs a command on the selection. The closure returns where the caret goes.
     private func perform(
-        _ name: String, _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
+        _ name: String, isWriting: Bool = false, _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
     ) {
         finishTyping()
         guard session.isEditable else { return NSSound.beep() }
         let place = selection
         do {
-            let after = try session.change(name, at: place) { project, ids in
+            let after = try session.change(name, at: place, isWriting: isWriting) { project, ids in
                 let caret = try body(&project, &ids, place.section, place.range)
                 return Place(section: place.section, range: caret..<caret)
             }
@@ -644,8 +656,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         page.typingAttributes = look.filter { [.font, .foregroundColor, .paragraphStyle].contains($0.key) }
     }
 
-    /// Return. A line that only says *** becomes a scene break.
+    /// Return. A line that only says *** becomes a scene break, and a selected footnote opens.
     func insertParagraphBreak() {
+        if page.selectedRange().length == 1, openNote(at: page.selectedRange().location) { return }
         if let line = sceneBreakLine {
             return perform("New scene") { project, ids, id, _ in
                 try project.type("", replacing: line.part, in: id, ids: &ids)
@@ -653,7 +666,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
                 return project.sections[id]?.position(of: line.block) ?? line.part.lowerBound
             }
         }
-        perform("Typing") { project, ids, id, range in
+        perform("Typing", isWriting: true) { project, ids, id, range in
             if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
             try project.splitBlock(at: range.lowerBound, in: id, ids: &ids)
             return range.lowerBound + 1
@@ -740,6 +753,67 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         select(place.range)
     }
 
+    // MARK: Footnotes and pictures
+
+    /// Footnotes are counted through the book, in the order it is read.
+    private var notesBefore: Int {
+        let project = session.project
+        var count = 0
+        for id in project.outline.all {
+            if id == section { break }
+            guard let section = project.sections[id] else { continue }
+            if let known = noteCounts[id], known.section == section {
+                count += known.count
+            } else {
+                noteCounts[id] = (section, section.noteCount)
+                count += noteCounts[id]?.count ?? 0
+            }
+        }
+        return count
+    }
+
+    @discardableResult
+    func openNote(at position: Int) -> Bool {
+        guard position < storage.length,
+              let element = storage.attribute(.attachment, at: position, effectiveRange: nil) as? PageElement,
+              case .note(let id, let number, _) = element.content
+        else { return false }
+        finishTyping()
+        note?.close()
+        select(position..<(position + 1))
+        let editor = NoteEditor(id, in: section, session, clipboard, pictures)
+        editor.onClose = { [weak self, weak editor] byKey in
+            guard let self, let editor, self.note === editor else { return }
+            self.note = nil
+            // Back on the page, with the number still selected. A click has already chosen another place.
+            if byKey { self.focus() }
+        }
+        note = editor
+        editor.open(number: number, at: page.frame(of: position), of: page)
+        return true
+    }
+
+    /// A picture has the right size only once it was read. The line the author is at stays where it is.
+    private func pictureArrived(_ name: AssetName) {
+        var places: [NSRange] = []
+        storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            if case .picture(let picture)? = (value as? PageElement)?.content, picture.asset == name { places.append(range) }
+        }
+        note?.pictureArrived()
+        if places.isEmpty { return }
+        keepingLine {
+            for place in places { layout.invalidateLayout(forCharacterRange: place, actualCharacterRange: nil) }
+            layOutPage()
+        }
+        if !Motion.isReduced {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.25
+            page.layer?.add(fade, forKey: "picture")
+        }
+        page.needsDisplay = true
+    }
+
     // MARK: Clipboard
 
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
@@ -795,6 +869,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     // MARK: For the window's own use
 
+    var takesElements: Bool { true }
     var sceneStarts: [Int] { shown.drawn.sceneStarts }
     var letters: [Range<Int>] { shown.drawn.letters }
     /// The marks, while the section they belong to is on the page.
@@ -804,7 +879,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var quoteMarks: [ShownText.QuoteMark] { shown.drawn.quoteMarks }
     var sceneGap: CGFloat { look.sceneGap }
     /// What the page would look like if it were opened now. Tests compare it with what is there.
-    var freshText: NSAttributedString? { shownSection(section).map { ShownText.render($0, language, look) } }
+    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look, notesBefore: notesBefore) } }
     var scrollView: NSScrollView { scroll }
     var titleView: NSTextField { titleField }
 }

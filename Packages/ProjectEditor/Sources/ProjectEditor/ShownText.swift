@@ -16,6 +16,8 @@ struct ShownText {
         /// The last line of a poem, which has a gap below it.
         var endsVerse = false
         var quotation: QuotationMarks?
+        /// The number of its first footnote, if it has one.
+        var firstNote: Int?
 
         var isRightToLeft: Bool { Direction.startsRightToLeft(block.plainText.unicodeScalars) }
 
@@ -55,13 +57,18 @@ struct ShownText {
     private(set) var drawn = Drawn()
     private(set) var length = 0
 
-    private static func paragraphs(of section: ProjectSection, _ language: LanguageTag) -> [Paragraph] {
-        var result: [Paragraph] = []
+    private static func paragraphs(of section: ProjectSection, _ language: LanguageTag, _ notesBefore: Int) -> [Paragraph] {
+        var result: [Paragraph] = [], notes = notesBefore
         func add(_ blocks: [TextBlock], _ scene: SceneHeader?) {
             let marks = QuotationMarks.around(blocks, in: language)
             for (index, block) in blocks.enumerated() {
                 let startsScene = scene != nil && index == 0 && !result.isEmpty
-                result.append(Paragraph(block: block, scene: scene, startsScene: startsScene, quotation: marks[index]))
+                let count = block.inlines.count { if case .footnote = $0 { true } else { false } }
+                result.append(Paragraph(
+                    block: block, scene: scene, startsScene: startsScene, quotation: marks[index],
+                    firstNote: count > 0 ? notes + 1 : nil
+                ))
+                notes += count
             }
         }
         add(section.opening, nil)
@@ -79,6 +86,7 @@ struct ShownText {
             text.append(SectionText.render(paragraph.block, in: paragraph.scene) { header, marks in
                 look.attributes(header, marks, startsScene: paragraph.startsScene, endsVerse: paragraph.endsVerse, isRightToLeft: isRightToLeft)
             })
+            showElements(of: paragraph.block, in: text, at: start, firstNote: paragraph.firstNote ?? 0, look)
             if let marks = paragraph.quotation, let after = marks.after, paragraph.hasNotesAfterQuotation {
                 // The numbers of the notes follow the closing mark, so there has to be room for it before them.
                 // AppKit adds it on the right of a letter, whichever way the text runs.
@@ -89,14 +97,29 @@ struct ShownText {
         return text
     }
 
+    /// Footnotes, pictures and what a newer version made get something to be seen by.
+    static func showElements(of block: TextBlock, in text: NSMutableAttributedString, at start: Int, firstNote: Int, _ look: PageLook) {
+        var position = start, number = firstNote
+        for inline in block.inlines {
+            if inline.isElement {
+                text.addAttributes(look.element(inline, number: number, in: block.header), range: NSRange(location: position, length: 1))
+                if case .footnote = inline { number += 1 }
+            }
+            position += inline.length
+        }
+    }
+
     /// A section exactly as it looks when it is opened.
-    static func render(_ section: ProjectSection, _ language: LanguageTag, _ look: PageLook) -> NSAttributedString {
-        render(paragraphs(of: section, language), look)
+    static func render(_ section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int) -> NSAttributedString {
+        render(paragraphs(of: section, language, notesBefore), look)
     }
 
     /// Shows a section from nothing.
-    mutating func fill(_ storage: NSTextStorage, with section: ProjectSection, _ language: LanguageTag, _ look: PageLook) {
-        paragraphs = Self.paragraphs(of: section, language)
+    /// - Parameter notesBefore: how many footnotes the book has before this section.
+    mutating func fill(
+        _ storage: NSTextStorage, with section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int
+    ) {
+        paragraphs = Self.paragraphs(of: section, language, notesBefore)
         lengths = paragraphs.map { $0.block.length + 1 }
         unfinished = []
         storage.setAttributedString(Self.render(paragraphs, look))
@@ -137,10 +160,10 @@ struct ShownText {
     ///     break is deleted, for example, the page keeps one paragraph's break and the project may keep the other's.
     ///   - composing: a character that is still being composed. Its looks belong to the input method.
     mutating func update(
-        _ storage: NSTextStorage, to section: ProjectSection, _ language: LanguageTag, _ look: PageLook, touched: Range<Int>?,
-        composing: NSRange?
+        _ storage: NSTextStorage, to section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int,
+        touched: Range<Int>?, composing: NSRange?
     ) {
-        let new = Self.paragraphs(of: section, language)
+        let new = Self.paragraphs(of: section, language, notesBefore)
         let settled = composing == nil ? unfinished : []
         func isSame(_ old: Paragraph, _ new: Paragraph) -> Bool { old == new && !settled.contains(new.block.id) }
         let (firstTouched, lastTouched) = paragraphs(touching: touched)

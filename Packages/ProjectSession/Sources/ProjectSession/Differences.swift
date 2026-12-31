@@ -95,17 +95,18 @@ public struct ProjectDifference: Hashable, Sendable {
         var changes: Set<Section.Change> = []
         if old.title != new.title { changes.insert(.renamed) }
         if !TextDifference(from: old, to: new).isEmpty { changes.insert(.text) }
-        // A scene that was added or taken away is a change to the text. Only the ones in both can have another label.
+        // A scene that was added or taken away is a change to the text. Only the ones in both can have another label
+        // or target.
         let shared = Set(old.scenes.map(\.id)).intersection(new.scenes.map(\.id))
-        func scenes(_ section: ProjectSection) -> [SceneID: [LabelID]] {
-            Dictionary(section.scenes.filter { shared.contains($0.id) }.map { ($0.id, $0.header.record.labels) }) { first, _ in first }
+        func scenes<Value>(_ section: ProjectSection, _ value: (SceneRecord) -> Value) -> [SceneID: Value] {
+            Dictionary(section.scenes.filter { shared.contains($0.id) }.map { ($0.id, value($0.header.record)) }) { first, _ in first }
         }
         func notes(_ section: ProjectSection) -> [ExactString] {
             [section.header.note] + section.scenes.flatMap { [$0.title, $0.note] }
         }
         if notes(old) != notes(new) { changes.insert(.notes) }
-        if old.header.labels != new.header.labels || scenes(old) != scenes(new) { changes.insert(.label) }
-        if old.header.wordTarget != new.header.wordTarget { changes.insert(.target) }
+        if old.header.labels != new.header.labels || scenes(old, \.labels) != scenes(new, \.labels) { changes.insert(.label) }
+        if old.header.wordTarget != new.header.wordTarget || scenes(old, \.wordTarget) != scenes(new, \.wordTarget) { changes.insert(.target) }
         return changes.isEmpty ? [.details] : changes
     }
 

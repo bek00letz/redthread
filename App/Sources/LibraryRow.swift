@@ -50,10 +50,12 @@ final class LibraryCell: NSTableCellView {
             label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
             label.setContentHuggingPriority(.init(1), for: .horizontal)
         }
-        for label in [place, facts] {
-            label.lineBreakMode = .byTruncatingTail
-            label.allowsExpansionToolTips = true
-        }
+        place.lineBreakMode = .byTruncatingTail
+        place.allowsExpansionToolTips = true
+        // In a narrow window the day goes to a second line, because half a date says nothing.
+        facts.maximumNumberOfLines = 2
+        facts.cell?.wraps = true
+        facts.lineBreakMode = .byWordWrapping
 
         busySign.style = .spinning
         busySign.controlSize = .small
@@ -83,16 +85,16 @@ final class LibraryCell: NSTableCellView {
         height.priority = .init(2)
         NSLayoutConstraint.activate([
             cover.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 22),
-            cover.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            cover.topAnchor.constraint(equalTo: topAnchor, constant: 13),
             cover.widthAnchor.constraint(equalToConstant: CoverView.size.width),
             cover.heightAnchor.constraint(equalToConstant: CoverView.size.height),
-            bottomAnchor.constraint(greaterThanOrEqualTo: cover.bottomAnchor, constant: 10),
+            bottomAnchor.constraint(greaterThanOrEqualTo: cover.bottomAnchor, constant: 13),
             texts.leadingAnchor.constraint(equalTo: cover.trailingAnchor, constant: 14),
             texts.trailingAnchor.constraint(equalTo: more.leadingAnchor, constant: -8),
-            texts.topAnchor.constraint(equalTo: topAnchor, constant: 11),
-            bottomAnchor.constraint(greaterThanOrEqualTo: texts.bottomAnchor, constant: 11),
+            texts.topAnchor.constraint(equalTo: topAnchor, constant: 14),
+            bottomAnchor.constraint(greaterThanOrEqualTo: texts.bottomAnchor, constant: 14),
             more.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
-            more.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            more.topAnchor.constraint(equalTo: topAnchor, constant: 11),
             more.widthAnchor.constraint(equalToConstant: 24), more.heightAnchor.constraint(equalToConstant: 24),
             height,
         ])
@@ -109,7 +111,7 @@ final class LibraryCell: NSTableCellView {
         place.stringValue = words.place ?? ""
         place.isHidden = words.place == nil
         // In the place of what is there already, so the row keeps its height.
-        facts.stringValue = busy ?? words.facts
+        facts.stringValue = Self.breakingBetween(busy ?? words.facts)
         busySign.isHidden = busy == nil
         if busy == nil { busySign.stopAnimation(nil) } else { busySign.startAnimation(nil) }
         for (index, view) in notes.enumerated() {
@@ -122,6 +124,12 @@ final class LibraryCell: NSTableCellView {
         button.setAccessibilityLabel("\(button.title) \(words.title)")
         cover.show(project.project, isMissing: project.isMissing)
         dressColors()
+    }
+
+    /// Only between the facts may a line end, never inside a date.
+    private static func breakingBetween(_ facts: String) -> String {
+        let parts = facts.components(separatedBy: " · ")
+        return parts.count == 1 ? facts : parts.map { $0.replacingOccurrences(of: " ", with: "\u{A0}") }.joined(separator: "\u{A0}· ")
     }
 
     /// Folders by the names the Finder shows, without the folder of the app's sandbox.
@@ -233,14 +241,14 @@ private final class NoteView: NSStackView {
 /// A plain cover in a pastel, until the author adds artwork. The same project always has the same one.
 private final class CoverView: NSView {
     static let size = NSSize(width: 42, height: 56)
-    /// Pistachio, butter, sky, peach, sand and mint. Lavender is left out, because it marks what is chosen.
-    private static let pastels: [UInt32] = [0xD3E4C0, 0xF3E3AE, 0xC3DCEF, 0xF3D2BD, 0xE2D8C8, 0xC2E3DA]
-    private var color = 0
+    /// Lavender is left out, because it marks what is chosen.
+    private static let pastels = Pastel.allCases.filter { $0 != .lavender }
+    private var color = pastels[0]
     private var isMissing = false
 
     func show(_ project: ProjectID?, isMissing: Bool) {
         let id = project.map { "\($0)" } ?? ""
-        color = Int(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % UInt32(Self.pastels.count))
+        color = Self.pastels[Int(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % UInt32(Self.pastels.count))]
         self.isMissing = isMissing
         needsDisplay = true
     }
@@ -248,9 +256,8 @@ private final class CoverView: NSView {
     override func isAccessibilityElement() -> Bool { false }
 
     override func draw(_ rect: NSRect) {
-        let value = Self.pastels[color], dim: CGFloat = effectiveAppearance.isDark ? 0.86 : 1
-        func part(_ shift: UInt32) -> CGFloat { CGFloat(value >> shift & 0xFF) / 255 * dim }
-        let paint = NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
+        // A little darker at night, so that the covers don't glare.
+        let chosen = color.choice.chosen, paint = effectiveAppearance.isDark ? chosen.blended(withFraction: 0.14, of: .black) ?? chosen : chosen
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 5, yRadius: 5)
         let line = effectiveAppearance.isHighContrast ? NSColor.labelColor : NSColor(white: 0, alpha: 0.16)
         if isMissing {
@@ -289,7 +296,10 @@ final class LibraryRowView: NSTableRowView {
 
     override func setFrameSize(_ size: NSSize) {
         super.setFrameSize(size)
-        selection.frame = NSRect(x: SidebarRowView.inset, y: 0, width: max(0, size.width - SidebarRowView.inset * 2), height: size.height)
+        // Air above and below, so that the first one does not touch the title of the window.
+        selection.frame = NSRect(
+            x: SidebarRowView.inset, y: 3, width: max(0, size.width - SidebarRowView.inset * 2), height: max(0, size.height - 6)
+        )
     }
 
     override var selectionHighlightStyle: NSTableView.SelectionHighlightStyle { get { .none } set {} }

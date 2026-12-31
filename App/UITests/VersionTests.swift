@@ -16,8 +16,11 @@ final class VersionTests: AppTestCase {
     func testBringingBackOneChapterAndUndoingIt() {
         launch("versions", ["RehearsalSample": "versions", "RehearsalLook": "light"])
         wait("The writing is there") { self.words.contains("soaked through") }
-        let now = words
+        let now = words, count = window.buttons["WordCount"].firstMatch
+        wait("The words are counted") { count.exists && count.label.hasSuffix("in this chapter") }
+        let length = count.label
         lookBack()
+        XCTAssertFalse(count.exists, "The count is about the writing, which is out of sight")
         // The newest version, with what was cut and what was added in one text.
         wait("Both texts are on the page") { self.words.contains("wet to the knee") && self.words.contains("soaked through") }
         keep("versions")
@@ -31,7 +34,9 @@ final class VersionTests: AppTestCase {
         window.toolbars.buttons["Done"].firstMatch.click()
         wait("The chapter is the older one") { self.words.contains("wet to the knee") && !self.words.contains("soaked through") }
         app.typeKey("z", modifierFlags: .command)
-        wait("One undo takes it all back") { self.words == now }
+        wait("One undo takes it all back") { self.words == now && count.label == length }
+        count.click()
+        assertComes(app.popovers.staticTexts["0 written"].firstMatch, "Nothing of this was writing")
     }
 
     func testLeavingReturnsToTheSameLine() {

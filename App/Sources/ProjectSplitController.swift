@@ -7,7 +7,12 @@ import ProjectSession
 /// `ProjectMessages`.
 final class ProjectSplitController: NSSplitViewController {
     let session: ProjectSession
-    private(set) var contents: Contents
+    var contents: Contents
+    /// Nil until the book was counted for the first time.
+    var counts: WordCounts?
+    let counter = WordCounter()
+    var counting: Task<Void, Never>?
+    let words: WordsPanel
     let sidebar: SidebarController
     private let host = PageHost()
     var editor: SectionEditor?
@@ -31,6 +36,7 @@ final class ProjectSplitController: NSSplitViewController {
     init(_ session: ProjectSession) {
         self.session = session
         contents = Contents(session.project)
+        words = WordsPanel(session)
         sidebar = SidebarController(folding: session.memory.folding)
         super.init(nibName: nil, bundle: nil)
         // The sidebar comes and goes by one rule, `SidebarFit`, in full screen too.
@@ -56,6 +62,10 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.onMove = { [weak self] moves, slot in self?.move(moves, to: slot) }
         sidebar.spokenMoves = { [weak self] id in self?.spokenMoves(id) ?? [] }
         sidebar.onLeave = { [weak self] in self?.editor?.focus() }
+        sidebar.labels = { [weak self] in self?.session.project.labels ?? [] }
+        sidebar.footer.filters = { WritingMenu.filters(session.project.labels) }
+        sidebar.footer.onShowAll = { [weak self] in self?.show(only: nil) }
+        sidebar.footer.onCount = { [weak self] in self?.showWordCount(nil) }
         bar.onAct = { [weak self] message in self?.onMessage(message) }
         bar.onPutAway = { [weak self] message in self?.onPutAway(message) }
         host.onAdd = { [weak self] in self?.newChapter(nil) }
@@ -150,6 +160,7 @@ final class ProjectSplitController: NSSplitViewController {
         let known = place.flatMap { SectionID($0.section) }.flatMap { session.project.sections[$0] == nil ? nil : $0 }
         let section = known ?? firstToWrite
         sidebar.show(contents, workingIn: section)
+        countWords()
         guard let section else { return host.show(nil) }
         makeEditor(section)
         if known != nil, let place { editor?.show(section, at: place) } else { editor?.show(section, at: nil) }
@@ -176,6 +187,7 @@ final class ProjectSplitController: NSSplitViewController {
         )
         editor.nameOfSection = { [weak self] in self?.contents.name(of: $0) ?? "" }
         editor.onMove = { [weak self] in self?.authorMoved() }
+        editor.pageMenuItems = { WritingMenu.pageItems() }
         self.editor = editor
         host.show(editor)
         view.layoutSubtreeIfNeeded()
@@ -214,8 +226,14 @@ final class ProjectSplitController: NSSplitViewController {
 
     private func updateSidebar() {
         contents.update(session.project)
-        sidebar.show(contents)
+        // A label that was deleted can't be shown, and one with a new name says so.
+        if let filter = sidebar.filter {
+            sidebar.show(contents, only: session.project.labels.first { $0.id == filter.id })
+        } else {
+            sidebar.show(contents)
+        }
         followCaret()
+        countWords()
     }
 
     private func authorMoved() {
@@ -232,9 +250,11 @@ final class ProjectSplitController: NSSplitViewController {
         if let editor { session.memory.place = editor.place }
     }
 
-    private func followCaret() {
+    func followCaret() {
         guard let editor else { return }
+        let isElsewhere = sidebar.marked?.section != editor.section || sidebar.marked?.scene != editor.scene
         sidebar.mark(editor.section, scene: editor.scene)
+        if isElsewhere { showWords() }
     }
 
     private func open(_ item: ContentsItem.ID, isClick: Bool) {

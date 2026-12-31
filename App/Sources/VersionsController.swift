@@ -50,7 +50,7 @@ final class VersionsController: NSViewController {
         self.session = session
         start = place
         names = Contents(session.project)
-        looking = ProjectSession(lookingAt: session.project, folders: session.folders)
+        looking = ProjectSession(lookingAt: session.project, folders: session.folders, besides: session)
         section = place.flatMap { SectionID($0.section) }
         super.init(nibName: nil, bundle: nil)
     }
@@ -80,7 +80,7 @@ final class VersionsController: NSViewController {
             menu.autoenablesItems = false
             menu.lineBreakMode = .byTruncatingTail
             menu.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-            menu.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            menu.setContentHuggingPriority(.init(1), for: .horizontal)
         }
         showsMarks.target = self
         showsMarks.action = #selector(toggleMarks)
@@ -235,8 +235,6 @@ final class VersionsController: NSViewController {
         work?.cancel()
         compared = nil
         marked = nil
-        editor?.marks = nil
-        looking.look(at: session.project)
         names = Contents(session.project)
         if section.flatMap({ session.project.sections[$0] }) == nil {
             section = session.project.outline.all.first { session.project.sections[$0] != nil }
@@ -254,16 +252,20 @@ final class VersionsController: NSViewController {
         self.section = section
         self.marked = marked
         names = Contents(compared.contents.project)
-        editor?.marks = nil
-        looking.look(at: compared.contents.project)
         showSection()
     }
 
     private func showSection() {
-        if let section, marked != nil || looking.project.sections[section] != nil {
+        // A chapter that was written since is only in the project as it is now.
+        let project = isOnlyNow ? session.project : compared?.contents.project ?? session.project
+        if !looking.isLooking(at: project) {
+            editor?.show(nil)
+            looking.look(at: project)
+        }
+        if let section, looking.project.sections[section] != nil {
             if editor == nil { makeEditor(section) }
-            editor?.marks = isMarking ? marked : nil
             editor?.show(section)
+            editor?.show(isMarking ? marked : nil)
         } else {
             editor = nil
             host.show(nil)
@@ -288,7 +290,7 @@ final class VersionsController: NSViewController {
     }
 
     /// A chapter that is only there now has no older text, so without marks there would be nothing to show.
-    private var isOnlyNow: Bool { section.map { compared?.contents.project.sections[$0] == nil } ?? false }
+    private var isOnlyNow: Bool { section.map { id in compared.map { $0.contents.project.sections[id] == nil } ?? false } ?? false }
 
     private var isMarking: Bool {
         guard let marked, let section, compared != nil else { return false }
@@ -324,6 +326,12 @@ final class VersionsController: NSViewController {
     private func addChapter(_ id: SectionID, _ name: String, _ changes: String?) {
         let item = NSMenuItem(title: name, action: nil, keyEquivalent: "")
         item.subtitle = changes
+        if let label = names.item(.section(id))?.label {
+            item.image = LabelMark.image(label.color)
+            // Colour is never the only sign.
+            item.toolTip = label.name.string
+            item.setAccessibilityLabel([name, changes, "label \(label.name.string)"].compactMap { $0 }.joined(separator: ", "))
+        }
         item.representedObject = id
         chapterMenu.menu?.addItem(item)
         if id == section { chapterMenu.select(item) }

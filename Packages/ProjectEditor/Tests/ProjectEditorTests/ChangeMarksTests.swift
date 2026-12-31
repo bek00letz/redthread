@@ -1,5 +1,6 @@
 import AppKit
 import InventedText
+import ProjectFile
 import ProjectModel
 import ProjectSession
 import Testing
@@ -16,11 +17,20 @@ struct ChangeMarksTests {
         return window
     }
 
-    private func looking(at project: Project) -> SectionEditor {
+    private func looking(at project: Project, _ section: SectionID? = nil, besides owner: ProjectSession? = nil) -> SectionEditor {
         let folders = WorkFolders(root: URL.temporaryDirectory.appending(path: "looking-\(UUID().uuidString)"), fileExtension: "project")
         return SectionEditor(
-            session: ProjectSession(lookingAt: project, folders: folders), section: project.outline.all[0], clipboard: Clipboard(type: "test.fragment")
+            session: ProjectSession(lookingAt: project, folders: folders, besides: owner), section: section ?? project.outline.all[0],
+            clipboard: Clipboard(type: "test.fragment")
         )
+    }
+
+    private func elements(_ editor: SectionEditor) -> [(position: Int, element: PageElement)] {
+        var found: [(Int, PageElement)] = []
+        editor.storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: editor.storage.length)) { value, range, _ in
+            if let element = value as? PageElement { found.append((range.location, element)) }
+        }
+        return found
     }
 
     /// The word at the top of the window.
@@ -45,7 +55,7 @@ struct ChangeMarksTests {
         let before = editor.place
         let line = try #require(before.top)
 
-        editor.marks = marked
+        editor.show(marked)
         #expect(editor.storage.string == marked.section.plainText)
         #expect(top(editor) == line && abs(editor.place.topDistance - before.topDistance) < 1)
         let stretch = try #require(marked.stretches.first)
@@ -55,7 +65,7 @@ struct ChangeMarksTests {
         // The marks are no part of the words, so nothing that is copied carries them.
         #expect(editor.storage.attribute(.backgroundColor, at: stretch.range.lowerBound, effectiveRange: nil) == nil)
 
-        editor.marks = nil
+        editor.show(nil)
         #expect(editor.storage.string == old.sections[id]?.plainText)
         #expect(top(editor) == line && abs(editor.place.topDistance - before.topDistance) < 1)
         #expect(editor.session.project == old && !editor.session.hasUnsavedChanges)
@@ -69,7 +79,7 @@ struct ChangeMarksTests {
         try new.type("soaked", replacing: range.location..<range.upperBound, in: id, ids: &ids)
         let editor = looking(at: old), window = window(editor)
         defer { window.close() }
-        editor.marks = try #require(MarkedSection(from: old.sections[id], to: new.sections[id]))
+        editor.show(try #require(MarkedSection(from: old.sections[id], to: new.sections[id])))
         editor.show(id)
         let spoken = try #require(editor.page.accessibilityAttributedString(for: NSRange(location: 0, length: editor.storage.length)))
         var said: [String] = []
@@ -88,5 +98,76 @@ struct ChangeMarksTests {
         defer { window.close() }
         #expect(throws: (any Error).self) { try editor.session.change("Typing") { project, _ in project.title = "Other"; return nil } }
         #expect(editor.session.project == old)
+    }
+
+    @Test("Footnotes, pictures and quotes look as they do while writing")
+    func sameLooks() throws {
+        for project in [try InventedText.notesAndPictures().project, try InventedText.quotes(), try InventedText.styles()] {
+            for id in project.outline.all where project.sections[id] != nil {
+                let bench = try Bench(project, section: id), editor = looking(at: project, id), window = window(editor)
+                defer { window.close() }
+                #expect(editor.storage.looks(like: bench.editor.storage))
+                #expect(editor.quoteMarks == bench.editor.quoteMarks && editor.sceneStarts == bench.editor.sceneStarts)
+                #expect(editor.letters == bench.editor.letters)
+            }
+        }
+    }
+
+    @Test("The pictures of an older version come from the file of the project")
+    func pictures() async throws {
+        let sample = try InventedText.notesAndPictures(), root = URL.temporaryDirectory.appending(path: "pictures-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folders = WorkFolders(root: root, fileExtension: "project"), url = root.appending(path: "Book.project", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        var package = ProjectPackage(project: sample.project)
+        for data in sample.pictures { _ = try package.addPicture(data, fileExtension: "png") }
+        try package.save(to: url)
+        let owner = ProjectSession(try OpenedProject.open(url, folders: folders))
+        let editor = looking(at: sample.project, sample.project.outline.all[1], besides: owner), window = window(editor)
+        defer { window.close() }
+        let shelf = try #require(editor.pictures)
+        guard case .picture(let picture)? = elements(editor).map(\.element.content).first(where: { $0.label.hasPrefix("Picture, A small") })
+        else { return #expect(Bool(false), "The picture is on the page") }
+        _ = shelf.state(of: picture.asset)
+        for _ in 0..<200 where shelf.size(of: picture.asset) == nil && !shelf.isUnreadable(picture.asset) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(shelf.size(of: picture.asset) == NSSize(width: 1200, height: 640))
+        await owner.close()
+    }
+
+    @Test("A footnote whose words changed is there twice, each opens its own words, and none can be changed")
+    func notes() throws {
+        let old = try InventedText.notesAndPictures().project, id = old.outline.all[1]
+        var new = old, ids = IdentityMaker()
+        let note = try #require(old.sections[id]?.blocks[0].inlines.compactMap { if case .footnote(let note) = $0 { note } else { nil } }.first)
+        try new.setFootnote(note.id, to: [TextBlock(id: ids.make(), text: "By the harbour master.")], in: id)
+        let marked = try #require(MarkedSection(from: old.sections[id], to: new.sections[id]))
+        #expect(marked.stretches.map(\.mark) == [.cut, .added])
+        let editor = looking(at: old, id), window = window(editor)
+        defer { window.close() }
+        editor.show(marked)
+        #expect(editor.session.project.problems() == [])
+        for (stretch, words) in zip(marked.stretches, ["By whom, nobody has ever said.\n", "By the harbour master.\n"]) {
+            #expect(editor.openNote(at: stretch.range.lowerBound))
+            let open = try #require(editor.note)
+            #expect(open.page.string == words && !open.page.isEditable)
+            open.close()
+        }
+    }
+
+    @Test("What is copied is what is selected, with both texts on the page")
+    func copying() throws {
+        let old = try InventedText.novel(), id = try #require(old.sections.values.first { $0.title == "The crossing" }).id
+        var new = old, ids = IdentityMaker()
+        try new.type("Not that anyone had asked. ", replacing: 0..<0, in: id, ids: &ids)
+        let editor = looking(at: old, id), window = window(editor)
+        defer { window.close() }
+        editor.show(try #require(MarkedSection(from: old.sections[id], to: new.sections[id])))
+        let range = NSRange(location: 40, length: 60), board = NSPasteboard(name: .init("looking-\(UUID().uuidString)"))
+        editor.page.setSelectedRange(range)
+        board.clearContents()
+        #expect(editor.write(.string, to: board))
+        #expect(board.string(forType: .string) == (editor.storage.string as NSString).substring(with: range))
     }
 }

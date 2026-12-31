@@ -311,7 +311,7 @@ extension Project {
         return sections.values.first { $0.header.absorbedSections.contains { $0.id == id } }?.id
     }
 
-    private func sectionHolding(_ id: SceneID) -> SectionID? {
+    func sectionHolding(_ id: SceneID) -> SectionID? {
         sections.values.first { $0.scenes.contains { $0.id == id } }?.id
     }
 

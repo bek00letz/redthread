@@ -71,6 +71,7 @@ extension ProjectWindowController: NSMenuItemValidation {
         window.toolbar = toolbar
         // A window takes the size of what is put in it. This one is the author's.
         window.setFrame(frame, display: true)
+        titleRoom?.update()
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         content.view.alphaValue = 0
         NSAnimationContext.runAnimationGroup { context in

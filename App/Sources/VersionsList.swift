@@ -41,6 +41,7 @@ final class VersionsList: NSViewController {
         foot.orientation = .vertical
         foot.alignment = .leading
         foot.spacing = 12
+        foot.setHuggingPriority(.init(1), for: .horizontal)
         foot.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 16, right: 16)
         let stack = NSStackView(views: [scroll, foot])
         stack.orientation = .vertical
@@ -141,6 +142,8 @@ private final class VersionCell: NSTableCellView {
         for label in [name, facts] {
             label.isSelectable = false
             label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+            // As wide as the row, so that both lines begin at the same edge.
+            label.setContentHuggingPriority(.init(1), for: .horizontal)
         }
         let stack = NSStackView(views: [name, facts])
         stack.orientation = .vertical

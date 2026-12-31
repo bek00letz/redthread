@@ -609,14 +609,17 @@ extension ProjectPackage {
     }
 }
 
+extension ProjectSection {
+    /// The files of the pictures in its text.
+    public var assets: Set<AssetName> {
+        blocks.reduce(into: []) { $1.inlines.collectAssets(into: &$0) }
+    }
+}
+
 extension Project {
     /// Every picture the text shows.
     public var pictures: Set<AssetName> {
-        var found: Set<AssetName> = []
-        for section in sections.values {
-            for block in section.blocks { block.inlines.collectAssets(into: &found) }
-        }
-        return found
+        sections.values.reduce(into: []) { $0.formUnion($1.assets) }
     }
 }
 

@@ -11,6 +11,18 @@ enum MainMenu {
         return item
     }
 
+    /// Its shortcut as menus write it, such as "⌥⌘N".
+    static func shortcut(of item: NSMenuItem) -> String {
+        if item.keyEquivalent.isEmpty { return "" }
+        let signs: [(NSEvent.ModifierFlags, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+        return signs.filter { item.keyEquivalentModifierMask.contains($0.0) }.map(\.1).joined() + item.keyEquivalent.uppercased()
+    }
+
+    /// What pointing at a button says: the command, and its shortcut.
+    static func tip(_ item: NSMenuItem, _ name: String? = nil) -> String {
+        [name ?? item.title, shortcut(of: item)].filter { !$0.isEmpty }.joined(separator: "  ")
+    }
+
     private static func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
         let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         holder.submenu = NSMenu(title: title)
@@ -18,8 +30,24 @@ enum MainMenu {
         return holder
     }
 
+    /// - Parameter rows: the choices of what the sidebar lists.
+    static func view(rows: [NSMenuItem]) -> [NSMenuItem] {
+        [
+            item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+            item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
+        ] + [.separator()] + rows + [
+            .separator(),
+            item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
+            item("Smaller text", #selector(AppDelegate.makeTextSmaller(_:)), "-"),
+            item("Actual size", #selector(AppDelegate.makeTextUsual(_:)), "0"),
+            .separator(),
+            item("Enter full screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ]
+    }
+
     private static let recent = RecentMenu()
     private static let format = WritingMenu(.format, title: "Format"), section = WritingMenu(.section, title: "Section")
+    private static let view = WritingMenu(.view, title: "View")
 
     static func make() -> NSMenu {
         let bar = NSMenu()
@@ -89,15 +117,8 @@ enum MainMenu {
         format.submenu = Self.format.menu
         section.submenu = Self.section.menu
 
-        let view = menu("View", [
-            item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
-            .separator(),
-            item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
-            item("Smaller text", #selector(AppDelegate.makeTextSmaller(_:)), "-"),
-            item("Actual size", #selector(AppDelegate.makeTextUsual(_:)), "0"),
-            .separator(),
-            item("Enter full screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
-        ])
+        let view = menu("View", [])
+        view.submenu = Self.view.menu
 
         let window = menu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),

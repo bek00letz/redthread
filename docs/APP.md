@@ -31,6 +31,39 @@
 - **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and its line stays where it is on screen.
 - **Deleting asks nothing.** Undo says what comes back. Deleting a part leaves its chapters.
 
+## Buttons
+
+- **Everything that can be typed as a sign has a button.** Aa opens the text styles (`StylesController`), New scene is a button of its own, + adds sections.
+- **The styles behind Aa are items of the Format menu,** made by the same functions in `WritingMenu`, and the page answers for their state as it does for the menu. How each looks comes from `PageLook.sample`.
+- **The same panel opens at the cursor,** by its command or from the menu of a right click, with New scene in it. `StylesController.toggle` takes where to open it, and nothing else differs. It never opens by itself.
+- **Its shortcut is not decided.** Only `WritingMenu.showStyles` knows it.
+- **No button takes words away.** With words selected, New scene begins with them.
+- **What a button says when pointed at comes from its menu item** (`MainMenu.tip`), so a changed shortcut is changed in one place.
+- **In a narrow window the title gives way,** not the buttons. AppKit would do the opposite, so `TitleRoom` tries the
+  title at each width and hides it if a button would have to go.
+
+## Footnotes and pictures
+
+- **Each is one character in the text,** U+FFFC, and `PageElement` is what is seen of it. So selecting, deleting, copying and undo need no rules of their own.
+- **A footnote's number is counted, never saved,** through the whole book in reading order. `SectionEditor` keeps the count of each section.
+- **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
+- **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
+- **VoiceOver finds each beside the text** as a `SpokenElement`.
+
+## Labels
+
+- **A row's label comes with it in `ContentsItem`.** The mark stands in room no title uses, so names line up.
+- **`KindColor.mark` in ProjectEditor makes every colour a mark that can be seen,** on whatever it stands on. The pastels, the author's own colours and one from a newer version all go through it. `Pastel` is the one list of colours to choose from, for board kinds too.
+- **One level of menu:** each label is an item of a row's menu and of the Section menu. The names and colours are edited in `LabelEditor`.
+- **Showing only one label is a way of looking,** so it is never saved. Every row in it is open, and what the author opened or closed before comes back afterwards. Nothing can be moved meanwhile, because a place between two rows would not say what is hidden there.
+
+## Counting words
+
+- **`WordCounter` counts away from the main thread,** once the hands rest, and reads only the paragraphs that changed.
+- **`WordLine` has the words** at the bottom of the sidebar. What the author is in is called by its own name, in every form: this chapter, this act, the prologue.
+- **A change has to say that it is writing** (`isWriting`), or it isn't counted for the day. FORMAT.md says what counts: typing, dictating and deleting. `WhatCountsTests` and `WritingDayTests` pin it.
+- **The day comes from `ProjectSession.clock`,** so tests can cross midnight and time zones.
+
 ## Quotes
 
 - **`QuotationMarks` in ProjectCore is the one answer to which marks go where.** The page and Word files use it, and printing will. The marks of each language come from the system; how they go over several paragraphs is in `QuotationStyle`.
@@ -55,7 +88,9 @@
 - **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need. Copies are written in the order they were handed over (`ProjectDocument.leaving`), and each save hears only about its own.
 
 - **An older version is drawn by the page itself.** `ProjectSession(lookingAt:)` has no file and no journal and refuses every change, so `SectionEditor` shows it like any chapter. There is no second renderer.
-- **`MarkedSection` is one chapter with both texts in it.** It is an ordinary section plus the ranges that were cut and added, only to look at. Never put it into a project.
+- **`MarkedSection` is one chapter with both texts in it.** It is an ordinary section plus the ranges that were cut and added, only to look at. Only `look(atBoth:)` puts it into a project, the one that is looked at, so footnotes and copying are about what is on the page. Never put it into the author's.
+- **Pictures of an older version come from the open project's file** (`packageOfPictures`), read-only like everything else there. What is no letter gets its own mark (`ChangeLook.draw`), because the looks of text mean nothing to it.
+- **Looking is not writing.** A session that looks has a writing history of its own that stays empty, and bringing something back is a `largeChange`, which never counts. The word count belongs to the writing and goes out of sight with it; a version says its own number of words beside its name.
 - **The marks are looks of the layout** (`ChangeMarks`), never attributes of the text, so nothing that is copied carries them. Colour is never the only sign, and VoiceOver hears "cut" and "added".
 - **Looking back stands in the window in place of the writing** (`VersionsController`). The writing keeps its page behind it, which is why leaving returns to the same line.
 - **Every failure and every kind of change has its words in `VersionWords`.** A new one does not compile without them.

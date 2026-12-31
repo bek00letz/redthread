@@ -56,6 +56,32 @@ enum ChangeLook {
         ])
     }
 
+    /// The looks of text mean nothing to what is no letter. A footnote gets a line through or under its number, a
+    /// picture a line above and below and the word, and something from a newer version an outline.
+    static func draw(_ mark: MarkedSection.Mark, on content: PageElement.Content, in frame: NSRect, _ look: PageLook) {
+        let color = mark == .cut ? cut : addedLine, line = max(1, (look.size / 14).rounded())
+        color.set()
+        if case .note = content {
+            let y = mark == .cut ? frame.midY - line / 2 : frame.maxY
+            return NSRect(x: frame.minX - 1, y: y, width: frame.width + 1, height: line).fill()
+        }
+        guard case .picture = content else {
+            let edge = NSBezierPath(roundedRect: frame.insetBy(dx: line / 2, dy: line / 2), xRadius: 6, yRadius: 6)
+            edge.lineWidth = line
+            if mark == .cut { edge.setLineDash([4, 3], count: 2, phase: 0) }
+            return edge.stroke()
+        }
+        // Outside the picture, so that they are seen whatever is in it, and clear of its caption.
+        for y in [frame.minY - 4 - line * 2, frame.maxY + 4] { NSRect(x: frame.minX, y: y, width: frame.width, height: line * 2).fill() }
+        let word = NSAttributedString(string: mark.word.capitalized, attributes: [
+            .font: NSFont.systemFont(ofSize: max(11, (look.size * 0.7).rounded()), weight: .semibold), .foregroundColor: NSColor.textBackgroundColor,
+        ])
+        let size = word.size(), gap: CGFloat = 8
+        let tag = NSRect(x: frame.minX + gap, y: frame.minY + gap, width: size.width + 14, height: size.height + 6)
+        NSBezierPath(roundedRect: tag, xRadius: tag.height / 2, yRadius: tag.height / 2).fill()
+        word.draw(at: NSPoint(x: tag.minX + 7, y: tag.minY + 3))
+    }
+
     static func attributes(_ mark: MarkedSection.Mark) -> [NSAttributedString.Key: Any] {
         switch mark {
         case .cut: [.foregroundColor: cut, .strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: cut]

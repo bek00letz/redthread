@@ -99,6 +99,6 @@ import Testing
         let words = all.map { ProjectDifference.Section(id: SectionID(UUID()), before: label, after: label, changes: [$0]).words }
         #expect(Set(words).count == all.count && words.allSatisfy { !$0.isEmpty })
         let together = ProjectDifference.Section(id: SectionID(UUID()), before: .init(name: "Chapter 2", title: "Fog"), after: label, changes: [.moved, .renamed, .text])
-        #expect(together.words == "Other text, was called “Fog”, moved, was Chapter 2")
+        #expect(together.words == "The text changed, was called “Fog”, moved, was Chapter 2")
     }
 }

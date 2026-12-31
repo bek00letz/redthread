@@ -61,14 +61,19 @@ enum Rehearsal {
     }
 
     private static func open(_ sample: String) throws {
-        var project: Project
+        var project: Project, pictures: [Data] = []
         switch sample {
         case "long": project = try InventedText.long(chapters: 6, wordsPerChapter: 20_000)
         case "no chapters":
             var ids = IdentityMaker()
             project = Project(id: ids.make())
         case "styles": project = try InventedText.styles()
+        case "play": project = try InventedText.play()
         case "quotes": project = try InventedText.quotes()
+        case "notes and pictures":
+            let illustrated = try InventedText.notesAndPictures()
+            (project, pictures) = (illustrated.project, illustrated.pictures)
+        case "labels": project = try InventedText.labelled()
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()
         default:
@@ -77,8 +82,9 @@ enum Rehearsal {
                 try project.updateSection(id) { $0.title = InventedText.longTitle }
             }
         }
-        let package = sample == "versions" ? try InventedText.novelWithVersions() : ProjectPackage(project: project)
-        let url = try file(package, named: "The Salt Ferry", in: Product.folders.root)
+        var package = sample == "versions" ? try InventedText.novelWithVersions() : ProjectPackage(project: project)
+        for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
+        let url = try file(package, named: value("RehearsalName") ?? "The Salt Ferry", in: Product.folders.root)
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
             if let error { fatalError("\(error)") }
         }
