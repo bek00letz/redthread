@@ -24,7 +24,7 @@ final class InspectorController: NSViewController {
 
     init(_ session: ProjectSession, model: ReadingModel?) {
         self.session = session
-        jotting = JottingEditor(session, clipboard: Clipboard(type: Product.clipboardType), margin: PanelHeading.margin)
+        jotting = JottingEditor(session, clipboard: Clipboard(type: Product.clipboardType), margin: NSSize(width: PanelHeading.margin, height: 4))
         scenePage = ScenePage(jotting)
         people = PeopleController(session, model: model)
         page = .scene

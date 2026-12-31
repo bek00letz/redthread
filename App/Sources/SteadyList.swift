@@ -176,21 +176,3 @@ extension NSEvent {
         return event.clickCount > 1
     }
 }
-
-extension NSMenuItem {
-    /// An item that knows by itself what to do.
-    static func doing(_ title: String, isChosen: Bool = false, _ act: @escaping () -> Void) -> NSMenuItem {
-        let act = Act(act), item = NSMenuItem(title: title, action: #selector(Act.run), keyEquivalent: "")
-        item.target = act
-        // A menu item doesn't keep its target.
-        item.representedObject = act
-        item.state = isChosen ? .on : .off
-        return item
-    }
-
-    private final class Act: NSObject {
-        private let act: () -> Void
-        init(_ act: @escaping () -> Void) { self.act = act }
-        @objc func run() { act() }
-    }
-}
