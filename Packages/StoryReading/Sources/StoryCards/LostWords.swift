@@ -22,15 +22,15 @@ public struct LostWords: Hashable, Sendable, Identifiable {
         guard answer.gone != nil else {
             text = answer.name ?? "Somebody"
             place = words
-            line = if case .fact(let kind) = answer.meaning { "You said \(CardWords.quoted(words.quote.string)) · \(CardWords.title(kind))" } else { "" }
+            line = if case .fact(let kind, let conclusion) = answer.meaning { "You said \(CardWords.quoted(conclusion?.text ?? words.quote.string)) · \(CardWords.title(kind))" } else { "" }
             return
         }
         let other = answer.words.indices.first { $0 != index }.map { CardWords.quoted(answer.words[$0].quote.string) }
         text = words.quote.string
         place = reading.project.passage(in: words.block, words.range.lowerBound..<words.range.lowerBound)
         line = switch answer.meaning {
-        case .fact(let kind):
-            "You said so\(isOnCard ? "" : answer.name.map { " about \($0)" } ?? "") · \(CardWords.title(kind))"
+        case .fact(let kind, let conclusion):
+            "You said \(conclusion.map { "this means \(CardWords.quoted($0.text))" } ?? "so")\(isOnCard ? "" : answer.name.map { " about \($0)" } ?? "") · \(CardWords.title(kind))"
         case .mention: answer.name.map { "You said this means \($0)" } ?? "You said who this is"
         case .anchor: "You said the story hangs on this date"
         case .realHistory: "You said this really happened then"

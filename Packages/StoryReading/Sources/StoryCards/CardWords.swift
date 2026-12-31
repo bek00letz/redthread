@@ -41,5 +41,10 @@ enum CardWords {
         words.formatted(.list(type: join).locale(Locale(identifier: "en_GB")))
     }
 
+    /// Under what is concluded and not in the words themselves. The words are always beside it.
+    static func concluded(from words: String) -> String { "Concluded from \(quoted(words))" }
+    static func concluded(_ conclusion: Conclusion) -> String { "Concluded: \(conclusion.text)" }
+    static func title(_ conclusion: Conclusion) -> String { conclusion.text.prefix(1).uppercased() + conclusion.text.dropFirst() }
+
     static func quoted(_ words: String) -> String { "“\(words)”" }
 }

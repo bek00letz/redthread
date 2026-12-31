@@ -8,8 +8,8 @@ import StoryTime
 /// project, and only they can say what becomes of it.
 public struct LostAnswer: Hashable, Sendable, Identifiable {
     public enum Meaning: Hashable, Sendable {
-        /// The words said this about somebody.
-        case fact(FactKind)
+        /// The words said this about somebody, or it was concluded from them.
+        case fact(FactKind, Conclusion? = nil)
         /// The words meant somebody.
         case mention
         case anchor, realHistory, countedFrom, sameTime
@@ -42,6 +42,7 @@ extension LostAnswer {
     init?(_ decision: Decision, _ record: StoryRecord, _ project: Project, isUnplaced: Bool, canBeAway: (Passage) -> Bool) {
         let meaning: Meaning? = switch decision.kind {
         case .fact: .fact(FactKind(name: decision.answer))
+        case .concludedFact: .fact(FactKind(name: decision.answer), decision.concluded.first ?? nil)
         case .mention: .mention
         case .timeAnchor: .anchor
         case .realHistory: .realHistory
@@ -82,7 +83,7 @@ extension BookReader {
         try session.change(Self.undoName) { project, ids in
             project.removeDecision(old.id)
             switch (lost.meaning, lost.about) {
-            case (.fact(let kind), let who?): project.keep(.fact(words, of: who, kind), called: lost.name, ids: &ids)
+            case (.fact(let kind, let conclusion), let who?): project.keep(.fact(words, of: who, kind, conclusion), called: lost.name, ids: &ids)
             case (.mention, let who?): project.keep(.mention(words, is: who), called: lost.name, ids: &ids)
             case (.fact, nil), (.mention, nil): throw AnswerProblem.notAnAnswer
             case (.anchor, _): project.keep(.anchor(words), ids: &ids)

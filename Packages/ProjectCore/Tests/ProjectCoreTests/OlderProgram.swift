@@ -13,6 +13,8 @@ enum OlderProgram {
             PartPath.sections: ["labels", "wordTarget"],
         ],
         2: [PartPath.decisions: ["comesBack", "real"]],
+        // Came later without a number of its own. To know 2 here is to know 1.2 as it was before.
+        3: [PartPath.decisions: ["conclusions"]],
     ]
 
     /// - Parameter minor: the newest version the older program knows.

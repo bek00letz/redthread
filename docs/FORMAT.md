@@ -160,6 +160,12 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 | `born` | The person as subject and the date in `answer`: `1902`, `1902-05` or `1902-05-01`. `real` is true if it stays when the story moves |
 | `later` | A question put off, and in `comesBack` the first day it may be asked again. Still read, no longer written |
 | `never-ask` | A question the author dismissed. About words, it holds while they stay the same |
+| `concluded-fact`, `concluded-not-about`, `concluded-misread`, `concluded-still-fits` | The same as the four without `concluded-`, but about what was concluded from the words, which is in `conclusions` |
+
+- **`conclusions` has one text for each passage,** in the same order, such as `["short"]`. It is empty where the words themselves are meant: `["short", ""]`. A `never-ask` about conclusions has it too.
+- **These have kinds of their own, and not only the field.** A program without the field would read a `misread` as "these words say nothing at all", and take it back with the next answer about the same words. A kind it doesn't know, it carries along and leaves alone.
+- They came to 1.2 later, without a new number. A 1.2 from before keeps them like any program that doesn't know them (`ConclusionTests`), so a number would change nothing but every file.
+- An answer about a conclusion says nothing about the words, or about anything else concluded from them. An answer about the words means what it always did. If they say nothing about anyone, neither does what was concluded from those words alone.
 
 - **`misread` and `still-fits` were names without a meaning in 1.1,** and nothing wrote them.
 - **Somebody the project has no item for** is known by identity and by name. `names` holds what they are called and `world` where, for `fact`, `not-about`, `born` and `mention`. The name counts when the identity is gone, for example after a rename or on another Mac.
@@ -392,7 +398,7 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 | Version | New |
 |---|---|
 | 1.1 | Labels, word targets, and `names` and `world` in decisions |
-| 1.2 | `comesBack` and `real` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
+| 1.2 | `comesBack`, `real` and `conclusions` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
 
 ## Checked on paper for later
 

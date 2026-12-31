@@ -151,7 +151,7 @@ final class CardPage: NSViewController {
         }
         switch row {
         case .words(let words):
-            let cell = cell(.quote)
+            let cell = cell(words.conclusion == nil ? .quote : .concluded)
             let isFading = words.isLater || words.place.isBeingReadAgain
             cell.show(words.text, words.line, tip: words.sentence, spoken: words.spoken, isFading: isFading, menu: { [weak self] in self?.menu(for: row) ?? [] }) {
                 [weak self] in self?.go(row, true)
@@ -189,17 +189,17 @@ final class CardPage: NSViewController {
             if !words.kinds.isEmpty {
                 let about = NSMenuItem(title: "This is about", action: nil, keyEquivalent: "")
                 about.submenu = NSMenu()
-                about.submenu?.items = kinds(words.kinds, words.passages)
+                about.submenu?.items = kinds(words.kinds, words.passages, words.conclusion)
                 items.append(about)
             }
             return items + words.corrections.map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
         }
     }
 
-    private func kinds(_ kinds: [StoryCard.Choice], _ passages: [Passage]) -> [NSMenuItem] {
+    private func kinds(_ kinds: [StoryCard.Choice], _ passages: [Passage], _ conclusion: Conclusion? = nil) -> [NSMenuItem] {
         guard let id = card?.id else { return [] }
         return kinds.map { choice in
-            NSMenuItem.doing(choice.title, isChosen: choice.isChosen) { [weak self] in self?.onCorrect(.facts(passages.map { .fact($0, of: id, choice.kind) })) }
+            NSMenuItem.doing(choice.title, isChosen: choice.isChosen) { [weak self] in self?.onCorrect(.facts(passages.map { .fact($0, of: id, choice.kind, conclusion) })) }
         }
     }
 

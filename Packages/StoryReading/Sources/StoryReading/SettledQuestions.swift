@@ -13,6 +13,8 @@ struct AskedQuestion {
     var names: [String] = []
     /// The words it is about. Empty for a question about names, which are asked about wherever they are written.
     var passages: [Passage] = []
+    /// What was concluded from each of them, or nothing if it is about the words themselves.
+    var conclusions: [ExactString] = []
 
     init(_ question: BookQuestion, _ record: StoryRecord) {
         switch question.subject {
@@ -33,7 +35,9 @@ struct AskedQuestion {
             }
             names = who.map { record.entity($0)?.label ?? "" }
         case .whose(let fact): (kind, passages) = (.fact, [fact.words])
-        case .twoFacts(let pair): (kind, passages) = (.stillFits, [pair.first.words, pair.second.words])
+        case .twoFacts(let pair):
+            conclusions = .init(of: pair.first.conclusion, pair.second.conclusion)
+            (kind, passages) = (conclusions.isEmpty ? .stillFits : .concludedStillFits, [pair.first.words, pair.second.words])
         case .dates(let mismatch): (kind, passages) = (.stillFits, mismatch.passages)
         case .countedFrom(let distance): (kind, passages) = (.countedFrom, [distance.passage])
         }
@@ -89,7 +93,7 @@ struct SettledQuestions {
         case .inside, .notInside: .inside
         case .mention, .notAbout: .mention
         case .fact, .misread: .fact
-        case .stillFits: .stillFits
+        case .stillFits, .concludedStillFits: decision.kind
         case .countedFrom, .notADate: .countedFrom
         case .later, .neverAsk: Decision.Kind(name: decision.answer)
         default: nil
@@ -126,18 +130,19 @@ struct SettledQuestions {
     private func isAbout(_ one: Settled, _ asked: AskedQuestion) -> Bool {
         // What is no date can't fail to match one either.
         if one.decision.kind == .notADate, asked.kind == .stillFits { return asked.passages.contains { covers(one.words, $0) } }
-        guard one.kind == asked.kind else { return false }
+        guard one.kind == asked.kind, Set(one.decision.concluded) == Set(asked.conclusions.map { Conclusion($0.string) }) else { return false }
+        let isAboutTwo = [.stillFits, .concludedStillFits].contains(asked.kind)
         // "Don't ask this" holds for these words, whoever they are about. With other words it is another question.
         if one.decision.kind == .neverAsk, !asked.passages.isEmpty {
             let isSame = { passage in one.words.contains { $0.isUnchanged(as: passage) } }
-            return asked.kind == .stillFits ? one.words.count == asked.passages.count && asked.passages.allSatisfy(isSame) : asked.passages.contains(where: isSame)
+            return isAboutTwo ? one.words.count == asked.passages.count && asked.passages.allSatisfy(isSame) : asked.passages.contains(where: isSame)
         }
         switch asked.kind {
         case .mention:
             // Whoever they are, the author has said it. A no speaks only of the one who was asked about.
             let isThem = one.decision.kind == .mention || one.who == asked.who.first || isCalled(asked.who, one.decision.names, asked.world, one)
             return isThem && asked.passages.contains { covers(one.words, $0) }
-        case .stillFits:
+        case .stillFits, .concludedStillFits:
             return one.words.count == asked.passages.count && asked.passages.allSatisfy { covers(one.words, $0) }
         case .fact, .countedFrom:
             return one.words.first.map { covers([$0], asked.passages[0]) } ?? false

@@ -29,13 +29,14 @@ reading.echoes(of: fact)            // every passage that speaks of it
 
 ### Why the model doesn't suggest the facts
 
-That was the first plan. Asked to list what a passage says about its people, Apple's model gave most facts to the wrong person or the wrong sentence, repeated itself, listed events as facts, and found almost nothing about places. Checking its words against the book doesn't help when the words are there and the person is wrong. It is good at one small thing: saying what kind of thing a short phrase is. So that is all it does, and it can't invent anything, because no word of its own is ever shown.
+That was the first plan. Asked to list what a passage says about its people, Apple's model gave most facts to the wrong person or the wrong sentence, repeated itself, listed events as facts, and found almost nothing about places. Checking its words against the book doesn't help when the words are there and the person is wrong. It is good at one small thing: saying what kind of thing a short phrase is. So that is all it does, and it can't invent anything, because no word of its own is ever shown. A reader that concludes something is another matter, and [has its own rules](#what-another-reader-concludes).
 
 The price is that only sentences built in ways the rules know are read.
 
 ## What a fact holds
 
 - The author's own words, the whole sentence, and where they are. Never a summary.
+- **A conclusion, if somebody else read more out of the words than they say:** "short" from "took her boots from the rack for children". It never stands without the words. The rules here conclude nothing.
 - A kind. People: looks, body, work, ties, belongings, habits, origin, home. Places: what it is, inside of, holds, look, light, sound, smell. Kinds are rows in a table (`KindRow.standard`). A new one is a new row, and the model is asked about it without new instructions.
 - **How it is said:** told by the story, or said by somebody, with who if that is clear. Letters, claims ("people said that") and what somebody thought or believed count as said. Dreams, conditions, questions, comparisons and what is not so are left out.
 - Whether it was already past there ("had been a baker").
@@ -139,6 +140,16 @@ A test holds both stories at no false alarm and no fact given to the wrong perso
 - After a dream, a photograph or a memory, the rest of the paragraph is read as part of it and left out.
 - **English only.** Another language is one more `FactLanguage`, which is a table of words and no code, as long as the language puts who before the verb and describing words before the thing. Others need more. It also needs a `TimeLanguage`. In a language without a table nothing is read, and `report.unknownLanguages` says so.
 
+## What another reader concludes
+
+`ReadFacts` is where somebody else who read the book hands in what they found: facts, with or without a conclusion, and pairs that can't both be true. `BookReader` takes one as `source`. **Nothing is connected to it yet, and nothing here knows what it will be.** It is asked at every reading and must answer at once, with what it knows already.
+
+- **Every word is looked up in the book.** If the quoted words aren't there, there is no fact. Whether the story says it or somebody in it is found out here as well, and what is only dreamed, asked or supposed is left out.
+- **Two conclusions from one sentence are two facts. The same conclusion from two sentences is one row** with two places, also if the two were sorted under different kinds. The first one's kind counts. "Short" and "small" are two conclusions: nobody here knows that they mean the same.
+- **A pair** needs both quotes, the same person or place, and the story's own word on both sides. Two people who disagree prove nothing. The same two conclusions are one question, however many sentences lead to them.
+- **Conclusions are also compared by the rules,** with the same tables as the words: "brown eyes" against "green eyes". "Tall" against "short" is in no table, so that has to come as a pair.
+- **An answer names the conclusion** and leaves everything else from the same words alone. One the author confirmed stands from then on without the other reader.
+
 ## Decided for now
 
 For the author to review:
@@ -149,6 +160,6 @@ For the author to review:
 
 ## How the answers are stored
 
-As the decisions `fact`, `not-about`, `misread` and `still-fits` ([FORMAT.md](FORMAT.md)). [READING.md](READING.md#never-asked-twice) says how long they hold.
+As the decisions `fact`, `not-about`, `misread` and `still-fits`, and about a conclusion as the same with `concluded-` in front ([FORMAT.md](FORMAT.md)). [READING.md](READING.md#never-asked-twice) says how long they hold.
 
 An answer is found again at its place, or wherever its paragraph still has the words once. If the words are gone it is listed in `report.unplacedAnswers` and not dropped. **App:** ask about those. The facts themselves are never stored.

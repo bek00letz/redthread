@@ -57,9 +57,11 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
 
     public struct Words: Hashable, Sendable {
         public let id: Row.ID
+        /// The author's words, or what is concluded from them.
         public let text: String
-        /// "Chapter 3 · The ledger"
+        /// "Chapter 3 · The ledger", and above it the author's words if the text isn't theirs.
         public let line: String
+        public let conclusion: Conclusion?
         /// The whole sentence, for pointing at the words.
         public let sentence: String
         public let place: Place
@@ -148,12 +150,13 @@ extension StoryCard {
             let isAuthors = fact.judgement.certainty == .certain
             let alsoAt = fact.alsoAt.map { place($0, reading.section(of: $0) ?? fact.section) }, now = ([first] + alsoAt).compactMap(\.passage)
             let corrections = first.passage == nil ? [] : [
-                Correction(title: "Not about \(entity.called)", answer: .facts(now.map { .notAbout($0, entity.id) })),
-                Correction(title: "This was misread", answer: .facts(now.map(FactAnswer.notAFact))),
+                Correction(title: "Not about \(entity.called)", answer: .facts(now.map { .notAbout($0, entity.id, fact.conclusion) })),
+                Correction(title: "This was misread", answer: .facts(now.map { .notAFact($0, fact.conclusion) })),
             ]
+            let words = fact.words.quote.string, line = Self.line(fact, reading, first.chapter, isAuthors: isAuthors, isLater: isLater)
             return .words(Words(
-                id: .fact(fact.id), text: fact.words.quote.string,
-                line: Self.line(fact, reading, first.chapter, isAuthors: isAuthors, isLater: isLater), sentence: fact.sentence.quote.string,
+                id: .fact(fact.id), text: fact.conclusion.map(CardWords.title) ?? words,
+                line: fact.conclusion == nil ? line : "\(CardWords.concluded(from: words))\n\(line)", conclusion: fact.conclusion, sentence: fact.sentence.quote.string,
                 place: first, alsoAt: alsoAt, isLater: isLater,
                 isAuthors: isAuthors, corrections: corrections, kinds: first.passage == nil ? [] : Choice.all(about: entity, chosen: fact.kind)
             ))
@@ -189,7 +192,7 @@ extension StoryCard {
             guard let mention else { return .note(name.text) }
             let there = place(mention.passage, mention.section)
             return .words(Words(
-                id: .name(name.text), text: name.text, line: "First in \(there.chapter)",
+                id: .name(name.text), text: name.text, line: "First in \(there.chapter)", conclusion: nil,
                 sentence: reading.sentence(around: mention.passage).map { $0.before + $0.words + $0.after } ?? name.text, place: there, alsoAt: [],
                 isLater: false, isAuthors: false,
                 corrections: index == 0 || !entity.isNamed ? [] : [
