@@ -37,6 +37,29 @@ public struct CalendarDay: Hashable, Sendable, Comparable, CustomStringConvertib
         }.joined(separator: "-")
     }
 
+    /// The middle of the day in Greenwich, which is the same day in every calendar computation done there.
+    private var noon: Date {
+        Self.greenwich.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? .distantPast
+    }
+
+    private static let greenwich: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
+
+    /// How many days it was before another. Negative if it came after it.
+    public func days(until other: CalendarDay) -> Int {
+        Self.greenwich.dateComponents([.day], from: noon, to: other.noon).day ?? 0
+    }
+
+    /// A moment on this day in a place, for writing the date the way people there do.
+    public func date(in timeZone: TimeZone) -> Date {
+        var calendar = Self.greenwich
+        calendar.timeZone = timeZone
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? noon
+    }
+
     public static func < (left: CalendarDay, right: CalendarDay) -> Bool {
         (left.year, left.month, left.day) < (right.year, right.month, right.day)
     }
@@ -94,6 +117,15 @@ public struct WritingHistory: Hashable, Sendable {
     /// Every day something was written, in order.
     public var days: [CalendarDay] {
         Set(years.values.flatMap { $0.sections.values.flatMap(\.days.keys) }).sorted()
+    }
+
+    /// The day something was last written in each section, also in those that are gone.
+    public var lastDays: [SectionID: CalendarDay] {
+        years.values.reduce(into: [:]) { result, year in
+            for (id, section) in year.sections {
+                if let day = section.days.keys.max(), result[id].map({ $0 < day }) ?? true { result[id] = day }
+            }
+        }
     }
 
     /// Every section something was written in, also those that are gone. `Project.home(of:)` tells where a
