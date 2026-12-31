@@ -62,7 +62,11 @@ final class PageElement: NSTextAttachment, @unchecked Sendable {
 
 extension PageElement {
     /// What VoiceOver says. A note that was changed is there twice, with one number.
-    var label: String { [looks.mark?.word.capitalized, content.label].compactMap { $0 }.joined(separator: ". ") }
+    var label: String { Self.label(content, looks) }
+
+    static func label(_ content: Content, _ looks: Looks) -> String {
+        [looks.mark?.word.capitalized, content.label].compactMap { $0 }.joined(separator: ". ")
+    }
 }
 
 extension PageElement.Content {
@@ -95,7 +99,29 @@ final class ElementCell: NSTextAttachmentCell {
         self.content = content
         self.looks = looks
         super.init(textCell: "")
-        setAccessibilityLabel(content.label)
+        let role: NSAccessibility.Role = switch content {
+        case .note: .button
+        case .picture: .image
+        case .unknown: .staticText
+        }
+        setAccessibilityRole(role)
+        speak(as: PageElement.label(content, looks))
+    }
+
+    // MARK: Speaking
+
+    /// AppKit hands this cell to VoiceOver, in the text where it stands and beside it. It stays the same one while the author types.
+    private weak var page: WritingView?
+
+    func speak(as label: String, on page: WritingView? = nil) {
+        if let page { self.page = page }
+        setAccessibilityLabel(label)
+        if case .unknown = content { setAccessibilityValue(label) }
+    }
+
+    /// What a click does.
+    override func accessibilityPerformPress() -> Bool {
+        MainActor.assumeIsolated { page?.press(self) == true }
     }
 
     // AppKit copies a cell bit by bit, which Swift's own properties don't survive.

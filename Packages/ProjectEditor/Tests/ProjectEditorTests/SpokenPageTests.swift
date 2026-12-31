@@ -6,6 +6,23 @@ import ProjectSession
 import Testing
 @testable import ProjectEditor
 
+/// A note or a picture as AppKit hands it out. It answers only the older questions, which another program still asks.
+@MainActor
+struct OwnThing {
+    let thing: NSObject
+
+    static func all(on page: WritingView) -> [OwnThing] {
+        (page.accessibilityChildren() ?? []).filter { !($0 is NSCell || $0 is NSView) }.compactMap { $0 as? NSObject }.map(OwnThing.init)
+    }
+
+    func says(_ what: NSAccessibility.Attribute) -> Any? { thing.perform(NSSelectorFromString("accessibilityAttributeValue:"), with: what.rawValue)?.takeUnretainedValue() }
+    var canBePressed: Bool {
+        let names = thing.perform(NSSelectorFromString("accessibilityActionNames"))?.takeUnretainedValue() as? [String]
+        return names?.contains(NSAccessibility.Action.press.rawValue) == true
+    }
+    func press() { _ = thing.perform(NSSelectorFromString("accessibilityPerformAction:"), with: NSAccessibility.Action.press.rawValue) }
+}
+
 /// What the page answers when it is asked for what stands on it beside the words, without a window. This is not yet what VoiceOver
 /// gets: `ScriptTests` in App/UITests reads what arrives in another program.
 @MainActor
@@ -15,13 +32,13 @@ struct SpokenPageTests {
         let session: ProjectSession, editor: SectionEditor, pages: PagesController, folder: URL
         var page: WritingView { editor.page }
 
-        init(_ project: Project? = nil) throws {
+        init(_ project: Project? = nil, at index: Int = 0) throws {
             folder = FileManager.default.temporaryDirectory.appending(path: "spoken-\(UUID().uuidString)", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var fresh = IdentityMaker()
             session = ProjectSession(try OpenedProject.new(folders: WorkFolders(root: folder, fileExtension: "project"), language: "en", ids: &fresh))
             if let project { try session.change("Sample") { current, _ in current = project; return nil } }
-            editor = SectionEditor(session: session, section: session.project.outline.all[0], clipboard: Clipboard(type: "test.fragment"))
+            editor = SectionEditor(session: session, section: session.project.outline.all[index], clipboard: Clipboard(type: "test.fragment"))
             pages = PagesController(editor)
             pages.view.frame = NSRect(x: 0, y: 0, width: 760, height: 700)
             pages.view.layoutSubtreeIfNeeded()
@@ -126,6 +143,37 @@ struct SpokenPageTests {
         #expect(bench.editor.offered != nil && bench.page.accessibilityHelp() == "Ansgar, Tab to take")
         bench.type("M")
         #expect(bench.page.accessibilityHelp() == nil)
+    }
+
+    @Test("Every note and picture is there once, as what it is, in the order of the text, and pressing it is a click")
+    func elements() throws {
+        let bench = try Page(InventedText.notesAndPictures().project, at: 1), page = bench.page, storage = bench.editor.storage
+        // Never shown. Without one nothing has a place on the screen.
+        let window = NSWindow.forTest(bench.pages.view.frame.size)
+        window.contentView = bench.pages.view
+        bench.pages.view.layoutSubtreeIfNeeded()
+        func found() -> [OwnThing] { OwnThing.all(on: page) }
+        func places() -> [Int] { (0..<storage.length).filter { storage.attribute(.attachment, at: $0, effectiveRange: nil) is PageElement } }
+        func cells() -> [NSTextAttachmentCellProtocol?] { places().map { (storage.attribute(.attachment, at: $0, effectiveRange: nil) as? PageElement)?.attachmentCell } }
+
+        #expect(found().count == places().count)
+        #expect(found().map { $0.says(.role) as? String } == ["AXButton", "AXImage", "AXButton", "AXImage", "AXStaticText"])
+        let frames = found().map { NSRect(origin: ($0.says(.position) as? NSPoint) ?? .zero, size: ($0.says(.size) as? NSSize) ?? .zero) }
+        for (index, frame) in frames.enumerated() { #expect(!frame.isEmpty && !frames[..<index].contains(frame), "\(index)") }
+        #expect(found().allSatisfy { ($0.says(.enabled) as? Bool) == true && $0.canBePressed })
+
+        // Typing before and beside them leaves the same ones, and VoiceOver where it was.
+        let before = cells()
+        bench.page.setSelectedRange(NSRange(location: 0, length: 0))
+        bench.type("Fog. ")
+        bench.page.setSelectedRange(NSRange(location: places()[0], length: 0))
+        bench.type("x")
+        #expect(zip(before, cells()).allSatisfy { $0 === $1 } && before.count == cells().count)
+
+        found()[1].press()
+        #expect(page.selectedRange() == NSRange(location: places()[1], length: 1), "A picture is selected")
+        // Pressing a note opens a panel, which is tested in a real window.
+        #expect(bench.page.accessibilityAttributedString(for: NSRange(location: places()[0], length: 1))?.attribute(.accessibilityAttachment, at: 0, effectiveRange: nil) != nil, "The text says where it stands")
     }
 
     @Test("The dots between two scenes are said with the paragraph after them")

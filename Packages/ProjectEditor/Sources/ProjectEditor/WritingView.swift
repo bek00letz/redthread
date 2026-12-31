@@ -316,15 +316,7 @@ class WritingView: CheckedView {
         let point = convert(event.locationInWindow, from: nil)
         let isPlain = event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control])
         if isPlain, isOffer(at: point), owner?.takeOffer() == true { return }
-        if isPlain, event.clickCount == 1, let (position, element) = element(at: point) {
-            if case .note = element.content, owner?.pressNote(at: position) == true { return }
-            // The first click selects it. From then on it can be dragged like selected words.
-            let place = NSRange(location: position, length: 1)
-            if selectedRange() != place {
-                window?.makeFirstResponder(self)
-                return setSelectedRange(place)
-            }
-        }
+        if isPlain, event.clickCount == 1, let (position, element) = element(at: point), press(element, at: position) { return }
         let hole = isPlain && event.clickCount == 1 ? holeToFill(at: point) : nil
         // This lasts until the button is up, so words can be selected from inside a hole as from anywhere.
         super.mouseDown(with: event)
@@ -353,26 +345,47 @@ class WritingView: CheckedView {
             .offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
     }
 
-    private var spoken: [SpokenElement] = []
-
-    /// VoiceOver finds each of them as a thing of its own, beside the text.
+    /// VoiceOver finds each note and picture as a thing of its own, in the order of the text. They are AppKit's: the text it reads
+    /// aloud points at the same ones, so there is nothing of ours beside them.
     override func accessibilityChildren() -> [Any]? {
-        let others = super.accessibilityChildren() ?? []
-        guard let textStorage else { return others }
-        var found: [SpokenElement.Place] = []
-        textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, range, _ in
-            guard let element = value as? PageElement else { return }
+        nameElements()
+        return standing(above: true) + (super.accessibilityChildren() ?? []) + standing(above: false)
+    }
+
+    /// What only the page knows about them, such as that a picture was removed.
+    private func nameElements() {
+        guard let textStorage else { return }
+        textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, _, _ in
+            guard let element = value as? PageElement, let cell = element.attachmentCell as? ElementCell else { return }
             var label = element.label
             if case .picture(let picture) = element.content, owner?.pictures?.isRemoved(picture.asset) == true {
                 label = "\(ElementCell.removed). \(label)"
             }
-            for position in range.location..<range.upperBound {
-                found.append(SpokenElement.Place(position: position, content: element.content, label: label))
-            }
+            cell.speak(as: label, on: self)
         }
-        // The same ones as long as nothing changed, or VoiceOver would lose its place.
-        if found != spoken.map(\.place) { spoken = found.map { SpokenElement($0, in: self) } }
-        return standing(above: true) + others + spoken + standing(above: false)
+    }
+
+    /// Pressed with VoiceOver.
+    func press(_ cell: ElementCell) -> Bool {
+        guard let textStorage else { return false }
+        var found: (Int, PageElement)?
+        textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, range, stop in
+            guard let element = value as? PageElement, element.attachmentCell === cell else { return }
+            found = (range.location, element)
+            stop.pointee = true
+        }
+        return found.map { press($0.1, at: $0.0) } ?? false
+    }
+
+    /// A note opens or closes. Anything else is selected, and from then on it can be dragged like selected words.
+    /// - Returns: false if it was selected already.
+    private func press(_ element: PageElement, at position: Int) -> Bool {
+        if case .note = element.content, owner?.pressNote(at: position) == true { return true }
+        let place = NSRange(location: position, length: 1)
+        guard selectedRange() != place else { return false }
+        window?.makeFirstResponder(self)
+        setSelectedRange(place)
+        return true
     }
 
     /// Views that stand on the page, such as the title. A text view says nothing about its subviews, so whatever is put on the
@@ -547,6 +560,7 @@ class WritingView: CheckedView {
     /// What was cut and added since an older version, and what was found, is said in words. So is where a scene begins, and what
     /// a line of a script is. A name is read as the name it is, because its capitals are only drawn.
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+        nameElements()
         let text = super.accessibilityAttributedString(for: range)
         let marks = (owner?.spokenLines(in: range) ?? [])
             + (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
@@ -575,51 +589,6 @@ class WritingView: CheckedView {
 }
 
 extension WritingView: TextStyling {}
-
-/// A footnote or picture as VoiceOver knows it. Pressing a footnote opens it.
-final class SpokenElement: NSAccessibilityElement {
-    struct Place: Equatable {
-        var position: Int
-        var content: PageElement.Content
-        var label: String
-    }
-
-    let place: Place
-    private weak var page: WritingView?
-
-    @MainActor
-    init(_ place: Place, in page: WritingView) {
-        self.place = place
-        self.page = page
-        super.init()
-        let content = place.content
-        let role: NSAccessibility.Role = switch content {
-        case .note: .button
-        case .picture: .image
-        case .unknown: .staticText
-        }
-        setAccessibilityRole(role)
-        setAccessibilityLabel(place.label)
-        if case .unknown = content { setAccessibilityValue(place.label) }
-        setAccessibilityParent(page)
-    }
-
-    // VoiceOver asks on the main thread, which AppKit doesn't say.
-    override func accessibilityFrame() -> NSRect {
-        let page = page
-        let position = place.position
-        return MainActor.assumeIsolated {
-            guard let page, let window = page.window else { return .zero }
-            return window.convertToScreen(page.convert(page.frame(of: position), to: nil))
-        }
-    }
-
-    override func accessibilityPerformPress() -> Bool {
-        let page = page
-        let position = place.position
-        return MainActor.assumeIsolated { page?.owner?.pressNote(at: position) == true }
-    }
-}
 
 extension NSTextView {
     /// Ends what the input method is doing. The letters stay as they are, and the next ones begin anew.
