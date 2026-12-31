@@ -34,7 +34,7 @@ import ProjectModel
         }
         let pages = try await PageMaker.shared.pages(of: project, design: choice.design(on: info.paper), pictures: pictures)
         sheets = SheetsView(project, pictures, choice, pages)
-        choices = ChoicesInPrintWindow(PageChoiceView(choice, .printing))
+        choices = ChoicesInPrintWindow(PageChoiceView(choice, .printing, in: region))
         super.init()
         choices.form.missing = pages.report.losses
         choices.form.onChange = { [weak self] in self?.turn(to: $0) }
@@ -241,6 +241,10 @@ final class SheetsView: NSView {
     }
 
     nonisolated override func rectForPage(_ page: Int) -> NSRect { shared.sheet(page) }
+
+    /// A sheet lies on the paper from edge to edge. By itself AppKit moves it in by the strip this printer can't print on,
+    /// and every margin would be wrong by that much.
+    nonisolated override func locationOfPrintRect(_ rect: NSRect) -> NSPoint { .zero }
 
     nonisolated override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
