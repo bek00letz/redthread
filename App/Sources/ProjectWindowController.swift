@@ -59,7 +59,12 @@ final class ProjectWindowController: NSWindowController {
             if versions == nil { split.stepRow(step) } else { NSSound.beep() }
         }
         window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
-        window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
+        window.keyboard?.onMove = { [weak split] in
+            #if DEBUG
+            Rehearsal.note("keyboard in \(type(of: $0)) \($0.accessibilityIdentifier())\($0.isHiddenOrHasHiddenAncestor ? ", out of sight" : "")")
+            #endif
+            split?.keyboardMoved(to: $0, from: $1)
+        }
         alone = PageAlone(window, split) { [weak self] in self?.queue.shown.map { $0.kind != .news } ?? false }
         watch.isUnseen = { [weak alone] in alone?.isUnseen($0) ?? false }
         #if DEBUG

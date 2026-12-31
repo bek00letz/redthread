@@ -44,4 +44,18 @@ struct LooseSceneTests {
         #expect(words == "One. Three." && !page.isDragDone)
         bench.check()
     }
+
+    @Test("Words that nobody took stay, and stay selected")
+    func failed() {
+        let place = NSRange(location: 5, length: 4), undo = bench.session.undoName
+        page.setSelectedRange(place)
+        page.draggingSession(NSDraggingSession(), endedAt: .zero, operation: [])
+        #expect(words == "One. Two. Three." && page.selectedRange() == place)
+        // Nothing is selected any more, so there is nothing to set loose, whatever AppKit says became of the drag.
+        bench.select(3)
+        #expect(bench.editor.setDraggedLoose().isEmpty)
+        page.draggingSession(NSDraggingSession(), endedAt: .zero, operation: .move)
+        #expect(words == "One. Two. Three." && bench.session.undoName == undo && bench.session.project.outline[.unplaced].isEmpty)
+        bench.check()
+    }
 }

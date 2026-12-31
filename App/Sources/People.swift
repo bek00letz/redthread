@@ -190,8 +190,21 @@ final class PeopleController: NSViewController {
         let hadKeyboard = hasKeyboard
         for other in pages where other !== page { other.view.isHidden = true }
         page.view.isHidden = false
-        if hadKeyboard { focus() }
+        if hadKeyboard {
+            focus()
+            // A list takes the keyboard for itself once more when a click in it is done. By then it is out of sight.
+            DispatchQueue.main.async { [weak self] in self?.neverOutOfSight() }
+        }
         page.view.fadeIn()
+    }
+
+    /// With the keyboard in a page nobody sees, Escape would leave that one and the page in view would stay.
+    private func neverOutOfSight() {
+        guard hasKeyboard, (view.window?.firstResponder as? NSView)?.isHiddenOrHasHiddenAncestor == true, !view.isHiddenOrHasHiddenAncestor else { return }
+        #if DEBUG
+        Rehearsal.note("the keyboard was in a page out of sight")
+        #endif
+        focus()
     }
 
     // MARK: What the author does
@@ -255,11 +268,15 @@ final class PeopleController: NSViewController {
 
     // MARK: Several with one name
 
+    /// They asked for this page, and its numbers and Escape are for the keyboard. A click on a button leaves that where it
+    /// was, and on the page a number would be written into the book.
     private func tellApart(_ id: ItemID) {
+        beforeKeeping()
         session.attention.turned()
         guard let new = reader?.separation(of: id) else { return NSSound.beep() }
         (separation, turned) = (new, [])
         showApart(isAnother: true)
+        focus()
     }
 
     private func showApart(isAnother: Bool = false) {

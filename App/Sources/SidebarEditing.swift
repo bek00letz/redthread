@@ -141,6 +141,9 @@ extension SidebarController {
     func beginDrop(_ info: any NSDraggingInfo) {
         guard !areWordsOver, naming == nil, filter == nil, takesWords(info) else { return }
         areWordsOver = true
+        #if DEBUG
+        Rehearsal.note("words came over the list")
+        #endif
         showAgain()
     }
 
@@ -213,7 +216,11 @@ extension SidebarController {
         if areWordsOver {
             // The row comes before the empty Not placed would go, so nothing leaves and comes again.
             defer { leaveDrop() }
-            return onWords(info)
+            let isTaken = onWords(info)
+            #if DEBUG
+            Rehearsal.note("words let go of over the list, \(isTaken ? "taken" : "not taken")")
+            #endif
+            return isTaken
         }
         // Where the line is, and nowhere else.
         guard let slot = proposed, let moves = dragging else { return false }
