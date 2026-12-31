@@ -138,6 +138,32 @@ struct OlderBuildTests {
         #expect(try contents(book.file) == theirs)
     }
 
+    /// It shows the names as they were typed and has its own order for Return. The words and what they are stay.
+    @Test("A screenplay and a play are the same file for both, and can be written in", arguments: [FormID.screenplay, .stagePlay])
+    func scripts(_ form: FormID) throws {
+        var book = try PictureRoomTests.Book()
+        try book.package.project.setForm(form, ids: &book.ids)
+        let section = try #require(book.package.project.sections[book.chapter])
+        let lines: [(BlockKind, ExactString)] = [
+            (.sceneHeading, "int. ferry - night"), (.action, "Fog."), (.cue, "Ansgar"), (.parenthetical, "quietly"), (.dialogue, "Stand."),
+            (.stageDirection, "[He stands.]"), (.transition, "cut to:"),
+        ]
+        let scenes = (0..<2).map { _ in ProjectScene(id: book.ids.make(), blocks: lines.map { TextBlock(id: book.ids.make(), kind: $0.0, text: $0.1) }) }
+        try book.package.project.setSection(ProjectSection(header: section.header, opening: section.opening, scenes: section.scenes + scenes))
+        try book.save()
+        let before = book.package.project, bytes = try contents(book.file), path = book.file.path
+        #expect(try format(book.file) == FormatVersion(major: 1, minor: 2))
+        #expect(try older("look", path) == ["editable"])
+        try older("resave", path)
+        #expect(try contents(book.file) == bytes, "Saved by it with nothing changed, not a byte is different")
+        try older("write", path, "There", "36")
+        try book.reopen()
+        let after = book.package.project
+        #expect(book.package.notices == [] && book.package.access == .editable && after.form == form)
+        #expect(after.sections[book.chapter]?.plainText.contains("There") == true)
+        #expect(after.sections[book.chapter]?.scenes.suffix(2) == before.sections[book.chapter]?.scenes.suffix(2))
+    }
+
     @Test("Every awkward board leaves the book open to it, and it leaves every awkward board as it was", arguments: try! ["odd", "broken"].flatMap { folder in
         try PinboardFileTests.names(folder).map { "\(folder)/\($0)" }
     })

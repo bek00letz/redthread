@@ -64,6 +64,20 @@ struct FindTests {
         #expect(try await found(FindQuery(query), in: text) == expected)
     }
 
+    /// The page shows ANSGAR and round brackets. The book says what was typed, and that is what is looked for.
+    @Test("In a script a name is found and replaced as it was typed, whatever the page shows")
+    func inAScript() async throws {
+        var ids = IdentityMaker(InventedText.Dice(6)), project = Project(id: ids.make(), form: .screenplay)
+        let id = try project.addSection(role: .script, ids: &ids), header = try #require(project.sections[id]?.header)
+        let lines: [(BlockKind, ExactString)] = [(.sceneHeading, "int. Ansgar’s kitchen"), (.cue, "Ansgar (V.O.)"), (.parenthetical, "to Ansgar"), (.dialogue, "Me?")]
+        try project.setSection(ProjectSection(header: header, scenes: [ProjectScene(id: ids.make(), blocks: lines.map { TextBlock(id: ids.make(), kind: $0.0, text: $0.1) })]))
+        let result = try #require(await BookFinder().find(FindQuery("Ansgar", matchesCase: true), in: project))
+        #expect(result.matches.count == 3)
+        #expect(try #require(await BookFinder().find(FindQuery("("), in: project)).matches.count == 1)
+        try project.rename(ReplacePlan(result, with: "Marek").changes)
+        #expect(project.sections[id]?.scenes[0].blocks.map(\.plainText) == ["int. Marek’s kitchen", "Marek (V.O.)", "to Marek", "Me?"])
+    }
+
     @Test("Letters of many languages", arguments: [
         ("și", "Și şi s\u{326}i si", "ro", ["Și", "şi", "s\u{326}i"]),
         ("si", "Și şi si", "ro", ["Și", "şi", "si"]),
