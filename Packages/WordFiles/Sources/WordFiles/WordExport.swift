@@ -1,5 +1,4 @@
 import Foundation
-import ProjectFile
 import ProjectModel
 
 /// A Word file made from a project, and what it does not hold.
@@ -93,13 +92,7 @@ private struct WordWriter {
     mutating func write(_ picture: (AssetName) throws -> Data) throws {
         // Every picture is prepared first, so writing the text cannot fail halfway.
         for name in project.pictures.union(project.nestedPictures).sorted(by: { $0.description < $1.description }) {
-            do {
-                if let file = store(name, try picture(name)) { stored[name] = file }
-            } catch PackageError.pictureWasRemoved {
-                report.add(.removedPictures, text: name.description)
-            } catch {
-                report.add(.missingPictures, text: name.description)
-            }
+            if let data = report.file(of: name, from: picture), let file = store(name, data) { stored[name] = file }
         }
         let hasTitlePage = project.outline[.front].contains { project.sections[$0.section]?.header.role == .titlePage }
         if !hasTitlePage { writeTitles() }

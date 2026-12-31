@@ -89,6 +89,21 @@ struct PasteTests {
         #expect(two.session.package.missingPictures() == fragment.assets)
     }
 
+    @Test("The place of a picture that was removed for good says so where it is pasted")
+    func removed() throws {
+        let one = try illustrated(), two = try Bench()
+        var said: [String] = []
+        two.editor.onLeftBehind = { said.append($0) }
+        let fragment = try one.session.project.copy(0..<one.current.length - 1, in: one.current.id)
+        one.board.clearContents()
+        #expect(one.editor.clipboard.write(fragment, of: one.session.project.id, as: one.editor.clipboard.type, to: one.board) { _ in
+            throw PackageError.pictureWasRemoved
+        })
+        #expect(two.page.readSelection(from: one.board))
+        two.check()
+        #expect(said == ["\(fragment.assets.count) pictures were removed earlier, so only their descriptions are here."])
+    }
+
     @Test("Random copies between two books: page, project and pictures always agree", arguments: 0..<24 as Range<UInt64>)
     func between(_ seed: UInt64) throws {
         var dice = InventedText.Dice(31_000 + seed)

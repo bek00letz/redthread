@@ -1184,7 +1184,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         return clipboard.write(fragment, of: session.project.id, as: type, to: board, pictures: picture)
     }
 
-    private func picture(_ name: AssetName) -> Data? { try? session.packageOfPictures.picture(name) }
+    private func picture(_ name: AssetName) throws -> Data { try session.packageOfPictures.picture(name) }
 
     func cutSelection() {
         let board = NSPasteboard.general, clipboard = self.clipboard

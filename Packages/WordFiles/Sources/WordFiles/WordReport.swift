@@ -1,4 +1,6 @@
 import Foundation
+import ProjectFile
+import ProjectModel
 
 /// What came across, what changed on the way, and what did not come at all. Used in both directions.
 ///
@@ -67,6 +69,17 @@ public struct WordReport: Hashable, Sendable, Codable {
             lines.append(Line(subject: subject, count: count, items: item))
             lines.sort { ($0.outcome.rawValue, $0.subject.order) < ($1.outcome.rawValue, $1.subject.order) }
         }
+    }
+
+    /// The file of a picture, or a line about why there is none. The one place that tells what was removed on purpose from
+    /// what was lost, for everything that takes pictures somewhere else.
+    mutating func file(of name: AssetName, from picture: (AssetName) throws -> Data) -> Data? {
+        do { return try picture(name) } catch PackageError.pictureWasRemoved {
+            add(.removedPictures, text: name.description)
+        } catch {
+            add(.missingPictures, text: name.description)
+        }
+        return nil
     }
 
     mutating func updateLast(_ subject: Subject, _ change: (inout Item) -> Void) {

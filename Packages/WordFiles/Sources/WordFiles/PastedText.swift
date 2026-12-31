@@ -1,4 +1,5 @@
 import Foundation
+import ProjectFile
 import ProjectModel
 
 /// Text that arrives by pasting or dropping, ready to go into a book: the words, the files of its pictures, and what
@@ -11,13 +12,21 @@ public struct PastedText: Sendable {
     public var pictures: [AssetName: Data]
     public var report: WordReport
 
-    /// - Parameter pictures: the files of its pictures. One that is not there is named as missing.
-    public init(_ fragment: Fragment, pictures: [AssetName: Data] = [:]) {
+    /// - Parameters:
+    ///   - pictures: the files of its pictures. One that is not there is named as missing.
+    ///   - removed: those that were removed for good where the text comes from. They are named as that.
+    public init(_ fragment: Fragment, pictures: [AssetName: Data] = [:], removed: Set<AssetName> = []) {
         self.fragment = fragment
         // Whoever put it on the clipboard says what each file is. Only the file itself can prove it.
-        self.pictures = pictures.filter { AssetName(data: $0.value, fileExtension: $0.key.fileExtension) == $0.key }
+        let files = pictures.filter { AssetName(data: $0.value, fileExtension: $0.key.fileExtension) == $0.key }
+        self.pictures = files
         report = WordReport()
-        report.add(.missingPictures, count: fragment.assets.subtracting(self.pictures.keys).count)
+        for name in fragment.assets.sorted(by: { $0.description < $1.description }) {
+            _ = report.file(of: name) { name in
+                if let data = files[name] { return data }
+                throw removed.contains(name) ? PackageError.pictureWasRemoved : .noSuchPicture
+            }
+        }
     }
 
     /// There is nothing to paste, not even a line break.
@@ -128,11 +137,17 @@ extension WordReport {
         case 1: "The file of 1 picture is missing, so only its description is here."
         default: "The files of \(count(.missingPictures).formatted(.number)) pictures are missing, so only their descriptions are here."
         }
-        guard !parts.isEmpty else { return missing.isEmpty ? nil : missing }
+        let removed = switch count(.removedPictures) {
+        case 0: ""
+        case 1: "1 picture was removed earlier, so only its description is here."
+        default: "\(count(.removedPictures).formatted(.number)) pictures were removed earlier, so only their descriptions are here."
+        }
+        let pictures = [missing, removed].filter { !$0.isEmpty }.joined(separator: " ")
+        guard !parts.isEmpty else { return pictures.isEmpty ? nil : pictures }
         let isOne = parts.count == 1 && parts[0].hasPrefix("1 ")
         // The longest list still has to fit into one line of a bar.
         let shown = parts.count > 4 ? parts.prefix(3) + ["more"] : parts
-        return "\(shown.formatted(.list(type: .and))) didn’t come across. \(isOne ? "It’s" : "They’re") still in the original.\(missing.isEmpty ? "" : " " + missing)"
+        return "\(shown.formatted(.list(type: .and))) didn’t come across. \(isOne ? "It’s" : "They’re") still in the original.\(pictures.isEmpty ? "" : " " + pictures)"
     }
 }
 
