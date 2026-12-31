@@ -1,4 +1,5 @@
 import AppKit
+import ProjectEditor
 import SwiftUI
 import WordOpening
 
@@ -30,7 +31,7 @@ struct SettingsView: View {
             .pickerStyle(.radioGroup)
             Text("If blank lines could mean something in a file, you are always asked about them.")
                 .font(.callout)
-                .foregroundStyle(Color(nsColor: quiet))
+                .foregroundStyle(Color(nsColor: RowLook.quiet))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(24)

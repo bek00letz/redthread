@@ -54,7 +54,7 @@ final class LookOverController: NSViewController {
 
     override func loadView() {
         summary.font = .preferredFont(forTextStyle: .callout)
-        summary.textColor = quiet
+        summary.textColor = RowLook.quiet
         summary.lineBreakMode = .byTruncatingTail
         summary.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         summary.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -161,7 +161,7 @@ final class LookOverController: NSViewController {
         titleField.setAccessibilityLabel("Title")
         titleField.setAccessibilityIdentifier("LookOverTitle")
         why.font = .preferredFont(forTextStyle: .callout)
-        why.textColor = quiet
+        why.textColor = RowLook.quiet
         why.isSelectable = false
         let line = NSBox()
         line.boxType = .separator
@@ -446,7 +446,7 @@ final class LookOverToolbar: NSObject, NSToolbarDelegate {
     func make() -> NSToolbar {
         let toolbar = NSToolbar(identifier: "LookOver")
         toolbar.delegate = self
-        toolbar.displayMode = .iconAndLabel
+        toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         return toolbar
     }
@@ -457,21 +457,13 @@ final class LookOverToolbar: NSObject, NSToolbarDelegate {
     func toolbar(
         _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar isInserted: Bool
     ) -> NSToolbarItem? {
-        let item = NSToolbarItem(itemIdentifier: identifier)
-        item.target = controller
-        item.isBordered = true
-        item.visibilityPriority = .high
-        if identifier == Self.cancel {
-            item.title = "Cancel"
-            item.toolTip = "Leave everything as it was  esc"
-            item.action = #selector(LookOverController.leave(_:))
-        } else {
-            item.title = finish
-            item.toolTip = "\(tip)  ⌘↩"
-            item.action = #selector(LookOverController.finish(_:))
-            item.style = .prominent
-        }
-        return item
+        identifier == Self.cancel
+            ? ToolbarButton.make(
+                identifier, "Cancel", tip: "Leave everything as it was  esc", target: controller, #selector(LookOverController.leave(_:))
+            )
+            : ToolbarButton.make(
+                identifier, finish, tip: "\(tip)  ⌘↩", isMain: true, target: controller, #selector(LookOverController.finish(_:))
+            )
     }
 }
 

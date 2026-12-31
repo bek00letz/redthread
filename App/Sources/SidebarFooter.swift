@@ -32,7 +32,7 @@ final class SidebarFooter: NSView {
         filterText.lineBreakMode = .byTruncatingMiddle
         filterText.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         filterText.setContentHuggingPriority(.init(1), for: .horizontal)
-        showAll.show("Show all", isStrong: true)
+        showAll.show("Show all", color: .labelColor)
         showAll.target = self
         showAll.action = #selector(endFilter)
         showAll.setAccessibilityLabel("Show all rows")
@@ -173,21 +173,24 @@ final class FooterButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    private var shown: (words: String, color: NSColor)?
     private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
     override func mouseEntered(with event: NSEvent) { isPointedAt = true }
     override func mouseExited(with event: NSEvent) { isPointedAt = false }
 
-    private static func text(_ words: String, isStrong: Bool = false) -> NSAttributedString {
+    private static func text(_ words: String, _ color: NSColor = RowLook.quiet) -> NSAttributedString {
         NSAttributedString(string: words, attributes: [
-            .font: SidebarFooter.font, .foregroundColor: isStrong ? NSColor.labelColor : RowLook.quiet,
+            .font: SidebarFooter.font, .foregroundColor: color,
         ])
     }
 
     static func width(of words: String) -> CGFloat { text(words).size().width.rounded(.up) + padding * 2 }
 
-    func show(_ words: String, isStrong: Bool = false) {
-        guard attributedTitle.string != words else { return }
-        attributedTitle = Self.text(words, isStrong: isStrong)
+    func show(_ words: String, color: NSColor = RowLook.quiet) {
+        // The button adds to what it is given, so that can't be compared. This is also asked during layout.
+        guard shown?.words != words || shown?.color != color else { return }
+        shown = (words, color)
+        attributedTitle = Self.text(words, color)
         invalidateIntrinsicContentSize()
     }
 

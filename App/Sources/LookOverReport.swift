@@ -1,4 +1,5 @@
 import AppKit
+import ProjectEditor
 import WordFiles
 import WordOpening
 
@@ -37,7 +38,7 @@ final class LookOverReport: NSViewController {
         copy.isHidden = report.chapters.isEmpty
         let note = NSTextField(wrappingLabelWithString: "The Word file itself is unchanged. This list stays with the book, on this Mac.")
         note.font = .preferredFont(forTextStyle: .callout)
-        note.textColor = quiet
+        note.textColor = RowLook.quiet
         note.isSelectable = false
         note.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         note.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -71,7 +72,7 @@ final class LookOverReport: NSViewController {
         }
         if report.chapters.isEmpty {
             add("Everything in it came across.", .preferredFont(forTextStyle: .title3))
-            add("There is nothing you need to look at.", .preferredFont(forTextStyle: .body), quiet)
+            add("There is nothing you need to look at.", .preferredFont(forTextStyle: .body), RowLook.quiet)
         }
         for chapter in report.chapters {
             let title = NSFont.preferredFont(forTextStyle: .title3)
@@ -81,7 +82,7 @@ final class LookOverReport: NSViewController {
                 for item in line.items where !item.text.isEmpty {
                     let font = NSFont.preferredFont(forTextStyle: .callout)
                     add(item.words, font, indent: 20)
-                    if let near = item.nearWords { all.append(NSAttributedString(string: " " + near, attributes: [.font: font, .foregroundColor: quiet])) }
+                    if let near = item.nearWords { all.append(NSAttributedString(string: " " + near, attributes: [.font: font, .foregroundColor: RowLook.quiet])) }
                 }
             }
         }

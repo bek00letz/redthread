@@ -30,7 +30,6 @@ final class LookOverText: NSViewController {
             guard let self, let line = chosen, line.canBeginScene else { return NSSound.beep() }
             onScene(line.id)
         }
-        table.onPoint = { [weak self] in self?.point(at: $0) }
         table.setAccessibilityLabel("Text")
         table.setAccessibilityIdentifier("LookOverText")
         scroll.documentView = table
@@ -60,18 +59,6 @@ final class LookOverText: NSViewController {
 
     var chosen: Arrangement.Line? { lines.indices.contains(table.selectedRow) ? lines[table.selectedRow] : nil }
 
-    private var pointed = -1
-
-    private func point(at row: Int) {
-        guard row != pointed else { return }
-        let old = pointed
-        pointed = row
-        for index in [old, row] { cell(at: index)?.isPointedAt = index == row }
-    }
-
-    private func cell(at index: Int) -> LookOverParagraph? {
-        lines.indices.contains(index) ? table.view(atColumn: 0, row: index, makeIfNecessary: false) as? LookOverParagraph : nil
-    }
 }
 
 extension LookOverText: NSTableViewDataSource, NSTableViewDelegate {
@@ -84,27 +71,21 @@ extension LookOverText: NSTableViewDataSource, NSTableViewDelegate {
         let line = lines[row]
         // The first line that isn't only there to show what stands before.
         let isStart = !line.isBefore && row > 0 && lines[row - 1].isBefore
+        // It may have been a chosen row before.
+        cell.dress(.list, isInHand: false)
         cell.show(line, isStart: isStart, chapterName: chapterName)
-        cell.isPointedAt = row == pointed
-        cell.isChosen = tableView.selectedRow == row
         cell.onScene = { [weak self] in self?.onScene(line.id) }
         cell.onChapter = { [weak self] in self?.onChapter(line.id) }
         return cell
     }
 
-    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { LookOverRowView() }
+    /// What stands before is only there to be read, so it doesn't answer to the pointer.
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { lines[row].isBefore ? nil : ListRowView(air: 0) }
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { !lines[row].isBefore }
-
-    func tableViewSelectionDidChange(_ notification: Notification) {
-        table.enumerateAvailableRowViews { view, index in
-            (view.view(atColumn: 0) as? LookOverParagraph)?.isChosen = index == self.table.selectedRow
-        }
-    }
 }
 
 private final class LookOverTable: NSTableView {
     var onReturn: () -> Void = {}
-    var onPoint: (Int) -> Void = { _ in }
 
     override func keyDown(with event: NSEvent) {
         switch event.specialKey {
@@ -112,29 +93,19 @@ private final class LookOverTable: NSTableView {
         default: super.keyDown(with: event)
         }
     }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        guard trackingAreas.allSatisfy({ $0.owner !== self }) else { return }
-        addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self
-        ))
-    }
-
-    override func mouseMoved(with event: NSEvent) { onPoint(row(at: convert(event.locationInWindow, from: nil))) }
-    override func mouseExited(with event: NSEvent) { onPoint(-1) }
 }
 
 /// One paragraph, with the room above it.
-final class LookOverParagraph: NSTableCellView {
+final class LookOverParagraph: NSTableCellView, ListCell {
     var onScene: () -> Void = {}
     var onChapter: () -> Void = {}
-    var isPointedAt = false { didSet { if isPointedAt != oldValue { showButtons() } } }
-    var isChosen = false { didSet { if isChosen != oldValue { showButtons() } } }
+    private var isInHand = false { didSet { if isInHand != oldValue { showButtons() } } }
+    private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
+    private var isMarked = false
 
     private let words = NSTextField(wrappingLabelWithString: ""), caption = NSTextField(labelWithString: "")
     private let scene = FooterButton(), chapter = FooterButton(), room = NSStackView()
-    private var line: Arrangement.Line?
+    private var line: Arrangement.Line?, newChapter = ""
 
     init() {
         super.init(frame: .zero)
@@ -177,21 +148,40 @@ final class LookOverParagraph: NSTableCellView {
         self.line = line
         words.font = PageLook.font(PageLook.sizes[1], weight: line.isHeading ? .semibold : .regular)
         words.stringValue = line.text.isEmpty ? "Nothing is written here yet" : line.text
-        words.textColor = line.isBefore || line.text.isEmpty ? quiet : PageColor.text
         let says = [line.scene, line.hint?.sentence].compactMap { $0 }
         caption.stringValue = says.isEmpty && isStart ? "It begins here" : says.joined(separator: " · ")
-        caption.textColor = line.scene != nil || isStart && says.isEmpty ? PageColor.line : quiet
-        scene.show("New scene here", isStrong: true)
-        chapter.show("New \(chapterName) here", isStrong: true)
+        isMarked = line.scene != nil || isStart && says.isEmpty
+        newChapter = "New \(chapterName) here"
+        dress()
         words.setAccessibilityLabel([line.isBefore ? "Before it" : nil, caption.stringValue, words.stringValue]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         showButtons()
     }
 
+    func dress(_ place: RowLook.Place, isInHand: Bool) {
+        self.place = place
+        self.isInHand = isInHand
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        dress()
+    }
+
+    /// On the page the words look like those of the page. On a chosen row they take the colour that belongs to it.
+    private func dress() {
+        guard let line else { return }
+        let chosen = place == .list ? nil : RowLook(.title, place, in: effectiveAppearance).words
+        words.textColor = chosen ?? (line.isBefore || line.text.isEmpty ? RowLook.quiet : PageColor.text)
+        caption.textColor = chosen ?? (isMarked ? PageColor.line : RowLook.quiet)
+        scene.show("New scene here", color: chosen ?? .labelColor)
+        chapter.show(newChapter, color: chosen ?? .labelColor)
+    }
+
     /// They fade, and keep their place while they can't be seen.
     private func showButtons() {
         guard let line else { return }
-        let isShown = isPointedAt || isChosen || line.hint != nil
+        let isShown = isInHand || line.hint != nil
         scene.isHidden = !line.canBeginScene
         chapter.isHidden = !line.canBeginChapter
         caption.isHidden = caption.stringValue.isEmpty

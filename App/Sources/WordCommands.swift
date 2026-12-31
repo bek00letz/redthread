@@ -42,8 +42,7 @@ extension ProjectWindowController {
                 say(.rearranged)
             } catch {
                 lookOver.isBusy = false
-                let failure = error as? VersionFailure ?? .notSaved(String(describing: error))
-                if let window { failure.words(.arranging, app: Product.name).show(on: window) }
+                if let window { VersionFailure(error).words(.arranging, app: Product.name).show(on: window) }
             }
         }
     }

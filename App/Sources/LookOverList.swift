@@ -258,7 +258,7 @@ extension LookOverList: NSOutlineViewDataSource, NSOutlineViewDelegate {
     func outlineView(_ view: NSOutlineView, shouldSelectItem item: Any) -> Bool { !isHeading(item) }
     func outlineView(_ view: NSOutlineView, shouldShowOutlineCellForItem item: Any) -> Bool { !isHeading(item) }
     func outlineView(_ view: NSOutlineView, shouldCollapseItem item: Any) -> Bool { !isHeading(item) }
-    func outlineView(_ view: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { LookOverRowView() }
+    func outlineView(_ view: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { ListRowView(air: 0) }
     func outlineView(_ view: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { isHeading(item) ? 28 : LookOverCell.height }
 
     func outlineView(_ view: NSOutlineView, viewFor column: NSTableColumn?, item: Any) -> NSView? {
@@ -353,45 +353,8 @@ private final class LookOverOutline: NSOutlineView {
     }
 }
 
-/// The selection in the app's own colour, as in the sidebar.
-final class LookOverRowView: NSTableRowView {
-    private let selection = SelectionView()
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        selection.isHidden = true
-        addSubview(selection)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
-
-    override func setFrameSize(_ size: NSSize) {
-        super.setFrameSize(size)
-        selection.frame = NSRect(x: SidebarRowView.inset, y: 0, width: max(0, size.width - SidebarRowView.inset * 2), height: size.height)
-    }
-
-    override func drawSelection(in dirtyRect: NSRect) {}
-    override var isSelected: Bool { didSet { update() } }
-    override var isEmphasized: Bool { didSet { update() } }
-    override var interiorBackgroundStyle: NSView.BackgroundStyle {
-        isSelected && isEmphasized && !SelectionView.usesOwnAccent(effectiveAppearance) ? .emphasized : .normal
-    }
-
-    override func didAddSubview(_ view: NSView) {
-        super.didAddSubview(view)
-        update()
-    }
-
-    private func update() {
-        selection.isHidden = !isSelected
-        selection.isEmphasized = isEmphasized
-        for case let cell as LookOverCell in subviews { cell.isOnAccent = isSelected && isEmphasized }
-    }
-}
-
 /// A title, the reason below it, and how many words there are.
-final class LookOverCell: NSTableCellView {
+final class LookOverCell: NSTableCellView, ListCell {
     private static let titleFont = NSFont.preferredFont(forTextStyle: .body), reasonFont = NSFont.preferredFont(forTextStyle: .subheadline)
     /// Two lines with air around them, whatever size the system gives its text.
     static let height: CGFloat = {
@@ -437,7 +400,14 @@ final class LookOverCell: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    var isOnAccent = false { didSet { if isOnAccent != oldValue { dress() } } }
+    private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
+
+    func dress(_ place: RowLook.Place, isInHand: Bool) { self.place = place }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        dress()
+    }
 
     func show(_ item: ContentsItem, reason why: String?, words count: Int?, actions: @escaping () -> [NSAccessibilityCustomAction]) {
         self.actions = actions
@@ -459,9 +429,8 @@ final class LookOverCell: NSTableCellView {
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { isHeading ? nil : actions() }
 
     private func dress() {
-        let accent: NSColor = SelectionView.usesOwnAccent(effectiveAppearance) ? SelectionView.onAccent : .alternateSelectedControlTextColor
-        title.textColor = isOnAccent ? accent : isHeading ? quiet : .labelColor
-        reason.textColor = isOnAccent ? accent : quiet
+        title.textColor = RowLook(isHeading ? .heading : .title, place, in: effectiveAppearance).words
+        reason.textColor = RowLook(.scene, place, in: effectiveAppearance).words
         words.textColor = reason.textColor
     }
 }
@@ -469,5 +438,5 @@ final class LookOverCell: NSTableCellView {
 /// The tint behind the sidebar.
 final class TintedView: NSView {
     override var wantsUpdateLayer: Bool { true }
-    override func updateLayer() { layer?.backgroundColor = NSColor(named: "SidebarTint")?.cgColor }
+    override func updateLayer() { layer?.backgroundColor = RowLook.tint.cgColor }
 }
