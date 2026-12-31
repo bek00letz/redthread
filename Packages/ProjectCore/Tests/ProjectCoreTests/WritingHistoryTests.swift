@@ -246,4 +246,57 @@ struct WritingHistoryTests {
         let aside = try #require(opened.notices.first { $0.kind == .setAside })
         #expect(try Data(contentsOf: file.appending(path: aside.path)) == broken)
     }
+
+    @Test("Words from elsewhere are kept beside the written ones, on their own day, and undo takes them off")
+    mutating func broughtIn() throws {
+        try write("Two words")
+        let before = project
+        try project.type("five words from somewhere else ", replacing: 0..<3, in: chapter, ids: &ids)
+        history.record("Paste", before: before)
+        let words = WrittenWords(from: before, to: project, on: "2031-04-03", broughtIn: true)
+        // What was replaced is no writing either.
+        #expect(words.sections == [chapter: WordChange(brought: 5)])
+        history.countLatest(words, in: &writing)
+        #expect(writing.words() == WordChange(added: 2, brought: 5))
+        #expect(writing.byDay["2031-04-03"] == [chapter: WordChange(brought: 5)])
+        // The day the author last wrote is another question.
+        #expect(writing.days == ["2031-04-02"] && writing.lastDays == [chapter: "2031-04-02"])
+        #expect(history.undo(&project, writing: &writing) && writing.words() == WordChange(added: 2))
+        #expect(history.redo(&project, writing: &writing) && writing.words() == WordChange(added: 2, brought: 5))
+    }
+
+    @Test("A program that does not know where words came from leaves the number alone, and old days have none")
+    func broughtInAndOlderPrograms() throws {
+        var known = WritingHistory()
+        known.count(WrittenWords(day: "2031-04-02", sections: [chapter: WordChange(added: 3, removed: 1, brought: 40)]))
+        known.count(WrittenWords(day: "2031-04-03", sections: [chapter: WordChange(brought: 7)]))
+        let file = try #require(known.years[2031]).json
+        #expect(String(decoding: file.data, as: UTF8.self).contains("\"brought\": 40"))
+        #expect(try WritingHistory.Year(json: file, year: 2031, place: "history") == known.years[2031])
+
+        // The older program reads the same bytes under a name it does not know.
+        func renamed(_ json: JSON, _ old: String, _ new: String) throws -> JSON {
+            try JSON(data: Data(String(decoding: json.data, as: UTF8.self).replacingOccurrences(of: "\"\(old)\"", with: "\"\(new)\"").utf8))
+        }
+        var older = WritingHistory()
+        older.years[2031] = try .init(json: renamed(file, "brought", "hidden"), year: 2031, place: "history")
+        #expect(older.words() == WordChange(added: 3, removed: 1))
+        older.count(WrittenWords(day: "2031-04-02", sections: [chapter: WordChange(added: 2)]))
+        older.count(WrittenWords(day: "2031-04-03", sections: [chapter: WordChange(added: 1)]))
+        older.takeBack(WrittenWords(day: "2031-04-03", sections: [chapter: WordChange(added: 1)]))
+        let back = try renamed(try #require(older.years[2031]).json, "hidden", "brought")
+        var again = WritingHistory()
+        again.years[2031] = try .init(json: back, year: 2031, place: "history")
+        #expect(again.words(on: "2031-04-02") == WordChange(added: 5, removed: 1, brought: 40))
+        #expect(again.words(on: "2031-04-03") == WordChange(brought: 7))
+
+        // Days from before: no number, so nothing is written about it either.
+        var old = WritingHistory()
+        old.count(WrittenWords(day: "2030-04-02", sections: [chapter: WordChange(added: 3)]))
+        #expect(!String(decoding: try #require(old.years[2030]).json.data, as: UTF8.self).contains("brought"))
+        // Two states of the same day: the one that went on has both.
+        var here = known
+        here.takeIn(try #require(again.years[2031]), of: 2031)
+        #expect(here.words(on: "2031-04-02") == WordChange(added: 5, removed: 1, brought: 40))
+    }
 }

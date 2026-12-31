@@ -19,15 +19,18 @@ public struct Clipboard {
     /// The richest first. Nothing is ever fetched for a web page: what is not in it stays where it is.
     var readable: [NSPasteboard.PasteboardType] { [type, Self.word, Self.richTextWithPictures, .rtf, .html] + Self.pictures + [.string] }
 
-    /// - Parameter pictures: the file of a picture, so that it can go to another book, also after this one is closed.
+    /// - Parameters:
+    ///   - project: the book the words are from. `comesFrom` asks for it.
+    ///   - pictures: the file of a picture, so that it can go to another book, also after this one is closed.
     func write(
-        _ fragment: Fragment, as type: NSPasteboard.PasteboardType, to board: NSPasteboard, pictures: (AssetName) -> Data?
+        _ fragment: Fragment, of project: ProjectID, as type: NSPasteboard.PasteboardType, to board: NSPasteboard,
+        pictures: (AssetName) -> Data?
     ) -> Bool {
         switch type {
         case self.type:
             var files: [String: Data] = [:]
             for name in fragment.assets { files[name.description] = pictures(name) }
-            let parcel: [String: Any] = [Parcel.text: fragment.json.data, Parcel.pictures: files]
+            let parcel: [String: Any] = [Parcel.text: fragment.json.data, Parcel.pictures: files, Parcel.project: "\(project)"]
             guard let data = try? PropertyListSerialization.data(fromPropertyList: parcel, format: .binary, options: 0) else { return false }
             return board.setData(data, forType: type)
         case .string: return board.setString(Self.foreign(fragment).string, forType: type)
@@ -39,7 +42,17 @@ public struct Clipboard {
         }
     }
 
-    private enum Parcel { static let text = "text", pictures = "pictures" }
+    private enum Parcel { static let text = "text", pictures = "pictures", project = "project" }
+
+    private func parcel(on board: NSPasteboard) -> [String: Any]? {
+        board.data(forType: type).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+    }
+
+    /// Whether the words were in this book already, so that pasting only moves or repeats them. That is so whichever way
+    /// they are taken, with their looks or without.
+    func comesFrom(_ project: ProjectID, _ board: NSPasteboard) -> Bool {
+        parcel(on: board)?[Parcel.project] as? String == "\(project)"
+    }
 
     /// The best of what is offered. Which that is depends on what is in each of them, so it is not the first one that is
     /// there: a copied web page can hold nothing but a link to the picture that is offered beside it.
@@ -55,14 +68,14 @@ public struct Clipboard {
 
     private func read(_ type: NSPasteboard.PasteboardType, from board: NSPasteboard) -> PastedText? {
         if type == .string { return board.string(forType: type).map(PastedText.plain) }
-        guard let data = board.data(forType: type) else { return nil }
-        switch type {
-        case self.type:
-            guard let parcel = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-                  let text = parcel[Parcel.text] as? Data, let json = try? JSON(data: text),
+        if type == self.type {
+            guard let parcel = parcel(on: board), let text = parcel[Parcel.text] as? Data, let json = try? JSON(data: text),
                   let fragment = try? Fragment(json: json, place: "clipboard") else { return nil }
             let files = (parcel[Parcel.pictures] as? [String: Data] ?? [:]).compactMap { name, data in AssetName(name).map { ($0, data) } }
             return PastedText(fragment, pictures: Dictionary(files) { first, _ in first })
+        }
+        guard let data = board.data(forType: type) else { return nil }
+        switch type {
         case Self.word: return PastedText.word(data)
         case Self.richTextWithPictures: return PastedText.richTextWithPictures(data, beside: board.data(forType: .rtf))
         case .rtf: return PastedText.richText(data)

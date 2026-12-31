@@ -318,10 +318,15 @@ public struct ProjectHistory: Sendable {
     /// the whole step is counted afresh, so a slip corrected at once never shows.
     public mutating func countLatest(in writing: inout WritingHistory, now project: Project, on day: CalendarDay) {
         guard let step = past.last else { return }
+        countLatest(WrittenWords(from: step.project, to: project, on: step.written?.day ?? day), in: &writing)
+    }
+
+    /// Counts the latest step for words that are known already.
+    public mutating func countLatest(_ words: WrittenWords, in writing: inout WritingHistory) {
+        guard let step = past.last else { return }
         if let earlier = step.written { writing.takeBack(earlier) }
-        let written = WrittenWords(from: step.project, to: project, on: step.written?.day ?? day)
-        writing.count(written)
-        past[past.count - 1].written = written
+        writing.count(words)
+        past[past.count - 1].written = words
     }
 
     public mutating func undo(_ project: inout Project) -> Bool {

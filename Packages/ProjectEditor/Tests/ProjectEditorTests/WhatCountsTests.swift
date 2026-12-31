@@ -56,14 +56,35 @@ struct WhatCountsTests {
         #expect(written(bench) == before)
         // Words from elsewhere, with their looks or without.
         bench.board.clearContents()
-        bench.board.setString("from another app", forType: .string)
+        bench.board.setString(" from another app ", forType: .string)
         #expect(bench.page.readSelection(from: bench.board, type: .string))
         bench.editor.pastePlain(from: bench.board)
-        #expect(written(bench) == before)
+        #expect(written(bench) == WordChange(added: 3, brought: 6))
         // The next words typed count again.
         bench.select(0)
         bench.type("Then more. ")
-        #expect(written(bench) == WordChange(added: 5))
+        #expect(written(bench) == WordChange(added: 5, brought: 6))
+    }
+
+    @Test("Words of the same book are never brought in, however they are pasted, and those of another book are")
+    func ownWords() throws {
+        let one = try Bench(), other = try Bench()
+        one.type("Four words of one ")
+        one.select(0, 17)
+        #expect(one.editor.clipboard.written.allSatisfy { type in one.editor.write(type, to: one.board) })
+        let before = written(one)
+        one.select(0)
+        #expect(one.page.readSelection(from: one.board))
+        one.editor.pastePlain(from: one.board)
+        // Dragged from one place to another.
+        #expect(one.editor.dragged { one.page.readSelection(from: one.board) })
+        #expect(written(one) == before)
+        #expect(other.page.readSelection(from: one.board))
+        #expect(written(other) == WordChange(brought: 4))
+        #expect(other.editor.dragged { other.page.readSelection(from: one.board) })
+        #expect(written(other).brought >= 7)
+        while other.session.undo() {}
+        #expect(other.session.package.writing.isEmpty)
     }
 
     @Test("Looks, scene breaks, titles and dragged words don't count")
@@ -101,9 +122,14 @@ struct WhatCountsTests {
         note.pastePlain(from: .ofTests)
         #expect(written(bench) == WordChange(added: 2))
         note.page.setSelectedRange(NSRange(location: 0, length: 0))
+        // From another app.
+        NSPasteboard.ofTests.clearContents()
+        NSPasteboard.ofTests.setString("three words more ", forType: .string)
+        note.pastePlain(from: .ofTests)
+        #expect(written(bench) == WordChange(added: 2, brought: 3))
         #expect(note.dragged { note.page.insertText("moved ", replacementRange: NSRange(location: 0, length: 0)); return true })
-        #expect(written(bench) == WordChange(added: 2))
+        #expect(written(bench) == WordChange(added: 2, brought: 3))
         note.page.insertText("typed ", replacementRange: NSRange(location: 0, length: 0))
-        #expect(written(bench) == WordChange(added: 3))
+        #expect(written(bench) == WordChange(added: 3, brought: 3))
     }
 }

@@ -1,8 +1,8 @@
 import Foundation
 import ProjectModel
 
-/// The writing history as the author sees it: the days something was written on, newest first, by month. A day without
-/// writing is simply not there, and nothing is added up beyond the day.
+/// The writing history as the author sees it: the days something was written or brought in, newest first, by month. A day
+/// without either is simply not there, and nothing is added up beyond the day.
 public struct WritingDays: Hashable, Sendable {
     public struct Day: Hashable, Sendable {
         public let day: CalendarDay
@@ -11,7 +11,7 @@ public struct WritingDays: Hashable, Sendable {
         public let parts: [Part]
     }
 
-    /// What was written in one place on one day.
+    /// What was written or brought in, in one place on one day.
     public struct Part: Hashable, Sendable {
         /// Nil for everything that was deleted since. The history has no name for it any more.
         public let section: SectionID?
@@ -40,8 +40,8 @@ public struct WritingDays: Hashable, Sendable {
         for (day, written) in history.byDay.sorted(by: { $0.key > $1.key }) {
             var total = WordChange(), places: [SectionID?: WordChange] = [:]
             for (id, words) in written {
-                total.add(words)
-                places[homes[id] ?? nil, default: WordChange()].add(words)
+                total = total + words
+                places[homes[id] ?? nil, default: WordChange()] = places[homes[id] ?? nil, default: WordChange()] + words
             }
             func place(_ id: SectionID?) -> Int { id.map { order[$0] ?? order.count } ?? .max }
             let parts = places.map { Part(section: $0, words: $1) }.sorted { place($0.section) < place($1.section) }
@@ -54,11 +54,11 @@ public struct WritingDays: Hashable, Sendable {
 }
 
 extension WritingDays {
-    /// What stands in the list instead of days. Words that came from a file or were pasted are not in the history, which
-    /// has to be said where there are any, or the list looks broken.
+    /// What stands in the list instead of days. Words can have come from a file or been pasted before the history knew
+    /// about those, which has to be said, or the list looks broken.
     public static func nothing(in project: Project, words: Int) -> String {
         words == 0 ? "The days you write on are listed here."
-            : "The words in this \(SectionNames.whole(project.form)) came from elsewhere, so only what you write from now on is listed here."
+            : "The words in this \(SectionNames.whole(project.form)) came from elsewhere, so only what you add from now on is listed here."
     }
 
     /// For what was written in chapters that were deleted since.
@@ -66,15 +66,21 @@ extension WritingDays {
 }
 
 extension WordChange {
-    fileprivate mutating func add(_ other: WordChange) {
-        added += other.added
-        removed += other.removed
+    /// Everything that is new in the book since, wherever it came from.
+    public var new: Int { added + brought }
+
+    /// Where the new words came from: "312 written, 4,200 brought in". Nil if there is nothing to tell apart, also on a day
+    /// from before this was counted.
+    public var sources: String? {
+        if brought == 0 { return nil }
+        let brought = "\(brought.formatted()) brought in"
+        return added == 0 ? brought : "\(added.formatted()) written, \(brought)"
     }
 
     /// For VoiceOver. What was deleted stands beside what was written, never against it.
     public var spoken: String {
-        let written = "\(WordLine.words(added).lowercased()) written", deleted = "\(WordLine.words(removed)) deleted"
-        return removed == 0 ? written : added == 0 ? deleted : "\(written), \(deleted)"
+        [(added, "written"), (brought, "brought in"), (removed, "deleted")].filter { $0.0 > 0 }
+            .map { "\(WordLine.words($0.0)) \($0.1)" }.joined(separator: ", ")
     }
 }
 
