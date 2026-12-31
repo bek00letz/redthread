@@ -336,6 +336,7 @@ private final class LookOverOutline: NSOutlineView {
     var onDragOut: () -> Void = {}
 
     override func keyDown(with event: NSEvent) {
+        if passesOnEscape(event) { return }
         switch event.specialKey {
         case .carriageReturn, .enter, .newline: onReturn()
         case .delete, .deleteForward, .backspace: onDelete()
