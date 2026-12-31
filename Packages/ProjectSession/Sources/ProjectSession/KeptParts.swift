@@ -28,9 +28,15 @@ struct KeptParts {
         folder = folders.kept(id).appending(path: name, directoryHint: .isDirectory)
     }
 
+    private init(_ folder: URL, for address: String) { (self.folder, self.address) = (folder, address) }
+
+    private static func contents(_ folder: URL) -> Contents? {
+        guard let data = try? Data(contentsOf: folder.appending(path: "parts.json")) else { return nil }
+        return try? JSONDecoder().decode(Contents.self, from: data)
+    }
+
     private var parts: [KeptPart] {
-        guard let data = try? Data(contentsOf: list), let contents = try? JSONDecoder().decode(Contents.self, from: data), contents.file == address
-        else { return [] }
+        guard let contents = Self.contents(folder), contents.file == address else { return [] }
         return contents.parts
     }
 
@@ -77,8 +83,9 @@ struct KeptParts {
 
     /// The newer one can have landed while the book was closed. What was here is a version then, in the file before anyone
     /// sees the book. If that can't be written now, it goes with the next save, and this copy stays until one is done.
-    func bringBack(into package: inout ProjectPackage, _ memory: WindowMemory, folders: WorkFolders) {
+    func bringBack(into package: inout ProjectPackage, _ memory: inout WindowMemory, folders: WorkFolders) {
         guard package.access == .editable, let url = package.location else { return }
+        follow(&memory, at: folders.place(package.project.id))
         let parts = parts
         if parts.isEmpty { return }
         var copy = package, ids = IdentityMaker()
@@ -99,6 +106,20 @@ struct KeptParts {
     }
 
     // MARK: The file moved
+
+    /// The file can be moved or renamed while the book is closed. What was kept for one that isn't anywhere now is for this one.
+    /// So is what the author decided about it. One on a drive that isn't connected still has its own.
+    /// - Parameter place: where the memory is on disk. It goes first, so after a crash in between this is done again.
+    private func follow(_ memory: inout WindowMemory, at place: URL) {
+        let all = folder.deletingLastPathComponent()
+        if Self.contents(folder) != nil { return }
+        for other in (try? FileManager.default.contentsOfDirectory(at: all, includingPropertiesForKeys: nil)) ?? [] {
+            guard let old = Self.contents(other)?.file, JournalClaims.isGone(old) else { continue }
+            memory.move(from: old, to: address)
+            guard (try? memory.write(to: place)) != nil else { return }
+            return KeptParts(other, for: old).move(to: self)
+        }
+    }
 
     func move(to other: KeptParts) {
         let parts = parts

@@ -171,6 +171,42 @@ struct KeptPartsTests {
         await again.close()
     }
 
+    @Test("Renamed while it is closed as well, before the newer one lands or after", arguments: [false, true])
+    func renamedClosed(isOpenedBetween: Bool) async throws {
+        let book = try await book(), session = try desk.open(book.here), new = desk.file("Renamed")
+        try await decide(.press, book, session)
+        try await write("ONE", book, session)
+        await session.close()
+        try FileManager.default.moveItem(at: book.here, to: new)
+        if isOpenedBetween {
+            let between = try desk.open(new)
+            try await write("TWO", book, between)
+            await between.close()
+        }
+        try land(book, isWholeFile: true, at: new)
+        let again = try desk.open(new)
+        #expect(again.cameAfterAll?.isVersion == true && again.text(book.late).hasPrefix("NEWER"))
+        #expect(try versions(with: isOpenedBetween ? "ONE TWO" : "ONE", book, at: new).count == 1)
+        await again.close()
+        #expect(kept.isEmpty)
+    }
+
+    @Test("A copy beside it takes nothing away from the original")
+    func copyBeside() async throws {
+        let book = try await book(), session = try desk.open(book.here), copy = desk.file("Copy")
+        try await decide(.press, book, session)
+        try await write("ONE", book, session)
+        await session.close()
+        try FileManager.default.copyItem(at: book.here, to: copy)
+        let beside = try desk.open(copy)
+        try await write("BESIDE", book, beside)
+        await beside.close()
+        try land(book, isWholeFile: true)
+        let again = try desk.open(book.here)
+        #expect(try versions(with: "ONE", book).count == 1 && versions(with: "BESIDE", book).isEmpty)
+        await again.close()
+    }
+
     @Test("If this Mac's copy is gone, the bar doesn't say that it was kept")
     func withoutCopy() async throws {
         let book = try await book(), session = try desk.open(book.here)
