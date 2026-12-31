@@ -1,0 +1,225 @@
+persons: Mara Venn, Mara, Ilse Brandt, Ilse, Tom Reed, Tom, Rose Hale, Rose, Hanna Lund, Hanna, Greta Lund, Greta, Oskar Brink, Oskar
+places: Corbin, Ulm, the mill, the cellar, the inn, the chapel, Lisbon, Turin
+
+# Plain
+> Mara had green eyes.
+fact: Mara | looks | green eyes | told
+
+> Mara's eyes were green.
+fact: Mara | looks | eyes were green | told
+
+> Tom worked as a clockmaker in Ulm.
+fact: Tom | work | worked as a clockmaker | told
+
+> The cellar smelled of apples.
+fact: the cellar | smell | smelled of apples | told
+
+> “Come in,” said Mara, who had red hair.
+fact: Mara | looks | red hair | told
+
+> Tom, Ilse's brother, lived in Corbin.
+fact: Tom | ties | Ilse's brother | told
+fact: Tom | home | lived in Corbin | told
+
+# Whose is it?
+> Mara looked into Ilse's green eyes.
+fact: Ilse | looks | green eyes | told
+
+> Mara looked at Ilse. She had green eyes.
+fact: Ilse | looks | green eyes | open
+
+> Tom saw Mara at the window. Her hair was wet and black.
+fact: Mara | looks | hair was wet and black | open
+
+> Mara's mother had been a baker.
+none: Mara | baker
+
+> Mara stroked the cat with the green eyes.
+none: Mara | green eyes
+
+> Mara painted a woman with golden hair.
+none: Mara | golden hair
+
+> Tom's dog had a white beard.
+none: Tom | white beard
+
+> Mara and Ilse stood at the window. Her brown hair was wet.
+fact: Mara | looks | brown hair | open
+
+> Rose petals were red and soft.
+none: Rose | red
+
+> The mill had a red door, and Mara had none.
+none: Mara | red door
+
+# How is it said?
+> “Mara has green eyes,” said Tom.
+fact: Mara | looks | green eyes | said by Tom
+
+> “I have green eyes,” said Mara.
+fact: Mara | looks | green eyes | said by Mara
+
+> “I was born in Ulm,” lied Tom.
+fact: Tom | origin | born in Ulm | said by Tom
+
+> Tom said that Ilse was a doctor.
+fact: Ilse | work | a doctor | said by Tom
+
+> People said that Tom had been a thief.
+fact: Tom | work | a thief | said
+
+> In the dream Mara had wings and golden hair.
+none: Mara | golden hair
+
+> If Mara were a doctor, she would have better shoes.
+none: Mara | a doctor
+
+> Mara had eyes like a cat.
+none: Mara | cat
+
+> Tom was as strong as a blacksmith.
+none: Tom | blacksmith
+
+> Mara was not a doctor.
+none: Mara | a doctor
+
+> Tom had never lived in Ulm.
+none: Tom | lived in Ulm
+
+> Was Tom a thief?
+none: Tom | a thief
+
+> Ilse pretended to be a nurse.
+none: Ilse | a nurse
+
+> Tom wished he had brown eyes.
+none: Tom | brown eyes
+
+> Mara might have been a singer.
+none: Mara | a singer
+
+> The cellar did not smell of apples.
+none: the cellar | apples
+
+> Mara thought of Corbin. The room smelled of smoke.
+none: Corbin | smoke
+
+> “Mara,” said Tom, “had green eyes and your brother was a priest.”
+none: Tom | priest
+
+# Two that don't fit, or do
+> Mara had green eyes. Years went by. Mara's brown eyes were tired.
+pair: green eyes | brown eyes
+
+> Mara had brown hair. In May Mara dyed her hair red. Mara's red hair shone.
+fine: brown hair | red hair
+
+> Mara had green eyes. “Mara has brown eyes,” said Tom.
+fine: green eyes | brown eyes
+
+> Tom was a tall man. Tom was six foot two.
+fine: tall man | six foot two
+
+> Tom had been a baker. Now Tom was a priest.
+fine: a baker | a priest
+
+> Mara had dark eyes. Mara's brown eyes were tired.
+fine: dark eyes | brown eyes
+
+> Tom had a scar on his left cheek. The scar on Tom's right cheek was white.
+pair: scar on his left cheek | scar on Tom's right cheek
+
+> Tom raised his left hand. Tom's right hand was cold.
+fine: left hand | right hand
+
+> Mara had one green eye and one brown eye.
+fine: green eye | brown eye
+
+> Tom's hair was black when he was nine. Tom's hair was grey.
+fine: hair was black | hair was grey
+
+# From a second reader, after the first version
+> Everyone but Oskar had blue eyes.
+none: Oskar | blue eyes
+
+> Everyone except Oskar had blue eyes.
+none: Oskar | blue eyes
+
+> Apart from Oskar everyone had blue eyes.
+none: Oskar | blue eyes
+
+> Unlike Oskar, Hanna had blue eyes.
+fact: Hanna | looks | blue eyes | told
+
+> All of them save Oskar had blue eyes.
+none: Oskar | blue eyes
+
+> Hanna's hair was black. She had dyed it. Hanna's hair was red.
+fine: hair was black | hair was red
+
+> Hanna had black hair. Hanna wore a red wig. Hanna's red hair shone.
+fine: black hair | red hair
+
+> Greta was Hanna.
+none: Greta | Hanna
+
+> Oskar was all ears.
+none: Oskar | ears
+
+> Greta had the look of someone who waits.
+none: Greta | look
+
+> Greta was rich in friends.
+none: Greta | friends
+
+> Hanna, a retired judge, poured the tea.
+fact: Hanna | work | a retired judge | told
+
+> Oskar, forty and unmarried, sat by the window.
+fact: Oskar | ties | unmarried | told
+
+> Tall and thin, Oskar had to stoop.
+fact: Oskar | looks | Tall and thin | told
+
+> Oskar became a doctor.
+fact: Oskar | work | a doctor | told
+
+> Hanna and Greta were sisters.
+fact: Hanna | ties | Hanna and Greta were sisters | told
+fact: Greta | ties | Hanna and Greta were sisters | told
+
+> With his crooked nose and blue eyes, Oskar was easy to find.
+fact: Oskar | looks | crooked nose | told
+fact: Oskar | looks | blue eyes | told
+
+> Oskar scratched his beard.
+fact: Oskar | looks | beard | told
+
+> There was a piano in the chapel.
+fact: the chapel | holds | a piano | told
+
+> Oskar was born in Lisbon and raised in Turin.
+fact: Oskar | origin | born in Lisbon | told
+fact: Oskar | origin | raised in Turin | told
+
+# From the second reader, after the second version
+> Greta combed her daughter's black hair.
+fact: Greta | ties | her daughter | told
+none: Greta | black hair
+
+> Hanna had none of her mother's red hair.
+fact: Hanna | ties | her mother | told
+none: Hanna | red hair
+
+> Oskar laughed at his brother's wife's crooked nose.
+fact: Oskar | ties | his brother | told
+none: Oskar | nose
+
+> Greta combed the red hair of her daughter.
+none: Greta | red hair
+
+> The chapel's keeper's lamp was bright.
+none: the chapel | lamp
+
+> Greta had her mother's green eyes.
+fact: Greta | looks | her mother's green eyes | told

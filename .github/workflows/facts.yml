@@ -1,0 +1,57 @@
+name: Story facts
+
+on:
+  pull_request:
+    paths: &paths
+      - "Packages/StoryFacts/**"
+      - "Packages/StoryTime/Package.swift"
+      - "Packages/StoryTime/Sources/**"
+      - "Packages/StoryMemory/Package.swift"
+      - "Packages/StoryMemory/Sources/**"
+      - "Packages/ProjectCore/Package.swift"
+      - "Packages/ProjectCore/Sources/**"
+      - "Engine/Fixtures/pride-and-prejudice.txt"
+      - ".github/workflows/facts.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build, test and score
+    # GitHub's own standard Mac, free for public repositories. It is slower than the Namespace Mac, but small
+    # tests start within seconds instead of queueing behind the app's long ones.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      # Chosen on purpose, so a new default on the runner cannot change the result.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    defaults:
+      run:
+        shell: bash
+        working-directory: Packages/StoryFacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the tools
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+      - name: Build and test
+        env:
+          FACT_SCORES: ${{ runner.temp }}/scores.md
+        run: |
+          status=0
+          swift test || status=$?
+          if [ -f "$FACT_SCORES" ]; then cat "$FACT_SCORES" >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $status

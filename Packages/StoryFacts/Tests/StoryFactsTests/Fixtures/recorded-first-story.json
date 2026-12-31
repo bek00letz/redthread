@@ -1,0 +1,15 @@
+{
+  "answers" : {
+    "person" : {
+      "had a laugh" : "moment",
+      "had weak eyes" : "senses",
+      "kept a boarding house in Carrow Sands" : "a job",
+      "kept the ferry at Low Harrow" : "work",
+      "slept in the bath" : "habit",
+      "slept in the loft of the ferry house" : "home",
+      "was out of breath" : "body",
+      "was younger" : "moment"
+    }
+  },
+  "model" : "apple-on-device/12586622/27.2"
+}

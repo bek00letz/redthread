@@ -38,6 +38,10 @@ public struct TimeReader: Sendable {
         self.languages = Dictionary(languages.map { ($0.code, ReadyLanguage($0)) }, uniquingKeysWith: { _, last in last })
     }
 
+    func ready(for language: LanguageTag) -> ReadyLanguage? {
+        languages[language.description.lowercased().split { $0 == "-" || $0 == "_" }.first.map(String.init) ?? ""]
+    }
+
     /// - Parameters:
     ///   - record: Who is in the story. Without it, ages belong to nobody and nothing about people is compared.
     ///   - previous: The last reading. Sections that have not changed since are not read again.
@@ -77,8 +81,7 @@ public struct TimeReader: Sendable {
     private func read(_ blocks: [TextBlock], in outer: LanguageTag, isAside: Bool, into known: inout TimeReading.Known) {
         for block in blocks {
             let language = block.header.language ?? outer
-            let code = language.description.lowercased().split { $0 == "-" || $0 == "_" }.first.map(String.init) ?? ""
-            if let ready = languages[code] {
+            if let ready = ready(for: language) {
                 var finder = Finder(
                     block: block, section: known.section.id, world: known.world, isAside: isAside, ready: ready,
                     names: known.names[block.id] ?? []
