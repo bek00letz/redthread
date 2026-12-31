@@ -110,7 +110,7 @@ final class VersionTests: AppTestCase {
         window.popUpButtons["Chapter"].firstMatch.click()
         Thread.sleep(forTimeInterval: 0.6)
         keepScreen("versions-chapters")
-        app.menuItems.matching(NSPredicate(format: "title CONTAINS %@", "The door")).firstMatch.click()
+        choose(inOpenMenu: NSPredicate(format: "title CONTAINS %@", "The door"), "The chapter")
         assertComes(status("mostly rewritten"), "The word that it was rewritten")
         keep("versions-rewritten")
         app.terminate()

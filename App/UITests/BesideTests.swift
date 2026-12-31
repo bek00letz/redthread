@@ -26,8 +26,7 @@ final class BesideTests: AppTestCase {
     private func makeWide() { app.typeKey("0", modifierFlags: [.command, .option, .control]) }
 
     private func openLetter() {
-        row("A letter under the chair").rightClick()
-        app.menuItems["Open beside"].firstMatch.click()
+        choose("Open beside", fromMenuOf: row("A letter under the chair"))
         assertComes(right, "The second page")
     }
 
@@ -268,8 +267,7 @@ final class BesideTests: AppTestCase {
         app.typeText("The only words.")
         toggle()
         assertComes(right, "The second page")
-        row("Chapter 1").rightClick()
-        app.menuItems["Delete"].firstMatch.click()
+        choose("Delete", fromMenuOf: row("Chapter 1"))
         assertGoes(only, "The chapter")
         app.typeKey("z", modifierFlags: .command)
         assertComes(right, "The second page")

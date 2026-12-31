@@ -32,6 +32,23 @@ class AppTestCase: XCTestCase {
         app.menuBars.menuItems[item].firstMatch.click()
     }
 
+    /// Chooses from the menu that is open, whatever opened it. The menu bar has items of the same name. While it is closed
+    /// they have no size, and `firstMatch` would take one of them.
+    func choose(inOpenMenu title: String, line: UInt = #line) { choose(inOpenMenu: NSPredicate(format: "title == %@", title), title, line: line) }
+
+    func choose(inOpenMenu which: NSPredicate, _ what: String, line: UInt = #line) {
+        let items = app.menuItems.matching(which)
+        func item() -> XCUIElement? { items.allElementsBoundByIndex.first { $0.frame.width > 0 && $0.isHittable } }
+        wait("\(what) is in the menu", { item() != nil }, line: line)
+        item()?.click()
+    }
+
+    /// Chooses from the menu of a row, or of anything else that has one.
+    func choose(_ title: String, fromMenuOf element: XCUIElement, line: UInt = #line) {
+        element.rightClick()
+        choose(inOpenMenu: title, line: line)
+    }
+
     func keep(_ name: String) {
         // Nothing under the pointer shows its tip or its highlight.
         pointElsewhere()

@@ -393,12 +393,9 @@ final class WindowTests: AppTestCase {
     func testStylesFromARightClick() {
         launch("right click", ["RehearsalSample": "novel", "RehearsalLook": "light"])
         page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).rightClick()
-        let item = app.menuItems.matching(NSPredicate(format: "title == 'Show text styles'")).allElementsBoundByIndex
-            .first { $0.frame.width > 0 && $0.isHittable }
-        XCTAssertNotNil(item)
         Thread.sleep(forTimeInterval: 0.6)
         keepScreen("right-click-menu")
-        item?.click()
+        choose(inOpenMenu: "Show text styles")
         wait("The styles are open") { self.newSceneRow.exists }
     }
 
@@ -502,13 +499,6 @@ final class WindowTests: AppTestCase {
 
     // MARK: Labels and word counts
 
-    /// Chooses from the menu that is open. The menu bar has items of the same name, without a size while it is closed.
-    private func choose(inOpenMenu title: String) {
-        let items = app.menuItems.matching(NSPredicate(format: "title == %@", title))
-        wait("\(title) is in the menu") { items.allElementsBoundByIndex.contains { $0.frame.width > 0 && $0.isHittable } }
-        items.allElementsBoundByIndex.first { $0.frame.width > 0 && $0.isHittable }?.click()
-    }
-
     private func isLabelled(_ title: String, _ label: String) -> Bool { row(title).exists && row(title).label.hasSuffix(", label \(label)") }
     private var wordCount: XCUIElement { app.windows.firstMatch.buttons["WordCount"].firstMatch }
     private var labelFilter: XCUIElement { app.windows.firstMatch.buttons["LabelFilter"].firstMatch }
@@ -554,6 +544,7 @@ final class WindowTests: AppTestCase {
         launch("counting")
         app.typeText("One two three.")
         wait("The words are counted") { self.wordCount.label == "3 words in this chapter" }
+        let line = wordCount.frame
         wordCount.click()
         let target = app.popovers.textFields["Target for this chapter"].firstMatch
         wait("The counts are open") { target.exists }
@@ -561,6 +552,8 @@ final class WindowTests: AppTestCase {
         target.click()
         target.typeText("2000\r")
         wait("The target is there") { self.wordCount.label == "3 of 2,000 words in this chapter" }
+        // The words are shorter now, by themselves. The button is not, or it would slip out from under the pointer.
+        XCTAssertEqual(wordCount.frame, line)
         Thread.sleep(forTimeInterval: 0.4)
         keepScreen("word-count-open")
         target.click()
@@ -573,6 +566,9 @@ final class WindowTests: AppTestCase {
         app.typeText(" Four.")
         wait("It goes on counting") { self.wordCount.label == "4 words in this chapter" }
         XCTAssertEqual(text, "One two three. Four.\n")
+        // The whole line opens it, also where there are no words.
+        wordCount.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).click()
+        assertComes(target, "The counts, from the end of the line")
     }
 
     func testEditingLabels() {
@@ -589,8 +585,7 @@ final class WindowTests: AppTestCase {
         keepScreen("editing-labels")
         sheet.buttons["Done"].firstMatch.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
-        row("A letter under the chair").rightClick()
-        choose(inOpenMenu: "Too long")
+        choose("Too long", fromMenuOf: row("A letter under the chair"))
         wait("The new label is there") { self.isLabelled("A letter under the chair", "Too long") }
     }
 
