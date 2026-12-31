@@ -13,6 +13,8 @@ public struct ConsentPage: View {
     let onDone: (ReadOutcome) -> Void
     let onCancel: () -> Void
     @State private var problem: OnlineProblem?
+    private enum Place { case notNow, back }
+    @FocusState private var focus: Place?
     @State private var isLooking: Bool
     @State private var question: ModelQuestion?
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
@@ -64,11 +66,13 @@ public struct ConsentPage: View {
             }
             .buttonStyle(WordsButtonStyle())
             Spacer()
-            Button("Not now", role: .cancel, action: onCancel).buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
+            Button("Not now", role: .cancel, action: onCancel).buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction).focused($focus, equals: .notNow)
             ConsentButton(consent: consent, waiting: waiting, models: models) { outcome in
                 if case .problem(let problem, _) = outcome { self.problem = problem } else { onDone(outcome) }
             }
         }
+        // The space bar presses what has the keyboard, so it isn't the yes.
+        .begins($focus, at: .notNow, again: problem)
     }
 
     private func point(_ sign: String, _ title: String, _ words: String, _ link: (words: String, page: URL)? = nil) -> some View {
@@ -104,7 +108,8 @@ public struct ConsentPage: View {
             }
         } foot: {
             Spacer()
-            Button("Back") { isLooking = false }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
+            Button("Back") { isLooking = false }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction).focused($focus, equals: .back)
         }
+        .begins($focus, at: .back)
     }
 }

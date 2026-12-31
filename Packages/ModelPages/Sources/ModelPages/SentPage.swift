@@ -4,6 +4,7 @@ import SwiftUI
 struct SentPage: View {
     let entry: SentBooks.Entry
     let onDone: () -> Void
+    @FocusState private var focus: Bool?
 
     var body: some View {
         Sheet {
@@ -32,9 +33,11 @@ struct SentPage: View {
             }
         } foot: {
             Spacer()
-            Button("Done", action: onDone).buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
+            Button("Done", action: onDone).buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).focused($focus, equals: true)
         }
-        .onExitCommand(perform: onDone)
+        .begins($focus, at: true)
+        // Escape as well. `onExitCommand` only hears it while something on the page has the keyboard, and often nothing has.
+        .background { Button("Done", action: onDone).keyboardShortcut(.cancelAction).focusable(false).opacity(0).accessibilityHidden(true) }
     }
 
     private var days: [(day: Date, lines: [SentLine])] {

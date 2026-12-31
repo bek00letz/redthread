@@ -55,7 +55,7 @@ Nothing is asked at first launch. Without a model everything works as today.
 | Another service | Gives its address, a key, a name | The same |
 
 - **The try-out** uses a page we invented. It checks that names come back, that quotes stand in the text, and how long it took. So "It works" means it works for this job, not only that something answered. For an online model it costs a fraction of a cent.
-- **Three steps for whoever has a key:** the service, the key, Add. The one button first says Check, and Return presses it. Only then does the key go anywhere. The app takes the newest model and tries it, so nothing else has to be chosen, and the button says Add. A second model of the same service uses the key that is there.
+- **Three steps for whoever has a key:** the service, the key, Add. The one button first says Check, and Return presses it. Only then does the key go anywhere. The field for the key has the keyboard when its page comes in, and again after an error, with the key selected. The app takes the newest model and tries it, so nothing else has to be chosen, and the button says Add. A second model of the same service uses the key that is there.
 - **A key at the wrong service** is told before it is sent, where its first letters say whose it is (`Service.owner`). Many services copied the plain `sk-`, so that alone says nothing, and such a key goes where the author said.
 - **Cancel while it is added** adds nothing. A key that was there before is there again.
 - **The first model added does everything** from then on, as docs/PRODUCT.md says, and nothing is sent before a book has its yes. One that isn't good enough for ties leaves them to plain rules, unless it is chosen for them by hand. The next models stand ready until they are chosen.

@@ -40,7 +40,18 @@ public final class Adding {
     private(set) var usesKeptKey = false
     private(set) var found: [OnlineCard] = []
     private(set) var chosen: OnlineCard?
-    private(set) var check = Check.nothingYet
+    private(set) var check = Check.nothingYet {
+        didSet {
+            switch check {
+            case .problem, .notKept: startWithKey()
+            default: break
+            }
+        }
+    }
+    /// Another number each time the field for the key is where the author goes on: when its page comes in, and after something
+    /// went wrong. Nil while they begin somewhere else, with the name of a service the app doesn't know.
+    private(set) var keyStart: Int? = 0
+    @ObservationIgnored private var starts = 0
     private(set) var isAdding = false
     /// Only the key is changed, for models that are there already.
     let isReplacing: Bool
@@ -67,7 +78,8 @@ public final class Adding {
     func choose(_ service: Service?) {
         clear()
         (self.service, isOther, stage) = (service, service == nil, .details)
-        guard let service else { return }
+        guard let service else { return keyStart = nil }
+        startWithKey()
         // Somebody who adds a second model of a service has given the key already.
         working = Task {
             let found: ServiceKey?
@@ -170,6 +182,11 @@ public final class Adding {
     }
 
     // MARK: What follows
+
+    private func startWithKey() {
+        starts += 1
+        keyStart = starts
+    }
 
     /// The service, also if its address is being typed.
     var currentService: Service? {

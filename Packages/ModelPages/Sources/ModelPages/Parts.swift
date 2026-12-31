@@ -70,6 +70,18 @@ struct Scrolling<Content: View>: View {
     }
 }
 
+extension View {
+    /// Which button of a page has the keyboard when it comes in, where buttons take it at all: with "Keyboard navigation" on in
+    /// System Settings. Unsaid, it is the first link in the order, wherever that leads. A page that begins with typing has a
+    /// `TypingField` that says so.
+    /// - Parameter again: whenever this changes, it is asked for once more.
+    func begins<Place: Hashable>(_ focus: FocusState<Place?>.Binding, at place: Place, again: some Equatable = 0) -> some View {
+        // Once the page is there. While it comes in, the request would be lost.
+        func ask() { DispatchQueue.main.async { focus.wrappedValue = place } }
+        return defaultFocus(focus, place).onAppear(perform: ask).onChange(of: again, ask)
+    }
+}
+
 /// The one button a sheet is about, in the app's accent. Whoever chose another one in System Settings gets theirs.
 struct MainButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Drawn(configuration: configuration, isMain: true) }
