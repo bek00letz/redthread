@@ -233,7 +233,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         // With a title of its own, the chapter's number moves to the small line above. Its place is always there, so
         // nothing moves when the title says the number itself and the line stays empty.
         let beside = SectionNames.beside(name, section, in: session.project)
-        nameLabel.stringValue = beside ?? ""
+        // The line is what the printed book says there. VoiceOver goes on saying what the sidebar calls the chapter.
+        let role = session.project.sections[section]?.header.role
+        nameLabel.stringValue = title.isEmpty ? "" : role?.lineAboveTitle(
+            title, number: session.project.sectionNumbers[section], language: session.project.language(of: section)
+        ) ?? ""
         func spoken(_ words: String) -> String { side.isEmpty ? words : "\(words), \(side)" }
         titleField.setAccessibilityLabel(spoken(SectionNames.titleField(name, isSaid: !title.isEmpty && beside == nil)))
         let fullName = title.isEmpty ? name : [beside, title].compactMap(\.self).joined(separator: ", ")

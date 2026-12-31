@@ -13,8 +13,8 @@ enum OlderProgram {
             PartPath.sections: ["labels", "wordTarget"],
         ],
         2: [PartPath.decisions: ["comesBack", "real"]],
-        // Came later without a number of its own. To know 2 here is to know 1.2 as it was before.
-        3: [PartPath.decisions: ["conclusions"]],
+        // `conclusions` came to 1.2 later, without a number of its own. To know 2 here is to know 1.2 as it was before.
+        3: [PartPath.decisions: ["conclusions"], PartPath.project: ["pages"]],
     ]
 
     /// Files that came later. The older program carries them along beside the project.

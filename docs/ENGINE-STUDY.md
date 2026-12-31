@@ -177,5 +177,5 @@ Build our own model: one anchor, linked distances, fixed real events, each tied 
 
 ## Still open
 - **For the user:** Mac App Store, direct download, or both? The design suits either, but sandbox and signing setup should start right.
-- **PDF export:** upstream's can't place pictures inside chapters. For the Pages view, I'd plan native page layout and use Go for EPUB and Word, both of which need extending for pictures and footnotes.
+- **PDF export:** upstream's can't place pictures inside chapters. For the Pages view, I'd plan native page layout and use Go for EPUB and Word, both of which need extending for pictures and footnotes. **Decided otherwise since:** Word, PDF and EPUB are all made in the app, see [PAGES.md](PAGES.md).
 - **Not verified:** real memory use, the Go build on `xcode-27`, the iPad build, and Apple's current helper-signing text (that page didn't load).

@@ -599,6 +599,9 @@ extension RandomSession {
             if let scene = section.scenes.first { try project.updateScene(scene.id) { $0.wordTarget = target } }
             project.wordTarget = pick([nil, 80_000])
             project.dayTarget = pick([nil, 500])
+            let plan: PagePlan? = pick([nil, PagePlan(kind: .book, size: .a5), PagePlan(kind: "scroll", size: nil)])
+            // Everything format 1.3 added here. The pinboard has steps of its own.
+            if minor >= 3 { project.pages = plan }
         case 6, 7:
             note("answer")
             let names = (0..<number(1..<3)).map { _ in ExactString(pick(["Marrow", "ferry", words()])) }

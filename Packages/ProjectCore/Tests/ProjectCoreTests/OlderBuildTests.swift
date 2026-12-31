@@ -94,6 +94,50 @@ struct OlderBuildTests {
         #expect(there.project.board == kept && there.notices == [] && there.access == .editable)
     }
 
+    /// A book says 1.3 only for what it uses of that. Whatever it uses, the older build opens it and loses nothing.
+    @Test("With pins, with chosen pages, with both or with neither", arguments: [false, true], [false, true])
+    func whatIsNew(_ hasPins: Bool, _ hasPages: Bool) throws {
+        var book = hasPins ? try Pinned().book : try PictureRoomTests.Book()
+        if hasPages {
+            // With something in it that not even this build knows.
+            let plan = try JSON(data: Data(#"{"design": "book", "size": "a5", "ribbon": [1, 2]}"#.utf8))
+            book.package.project.pages = PagePlan(json: plan)
+            book.package.keepVersion(named: "With pages", at: PictureRoomTests.start, ids: &book.ids)
+            try book.save()
+        }
+        let before = book.package.project, path = book.file.path, bytes = try contents(book.file)
+        #expect(try format(book.file) == FormatVersion(major: 1, minor: hasPins || hasPages ? 3 : 2))
+        #expect(bytes.keys.contains("board.json") == hasPins)
+        #expect(String(decoding: bytes["project.json"] ?? Data(), as: UTF8.self).contains("\"pages\"") == hasPages)
+        #expect(try older("look", path) == ["editable"])
+        try older("resave", path)
+        #expect(try contents(book.file) == bytes, "Saved by it with nothing changed, not a byte is different")
+
+        try older("write", path, "There", "36")
+        try older("version", path, "Made there")
+        try older("write", path, "Later", "0")
+        try older("back", path, "Made there")
+        let copy = book.folder.file("Copy")
+        try older("copy", path, copy.path)
+        for file in [book.file, copy] {
+            let opened = try ProjectPackage.open(file)
+            #expect(opened.notices == [] && opened.access == .editable)
+            #expect(opened.project.pages == before.pages && opened.project.board == before.board)
+            #expect(opened.project.sections[book.chapter]?.plainText.contains("There") == true)
+            #expect(try format(file).minor == (hasPins || hasPages ? 3 : 2))
+        }
+        try book.reopen()
+        let versions = book.package.versions().versions
+        #expect(versions.contains { $0.name == "Made there" } && versions.contains { $0.name == "With pages" } == hasPages)
+        for version in versions where ["Made there", "With pages"].contains(version.name.string) {
+            #expect(book.package.project(in: version).project.pages == before.pages, "\(version.name)")
+        }
+        // And this build saves what that made without changing a byte.
+        let theirs = try contents(book.file)
+        try book.package.save(options: Self.options)
+        #expect(try contents(book.file) == theirs)
+    }
+
     @Test("Every awkward board leaves the book open to it, and it leaves every awkward board as it was", arguments: try! ["odd", "broken"].flatMap { folder in
         try PinboardFileTests.names(folder).map { "\(folder)/\($0)" }
     })
@@ -204,8 +248,11 @@ struct OlderBuildTests {
     func turns(_ seed: UInt64) throws {
         let folder = try TemporaryFolder(), file = folder.file("Book")
         var session = try RandomSession(seed: 700_000 + seed), package = ProjectPackage(project: session.project)
+        // A file keeps the number once it has needed it.
+        var isNew = false
         for round in 0..<4 {
             for _ in 0..<25 { try session.advance() }
+            isNew = isNew || session.project.board != nil || session.project.pages != nil
             package.project = session.project
             package.writing = session.writing
             for data in session.pictures { _ = try package.addPicture(data, fileExtension: "png") }
@@ -217,10 +264,10 @@ struct OlderBuildTests {
             try older("write", file.path, words, "12")
             if round == 2 { try older("version", file.path, "Theirs") }
             let opened = try ProjectPackage.open(file)
-            #expect(opened.notices == [] && opened.project.board == session.project.board, "seed \(seed), round \(round)")
+            #expect(opened.notices == [] && opened.project.board == session.project.board && opened.project.pages == session.project.pages, "seed \(seed), round \(round)")
             #expect(opened.project.sections.values.contains { $0.plainText.contains(words) }, "seed \(seed), round \(round)")
             #expect(opened.project.items == session.project.items && opened.project.decisions.count == session.project.decisions.count)
-            #expect(try format(file).minor == (session.project.board == nil ? 2 : 3))
+            #expect(try format(file).minor == (isNew ? 3 : 2))
             session.project = opened.project
             session.history = ProjectHistory()
             session.writing = opened.writing

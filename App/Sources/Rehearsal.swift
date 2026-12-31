@@ -33,6 +33,12 @@ enum Rehearsal {
     /// What helps with reading. Nobody, so that every Mac finds the same.
     static var model: ReadingModel?
 
+    /// Where printed pages go instead of a printer.
+    static var printedPages: URL? { folderName == nil ? nil : Product.folders.root.appending(path: "Printed.pdf") }
+    static func printed(_ file: URL) -> Message {
+        Message(kind: .news, symbol: "printer", text: "Printed \(CGPDFDocument(file as CFURL)?.numberOfPages ?? 0) pages")
+    }
+
     /// "1080x760"
     static var windowSize: NSSize? {
         guard let parts = value("RehearsalSize")?.split(separator: "x").compactMap({ Double($0) }), parts.count == 2 else { return nil }

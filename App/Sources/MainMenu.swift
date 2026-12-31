@@ -51,6 +51,7 @@ enum MainMenu {
             item(Pinboard.name, #selector(ProjectSplitController.togglePinboard(_:)), "b", [.command, .control]),
         ] + (hasHoles ? [item("Holes", #selector(ProjectSplitController.showHoles(_:)))] : []) + [
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),
+            item(Asking.name, #selector(ProjectSplitController.askMeSomething(_:))),
         ] + (rows.isEmpty ? [] : [.separator()] + rows) + [
             .separator(),
             item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
@@ -96,13 +97,20 @@ enum MainMenu {
             item("Save…", #selector(NSDocument.save(_:)), "s"),
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move to…", #selector(NSDocument.move(_:))),
-            menu("Export", [item("Word…", #selector(ProjectWindowController.exportWord(_:)), "e", [.command, .shift])]),
+            menu("Export", [
+                item("Word…", #selector(ProjectWindowController.exportWord(_:)), "e", [.command, .shift]),
+                item("PDF…", #selector(ProjectWindowController.exportPDF(_:))),
+                item("EPUB…", #selector(ProjectWindowController.exportEBook(_:))),
+            ]),
             .separator(),
             item("Save a version…", #selector(ProjectWindowController.saveVersion(_:)), "s", [.command, .option]),
             item("Older versions", #selector(ProjectWindowController.showVersions(_:)), "v", [.command, .control]),
             item("Look over chapters and scenes", #selector(ProjectWindowController.lookOverChapters(_:))),
             .separator(),
             item("Free up space…", #selector(ProjectWindowController.freeUpSpace(_:))),
+            .separator(),
+            item("Print…", #selector(ProjectWindowController.printPages(_:)), "p"),
+            item("Stop printing", #selector(ProjectWindowController.stopPages(_:))),
         ])
 
         let checker = #selector(NSText.checkSpelling(_:))

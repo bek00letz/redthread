@@ -146,7 +146,7 @@ extension ProjectSplitController {
 
     @objc func toggleSecondPage(_ sender: Any?) {
         // With the pages out of sight, the author wants to see them.
-        if pinboard.isOpen, pages?.isOtherShown == true { return pinboard.leave() }
+        if isPageCovered, pages?.isOtherShown == true { return leaveCover() }
         if pages?.isOtherShown == true { closeSecondPage() } else { openLastSecondPage() }
     }
 

@@ -28,12 +28,16 @@ extension ProjectSplitController {
     @objc func newChapter(_ sender: Any?) { add(ProjectForm.named(session.project.form).usualSection) }
 
     private func add(_ offer: ProjectForm.Offer) {
-        showPage()
+        // A title page makes itself from the title and the author, so there is nothing to write yet. Whatever stands in
+        // the page's place stays there, and the author sees it come in the sidebar.
+        let staysCovered = isPageCovered && offer.role == .titlePage
+        if !staysCovered { showPage() }
         editor?.finishTyping()
         rememberPlace()
         do {
             let new = try session.add(offer, from: editor?.section, at: editor?.selection)
             if editor == nil { makeEditor(new) }
+            if staysCovered { return }
             editor?.show(new)
             // A part is mostly its name. Everything else is its text.
             if offer.place == .around { editor?.focusTitle() } else { editor?.focus() }

@@ -48,7 +48,25 @@ Chosen by the author from mockups.
 Decided by the author from pictures of the first window.
 
 - **The book-style serif lettering stays.**
-- **Paragraphs have a small gap between them while writing,** not a first-line indent. The printed page is a separate choice, made with the Pages view.
+- **Paragraphs have a small gap between them while writing,** not a first-line indent. Paper is different, see below.
+
+## Pages on paper
+
+The author has seen pictures of the first pages and is happy with them. First lines were their decision.
+
+- **First lines are set in, and there is no gap between paragraphs.** This is the rule for prose on every page, as a manuscript and as a book, and there is no setting for it. In a book the first paragraph of a chapter or scene starts at the edge. In a manuscript every one is set in, as editors expect.
+
+The rest is a proposal the author can overrule:
+
+- **Two kinds of pages.** Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
+- **The letters of a book are STIX Two Text,** those of a manuscript Times New Roman.
+- **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet. The small line on the writing page follows the same rule. Neither says "Story 2" or "Dedication": a book doesn't. The sidebar still does.
+- **A title page is made from title and author** if there is none, or if nothing is written on it yet. It has no number.
+- **Between two scenes** a book has an empty line, and a sign only where that would fall on the edge of a page. A manuscript always has "* * *".
+- **A dedication, a motto and the name of a part stand alone,** in a book always on the right, with an empty back. The first chapter begins on the right too.
+- **A picture stands where it is in the text, with its caption.** If it doesn't fit below the last paragraph, it goes to the top of the next page and leaves the room empty, because the words before it may be about it.
+- **An e-book looks like a book page as far as that goes,** and leaves the font, the size and the colours to whoever reads. There is nothing to choose. Between two scenes it always has a sign, because a page can end anywhere and an empty line there would be missed. Pictures stand on white, also on a dark page.
+- **Printing and saving a PDF or an e-book never hold up writing.** Only what takes longer than a second is mentioned, in the bar above the page.
 
 ## Styles, moving and deleting
 
@@ -68,7 +86,7 @@ Chosen by the author, for writing on when something isn't known yet: a name, a s
 - **The first click on a hole selects it,** so the next letter takes its place, and one undo brings it back. The second click goes into its own words. This is the only place where the app offers words for replacing, because the author made them for that. Everywhere else, looking is never a selection.
 - **"Not a hole"** in the menu of a right click makes real brackets ordinary again.
 - **The list "Holes" is the third page of the inspector,** and an item in the View menu. Neither exists before the first hole does, and both come only when the author turns to the app. Each row has the words and the chapter. A click goes there and offers the hole, the arrow keys only look. No number, no reminder.
-- **Before exporting, one question** says that something is still open: export anyway, show it, or cancel. In the file a hole stands as on the page, brackets and all, so nothing is missing without a sign. Printing will ask the same.
+- **Before exporting, one question** says that something is still open: export anyway, show it, or cancel. In the file a hole stands as on the page, brackets and all, so nothing is missing without a sign. Printing asks the same.
 - **The app never fills one and never suggests how.** Holes are not counted as words, not spelled, and not read: "[his father's name]" is no fact.
 
 ## Loose scenes
@@ -270,6 +288,19 @@ Decided by the author. Their reason leads every later choice: "This is more like
 - **The strip that shows whom a pin belongs to is always there,** in the colour of that kind, not only while the pin is picked. A pin that belongs to nobody has none.
 - **All notes are yellow, like post-its.** There is no colour to choose.
 - **Photos and PDFs can be made larger and smaller,** by a corner or with + and -. Their proportions always stay, and nothing snaps.
+
+## Ask me something
+
+The author's idea, for an evening when they feel they should write and have nothing to write. They ask, and get one question from their own book. What they jot down goes on the pinboard, and never into the book. It takes the place of the page while it is open, because it needs the quiet of one.
+
+- **Only when they ask.** One command in the View menu, below "Where was I?", without a shortcut. No button, no reminder, no count, no streaks, and never by itself.
+- **One question at a time, and only a question.** It never suggests an answer and never says why it asks. The author's words are never rephrased: they only get a capital, and no question mark of ours. The sentence it comes from stands below it, with an empty gap where the hole is, and a click goes there. Where the hole is all there is, it is the sentence before it. Coming back finds the same question and the note as it was.
+- **Two kinds for now:** an open hole, in the author's own words, and "Tell me more about Tobin" for a person who comes up often, or a place the story spends time in, while their card has next to nothing. Often is in more than one scene, so a guard who talks through a single one is left alone. So is a city that is only named, and anybody the reading is unsure about.
+- **What is jotted down is a yellow note** that belongs to that person or place, or to the scene of the hole. The hole stays open, because the jotting isn't the text.
+- **Another question comes without a word about the one before.** Never the same twice in a row, not always the first in the book, and what was asked lately waits until everything else was.
+- **"Don't ask about Tobin" holds for ever,** and is undone like any answer. A hole can only be passed over for now: the author made it.
+- **Closing it keeps what is half written.** Without a letter it leaves nothing behind.
+- **With nothing to ask it says so in one line,** and makes nothing up.
 
 ## The board surface
 

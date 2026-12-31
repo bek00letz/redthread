@@ -93,6 +93,7 @@ jobs:
           WORD_FIRST_SEED: ${{ inputs.first_seed }}
           WORD_SEED: ${{ inputs.seed }}
           WORD_SAMPLES: ${{ runner.temp }}/samples
+          EBOOK_SAMPLES: ${{ runner.temp }}/ebooks
         run: python3 Tools/PackageChecks/run.py $PACKAGES
       - name: Crash reports
         if: failure()
@@ -109,7 +110,17 @@ jobs:
           name: samples
           path: ${{ runner.temp }}/samples
           retention-days: 5
-      # The runner's network can fail for a moment. The next job says so if both attempts did.
+      - name: Keep the e-books for the other program
+        id: ebooks
+        continue-on-error: true
+        if: ${{ !cancelled() && contains(fromJSON(needs.choose.outputs.packages), 'Packages/PrintedPages') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ebooks
+          path: ${{ runner.temp }}/ebooks
+          if-no-files-found: error
+          retention-days: 5
+      # The runner's network can fail for a moment. The next jobs say so if both attempts did.
       - name: Try once more to keep them
         if: ${{ !cancelled() && steps.samples.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -118,6 +129,48 @@ jobs:
           path: ${{ runner.temp }}/samples
           retention-days: 5
           overwrite: true
+      - name: Try once more to keep the e-books
+        if: ${{ !cancelled() && steps.ebooks.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ebooks
+          path: ${{ runner.temp }}/ebooks
+          if-no-files-found: error
+          retention-days: 5
+          overwrite: true
+
+  ebooks:
+    name: The official checker reads the e-books
+    needs: [choose, packages]
+    if: ${{ !cancelled() && contains(fromJSON(needs.choose.outputs.packages || '[]'), 'Packages/PrintedPages') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # The release of the W3C, and what its file has to be. Both change together.
+      EPUBCHECK: 5.4.0
+      EPUBCHECK_SHA256: 33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ebooks
+          path: ${{ runner.temp }}/ebooks
+      - name: Fetch epubcheck
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o epubcheck.zip "https://github.com/w3c/epubcheck/releases/download/v$EPUBCHECK/epubcheck-$EPUBCHECK.zip"
+          echo "$EPUBCHECK_SHA256  epubcheck.zip" | sha256sum --check
+          unzip -q epubcheck.zip
+      - name: Every e-book is valid, without a warning
+        run: |
+          # One after the other, and all of them, also after one that isn't.
+          status=0 count=0
+          for book in "$RUNNER_TEMP"/ebooks/*.epub; do
+            count=$((count + 1))
+            "$JAVA_HOME_21_X64/bin/java" -jar "$RUNNER_TEMP/epubcheck-$EPUBCHECK/epubcheck.jar" --failonwarnings --quiet "$book" || status=1
+          done
+          echo "$count e-books checked"
+          test "$count" -gt 50
+          exit $status
 
   outside:
     name: Other programs read the exported files

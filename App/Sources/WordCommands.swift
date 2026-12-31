@@ -87,11 +87,11 @@ extension ProjectWindowController {
                     try made.data.write(to: url, options: .atomic)
                     return made
                 }.value
-                say(.exported(name, url))
+                say(.exported(name, "Word file", url))
                 if let window, let words = made.surprises(in: name) { words.show(on: window) }
             } catch {
                 let problem = MessageError(saving: error, name: name)
-                if let window { Explanation(problem.title, problem.needsCopy ? "You can’t write in that folder. Choose another one." : problem.advice).show(on: window) }
+                if let window { Explanation(problem.title, problem.exportAdvice).show(on: window) }
             }
         }
     }

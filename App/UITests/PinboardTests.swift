@@ -142,6 +142,29 @@ final class PinboardTests: AppTestCase {
         return expected == after ? String(before.prefix(start)) : nil
     }
 
+    func testATitlePageComesWhileTheBoardStays() {
+        launch("pinboard title page", whole)
+        app.typeText("Begun. ")
+        wait("The author wrote") { self.book.contains("Begun. ") }
+        openBoard()
+        choose("Section", "Add title page")
+        assertComes(window.outlines.firstMatch.staticTexts["Title page"].firstMatch, "Its row in the sidebar")
+        XCTAssertTrue(board.exists, "The board stays")
+        let before = book
+        app.typeText("#")
+        XCTAssertEqual(book, before, "Nobody writes on a page they don't see")
+        toggleBoard()
+        assertGoes(board, "The board")
+        app.typeText("Then. ")
+        wait("They write on where they were") { self.text.contains("Begun. Then. ") }
+        // To write on it, they go there.
+        openBoard()
+        choose("Section", "Go to title page")
+        assertGoes(board, "The board")
+        app.typeText("Mine")
+        wait("The words are on it") { self.text == "Mine\n" }
+    }
+
     func testWordsFollowedFromACardWithTheBoardOpen() {
         launch("pinboard words", whole)
         app.typeText("Begun. ")
@@ -216,7 +239,13 @@ final class PinboardTests: AppTestCase {
         case onThePage
     }
 
-    /// Goes every way into the board and the pages of the panel, and out again. After each comes one letter at once, as from
+    private var done: XCUIElement { window.buttons["Done"].firstMatch }
+    private func ask() {
+        choose("View", "Ask me something")
+        assertComes(window.staticTexts["AskMeQuestion"].firstMatch, "The question")
+    }
+
+    /// Goes every way into the board, the question and the pages of the panel, and out again. After each comes one letter at once, as from
     /// someone who doesn't look, and then the whole book is compared. A new way in or out belongs here.
     func testOneLetterAfterEveryWayInAndOut() {
         launch("pinboard ways", whole)
@@ -243,7 +272,18 @@ final class PinboardTests: AppTestCase {
                 self.choose(inOpenMenu: "New note")
             }),
             ("done with that one", .nowhere, escape),
+            // What is about the book leaves the board where it is.
+            ("the book printed, from the board", .nowhere, {
+                self.app.typeKey("p", modifierFlags: .command)
+                self.answer("Print anyway")
+                self.assertComes(self.window.staticTexts.matching(NSPredicate(format: "value CONTAINS 'Printed '")).firstMatch, "The pages")
+                self.assertComes(self.board, "The board")
+            }),
+            ("a Word file and then not, from the board", .nowhere, { self.exportAndCancel("Word…"); self.assertComes(self.board, "The board") }),
+            ("an e-book and then not, from the board", .nowhere, { self.exportAndCancel("EPUB…"); self.assertComes(self.board, "The board") }),
             ("back, with Escape", .whereTheyWrote, escape),
+            ("a PDF and then not", .whereTheyWrote, { self.exportAndCancel("PDF…") }),
+            ("not even past the question", .whereTheyWrote, { self.app.typeKey("p", modifierFlags: .command); self.answer("Cancel") }),
             ("the board, from the sidebar", .nowhere, { self.entry.click() }),
             ("back, with a chapter", .onThePage, { sidebar.staticTexts["The lamp"].firstMatch.click() }),
             ("the next chapter, from the board", .onThePage, { self.openBoard(); self.app.typeKey(.downArrow, modifierFlags: [.command, .option]) }),
@@ -276,6 +316,23 @@ final class PinboardTests: AppTestCase {
             }),
             ("back once more", .whereTheyWrote, toggleBoard),
 
+            ("a question", .nowhere, { self.choose("View", "Ask me something") }),
+            ("In my head, beside the question", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
+            ("back to the question", .nowhere, escape),
+            ("back from the question, with Escape", .whereTheyWrote, escape),
+            ("back from a question, with Done", .whereTheyWrote, { self.ask(); self.done.click() }),
+            ("back from a question, from the menu", .whereTheyWrote, { self.ask(); self.choose("View", "Ask me something") }),
+            ("a question, from the board", .nowhere, { self.openBoard(); self.ask() }),
+            ("the book printed, from a question", .nowhere, {
+                self.app.typeKey("p", modifierFlags: .command)
+                self.answer("Print anyway")
+                self.assertComes(self.window.staticTexts.matching(NSPredicate(format: "value CONTAINS 'Printed '")).firstMatch, "The pages")
+                self.assertComes(self.done, "The question")
+            }),
+            ("the board, from a question", .nowhere, openBoard),
+            ("back from both", .whereTheyWrote, toggleBoard),
+            ("a chapter, from a question", .onThePage, { self.ask(); sidebar.staticTexts["The lamp"].firstMatch.click() }),
+
             ("the last places", .nowhere, { self.choose("View", "Where was I?") }),
             ("back from them", .whereTheyWrote, escape),
             ("the holes", .nowhere, { self.choose("View", "Holes") }),
@@ -283,6 +340,7 @@ final class PinboardTests: AppTestCase {
             ("In my head", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
             ("back from the note", .whereTheyWrote, escape),
             ("the panel goes while the keyboard is in it", .whereTheyWrote, { self.showPeople(); self.app.typeKey("i", modifierFlags: [.command, .option]) }),
+            ("a search, from a question", .nowhere, { self.ask(); self.app.typeKey("f", modifierFlags: .command) }),
             ("a search, from the board", .nowhere, { self.openBoard(); self.app.typeKey("f", modifierFlags: .command) }),
         ]
         for way in ways {

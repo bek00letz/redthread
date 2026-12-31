@@ -3,6 +3,19 @@ import ProjectEditor
 import ProjectModel
 import ProjectSession
 
+extension Contents {
+    /// What the author means by the text of a scene, or by what stands outside every scene. A chapter whose only scene the
+    /// sidebar doesn't list is meant as a whole.
+    public func subject(of owner: NoteOwner, in project: Project) -> Subject {
+        switch owner {
+        case .section(let id): return .section(id)
+        case .scene(let id):
+            guard let section = project.section(of: owner), item(.scene(id, in: section)) == nil else { return .scene(id) }
+            return .section(section)
+        }
+    }
+}
+
 /// What a person, a place, a scene or a chapter is called and looks like now, wherever it is shown on or around the
 /// pinboard. The same in all of them, and never kept.
 public struct SubjectLook: Equatable {

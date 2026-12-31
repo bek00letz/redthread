@@ -104,7 +104,7 @@ extension ProjectSplitController {
     }
 
     /// The author wants to change these words.
-    private func write(after place: ProjectSession.Place) {
+    func write(after place: ProjectSession.Place) {
         rememberPlace()
         showPage()
         editor?.write(after: place)

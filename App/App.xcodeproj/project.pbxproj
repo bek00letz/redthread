@@ -13,11 +13,13 @@
 		F1000000000000000000002C /* WordOpening in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000002E /* WordOpening */; };
 		F10000000000000000000050 /* PagesLink in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000051 /* PagesLink */; };
 		F10000000000000000000005 /* ProjectEditor in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000006 /* ProjectEditor */; };
+		F10000000000000000000073 /* PrintedPages in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000074 /* PrintedPages */; };
 		F10000000000000000000007 /* InventedText in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000008 /* InventedText */; };
 		F10000000000000000000060 /* StoryReading in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000061 /* StoryReading */; };
 		F10000000000000000000062 /* AppleReading in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000063 /* AppleReading */; };
 		F10000000000000000000064 /* StoryCards in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000065 /* StoryCards */; };
 		F10000000000000000000067 /* PinboardPage in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000068 /* PinboardPage */; };
+		F10000000000000000000070 /* AskMe in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000071 /* AskMe */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -74,7 +76,9 @@
 				F10000000000000000000060 /* StoryReading in Frameworks */,
 				F10000000000000000000062 /* AppleReading in Frameworks */,
 				F10000000000000000000064 /* StoryCards in Frameworks */,
+				F10000000000000000000073 /* PrintedPages in Frameworks */,
 				F10000000000000000000067 /* PinboardPage in Frameworks */,
+				F10000000000000000000070 /* AskMe in Frameworks */,
 				F10000000000000000000007 /* InventedText in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -150,7 +154,9 @@
 				F10000000000000000000061 /* StoryReading */,
 				F10000000000000000000063 /* AppleReading */,
 				F10000000000000000000065 /* StoryCards */,
+				F10000000000000000000074 /* PrintedPages */,
 				F10000000000000000000068 /* PinboardPage */,
+				F10000000000000000000071 /* AskMe */,
 				F10000000000000000000008 /* InventedText */,
 			);
 			productName = App;
@@ -208,7 +214,9 @@
 				F1000000000000000000002F /* XCLocalSwiftPackageReference "../Packages/WordFiles" */,
 				F10000000000000000000024 /* XCLocalSwiftPackageReference "../Packages/ProjectEditor" */,
 				F10000000000000000000066 /* XCLocalSwiftPackageReference "../Packages/StoryReading" */,
+				F10000000000000000000075 /* XCLocalSwiftPackageReference "../Packages/PrintedPages" */,
 				F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */,
+				F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F10000000000000000000018 /* Products */;
@@ -404,9 +412,17 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/StoryReading;
 		};
+		F10000000000000000000075 /* XCLocalSwiftPackageReference "../Packages/PrintedPages" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/PrintedPages;
+		};
 		F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/PinboardPage;
+		};
+		F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/AskMe;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -451,6 +467,11 @@
 			package = F10000000000000000000066 /* XCLocalSwiftPackageReference "../Packages/StoryReading" */;
 			productName = StoryReading;
 		};
+		F10000000000000000000074 /* PrintedPages */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F10000000000000000000075 /* XCLocalSwiftPackageReference "../Packages/PrintedPages" */;
+			productName = PrintedPages;
+		};
 		F10000000000000000000063 /* AppleReading */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000066 /* XCLocalSwiftPackageReference "../Packages/StoryReading" */;
@@ -465,6 +486,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */;
 			productName = PinboardPage;
+		};
+		F10000000000000000000071 /* AskMe */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */;
+			productName = AskMe;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

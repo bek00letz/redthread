@@ -104,6 +104,9 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public var isInspectorOpen = false
     /// Where the author last looked on the pinboard. Nil until they have moved.
     public var pinboard: PinboardPlace?
+    /// What the author was asked lately when they wanted to be asked something, the last one at the end. Only so that it isn't
+    /// the same again: nobody counts them.
+    public private(set) var asked: [String] = []
     /// The scenes worked on lately, newest first.
     public internal(set) var recent: [WorkedOn] = []
     /// The author sent away the line about a long absence, which began on this day.
@@ -137,6 +140,10 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public init() {}
 
     /// Tells a file that was just opened what the author decided about it, and what this Mac had read of it.
+    public mutating func wasAsked(_ question: String) {
+        asked = asked.filter { $0 != question }.suffix(199) + [question]
+    }
+
     /// - Parameter address: of the project's file.
     func decide(for package: inout ProjectPackage, at address: String?) {
         func here(_ all: [PassedOver]) -> [String: String] {

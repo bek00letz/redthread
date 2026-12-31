@@ -38,6 +38,22 @@ struct LabelAndCountTests {
         #expect(SectionNames.full(before.name, id, in: session.project) == before.name)
     }
 
+    /// The sidebar speaks the app's language, and a book its own. The number is the same everywhere.
+    @Test("In a book in another language lists name a chapter as always, and the book has only its number")
+    func namesInAnotherLanguage() throws {
+        var project = try InventedText.novel()
+        project.language = "ro"
+        let session = try open(project), row = try item("The crossing", session), id = try #require(row.id.section)
+        let number = try #require(session.project.sectionNumbers[id])
+        #expect(row.nameBeside == "Chapter \(number)" && SectionNames.full(row.name, id, in: session.project) == "Chapter \(number) · The crossing")
+        #expect(SectionRole.chapter.lineAboveTitle("The crossing", number: number, language: "ro") == "\(number)")
+        // A title that says it in the book's language stands alone in both.
+        let title = "Capitolul \(number): Farul"
+        try session.rename(row, to: title)
+        #expect(try item(title, session).nameBeside == nil && SectionNames.full(row.name, id, in: session.project) == title)
+        #expect(SectionRole.chapter.lineAboveTitle(title, number: number, language: "ro") == nil)
+    }
+
     // MARK: Labels
 
     @Test("A label shows on its row, and a change to it shows on every row that has it")

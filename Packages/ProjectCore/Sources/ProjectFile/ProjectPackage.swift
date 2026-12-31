@@ -97,7 +97,7 @@ public struct ProjectPackage: Sendable {
     private(set) var removedPictures: Set<AssetName> = []
     private var newVersionFiles: [String: Data] = [:]
     /// What the versions kept here need of the format, even if the book itself needs less.
-    private var least = FormatVersion.withoutBoard
+    private var least = FormatVersion.withoutNews
     /// Files that were read into the project. Once read, the project decides whether they stay.
     private var owned: Set<String> = []
     private(set) var damaged: Set<String> = []
@@ -133,7 +133,7 @@ public struct ProjectPackage: Sendable {
         self.project = project
         access = .editable
         notices = []
-        format = .withoutBoard
+        format = .withoutNews
     }
 
     /// Everything saving and the journal write for the author, as files.
@@ -292,7 +292,7 @@ extension ProjectPackage {
         package.writing = history.writing
         package.access = access
         package.notices = notices
-        package.format = manifest?.format ?? .withoutBoard
+        package.format = manifest?.format ?? .withoutNews
         package.location = url
         package.owned = Set(parts.keys).subtracting(damaged)
         package.damaged = damaged.union(damagedPictures)
@@ -1014,7 +1014,7 @@ extension ProjectPackage {
             written[path] = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
             try step(.wrote(path))
         }
-        let newFormat = max(format, new.least, .needed(for: contents.keys))
+        let newFormat = max(format, new.least, .needed(for: new.project, in: contents.keys))
         // What was announced and not read stays announced, or nobody could tell any more that it is still to come.
         // The same goes for a version, which may show a picture that nothing else does.
         let announced = new.listed.filter { path, _ in
@@ -1579,7 +1579,7 @@ extension ProjectPackage {
     ) -> ProjectVersion {
         var parts: [String: String] = [:]
         let parted = ProjectParts.encode(project).mapValues(\.data).merging(replaced, uniquingKeysWith: { $1 })
-        least = max(least, .needed(for: parted.keys))
+        least = max(least, .needed(for: project, in: parted.keys))
         for (path, data) in parted {
             let mark = sha256(data)
             parts[path] = mark

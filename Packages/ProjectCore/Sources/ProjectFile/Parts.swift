@@ -16,11 +16,12 @@ public struct FormatVersion: Hashable, Sendable, Comparable {
 
     /// What a file is that has none of what came later. It is written as this, so an older program gets exactly what it
     /// always got.
-    static let withoutBoard = FormatVersion(major: 1, minor: 2)
+    static let withoutNews = FormatVersion(major: 1, minor: 2)
 
-    /// The oldest one that describes files with these names.
-    static func needed(for paths: some Sequence<String>) -> FormatVersion {
-        paths.contains(PartPath.board) ? .current : .withoutBoard
+    /// The oldest one that describes this project, kept in files with these names. The files can be more than the project
+    /// knows of, such as a board that can't be read.
+    static func needed(for project: Project, in paths: some Sequence<String>) -> FormatVersion {
+        project.pages != nil || paths.contains(PartPath.board) ? .current : .withoutNews
     }
 
     public static func < (left: FormatVersion, right: FormatVersion) -> Bool {
@@ -115,6 +116,9 @@ package enum ProjectParts {
         fields.set("findingRules", project.findingRules)
         // Written even when empty: no list means a file from before labels, which gets the starting ones.
         fields.set("labels", .array(project.labels.map(\.json)))
+        // What came later stands last, in the order it came. An older program writes what it doesn't know there too, so the
+        // file stays the same whoever saves it.
+        fields.set("pages", project.pages?.json)
         return fields.finish(project.extras)
     }
 
@@ -161,6 +165,7 @@ package enum ProjectParts {
             project.form = try fields.name("form") ?? .novel
             project.wordTarget = try fields.integer("wordTarget")
             project.dayTarget = try fields.integer("dayTarget")
+            project.pages = fields.value("pages").map(PagePlan.init(json:))
             if let outline = fields.value("outline") {
                 project.outline = try Outline(json: outline, place: "project.outline")
             }

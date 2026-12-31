@@ -130,6 +130,21 @@ struct RoundTripTests {
         for word in ["SECRETPERSON", "SECRETCUT"] { #expect(!open.contains(word)) }
     }
 
+    @Test("a title page is made as long as the author's own says nothing")
+    func blankTitlePage() throws {
+        var ids = IdentityMaker.repeatable(3), project = Project(id: ids.make(), title: "Low Water", author: "A. Writer")
+        try project.addSection(role: .chapter, title: "One", ids: &ids)
+        func words() throws -> String {
+            let zip = try ZipReader(WordExport.make(from: project) { _ in Data() }.data, limits: .standard)
+            return String(decoding: try #require(try zip.read("word/document.xml", limit: 1 << 24)), as: UTF8.self)
+        }
+        let before = try words(), own = try project.addSection(role: .titlePage, in: .front, ids: &ids)
+        #expect(before.contains("Low Water"))
+        #expect(try words() == before)
+        try project.updateSection(own) { $0.title = "Mine" }
+        #expect(try words().contains("Mine") && !words().contains("Low Water"))
+    }
+
     @Test("the notes of joined scenes and chapters go along, as one text and at their place")
     func joinedNotes() throws {
         var ids = IdentityMaker.repeatable(2)

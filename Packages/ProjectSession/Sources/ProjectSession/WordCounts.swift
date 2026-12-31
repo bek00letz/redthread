@@ -111,7 +111,7 @@ extension SectionNames {
     static func inSentence(_ section: ProjectSection) -> String? {
         let role = section.header.role
         if role == .loose { return section.looseScene == nil ? nil : "this scene" }
-        return (isCounted(role) ? "this " : "the ") + name(of: role).lowercased()
+        return (role.isCounted ? "this " : "the ") + name(of: role).lowercased()
     }
 
     /// The same for the beginning of a line: "This chapter".

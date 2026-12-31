@@ -136,7 +136,7 @@ extension ProjectSplitController {
         updateHoles()
     }
 
-    private func go(to hole: OpenHole, isDone: Bool) {
+    func go(to hole: OpenHole, isDone: Bool) {
         // They may have written since the list was made.
         guard session.project.holes.contains(hole) else {
             if isDone { NSSound.beep() }

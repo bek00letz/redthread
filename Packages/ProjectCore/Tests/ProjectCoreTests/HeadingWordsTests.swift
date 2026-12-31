@@ -43,4 +43,17 @@ struct HeadingWordsTests {
         #expect(HeadingWords.numbered("Part One: Salt")?.isSetApart == true && HeadingWords.numbered("Part one-way")?.isSetApart == false)
         #expect(HeadingWords.numbered("Chapter 3 Salt")?.isInFigures == true)
     }
+
+    @Test("The line above a title is what a book says there, and never in a language the book isn't in")
+    func lineAboveTitle() {
+        func line(_ role: SectionRole, _ title: String, _ number: Int? = nil, _ language: LanguageTag = "en-GB") -> String? {
+            role.lineAboveTitle(title, number: number, language: language)
+        }
+        #expect(line(.chapter, "Seven bells", 3) == "Chapter 3" && line(.part, "", 2) == "Part 2" && line(.act, "Low water", 1) == "Act 1")
+        #expect(line(.chapter, "Șapte clopote", 3, "ro") == "3" && line(.chapter, "", 3, "ja") == "3")
+        #expect(line(.chapter, "Chapter 7", 3) == nil && line(.chapter, "Capitolul 7", 3, "ro") == nil && line(.chapter, "IV", 3) == nil)
+        #expect(line(.prologue, "The bell") == "Prologue" && line(.prologue, "Prologue") == nil && line(.prologue, "Clopotul", nil, "ro") == nil)
+        // A collection doesn't count its stories and poems, and nobody writes "Dedication" above one.
+        for role in [SectionRole.story, .poem, .essay, .dedication, .epigraph, .titlePage, .loose] { #expect(line(role, "Salt", 2) == nil) }
+    }
 }

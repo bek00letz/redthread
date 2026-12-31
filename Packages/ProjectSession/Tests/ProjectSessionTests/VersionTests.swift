@@ -379,10 +379,11 @@ struct DifferenceTests {
         try new.updateSection(bells) { $0.note = "Which door?" }
         try new.setLabel(new.labels[0].id, of: Subject(form: .section, uuid: bells.uuid))
         new.dayTarget = 300
+        new.pages = PagePlan(kind: .book, size: nil)
         let added = try new.addSection(role: .chapter, title: "New", ids: &ids)
         new.author = "Nobody"
         let difference = ProjectDifference(from: old, to: new)
-        #expect(difference.project == [.author, .targets])
+        #expect(difference.project == [.author, .targets, .pages])
         var changes = Dictionary(uniqueKeysWithValues: difference.sections.map { ($0.id, $0.changes) })
         // Two that changed places: one of them moved, and either will do.
         #expect(changes.values.filter { $0.contains(.moved) }.count == 1)

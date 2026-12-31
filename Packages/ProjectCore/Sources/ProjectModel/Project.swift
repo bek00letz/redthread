@@ -18,6 +18,8 @@ public struct Project: Hashable, Sendable, Identifiable {
     public var wordTarget: Int? { didSet { wordTarget = wordTarget.flatMap(wordTargetOrNone) } }
     /// How many words the author wants to write in a day. Nil, the usual, means no target.
     public var dayTarget: Int? { didSet { dayTarget = dayTarget.flatMap(wordTargetOrNone) } }
+    /// How it is printed. Nil until the author chooses something.
+    public var pages: PagePlan?
     public package(set) var worlds: [World]
     public package(set) var items: [StoryItem]
     public package(set) var decisions: [Decision]

@@ -107,6 +107,7 @@ An answer settles its question, and so does "don't ask this". One rule in `Settl
 - "Not his" holds for him only. The question stays for the others it may be.
 - "Both are right" holds as long as both passages do.
 - A question about "her father" is settled for that chapter.
+- **"Don't ask about Tobin"** is a `never-ask` of its own, with `tell-more` as what was asked. It settles only that he isn't offered in [Ask me something](DESIGN.md#ask-me-something) (`BookReader.leaveAlone`). His card and every other question stay.
 - If one is split twice, or its words are typed again in another paragraph, it may be asked once more.
 - Moving the words within a footnote is not followed closely yet.
 

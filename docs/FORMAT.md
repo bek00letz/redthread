@@ -1,6 +1,6 @@
 # The project file
 
-Status: format 1.3. A book without a pinboard is still written as 1.2. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
+Status: format 1.3. A book with neither a pinboard nor chosen pages is still written as 1.2. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
 
 A project is a folder that the Finder shows as one document. Inside are plain text files (JSON) and the pictures exactly as they were added. The author's words can be read with any text editor, without this app.
 
@@ -98,6 +98,15 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 
 **Words** are counted in the text, footnotes and captions, not in titles or notes. The system decides where a word begins, so languages without spaces work too. A hyphen inside a word does not make two.
 
+## Pages
+
+`pages` in `project.json` is how the project is printed, if the author chose something: `{"design": "book", "size": "a5"}`.
+
+- `design` is `manuscript` or `book`, `size` is `a4`, `letter`, `a5` or `digest` (5.5 × 8.5 inches). Each may be missing.
+- **Nothing here means the usual:** a manuscript, on the paper of the region the Mac is set to. The same goes for a name this version doesn't know, and for a size that isn't one of the design's.
+- What isn't known is kept and written back, whatever it is. It never makes the project a damaged part. Choosing again changes the two names and leaves the rest.
+- It is only a choice. Margins, fonts and everything else about a design are in the app ([PAGES.md](PAGES.md)).
+
 ## Writing history
 
 For the author only: a day, a section, the words added and removed, and the words brought in. No times, and nothing about the Mac.
@@ -172,7 +181,7 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 
 - **`misread` and `still-fits` were names without a meaning in 1.1,** and nothing wrote them.
 - **Somebody the project has no item for** is known by identity and by name. `names` holds what they are called and `world` where, for `fact`, `not-about`, `born` and `mention`. The name counts when the identity is gone, for example after a rename or on another Mac.
-- **`later` and `never-ask` say what was asked:** `answer` is the kind of decision that would settle it, such as `same-thing` or `fact`. A question about names holds the names, one about words the passages. [READING.md](READING.md#never-asked-twice) says when it still counts.
+- **`later` and `never-ask` say what was asked:** `answer` is the kind of decision that would settle it, such as `same-thing` or `fact`. A question about names holds the names, one about words the passages. `tell-more` is no kind of its own: it says that the author doesn't want to be asked to say more about the subject, who may not be in the project yet. [READING.md](READING.md#never-asked-twice) says when it still counts.
 - **`comesBack` is a plain day** like those in the writing history (`2031-04-02`), on the author's calendar when they answered. Changing time zone moves nothing.
 - A day that can't be read stays in the file as it is, and the question stays away.
 - `Packages/StoryReading` turns these into its own types and back, in one file.
@@ -429,6 +438,7 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 - **Minor version:** may add fields, files, kinds of block, marks and elements. Must not change the meaning or type of an existing field, or put sections anywhere but the four outline lists. Per-file entries in the manifest are rebuilt on every save, so nothing may be added there.
 - **Major version:** anything else.
 - **What an older program does with a new field** when it edits: a field on a scene, section, item or decision stays with that record, and is copied when the scene or section is duplicated. A field on a paragraph is copied to both halves when the paragraph is split, so nothing that must be unique belongs there. Passages follow the words only in `decisions`.
+- **A new field is written after all those that were there before,** where an older program writes what it doesn't know. So the file stays the same, byte for byte, whoever saves it.
 - Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
 - **No book may become unreadable or read-only for a build that people have.** `Tools/OlderBuild/run.py` takes those builds' own file code from git, lists them in `builds.txt`, and lets them take turns with this one on the same books.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
@@ -439,9 +449,11 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 |---|---|
 | 1.1 | Labels, word targets, and `names` and `world` in decisions |
 | 1.2 | `comesBack`, `real` and `conclusions` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
-| 1.3 | `board.json`, the pinboard. A book says 1.3 only if it or one of its versions has a board; otherwise it is written as 1.2, byte for byte as before |
+| 1.3 | `board.json`, the pinboard; `pages` in the project |
 
-**With a board, a program that only knows 1.2** opens and saves the book and carries the board and its files along byte for byte. It leaves the board out of the versions it makes, and removes no picture from such a book. It doesn't announce a board that is still to come; when it arrives, it is there. Unsaved writing of a newer build that ended in a crash becomes a separate copy when the older one opens the book.
+**A book says 1.3 only if it uses something of 1.3:** if it or one of its versions has a board, or chosen pages. Otherwise it is written as 1.2, byte for byte as before. A program that only knows 1.2 would keep `pages` without the number too. The book has it all the same, so that the number always says what can be inside.
+
+**A program that only knows 1.2** opens and saves such a book and carries the board, its files and `pages` along byte for byte. It leaves the board out of the versions it makes, but not `pages`, and removes no picture from such a book. It doesn't announce a board that is still to come; when it arrives, it is there. Unsaved writing of a newer build that ended in a crash becomes a separate copy when the older one opens the book.
 
 ## Checked on paper for later
 

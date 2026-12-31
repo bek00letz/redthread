@@ -73,6 +73,10 @@ Birthplaces, jobs and heights are not compared. "Born in Ulm" and "born in Bavar
 
 **App:** say "Nothing found about smell", never "missing" or "not described yet". Don't offer to write it.
 
+## Places the book spends time in
+
+`isSomebodyThere(_:)` says whether the book spends time in a place: the story itself tells that somebody is there, comes there or leaves it, or a scene heading names it. Speech, dreams, what is told as long past, and where somebody lives don't count. It misses more than it gets wrong: in *Pride and Prejudice* it finds Netherfield, Longbourn, Rosings, Hunsford and Meryton, and none of the towns that are only spoken of.
+
 ## When the author changes a fact
 
 `echoes(of:)` lists every sentence that speaks of the same thing about the same one, also in speech, dreams and comparisons, and says which may be about somebody else. It works by the words: for "green eyes" it finds every sentence with this person and "eye", and misses "she blinked, green as glass". It changes no text and offers no wording.

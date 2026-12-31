@@ -58,7 +58,7 @@ struct FormatChangeTests {
         package.project.title = "Changed"
         try package.save()
         var read = try ProjectPackage.open(file)
-        #expect(read.format == FormatVersion(major: 1, minor: 2), "There is no pinboard in it, so nothing needs a newer one")
+        #expect(read.format == FormatVersion(major: 1, minor: 2), "Nothing of 1.3 is in it, so nothing needs that number")
         #expect(read.notices.map(\.kind) == [.missing])
         read.project.title = old.title
         #expect(read.project == old)
@@ -91,6 +91,44 @@ struct FormatChangeTests {
         let json = try JSON(data: Data(text.utf8)), decision = try Decision(json: json, place: "test")
         #expect(decision.kind == .later && decision.comesBack == nil && !decision.isReal)
         #expect(decision.json == json)
+    }
+
+    @Test("What the author chose for printing is kept, and what this version doesn't know in it can't harm a project")
+    func pages() throws {
+        var package = ProjectPackage(project: try Samples.answered())
+        #expect(package.project.pages == nil)
+        try package.save(to: file)
+        #expect(try !String(decoding: Data(contentsOf: file.appending(path: "project.json")), as: UTF8.self).contains("\"pages\""))
+        #expect(package.format == FormatVersion(major: 1, minor: 2))
+        // In a version alone it already needs the number.
+        var other = package, ids = IdentityMaker.repeatable(5)
+        other.project.pages = PagePlan(kind: .book, size: .a5)
+        other.keepVersion(named: "With pages", at: Date(timeIntervalSince1970: 1_900_000_000), ids: &ids)
+        other.project.pages = nil
+        try other.save(to: folder.file("Other"))
+        #expect(try ProjectPackage.open(folder.file("Other")).format == FormatVersion(major: 1, minor: 3))
+
+        package.project.pages = PagePlan(kind: .book, size: .a5)
+        try package.save()
+        #expect(package.format == FormatVersion(major: 1, minor: 3))
+        let read = try ProjectPackage.open(file).project
+        #expect(read == package.project && read.pages?.kind == .book && read.pages?.size == .a5)
+
+        for text in [#"{"design": "scroll", "size": 7, "ribbon": [1, 2]}"#, #"["a5"]"#, "3", #""book""#] {
+            let odd = try JSON(data: Data(text.utf8)), url = file.appending(path: "project.json")
+            guard case .object(var fields) = try JSON(data: Data(contentsOf: url)) else { continue }
+            fields["pages"] = odd
+            let result = ProjectParts.decode(["project.json": .success(.object(fields))], fallbackID: read.id)
+            var project = result.project
+            #expect(!result.notices.contains { $0.kind == .damaged } && project.title == read.title, "\(text)")
+            #expect(project.pages?.size == nil)
+            #expect(try JSON(data: #require(ProjectParts.encode(project)["project.json"]).data) == .object(fields), "\(text)")
+            project.pages?.choose(.manuscript, .letter)
+            #expect(project.pages?.kind == .manuscript && project.pages?.size == .letter)
+            guard case .object(let before) = odd else { continue }
+            guard case .object(let after)? = project.pages?.json else { Issue.record("Nothing was chosen"); continue }
+            #expect(after["ribbon"] == before["ribbon"] && after["ribbon"] != nil)
+        }
     }
 
     /// The same steps, once by this program and once by one that does not understand what was added since.

@@ -1,0 +1,160 @@
+import AppKit
+import PinboardPage
+import ProjectEditor
+import ProjectModel
+import ProjectSession
+
+/// One question from the author's own book, for an evening on which they feel they should write and have nothing to write.
+/// What they jot down is a note on the pinboard, and never gets into the book.
+///
+/// It is only here because the author asked. It counts nothing, reminds of nothing, and says neither why it asks nor what
+/// could be answered.
+public final class AskMeController: NSViewController, InPlaceOfPage {
+    /// The author is done and goes back to the page.
+    public var onLeave: () -> Void = {}
+    /// They want to see the words a question comes from.
+    public var onGo: (Passage, SectionID) -> Void = { _, _ in }
+    /// Something can't be done, in words for the author.
+    public var onProblem: (String) -> Void = { _ in }
+
+    private let desk: PinboardDesk, sources: [any QuestionSource]
+    private var session: ProjectSession { desk.session }
+    private var dice: any RandomNumberGenerator
+    public private(set) var question: OwnQuestion?
+    private var source: (any QuestionSource)?
+    /// It is out of sight and not done: they went to look something up, or something else has the window for a while. The
+    /// same question waits for them, with the note they began.
+    private var left: (pin: PinID?, Void)?
+    private var isLookingUp = false
+    private var isShown = false
+
+    let column = AskMeColumn()
+    let note: NewNoteView
+
+    public init(_ desk: PinboardDesk, _ sources: [any QuestionSource], dice: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
+        (self.desk, self.sources, self.dice) = (desk, sources, dice)
+        note = NewNoteView(desk, hint: "Anything that comes to mind. It goes on the pinboard, not into the book.")
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    public override func loadView() {
+        column.note = note
+        column.frame = NSRect(x: 0, y: 0, width: 760, height: 640)
+        note.onLeave = { [weak self] in self?.onLeave() }
+        note.onProblem = { [weak self] in self?.onProblem($0) }
+        column.place.onPress = { [weak self] in self?.look() }
+        column.another.onPress = { [weak self] in self?.askAnother() }
+        column.never.onPress = { [weak self] in self?.neverAgain() }
+        column.done.onPress = { [weak self] in self?.onLeave() }
+        view = column
+    }
+
+    public var textSize: CGFloat = PageLook.usualSize { didSet { column.scale = textSize / PageLook.usualSize } }
+
+    // MARK: Coming and going
+
+    public override func viewWillAppear() {
+        super.viewWillAppear()
+        appear()
+    }
+
+    public override func viewDidAppear() {
+        super.viewDidAppear()
+        focus()
+    }
+
+    public override func viewWillDisappear() {
+        super.viewWillDisappear()
+        disappear()
+    }
+
+    func appear() {
+        guard !isShown else { return }
+        isShown = true
+        defer { left = nil }
+        // Whoever comes back goes on with it, unless it isn't open any more.
+        guard let left, let question else { return next(after: nil) }
+        let all = sources.map { $0.questions() }, pin = left.pin.flatMap { session.words(of: .pin($0)) == nil ? nil : $0 }
+        if let now = all.joined().first(where: { $0.id == question.id }) {
+            show(now, among: all, goingOnIn: pin)
+        } else if question.who != nil, pin != nil {
+            // Nobody asks about them any more, because there is this note.
+            show(question, among: all, goingOnIn: pin)
+        } else { next(after: nil) }
+    }
+
+    func disappear() {
+        guard isShown else { return }
+        isShown = false
+        if left == nil { left = (note.pin, ()) }
+        note.end()
+    }
+
+    /// The author left it, and the next time they are asked something else. Only who went to look something up comes back to it.
+    public func closed() {
+        disappear()
+        if !isLookingUp { left = nil }
+        isLookingUp = false
+    }
+
+    /// The note, or with nothing to ask the page itself, so that Escape leaves it.
+    public var placeForKeyboard: NSView? { question == nil ? column : note.placeToType }
+    public func focus() { view.window?.makeFirstResponder(placeForKeyboard) }
+
+    /// The book was read. That only matters if there was nothing to ask: a question never changes under the author's eyes.
+    public func readingChanged() {
+        guard isShown, question == nil else { return }
+        next(after: nil)
+        if question != nil { focus() }
+    }
+
+    // MARK: Asking
+
+    private func next(after current: OwnQuestion?) {
+        let all = sources.map { $0.questions() }, next = NextQuestion.choose(among: all, asked: session.memory.asked, current: current?.id, &dice)
+        source = next.flatMap { next in all.firstIndex { $0.contains { $0.id == next.id } } }.map { sources[$0] }
+        show(next, among: all)
+        if let next { session.memory.wasAsked(next.id) }
+    }
+
+    private func show(_ new: OwnQuestion?, among all: [[OwnQuestion]], goingOnIn pin: PinID? = nil) {
+        note.end()
+        question = new
+        guard let new else { return column.show(nil, place: "", mayAskAnother: false) }
+        let project = session.project
+        column.show(
+            (new.words, QuotedSentence(for: new, in: project), new.who), place: Contents(project).fullName(of: new.section, in: project),
+            mayAskAnother: all.joined().contains { $0.id != new.id }
+        )
+        note.begin(for: new.about, spoken: "Your note. \(new.words)", goingOnIn: pin)
+    }
+
+    /// Without a word about the one before. What was written about it stays.
+    func askAnother() {
+        guard let question else { return }
+        next(after: question)
+        focus()
+        guard let window = view.window, let words = self.question?.words else { return }
+        // The keyboard stays in the note, so nobody would hear that something else is asked.
+        NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: words, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    func neverAgain() {
+        guard let question, question.who != nil, let source else { return NSSound.beep() }
+        note.end()
+        do { try source.neverAgain(question) } catch { return NSSound.beep() }
+        next(after: question)
+        focus()
+    }
+
+    private func look() {
+        guard let question else { return }
+        isLookingUp = true
+        onGo(question.raisedBy, question.section)
+    }
+
+    public override func cancelOperation(_ sender: Any?) { onLeave() }
+}

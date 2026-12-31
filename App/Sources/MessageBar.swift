@@ -11,7 +11,7 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
     /// It can't be seen or pressed, and its room is still there. So the line the author writes in stays where it is.
     private(set) var isEmpty = false
 
-    private let icon = NSImageView()
+    private let icon = NSImageView(), sign = NSProgressIndicator()
     private let text = NSTextField(wrappingLabelWithString: "")
     private let button = NSButton(title: "", target: nil, action: nil)
     private let close = NSButton()
@@ -20,6 +20,11 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
         icon.contentTintColor = .secondaryLabelColor
         icon.symbolConfiguration = .init(textStyle: .body)
         icon.isSpoken = false
+        sign.style = .spinning
+        sign.controlSize = .small
+        sign.isDisplayedWhenStopped = false
+        // The words beside it say so.
+        sign.setAccessibilityElement(false)
         text.font = .preferredFont(forTextStyle: .callout)
         text.isSelectable = false
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -34,8 +39,8 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
         close.toolTip = "Dismiss"
         close.target = self
         close.action = #selector(putAway)
-        for view in [icon, button, close] as [NSView] { view.setContentHuggingPriority(.required, for: .horizontal) }
-        let row = BarRow([icon, text, button, close], roomy: [(text, 150)], folding: [button], spacing: 10)
+        for view in [icon, sign, button, close] as [NSView] { view.setContentHuggingPriority(.required, for: .horizontal) }
+        let row = BarRow([icon, sign, text, button, close], roomy: [(text, 150)], folding: [button], spacing: 10)
         row.edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 12)
         close.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
         close.heightAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
@@ -65,6 +70,9 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
     private func fill() {
         guard let message else { return }
         icon.image = NSImage(systemSymbolName: message.symbol, accessibilityDescription: nil)
+        icon.isHidden = message.isUnderWay
+        sign.isHidden = !message.isUnderWay
+        if message.isUnderWay { sign.startAnimation(nil) } else { sign.stopAnimation(nil) }
         icon.contentTintColor = message.isProblem ? .systemRed : .secondaryLabelColor
         text.stringValue = message.text
         button.isHidden = message.action == nil

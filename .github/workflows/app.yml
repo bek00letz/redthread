@@ -12,6 +12,8 @@ on:
       - "Packages/Story*/Sources/**"
       - "Packages/WordFiles/Package.swift"
       - "Packages/WordFiles/Sources/**"
+      - "Packages/PrintedPages/Package.swift"
+      - "Packages/PrintedPages/Sources/**"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
@@ -81,11 +83,12 @@ jobs:
           app=$(ls -d "$RUNNER_TEMP"/build/Build/Products/Release/*.app)
           codesign --verify --strict --deep "$app"
           codesign --display --entitlements - --xml "$app" | plutil -convert json -o - - | tee "$RUNNER_TEMP/rights.json"; echo
-          # Sandboxed, only the files the author picks, only Pages of all other apps, and no network.
+          # Sandboxed, only the files the author picks, only Pages of all other apps, printing, and no network.
           jq -e '. == {
             "com.apple.security.app-sandbox": true,
             "com.apple.security.files.user-selected.read-write": true,
             "com.apple.security.files.bookmarks.app-scope": true,
+            "com.apple.security.print": true,
             "com.apple.security.automation.apple-events": true,
             "com.apple.security.temporary-exception.apple-events": ["com.apple.Pages", "com.apple.iWork.Pages"]
           }' "$RUNNER_TEMP/rights.json"
