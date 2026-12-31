@@ -219,7 +219,8 @@ private struct LabelRow: View {
 
     /// As it looks in the sidebar.
     static func mark(_ color: KindColor) -> NSColor {
-        NSColor(name: nil) { appearance in
+        // Whoever draws asks for it, on any thread.
+        NSColor(name: nil) { @Sendable appearance in
             var background = NSColor.white
             appearance.performAsCurrentDrawingAppearance {
                 background = NSColor.controlBackgroundColor.usingColorSpace(.sRGB) ?? .white

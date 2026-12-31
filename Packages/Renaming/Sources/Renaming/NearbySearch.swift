@@ -121,7 +121,7 @@ extension Search {
 
     /// Other people and places whose names are now the same, or differ by a letter or two.
     private func others() -> [Nearby] {
-        func parts(_ text: String) -> Set<String> { Set(Words.read(text).map(\.key).filter { !LanguageRules.titles.contains($0.lowercased()) }) }
+        func parts(_ text: String) -> Set<String> { Set(Words.read(text).map(\.key).filter { !record.titleWords.contains($0.lowercased()) }) }
         let kept = patterns.reduce(into: Set<String>()) { $0.formUnion(parts($1.form.old)) }
         let new = patterns.reduce(into: Set<String>()) { $0.formUnion(parts($1.form.new ?? "")) }.subtracting(kept).sorted()
         return record.entities.filter { $0.world == world && $0.isNamed && $0.id != name.item }.compactMap { entity in

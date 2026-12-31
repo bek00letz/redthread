@@ -97,7 +97,7 @@ final class FindListController: NSViewController {
         foot.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 10, right: 12)
         foot.isHidden = true
 
-        let back = FindBackground()
+        let back = ListBackground()
         back.onKey = { [weak self] in self?.pressed($0) ?? false }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
         let edges = (0..<2).map { _ in NSBox() }
@@ -329,7 +329,7 @@ extension FindListController: NSTableViewDataSource, NSTableViewDelegate {
 }
 
 /// The colour of the sidebar. Keys that the list has no use for come by here.
-private final class FindBackground: NSView {
+final class ListBackground: NSView {
     var onKey: (NSEvent) -> Bool = { _ in false }
 
     override var wantsUpdateLayer: Bool { true }

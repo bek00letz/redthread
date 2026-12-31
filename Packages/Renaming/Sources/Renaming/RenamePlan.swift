@@ -9,6 +9,8 @@ public struct RenamePlan: Sendable {
         // Sure
         /// The author settled that these words mean this person or place.
         case author
+        /// Everyone written this way is this one, and nothing else makes it sure: see `settled` in `Renamer.plan`.
+        case everyone
         /// The name on its own card, or in an answer about it.
         case itsOwnName
 
@@ -53,6 +55,8 @@ public struct RenamePlan: Sendable {
         case inItalics
         /// In quotation marks by itself.
         case inQuotes
+        /// In a paragraph set as a quote. It may be a letter from the story or somebody else's words.
+        case quoted
         /// Bold or italic begins or ends inside a word.
         case marksInside
         case acrossALine
@@ -60,6 +64,8 @@ public struct RenamePlan: Sendable {
         case writtenDifferently
         /// In "James' hat" the mark may also close a quotation.
         case mayBeAPossessive
+        /// The author of the book has this name.
+        case authorsName
         /// The rules don't know this language.
         case language(LanguageTag)
         /// This Mac can't tell people from places in this language yet, so nothing is sure unless the author points at it.
@@ -90,6 +96,11 @@ public struct RenamePlan: Sendable {
         public struct ID: Hashable, Sendable {
             public var place: TextPlace
             public var from: Int
+
+            public init(place: TextPlace, from: Int) {
+                self.place = place
+                self.from = from
+            }
         }
 
         public var id: ID { ID(place: place, from: range.lowerBound) }
@@ -132,14 +143,23 @@ public struct RenamePlan: Sendable {
     }
 
     /// Applies the entries the author agreed to, all or none. Call it inside `ProjectSession.largeChange`.
-    public func apply(_ entries: [Entry], to project: inout Project) throws {
+    /// - Parameter before: what else belongs to the change and speaks of the words as they still are, such as who is meant by them.
+    public func apply(_ entries: [Entry], to project: inout Project, before: (inout Project) -> Void = { _ in }) throws {
         guard project == self.project else { throw Failure.projectChanged }
+        before(&project)
+        try project.rename(changes(entries))
+    }
+
+    /// What becomes of the words, one for each place in the text.
+    public func changes(_ entries: [Entry]) -> [Project.NameChange] {
         let texts = Dictionary(project.texts.map { ($0.place, $0.text) }, uniquingKeysWith: { first, _ in first })
-        try project.rename(entries.compactMap { entry in
-            guard let new = entry.new, let was = texts[entry.place] else { return nil }
-            let parts = new == entry.suggested ? entry.parts : [.init(entry.range, ExactString(new))]
-            return .init(entry.place, was: was, parts: parts)
-        })
+        return Dictionary(grouping: entries.filter { $0.new != nil }, by: \.place).compactMap { place, entries in
+            texts[place].map { was in
+                .init(place, was: was, parts: entries.sorted { $0.range.lowerBound < $1.range.lowerBound }.flatMap { entry in
+                    entry.new == entry.suggested ? entry.parts : [.init(entry.range, ExactString(entry.new ?? ""))]
+                })
+            }
+        }
     }
 }
 

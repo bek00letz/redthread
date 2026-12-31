@@ -78,6 +78,22 @@ struct DropTests {
         #expect(list.place - place <= 64)
     }
 
+    @Test("With something else in its place it takes nothing, also what was held over it before, and doesn't scroll on")
+    func covered() {
+        let (list, hand) = hold(.footer, for: 3)
+        #expect(list.proposed != nil)
+        list.scroll.isHidden = true
+        #expect(list.proposed == nil)
+        let place = list.place
+        for _ in 0..<10 { list.time += Self.step; hand.stay() }
+        #expect(list.place == place && list.proposed == nil)
+        #expect(!hand.letGo() && list.landed == nil)
+        // Back again, it takes them as before.
+        list.scroll.isHidden = false
+        hand.move(to: NSPoint(x: 100, y: 350))
+        #expect(hand.letGo() && list.landed != nil)
+    }
+
     @Test("Outside the frame it is refused, and nothing is left of the place")
     func outside() {
         let (list, hand) = hold(.footer, for: 3)

@@ -1,6 +1,7 @@
 import Foundation
 import ProjectFile
 import ProjectModel
+import Synchronization
 
 /// Why a version could not be saved, read or brought back. Whatever was about to change did not change.
 public enum VersionFailure: Error, Hashable, Sendable {
@@ -23,6 +24,8 @@ public enum VersionFailure: Error, Hashable, Sendable {
     case noSuchSection
     /// It isn't certain that nothing else needs a picture.
     case pictures(PictureDoubt)
+    /// Whoever asked took it back in time. They know, so nobody has to be told.
+    case cancelled
 
     /// The one way from any error to what the author is told.
     ///
@@ -33,6 +36,10 @@ public enum VersionFailure: Error, Hashable, Sendable {
     public init(_ error: any Error, file: URL? = nil) {
         if let failure = error as? VersionFailure {
             self = failure
+            return
+        }
+        if error is CancellationError {
+            self = .cancelled
             return
         }
         if let doubt = error as? PictureDoubt {
@@ -107,10 +114,16 @@ extension ProjectSession {
         _ name: String, _ reason: ProjectVersion.Reason, _ date: Date
     ) async throws(VersionFailure) -> (version: ProjectVersion, project: Project) {
         guard isEditable else { throw .readOnly }
+        if Task.isCancelled { throw .cancelled }
         var copy = await snapshot(), ids = IdentityMaker()
         let version = copy.keepVersion(named: ExactString(name), reason: reason, at: date, ids: &ids)
-        // The version is only on the copy until it is saved, so a failure leaves no trace of it here.
-        do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
+        let wish = Wish()
+        copy.isStillWanted = { wish.holds }
+        // The version is only on the copy until it is saved, so a failure leaves no trace of it here. Neither does a wish
+        // that ends before the new file takes the place of the old one.
+        do {
+            try await withTaskCancellationHandler { try await save(copy) } onCancel: { wish.end() }
+        } catch { throw VersionFailure(error, file: package.location) }
         let package = self.package, kept = copy.project
         let isThere = await Background.run {
             let read = package.project(in: version)
@@ -122,6 +135,10 @@ extension ProjectSession {
 
     /// The one way to change much of a project at once: a rename, an import, a replacement everywhere, a restore.
     /// The project is saved as a version first. If that fails nothing changes. The change is one undo.
+    ///
+    /// Whoever asks can take it back until the change is made, by cancelling the task they ask in. Then nothing changes, and
+    /// this throws `VersionFailure.cancelled`. A save that is under way ends without a trace. Only a version that was in the
+    /// file already stays there.
     /// - Parameters:
     ///   - name: what Undo calls it.
     ///   - version: what the version from before is called.
@@ -135,6 +152,7 @@ extension ProjectSession {
             finishComposing()
             // Written while the version was being saved? Then it lacks those words, and another one is needed.
             guard kept.project == project else { continue }
+            if Task.isCancelled { throw VersionFailure.cancelled }
             endRun()
             try change(name, at: place, body)
             return kept.version
@@ -221,4 +239,12 @@ extension ProjectSession {
         await flush()
         return kept
     }
+}
+
+/// Whether something is still wanted. It is asked for on the main thread, and the save looks from its own.
+private final class Wish: Sendable {
+    private let isOver = Atomic(false)
+
+    var holds: Bool { !isOver.load(ordering: .acquiring) }
+    func end() { isOver.store(true, ordering: .releasing) }
 }

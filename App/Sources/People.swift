@@ -26,6 +26,12 @@ final class PeopleController: NSViewController, KeyboardKeeper {
     /// Goes to words on the page to change them.
     var onWrite: (ProjectSession.Place) -> Void = { _ in }
     var onLeave: () -> Void = {}
+    var onRename: (ItemID) -> Void = { _ in }
+    /// See `CardPage.isAsking`.
+    var isAsking: Bool {
+        get { cardPage.isAsking }
+        set { cardPage.isAsking = newValue }
+    }
     /// Brings somebody to the pinboard.
     var onShowOnPinboard: (Subject) -> Void = { _ in }
     /// Before anything is kept, so that a letter being composed and the last words typed are in the book first.
@@ -41,6 +47,13 @@ final class PeopleController: NSViewController, KeyboardKeeper {
     /// The card that is open, under the identity it was opened with.
     private(set) var open: ItemID?
     private var visit = CardVisit()
+    /// What whoever has the card is called and was called, if they were just renamed. They are found again by it, also after an undo.
+    private var names: [String] = []
+    /// The card that is seen, if it is somebody's or some place's with a name.
+    var openName: ItemID? {
+        guard let open, !cardPage.view.isHidden, let entity = reader?.reading?.entity(open), entity.isNamed else { return nil }
+        return entity.id
+    }
     /// Several with one name, as long as the author is telling them apart. Nothing of it is kept yet.
     private(set) var separation: Separation?
     /// Chapters they opened or closed there.
@@ -90,6 +103,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         cardPage.onGo = { [weak self] place, isDone in self?.go(to: place, isDone) }
         cardPage.onWrite = { [weak self] in self?.go(to: $0, true, isToWrite: true) }
         cardPage.onCorrect = { [weak self] answer in self?.correct(answer) }
+        if reader != nil { cardPage.onRename = { [weak self] in self?.onRename($0) } }
         listPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.onAnswer = { [weak self] question, reply in self?.answer(question, reply) }
@@ -155,8 +169,10 @@ final class PeopleController: NSViewController, KeyboardKeeper {
     }
 
     private func showCard(isAnother: Bool = false) {
-        guard let open, let reader, let reading = reader.reading else { return }
-        guard let card = StoryCard(
+        guard let reader, let reading = reader.reading else { return }
+        // The reading knows somebody by their name, and gives another identity to another name.
+        if let id = open, let now = names.lazy.compactMap({ reading.found(id, called: $0) }).first { open = now }
+        guard let open, let card = StoryCard(
             open, in: reading, questions: visit.questions(of: reader.questions(about: open)), lost: reader.lostAnswers, at: point, follow: reader.place, chapter: chapter
         ) else {
             if cardPage.view.isHidden { closeCard() } else { cardPage.showGone() }
@@ -180,9 +196,16 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         session.attention.turned()
         point = place()
         open = id
+        names = []
         visit.open()
         showCard(isAnother: true)
         listPage.list.choose(reader?.reading.map { .entry($0.current(id)) })
+    }
+
+    /// Whoever has the card may get another name, or the old one back. The card stays with them.
+    /// - Parameter names: the new one and the old one.
+    func follow(_ id: ItemID, names: [String]) {
+        if let open, reader?.reading?.current(open) == id { self.names = names }
     }
 
     private func closeCard() {
@@ -231,6 +254,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
             switch answer {
             case .facts(let answers): try reader?.keep(answers)
             case .who(let answer): try reader?.keep(answer)
+            case .family(let answer): try reader?.keep(answer)
             case .join(let id, let other): try reader?.join(id, with: other)
             case .tellApart: break
             }

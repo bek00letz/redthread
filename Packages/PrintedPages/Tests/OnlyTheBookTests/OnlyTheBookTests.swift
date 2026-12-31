@@ -172,6 +172,41 @@ import WordFiles
             #expect(saved.contains(word) || sample.pictures.values.contains { (try? self.words(in: $0).contains(word)) == true }, "\(word) isn't in the project")
         }
 
+        for file in try await files(of: project, sample, in: folder) {
+            let words = try words(in: file.data)
+            #expect(sample.given.filter { !words.contains($0) } == [], "\(file.name) lacks these")
+            #expect(sample.kept.filter(words.contains) == [], "\(file.name) has these")
+            guard !file.data.starts(with: Data("%PDF".utf8)) else { continue }
+            let pictures = try ZipReader(file.data, parts: 1000).entries.keys.filter { $0.contains(/\.(jpe?g|png|pdf|tiff?)$/) }
+            #expect(pictures.count == sample.shown.count, "\(file.name): \(pictures.sorted())")
+        }
+    }
+
+    /// Whatever a reader can see is a text that a new name reaches. So a new place in the book can't be forgotten there.
+    @Test func aNewNameIsInEveryFile() async throws {
+        let sample = try Kept()
+        var project = sample.book.project
+        let folder = FileManager.default.temporaryDirectory.appending(path: "OnlyTheBook-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // Every word of the book is a name that becomes another one.
+        func new(_ old: String) -> String { "wv" + old.dropFirst(2) }
+        try project.rename(project.texts.compactMap { text in
+            let words = text.text.string as NSString
+            let parts = sample.given.compactMap { old -> Project.NameChange.Part? in
+                Range(words.range(of: old, options: .caseInsensitive)).map { .init($0, ExactString(new(old))) }
+            }
+            return parts.isEmpty ? nil : .init(text.place, was: text.text, parts: parts)
+        })
+        for file in try await files(of: project, sample, in: folder) {
+            let words = try words(in: file.data)
+            #expect(sample.given.filter { !words.contains(new($0)) } == [], "\(file.name) lacks the new names of these")
+            #expect(sample.given.filter(words.contains) == [], "\(file.name) still has these")
+        }
+    }
+
+    /// The book as every kind of file there is. No picture is asked for that readers don't see.
+    private func files(of project: Project, _ sample: Kept, in folder: URL) async throws -> [(name: String, data: Data)] {
         let asked = Asked(sample.pictures)
         var files: [(name: String, data: Data)] = []
         for (name, design) in [("PDF, manuscript", PageChoice(.manuscript, .a4).design), ("PDF, book", PageChoice(.book, .a5).design)] {
@@ -191,16 +226,7 @@ import WordFiles
         asked.forget()
         files.append(("Word", try WordExport.make(from: project, picture: asked.picture).data))
         #expect(asked.names == sample.shown, "In a Word file")
-
-        for file in files {
-            let words = try words(in: file.data)
-            #expect(sample.given.filter { !words.contains($0) } == [], "\(file.name) lacks these")
-            #expect(sample.kept.filter(words.contains) == [], "\(file.name) has these")
-        }
-        for file in files.suffix(2) {
-            let pictures = try ZipReader(file.data, parts: 1000).entries.keys.filter { $0.contains(/\.(jpe?g|png|pdf|tiff?)$/) }
-            #expect(pictures.count == sample.shown.count, "\(file.name): \(pictures.sorted())")
-        }
+        return files
     }
 
     /// Hands out pictures and remembers which.

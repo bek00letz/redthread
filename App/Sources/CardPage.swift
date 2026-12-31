@@ -17,6 +17,12 @@ final class CardPage: NSViewController {
     /// To the page, to write there.
     var onLeave: () -> Void = {}
     var onCorrect: (StoryCard.Correction.Answer) -> Void = { _ in }
+    /// Another name for them, everywhere. Nil where nothing can be changed.
+    var onRename: ((ItemID) -> Void)?
+    /// Whether the card may ask something. Not while the author answers questions elsewhere: one thing at a time.
+    var isAsking = true {
+        didSet { if isAsking != oldValue, isViewLoaded, let card, !isGone { foot.show(isAsking ? card.question : nil, isAtOnce: false) } }
+    }
     var onShowOnPinboard: (ItemID) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
     /// What can be done about an answer whose words are gone.
@@ -135,7 +141,7 @@ final class CardPage: NSViewController {
         ownPins.show(subject)
         list.show(new.rows, isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
-        foot.show(new.question, isAtOnce: isAnother)
+        foot.show(isAsking ? new.question : nil, isAtOnce: isAnother)
         if hadKeyboard, !foot.focus() { focus() }
     }
 
@@ -255,9 +261,11 @@ final class CardPage: NSViewController {
 
     private var moreItems: [NSMenuItem] {
         let corrections = (card?.corrections ?? []).map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
-        guard desk.session.isEditable, let subject else { return corrections }
+        // Who has no name of their own has no corrections either.
+        let rename = onRename.flatMap { rename in card.map { card in [NSMenuItem.doing("Rename everywhere…") { rename(card.id) }] } } ?? []
+        guard desk.session.isEditable, let subject else { return rename + corrections }
         let show = NSMenuItem.doing(Pinboard.showTitle) { [weak self] in self?.onShowOnPinboard(ItemID(subject.uuid)) }
-        return [show] + (corrections.isEmpty ? [] : [.separator()]) + corrections
+        return rename + [show] + (corrections.isEmpty ? [] : [.separator()]) + corrections
     }
 
     @objc private func goBack() { onBack() }

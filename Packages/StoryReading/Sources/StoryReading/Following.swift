@@ -1,4 +1,6 @@
 import ProjectModel
+import ProjectSession
+import StoryMemory
 
 /// Where words that were read are now.
 public struct FollowedPassage: Hashable, Sendable {
@@ -151,5 +153,26 @@ extension Project {
     func saysTheSame(as other: Project) -> Bool {
         decisions == other.decisions && items == other.items && worlds == other.worlds && findingRules == other.findingRules && kinds == other.kinds
             && kindAssignments == other.kindAssignments
+    }
+}
+
+extension BookReader {
+    /// Whose name these words are, or the caret is in. Nil for words such as "her father", which are nobody's name.
+    public func name(at place: ProjectSession.Place) -> ItemID? {
+        guard let reading, let section = session.project.sections[place.section], section.length >= place.range.upperBound else { return nil }
+        let start = section.location(at: place.range.lowerBound), words = start.offset...(start.offset + place.range.count)
+        return reading.record.entities.first { entity in
+            entity.isNamed && entity.mentions.contains { mention in
+                guard mention.passage.block == start.block, mention.passage.quote.string.first?.isUppercase == true, let now = self.place(of: mention.passage).passage else { return false }
+                return now.block == start.block && now.range.lowerBound <= words.lowerBound && words.upperBound <= now.range.upperBound
+            }
+        }?.id
+    }
+}
+
+extension BookReading {
+    /// Somebody whose identity went with their old name, found by one of their names.
+    public func found(_ id: ItemID, called name: String) -> ItemID? {
+        project.worlds.lazy.map { record.whoIsNow(id, called: ExactString(name), in: $0.id, project) }.first { record.entity($0) != nil }
     }
 }

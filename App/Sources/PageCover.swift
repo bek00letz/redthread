@@ -13,7 +13,7 @@ extension ProjectSplitController {
         guard host.cover !== page else { return page.focus() }
         // From one to the other, the place on the page is known already, and the keyboard is no longer there.
         let isFirst = !isPageCovered
-        putAway()
+        putAway(isPageOnly: true)
         if isFirst, let pages { keyboard?.setAside(pages.view) }
         host.cover(with: page)
         coverChanged()

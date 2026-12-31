@@ -29,6 +29,8 @@ final class ProjectSplitController: NSSplitViewController {
     let bar = MessageBarController()
     /// Find and replace, in the bar above the page and in the sidebar's place.
     private(set) lazy var find = FindController(self)
+    /// Another name everywhere, in the same place.
+    private(set) lazy var renaming = RenameController(self)
     private var sidebarItem: NSSplitViewItem?
     var pageItem: NSSplitViewItem?
     private var inspectorItem: NSSplitViewItem?
@@ -307,10 +309,10 @@ final class ProjectSplitController: NSSplitViewController {
         fitSidebar()
     }
 
-    /// The list of a search is in the sidebar's place. When that goes, nobody could see or close the search any more.
+    /// The list of a search or of a new name is in the sidebar's place. When that goes, nobody could see or close it any more.
     func endHiddenSearch() {
         var next = fit
-        if find.list.parent != nil, next.fitted(in: view.bounds.width, page: pageRoom)[.sidebar] == nil { find.close() }
+        if find.list.parent != nil || renaming.isShown, next.fitted(in: view.bounds.width, page: pageRoom)[.sidebar] == nil { closeLists() }
     }
 
     /// Shows the sidebar for a search, which is no choice about the sidebar itself.
@@ -407,7 +409,7 @@ final class ProjectSplitController: NSSplitViewController {
             return isWriting ? section.scenes.map { ExactString("\($0.id)") } : [section.title] + section.scenes.map(\.title)
         }
         updating?.cancel()
-        if project.sections.isEmpty { find.close() }
+        if project.sections.isEmpty { closeLists() }
         // Undo shows what it changes.
         if case .travel(_?) = change.cause, project.sections != previous.sections { showPage() }
         // The rows, their names and the count stay as they are until the author rests or turns to the app. Only a row that
@@ -503,10 +505,11 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     /// Something else takes the writing's place in the window. A search stays behind with nobody to close it, so it ends.
-    func putAway() {
+    /// - Parameter isPageOnly: the sidebar stays. A search is about the page and ends all the same, but a new name can go on.
+    func putAway(isPageOnly: Bool = false) {
         session.attention.turned()
         editor?.finishTyping()
-        find.close()
+        if isPageOnly { find.close() } else { closeLists() }
         rememberPlace()
     }
 

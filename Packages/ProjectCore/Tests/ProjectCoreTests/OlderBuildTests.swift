@@ -6,7 +6,7 @@ import Testing
 private let olderBuild = ProcessInfo.processInfo.environment["OLDER_BUILD"].map { URL(filePath: $0) }
 
 /// Books written by this code, in the hands of a build that people have. That build is a program of its own, made from
-/// its own file code by `Tools/OlderBuild/run.py`, which runs these tests. Without it they are skipped.
+/// its own code by `Tools/OlderBuild/run.py`, which runs these tests. Without it they are skipped.
 @Suite("With the builds people have", .enabled(if: olderBuild != nil, "Run Tools/OlderBuild/run.py"))
 struct OlderBuildTests {
     struct Failure: Error, CustomStringConvertible { let description: String }
@@ -162,6 +162,88 @@ struct OlderBuildTests {
         #expect(book.package.notices == [] && book.package.access == .editable && after.form == form)
         #expect(after.sections[book.chapter]?.plainText.contains("There") == true)
         #expect(after.sections[book.chapter]?.scenes.suffix(2) == before.sections[book.chapter]?.scenes.suffix(2))
+    }
+
+    @Test("A book in which somebody got another name everywhere is as good there as any other")
+    func renamed() throws {
+        var pinned = try Pinned()
+        try pinned.book.package.project.type("Mara mends boats. ", replacing: 0..<0, in: pinned.book.chapter, ids: &pinned.book.ids)
+        (pinned.book.package.project.title, pinned.book.package.project.author) = ("The boats of Mara", "Mara")
+        pinned.book.package.project.pages = PagePlan(kind: .book, size: .a5)
+        pinned.book.package.project.addPin(.note("What does Mara fear?"), at: PinPlace(x: 0, y: 400), ids: &pinned.book.ids)
+        try pinned.book.package.project.labelThread(#require(pinned.book.package.project.board?.threads.first).id, "Mara, same day?")
+        try pinned.book.package.save(to: pinned.book.file, options: Self.options)
+        pinned.book.package.keepVersion(named: "Before renaming", at: PictureRoomTests.start, ids: &pinned.book.ids)
+        try pinned.book.package.project.rename(pinned.book.package.project.texts.compactMap { text in
+            let range = (text.text.string as NSString).range(of: "Mara")
+            return range.location == NSNotFound ? nil : .init(text.place, was: text.text, parts: [.init(range.location..<range.location + range.length, "Ondine")])
+        })
+        try pinned.book.package.save(to: pinned.book.file, options: Self.options)
+        let kept = pinned.book.package.project, bytes = try contents(pinned.book.file)
+        #expect(kept.title == "The boats of Ondine")
+        #expect(kept.author == "Ondine")
+        #expect(kept.board?.threads.first?.label == "Ondine, same day?")
+        #expect(!kept.texts.contains { $0.text.string.contains("Mara") })
+
+        #expect(try older("look", pinned.path) == ["editable"])
+        try older("resave", pinned.path)
+        #expect(try contents(pinned.book.file) == bytes)
+        try older("write", pinned.path, "There", "12")
+        try pinned.book.reopen()
+        let now = pinned.book.package.project
+        #expect(now.board == kept.board && now.pages == kept.pages && now.title == kept.title && now.author == kept.author && pinned.book.package.notices == [])
+        #expect(now.sections[pinned.book.chapter]?.plainText.contains("Ondine mends boats.") == true)
+        // Going back there brings the old name back in the text. The board is of today.
+        try older("back", pinned.path, "Before renaming")
+        try pinned.book.reopen()
+        #expect(pinned.book.package.project.sections[pinned.book.chapter]?.plainText.contains("Mara mends boats.") == true)
+        #expect(pinned.book.package.project.board == kept.board && pinned.book.package.notices == [])
+    }
+
+    /// `related` and `not-related` came to 1.2 without a new number, and so may others.
+    @Test("Answers it doesn't know stay as they are while it edits, and it reads them as nothing at all")
+    func unknownAnswers() throws {
+        let kinds: [(Decision.Kind, ExactString)] = [
+            (.related, "married"), (.related, "parent"), (.notRelated, "siblings"), (.neverAsk, "related"),
+            // Nothing writes these. They stand for whatever comes next.
+            ("came-later", "same-thing"), (.neverAsk, "came-later"),
+        ]
+        func book(_ answers: [(Decision.Kind, ExactString)]) throws -> PictureRoomTests.Book {
+            var book = try PictureRoomTests.Book()
+            let world = try #require(book.package.project.worlds.first).id, before = book.package.project.decisions
+            try book.package.project.type(
+                "Tobias Hale opened the door. Mrs. Hale was already asleep, and Tobias did not wake her. Ada Hale had a brother. ",
+                replacing: 0..<0, in: book.chapter, ids: &book.ids
+            )
+            #expect(before.isEmpty)
+            for (kind, answer) in answers {
+                for names in [["Tobias Hale", "Mrs. Hale"], ["Mrs. Hale", "Tobias Hale"], ["Tobias", "Tobias Hale"]] as [[ExactString]] {
+                    book.package.project.addDecision(kind, answer: answer, names: names, in: world, ids: &book.ids)
+                }
+            }
+            try book.save()
+            return book
+        }
+        func read(_ book: PictureRoomTests.Book) throws -> [String] { try older("read", book.file.path, book.folder.file("Work").path) }
+
+        var answered = try book(kinds)
+        let kept = answered.package.project.decisions, file = answered.file.appending(path: "decisions.json"), before = try Data(contentsOf: file)
+        #expect(try kept.count == kinds.count * 3 && format(answered.file) == FormatVersion(major: 1, minor: 2))
+        // The same people and the same questions as without them. An answer it does know makes a difference.
+        let plain = try read(book([]))
+        #expect(plain.contains { $0.hasPrefix("asks who") }, "\(plain)")
+        #expect(try read(answered) == plain)
+        #expect(try read(book([(.neverAsk, "same-thing"), (.differentThings, "")])) != plain)
+
+        #expect(try older("look", answered.file.path) == ["editable"])
+        try older("write", answered.file.path, "There", "90")
+        try older("version", answered.file.path, "Made there")
+        try older("write", answered.file.path, "Later", "0")
+        #expect(try Data(contentsOf: file) == before)
+        try older("back", answered.file.path, "Made there")
+        try answered.reopen()
+        #expect(answered.package.notices == [] && answered.package.project.decisions == kept)
+        #expect(answered.package.project.sections[answered.chapter]?.plainText.contains("There") == true)
     }
 
     @Test("Every awkward board leaves the book open to it, and it leaves every awkward board as it was", arguments: try! ["odd", "broken"].flatMap { folder in

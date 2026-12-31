@@ -139,11 +139,11 @@ public struct WindowMemory: Codable, Hashable, Sendable {
 
     public init() {}
 
-    /// Tells a file that was just opened what the author decided about it, and what this Mac had read of it.
     public mutating func wasAsked(_ question: String) {
         asked = asked.filter { $0 != question }.suffix(199) + [question]
     }
 
+    /// Tells a file that was just opened what the author decided about it, and what this Mac had read of it.
     /// - Parameter address: of the project's file.
     func decide(for package: inout ProjectPackage, at address: String?) {
         func here(_ all: [PassedOver]) -> [String: String] {

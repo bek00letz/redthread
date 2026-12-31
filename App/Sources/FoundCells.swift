@@ -28,9 +28,11 @@ final class FoundChapterCell: NSTableCellView, ListCell {
         line.spacing = 6
         line.translatesAutoresizingMaskIntoConstraints = false
         addSubview(line)
+        let usual = heightAnchor.constraint(equalToConstant: Self.height)
+        usual.priority = .defaultHigh
         NSLayoutConstraint.activate([
             line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16), line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            line.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
+            line.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4), usual,
         ])
         dress(.list, isInHand: false)
     }
@@ -59,7 +61,7 @@ final class FoundChapterCell: NSTableCellView, ListCell {
 /// One place that was found: its sentence, with the words marked.
 final class FoundCell: NSTableCellView, ListCell {
     static let id = NSUserInterfaceItemIdentifier("Found")
-    private static var font: NSFont { .preferredFont(forTextStyle: .callout) }
+    static var font: NSFont { .preferredFont(forTextStyle: .callout) }
     private static var small: NSFont { .preferredFont(forTextStyle: .subheadline) }
     private static func line(_ font: NSFont) -> CGFloat { NSLayoutManager().defaultLineHeight(for: font) }
     static let height = (line(font) * 2 + 14).rounded(.up)
@@ -98,9 +100,13 @@ final class FoundCell: NSTableCellView, ListCell {
         line.spacing = 6
         line.translatesAutoresizingMaskIntoConstraints = false
         addSubview(line)
+        // For a list whose rows are as high as they need. Where they all have one height, that one holds.
+        let below = line.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -7)
+        below.priority = .defaultLow
         NSLayoutConstraint.activate([
             line.topAnchor.constraint(equalTo: topAnchor, constant: 7),
             line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16), line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            below,
         ])
     }
 
@@ -137,20 +143,25 @@ final class FoundCell: NSTableCellView, ListCell {
 
     private func dress() {
         guard let sentence else { return }
-        let quiet = RowLook(.scene, place, in: effectiveAppearance).words, strong = RowLook(.title, place, in: effectiveAppearance).words
-        let font = Self.font, text = NSMutableAttributedString()
-        func add(_ words: String, _ more: [NSAttributedString.Key: Any]) {
-            text.append(NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: isLeftOut ? quiet : strong].merging(more) { $1 }))
-        }
-        add(sentence.before, [:])
-        // Heavier and underlined, so that it is not a matter of colour. Words that will be gone are crossed out.
-        var mark: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: font.pointSize, weight: .bold)]
-        mark[sentence.state == .takenOut ? .strikethroughStyle : .underlineStyle] = NSUnderlineStyle.single.rawValue
-        add(sentence.words, mark)
-        add(sentence.after, [:])
-        words.attributedStringValue = text
-        spot.textColor = quiet
+        words.attributedStringValue = sentence.dressed(place, in: effectiveAppearance, isLeftOut: isLeftOut)
+        spot.textColor = RowLook(.scene, place, in: effectiveAppearance).words
     }
 
     @objc private func tick() { onTick() }
+}
+
+extension FoundSentence {
+    /// The sentence in a list, with the words marked.
+    /// - Parameter isLeftOut: nothing happens to it, so it is quieter than the others.
+    func dressed(_ place: RowLook.Place, in appearance: NSAppearance, isLeftOut: Bool) -> NSAttributedString {
+        let color = RowLook(isLeftOut ? .scene : .title, place, in: appearance).words, font = FoundCell.font, text = NSMutableAttributedString()
+        func add(_ words: String, _ more: [NSAttributedString.Key: Any] = [:]) {
+            text.append(NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: color].merging(more) { $1 }))
+        }
+        add(before)
+        // Heavier and underlined, so that it is not a matter of colour. Words that will be gone are crossed out.
+        add(words, [.font: NSFont.systemFont(ofSize: font.pointSize, weight: .bold), state == .takenOut ? .strikethroughStyle : .underlineStyle: NSUnderlineStyle.single.rawValue])
+        add(after)
+        return text
+    }
 }

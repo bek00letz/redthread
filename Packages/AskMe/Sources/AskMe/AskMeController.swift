@@ -104,11 +104,32 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
     public var placeForKeyboard: NSView? { question == nil ? column : note.placeToType }
     public func focus() { view.window?.makeFirstResponder(placeForKeyboard) }
 
-    /// The book was read. That only matters if there was nothing to ask: a question never changes under the author's eyes.
+    /// The book was read. If there was nothing to ask, there may be something now. A question never becomes another one under
+    /// the author's eyes.
     public func readingChanged() {
-        guard isShown, question == nil else { return }
+        if let question, let source {
+            let now = source.readAgain(question)
+            return now == question ? () : goOn(now)
+        }
+        guard isShown else { return }
         next(after: nil)
         if question != nil { focus() }
+    }
+
+    /// The author gave somebody or somewhere another name everywhere, maybe while this is open. It stays the same question, with
+    /// the note they began.
+    public func renamed(_ id: ItemID, to name: String, _ changes: [Project.NameChange]) {
+        guard let question, let source else { return }
+        goOn(source.renamed(question, id, to: name, raisedBy: question.raisedBy.following(changes)))
+    }
+
+    private func goOn(_ now: OwnQuestion) {
+        let isKnown = now.id == question?.id
+        question = now
+        guard isShown else { return }
+        if !isKnown { session.memory.wasAsked(now.id) }
+        put(now, among: sources.map { $0.questions() }, fades: false)
+        note.goOn(for: now.about, spoken: Self.spoken(now))
     }
 
     // MARK: Asking
@@ -124,12 +145,18 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
         note.end()
         question = new
         guard let new else { return column.show(nil, place: "", mayAskAnother: false) }
+        put(new, among: all)
+        note.begin(for: new.about, spoken: Self.spoken(new), goingOnIn: pin)
+    }
+
+    private static func spoken(_ question: OwnQuestion) -> String { "Your note. \(question.words)" }
+
+    private func put(_ question: OwnQuestion, among all: [[OwnQuestion]], fades: Bool = true) {
         let project = session.project
         column.show(
-            (new.words, QuotedSentence(for: new, in: project), new.who), place: Contents(project).fullName(of: new.section, in: project),
-            mayAskAnother: all.joined().contains { $0.id != new.id }
+            (question.words, QuotedSentence(for: question, in: project), question.who), place: Contents(project).fullName(of: question.section, in: project),
+            mayAskAnother: all.joined().contains { $0.id != question.id }, fades: fades
         )
-        note.begin(for: new.about, spoken: "Your note. \(new.words)", goingOnIn: pin)
     }
 
     /// Without a word about the one before. What was written about it stays.

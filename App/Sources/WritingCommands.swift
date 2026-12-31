@@ -83,7 +83,7 @@ extension ProjectSplitController {
 
     @objc func renameRow(_ sender: Any?) {
         guard let item = target(sender), session.canChange(item.id) else { return NSSound.beep() }
-        find.uncoverSidebar()
+        uncoverSidebar()
         if !isSidebarShown { toggleSidebar(sender) }
         if !sidebar.isListed(item.id) { show(only: nil) }
         sidebar.beginNaming(item.id)
@@ -94,7 +94,7 @@ extension ProjectSplitController {
     /// Moves the marked row one step. It works in the list and while writing, so the list has to be seen.
     func stepRow(_ step: RowStep) {
         if sidebar.naming != nil || sidebar.filter != nil { return NSSound.beep() }
-        find.uncoverSidebar()
+        uncoverSidebar()
         if !isSidebarShown { toggleSidebar(nil) }
         // Letters just typed can still be waiting to be listed.
         editor?.finishTyping()
@@ -167,7 +167,7 @@ extension ProjectSplitController {
 
     @objc func goToSidebar(_ sender: Any?) {
         if !isSidebarShown { toggleSidebar(sender) }
-        if find.isListShown { find.focus() } else { sidebar.focus() }
+        if find.isListShown { find.focus() } else if renaming.isShown { renaming.focus() } else { sidebar.focus() }
     }
 
     @objc func showPreviousChapter(_ sender: Any?) { step(-1) }

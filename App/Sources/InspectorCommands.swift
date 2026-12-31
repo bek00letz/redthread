@@ -25,6 +25,7 @@ extension ProjectSplitController {
         people.place = { [weak self] in self?.editor?.section }
         people.onLeave = { [weak self] in self?.focusText() }
         people.onLook = { [weak self] in self?.look(at: $0) }
+        people.onRename = { [weak self] in self?.renaming.open($0) }
         people.onWrite = { [weak self] in self?.write(after: $0) }
         people.cardPage.selectedWords = { [weak self] in self?.selectedWords }
     }
@@ -94,10 +95,11 @@ extension ProjectSplitController {
 
     /// Shows the words something on a card comes from. The keyboard stays in the card, because the author often looks at
     /// one after the other. After a click on a button it can still be on the page, whose caret is somewhere else.
-    private func look(at place: ProjectSession.Place) {
+    /// - Parameter list: the list that led there, if it isn't the card.
+    func look(at place: ProjectSession.Place, from list: NSView? = nil) {
         rememberPlace()
         showPage()
-        if isOnPage(view.window?.firstResponder as? NSView) { inspector.people.focus() }
+        if isOnPage(view.window?.firstResponder as? NSView) { if let list { view.window?.makeFirstResponder(list) } else { inspector.people.focus() } }
         editor?.look(at: place)
     }
 

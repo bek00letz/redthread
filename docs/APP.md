@@ -11,7 +11,7 @@
 ## Rules
 
 - **Every change goes through `ProjectSession.change`.** That is what puts it in undo, the journal and the file. A view never keeps its own copy of the text; it hears of every change through `observe`.
-- **`KeyboardDesk` gives the keyboard back to where the author was writing,** when anything closes: a popover, a panel, a bar, or what stands in the page's place. That is the page, a title or a note, with the caret at the same letter. AppKit loses the keyboard when a field in a popover was done with typing, or when a view goes out of the window, and it selects all of a title it gives it back to. A view that goes calls `giveKeyboardBack`, and popovers need nothing. Something new to write in is a `PlaceToType` (`KeyboardTests`). **Nobody types where they can't look:** a hidden view with the keyboard counts as nobody, and before every key it goes to the nearest `KeyboardKeeper` around it that is seen, or to what is seen in the page's place. Whatever stands there is an `InPlaceOfPage`, and `PageHost.cover` gives it the keyboard. `SmallPanel` does the same for what it opens. So no button and no menu item has to remember it (`KeyboardDeskTests`). `PinboardTests.testOneLetterAfterEveryWayInAndOut` types a letter after every way in and out and compares the whole book. A new way belongs in its list. **A sheet leaves the keyboard alone:** a question, the print window and the window that saves are windows of their own, and when the last of them closes, whoever had the keyboard in the project has it still. Nothing may give it to the page then.
+- **`KeyboardDesk` gives the keyboard back to where the author was writing,** when anything closes: a popover, a panel, a bar, or what stands in the page's place. That is the page, a title or a note, with the caret at the same letter. AppKit loses the keyboard when a field in a popover was done with typing, or when a view goes out of the window, and it selects all of a title it gives it back to. A view that goes calls `giveKeyboardBack`, and popovers need nothing. Something new to write in is a `PlaceToType` (`KeyboardTests`). **Nobody types where they can't look:** a hidden view with the keyboard counts as nobody, and before every key it goes to the nearest `KeyboardKeeper` around it that is seen, or to what is seen in the page's place. Whatever stands there is an `InPlaceOfPage`, and `PageHost.cover` gives it the keyboard. `SmallPanel` does the same for what it opens. So no button and no menu item has to remember it (`KeyboardDeskTests`). `PinboardTests.testOneLetterAfterEveryWayInAndOut` types a letter after every way in and out and compares the whole book. A new way belongs in its list. If the view that had it is hidden or taken out while the panel around it is still seen, the keyboard stays in the panel (`KeyboardKeeper`). A field that only let go of it is done, and leads back to the page. **A sheet leaves the keyboard alone:** a question, the print window and the window that saves are windows of their own, and when the last of them closes, whoever had the keyboard in the project has it still. Nothing may give it to the page then.
 - **The + button only adds.** A new scene has its own button beside it, and what the book has already isn't there. The Section menu has everything, also the way to a part that exists.
 - **`SmallPanel` is every popover:** the word count, the text styles, a footnote. One that fades out counts as closed, so a press on its button opens it again at once. Each opening has a popover of its own, because AppKit doesn't show a fading one again. The click that closes a panel doesn't open it again (`wasClosedByThisClick`). It hangs from an anchor nobody can hit, because AppKit eats a click on the view a popover hangs from. Don't ask `isShown`, and don't make an `NSPopover` anywhere else (`SmallPanelTests`).
 - **`UndoDesk` decides who answers Undo and Redo.** Both menu items end there. In a text field they belong to the typing in that field, and with nothing left nothing happens: the book could change out of sight. A change to the book made from inside the field takes its turn among the typing, and a replacement can be taken back from any field while it is the latest change. Everywhere else the one with the keyboard answers, and in a sheet or popover the project it hangs on.
@@ -210,7 +210,7 @@ Words never disappear without a word, however they arrive.
 
 ## Versions
 
-- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
+- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing. It is asked for in a task, and whoever closes the list or presses Escape before the change is made cancels that task: nothing changes, and a save that is under way ends without a version. Only one that was in the file by then stays.
 - **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need. Copies are written in the order they were handed over (`ProjectDocument.leaving`), and each save hears only about its own.
 
 - **An older version is drawn by the page itself.** `ProjectSession(lookingAt:)` has no file and no journal and refuses every change, so `SectionEditor` shows it like any chapter. There is no second renderer.
@@ -224,7 +224,7 @@ Words never disappear without a word, however they arrive.
 - **One label speaks for a whole row,** and says all of it (`RowWords`, `SpokenLabel`, `SidebarLabel`). The view of the row is no element itself: it would lie over the row, and nothing that points at the row could reach it.
 - **Whether a label or a picture is spoken is decided by its cell** (`isSpoken`, `speakAsHeading`). AppKit ignores `setAccessibilityElement(false)` on the view of a control, and `true` makes it an element without a kind.
 - **What lies over a list stays out of drags.** Don't register it for any type, and AppKit gives the drag to the list behind it. AppKit scrolls only where nothing lies over the list, so the list scrolls itself beyond that (`DropOutline.scrollPastTheEdge`).
-- **A list never takes drags itself. The frame it stands in does** (`MarginScroll.takeDrops`, `Packages/ListDrops`). When something is let go, AppKit looks which view is under the pointer and refuses the drop if it is another than the one it last asked, and while the pointer is held still it doesn't look. The end of a list can scroll past the pointer, and the row would be lost. A list whose rows are dragged is a `DropOutline`: it asks again whenever it moved, also in the moment of letting go, and counts what is held beyond its rows as held at the first or the last. `DropTests` lets go at every moment, off screen, with a stand-in that does what AppKit does (`Hand`).
+- **A list never takes drags itself. The frame it stands in does** (`MarginScroll.takeDrops`, `Packages/ListDrops`). When something is let go, AppKit looks which view is under the pointer and refuses the drop if it is another than the one it last asked, and while the pointer is held still it doesn't look. The end of a list can scroll past the pointer, and the row would be lost. A list whose rows are dragged is a `DropOutline`: it asks again whenever it moved, also in the moment of letting go, and counts what is held beyond its rows as held at the first or the last. While something else stands in the sidebar's place, such as the list for a new name, nothing lands in either: a row held since before flies back (`DropClip`). `DropTests` lets go at every moment, off screen, with a stand-in that does what AppKit does (`Hand`).
 - **A view that passes dragging messages on names each one the other view answers.** Calling one it doesn't answer ends the app.
 - **`VersionFailure(error)` turns any error into words about versions.** Don't cast to it yourself: that made the compiler crash in Release.
 - **Footnotes on a marked page are numbered by `MarkedSection`.** One that is still there has the number it has now, a cut one keeps its old number, crossed out.
@@ -282,6 +282,17 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | The author removes a picture while another part of the project may still arrive | It is removed. The panel says before that such a part would show the note as well |
 | Saving fails | With the next pause, a bar that stays until it works, with one thing to do |
 
+## Rename everywhere
+
+- **It is opened from the card's “…”, a right click on the name, and Edit, Find.** The last one is about the name the caret is in, or else about the open card. There is no button for it.
+- **`RenameController` keeps the list, `RenameList` has every word on it.** The list stands where a search in the project stands, and only one of the two is open.
+- **The places are found once for each new name,** beside the writing and one at a time. Answers use the same plan again, so they show at once.
+- **While somebody writes, the list stays as it is.** It catches up when they rest. An answer holds where its sentence still reads the same (`RenameDraft.follow`).
+- **Nothing changes that wasn't shown.** If the button is pressed before the list has caught up, it catches up first. If something is new then, that is said and nothing changes (`RenameList.hasNews`).
+- **While the list is open, the card asks nothing** (`CardPage.isAsking`).
+- **If somebody has the new name already,** the list asks first whether they are the same. If not, the change keeps which of the two is meant where, as with people told apart.
+- **The card stays with whoever was renamed.** The reading knows people by their names, so the card looks for them under the new name, and after an undo under the old one.
+
 ## Messages
 
 One bar above the page, one message at a time (`MessageQueue`, tested without a window). `Message` has to say its kind, or it doesn't compile. The most important comes first, in the order of `ProjectWindowController.refreshMessages`.
@@ -312,7 +323,7 @@ One bar above the page, one message at a time (`MessageQueue`, tested without a 
 | What a Word or Pages document brought along | `news`, and only the first time the book is opened |
 | A PDF or an e-book was saved with something missing, or couldn't be saved | `risk` |
 | Pages are being printed or saved, after a second | `news`, until it is done |
-| Replaced or removed, a version is saved, chapters and scenes are changed, a file is smaller, a picture is gone, exported, something wasn't pasted, no room for a second page | `news`, for six seconds from when it is seen |
+| Replaced, renamed or removed, a version is saved, chapters and scenes are changed, a file is smaller, a picture is gone, exported, something wasn't pasted, no room for a second page | `news`, for six seconds from when it is seen |
 
 A bar that leaves at the first letter leaves its room behind until the author turns to the app (`MessageBarController.isEmpty`). At the top of a chapter the page would move up otherwise, with the line being written.
 
@@ -345,7 +356,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **`TakingView` stands for somebody,** such as a card in the panel: it answers with a ring before it takes anything. A note in it takes words for itself and passes files and pictures on (`JottingEditor.pass`). `OwnPinsView` shows what belongs to them. Its notes are those of the board, not copies.
 - **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageCover.swift` is the one way in and out for whatever does so, the pinboard, the question and the book as pages alike. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
 - **What the sidebar lists is what can be pinned.** A chapter whose only scene isn't listed is meant as a whole. Beside a scene the panel shows what belongs to it and to its chapter.
-- **Renaming someone** offers the author's own notes as a group of their own (`RenamePlan.ownNotes`). Clippings, links and PDFs are never changed. The window for it isn't in the app yet.
+- **Renaming someone** offers the author's own notes as a group of their own (`RenamePlan.ownNotes`), only if there are any, with the words on threads. Clippings, links and PDFs are never changed. Choosing a pinned note in the list shows it on the board.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it, light and dark, narrow and empty.
 
 ## Ask me something
@@ -354,6 +365,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 
 - **A `QuestionSource` finds questions of one kind.** For each it gives an identity that stays the same, the question, the exact words that raised it (`Passage`), the section they stand in, whom a note belongs to, and who may be refused. A new kind, such as a model that wonders about things nobody explained, is one more source and changes nothing else. A question without words in the book that raised it can't be made.
 - **It stays the same question until the author is done with it** (`AskMeController.closed`). Older versions or a minimised window only hide it, and whoever goes to its sentence finds it again. A hole there is offered as from the list of holes; other words get the caret behind them.
+- **A new name everywhere doesn't end a question.** `AskMeController.renamed` keeps it the same one, with the new name in it and in the note that was begun. An identity can go with the old name, so after the next reading the question looks up who that is now (`QuestionSource.readAgain`).
 - **`NextQuestion` is the only one who chooses.** Each source has the same chance. What was asked lately is in `WindowMemory.asked`, on this Mac only and without the words.
 - **Who is little known** is decided by the reading (`BookReader.littleKnown`): named in four paragraphs or more, in at least two scenes, at most one thing on their card, nothing the author wrote about them. A place only counts if somebody is there in the story (`FactReading.isSomebodyThere`), so a city that is only named never comes up.
 - **`NewNoteView` writes a new note from anywhere in the app.** The first letter pins it, and brings whoever it belongs to into the book in the same undo (`JottingEditor.beforeNew`).
@@ -374,8 +386,12 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 
 `.github/workflows/packages.yml` tests every other package a change can affect, all on one Mac. `Tools/PackageChecks/choose.py` works out which, from the Package.swift files, so a new package needs no workflow of its own.
 
+The ids in the Xcode project are written by hand, and git merges two branches that took the same one without a word. `Tools/PackageChecks/xcode_project.py` finds that, what a merge lost, and a package the app imports and doesn't link.
+
 With ProjectCore, `Tools/OlderBuild/run.py` also checks that the builds people have can go on with books from this one. When a build is installed anywhere, its commit goes into `Tools/OlderBuild/builds.txt`.
 
 `.github/workflows/app.yml` tests ProjectSession and ProjectEditor, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).
 
 On anybody's own Mac, ProjectEditor's tests can't put a window on the screen, take the keyboard or reach the clipboard: the target `OffScreen` sees to that by being linked, and a test that needs a screen says `.needsScreen`, runs on GitHub and is skipped elsewhere. `Tools/PackageChecks/off_screen.py` fails when any other package test or tool makes or shows a window, or uses the real clipboard.
+
+A closure written in code of the main actor belongs to it, and Swift ends the app when the system calls it on another thread. `Tools/PackageChecks/called_by_system.py` asks the compiler which closures those are, follows each to the system function it goes to, and fails unless that function is known to call back on the main thread. The remedy is `{ @Sendable ... in }`. It doesn't see closures that are kept in a property first, or on which queue a `DispatchWorkItem` runs.

@@ -10,6 +10,8 @@ extension VersionFailure {
         case bringingBack(String?)
         /// Words that were found.
         case replacing, removing
+        /// Somebody or somewhere, everywhere.
+        case renaming
         /// The chapters and scenes, as they were arranged on a copy.
         case arranging
         /// Pictures that only the file still has.
@@ -26,6 +28,7 @@ extension VersionFailure {
         case .bringingBack(let name?): "\(Quoted.name(name)) wasn’t brought back"
         case .bringingBack(nil): "The version wasn’t brought back"
         case .replacing: "The words weren’t replaced"
+        case .renaming: "The name wasn’t changed"
         case .removing: "The words weren’t removed"
         case .arranging: "The chapters and scenes weren’t changed"
         case .lookingAtPictures: "The pictures in the file can’t be looked at"
@@ -38,7 +41,7 @@ extension VersionFailure {
         case .saving: "Your writing is safe in \(app)."
         case .looking: "Nothing is lost. Your writing is still here."
         case .bringingBack: "Nothing was changed."
-        case .replacing, .removing, .lookingAtPictures, .removingPictures, .keeping: "Nothing was changed."
+        case .replacing, .renaming, .removing, .lookingAtPictures, .removingPictures, .keeping: "Nothing was changed."
         case .arranging: "Your book is as it was."
         }
         let advice = switch self {
@@ -60,6 +63,7 @@ extension VersionFailure {
                     : "\(parts.count) chapters of this version can’t be read, and they would be lost. You can bring back the others one by one."
         case .noSuchSection: "It isn’t in this version, or it can’t be read there."
         case .pictures(let doubt): doubt.advice
+        case .cancelled: "It was stopped before anything changed."
         }
         return Explanation(title, "\(calm) \(advice)")
     }

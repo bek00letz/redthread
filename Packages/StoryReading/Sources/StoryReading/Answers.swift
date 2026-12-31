@@ -17,6 +17,7 @@ private enum Kept {
     case memory(AuthorAnswer, called: String? = nil)
     case fact(FactAnswer, called: String? = nil)
     case time(TimeAnswer, called: String? = nil)
+    case family(FamilyAnswer)
     case dismissed(AskedQuestion)
 }
 
@@ -73,6 +74,7 @@ extension BookReader {
         case (.whose(let fact), .one(let who)): return [.fact(.fact(try now(fact.words), of: who, fact.kind), called: try name(who))]
         case (.whose(let fact), .notOne(let who)): return [.fact(.notAbout(try now(fact.words), who), called: try name(who))]
         case (.whose(let fact), _): return [.fact(.notAFact(try now(fact.words)))]
+        case (.family(let tie), _): return [.family(FamilyAnswer(try name(tie.one), try name(tie.two), tie.relation, in: tie.world, isTrue: reply == .yes))]
         case (.twoFacts(let pair), _): return [.fact(.bothRight(try now(pair.first.words), try now(pair.second.words), pair.first.conclusion, pair.second.conclusion))]
         case (.dates(let mismatch), _): return [.time(.fits(try mismatch.passages.map(now)))]
         case (.countedFrom(let distance), .from(let words)): return [.time(.distance(try now(distance.passage), from: try now(words)))]
@@ -123,7 +125,7 @@ extension BookReader {
             // A date is in the words themselves.
             case .dates:
                 conclusion == nil && question.passages.contains { place(of: $0).passage.map { $0.block == words.block && $0.range.overlaps(words.range) } ?? false }
-            case .who, .whose, .countedFrom: false
+            case .who, .whose, .family, .countedFrom: false
             }
             if isMeant { settled(question, by: decisions) }
         }
@@ -151,6 +153,9 @@ extension BookReader {
         case .anchor, .distance, .realHistory, .sameTime, .born, .fits: break
         }
     }
+
+    /// The same about who is family.
+    public func keep(_ answer: FamilyAnswer) throws { _ = try keep([.family(answer)]) }
 
     private func name(_ id: ItemID) throws -> String {
         guard let name = reading?.entity(id)?.label ?? session.project.item(id)?.name.string else { throw AnswerProblem.wordsChanged }
@@ -196,6 +201,7 @@ extension BookReader {
                 case .memory(let answer, let name): made.append(project.keep(answer, called: name, ids: &ids))
                 case .fact(let answer, let name): made.append(project.keep(answer, called: name, ids: &ids))
                 case .time(let answer, let name): made += project.keep(answer, called: name, ids: &ids).map { [$0] } ?? []
+                case .family(let answer): made.append(project.keep(answer, ids: &ids))
                 case .dismissed(let asked):
                     made.append(project.addDecision(
                         .neverAsk, passages: asked.passages, answer: asked.kind.name, names: asked.names.map { ExactString($0) },

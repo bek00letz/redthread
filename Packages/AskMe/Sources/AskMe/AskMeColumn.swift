@@ -44,7 +44,8 @@ final class AskMeColumn: NSView {
     /// - Parameters:
     ///   - asked: nil when there is nothing to ask.
     ///   - place: what the chapter is called.
-    func show(_ asked: (words: String, sentence: QuotedSentence?, who: String?)?, place name: String, mayAskAnother: Bool) {
+    ///   - fades: not for the same question with another name in it.
+    func show(_ asked: (words: String, sentence: QuotedSentence?, who: String?)?, place name: String, mayAskAnother: Bool, fades: Bool = true) {
         isAsking = asked != nil
         nothing.isHidden = isAsking
         for part in [question, place, note].compactMap(\.self) as [NSView] { part.isHidden = !isAsking }
@@ -56,7 +57,7 @@ final class AskMeColumn: NSView {
             never.words = asked.who.map { "Don’t ask about \($0)" } ?? ""
         }
         dress()
-        guard window?.isVisible == true else { return }
+        guard fades, window?.isVisible == true else { return }
         for part in [question, place, nothing] as [NSView] where !part.isHidden {
             part.alphaValue = 0
             NSAnimationContext.runAnimationGroup { context in
@@ -180,9 +181,10 @@ final class PlaceButton: NSButton {
     /// As a hole looks on the page, and empty: a word or two are missing.
     private static func gap(_ font: NSFont) -> NSTextAttachment {
         let size = NSSize(width: (font.pointSize * 3).rounded(), height: (font.ascender - font.descender).rounded(.up)), gap = NSTextAttachment()
-        gap.image = NSImage(size: size, flipped: false) { room in
-            let radius = max(3, (font.pointSize / 5).rounded())
-            HoleLook.tint.setFill()
+        let radius = max(3, (font.pointSize / 5).rounded()), tint = HoleLook.tint
+        // The system draws it when it needs it, on any thread.
+        gap.image = NSImage(size: size, flipped: false) { @Sendable room in
+            tint.setFill()
             NSBezierPath(roundedRect: room, xRadius: radius, yRadius: radius).fill()
             return true
         }

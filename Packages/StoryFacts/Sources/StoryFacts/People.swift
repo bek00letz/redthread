@@ -23,7 +23,8 @@ struct People: Hashable, Sendable {
             for token in page.tokens {
                 guard let name = token.name else { continue }
                 if case .known(let kind) = name.kind { kinds[name.item] = kind }
-                if name.isSure, let title = page.language.value("title", token.key) { titles[name.item] = title }
+                // "Uncle Tobin", and not somebody whose name is King.
+                if name.isSure, page.text.words(at: token.range).contains(where: \.isWhitespace), let title = LanguageRules.pronoun(ofTitle: token.key) { titles[name.item] = title }
             }
             // A letter names whom it is written to, and its "he" is somebody else.
             guard page.kind != .letter else { continue }

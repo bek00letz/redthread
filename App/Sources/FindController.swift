@@ -21,6 +21,8 @@ final class FindController {
     /// The page they are marked on.
     private weak var markedPage: SectionEditor?
     private var telling: DispatchWorkItem?
+    /// The words that are being replaced. Whoever closes the search before that takes it back.
+    private var replacing: Task<Void, Never>?
 
     init(_ split: ProjectSplitController) {
         self.split = split
@@ -41,6 +43,7 @@ final class FindController {
         guard let editor = split.editor else { return }
         split.showPage()
         editor.finishTyping()
+        split.renaming.close()
         let place = editor.selection
         if let words { look(words) } else if search.query.words.isEmpty, let shared = Self.shared { look(shared) }
         let isReplacing = (isReplacing ?? search.isReplacing) && canReplace
@@ -64,6 +67,7 @@ final class FindController {
         let hadKeyboard = [bar.view, list.view].contains { isIn($0) }
         hideBar()
         hideList()
+        replacing?.cancel()
         search.close()
         arrivedAt = nil
         guard hadKeyboard, let editor = split.editor else { return }
@@ -188,16 +192,17 @@ final class FindController {
     }
 
     func replaceAll() {
+        guard !search.isAtWork else { return }
         split.editor?.finishTyping()
         let verb = search.verb, isRemoving = search.isRemoving
-        Task {
+        replacing = Task {
             do throws(VersionFailure) {
                 let count = try await search.replaceAll(undoName: { "\(verb) \($0.formatted())" }, keeping: search.versionName)
                 guard count > 0 else { return }
                 UndoDesk.shared.offer(split.session)
                 (split.view.window?.windowController as? ProjectWindowController)?.say(.replaced(count, isRemoved: isRemoving))
             } catch {
-                explain(error)
+                if error != .cancelled { explain(error) }
             }
         }
     }
@@ -247,6 +252,7 @@ final class FindController {
             MainMenu.item("Find…", #selector(ProjectSplitController.findInChapter(_:)), "f"),
             MainMenu.item("Find in project…", #selector(ProjectSplitController.findInProject(_:)), "f", [.command, .shift]),
             replaceItem(),
+            ProjectSplitController.renameEverywhereItem(),
             nextItem(), previousItem(),
             MainMenu.item("Use selection for find", #selector(ProjectSplitController.useSelectionForFind(_:)), "e"),
             MainMenu.item("Jump to selection", #selector(ProjectSplitController.jumpToSelection(_:)), "j"),
@@ -301,6 +307,7 @@ extension ProjectSplitController {
         switch item.action {
         case #selector(findInChapter(_:)), #selector(findInProject(_:)), #selector(jumpToSelection(_:)): return editor != nil
         case #selector(findAndReplace(_:)): return editor != nil && session.isEditable
+        case #selector(renameEverywhere(_:)): return (item as? NSMenuItem)?.representedObject != nil || nameToChange != nil
         case #selector(findNext(_:)), #selector(findPrevious(_:)): return editor != nil && !(find.search.isOpen && find.search.result.matches.isEmpty)
         case #selector(useSelectionForFind(_:)): return find.selectedWords != nil
         case #selector(toggleMatchCase(_:)): return option(find.search.query.matchesCase)

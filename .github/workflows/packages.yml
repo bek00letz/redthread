@@ -45,12 +45,19 @@ jobs:
           # A pull request is checked as it would be after merging. The commit before that is main.
           fetch-depth: 2
       - name: Test the rule
-        run: python3 Tools/PackageChecks/test_choose.py
+        run: |
+          python3 Tools/PackageChecks/test_choose.py
+          python3 Tools/WhoIsWho/test_run.py
       - name: No test or tool shows a window or uses the clipboard of whoever runs it
         if: ${{ !cancelled() }}
         run: |
           python3 Tools/PackageChecks/test_off_screen.py
           python3 Tools/PackageChecks/off_screen.py
+      - name: The Xcode project holds together
+        if: ${{ !cancelled() }}
+        run: |
+          python3 Tools/PackageChecks/test_xcode_project.py
+          python3 Tools/PackageChecks/xcode_project.py
       - name: Choose
         id: choose
         run: |
@@ -95,6 +102,10 @@ jobs:
           WORD_SAMPLES: ${{ runner.temp }}/samples
           EBOOK_SAMPLES: ${{ runner.temp }}/ebooks
         run: python3 Tools/PackageChecks/run.py $PACKAGES
+      # Nobody may lose a book because another build opened it.
+      - name: The builds people have open its books, and lose nothing
+        if: ${{ !cancelled() && contains(fromJSON(needs.choose.outputs.packages), 'Packages/ProjectCore') }}
+        run: python3 Tools/OlderBuild/run.py
       - name: Crash reports
         if: failure()
         run: |

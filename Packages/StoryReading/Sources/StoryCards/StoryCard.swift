@@ -89,7 +89,7 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
     /// Something the author can say without being asked.
     public struct Correction: Hashable, Sendable {
         public enum Answer: Hashable, Sendable {
-            case facts([FactAnswer]), who(AuthorAnswer)
+            case facts([FactAnswer]), who(AuthorAnswer), family(FamilyAnswer)
             /// Show the places where the name stands: `BookReader.separation(of:)`.
             case tellApart(ItemID)
             /// These two are one, or everybody with this name is if there is no second: `BookReader.join(_:with:)`.
@@ -169,6 +169,7 @@ extension StoryCard {
         }
 
         var rows: [Row] = []
+        let family = reading.family(of: entity.id)
         let order = StoryOrder(reading.project.outline), all = reading.facts(about: entity.id)
         // People and places change as the story goes on. What is told as already past was so before.
         let changing = Set(table.filter(\.canChange).map(\.kind))
@@ -183,6 +184,8 @@ extension StoryCard {
             let others = kind == .inside ? ties.filter { $0.inner == entity.id }.map(\.outer) : kind == .holds ? ties.filter { $0.outer == entity.id }.map(\.inner) : []
             let title = CardWords.title(kind)
             part = others.uniqued().compactMap { reading.entity($0) }.map { .card($0.id, name: reading.title($0), heading: title) } + part
+            // What the author said, or the name itself does: "Mrs. John Vance". What may be is a question.
+            if kind == .ties { part = family.map { .card($0.id, name: "\(reading.entity($0.id).map(reading.title) ?? ""), \($0.relative.rawValue)", heading: title) } + part }
             if !part.isEmpty { rows += [.heading(title)] + part }
         }
         if rows.isEmpty, later.isEmpty { rows.append(.note(entity.kind == .unknown ? "Facts come once it’s clear what this is." : "No facts found yet.")) }
@@ -221,6 +224,7 @@ extension StoryCard {
                 + (others.count == 1 ? [] : [Correction(title: "They are all one \(thing)", answer: .join(entity.id, with: nil))])
             return
         }
+        let whose = CardWords.whose(name)
         corrections = !entity.isNamed ? [] : [
             known == nil || entity.mentions.count < 2 ? nil : Correction(
                 title: "This is \(CardWords.several(reading.record.signsOfSeveral(entity.id).count, isPlace: known == .place).lowercased())…", answer: .tellApart(entity.id)
@@ -228,7 +232,11 @@ extension StoryCard {
             entity.kind == .known(.person) ? nil : Correction(title: "This is a person", answer: .who(.kind(entity.label, .person, in: entity.world))),
             entity.kind == .known(.place) ? nil : Correction(title: "This is a place", answer: .who(.kind(entity.label, .place, in: entity.world))),
             Correction(title: "This is no person and no place", answer: .who(.notAName(entity.label, in: entity.world))),
-        ].compactMap { $0 }
+        ].compactMap { $0 } + family.map { one in
+            var answer = one.answer
+            answer.isTrue = false
+            return Correction(title: "\(reading.entity(one.id).map(reading.title) ?? "") isn’t \(whose) \(one.relative.rawValue)", answer: .family(answer))
+        }
     }
 
     /// That this is more than one, for where two things said of them don't match.

@@ -75,6 +75,38 @@ struct ComingInTests {
         #expect(!table.desk.reader.canRead(table.clipboard { $0.writeObjects([files[3].0 as NSURL]) }))
     }
 
+    /// An app that promises files, and writes them on the queue it is given, as the system has it done.
+    private final class Promise: NSFilePromiseReceiver {
+        var files: [(name: String, data: Data)] = []
+        override var fileNames: [String] { files.map(\.name) }
+        override func receivePromisedFiles(atDestination folder: URL, options: [AnyHashable: Any] = [:], operationQueue: OperationQueue, reader: @escaping (URL, (any Error)?) -> Void) {
+            nonisolated(unsafe) let files = files, reader = reader
+            operationQueue.addOperation {
+                for file in files {
+                    let place = folder.appending(path: file.name)
+                    do { try file.data.write(to: place); reader(place, nil) } catch { reader(place, error) }
+                }
+            }
+        }
+    }
+
+    @Test("A file that is only promised, as Photos does it, comes a moment later and from another thread", .timeLimit(.minutes(1)))
+    func promised() async {
+        let first = Promise(), second = Promise()
+        first.files = [("1 Boat.png", InventedText.drawing(width: 60, height: 90)), ("2 Oil.txt", Data("Paid in oil.".utf8))]
+        second.files = [("3 Tides.pdf", Self.pdf(pages: 1))]
+        var found: [Incoming] = []
+        await withCheckedContinuation { done in
+            let comes = table.desk.reader.receive([first, second]) {
+                found = $0
+                done.resume()
+            }
+            if !comes { done.resume() }
+        }
+        #expect(found.map { if case .pin(let content, _, _) = $0 { PinFace.kind(content) } else { "" } } == ["Picture", "Clipping", "PDF"])
+        #expect(!table.desk.reader.receive([]) { _ in })
+    }
+
     @Test("Somebody dragged from a list is a card here, and a stranger in every other book")
     func strangers() throws {
         let board = table.clipboard { $0.writeObjects([table.desk.reader.item(table.ilse)]) }

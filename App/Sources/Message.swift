@@ -157,6 +157,14 @@ struct Message: Equatable {
         )
     }
 
+    static func renamed(_ old: String, _ new: String, _ count: Int) -> Message {
+        let places = count == 1 ? "1 place" : "\(count.formatted()) places"
+        return Message(
+            kind: .news, symbol: "checkmark.circle",
+            text: count == 0 ? "\(Quoted.name(old)) is now \(Quoted.name(new)) on the card." : "\(Quoted.name(old)) is now \(Quoted.name(new)) in \(places). What was there before is under Older versions."
+        )
+    }
+
     static func versionSaved(_ name: String) -> Message {
         Message(
             kind: .news, symbol: "checkmark.circle",

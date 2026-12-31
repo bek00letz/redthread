@@ -10,13 +10,18 @@ struct KeyboardDeskTests {
 
     /// A panel with two lists, one of which is seen.
     private final class Panel: NSViewController, KeyboardKeeper {
-        let lists = [List(), List()]
+        var lists = [List(), List()]
         override func loadView() {
             view = NSView()
             lists.forEach(view.addSubview)
             lists[1].isHidden = true
         }
         func turn() { for list in lists { list.isHidden.toggle() } }
+        /// The other one comes in its place, and nobody keeps the first.
+        func replace() {
+            lists.removeFirst().removeFromSuperview()
+            lists[0].isHidden = false
+        }
         func focus() { view.window?.makeFirstResponder(lists.first { !$0.isHidden }) }
     }
 
@@ -74,6 +79,45 @@ struct KeyboardDeskTests {
         window.makeFirstResponder(panel.lists[0])
         desk.neverNobodys()
         #expect(window.firstResponder === panel.lists[1])
+    }
+
+    /// Whatever the desk does by itself, without a key.
+    private func aMoment() async { await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } } }
+
+    @Test("Also without a key, and when the list is taken out of the window instead of hidden", arguments: [false, true], [false, true])
+    func panelTurnsByItself(isTakenOut: Bool, hasKey: Bool) async {
+        window.makeFirstResponder(panel.lists[0])
+        if isTakenOut { panel.replace() } else { panel.turn() }
+        if hasKey { desk.neverNobodys() } else { await aMoment() }
+        #expect(window.firstResponder === panel.lists.last)
+    }
+
+    @Test("When the whole panel goes, the author writes on where they were", arguments: [false, true])
+    func panelGoes(isTakenOut: Bool) async {
+        window.makeFirstResponder(panel.lists[0])
+        if isTakenOut { panel.view.removeFromSuperview() } else { panel.view.isHidden = true }
+        await aMoment()
+        #expect(window.firstResponder === title)
+    }
+
+    @Test("Whoever only lets go of it is done, and the author writes on where they were")
+    func letsGo() async {
+        window.makeFirstResponder(panel.lists[0])
+        window.makeFirstResponder(nil)
+        await aMoment()
+        #expect(window.firstResponder === title)
+    }
+
+    /// AppKit shows a popover only beside a window on a screen, so the test says itself what AppKit would say.
+    @Test("After a popover it goes back to the panel, to what is seen there now", arguments: [false, true])
+    func popoverCloses(turns: Bool) {
+        window.makeFirstResponder(panel.lists[0])
+        let popover = NSPopover.forTest(above: window)
+        defer { window.childWindows?.forEach(window.removeChildWindow) }
+        // A field in it is done with typing, or its panel turned meanwhile. Nobody has the keyboard.
+        if turns { panel.turn() } else { window.makeFirstResponder(nil) }
+        NotificationCenter.default.post(name: NSPopover.willCloseNotification, object: popover)
+        #expect(window.firstResponder === panel.lists[turns ? 1 : 0])
     }
 
     @Test("Whoever is seen keeps it")

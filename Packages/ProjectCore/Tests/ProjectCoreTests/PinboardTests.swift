@@ -198,14 +198,15 @@ struct PinboardTests {
 
     @Test("Nothing on the board is text of the book")
     mutating func notTheStory() throws {
-        note("Mara Mara Mara", [.item(mara)])
-        project.addPin(.clipping("Mara", source: "Mara"), at: PinPlace(x: 0, y: 0), ids: &ids)
+        let own = note("Mara Mara Mara", [.item(mara)])
+        let clipping = project.addPin(.clipping("Mara", source: "Mara"), at: PinPlace(x: 0, y: 0), ids: &ids)
+        try project.tiePins(own, clipping, label: "Mara again", ids: &ids)
         var without = project
         without.board = nil
         #expect(project.wordCount == without.wordCount)
-        // A rename offers the author's own note, apart from the book, and never somebody else's words.
-        let pinned = project.texts.filter { if case .pinnedNote = $0.place { true } else { false } }
-        #expect(pinned.map(\.text) == ["Mara Mara Mara"] && pinned.allSatisfy(\.place.isNote))
+        // A rename offers the author's own words, apart from the book, and never somebody else's.
+        let pinned = project.texts.filter { !without.texts.contains($0) }
+        #expect(pinned.map(\.text) == ["Mara Mara Mara", "Mara again"] && pinned.allSatisfy(\.place.isNote))
         #expect(project.texts.filter { !pinned.contains($0) } == without.texts)
         #expect(!project.isUntouched)
     }

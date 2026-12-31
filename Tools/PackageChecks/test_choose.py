@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run with: python3 Tools/PackageChecks/test_choose.py"""
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -95,7 +96,9 @@ class Reading(unittest.TestCase):
         self.assertIn("Packages/WordFiles", uses["Packages/ProjectEditor"])
         for package in choose.WITH_THE_APP:
             for used in [package, *uses[package]]:
-                self.assertRegex(self.app_paths(), rf'"{used}/(\*\*|Sources/\*\*)"', f"app.yml has to run for {used}")
+                # A star stands for any one folder, as GitHub reads it.
+                named = rf'"(?:{re.escape(used)}|Packages/\*)/(\*\*|Sources/\*\*)"'
+                self.assertRegex(self.app_paths(), named, f"app.yml has to run for {used}")
         # What run.py knows about single packages is about packages that are here.
         self.assertLessEqual(run.SPECIAL.keys() | run.SCORES.keys(), uses.keys())
 

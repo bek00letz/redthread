@@ -16,18 +16,6 @@ public enum LanguageRules {
         return forms.union([name])
     }
 
-    /// Words that stand before a name or in place of one, and so are never a first name.
-    public static let titles: Set<String> = [
-        "mr", "mrs", "ms", "mx", "miss", "dr", "prof", "st", "sir", "madam", "lady", "lord", "dame", "master", "mistress",
-        "doctor", "professor", "reverend", "rev", "pastor", "saint", "judge", "president",
-        "king", "queen", "prince", "princess", "duke", "duchess", "count", "countess", "baron", "baroness",
-        "captain", "capt", "major", "colonel", "general", "lieutenant", "lt", "sergeant", "sgt", "corporal", "private",
-        "commander", "admiral", "officer", "constable", "inspector", "detective", "sheriff",
-        "father", "mother", "brother", "sister", "uncle", "aunt", "auntie", "cousin",
-        "grandfather", "grandmother", "grandpa", "grandma", "granny", "dad", "daddy", "mum", "mummy", "mom", "mama", "papa",
-        "monsieur", "madame", "mademoiselle", "herr", "frau", "señor", "señora", "signor", "signora",
-    ]
-
     /// Words whose full stop does not end a sentence.
     static let abbreviations: Set<String> = [
         "mr", "mrs", "ms", "mx", "dr", "prof", "st", "rev", "capt", "lt", "sgt", "jr", "sr",
@@ -77,13 +65,16 @@ public enum LanguageRules {
         language.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first == "en"
     }
 
+    /// Days that are as good as a date in English and that the system has no list of. "Midsummer Common" is still a place.
+    private static let otherDays: Set<String> = ["midsummer", "whitsuntide", "candlemas", "martinmas"]
+
     /// Months and weekdays in a language, from the system.
     public static func dateWords(_ language: String) -> Set<String> {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: language)
         let names = calendar.monthSymbols + calendar.standaloneMonthSymbols + calendar.weekdaySymbols
             + calendar.standaloneWeekdaySymbols
-        return Set(names.map { $0.lowercased() })
+        return Set(names.map { $0.lowercased() }).union(isEnglish(language) ? otherDays : [])
     }
 
     // MARK: Alphabets
