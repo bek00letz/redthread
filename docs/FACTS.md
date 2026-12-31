@@ -2,7 +2,7 @@
 
 Status: finds what the book says about its people and places, two facts that don't fit, and every passage that speaks of a fact. No interface yet. The code is in `Packages/StoryFacts`. Rules for the app are marked **App**.
 
-It finds between a third and a half of what a careful reader would. What it shows is mostly right, and it never says that anything is missing from the book.
+It finds between a quarter and a half of what a careful reader would. What it shows is mostly right, and it never says that anything is missing from the book.
 
 ## How it reads
 
@@ -111,20 +111,21 @@ The first story is the one the rules were made with. The second was written and 
 | | Pairs | 0 | 0 | | 2 |
 | | Nothing found | 1 | 0 | | 6 |
 
-The last two are one run by hand on macOS 27.2, with the memory reading the names itself and no answers from the author. No test repeats them. Rooms suffer most, because the model overlooks many of them, and a place the memory doesn't know has no card.
+The last two are one run by hand on macOS 27.2, with the memory reading the names itself and no answers from the author. The way the memory asks has changed since, and should do better. No test repeats them. Rooms suffer most, because the model overlooks many of them, and a place the memory doesn't know has no card.
 
 No false alarm in either story (0 of 20 that only look like contradictions), nor in *Pride and Prejudice*.
 
-**The second story is no longer unseen.** Its first score showed five causes that were then fixed: a letter's "he" given to the woman it was written to, "he sang when he thought they were asleep" taken as a claim, "did not always know" losing its "not", a man called "flat", and "small and dark, with grey eyes" read only halfway. The rules changed again after trying some seventy single sentences.
+**The second story is no longer unseen.** Its first score showed causes that were then fixed: a letter's "he" given to the woman it was written to, "he sang when he thought they were asleep" taken as a claim, "did not always know" losing its "not", and "small and dark, with grey eyes" read only halfway. The rules changed again after trying some seventy single sentences.
 
 **Both planted pairs in the second story are still missed.** In one the brown eyes belong to a "she" who may be either of two women, so it is a question. The other needs counting: two fingers missing on one hand, three left on the other.
 
-**What got past the checks and is shown as told:**
+**What got past the checks and is shown as a fact:**
 
 - "To Mara, Tom was a thief" and "Tom's story was that he was a baker". There is no verb of saying in them.
 - "Tom was a doctor in the play". The words "in the play" are shown, but it counts as his work.
 - "He was still flat", about singing. The model calls it looks.
 - "I kept the tin", said once in passing, is a belonging.
+- "Josefa came from Lisbon, or said she did" is shown as Josefa's word. It was marked as a question.
 
 A test holds both stories at no false alarm and no fact given to the wrong person, and nothing is ever certain without the author. It does not hold them at no wrong fact: the three and one above are shown as likely.
 
