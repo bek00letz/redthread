@@ -66,13 +66,13 @@ final class PaidReadingTests {
         )
     }
 
-    private func open(_ model: ReadingModel?, untilRest: Bool = true, source: (any FactSource)? = nil) async throws -> (ProjectSession, BookReader) {
+    private func open(_ model: ReadingModel?, untilRest: Bool = true, source: (any FactSource)? = nil, pace: ReadingPace = .hurried) async throws -> (ProjectSession, BookReader) {
         var ids = IdentityMaker(Dice(5)), project = Project(id: ids.make(), title: "Trial")
         for text in ["Mara Voss came home late. Tobin Hale had taught her to swim.", "Mara Voss waited for Tobin Hale. Nobody else had taught her to swim."] {
             let id = try project.addSection(role: .chapter, ids: &ids)
             try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [ProjectScene(id: ids.make(), blocks: [TextBlock(id: ids.make(), text: ExactString(text))])]))
         }
-        let session = try desk.open(project), reader = BookReader(session, model: model, source: source, conditions: Weather(), pace: .hurried)
+        let session = try desk.open(project), reader = BookReader(session, model: model, source: source, conditions: Weather(), pace: pace)
         if untilRest { try await wait { reader.isAtRest } }
         return (session, reader)
     }
@@ -121,6 +121,23 @@ final class PaidReadingTests {
         try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
         let seen = paid.seen
         #expect(seen.asked == 2 && seen.finished == 2 && seen.stopped == 0)
+        await reader.close()
+    }
+
+    /// A big model may think for minutes, and whoever reaches it knows how long that may be. Given up here, it would be paid,
+    /// thrown away, and paid again.
+    @Test func aSlowAnswerThatIsPaidIsWaitedFor() async throws {
+        let paid = PaidTies(), (_, reader) = try await open(model(paid), pace: .impatient)
+        paid.hold(true)
+        reader.readNow()
+        try await wait { paid.seen.asked == 1 }
+        // Longer than any answer from this Mac may take.
+        try await Task.sleep(for: ReadingPace.impatient.timePerChapter * 3)
+        paid.hold(false)
+        try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
+        let seen = paid.seen
+        #expect(seen.asked == 2 && seen.finished == 2 && seen.stopped == 0)
+        #expect(ties(reader) == ["uncle"])
         await reader.close()
     }
 

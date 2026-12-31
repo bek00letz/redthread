@@ -4,6 +4,7 @@ import LanguageModels
 import PracticeBook
 import PracticeModel
 import ProjectModel
+import Synchronization
 import Testing
 @testable import StoryReading
 
@@ -65,20 +66,43 @@ import Testing
         #expect(try answers(Data(contentsOf: desk.folders.reading(book.id))) == answers(kept))
     }
 
+    /// A question that took too long is given up, but a model may need a while to notice. Until it has, the next one waits.
+    @Test func nobodyAsksAModelThatIsStillBusyWithAnAnswerNobodyWaitsFor() async throws {
+        let desks = [try Desk(), try Desk()], model = LateModel(PracticeModel(recording)), shared = SharedModel(model)
+        // Long enough for every answer but the one that is held back.
+        var pace = ReadingPace.hurried
+        pace.limits.timePerPiece = .seconds(1)
+        let readers = try desks.map { BookReader(try $0.open(book()), model: ReadingModel(shared), conditions: Weather(), pace: pace) }
+        // One book has given up its question and stands in line with the next one, behind the other book.
+        try await wait { shared.line.waiting == 2 || model.asked > 1 }
+        #expect(model.asked == 1)
+        model.letGo()
+        try await wait { readers.allSatisfy(\.isAtRest) }
+        #expect(model.mostAtOnce == 1)
+        #expect(model.asked == recording.answers.count * 2 + 1, "The one that was given up is asked again, and nothing else")
+        for reader in readers { #expect(reader.reading?.model == .ready && reader.reading?.gaps.count == 2); await reader.close() }
+    }
+
     /// Two open books read by one model take turns, and waiting for the other is not taken for a model that doesn't answer.
     @Test func booksTakeTurnsAndWaitingIsNoFailure() async throws {
         let desks = [try Desk(), try Desk()], model = PracticeModel(recording, time: .milliseconds(5)), shared = SharedModel(model)
-        let readers = try desks.map { BookReader(try $0.open(book()), model: ReadingModel(shared), conditions: Weather(), pace: .hurried) }
-        // The author asks something that takes longer than any one question of the reading may.
-        let limit = ReadingPace.hurried.limits.timePerPiece
-        try await shared.line.turn(.author) { try await Task.sleep(for: limit * 3) }
+        // Far longer than an answer takes here, and short enough to wait for.
+        var pace = ReadingPace.hurried
+        (pace.limits.timePerPiece, pace.timePerPhrase) = (.seconds(3), .seconds(3))
+        // The author asks something, and both books stand in line behind it for longer than any one question of theirs may take.
+        let (asked, ask) = AsyncStream.makeStream(of: Void.self), (answered, answer) = AsyncStream.makeStream(of: Void.self)
+        let author = Task { try await shared.line.turn(.author) { ask.finish(); for await _ in answered {} } }
+        for await _ in asked {}
+        let readers = try desks.map { BookReader(try $0.open(book()), model: ReadingModel(shared), conditions: Weather(), pace: pace) }
+        try await wait { shared.line.waiting == 2 }
+        try await Task.sleep(for: pace.limits.timePerPiece * 1.2)
+        #expect(model.asked == 0)
+        answer.finish()
+        try await author.value
         try await wait { readers.allSatisfy(\.isAtRest) }
         #expect(model.mostAtOnce == 1)
         #expect(model.unknown.isEmpty)
-        for reader in readers {
-            #expect(reader.reading?.model == .ready && reader.reading?.gaps.count == 2)
-            await reader.close()
-        }
+        for reader in readers { #expect(reader.reading?.model == .ready && reader.reading?.gaps.count == 2); await reader.close() }
         #expect(model.asked == recording.answers.count * 2)
     }
 
@@ -90,5 +114,29 @@ import Testing
         await reader.close()
         let file = try JSONDecoder().decode(StoredReading.self, from: Data(contentsOf: desk.folders.reading(project.id)))
         #expect(!file.setAside.isEmpty && Set(file.setAside.values) == [.unreadable])
+    }
+}
+
+/// Holds its first answer back until it is let go, and doesn't notice that nobody waits for it any more.
+private final class LateModel: LanguageModel {
+    private let model: PracticeModel
+    private let state = Mutex((isHeld: true, asked: 0, now: 0, most: 0))
+    init(_ model: PracticeModel) { self.model = model }
+
+    var card: ModelCard { model.card }
+    var asked: Int { state.withLock { $0.asked } }
+    var mostAtOnce: Int { state.withLock { $0.most } }
+    func letGo() { state.withLock { $0.isHeld = false } }
+    func problem(in language: LanguageTag?) -> ModelProblem? { nil }
+
+    func answer(_ question: ModelQuestion) async throws -> String {
+        let isFirst = state.withLock { state in
+            (state.asked, state.now) = (state.asked + 1, state.now + 1)
+            state.most = max(state.most, state.now)
+            return state.asked == 1
+        }
+        defer { state.withLock { $0.now -= 1 } }
+        while isFirst, state.withLock({ $0.isHeld }) { await Task.detached { try? await Task.sleep(for: .milliseconds(5)) }.value }
+        return try await model.answer(question)
     }
 }

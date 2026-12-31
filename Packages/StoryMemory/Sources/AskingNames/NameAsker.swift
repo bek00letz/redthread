@@ -20,6 +20,8 @@ public struct NameAsker: NameSuggester {
         )
         let words = Self.leftOut(request, after: names)
         guard let second = Self.secondQuestion(request, names, words) else { return Suggestion(names: names) }
+        // Nobody waits for the first answer any more, so the second question would be for nothing.
+        try Task.checkCancellation()
         let more = try await model.answer(second)
         let all = PlainLines.adding(more, about: words, to: names, of: request.passage)
         return Suggestion(names: all, notNames: PlainLines.notNames(in: more, about: words, beside: all))

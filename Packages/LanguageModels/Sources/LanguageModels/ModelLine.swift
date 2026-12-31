@@ -27,20 +27,47 @@ public final class ModelLine: Sendable {
     }
 
     private let state = Mutex(State())
+    private let patience: Duration
 
-    public init() {}
+    /// - Parameter patience: how long a question that nobody waits for any more keeps its place, if the model doesn't stop when it
+    ///   is told to. After that it counts as lost, or nobody could ask anything again.
+    public init(patience: Duration = .seconds(10)) { self.patience = patience }
 
-    /// Waits for its turn, and gives it on when the work ends in any way. Any limit of time belongs inside, so that waiting
-    /// doesn't count. Being cancelled while waiting throws `CancellationError` at once.
-    public func turn<Answer>(
-        _ place: Place, isolation: isolated (any Actor)? = #isolation, _ work: () async throws -> Answer
+    /// Waits for its turn, and gives it on when the work has really ended. Whoever asked hears at once when the time is up or they
+    /// are cancelled, but the model may still be busy with it, and the next one would be a second at the same time.
+    /// - Parameter limit: how long the work may take. Waiting for the turn doesn't count. Then it throws `ModelProblem.tooSlow`.
+    public func turn<Answer: Sendable>(
+        _ place: Place, within limit: Duration? = nil, _ work: @escaping @Sendable () async throws -> Answer
     ) async throws -> Answer {
         try await enter(place)
-        defer { leave() }
-        return try await work()
+        let leave = Leaving { [self] in self.leave() }
+        do {
+            return try await withDeadline(limit, work, ended: leave.now)
+        } catch {
+            // Without effect if the work has ended.
+            leave.after(patience)
+            throw error
+        }
     }
 
-    private func enter(_ place: Place, isolation: isolated (any Actor)? = #isolation) async throws {
+    /// Gives the turn on once, whoever is first to say so.
+    private final class Leaving: Sendable {
+        private let hasLeft = Atomic(false)
+        private let leave: @Sendable () -> Void
+        init(_ leave: @escaping @Sendable () -> Void) { self.leave = leave }
+
+        func now() { if !hasLeft.exchange(true, ordering: .acquiringAndReleasing) { leave() } }
+
+        func after(_ patience: Duration) {
+            if hasLeft.load(ordering: .acquiring) { return }
+            Task {
+                try? await Task.sleep(for: patience)
+                now()
+            }
+        }
+    }
+
+    private func enter(_ place: Place) async throws {
         let id = state.withLock { state in
             state.count += 1
             return state.count

@@ -170,7 +170,7 @@ struct ReadingTests {
             try project.type(text, replacing: 0..<0, in: id, ids: &ids)
         }
         var pace = ReadingPace.hurried
-        (pace.limits.timePerPiece, pace.timePerPhrase, pace.betweenResults) = (.seconds(20), .seconds(20), .milliseconds(10))
+        pace.betweenResults = .milliseconds(10)
         let model = ReadingModel(names: Halfway(), phrases: PracticeSorter(PracticeSuggester())) { _ in .ready }
         let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: pace)
         var results: [(cards: [String: ItemID], order: [ItemID], gaps: Int, unknown: Set<String>)] = []
@@ -219,12 +219,9 @@ struct ReadingTests {
     @Test func whatFailedTwiceIsAskedAgainAfterTheNextLaunch() async throws {
         let people = ["Ysmay", "Tobin", "Corrin"], project = try story(people), stumbling = Stumbling(at: "Tobin")
         let model = ReadingModel(names: stumbling, phrases: PracticeSorter(PracticeSuggester())) { _ in .ready }
-        // Long limits, so that nothing fails but what should.
-        var pace = ReadingPace.hurried
-        (pace.limits.timePerPiece, pace.timePerPhrase) = (.seconds(20), .seconds(20))
         func names(_ reader: BookReader) -> Set<String> { Set(reader.reading?.record.entities.map(\.label) ?? []) }
 
-        let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: pace)
+        let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: .hurried)
         try await wait { reader.isAtRest }
         #expect(stumbling.failures.count == 2 && names(reader) == Set(people))
         // The rules found him, and the passage is still said to be unread.
@@ -233,7 +230,7 @@ struct ReadingTests {
         await session.close()
 
         stumbling.recover()
-        let again = BookReader(try desk.open(project), model: model, conditions: Weather(), pace: pace)
+        let again = BookReader(try desk.open(project), model: model, conditions: Weather(), pace: .hurried)
         try await wait { again.reading?.isComplete == true && again.isAtRest }
         #expect(names(again) == Set(people))
         await again.close()
@@ -263,7 +260,7 @@ struct ReadingTests {
 
     @Test(arguments: [PracticeSuggester.Mood.failing(.failed), .failing(.tooSlow), .failing(.unavailable), .stuck])
     func aModelThatStopsHalfwayKeepsWhatItSaidAndGoesOnLater(_ mood: PracticeSuggester.Mood) async throws {
-        let session = try desk.open(book), suggester = PracticeSuggester(mood, after: 5), reader = BookReader(session, suggester)
+        let session = try desk.open(book), suggester = PracticeSuggester(mood, after: 5), reader = BookReader(session, suggester, pace: .impatient)
         let expected: ModelState = mood == .failing(.unavailable) ? .busy : .notAnswering
         try await wait { reader.reading?.model == expected && !reader.reading!.record.entities.isEmpty }
         #expect(!reader.reading!.isComplete)
@@ -342,9 +339,7 @@ struct ReadingTests {
 
     @Test func closingDoesNotWaitForTheModel() async throws {
         let session = try desk.open(book), suggester = PracticeSuggester(.stuck)
-        var pace = ReadingPace.hurried
-        pace.limits.timePerPiece = .seconds(30)
-        let reader = BookReader(session, suggester, pace: pace)
+        let reader = BookReader(session, suggester)
         try await wait { suggester.asked > 0 }
         let start = ContinuousClock.now
         await session.close()

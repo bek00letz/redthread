@@ -181,7 +181,8 @@ public protocol LanguageModel: Sendable {
 - **A model and the line before it** go together, as `SharedModel`. `ReadingModel` and `IdeaAsker` take one.
 - **Stopping:** each key press stops reading on this Mac, as today. Online it lets the one question finish, since it is paid already.
 - **Trying again:** as today. A second time at once, then a rest. The service's own waiting time wins.
-- **One question at a time** per model, for all open books together. The author's own comes before reading. Waiting doesn't count as a slow answer.
+- **One question at a time** per model, for all open books together. The author's own comes before reading. Waiting doesn't count as a slow answer. The next one goes only when the model has really stopped with the one before, also if nobody waits for that one any more. A model that doesn't stop within ten seconds counts as lost.
+- **How long an answer may take:** on this Mac a minute for names, 20 seconds for a phrase and three minutes for ties. Then it is given up and asked once more. A model that costs something has no such limit in the reading, or a slow answer would be paid, thrown away and paid again. The helper waits ten minutes for it.
 - **What is kept:** the answer, the fingerprint of the passage, the job and the model, in the same file as before, to the letter. The answers of a second model stand beside the old ones, and those of the first are there again when the author goes back. Until a new model has read a passage, what the one before found there stays. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
 - **No sentences in that file.** docs/READING.md promises it. A quote is kept as its place in the passage and read from the book again.
 

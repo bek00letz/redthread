@@ -118,15 +118,13 @@ public struct FactReader: Sendable {
     private let time: TimeReader
     /// The longest one phrase may take. It usually takes less than a second.
     private let timePerPhrase: Duration
-    /// The same for a chapter, or as much of it as the model takes.
-    private let timePerChapter: Duration
     /// After this many failures in a row the rest is left for another time.
     private let failuresBeforeStopping = 3
 
     /// - Parameter ties: whoever is asked how the people of a chapter are tied to each other. Nil to go by the rules alone.
     public init(
         sorter: (any PhraseSorter)?, ties: (any TieSuggester)? = nil, kinds: [KindRow] = KindRow.standard, languages: [FactLanguage] = [.english],
-        time: TimeReader = TimeReader(), timePerPhrase: Duration = .seconds(20), timePerChapter: Duration = .seconds(180)
+        time: TimeReader = TimeReader(), timePerPhrase: Duration = .seconds(20)
     ) {
         self.sorter = sorter
         suggester = ties
@@ -134,7 +132,6 @@ public struct FactReader: Sendable {
         self.languages = Dictionary(languages.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
         self.time = time
         self.timePerPhrase = timePerPhrase
-        self.timePerChapter = timePerChapter
     }
 
     /// Never fails. Without a model it finds what plain code can, and the report says what is left. Cancelling returns
@@ -183,7 +180,7 @@ public struct FactReader: Sendable {
                                 throw sorter == nil ? ModelProblem.unavailable : .notAsked
                             }
                             if sorter != nil { reading.report.asked += 1 }
-                            reading.cache.keep(try await ask(left), about: left)
+                            reading.cache.keep(try await withDeadline(timePerPhrase) { try await ask(left) }, about: left)
                             failures = 0
                         } catch {
                             let problem = ModelProblem(error)
@@ -229,12 +226,13 @@ public struct FactReader: Sendable {
         return reading
     }
 
-    /// Asks about one phrase. Keep the answer with `FactCache.keep`, and the next reading uses it.
+    /// Asks about one phrase. Keep the answer with `FactCache.keep`, and the next reading uses it. Whoever calls this decides how
+    /// long it may take.
     /// - Returns: the word for a kind, or nothing if it fits none.
     public func ask(_ phrase: OpenPhrase) async throws(ModelProblem) -> String {
         guard let sorter else { throw .unavailable }
         do {
-            let answer = try await withDeadline(timePerPhrase) { try await sorter.sort(phrase.question) }
+            let answer = try await sorter.sort(phrase.question)
             // A model that repeats the question would otherwise leave the author's words in the cache.
             return kinds.kind(answer, about: phrase.question.about) == nil ? "" : answer
         } catch {
@@ -246,7 +244,7 @@ public struct FactReader: Sendable {
     public func ask(_ part: OpenTies) async throws(ModelProblem) -> [SaidTie] {
         guard let suggester else { throw .unavailable }
         do {
-            return try await withDeadline(timePerChapter) { try await suggester.ties(in: part.question) }
+            return try await suggester.ties(in: part.question)
         } catch {
             throw ModelProblem(error)
         }

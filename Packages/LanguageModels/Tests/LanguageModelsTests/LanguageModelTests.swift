@@ -95,6 +95,48 @@ struct ModelLineTests {
         #expect(line.waiting == 0)
         #expect(try await line.turn(.reading) { true })
     }
+
+    enum GivenUp: CaseIterable { case byTheLimit, byWhoeverAsked }
+
+    /// The one who asked hears at once, and the next one waits until the model has really stopped.
+    @Test(arguments: GivenUp.allCases) func aModelThatDoesntStopKeepsItsPlace(_ givenUp: GivenUp) async throws {
+        let line = ModelLine(patience: .seconds(3_600)), gate = Gate(), begun = Gate(), isDone = Mutex(false)
+        let first = Task {
+            try await line.turn(.reading, within: givenUp == .byTheLimit ? .milliseconds(20) : nil) {
+                begun.open()
+                await gate.wait()
+                isDone.withLock { $0 = true }
+            }
+        }
+        await begun.wait()
+        if givenUp == .byWhoeverAsked { first.cancel() }
+        switch givenUp {
+        case .byTheLimit: await #expect(throws: ModelProblem.tooSlow) { try await first.value }
+        case .byWhoeverAsked: await #expect(throws: CancellationError.self) { try await first.value }
+        }
+        let next = Task { try await line.turn(.author) { isDone.withLock { $0 } } }
+        await wait(for: 1, in: line)
+        gate.open()
+        #expect(try await next.value, "It began only when the one before had ended")
+    }
+
+    /// Or nobody could ask it anything until the app is opened again.
+    @Test func aModelThatNeverStopsIsLostInTheEnd() async throws {
+        let line = ModelLine(patience: .milliseconds(20)), gate = Gate()
+        await #expect(throws: ModelProblem.tooSlow) { try await line.turn(.reading, within: .milliseconds(20)) { await gate.wait() } }
+        #expect(try await line.turn(.reading) { true })
+        // It comes back after all, while somebody else has the turn, and doesn't give that one away.
+        let other = Gate(), begun = Gate(), second = Task { try await line.turn(.reading) { begun.open(); await other.wait() } }
+        await begun.wait()
+        let third = Task { try await line.turn(.reading) { true } }
+        await wait(for: 1, in: line)
+        gate.open()
+        for _ in 0..<1_000 { await Task.yield() }
+        #expect(line.waiting == 1)
+        other.open()
+        try await second.value
+        #expect(try await third.value)
+    }
 }
 
 struct QuoteTests {
