@@ -1,4 +1,5 @@
 import AppKit
+import ListDrops
 import ProjectEditor
 import ProjectModel
 import ProjectSession
@@ -79,7 +80,7 @@ final class SidebarController: NSViewController {
     let outline = SidebarOutline()
     /// Where the dragged row will land.
     let landing = LandingMark()
-    let scroll = SidebarScrollView()
+    let scroll = MarginScroll()
     private var isQuiet = false
     /// The word count, and what is shown.
     let footer = SidebarFooter()
@@ -132,6 +133,7 @@ final class SidebarController: NSViewController {
         outline.onDragOut = { [weak self] in self?.leaveDrop() }
 
         scroll.documentView = outline
+        scroll.takeDrops([.sidebarRow, .bookWords])
         let back = TintView()
         back.onExit = { [weak self] in self?.tidy() }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
@@ -467,21 +469,7 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
     }
 }
 
-/// Holds the list. The room above its first row and below its last, behind the toolbar and the line of words, is no part of
-/// the list for AppKit. For whoever drags a row there it is, so what is dragged over it goes to the list.
-final class SidebarScrollView: MarginScroll {
-    private var list: SidebarOutline? { documentView as? SidebarOutline }
-
-    // Only what a list answers. It has no `draggingEnded`, and calling that would end the app.
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { list?.draggingEntered(sender) ?? [] }
-    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { list?.draggingUpdated(sender) ?? [] }
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) { list?.draggingExited(sender) }
-    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { list?.prepareForDragOperation(sender) ?? false }
-    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { list?.performDragOperation(sender) ?? false }
-    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) { list?.concludeDragOperation(sender) }
-}
-
-final class SidebarOutline: NSOutlineView {
+final class SidebarOutline: DropOutline {
     var onLeave: () -> Void = {}
     /// Option and Return: the chosen row goes on the second page.
     var onLeaveBeside: () -> Void = {}
@@ -491,56 +479,6 @@ final class SidebarOutline: NSOutlineView {
     var onDelete: () -> Void = {}
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
-
-    /// Something dragged came to the list, or the list moved under it.
-    var onDragIn: (any NSDraggingInfo) -> Void = { _ in }
-    /// What is dragged left the list, or was let go.
-    var onDragOut: () -> Void = {}
-
-    /// Where the list was scrolled to when AppKit last asked what a drop would mean.
-    private var placeAsked: NSPoint?
-    /// When something dragged was last heard of.
-    private var lastHeard: TimeInterval = 0
-
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        placeAsked = enclosingScrollView?.contentView.bounds.origin
-        lastHeard = ProcessInfo.processInfo.systemUptime
-        onDragIn(sender)
-        return super.draggingEntered(sender)
-    }
-
-    /// AppKit asks again only when the pointer moves. Held still near an edge, it is the list that moves, and other
-    /// rows come under the pointer.
-    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        scrollPastTheEdge(sender)
-        if enclosingScrollView?.contentView.bounds.origin != placeAsked { return draggingEntered(sender) }
-        return super.draggingUpdated(sender)
-    }
-
-    /// AppKit scrolls a list near the edge of the part that is free, and stops where something lies over it: the toolbar
-    /// at the top, the line of words at the bottom. The list goes on behind both, so there it goes on scrolling. AppKit
-    /// keeps telling about something held still, so this needs no clock of its own.
-    private func scrollPastTheEdge(_ sender: any NSDraggingInfo) {
-        let now = ProcessInfo.processInfo.systemUptime, passed = min(now - lastHeard, 0.1)
-        lastHeard = now
-        guard let scroll = enclosingScrollView else { return }
-        let clip = scroll.contentView, pointer = clip.convert(sender.draggingLocation, from: nil).y, seen = clip.bounds
-        let direction: CGFloat = if pointer < seen.minY + scroll.contentInsets.top { -1 }
-            else if pointer > seen.maxY - scroll.contentInsets.bottom { 1 } else { 0 }
-        guard direction != 0 else { return }
-        let there = clip.constrainBoundsRect(seen.offsetBy(dx: 0, dy: direction * Self.speedAtTheEdge * passed)).origin
-        guard there != seen.origin else { return }
-        clip.scroll(to: there)
-        scroll.reflectScrolledClipView(clip)
-    }
-
-    /// Points in a second, as fast as AppKit scrolls right at the edge, so that nothing changes in passing it.
-    private static let speedAtTheEdge: CGFloat = 640
-
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-        super.draggingExited(sender)
-        onDragOut()
-    }
 
     /// Always leaves room for the arrows. AppKit decides that only when the whole list is loaded, so the first scene
     /// of a book would get no indent, and its chapter an arrow on top of the title.

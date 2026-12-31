@@ -867,6 +867,21 @@ final class WindowTests: AppTestCase {
         wait("It is the first again") { isSeen(1) && isSeen(2) && self.row("Day 1").frame.minY < self.row("Day 2").frame.minY }
     }
 
+    /// Held still until the end of the list has scrolled past the pointer, and until its beginning has.
+    func testARowHeldAtTheEndOfALongListIsNotLost() {
+        launch("dragging to the end", ["RehearsalSample": "many chapters", "RehearsalLook": "light"])
+        func isAbove(_ one: String, _ other: String) -> Bool {
+            row(one).exists && row(other).exists && row(one).frame.minY < row(other).frame.minY
+        }
+        let window = app.windows.firstMatch
+        let bottom = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 100, dy: -12))
+        drag("Day 1", to: bottom, holding: 6)
+        wait("It is set aside, below the last day") { isAbove("Day 60", "Day 1") }
+        let top = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 170, dy: 8))
+        drag("Day 1", to: top, holding: 6)
+        wait("It is the first again") { isAbove("Day 1", "Day 2") }
+    }
+
     /// Only for the picture, taken while the row is held.
     func testPictureOfDraggingAChapter() {
         launch("dragging", ["RehearsalSample": "novel", "RehearsalLook": "light"])
