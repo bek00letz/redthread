@@ -9,7 +9,9 @@ public struct RenameDraft: Hashable, Sendable {
     public enum Answer: Hashable, Sendable { case change, keep }
     public enum Group: Hashable, Sendable { case look, sure, notes, nearby }
 
-    public let item: ItemID
+    public private(set) var item: ItemID
+    /// What they were called when the book was last looked at.
+    private var known: String?
     /// The new name.
     public var name = ""
     /// Their other names, where the author wrote something else than the app suggests. Empty keeps it.
@@ -46,6 +48,16 @@ public struct RenameDraft: Hashable, Sendable {
         let settled = new.forms.map(\.old).filter { everyone[$0] != false }
         return renamer.plan(new, in: project, record: reading.record, settled: Set(settled))
     }
+
+    /// Whoever got another name while the list was open, or right before, may be known by another identity in the next reading.
+    /// They are found by the name they had last, by the same rule as everybody the author keeps something about.
+    public mutating func follow(in reading: BookReading) {
+        if let known, let now = reading.found(item, called: known) { item = now }
+        if let entity = reading.entity(item) { known = entity.label }
+    }
+
+    /// What the author changed in an earlier copy is about whoever was found since.
+    public mutating func keepWho(of other: RenameDraft) { (item, known) = (other.item, other.known) }
 
     /// Whether the same plan answers both. What they said about single places doesn't change it.
     func asksTheSame(as other: RenameDraft) -> Bool {

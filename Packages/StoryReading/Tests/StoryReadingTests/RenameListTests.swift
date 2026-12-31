@@ -199,6 +199,55 @@ struct RenameListTests {
         await session.close()
     }
 
+    /// Nobody waits before they open the next list. It stays theirs, whenever the first change is made and the book is read again.
+    @Test func aSecondListStaysWhenTheFirstChangeIsMade() async throws {
+        let (session, reader) = try await open()
+        let first = list(try draft("Ilse Brandt", "Vera Lind", reader), session, reader), turn = RenameTurn(), before = session.project
+        var ends: [String] = []
+        func start(_ list: RenameList) {
+            turn.start(list, in: session, keeping: "Before") { end in
+                switch end {
+                case .made(let isListOver): ends.append(isListOver ? "made" : "made, and the second list stays")
+                case .failed: ends.append("failed")
+                }
+            }
+        }
+        // Before anything is saved, the second list takes the first change back.
+        start(first)
+        #expect(turn.isUnderWay && turn.takeBack() && !turn.isUnderWay && !turn.takeBack())
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(ends.isEmpty && session.project == before)
+
+        // As soon as the change is there, but before all of it is over.
+        var tobin = try draft("Tobin", "Soren", reader), again: RenameDraft?
+        session.observe(turn) { _ in
+            guard again == nil, let reading = reader.reading, let vera = reading.record.entities.first(where: { $0.label == "Vera Lind" }) else { return }
+            _ = turn.takeBack()
+            again = RenameDraft(vera.id)
+            again?.name = "Signe Vos"
+            again?.follow(in: reading)
+            tobin.follow(in: reading)
+        }
+        try reader.expect(#require(first.newNames))
+        start(first)
+        try await wait { !ends.isEmpty }
+        #expect(ends == ["made, and the second list stays"] && !turn.isUnderWay && !reader.isCurrent)
+
+        // The next reading knows the first one only by the new name. A second list for the same one goes on with it too.
+        try await wait { reader.isCurrent && reader.isAtRest }
+        let reading = try #require(reader.reading)
+        tobin.follow(in: reading)
+        again?.follow(in: reading)
+        let others = list(tobin, session, reader)
+        #expect(others.title == "Rename Tobin" && others.count + others.open > 0)
+        let second = list(try #require(again), session, reader)
+        #expect(second.title == "Rename Vera Lind" && second.count > 0)
+        start(second)
+        try await wait { ends.count == 2 }
+        #expect(ends.last == "made" && text(session.project).contains("Signe Vos kept"))
+        await session.close()
+    }
+
     /// Everything a book can have by now: pins, a card, a thread, a note jotted down for a question, a hole, a title page and chosen pages.
     @Test func oneUndoBringsTheSavedFileBackByteForByte() async throws {
         let (session, reader) = try await open([("paragraph", "The coat smelled of [what does the coat of Ilse Brandt smell of?].")])
