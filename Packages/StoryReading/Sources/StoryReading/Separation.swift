@@ -91,9 +91,10 @@ extension Separation {
         let mentions = all.flatMap { one in one.mentions.map { (who: one.id, mention: $0) } }.filter { _, mention in
             names.contains(mention.passage.quote.string) || mention.passage.quote.string.first?.isLowercase != true
         }.sorted { $0.mention.spot < $1.mention.spot }
-        places = mentions.map { Place(passage: $0.mention.passage, section: $0.mention.section, spot: $0.mention.spot, side: $0.mention.side) }
+        let places = mentions.map { Place(passage: $0.mention.passage, section: $0.mention.section, spot: $0.mention.spot, side: $0.mention.side) }
+        self.places = places
         rule = Rule(name: shared)
-        seeds = [:]
+        var seeds: [Int: Int] = [:]
         if let shared {
             people = shared.people.map { id in Person(id: id, byname: record.entity(id).map(\.label).flatMap { $0 == plain ? nil : $0 }) }
             before = Dictionary(uniqueKeysWithValues: mentions.enumerated().compactMap { index, one in
@@ -112,12 +113,14 @@ extension Separation {
             } else {
                 seeds = hints.count == 2 ? [hints[0]: 0, hints[1]: 1] : [hints[0]: 1]
             }
+            let shown = seeds
             func byname(_ person: Int) -> String? {
-                let side = seeds.first { $0.value == person }.flatMap { places[$0.key].side }
+                let side = shown.first { $0.value == person }.flatMap { places[$0.key].side }
                 return side.flatMap { side in record.hints[entity.id]?.first { reading.side(of: $0) == side }?.quote.string }
             }
             people = [Person(id: entity.id, byname: byname(0)), Person(id: nil, byname: byname(1))]
         }
+        self.seeds = seeds
         work()
     }
 }
