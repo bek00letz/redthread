@@ -396,6 +396,15 @@ struct PageTests {
         #expect(found.block == first.block)
         #expect((0..<80).contains(first.offset - found.offset))
         #expect(abs(later.editor.place.topDistance - place.topDistance) < 1)
+        // The caret is in view, so with larger letters its line is the one that stays.
+        let line = later.editor.placeByCaret
+        #expect(line.top == line.caret)
+        later.editor.textSize = 26
+        later.window.layoutIfNeeded()
+        #expect(abs(later.editor.placeByCaret.topDistance - line.topDistance) < 1)
+        // Out of view, it is the line at the top.
+        later.editor.textSize = 17
+        later.page.setSelectedRange(NSRange(location: 0, length: 0))
         let top = later.editor.place.top
         later.editor.textSize = 26
         later.window.layoutIfNeeded()
@@ -430,6 +439,18 @@ struct PageTests {
             lines[lines.count - 1] += text.substring(with: NSRange(location: index, length: 1))
         }
         return lines.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    @Test("VoiceOver finds the title on the page, and reads no words twice")
+    func spokenTitle() throws {
+        let bench = try Bench(try InventedText.novel())
+        bench.editor.show(try #require(bench.session.project.sections.values.first { $0.title == "The crossing" }).id)
+        bench.window.layoutIfNeeded()
+        let title = bench.editor.titleView, spoken = (bench.page.accessibilityChildren() ?? []).compactMap { $0 as? NSTextFieldCell }
+        // Not the small line above it, which is part of the title's name, and not the words of an empty page.
+        #expect(spoken.map(\.stringValue) == ["The crossing"])
+        let middle = bench.window.convertPoint(toScreen: title.convert(NSPoint(x: title.bounds.midX, y: title.bounds.midY), to: nil))
+        #expect(bench.page.accessibilityHitTest(middle) as? NSTextFieldCell === spoken.first)
     }
 
     @Test("A long word in a title gets smaller before it breaks, and ordinary titles always have the same size")

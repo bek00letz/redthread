@@ -22,6 +22,8 @@ final class KeyboardDesk: NSObject {
     /// that needed its room. Only when the author does something on the page is that where they write.
     private var isMakeshift = false
     private var following: NSKeyValueObservation?
+    /// The keyboard went to a view of the window, from another one if there was one.
+    var onMove: (_ to: NSView, _ from: NSView?) -> Void = { _, _ in }
 
     /// - Parameter page: where the keyboard goes if the author wrote nowhere else, or that place is gone.
     init(_ window: NSWindow, writingIn area: NSView, page: @escaping () -> NSView?) {
@@ -38,7 +40,11 @@ final class KeyboardDesk: NSObject {
     // MARK: Following the author
 
     private func keyboardMoved() {
-        if let holder, holder.window === window { before = holder }
+        if let holder, holder.window === window {
+            let earlier = before
+            before = holder
+            onMove(holder, earlier)
+        }
         if let place = holder as? any PlaceToType, isThere(place) {
             if !isMakeshift { writes(in: place) }
         } else if isNobodys {
@@ -68,6 +74,36 @@ final class KeyboardDesk: NSObject {
         if let before, before !== last, isThere(before) { window.makeFirstResponder(before) } else { giveBack() }
     }
 
+    /// Where the author was in a part of the window they left.
+    private final class Aside {
+        weak var place: (any PlaceToType)?
+        let selection: NSRange?
+        init(_ place: any PlaceToType, _ selection: NSRange?) { (self.place, self.selection) = (place, selection) }
+    }
+
+    private let aside = NSMapTable<NSView, Aside>.weakToStrongObjects()
+
+    /// The author no longer writes in there. What they do next is about somewhere else, so the keyboard goes there, until
+    /// they come back.
+    func setAside(_ view: NSView) {
+        guard let last, last.isDescendant(of: view) else { return }
+        aside.setObject(Aside(last, selection), forKey: view)
+        self.last = nil
+        selection = nil
+    }
+
+    /// The author is back in there, where they last were.
+    /// - Returns: false if they were never there, or that place is gone.
+    func takeUp(_ view: NSView) -> Bool {
+        guard let was = aside.object(forKey: view), let place = was.place, isThere(place) else { return false }
+        aside.removeObject(forKey: view)
+        (last, selection) = (place, was.selection)
+        giveBack()
+        return holder === place
+    }
+
+    func isIn(_ view: NSView) -> Bool { isNobodys || holder?.isDescendant(of: view) == true }
+
     // MARK: Who has it
 
     /// The view with the keyboard. For a field that is the field, not the editor all fields share.
@@ -91,7 +127,7 @@ final class KeyboardDesk: NSObject {
     func neverNobodys() { if isNobodys, !hasPopover { giveBack() } }
 
     /// Something is about to go. If the author was in it, they write on where they were before.
-    func leave(_ view: NSView) { if isNobodys || holder?.isDescendant(of: view) == true { giveBack(from: view) } }
+    func leave(_ view: NSView) { if isIn(view) { giveBack(from: view) } }
 
     /// - Parameter view: what is being left, which can't be where the keyboard goes.
     func giveBack(from view: NSView? = nil) {

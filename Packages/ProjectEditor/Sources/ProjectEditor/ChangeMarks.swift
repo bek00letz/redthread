@@ -15,7 +15,7 @@ extension SectionEditor {
             let range = NSRange(stretch.range).intersection(whole) ?? NSRange()
             layout.addTemporaryAttribute(.foregroundColor, value: ChangeLook.cut, forCharacterRange: range)
         }
-        page.needsDisplay = true
+        if !isDrawnLater { page.needsDisplay = true }
     }
 
     /// Goes to the next change, or the one before, and says whether there was one.

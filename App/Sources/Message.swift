@@ -137,6 +137,10 @@ struct Message: Equatable {
         Message(symbol: "bookmark", text: "You last wrote here on \(day).", action: .whereWasI)
     }
 
+    static let noRoomBeside = Message(
+        symbol: "rectangle.split.2x1", text: "A second page fits once the window is wider or the text is smaller."
+    )
+
     static let rearranged = Message(
         symbol: "checkmark.circle", text: "The chapters and scenes are changed. The book as it was before is under Older versions."
     )

@@ -53,6 +53,31 @@ struct RandomTypingTests {
         #expect(bench.session.project == final, "seed \(seed)")
     }
 
+    @Test("The same with two pages, in two chapters or in one, going from one to the other", arguments: 0..<16 as Range<UInt64>)
+    func agreeBeside(_ seed: UInt64) throws {
+        var dice = InventedText.Dice(9_000 + seed)
+        let project = try InventedText.novel()
+        let first = try #require(project.sections.values.first { $0.title == "The crossing" }).id
+        let second = seed % 2 == 0 ? first : try #require(project.sections.values.first { $0.header.role == .chapter && $0.id != first }).id
+        let bench = try Bench(project, section: first, size: NSSize(width: 1300, height: 700), beside: second)
+        for step in 0..<220 {
+            if dice.next() % 6 == 0, let other = bench.pages.other { bench.window.makeFirstResponder(other.page) }
+            bench.pages.keyboardMoved(to: bench.window.firstResponder as? NSView)
+            let action = act(on: bench, bench.board, &dice)
+            bench.check("seed \(seed), step \(step), \(action)")
+        }
+        bench.page.unmarkText()
+        while bench.session.redo() {}
+        let final = bench.session.project
+        // One history for both pages.
+        while bench.session.history.past.count > 1, bench.session.undo() {}
+        bench.check("seed \(seed), undone")
+        #expect(bench.session.project == project, "seed \(seed)")
+        while bench.session.redo() {}
+        bench.check("seed \(seed), redone")
+        #expect(bench.session.project == final, "seed \(seed)")
+    }
+
     private func act(on bench: Bench, _ board: NSPasteboard, _ dice: inout InventedText.Dice) -> String {
         let page = bench.page, length = bench.editor.storage.length
         func place() -> Int { bench.safe(Int.random(in: 0..<length, using: &dice)) }

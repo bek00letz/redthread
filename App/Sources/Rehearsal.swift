@@ -17,10 +17,10 @@ enum Rehearsal {
     /// Something a check can read when it fails. It never holds any of the text.
     static func note(_ line: String) { Logger(subsystem: "Rehearsal", category: "window").notice("\(line, privacy: .public)") }
 
-    /// "1080x760"
     /// How many seconds a side of the window takes to come, so that it can be looked at on its way.
     static var slowness: Double? { value("RehearsalSlowly").flatMap(Double.init) }
 
+    /// "1080x760"
     static var windowSize: NSSize? {
         guard let parts = value("RehearsalSize")?.split(separator: "x").compactMap({ Double($0) }), parts.count == 2 else { return nil }
         return NSSize(width: parts[0], height: parts[1])
@@ -29,6 +29,8 @@ enum Rehearsal {
     static func prepare() {
         if value("RehearsalStart") == "fresh", folderName != nil {
             try? FileManager.default.removeItem(at: Product.folders.root)
+            // What was chosen in an earlier rehearsal as well, such as a hidden sidebar. This is a first launch.
+            if let name = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: name) }
         }
         // What the Mac's other apps look for is none of a rehearsal's business, and the other way round.
         FindController.board = NSPasteboard(name: .init("Rehearsal"))
@@ -38,13 +40,14 @@ enum Rehearsal {
         case "dark": .darkAqua
         default: nil
         }
-        // Control, Option, Command and a digit make the window that many hundred points wide.
+        // Control, Option, Command and a digit make the window that many hundred points wide. 0 stands for 1300, which holds
+        // the sidebar and two pages.
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.isSuperset(of: [.control, .option, .command]),
                   let digit = event.charactersIgnoringModifiers.flatMap({ Double($0) }), let window = event.window
             else { return event }
             var frame = window.frame
-            frame.size.width = max(window.minSize.width, digit * 100)
+            frame.size.width = max(window.minSize.width, digit == 0 ? 1300 : digit * 100)
             window.setFrame(frame, display: true)
             return nil
         }

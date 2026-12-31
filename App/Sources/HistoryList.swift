@@ -54,7 +54,7 @@ final class HistoryListController: NSViewController {
             label.font = .preferredFont(forTextStyle: .subheadline)
             label.textColor = RowLook.quiet
             // Every row says it with its numbers.
-            label.setAccessibilityElement(false)
+            label.isSpoken = false
         }
         let line = NSBox()
         line.boxType = .separator
@@ -295,10 +295,14 @@ final class HistoryCell: NSTableCellView, ListCell {
         }
     }
 
-    private let name = NSTextField(labelWithString: ""), written = NSTextField(labelWithString: ""), deleted = NSTextField(labelWithString: "")
+    private let name = RowWords(labelWithString: "")
+    private let written = NSTextField(labelWithString: ""), deleted = NSTextField(labelWithString: "")
     private var kind = Kind.day
     private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
-    var onPress: () -> Bool = { false }
+    var onPress: () -> Bool {
+        get { name.onPress }
+        set { name.onPress = newValue }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -311,8 +315,8 @@ final class HistoryCell: NSTableCellView, ListCell {
         }
         for label in [name, written, deleted] {
             label.translatesAutoresizingMaskIntoConstraints = false
-            // The row says all of it at once.
-            label.setAccessibilityElement(false)
+            // The name says all of it at once.
+            label.isSpoken = label === name
             addSubview(label)
         }
         NSLayoutConstraint.activate([
@@ -321,7 +325,6 @@ final class HistoryCell: NSTableCellView, ListCell {
             written.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
             deleted.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
         ] + Self.columns(written, deleted, in: self, until: trailingAnchor))
-        setAccessibilityElement(true)
     }
 
     @available(*, unavailable)
@@ -335,14 +338,9 @@ final class HistoryCell: NSTableCellView, ListCell {
         // A day on which nothing was deleted says nothing about it, and the other way round.
         written.stringValue = words.flatMap { $0.added == 0 ? nil : $0.added.formatted() } ?? ""
         deleted.stringValue = words.flatMap { $0.removed == 0 ? nil : $0.removed.formatted() } ?? ""
-        setAccessibilityRole(kind == .day || kind == .chapter ? .button : .staticText)
-        let spoken = [name, words?.spoken].compactMap { $0 }.joined(separator: ", ")
-        setAccessibilityLabel(spoken)
-        setAccessibilityValue(kind == .day || kind == .chapter ? nil : spoken)
+        self.name.setAccessibilityLabel([name, words?.spoken].compactMap { $0 }.joined(separator: ", "))
         dress()
     }
-
-    override func accessibilityPerformPress() -> Bool { onPress() }
 
     func dress(_ place: RowLook.Place, isInHand: Bool) { self.place = place }
 

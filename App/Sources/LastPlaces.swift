@@ -157,10 +157,9 @@ private final class KeyTable: NSTableView {
 }
 
 private final class LastPlaceCell: NSTableCellView, ListCell {
-    private let name = NSTextField(wrappingLabelWithString: ""), chapter = NSTextField(wrappingLabelWithString: "")
+    private let name = RowWords(wrappingLabelWithString: ""), chapter = NSTextField(wrappingLabelWithString: "")
     private let words = NSTextField(wrappingLabelWithString: ""), note = NSTextField(wrappingLabelWithString: "")
     private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
-    private var press: () -> Bool = { false }
 
     init(_ textSize: CGFloat) {
         super.init(frame: .zero)
@@ -173,6 +172,7 @@ private final class LastPlaceCell: NSTableCellView, ListCell {
         let margin = PanelHeading.margin - 6
         for (label, lines) in [(name, 2), (chapter, 2), (words, 0), (note, 4)] {
             label.isSelectable = false
+            label.isSpoken = label === name
             label.maximumNumberOfLines = lines
             label.cell?.truncatesLastVisibleLine = true
             label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
@@ -191,15 +191,13 @@ private final class LastPlaceCell: NSTableCellView, ListCell {
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -margin),
         ])
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
     func show(_ last: LastPlace, _ press: @escaping (LastPlace) -> Bool) {
-        self.press = { press(last) }
+        name.onPress = { press(last) }
         name.stringValue = last.name.title
         chapter.stringValue = last.name.chapter ?? ""
         words.stringValue = last.words
@@ -208,12 +206,11 @@ private final class LastPlaceCell: NSTableCellView, ListCell {
         for label in [name, chapter, words, note] { label.isHidden = label.stringValue.isEmpty }
         if !chapter.isHidden { (name.superview as? NSStackView)?.setCustomSpacing(1, after: name) }
         note.toolTip = last.note
-        setAccessibilityLabel([last.name.title, last.name.chapter, last.words].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
-        setAccessibilityValue(last.note.isEmpty ? nil : "In my head: \(last.note)")
+        let note = last.note.isEmpty ? nil : "In my head: \(last.note)"
+        name.setAccessibilityLabel([last.name.title, last.name.chapter, last.words, note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         dress()
     }
 
-    override func accessibilityPerformPress() -> Bool { press() }
     func dress(_ place: RowLook.Place, isInHand: Bool) { self.place = place }
 
     override func viewDidChangeEffectiveAppearance() {

@@ -17,12 +17,15 @@
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
 - **Nothing on the main thread waits for the disk** while someone writes.
 - The name, the file type and identifiers come from `Config/Product.xcconfig`, through `App/Support/App.xcconfig` and Info.plist. Swift reads them in `Product`.
-- **A build for testing is another app to macOS.** Debug has its own identifier, so its settings and unsaved work are never the author's, and it doesn't open their books. `App/Checks/identity.sh` checks it. The identifier never changes once people have the app: their settings and unsaved work hang on it.
+- **A build for testing is another app to macOS.** Debug has its own identifier, so its settings and unsaved work are never the author's, and it doesn't open their books. A rehearsal that starts fresh forgets the settings of earlier ones as well, so it is a first launch. `App/Checks/identity.sh` checks it. The identifier never changes once people have the app: their settings and unsaved work hang on it.
 
 ## The sidebar
 
 - **Scenes show only for the section being worked on.** What the author opens or closes by hand wins and is remembered (`Folding`). While the pointer or the keyboard is in the list nothing in it closes, so no row moves away from under the pointer.
-- **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered.
+- **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered, for every window. Going away for want of room never is.
+- **`showOrHideSidebar` is the command,** in the menu and in the toolbar. AppKit's `toggleSidebar` is also answered by the window of an open popover, which says there is no sidebar and switches the button off. That button takes no other command, so the toolbar has its own.
+- **`onceSidesAreThere` waits until the sides have stopped moving.** A popover doesn't open from a button that is still outside the window.
+- **After a click in a list, `focusTextFromList` gives the page the keyboard.** The list takes it for itself once more when the click is done, so it is given twice. The same goes for a row dropped on a page.
 - **Double-click, or Rename in a menu, names a row in place.** Return keeps the name, Escape doesn't. While someone types there, the list doesn't change under them.
 
 ## The inspector
@@ -34,6 +37,20 @@
 - **"In my head" is the scene's `note`.** Text outside every scene, such as a dedication, has the note of its section. Notes of what was joined into a scene stay in the file with what they belonged to. `HeadNotes.swift` puts them together, below the scene's own, and the first change makes them one. The panel, "Where was I?", the Word export and the comparison of versions all ask there, so no note is ever out of sight or left out (`HeadNoteTests`, and `joinedNotes` in `RoundTripTests`).
 - **`JottingEditor` hands every letter to the project,** also in the middle of composing a character. There is nothing that could be lost or land on another scene when the caret moves on. Letters typed in one go are one undo, and Undo leads to the scene the note belongs to. A note counts no words.
 - **What comes later about a scene goes on `ScenePage`,** below the note.
+
+## Two pages
+
+- **The second page is another `SectionEditor`.** `PagesController`, in the ProjectEditor package, holds the two and knows nothing of the window. `ProjectSplitController.editor` is always `writing`, the page with the keyboard or the one that had it last. Commands, the sidebar, find, the word count and the inspector ask only for that, and need to know nothing of a second one.
+- **The keyboard decides.** `KeyboardDesk` tells where it went. If that is on the other page, `turn(to:)` makes that one `writing`. Undo leads to the page that shows the chapter it happened in, and else takes the page with the keyboard there.
+- **When its chapter goes, the second page shows the nearest one,** and its own again once that is back, by an undo or because its file arrived. It doesn't once the author chose another chapter for it or writes there. If all chapters go and some come back, `openPages` puts both pages where they were.
+- **`WindowFit` gives the room,** as it does for the sides. Both pages have `comfortableWidth` or there is only one. Opening a second page lets the inspector go first, then the sidebar. A side asked for after that stays, and the second page waits (`newer`). What waits keeps its editor, so it comes back as it was.
+- **What is read or written stays where it is on screen.** `SectionEditor.keepingLine` holds one line through all steps of a change: that of the caret on the page being written on, the top one on the other. It is chosen anew only once somebody scrolls or goes elsewhere, so a window made narrower and wider again ends where it began.
+- **A change is laid into the other page letter by letter.** `ShownText.update` exchanges only what differs, so the caret and the held line stay on their words. Where nothing differs it does nothing, which is why a letter in one chapter costs the page with another nothing but its drawing.
+- **With the same chapter on both sides, words are there at once and lines a moment later.** The words of the other page are exchanged with every letter, so copying, finding and reading aloud always have those of the project. Placing the lines above the ones in view costs time, up to 29 ms in a chapter of 20,000 words. If nothing in view changes, that waits until the hands rest (`updateBeside`). Whoever draws, points, scrolls or asks where a line is places them first (`placeLines`). So must anything new that measures lines on a page.
+- **Room below the last line** (`roomBelow`) lets it be written in the middle of the window. It is never so much that the last lines could be scrolled out of sight, however low the window or large the text.
+- **The pages are laid out once, at their final width, and then slide.** So no line breaks anew along the way.
+- **What takes the writing's place** (older versions, looking over a Word file) replaces the whole split view, and both pages are there when it goes.
+- **Remembered per project** in `WindowMemory`: `place` is the page being written on, `second` the other one, also when it was closed, and `leftShare` where the line between them stands.
 
 ## Where was I?
 
@@ -132,6 +149,8 @@
 - **The marks are drawn** (`ChangeMarks`), so nothing that is copied carries them. Where a cut and an added stretch meet there is room, made with spacing and never with a character, so every position stays true. Colour is never the only sign, and VoiceOver hears "cut" and "added".
 - **`ListRowView` draws the chosen row** in the library and in the list of versions, with the colours of `RowLook`, like the sidebar. A list with the system's own selection would put white words on lavender.
 - **`ToolbarButton.make` makes every button in a toolbar.** A button that only shows its words has no name for VoiceOver. It takes a name, a tip, an action and whether it is the main button.
+- **One label speaks for a whole row,** and says all of it (`RowWords`, `SpokenLabel`, `SidebarLabel`). The view of the row is no element itself: it would lie over the row, and nothing that points at the row could reach it.
+- **Whether a label or a picture is spoken is decided by its cell** (`isSpoken`, `speakAsHeading`). AppKit ignores `setAccessibilityElement(false)` on the view of a control, and `true` makes it an element without a kind.
 - **What lies over a list stays out of drags.** Don't register it for any type, and AppKit gives the drag to the list behind it. AppKit scrolls only where nothing lies over the list, so the list scrolls itself beyond that (`SidebarOutline.scrollPastTheEdge`), and `SidebarScrollView` takes what is held before the first row or after the last. A view that passes dragging messages on names each one the other view answers. Calling one it doesn't answer ends the app.
 - **`VersionFailure(error)` turns any error into words about versions.** Don't cast to it yourself: that made the compiler crash in Release.
 - **Footnotes on a marked page are numbered by `MarkedSection`.** One that is still there has the number it has now, a cut one keeps its old number, crossed out.
@@ -159,6 +178,7 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 
 - **Quitting asks nothing.** `Departure.prepare` makes every project safe, and `Departure.close` closes them only if all are. In between nothing can be written.
 - **AppKit would ask about projects without a name.** While it looks for something to ask, `ProjectDocument` says that nothing was edited (`ProjectApplication.isLookingForQuestions`). What it knows stays true, because AppKit can also decide not to quit, for example with a sheet open. Never clear the change count for this.
+- **A letter the project refuses isn't on the page either,** with one page or two. While the app looks whether everything is safe, nothing can be written, and the caret stays where it was. Letters being composed are in the project at once, so they are saved like any other.
 - **Closing goes through `ProjectDocument.canClose`.** Only there is it known that the author was asked and chose "Delete". Any other way to close keeps the project.
 - **Whoever keeps files of their own about a project** tidies up in `ProjectSession.beforeClosing`. The author's words are safe by then, so closing waits a second at most and goes on without them.
 - **A message that offers a way out has to offer one that works then.** "Save a copy…" works with the file gone, changed, damaged or in the Trash.

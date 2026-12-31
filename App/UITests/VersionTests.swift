@@ -36,7 +36,7 @@ final class VersionTests: AppTestCase {
         app.typeKey("z", modifierFlags: .command)
         wait("One undo takes it all back") { self.words == now && count.label == length }
         count.click()
-        assertComes(app.popovers.staticTexts["0 written"].firstMatch, "Nothing of this was writing")
+        assertComes(app.popovers.buttons["Today, 0 written"].firstMatch, "Nothing of this was writing")
     }
 
     func testLeavingReturnsToTheSameLine() {

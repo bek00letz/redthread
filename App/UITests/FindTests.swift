@@ -105,7 +105,7 @@ final class FindTests: AppTestCase {
         wait("Exactly as before") { self.text == before }
         // Nothing of this was writing.
         window.buttons["WordCount"].firstMatch.click()
-        assertComes(app.popovers.staticTexts["0 written"].firstMatch, "No written words")
+        assertComes(app.popovers.buttons["Today, 0 written"].firstMatch, "No written words")
     }
 
     /// An empty field decides nothing. Taking the words out is asked for, shown, and then done.

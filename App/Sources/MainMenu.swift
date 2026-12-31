@@ -30,6 +30,7 @@ enum MainMenu {
         return holder
     }
 
+    static func sidebar() -> NSMenuItem { item("Show sidebar", #selector(ProjectSplitController.showOrHideSidebar(_:)), "s", [.command, .control]) }
     static func inspector() -> NSMenuItem { item("Show inspector", #selector(NSSplitViewController.toggleInspector(_:)), "i", [.command, .option]) }
     /// Also what the bar's button says.
     static let lastPlaces = "Where was I?"
@@ -37,8 +38,10 @@ enum MainMenu {
     /// - Parameter rows: the choices of what the sidebar lists.
     static func view(rows: [NSMenuItem]) -> [NSMenuItem] {
         [
-            item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+            sidebar(),
             inspector(),
+            item("Open second page", #selector(ProjectSplitController.toggleSecondPage(_:)), "p", [.command, .control]),
+            item("Go to other page", #selector(ProjectSplitController.goToOtherPage(_:)), "p", [.command, .option]),
             item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
             item("Writing history", #selector(ProjectSplitController.showWritingHistory(_:))),
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),

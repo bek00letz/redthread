@@ -97,25 +97,42 @@ public struct SidebarFit: Hashable, Sendable {
     mutating func giveWay() { isShownAnyway = false }
 }
 
-/// The room for both sides of a window: the sidebar, and the panel on the right.
+/// The room in a window: for the page, for both sides, which are the sidebar and the panel on the right, and for a second
+/// page beside the first.
 ///
-/// The page comes first here too. Where there is room for only one of them, the one the author asked for last stays. The
-/// other is not closed: it is back as soon as there is room again.
+/// The page the author writes in comes first here too. Everything else is there if there is room for it, and what was asked
+/// for last goes last. Nothing that had to go is closed: it is back as soon as there is room again.
 public struct WindowFit: Hashable, Sendable {
     public enum Side: CaseIterable, Sendable { case sidebar, inspector }
+    /// The line between two pages.
+    public static let line = 1.0
 
     public private(set) var sidebar: SidebarFit
     public private(set) var inspector: SidebarFit
     private var last = Side.inspector
+    /// The author opened a second page and hasn't closed it.
+    public private(set) var wantsSecondPage: Bool
+    /// Whether it had room when the window was last fitted.
+    public private(set) var showsSecondPage = false
+    /// The sides asked for after the second page. It goes before they do.
+    private var newer: Set<Side> = []
+
     /// A side that is there for something else for a moment, and how things were before.
     private struct Lent: Hashable {
-        var side: Side, wasHidden: Bool, last: Side, wasOtherShownAnyway: Bool
+        var side: Side, wasHidden: Bool, last: Side, newer: Set<Side>, wasOtherShownAnyway: Bool
+        /// The author asked for the side itself, and the second page had to go for it.
+        var isForAuthor = false
     }
     private var lent: Lent?
 
-    public init(sidebar: SidebarFit = SidebarFit(), inspector: SidebarFit = SidebarFit(width: SidebarFit.usualInspector, isHidden: true)) {
+    public init(
+        sidebar: SidebarFit = SidebarFit(), inspector: SidebarFit = SidebarFit(width: SidebarFit.usualInspector, isHidden: true),
+        wantsSecondPage: Bool = false
+    ) {
         self.sidebar = sidebar
         self.inspector = inspector
+        self.wantsSecondPage = false
+        if wantsSecondPage { showSecondPage() }
     }
 
     public subscript(side: Side) -> SidebarFit {
@@ -123,8 +140,19 @@ public struct WindowFit: Hashable, Sendable {
         set { if side == .sidebar { sidebar = newValue } else { inspector = newValue } }
     }
 
-    /// How wide each is now. One that is away is missing.
+    /// How wide each side is now. One that is away is missing. `showsSecondPage` says whether that page is there.
+    /// - Parameter page: the least width in which one page is still comfortable.
     public mutating func fitted(in window: Double, page: Double) -> [Side: Double] {
+        showsSecondPage = hasRoomForSecondPage(in: window, page: page)
+        var page = page, last = last
+        if showsSecondPage {
+            page = Self.twoPages(page)
+            // The panel on the right goes for it first, and then the sidebar, which is where pages are chosen.
+            if newer.isEmpty { last = .sidebar }
+            // With room for two pages there is room for one and a side, so nobody has to ask for a side "anyway" any more.
+            for side in Side.allCases { self[side].giveWay() }
+            if lent?.isForAuthor == true { lent = nil }
+        }
         var widths: [Side: Double] = [:]
         guard !sidebar.isHidden, !inspector.isHidden else {
             for side in Side.allCases { widths[side] = self[side].fitted(in: window, page: page) }
@@ -143,29 +171,51 @@ public struct WindowFit: Hashable, Sendable {
     }
 
     public mutating func show(_ side: Side, in window: Double, page: Double) {
-        keep(side)
+        let before = Lent(
+            side: side, wasHidden: self[side].isHidden, last: last, newer: newer,
+            wasOtherShownAnyway: self[Self.other(side)].isShownAnyway, isForAuthor: true
+        )
+        let hadSecondPage = showsSecondPage
+        if lent?.side == side || lent?.isForAuthor == true { lent = nil }
         last = side
+        newer.insert(side)
         self[side].show(in: window, page: page)
+        // The second page has to go for it. Sending the side away again is then no wish to do without it.
+        if hadSecondPage, !hasRoomForSecondPage(in: window, page: page) { lent = before }
     }
 
     public mutating func hide(_ side: Side, in window: Double, page: Double) {
+        if let lent, lent.side == side, lent.isForAuthor {
+            self.lent = nil
+            (last, newer) = (lent.last, lent.newer)
+            if hasRoomForSecondPage(in: window, page: page) {
+                self[side].isHidden = lent.wasHidden
+                self[side].isShownAnyway = false
+                return
+            }
+        }
         keep(side)
+        newer.remove(side)
         self[side].hide(in: window, page: page)
     }
 
     /// Shows a side because something needs its place, such as a search. The author said nothing about the side itself, so
     /// `giveBack` leaves everything as it was.
     public mutating func lend(_ side: Side, in window: Double, page: Double) {
-        let before = Lent(side: side, wasHidden: self[side].isHidden, last: last, wasOtherShownAnyway: self[Self.other(side)].isShownAnyway)
+        let before = Lent(
+            side: side, wasHidden: self[side].isHidden, last: last, newer: newer,
+            wasOtherShownAnyway: self[Self.other(side)].isShownAnyway
+        )
         show(side, in: window, page: page)
         lent = before
     }
 
     public mutating func giveBack(_ side: Side) {
-        guard let lent, lent.side == side else { return }
+        guard let lent, lent.side == side, !lent.isForAuthor else { return }
         self.lent = nil
         self[side].isHidden = lent.wasHidden
         self[side].isShownAnyway = false
+        if !lent.newer.contains(side) { newer.remove(side) }
         // The author asked for the other one in the meantime, so that is as they want it.
         guard last == side else { return }
         last = lent.last
@@ -176,7 +226,41 @@ public struct WindowFit: Hashable, Sendable {
     public mutating func keep(_ side: Side) { if lent?.side == side { lent = nil } }
 
     /// What the author chose for a side, whoever has its place now.
-    public func isHidden(_ side: Side) -> Bool { lent?.side == side ? lent!.wasHidden : self[side].isHidden }
+    public func isHidden(_ side: Side) -> Bool {
+        if let lent, lent.side == side, !lent.isForAuthor { lent.wasHidden } else { self[side].isHidden }
+    }
 
     private static func other(_ side: Side) -> Side { side == .sidebar ? .inspector : .sidebar }
+
+    // MARK: Two pages
+
+    /// The least width for two comfortable pages.
+    public static func twoPages(_ page: Double) -> Double { page * 2 + line }
+
+    /// How wide the left one of two pages is. Neither gets less than it needs, whatever share the author gave it.
+    public static func leftPage(in width: Double, share: Double, page: Double) -> Double {
+        let room = max(0, width - line)
+        if room < page * 2 { return (room / 2).rounded(.down) }
+        return min(max((room * share).rounded(), page.rounded(.up)), room - page.rounded(.up))
+    }
+
+    /// The author opened a second page. Where it has no room even without the sides, nothing else changes.
+    public mutating func showSecondPage() {
+        wantsSecondPage = true
+        newer = []
+        if lent?.isForAuthor == true { lent = nil }
+        lent?.newer = []
+    }
+
+    public mutating func hideSecondPage() {
+        wantsSecondPage = false
+        showsSecondPage = false
+        newer = []
+        if lent?.isForAuthor == true { lent = nil }
+    }
+
+    private func hasRoomForSecondPage(in window: Double, page: Double) -> Bool {
+        let first = newer.count { !self[$0].isHidden }
+        return wantsSecondPage && window - Self.twoPages(page) >= SidebarFit.least * Double(first)
+    }
 }

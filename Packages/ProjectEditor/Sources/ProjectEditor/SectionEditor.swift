@@ -19,6 +19,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public var onMove: () -> Void = {}
     /// What the menu of a right click offers besides what every text has.
     public var pageMenuItems: () -> [NSMenuItem] = { [] }
+    /// Whether this is the page the author writes in. Two can stand side by side, and then only that one goes where Undo
+    /// leads. On the other, nothing moves by itself: it shows every change, and the line being read stays where it is.
+    public var isWritten: () -> Bool = { true }
     /// What sections are called when they have no title, such as "Chapter 3".
     public var nameOfSection: (SectionID) -> String = { _ in "" }
 
@@ -32,7 +35,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private let nameLabel = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "Start writing")
     private(set) var look: PageLook
-    private var shown = ShownText()
+    private(set) var shown = ShownText()
 
     /// What the view did to its text and the model has not heard of yet, as one replaced range.
     private var pending: (old: Range<Int>, newEnd: Int, count: Int)?
@@ -42,7 +45,13 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private var isComposing = false
     private var isLayingOut = false
     private var isUpToDate = true
-    private var laidOutSize = NSSize.zero
+    /// What the page was last laid out for: its width, the height of its view, and how much of that is covered.
+    private var laidOutFor: [CGFloat] = []
+    private var held: Hold?
+    /// Places the lines on this page, once the hands rest. Nil when all of them are where they belong.
+    private var placing: DispatchWorkItem?
+    /// The paragraphs in view, while others may wait to be placed, and whether a change reached them.
+    private var seen: Range<Int>?, isSeenChanged = false
     private var selectionBefore: Range<Int>?
     /// Where the last change left the caret. Anywhere else, the author moved it.
     private var expected: NSRange?
@@ -52,6 +61,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public var onNextMarks: () -> Void = {}
     /// Where the author was in the sections they left.
     private var visited: [SectionID: WritingPlace] = [:]
+    /// The chapter this page would show if it was there. It went while the page was only read, and may come back, by an
+    /// undo or when its file arrives.
+    private var missed: SectionID?
     /// What was cut and added since, when an older version is on the page. Only for a session that looks, which then
     /// has the section with both texts in place of its own, so footnotes, copying and all else are about what is seen.
     public private(set) var marks: MarkedSection?
@@ -139,9 +151,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         titleField.isEditable = session.isEditable
         titleField.isSelectable = true
         nameLabel.textColor = .secondaryLabelColor
-        nameLabel.setAccessibilityElement(false)
+        nameLabel.isSpoken = false
         hint.textColor = .placeholderTextColor
-        hint.setAccessibilityElement(false)
+        hint.isSpoken = false
         for view in [titleField, nameLabel, hint] as [NSView] { page.addSubview(view) }
 
         scroll.documentView = page
@@ -158,7 +170,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         fill()
     }
 
-    @objc private func pageDidScroll() { if !isLayingOut { onMove() } }
+    @objc private func pageDidScroll() {
+        placeLines()
+        followTitle()
+        if !isLayingOut { onMove() }
+    }
+
+    /// Which of two pages this is, for someone who can't see them, such as "left page". Empty for the only one.
+    public var side = "" { didSet { if side != oldValue, isViewLoaded { updateTitle() } } }
 
     private func dress() {
         titleField.dress((look.size * 1.75).rounded(), least: look.size)
@@ -170,6 +189,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func fill() {
         guard let section = session.project.sections[section] else { return }
         isShowing = true
+        // The same words are set anew, so the line that is held is still where it was among them.
+        let position = held?.position
+        defer { held?.position = position }
         pictures?.keep(section.assets)
         shown.fill(storage, with: section, language, look, notesBefore: notesBefore, changes: shownMarks)
         isShowing = false
@@ -193,8 +215,29 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         // nothing moves when the title says the number itself and the line stays empty.
         let beside = SectionNames.beside(name, section, in: session.project)
         nameLabel.stringValue = beside ?? ""
-        titleField.setAccessibilityLabel(SectionNames.titleField(name, isSaid: !title.isEmpty && beside == nil))
-        page.setAccessibilityLabel("Text of \(title.isEmpty ? name : [beside, title].compactMap(\.self).joined(separator: ", "))")
+        func spoken(_ words: String) -> String { side.isEmpty ? words : "\(words), \(side)" }
+        titleField.setAccessibilityLabel(spoken(SectionNames.titleField(name, isSaid: !title.isEmpty && beside == nil)))
+        let fullName = title.isEmpty ? name : [beside, title].compactMap(\.self).joined(separator: ", ")
+        page.setAccessibilityLabel(spoken("Text of \(fullName)"))
+        let heading = SectionNames.full(name, section, in: session.project)
+        if heading != self.heading {
+            self.heading = heading
+            onHeading()
+        }
+    }
+
+    /// What the section on the page is called, in one line.
+    public private(set) var heading = ""
+    /// Whether the author can see the title, and with it which section this is.
+    public private(set) var isTitleInView = true
+    /// One of these two is different now.
+    public var onHeading: () -> Void = {}
+
+    private func followTitle() {
+        let isInView = visibleTop < titleField.frame.maxY - 4
+        guard isInView != isTitleInView else { return }
+        isTitleInView = isInView
+        onHeading()
     }
 
     private func updateHint(isAnimated: Bool) {
@@ -224,7 +267,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let side = ((width - column) / 2).rounded(.down)
         // Text in a field starts two points in. The title has to stand exactly above the text.
         let nudge: CGFloat = 2
-        var y: CGFloat = 36
+        var y: CGFloat = 36 - headroom
         let nameHeight = ceil(nameLabel.font?.boundingRectForFont.height ?? 16)
         nameLabel.frame = NSRect(x: side - nudge, y: y, width: column + nudge * 2, height: nameHeight)
         y += nameHeight + 2
@@ -234,30 +277,55 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         y += titleHeight + (look.size * 1.4).rounded()
         hint.setFrameOrigin(NSPoint(x: side - nudge, y: y))
 
-        // Room below the last line, so it never has to be written at the very bottom of the window.
-        let bottom = max(120, (scroll.contentSize.height * 0.45).rounded())
+        let bottom = roomBelow
         page.sideMargin = side
         page.topMargin = y
         page.textContainerInset = NSSize(width: 0, height: ((y + bottom) / 2).rounded(.up))
-        page.minSize = NSSize(width: 0, height: scroll.contentSize.height)
+        // A short chapter fills what is not covered, and no more, or it could be scrolled under the toolbar.
+        page.minSize = NSSize(width: 0, height: max(0, scroll.contentSize.height - scroll.contentView.contentInsets.top))
         if container.size.width != column {
             container.size = NSSize(width: column, height: .greatestFiniteMagnitude)
         }
         page.sizeToFit()
         page.needsDisplay = true
+        followTitle()
+    }
+
+    /// Room below the last line, so it never has to be written at the very bottom of the window. In a low one, or below a
+    /// tall bar, there is less of it: scrolled all the way down, the last lines are still there.
+    private var roomBelow: CGFloat {
+        let height = scroll.contentSize.height, free = height - scroll.contentView.contentInsets.top
+        return min(max(120, (height * 0.45).rounded()), max(0, (free - look.size * 5).rounded(.down)))
     }
 
     func widthDidChange() {
-        let size = NSSize(width: page.frame.width, height: scroll.contentSize.height)
-        guard isViewLoaded, !isLayingOut, size != laidOutSize else { return }
-        laidOutSize = size
+        let room = [page.frame.width, scroll.contentSize.height, scroll.contentView.contentInsets.top]
+        guard isViewLoaded, !isLayingOut, room != laidOutFor else { return }
+        laidOutFor = room
         keepingLine { layOutPage() }
     }
 
     public override func viewDidLayout() {
         super.viewDidLayout()
-        widthDidChange()
         coverDidChange()
+        widthDidChange()
+        followTitle()
+    }
+
+    /// What something above the page takes of the empty room over its title. So with the page at its top the title stays
+    /// where it is, and further down the words do.
+    public var headroom: CGFloat = 0 {
+        didSet {
+            guard headroom != oldValue else { return }
+            loadViewIfNeeded()
+            let hadCaret = isWritten() && caretLine() != nil
+            view.additionalSafeAreaInsets.top = headroom
+            view.needsLayout = true
+            view.layoutSubtreeIfNeeded()
+            keepingLine { layOutPage() }
+            // It may have been in the first line, which is covered now.
+            if hadCaret, caretLine().map({ $0.distance < 0 }) ?? true { page.scrollRangeToVisible(page.selectedRange()) }
+        }
     }
 
     /// How much of the page the toolbar and a bar below it cover.
@@ -266,27 +334,92 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// A bar over the page came or went. AppKit moves the words along with it. The author may be typing, so they stay
     /// where they are, except at the very top, which would otherwise be covered or leave a gap.
     private func coverDidChange() {
+        placeLines()
         let clip = scroll.contentView, new = clip.contentInsets.top
         defer { covered = new }
         guard let covered, covered != new, clip.bounds.minY > 0.5 - new else { return }
         let target = NSRect(origin: NSPoint(x: 0, y: clip.bounds.minY + new - covered), size: clip.bounds.size)
         clip.scroll(to: clip.constrainBoundsRect(target).origin)
         scroll.reflectScrolledClipView(clip)
+        // The line that is held is still where it was, only the edge it is measured from is another. If it is anywhere else,
+        // somebody scrolled in the meantime.
+        guard var hold = held, let position = hold.position, position < storage.length else { return held = nil }
+        hold.distance -= new - covered
+        hold.origin = clip.bounds.minY
+        held = abs(distance(of: position) - hold.distance) < 1 ? hold : nil
     }
 
-    /// Changes the layout while the line at the top stays where it is. At the very top that is the title, which may need
-    /// more lines now, so there the page stays as it is.
+    /// How far below the top edge the line of a character starts.
+    private func distance(of position: Int) -> CGFloat {
+        layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: position), effectiveRange: nil).minY + page.topMargin - visibleTop
+    }
+
+    /// What stays where it is on the screen while the page is laid out anew.
+    private struct Hold {
+        /// A character, or nil for the very top of the page. That is the title, which may need more lines now.
+        var position: Int?
+        /// How far its line begins below the top edge.
+        var distance: CGFloat = 0
+        /// The author could see the caret.
+        var hasCaret = false
+        /// Where the page was scrolled to then. Anywhere else, somebody scrolled.
+        var origin: CGFloat = 0
+    }
+
+    /// Changes the layout while the words the author is at stay where they are: the line of the caret on the page they write
+    /// in, and else the line at the top.
+    ///
+    /// It is the same line for as long as nobody goes anywhere. Chosen anew at each step of a window getting narrower, it
+    /// would creep up a little each time, and the page would not be back where it was when the room is.
     private func keepingLine(_ change: () -> Void) {
-        let top = visibleTop > 0 ? topLine() : nil
+        placeLines()
+        let clip = scroll.contentView
+        holdLine()
+        let wasLayingOut = isLayingOut
         isLayingOut = true
         change()
-        if let top { scrollTo(top.position, distance: top.distance) }
-        isLayingOut = false
+        if let position = held?.position {
+            scrollTo(position, distance: held?.distance ?? 0)
+        } else {
+            scrollToTop()
+            if held?.hasCaret == true, caretLine() == nil { page.scrollRangeToVisible(page.selectedRange()) }
+        }
+        held?.origin = clip.bounds.minY
+        isLayingOut = wasLayingOut
         page.textDidMove()
+    }
+
+    /// Chooses the line anew only if somebody went elsewhere since.
+    private func holdLine() {
+        let y = scroll.contentView.bounds.minY
+        guard held.map({ abs($0.origin - y) > 0.5 && !($0.position == nil && visibleTop <= 0.5) }) ?? true else { return }
+        held = whatToHold()
+        held?.origin = y
+    }
+
+    private func whatToHold() -> Hold {
+        let caret = isWritten() ? caretLine() : nil
+        if visibleTop <= 0 { return Hold(hasCaret: caret != nil) }
+        guard let line = caret ?? topLine() else { return Hold() }
+        return Hold(position: line.position, distance: line.distance)
+    }
+
+    /// The caret and how far below the top edge its line starts, if it is in view.
+    private func caretLine() -> (position: Int, distance: CGFloat)? {
+        placeLines()
+        let caret = page.selectedRange().location
+        guard storage.length > 0, caret < storage.length else { return nil }
+        let line = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: caret), effectiveRange: nil)
+        let distance = line.minY + page.topMargin - visibleTop, clip = scroll.contentView
+        guard distance > -line.height, distance < clip.bounds.height - clip.contentInsets.top else { return nil }
+        return (caret, distance)
     }
 
     /// The first line in view and how far below the top edge it starts.
     private func topLine() -> (position: Int, distance: CGFloat)? {
+        // It is the one that is held, so nothing has to be placed to know it.
+        if placing != nil, let held, let position = held.position, held.origin == scroll.contentView.bounds.minY { return (position, held.distance) }
+        placeLines()
         guard let container = page.textContainer, storage.length > 0 else { return nil }
         let edge = visibleTop
         let point = NSPoint(x: 0, y: max(0, edge - page.topMargin))
@@ -302,11 +435,15 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func scrollTo(_ position: Int, distance: CGFloat) {
         let position = min(max(position, 0), max(0, storage.length - 1))
         // Everything above has to be laid out before a line knows where it is.
-        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: storage.length))
-        page.sizeToFit()
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: position + 1))
         let rect = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: position), effectiveRange: nil)
         let clip = scroll.contentView
         let target = NSPoint(x: 0, y: rect.minY + page.topMargin - distance - clip.contentInsets.top)
+        // What comes after matters only near the end, where the page has to be long enough to be scrolled there.
+        if target.y + clip.bounds.height > page.frame.height {
+            layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: storage.length))
+            page.sizeToFit()
+        }
         clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: target, size: clip.bounds.size)).origin)
         scroll.reflectScrolledClipView(clip)
     }
@@ -324,6 +461,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard let new = session.project.sections[id] else { return }
         loadViewIfNeeded()
         finishTyping()
+        held = nil
+        missed = nil
         if id != section || storage.length != new.length {
             if session.project.sections[section] != nil { visited[section] = self.place }
             session.endRun()
@@ -331,8 +470,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             section = id
             fill()
         }
-        let caret = place.flatMap { new.position(of: $0.caret) } ?? 0
-        select(caret..<(caret + (place?.selected ?? 0)))
+        // The chapter can have changed since the place was remembered. Without its paragraph, nothing is selected.
+        let known = place.flatMap { new.position(of: $0.caret) }, caret = known ?? 0
+        select(caret..<min(caret + (known == nil ? 0 : place?.selected ?? 0), max(caret, new.length - 1)))
         if let place, let top = place.top, let position = new.position(of: top) {
             scrollTo(position, distance: place.topDistance)
         } else if place != nil {
@@ -342,6 +482,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
         onMove()
     }
+
+    /// Where the author last was in a section on this page, or nil if it was never here.
+    public func lastPlace(in id: SectionID) -> WritingPlace? { id == section && isViewLoaded ? place : visited[id] }
 
     /// Shows a place the session named, moving the page only if it is out of view.
     public func go(to place: Place) {
@@ -385,10 +528,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Where the author is now, to come back to.
     public var place: WritingPlace {
-        let selection = page.selectedRange()
         guard let current = session.project.sections[section] else {
             return WritingPlace(section: section, caret: .init(block: BlockID(UUID()), offset: 0))
         }
+        return place(in: current)
+    }
+
+    private func place(in current: ProjectSection) -> WritingPlace {
+        let selection = page.selectedRange()
         let top = topLine()
         return WritingPlace(
             section: section, caret: current.spot(at: selection.location), selected: selection.length,
@@ -400,14 +547,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// somewhere else: what the author is looking at then stays where it was. Out of view, the top line has to do.
     public var placeByCaret: WritingPlace {
         var place = self.place
-        let caret = page.selectedRange().location
-        guard storage.length > 0, caret < storage.length else { return place }
-        let line = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: caret), effectiveRange: nil)
-        let distance = line.minY + page.topMargin - visibleTop
-        let clip = scroll.contentView
-        guard distance > -line.height, distance < clip.bounds.height - clip.contentInsets.top else { return place }
+        guard let line = caretLine() else { return place }
         place.top = place.caret
-        place.topDistance = Double(distance)
+        place.topDistance = Double(line.distance)
         return place
     }
 
@@ -463,14 +605,20 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     private func projectDidChange(_ change: ProjectSession.Change) {
         guard isViewLoaded else { return }
+        // Once the author writes on this page, it stays where they are.
+        if isWritten() { missed = nil }
+        if let missed, session.project.sections[missed] != nil { return show(missed, at: visited[missed]) }
         guard session.project.sections[section] != nil else {
+            let earlier = missed ?? (isWritten() ? nil : section)
+            if let old = change.previous.sections[section], storage.length == old.length { visited[section] = place(in: old) }
             // The section on the page is gone, for example because adding it was undone.
             var next = session.project.nearest(to: section, in: change.previous)
-            if case .travel(let place?) = change.cause, session.project.sections[place.section] != nil { next = place.section }
+            if isWritten(), case .travel(let place?) = change.cause, session.project.sections[place.section] != nil { next = place.section }
             if let next { show(next, at: visited[next]) }
+            missed = earlier
             return
         }
-        if case .travel(let place) = change.cause {
+        if case .travel(let place) = change.cause, isWritten() {
             if let place, place.section != section, session.project.sections[place.section] != nil {
                 show(place.section, at: visited[place.section])
             }
@@ -488,6 +636,84 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Makes the page show what the project has.
     private func update() {
         guard let current = session.project.sections[section] else { return }
+        if touched == nil, !page.hasMarkedText(), shown.shows(current, language, notesBefore: notesBefore, changes: shownMarks, in: storage) {
+            isUpToDate = true
+            // Its number can be another one now.
+            let name = nameLabel.stringValue
+            updateTitle()
+            if nameLabel.stringValue != name { keepingLine { layOutPage() } }
+            return
+        }
+        if isWritten() {
+            placeLines()
+            update(to: current)
+        } else {
+            updateBeside(to: current)
+        }
+    }
+
+    /// Brings the page up to date that is only read. The line being read stays where it is.
+    ///
+    /// Placing a line takes time for every line above it. In a long chapter that is felt with each line that is typed far
+    /// above the ones in view. The words themselves are exchanged at once, always, so whoever copies, looks for or reads
+    /// them aloud has those of the project. But where nothing in view changes, nobody sees a line that is placed a moment
+    /// later. So that waits until the hands rest, or until somebody looks (`placeLines`).
+    private func updateBeside(to current: ProjectSection) {
+        if placing == nil {
+            holdLine()
+            seen = paragraphsInView
+        }
+        isSeenChanged = false
+        let drawn = seen.map(shown.drawn(in:)), title = titleField.stringValue, name = nameLabel.stringValue
+        let wasLayingOut = isLayingOut
+        isLayingOut = true
+        isWaiting = true
+        update(to: current)
+        isWaiting = false
+        isLayingOut = wasLayingOut
+        placing?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.placeLines() }
+        placing = work
+        let canWait = held?.position != nil && seen != nil && !isSeenChanged && drawn == seen.map(shown.drawn(in:)) && foundMarks.isEmpty && shownMarks == nil
+            && title == titleField.stringValue && name == nameLabel.stringValue
+        guard canWait else { return placeLines() }
+        // AppKit would go on with it by itself, and move the lines in view without the page being scrolled along.
+        layout.backgroundLayoutEnabled = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    /// Set while the page is brought up to date without a look at where its lines are.
+    private var isWaiting = false
+    /// The title needs another room now.
+    private var isLayoutDue = false
+    /// Whether some lines are not where they belong yet.
+    var areLinesWaiting: Bool { placing != nil || isWaiting }
+    var isDrawnLater: Bool { isWaiting }
+
+    private var paragraphsInView: Range<Int>? {
+        guard let container = page.textContainer, storage.length > 0 else { return nil }
+        let view = page.visibleRect.offsetBy(dx: -page.sideMargin, dy: -page.topMargin)
+        let glyphs = layout.glyphRange(forBoundingRect: view, in: container)
+        return Range((storage.string as NSString).paragraphRange(for: layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)))
+    }
+
+    func placeLines() {
+        guard let work = placing, !isShowing, !isWaiting else { return }
+        work.cancel()
+        placing = nil
+        seen = nil
+        layout.backgroundLayoutEnabled = true
+        // Somebody scrolled on. Then the line that was held is as much further up or down.
+        let clip = scroll.contentView, moved = held.map { clip.bounds.minY - $0.origin } ?? 0
+        held?.distance -= moved
+        held?.origin = clip.bounds.minY
+        keepingLine { if isLayoutDue { layOutPage() } }
+        isLayoutDue = false
+        if moved != 0 { held = nil }
+        page.needsDisplay = true
+    }
+
+    private func update(to current: ProjectSection) {
         let composing = page.hasMarkedText() ? page.markedRange() : nil
         isShowing = true
         isUpToDate = true
@@ -496,10 +722,13 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         touched = nil
         isShowing = false
         showMarks()
-        if shown.drawn != marks { page.needsDisplay = true }
+        if shown.drawn != marks, !isWaiting { page.needsDisplay = true }
         let oldTitle = titleField.stringValue, oldName = nameLabel.stringValue
         updateTitle()
-        if titleField.stringValue != oldTitle || nameLabel.stringValue != oldName { layOutPage() }
+        if titleField.stringValue != oldTitle || nameLabel.stringValue != oldName {
+            // With the lines waiting, this comes with placing them.
+            if isWaiting { isLayoutDue = true } else { layOutPage() }
+        }
         updateHint(isAnimated: true)
     }
 
@@ -516,10 +745,43 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         if pending == nil { selectionBefore = Range(page.selectedRange()) }
     }
 
+    /// Where the caret was before a letter that the project refused.
+    private var refused: Range<Int>?
+
+    /// Nothing is being composed any more either. The input method would go on with letters that are not there.
+    private func putCaretBack() {
+        guard let refused else { return }
+        self.refused = nil
+        if page.hasMarkedText() {
+            // AppKit sets the same letters once more for this, which is no edit.
+            isShowing = true
+            page.unmarkText()
+            page.inputContext?.discardMarkedText()
+            isShowing = false
+            fill()
+        }
+        let end = max(0, storage.length - 1)
+        select(min(refused.lowerBound, end)..<min(refused.upperBound, end))
+    }
+
     private func viewReplaced(_ range: NSRange, delta: Int) {
         let old = range.location..<(range.upperBound - delta)
         if foundMarks.follow(old, delta) { page.needsDisplay = true }
-        if isShowing { return }
+        if isShowing {
+            if let part = seen {
+                // Right before the first paragraph in view is already in it.
+                if old.upperBound < part.lowerBound || (old.upperBound == part.lowerBound && !old.isEmpty) {
+                    seen = (part.lowerBound + delta)..<(part.upperBound + delta)
+                } else if old.lowerBound < part.upperBound {
+                    isSeenChanged = true
+                }
+            }
+            if let position = held?.position {
+                held?.position = position >= old.upperBound ? position + delta : min(position, max(old.lowerBound, old.upperBound + delta))
+            }
+            return
+        }
+        held = nil
         guard let earlier = pending else {
             pending = (old, range.upperBound, 1)
             return
@@ -534,6 +796,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     func viewDidEdit() {
         guard let edit = pending else {
+            putCaretBack()
             // Composing can end without changing a letter. The looks left alone until now are put right.
             if isComposing, !page.hasMarkedText() {
                 isComposing = false
@@ -561,6 +824,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         } catch {
             // The project refused, so the page goes back to what the project has.
             fill()
+            refused = before
+            // AppKit is not done with the letter, and puts the caret behind it.
+            DispatchQueue.main.async { [weak self] in self?.putCaretBack() }
         }
         if !isComposing { nextMarks = nil }
     }
@@ -626,6 +892,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Ends composing and hands over anything the view still holds, before something else changes the project.
     public func finishTyping() {
+        placeLines()
         if page.hasMarkedText() {
             page.unmarkText()
             page.inputContext?.discardMarkedText()
@@ -804,6 +1071,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
               let element = storage.attribute(.attachment, at: position, effectiveRange: nil) as? PageElement,
               case .note(let id, let number, _) = element.content
         else { return false }
+        // The other page can be clicked or, with VoiceOver, pressed while the author writes in this window's first.
+        if !isWritten() { focus() }
         finishTyping()
         note?.close()
         select(position..<(position + 1))
@@ -918,12 +1187,18 @@ extension SectionEditor: NSTextViewDelegate, NSTextStorageDelegate, NSTextFieldD
         _ textStorage: NSTextStorage, didProcessEditing edited: NSTextStorageEditActions, range: NSRange,
         changeInLength delta: Int
     ) {
-        guard edited.contains(.editedCharacters) else { return }
-        MainActor.assumeIsolated { viewReplaced(range, delta: delta) }
+        MainActor.assumeIsolated {
+            if edited.contains(.editedCharacters) { viewReplaced(range, delta: delta) }
+            if isShowing, let seen, NSIntersectionRange(range, NSRange(seen)).length > 0 { isSeenChanged = true }
+        }
     }
 
     public func textViewDidChangeSelection(_ notification: Notification) {
         guard notification.object as? NSTextView === page, pending == nil, !isShowing, !page.hasMarkedText() else { return }
+        if !isLayingOut {
+            placeLines()
+            held = nil
+        }
         if page.selectedRange() != expected {
             expected = nil
             nextMarks = nil
@@ -937,9 +1212,15 @@ extension SectionEditor: NSTextViewDelegate, NSTextStorageDelegate, NSTextFieldD
         let id = section
         // A title is one line, however it was pasted.
         let title = titleField.stringValue.split(whereSeparator: \.isNewline).joined(separator: " ")
-        _ = try? session.change("Title", run: .init(.titling, in: id, from: 0, to: 0)) { project, _ in
-            try project.updateSection(id) { $0.title = ExactString(title) }
-            return nil
+        do {
+            try session.change("Title", run: .init(.titling, in: id, from: 0, to: 0)) { project, _ in
+                try project.updateSection(id) { $0.title = ExactString(title) }
+                return nil
+            }
+        } catch {
+            // It can't be kept, so it must not look as if it were.
+            NSSound.beep()
+            updateTitle()
         }
         layOutPage()
     }

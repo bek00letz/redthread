@@ -24,6 +24,11 @@ protocol WritingViewOwner: AnyObject {
     func dragged(_ body: () -> Bool) -> Bool
     func leaveUpwards()
     func widthDidChange()
+    /// Every line is where it belongs, for someone who looks, points or measures.
+    func placeLines()
+    var areLinesWaiting: Bool { get }
+    /// The words are being exchanged, and whether that has to be drawn is found out right after.
+    var isDrawnLater: Bool { get }
     var clipboard: Clipboard { get }
     var sceneStarts: [Int] { get }
     var sceneGap: CGFloat { get }
@@ -45,7 +50,7 @@ protocol WritingViewOwner: AnyObject {
 
 /// The page. It lets AppKit do what it is good at, which is typing, input methods, dictation, selection and
 /// spelling, and hands every change of words to its owner.
-final class WritingView: NSTextView {
+class WritingView: NSTextView {
     weak var owner: (any WritingViewOwner)?
 
     /// The space above the text, where the title stands.
@@ -60,8 +65,47 @@ final class WritingView: NSTextView {
     /// AppKit moves the caret when the selection or the text changes, but not when the whole column moves.
     /// Without this it stays behind, and so does the window of an input method.
     func textDidMove() {
+        guard window?.firstResponder === self else { return }
         updateInsertionPointStateAndRestartTimer(true)
         inputContext?.invalidateCharacterCoordinates()
+    }
+
+    // MARK: Where the lines are
+
+    // A page beside the one being written on can have lines above its view that are not placed yet.
+    override func viewWillDraw() {
+        owner?.placeLines()
+        super.viewWillDraw()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        owner?.placeLines()
+        return super.hitTest(point)
+    }
+
+    override func characterIndexForInsertion(at point: NSPoint) -> Int {
+        owner?.placeLines()
+        return super.characterIndexForInsertion(at: point)
+    }
+
+    override func scrollRangeToVisible(_ range: NSRange) {
+        owner?.placeLines()
+        super.scrollRangeToVisible(range)
+    }
+
+    override func accessibilityFrame(for range: NSRange) -> NSRect {
+        owner?.placeLines()
+        return super.accessibilityFrame(for: range)
+    }
+
+    override func accessibilityRange(for point: NSPoint) -> NSRange {
+        owner?.placeLines()
+        return super.accessibilityRange(for: point)
+    }
+
+    override func accessibilityVisibleCharacterRange() -> NSRange {
+        owner?.placeLines()
+        return super.accessibilityVisibleCharacterRange()
     }
 
     // MARK: Selection
@@ -222,6 +266,7 @@ final class WritingView: NSTextView {
 
     /// Where a character is on the page, as high as its line.
     func frame(of position: Int) -> NSRect {
+        owner?.placeLines()
         guard let layoutManager, let textContainer else { return .zero }
         let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: position, length: 1), actualCharacterRange: nil)
         return layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer)
@@ -243,7 +288,20 @@ final class WritingView: NSTextView {
         }
         // The same ones as long as nothing changed, or VoiceOver would lose its place.
         if found != spoken.map(\.place) { spoken = found.map { SpokenElement($0, in: self) } }
-        return others + spoken
+        return titles + others + spoken
+    }
+
+    /// The title stands on the page, and a text view says nothing about what stands on it.
+    private var titles: [Any] { NSAccessibility.unignoredChildren(from: subviews.filter { $0 is PageTitle }) }
+
+    override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+        // AppKit asks on the main thread, but its declaration doesn't say so.
+        nonisolated(unsafe) var title: Any?
+        MainActor.assumeIsolated {
+            owner?.placeLines()
+            title = titles.first { ($0 as? any NSAccessibilityElementProtocol)?.accessibilityFrame().contains(point) == true }
+        }
+        return title ?? super.accessibilityHitTest(point)
     }
 
     // MARK: Drawing
@@ -274,6 +332,7 @@ final class WritingView: NSTextView {
 
     /// A frame around found words reaches a little past the line that AppKit draws again.
     override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
+        if owner?.isDrawnLater == true { return }
         let isFramed = owner?.foundMarks.isEmpty == false && !rect.isInfinite
         super.setNeedsDisplay(isFramed ? rect.insetBy(dx: -4, dy: -3) : rect, avoidAdditionalLayout: flag)
     }
@@ -394,6 +453,8 @@ final class WritingView: NSTextView {
 
     override func setFrameSize(_ size: NSSize) {
         let isNewWidth = size.width != frame.width
+        // With lines waiting to be placed, AppKit takes the page for a shorter one, and would scroll it back.
+        if !isNewWidth, owner?.areLinesWaiting == true { return }
         super.setFrameSize(size)
         if isNewWidth { owner?.widthDidChange() }
     }
