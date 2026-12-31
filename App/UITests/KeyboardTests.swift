@@ -175,7 +175,10 @@ final class KeyboardTests: AppTestCase {
         app.typeText("Here ")
         toggleInspector()
         assertComes(note, "The note")
-        setTarget("2000\r")
+        // The count is in the sidebar, which comes first and takes the place of the note.
+        choose("View", "Word count")
+        assertComes(target, "The word count, once the sidebar is there")
+        assertGoes(note, "The note")
         escape()
         app.typeText("now ")
         wait("The letters are on the page") { self.text.contains("Here now ") }

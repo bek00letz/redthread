@@ -182,6 +182,33 @@ struct SidebarRulesTests {
         #expect(fit.fitted(in: 1600, page: 460).count == 2, "The rows were needed, so they stay")
     }
 
+    @Test("Nothing that happens for want of room is kept as the author's choice", arguments: [380.0, 500, 649, 700, 839])
+    func onlyAChoiceIsKept(window: Double) {
+        var fit = WindowFit()
+        func stays(_ what: Comment) {
+            #expect(!fit.isHidden(.sidebar), what)
+            // Another window begins with what is kept.
+            var next = WindowFit(sidebar: SidebarFit(width: fit.sidebar.width, isHidden: fit.isHidden(.sidebar)))
+            #expect(next.fitted(in: 1080, page: 460) == [.sidebar: 240], what)
+        }
+        _ = fit.fitted(in: window, page: 460)
+        stays("too narrow")
+        fit.show(.inspector, in: window, page: 460)
+        _ = fit.fitted(in: window, page: 460)
+        stays("the panel took its place")
+        fit.lend(.sidebar, in: window, page: 460)
+        _ = fit.fitted(in: window, page: 460)
+        stays("lent to a search")
+        fit.giveBack(.sidebar)
+        stays("given back")
+        fit.hide(.inspector, in: window, page: 460)
+        stays("the panel is gone")
+        guard window < 460 + SidebarFit.least else { return }
+        fit.show(.sidebar, in: window, page: 460)
+        fit.hide(.sidebar, in: window, page: 460)
+        stays("asked for where there is no room, and sent away again")
+    }
+
     @Test("Opened for a moment in a narrow window, the panel is closed in a wide one as before")
     func onlyForAMoment() {
         var fit = WindowFit()

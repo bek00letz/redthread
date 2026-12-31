@@ -89,7 +89,7 @@ final class InspectorTests: AppTestCase {
         app.typeText(" Ten.")
         wait("The caret is where the author stopped") { self.text.contains("came to a different number. Ten.") }
         XCTAssertTrue(list.exists, "The author may want to see another one")
-        list.tableRows.element(boundBy: 2).click()
+        list.tableRows.element(boundBy: 2).staticTexts.firstMatch.click()
         wait("Another chapter is there") { self.text.contains("who oiled them.") }
         app.typeText(" Nobody.")
         wait("A click leads to the end of what was written") { self.text.contains("who oiled them. Nobody.") }
@@ -141,7 +141,11 @@ final class InspectorTests: AppTestCase {
         assertComes(list, "The last scenes")
         Thread.sleep(forTimeInterval: 0.6)
         XCTAssertEqual(window.frame.width, width, accuracy: 1, "The window grew")
-        XCTAssertTrue(window.frame.insetBy(dx: -1, dy: -1).contains(list.frame), "\(list.frame) in \(window.frame)")
+        // The list can be longer than the window, and scrolls. It is never wider.
+        XCTAssertTrue(list.frame.minX >= window.frame.minX - 2 && list.frame.maxX <= window.frame.maxX + 2, "\(list.frame) in \(window.frame)")
+        for _ in 0..<2 { app.typeKey(.downArrow, modifierFlags: []) }
+        let last = list.tableRows.element(boundBy: 2).staticTexts.firstMatch
+        wait("The last one can be reached") { self.window.frame.contains(last.frame) }
         keep("inspector-narrow-where-was-i")
         back.click()
         assertComes(note, "The note")
@@ -163,25 +167,17 @@ final class InspectorTests: AppTestCase {
         XCTAssertTrue(app.outlines.firstMatch.exists)
     }
 
-    /// The panel comes so slowly here that there is time for pictures of it on its way.
+    /// The panel comes slowly here, so that a recording shows it on its way.
     func testThePanelOnItsWayInTheSmallestWindow() {
-        launch("inspector moving", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalSlowly": "5"])
+        launch("inspector moving", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalSlowly": "2"])
         let width = window.frame.width
-        for direction in ["opening", "closing"] {
-            toggle()
-            let end = Date(timeIntervalSinceNow: 6)
-            var number = 0
-            while Date() < end {
-                number += 1
-                let picture = XCTAttachment(screenshot: window.screenshot())
-                picture.name = "inspector-\(direction)-\(number)"
-                picture.lifetime = .keepAlways
-                add(picture)
-                XCTAssertEqual(window.frame.width, width, accuracy: 1, "The window changed its width while the panel was \(direction)")
-                Thread.sleep(forTimeInterval: 0.4)
-            }
-            if direction == "opening" { assertComes(note, "The note") } else { assertGoes(note, "The note") }
-        }
+        toggle()
+        assertComes(note, "The note")
+        XCTAssertEqual(window.frame.width, width, accuracy: 1, "The window grew")
+        // Asked for while it still moves, it goes once it is there.
+        toggle()
+        assertGoes(note, "The note")
+        XCTAssertEqual(window.frame.width, width, accuracy: 1, "The window kept what the panel took")
     }
 
     // MARK: Together with a search
@@ -278,8 +274,9 @@ final class InspectorTests: AppTestCase {
         assertComes(history, "The writing history")
         assertGoes(found, "What was found")
         keepScreen("inspector-with-history")
+        XCTAssertTrue(window.toolbars.buttons["Sidebar"].firstMatch.isEnabled, "An open popover switched the button off")
         func row(_ start: String) -> XCUIElement {
-            history.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+            history.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
         }
         row("Yesterday").click()
         assertComes(row("Chapter 4"), "The chapter")

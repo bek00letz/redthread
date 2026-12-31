@@ -16,12 +16,15 @@
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
 - **Nothing on the main thread waits for the disk** while someone writes.
 - The name, the file type and identifiers come from `Config/Product.xcconfig`, through `App/Support/App.xcconfig` and Info.plist. Swift reads them in `Product`.
-- **A build for testing is another app to macOS.** Debug has its own identifier, so its settings and unsaved work are never the author's, and it doesn't open their books. `App/Checks/identity.sh` checks it. The identifier never changes once people have the app: their settings and unsaved work hang on it.
+- **A build for testing is another app to macOS.** Debug has its own identifier, so its settings and unsaved work are never the author's, and it doesn't open their books. A rehearsal that starts fresh forgets the settings of earlier ones as well, so it is a first launch. `App/Checks/identity.sh` checks it. The identifier never changes once people have the app: their settings and unsaved work hang on it.
 
 ## The sidebar
 
 - **Scenes show only for the section being worked on.** What the author opens or closes by hand wins and is remembered (`Folding`). While the pointer or the keyboard is in the list nothing in it closes, so no row moves away from under the pointer.
-- **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered.
+- **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered, for every window. Going away for want of room never is.
+- **`showOrHideSidebar` is the command,** in the menu and in the toolbar. AppKit's `toggleSidebar` is also answered by the window of an open popover, which says there is no sidebar and switches the button off. That button takes no other command, so the toolbar has its own.
+- **`onceSidesAreThere` waits until the sides have stopped moving.** A popover doesn't open from a button that is still outside the window.
+- **After a click in a list, `focusTextFromList` gives the page the keyboard.** The list takes it for itself once more when the click is done, so it is given twice.
 - **Double-click, or Rename in a menu, names a row in place.** Return keeps the name, Escape doesn't. While someone types there, the list doesn't change under them.
 
 ## The inspector
@@ -131,6 +134,8 @@
 - **The marks are drawn** (`ChangeMarks`), so nothing that is copied carries them. Where a cut and an added stretch meet there is room, made with spacing and never with a character, so every position stays true. Colour is never the only sign, and VoiceOver hears "cut" and "added".
 - **`ListRowView` draws the chosen row** in the library and in the list of versions, with the colours of `RowLook`, like the sidebar. A list with the system's own selection would put white words on lavender.
 - **`ToolbarButton.make` makes every button in a toolbar.** A button that only shows its words has no name for VoiceOver. It takes a name, a tip, an action and whether it is the main button.
+- **One label speaks for a whole row,** and says all of it (`RowWords`, `SpokenLabel`, `SidebarLabel`). The view of the row is no element itself: it would lie over the row, and nothing that points at the row could reach it.
+- **Whether a label or a picture is spoken is decided by its cell** (`isSpoken`, `speakAsHeading`). AppKit ignores `setAccessibilityElement(false)` on the view of a control, and `true` makes it an element without a kind.
 - **What lies over a list stays out of drags.** Don't register it for any type, and AppKit gives the drag to the list behind it. AppKit scrolls only where nothing lies over the list, so the list scrolls itself beyond that (`SidebarOutline.scrollPastTheEdge`), and `SidebarScrollView` takes what is held before the first row or after the last. A view that passes dragging messages on names each one the other view answers. Calling one it doesn't answer ends the app.
 - **`VersionFailure(error)` turns any error into words about versions.** Don't cast to it yourself: that made the compiler crash in Release.
 - **Footnotes on a marked page are numbered by `MarkedSection`.** One that is still there has the number it has now, a cut one keeps its old number, crossed out.

@@ -4,7 +4,7 @@ import XCTest
 final class HistoryTests: AppTestCase {
     private var list: XCUIElement { app.popovers.outlines["WritingHistory"].firstMatch }
     private func row(_ label: String) -> XCUIElement {
-        list.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        list.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
     private func open(_ folder: String, _ more: [String: String] = [:]) {
@@ -51,12 +51,17 @@ final class HistoryTests: AppTestCase {
     }
 
     func testABookWithoutHistorySaysWhy() {
-        launch("history empty")
-        choose("View", "Writing history")
-        let nothing = app.popovers.staticTexts["NothingWritten"].firstMatch
-        assertComes(nothing, "The sentence")
-        XCTAssertTrue((nothing.value as? String ?? "").contains("came from elsewhere"))
-        keepScreen("history-empty")
+        for (sample, words, picture) in [
+            (nil, "The days you write on are listed here.", "history-new"), ("novel", "came from elsewhere", "history-empty"),
+        ] as [(String?, String, String)] {
+            launch("history empty", sample.map { ["RehearsalSample": $0] } ?? [:])
+            choose("View", "Writing history")
+            let nothing = app.popovers.staticTexts["NothingWritten"].firstMatch
+            assertComes(nothing, "The sentence")
+            wait("It says: \(words)") { (nothing.value as? String ?? "").contains(words) }
+            keepScreen(picture)
+            app.terminate()
+        }
     }
 
     func testPicturesOfTheHistory() {

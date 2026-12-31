@@ -7,6 +7,22 @@ protocol ListCell: NSView {
     func dress(_ place: RowLook.Place, isInHand: Bool)
 }
 
+/// The words that stand for a whole row when it is read out. The other words in it are not spoken, and pressing it does what
+/// a click does. The row's own view can't be the one: it would lie over the row, and nothing that points at the row reaches it.
+final class RowWords: NSTextField {
+    var onPress: () -> Bool = { false }
+
+    override class var cellClass: AnyClass? {
+        get { Cell.self }
+        set {}
+    }
+
+    /// VoiceOver only knows the cell.
+    private final class Cell: NSTextFieldCell {
+        override func accessibilityPerformPress() -> Bool { (controlView as? RowWords)?.onPress() ?? false }
+    }
+}
+
 extension NSTableRowView {
     /// Gives the arrow that opens a row the colour that belongs to what it stands on. AppKit only knows light and dark, and
     /// in dark mode its light arrow can't be seen on lavender.

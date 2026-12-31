@@ -58,6 +58,6 @@ extension ProjectSplitController {
         guard now == place.section else { return NSSound.beep() }
         rememberPlace()
         show(place, isInTheMiddle: true)
-        if isDone { editor?.focus() }
+        if isDone { focusTextFromList() }
     }
 }

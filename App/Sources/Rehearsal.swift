@@ -17,10 +17,10 @@ enum Rehearsal {
     /// Something a check can read when it fails. It never holds any of the text.
     static func note(_ line: String) { Logger(subsystem: "Rehearsal", category: "window").notice("\(line, privacy: .public)") }
 
-    /// "1080x760"
     /// How many seconds a side of the window takes to come, so that it can be looked at on its way.
     static var slowness: Double? { value("RehearsalSlowly").flatMap(Double.init) }
 
+    /// "1080x760"
     static var windowSize: NSSize? {
         guard let parts = value("RehearsalSize")?.split(separator: "x").compactMap({ Double($0) }), parts.count == 2 else { return nil }
         return NSSize(width: parts[0], height: parts[1])
@@ -29,6 +29,8 @@ enum Rehearsal {
     static func prepare() {
         if value("RehearsalStart") == "fresh", folderName != nil {
             try? FileManager.default.removeItem(at: Product.folders.root)
+            // What was chosen in an earlier rehearsal as well, such as a hidden sidebar. This is a first launch.
+            if let name = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: name) }
         }
         // What the Mac's other apps look for is none of a rehearsal's business, and the other way round.
         FindController.board = NSPasteboard(name: .init("Rehearsal"))

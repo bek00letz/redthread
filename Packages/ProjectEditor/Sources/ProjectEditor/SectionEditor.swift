@@ -139,9 +139,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         titleField.isEditable = session.isEditable
         titleField.isSelectable = true
         nameLabel.textColor = .secondaryLabelColor
-        nameLabel.setAccessibilityElement(false)
+        nameLabel.isSpoken = false
         hint.textColor = .placeholderTextColor
-        hint.setAccessibilityElement(false)
+        hint.isSpoken = false
         for view in [titleField, nameLabel, hint] as [NSView] { page.addSubview(view) }
 
         scroll.documentView = page

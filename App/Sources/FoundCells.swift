@@ -20,7 +20,7 @@ final class FoundChapterCell: NSTableCellView, ListCell {
         count.font = SidebarFooter.font
         count.setContentCompressionResistancePriority(.required, for: .horizontal)
         // Read out with the name.
-        count.setAccessibilityElement(false)
+        count.isSpoken = false
         check.allowsMixedState = true
         check.target = self
         check.action = #selector(tick)
