@@ -163,4 +163,4 @@ The typed ways also left parts of the long ramble unanswered. In a typed answer 
 
 ## A larger model
 
-It would have to do better on the long ramble (whole scenes), the dictated idea, the two people with one name, and the narrator of a memoir, who never got a card. The model sits behind `IdeaModel`, so the same ideas, checks and scores can be used for another one.
+It would have to do better on the long ramble (whole scenes), the dictated idea, the two people with one name, and the narrator of a memoir, who never got a card. `IdeaAsker` asks any `LanguageModel`, so the same ideas, checks and scores can be used for another one.

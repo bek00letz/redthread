@@ -43,7 +43,7 @@ Plain rules take seconds and show no progress.
 
 `reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. It changes nothing about what the rules find. `gaps` lists what no model has read as it is now, also where the rules found somebody.
 
-A model is a value of `ReadingModel`: something that names, something that sorts phrases, and its state. Another model is another value. `secondOpinion` is the place for the engine. Neither is built.
+A model is a value of `ReadingModel`: something that names, something that sorts phrases, its state, and the line in which the reading waits for its turn. `ReadingModel(_:)` makes one from any `SharedModel` ([MODELS.md](MODELS.md#6-under-it)). There is only Apple's yet. All open books share its line, so it has one question at a time, and what the author asks for themselves goes first. `secondOpinion` is the place for the engine, which isn't built.
 
 What the model refuses is not asked again until the words or the model change. What fails is asked a second time, and what fails twice waits for the next launch. After three failures in a row it rests for a minute.
 

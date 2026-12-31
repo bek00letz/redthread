@@ -1,6 +1,6 @@
 # The model connection
 
-A proposal for how the app connects to a language model. Nothing of it is built, and the author hasn't seen it yet. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
+A proposal for how the app connects to a language model. Step 1 of [part 8](#8-order-and-what-is-costly-to-change) is built and changes nothing the author sees. The rest is not, and the author hasn't decided on it yet. Everything about other companies was looked up on their own pages on 31 December 2026, and will change.
 
 **In short**
 
@@ -143,23 +143,24 @@ This is worked out, not measured: 200,000 to 260,000 tokens to read and 30,000 t
 
 ## 6. Under it
 
-**One boundary.** Today there are three separate ones, for names, for phrases and for ideas. Each has its own copy of the talk with Apple's model, and there are two lists of what can go wrong. They stay as the jobs' own doors, and all go through one below them:
+**One boundary.** It is built, with Apple's model behind it, in `Packages/LanguageModels`. Names, phrases and ideas keep their own doors, and all go through this one below them:
 
 ```swift
 public protocol LanguageModel: Sendable {
-    /// What it is, where it runs, how much it holds.
     var card: ModelCard { get }
-    func answer(_ question: ModelQuestion) async throws(ModelProblem) -> ModelAnswer
+    func problem(in language: LanguageTag?) -> ModelProblem?
+    func answer(_ question: ModelQuestion) async throws -> String
 }
 ```
 
-- A question has the job, the instructions, the passage kept apart from them, and the shape of the answer. An answer has the parts and what was used. There is one list of problems, that of part 2.
-- **The shape** is the model's own matter. Online and local models take a strict form. Apple's gets plain lines, because its filter refused dark fiction in the form and not in lines.
-- **Quotes** are checked in one place, for every job: the words must stand in that passage, or the answer is dropped. The author never sees a dropped one.
+- A question has the instructions, the text kept apart from them, and the most an answer may take. An answer is plain lines, because Apple's filter refused dark fiction in a strict form and not in lines. What was used, and a strict form for models that keep to one, come with the first online model.
+- There is one list of problems, `ModelProblem`. Three names in it stand in files on people's Macs, so they stay, and no new one is written there.
+- **Quotes** are checked in one place, `Quote.find`: the words must stand in the passage, or they are dropped. Two checks stay apart on purpose. An idea is dictated, so its words may be a little off. And where a fact is in the book now is a question about the book, whoever found it.
+- **A model and the line before it** go together, as `SharedModel`. `ReadingModel` and `IdeaAsker` take one.
 - **Stopping:** each key press stops reading on this Mac, as today. Online it lets the one question finish, since it is paid already.
 - **Trying again:** as today. A second time at once, then a rest. The service's own waiting time wins.
-- **One question at a time** per model. The author's own comes before reading.
-- **What is kept:** the answer, the fingerprint of the passage, the job and the model. Another model's answers come beside, not in place of the old ones. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
+- **One question at a time** per model, for all open books together. The author's own comes before reading. Waiting doesn't count as a slow answer.
+- **What is kept:** the answer, the fingerprint of the passage, the job and the model, in the same file as before, to the letter. With a second model its answers have to come beside, not in place of the old ones. That is for step 2. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
 - **No sentences in that file.** docs/READING.md promises it. A quote is kept as its place in the passage and read from the book again.
 
 **Go or Swift: Swift.** docs/PLAN.md has decided it already: the app has the models and the keys, and the engine gets neither keys nor network. Looking again gives the same answer.

@@ -14,7 +14,7 @@ It finds between a quarter and a half of what a careful reader would. What it sh
 6. The author's answers are applied. They always win.
 
 ```swift
-let reading = await FactReader(sorter: AppleSorter()).read(
+let reading = await FactReader(sorter: PhraseAsker(AppleModel())).read(
     project, record: memory.record, timeline: timeline, answers: answers, cache: cache, previous: lastReading
 )
 reading.facts(about: .item(mara))   // her card
