@@ -8,9 +8,9 @@ import AppKit
 /// of the window just drops it. Then nobody has the keyboard, and letters are lost. And a title that gets it back that
 /// way has all its words selected, so the next letter would replace them.
 ///
-/// It also sees to it that nobody types where they can't look. A view keeps the keyboard when it is hidden, and a list takes
-/// it once more when a click in it is done, also after the click has led to another page. What stands out of sight counts as
-/// having nothing, so the keyboard goes to what is seen in its place before the next letter does.
+/// It also sees to it that nobody types where they can't look. AppKit takes the keyboard from a view that is hidden, but a
+/// list takes it once more when a click in it is done, also after the click has led to another page. What stands out of sight
+/// counts as having nothing, so the keyboard goes to what is seen in its place before the next letter does.
 @MainActor
 public final class KeyboardDesk: NSObject {
     private weak var window: NSWindow?
@@ -20,6 +20,8 @@ public final class KeyboardDesk: NSObject {
     private weak var last: (any PlaceToType)?
     /// Whoever had the keyboard last in the window itself, not in a popover. It can also be a list or a field.
     private weak var before: NSView?
+    /// The pages and panels around that view, the nearest first. Once it is taken out of the window, nothing leads to them.
+    private var around: [Around] = []
     /// The caret in a title. Its field selects everything when it gets the keyboard, and the others remember for themselves.
     private var selection: NSRange?
     /// The keyboard goes to the page only because nothing better is there. A note can be back in a moment, after a search
@@ -47,6 +49,7 @@ public final class KeyboardDesk: NSObject {
         if let holder, holder.window === window {
             let earlier = before
             before = holder
+            around = keepers(around: holder)
             onMove(holder, earlier)
         }
         if let place = holder as? any PlaceToType, isThere(place) {
@@ -75,7 +78,7 @@ public final class KeyboardDesk: NSObject {
               let content = popover.contentViewController?.viewIfLoaded?.window, content.parent === window,
               isNobodys || holder?.window === content else { return }
         // From a list or a field of the window, it goes back there.
-        if let before, before !== last, isThere(before) { window.makeFirstResponder(before) } else { giveBack() }
+        if let before, before !== last, isThere(before) { window.makeFirstResponder(before) } else { findPlace() }
     }
 
     /// Where the author was in a part of the window they left.
@@ -134,22 +137,26 @@ public final class KeyboardDesk: NSObject {
     /// Asked before every key, so that no letter is lost, and none lands where nobody looks.
     public func neverNobodys() {
         guard isNobodys else { return }
-        if !hasPopover {
-            keeper()?.focus()
-            if isNobodys { giveBack() }
-        }
+        if !hasPopover { findPlace() }
         // Nothing here can have it now. A letter is better lost than written out of sight.
         if isNobodys, holder != nil { window?.makeFirstResponder(nil) }
     }
 
-    /// The nearest one around a view out of sight that is seen itself, and knows what is seen there now.
-    private func keeper() -> (any KeyboardKeeper)? {
-        var next: NSResponder? = holder
-        while let one = next {
-            if let keeper = one as? any KeyboardKeeper, let view = keeper.viewIfLoaded, view.window != nil, !view.isHiddenOrHasHiddenAncestor { return keeper }
-            next = one.nextResponder
+    /// Whoever had it last may be out of sight now, and with it went the keyboard. Then it stays with what is around, which
+    /// knows what is seen there now. A field that only let go of it is done, and the author writes on where they were.
+    private func findPlace() {
+        if before.map({ $0.window !== window || $0.isHiddenOrHasHiddenAncestor }) ?? true {
+            let nearest = around.lazy.compactMap(\.keeper).first { $0.viewIfLoaded.map { $0.window === self.window && !$0.isHiddenOrHasHiddenAncestor } ?? false }
+            nearest?.focus()
+            if nearest != nil, !isNobodys, holder?.window === window { return }
         }
-        return nil
+        giveBack()
+    }
+
+    private struct Around { weak var keeper: (any KeyboardKeeper)? }
+
+    private func keepers(around view: NSView) -> [Around] {
+        sequence(first: view as NSResponder, next: \.nextResponder).compactMap { ($0 as? any KeyboardKeeper).map { Around(keeper: $0) } }
     }
 
     /// Something is about to go. If the author was in it, they write on where they were before.

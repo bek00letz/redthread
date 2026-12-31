@@ -29,6 +29,18 @@ extension NSWindow {
     }
 }
 
+extension NSPopover {
+    /// One that is never shown, for a test that says itself what AppKit would say. Its content is in a window above this one.
+    static func forTest(above window: NSWindow) -> NSPopover {
+        let popover = NSPopover(), content = NSViewController(), above = NSWindow.forTest(NSSize(width: 80, height: 40), .borderless)
+        content.view = NSView()
+        popover.contentViewController = content
+        above.contentView?.addSubview(content.view)
+        window.addChildWindow(above, ordered: .above)
+        return popover
+    }
+}
+
 extension NSPasteboard {
     /// What `NSPasteboard.general` is while tests run: never the author's.
     static var ofTests: NSPasteboard { .general }
