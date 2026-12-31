@@ -77,16 +77,21 @@ enum Rehearsal {
                 try project.updateSection(id) { $0.title = InventedText.longTitle }
             }
         }
-        let url = Product.folders.root.appending(path: "The Salt Ferry.\(Product.fileExtension)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: Product.folders.root, withIntermediateDirectories: true)
-        var package = ProjectPackage(project: project)
-        try package.save(to: url)
-        var file = url, values = URLResourceValues()
-        values.hasHiddenExtension = true
-        try file.setResourceValues(values)
+        let url = try file(project, in: Product.folders.root)
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
             if let error { fatalError("\(error)") }
         }
+    }
+
+    /// A real file, as the save panel leaves it: named like the project, with its extension hidden.
+    static func file(_ project: Project, in folder: URL) throws -> URL {
+        var url = folder.appending(path: "\(project.title.string).\(Product.fileExtension)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var package = ProjectPackage(project: project), values = URLResourceValues()
+        try package.save(to: url)
+        values.hasHiddenExtension = true
+        try url.setResourceValues(values)
+        return url
     }
 
     private static func section(_ title: ExactString, in project: Project) -> SectionID? {

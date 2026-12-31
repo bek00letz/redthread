@@ -136,7 +136,9 @@ jobs:
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$run.xcresult" --output-path "$RUNNER_TEMP/raw-$run" || continue
             jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$RUNNER_TEMP/raw-$run/manifest.json" |
               while IFS=$'\t' read -r file name; do
-                cp "$RUNNER_TEMP/raw-$run/$file" "$RUNNER_TEMP/pictures/$(sed -E 's/_[0-9]+_[0-9A-F-]{36}//' <<<"$name")"
+                # Xcode names some files after what a check looked for, and one unusual name makes the upload refuse all.
+                name=$(sed -E 's/_[0-9]+_[0-9A-F-]{36}//; s/[^A-Za-z0-9 ._-]+/-/g' <<<"$name")
+                cp "$RUNNER_TEMP/raw-$run/$file" "$RUNNER_TEMP/pictures/$name"
               done
           done
           # The icon as the system draws it, at the sizes people see.

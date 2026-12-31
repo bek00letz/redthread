@@ -1,7 +1,6 @@
 #if DEBUG
 import AppKit
 import InventedText
-import ProjectFile
 import ProjectModel
 import ProjectSession
 
@@ -27,13 +26,9 @@ extension Rehearsal {
     /// Real files in the app's own folder.
     private static func makeFiles(_ kind: String, _ app: AppDelegate) async throws {
         let shelf = Product.folders.root.appending(path: "Books", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
-        func file(_ name: String) -> URL { shelf.appending(path: "\(name).\(Product.fileExtension)", directoryHint: .isDirectory) }
         var urls: [URL] = []
         for project in [try InventedText.long(chapters: 1, wordsPerChapter: 300), try InventedText.novel()] {
-            let url = file(project.title.string)
-            var package = ProjectPackage(project: project)
-            try package.save(to: url)
+            let url = try file(project, in: shelf)
             try await app.library.add(url)
             if kind == "lost and open" { app.openFiles.note(url, project: "\(project.id)") }
             urls.append(url)
@@ -42,9 +37,15 @@ extension Rehearsal {
         // Moved, it would be followed. Copied and deleted, only the author knows where it is.
         let lost = kind == "lost and open" ? urls : [urls[1]]
         for url in lost {
-            try FileManager.default.copyItem(at: url, to: file("\(url.deletingPathExtension().lastPathComponent) again"))
+            let name = "\(url.deletingPathExtension().lastPathComponent) again.\(Product.fileExtension)"
+            try FileManager.default.copyItem(at: url, to: shelf.appending(path: name, directoryHint: .isDirectory))
             try FileManager.default.removeItem(at: url)
         }
+        // A check that uses the system's panel has to know where to go.
+        let files = try FileManager.default.contentsOfDirectory(at: shelf, includingPropertiesForKeys: nil)
+        let board = NSPasteboard(name: NSPasteboard.Name("Rehearsal"))
+        board.clearContents()
+        board.setString(files.map { $0.path(percentEncoded: false) }.joined(separator: "\n"), forType: .string)
         if kind == "lost and open" { app.reopen() } else { app.newProject(nil) }
     }
 }
