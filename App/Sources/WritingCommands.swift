@@ -226,6 +226,7 @@ final class ProjectWindow: NSWindow {
     var onStep: (RowStep) -> Void = { _ in }
     var keyboard: KeyboardDesk?
     var isAskedByKeyboardAccess = false
+    var onKeyboardAccess: () -> Void = {}
 
     override func accessibilityChildren() -> [Any]? {
         noteWhoAsks()

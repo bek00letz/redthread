@@ -7,6 +7,12 @@ final class QuietTests: AppTestCase {
     private var wordCount: XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'word' AND label CONTAINS 'chapter'")).firstMatch
     }
+    private func movePointer() {
+        pointElsewhere()
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).hover()
+    }
+    /// In the part that is in view, so nothing scrolls.
+    private func clickPage() { window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).click() }
     private func text(_ start: String) -> XCUIElement {
         window.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", start)).firstMatch
     }
@@ -22,11 +28,16 @@ final class QuietTests: AppTestCase {
         XCTAssertFalse(window.staticTexts["Edited"].exists, "The title says that something is not saved")
         app.typeText(" five.")
         wait("And again") { self.wordCount.label == "5 words in this chapter" }
-        // Whoever turns to the app doesn't have to wait.
+        // A pointer that moves is no reason. The rest is.
         app.typeText(" Six.")
-        pointElsewhere()
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).hover()
-        XCTAssertTrue(wordCount.wait(for: \.label, toEqual: "6 words in this chapter", timeout: 3))
+        movePointer()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(wordCount.label, "5 words in this chapter", "It followed the pointer")
+        wait("The rest is enough") { self.wordCount.label == "6 words in this chapter" }
+        // Whoever turns to the app doesn't have to wait.
+        app.typeText(" Seven.")
+        clickPage()
+        XCTAssertTrue(wordCount.wait(for: \.label, toEqual: "7 words in this chapter", timeout: 3))
     }
 
     func testTheWordAfterACrashIsGoneAtTheFirstLetterAndNothingElse() {
@@ -153,17 +164,24 @@ final class QuietTests: AppTestCase {
         // Thinking for a while is no reason to come back.
         Thread.sleep(forTimeInterval: 7)
         XCTAssertTrue(isAppGone, "It came back in a pause")
-        // The pointer is.
-        pointElsewhere()
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).hover()
+        // Neither is the pointer.
+        movePointer()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(isAppGone, "The pointer brought it back")
+        // A click is.
+        clickPage()
         wait("Everything is back") { self.isAppThere }
         XCTAssertEqual(places, before, "The page moved")
         XCTAssertEqual(page.frame, whole, "The text was laid out differently")
-        // What is faded does what it always does.
+        // A click on what is faded only brings it back. What can be seen does what it always does.
         writeSteadily()
         wait("Gone again") { self.isAppGone }
+        let target = app.popovers.buttons["Target for this chapter"].firstMatch
+        wordCount.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        wait("Everything is back again") { self.isAppThere }
+        XCTAssertFalse(target.exists, "A button was pressed that nobody could see")
         wordCount.click()
-        assertComes(app.popovers.buttons["Target for this chapter"].firstMatch, "The word count")
+        assertComes(target, "The word count")
         XCTAssertTrue(isAppThere)
         app.typeKey(.escape, modifierFlags: [])
         // It is remembered, and can be switched off.
@@ -173,6 +191,12 @@ final class QuietTests: AppTestCase {
         wait("The words are counted") { self.wordCount.exists }
         writeSteadily()
         wait("It was remembered") { self.isAppGone }
+        // Scrolling is reading the page. Escape is a way back without the pointer.
+        page.scroll(byDeltaX: 0, deltaY: 30)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(isAppGone, "Scrolling brought it back")
+        app.typeKey(.escape, modifierFlags: [])
+        wait("Escape brings everything back") { self.isAppThere }
         choose("View", Self.onlyPage)
         page.click()
         writeSteadily()
