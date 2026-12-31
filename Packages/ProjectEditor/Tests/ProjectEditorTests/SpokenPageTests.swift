@@ -6,7 +6,9 @@ import ProjectSession
 import Testing
 @testable import ProjectEditor
 
-/// What VoiceOver finds on the page beside the words. Read from the tree it goes through, and without a window.
+/// What the page answers when it is asked for what stands on it beside the words, without a window. This is not yet what VoiceOver
+/// gets: macOS leaves out a whole list if it can't hand out one thing in it, and nothing here would notice. `ScriptTests` in
+/// App/UITests reads what arrives in another program.
 @MainActor
 @Suite("What stands on the page is there for VoiceOver")
 struct SpokenPageTests {
