@@ -20,7 +20,7 @@ It listens to the session and closes with it. **App:** make one for a project th
 - **Every key stops the model at once.** The question under way is lost and asked again later. Plain code that is already running ends its step away from the main thread.
 - **An answer from the author is read at once,** because they are looking at the card.
 - **The chapter the author is in comes first,** then its neighbours. New answers go into a result after five seconds or more, so that working out never takes more than about a tenth of the time.
-- **The model waits** in Low Power Mode, below 20 percent of battery without a cable, and when the Mac is hot. What plain rules can find is still found, after a longer pause.
+- **The model waits** in Low Power Mode, below 20 percent of battery without a cable, and when the Mac is hot. What plain rules can find about names already known, facts and dates is still found, after a longer pause.
 - It goes on where it stopped after quitting. Closing waits for no reading.
 
 ## One result
@@ -41,7 +41,7 @@ Plain rules without a model take seconds and show no progress.
 
 `reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. With anything but "ready" the plain search goes on alone and the text not read is in `gaps`.
 
-**Without a model plain rules look for names** and find fewer than a model does ([MEMORY.md](MEMORY.md#without-a-model)). That text stays in `gaps`, and a model reads it as soon as there is one. While a model is still reading, names from the rules stand in for the passages ahead of it, and go if the model leaves them out. Dates are found all the same.
+**Without a model plain rules look for names** and find fewer than a model does ([MEMORY.md](MEMORY.md#without-a-model)). That text stays in `gaps`, and a model reads it as soon as there is one. The rules speak only where no model will: none, not on this Mac, switched off, a language it doesn't know, or a passage it refused. While one is ready, downloading, busy, late, paused or waiting for power, only the names it has read are shown. When a model arrives, names from the rules stay until it has read every passage they are in. Dates are found all the same.
 
 A model is a value of `ReadingModel`: something that names, something that sorts phrases, and its state. Another model is another value. `secondOpinion` is the place for the engine. Neither is built.
 
@@ -62,7 +62,7 @@ What the model refuses is not asked again until the words or the model change. W
 | Whose is this? | says nothing about anyone | `misread` |
 | Two facts, or two dates, that don't fit | both are right | `still-fits` |
 
-`later` is remembered until the project closes. `confirm` makes somebody an item of the project under the same identity. `reading.lostAnswers` are answers whose words are gone; **App:** ask, and take them back with `forget`.
+`later` is remembered until the project closes. `confirm(_:as:)` makes somebody an item of the project under the same identity, as the person or place the author says it is. `reading.lostAnswers` are answers whose words are gone; **App:** ask, and take them back with `forget`.
 
 ### What the format has no place for
 

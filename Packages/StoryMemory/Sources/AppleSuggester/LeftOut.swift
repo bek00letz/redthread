@@ -44,7 +44,7 @@ enum LeftOut {
             if ranges(of: part, in: passage).contains(where: { range in !named.contains { $0.overlaps(range) } }) { found.append(part) }
         }
         // "The inspector" after Inspector Quist. Whether he is meant is for the model to say.
-        for name in names where name.kind == .person {
+        for name in names where name.kind == .known(.person) {
             let words = name.written.split(separator: " ")
             guard words.count > 1, words[0].first!.isUppercase, !words[0].hasSuffix(".") else { continue }
             for title in ["the " + words[0].lowercased(), "The " + words[0].lowercased()]

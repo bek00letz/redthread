@@ -29,7 +29,7 @@ if let file = CommandLine.arguments.dropFirst().first {
     _ = await MemoryReader(suggester: nil, finder: nil).read(story.project)
     print("First reading \(first), again \(second), without the rules \(bare.duration(to: .now)). Same: \(again.record == reading.record)")
     for entity in reading.record.entities.sorted(by: { $0.mentions.count > $1.mentions.count }) {
-        let kind = entity.kindJudgement.certainty == .question ? "?" : entity.kind.rawValue
+        let kind = if case .known(let kind) = entity.kind { kind.rawValue + (entity.kindJudgement.certainty == .question ? "?" : "") } else { "?" }
         print("\(entity.mentions.count) \(kind): \(entity.names.map(\.text).joined(separator: ", "))")
     }
     print("Passed over: \(reading.report.passedOver.joined(separator: ", "))")

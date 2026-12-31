@@ -5,6 +5,18 @@ import Testing
 
 /// What the words of one sentence are taken to mean.
 struct FindingTests {
+    @Test func anAgeBesideANameOfUnknownKindBelongsToNobody() async throws {
+        let story = try Story(["So they met Ada there. Ada was nine that winter."])
+        func owner(_ kind: FoundKind) async -> [Who?] {
+            let record = await MemoryReader(suggester: Namer(names: [.init("Ada", as: kind)])).read(story.project).record
+            #expect(record.entities.count == 1)
+            return TimeReader().read(story.project, record: record).expressions.filter { $0.meaning == .age(9...9) }.map(\.who)
+        }
+        let known = await owner(.known(.person)), unknown = await owner(.unknown)
+        #expect(known.count == 1 && known.allSatisfy { $0 != nil })
+        #expect(unknown == [nil])
+    }
+
     static func found(_ text: String, _ names: [String] = [], language: LanguageTag = "en", _ languages: [TimeLanguage] = [.english]) async throws -> [TimeExpression] {
         // The memory doubts a name that only starts sentences.
         let story = try Story([([text] + names.map { "so \($0)" }).joined(separator: "\n\n")], language: language)

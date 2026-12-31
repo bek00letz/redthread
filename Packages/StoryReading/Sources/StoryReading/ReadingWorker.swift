@@ -3,6 +3,7 @@ import ProjectModel
 import StoryFacts
 import StoryMemory
 import StoryTime
+import Synchronization
 
 /// How far the model is with a book it doesn't know yet.
 public struct ReadingProgress: Hashable, Sendable {
@@ -68,6 +69,8 @@ actor ReadingWorker {
     private var failed: [String: Int] = [:]
     private var failuresInARow = 0
     private var trouble: ModelState?
+    /// Why no model would read each language when the last result was made. Once that changes, the result is another.
+    private var obstacles: [LanguageTag: SuggesterProblem?] = [:]
     private var saved = ContinuousClock.now
 
     /// How long questions of each sort take, in seconds. The first values are what Apple's model needed.
@@ -92,7 +95,18 @@ actor ReadingWorker {
     /// Everything that can be known now about this state of the project. Nil if it was stopped before the end.
     func workOut(_ project: Project) async -> BookReading? {
         let clock = ContinuousClock.now, stored = file.stored
-        let who = await memory.read(project, answers: project.authorAnswers, cache: stored.memory, isAsking: false)
+        // Asked once for each language, so that one result has one answer.
+        let known = Mutex<[LanguageTag: SuggesterProblem?]>([:])
+        let who = await memory.read(project, answers: project.authorAnswers, cache: stored.memory, isAsking: false) { [model] passage in
+            let language = passage.request.language
+            let general = known.withLock { known in
+                let answer = known[language] ?? Self.obstacle(model, language)
+                known[language] = .some(answer)
+                return answer
+            }
+            return stored.setAside[passage.id] ?? general
+        }
+        obstacles = known.withLock { $0 }
         if Task.isCancelled { return nil }
         let time = TimeReader().read(project, record: who.record, previous: lastTime)
         let timeline = Timeline(time, answers: project.timeAnswers)
@@ -130,6 +144,15 @@ actor ReadingWorker {
         return state == .ready ? trouble ?? .ready : state
     }
 
+    /// Why no model is going to read this language. Nil if one is, now or soon: a busy one is tried again.
+    private static func obstacle(_ model: ReadingModel?, _ language: LanguageTag) -> SuggesterProblem? {
+        switch model?.state(language) ?? .none {
+        case .none, .notOnThisMac, .switchedOff: .unavailable
+        case .unknownLanguage: .unsupportedLanguage
+        case .ready, .downloading, .busy, .notAnswering: nil
+        }
+    }
+
     // MARK: Asking
 
     /// Puts the next question to the model, the ones nearest to where the author is first.
@@ -141,6 +164,8 @@ actor ReadingWorker {
             return .done
         }
         if isNew, askedSince >= max(pace.betweenResults, cost * 10) { return .workOut }
+        // Switched off or on since. Plain rules speak only where no model will.
+        if let before = obstacles[question.language], before != Self.obstacle(model, question.language) { return .workOut }
         if file.stored.isPaused { return stop(.wait(.paused)) }
         if let waiting = conditions.waiting { return stop(.wait(waiting)) }
         switch model.state(question.language) {

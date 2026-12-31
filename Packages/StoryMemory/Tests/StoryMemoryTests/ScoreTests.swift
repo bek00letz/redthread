@@ -86,16 +86,16 @@ import Testing
                 outer.map { .init(inner, in: $0, quote: inner) }
             })
         case .forgetful:
-            return FakeModel(truth.suggestions.filter { $0.sameAs == nil }.map { .init($0.written, $0.kind) })
+            return FakeModel(truth.suggestions.filter { $0.sameAs == nil }.map { .init($0.written, as: $0.kind) })
         case .confused:
             // The slips seen in docs/READING-TEST.md: everyone filed under one person, dates and peoples listed
             // as people, invented names, a person taken for a place, and places inside each other at random.
             let names = truth.suggestions, places = truth.inside.keys.sorted()
             return Asked { request in
                 let here = names.filter { request.passage.localizedCaseInsensitiveContains($0.written) }
-                let first = here.first { $0.kind == .person }?.written
+                let first = here.first { $0.kind == .known(.person) }?.written
                 let wrong = here.enumerated().map { index, name in
-                    Suggestion.Name(name.written, index % 5 == 4 ? .place : name.kind, sameAs: first)
+                    Suggestion.Name(name.written, as: index % 5 == 4 ? .known(.place) : name.kind, sameAs: first)
                 }
                 let noise = ["October", "Saturday", "Tuesday", "Friday", "August", "Monday", "Nobody", "She", "He", "Napoleon"]
                 return Suggestion(

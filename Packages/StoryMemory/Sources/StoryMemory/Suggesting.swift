@@ -14,13 +14,17 @@ public struct Suggestion: Codable, Hashable, Sendable {
 
     public struct Name: Codable, Hashable, Sendable {
         public var written: String
-        /// Nil for a name of which nobody can say what it names.
-        public var kind: EntityKind?
+        /// A model always says one or the other. Plain rules often can't.
+        public var kind: FoundKind
         public var form: Form
         /// The fullest name the model thinks this person or place has.
         public var sameAs: String?
 
-        public init(_ written: String, _ kind: EntityKind?, form: Form = .name, sameAs: String? = nil) {
+        public init(_ written: String, _ kind: EntityKind, form: Form = .name, sameAs: String? = nil) {
+            self.init(written, as: .known(kind), form: form, sameAs: sameAs)
+        }
+
+        public init(_ written: String, as kind: FoundKind, form: Form = .name, sameAs: String? = nil) {
             self.written = written
             self.kind = kind
             self.form = form

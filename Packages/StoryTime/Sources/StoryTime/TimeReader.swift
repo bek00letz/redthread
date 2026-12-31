@@ -50,7 +50,7 @@ public struct TimeReader: Sendable {
         for entity in record.entities {
             for mention in entity.mentions {
                 names[mention.section, default: [:]][mention.passage.block, default: []].append(Named(
-                    range: mention.passage.range, item: entity.id, isPerson: entity.kind == .person,
+                    range: mention.passage.range, item: entity.id, kind: entity.kind,
                     isSure: mention.judgement.certainty >= .likely && entity.isNamed
                 ))
             }

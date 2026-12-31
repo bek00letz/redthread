@@ -56,7 +56,7 @@ enum PlainLines {
                   !result.contains(where: { $0.written == word }) else { continue }
             let said = line.dropFirst(word.count).trimmingCharacters(in: .whitespaces)
             if said.hasPrefix("="), let known = names.first(where: { $0.written == find(said.dropFirst(), in: passage) }) {
-                result.append(.init(word, known.kind, form: form(of: word), sameAs: known.sameAs ?? known.written))
+                result.append(.init(word, as: known.kind, form: form(of: word), sameAs: known.sameAs ?? known.written))
             } else if form(of: word) == .name {
                 // It sometimes writes "Rufus = person" for "Rufus: person".
                 switch said.drop(while: { ":= ".contains($0) }) {
@@ -91,7 +91,7 @@ enum PlainLines {
         }
         // The fuller name is a name too, though the model often forgets to list it.
         for name in names {
-            if let fuller = name.sameAs, !names.contains(where: { $0.written == fuller }) { names.append(.init(fuller, name.kind, form: form(of: fuller))) }
+            if let fuller = name.sameAs, !names.contains(where: { $0.written == fuller }) { names.append(.init(fuller, as: name.kind, form: form(of: fuller))) }
         }
         guard understood > 0 else { throw isApology(answer) ? SuggesterProblem.refused : SuggesterProblem.unreadable }
         return names

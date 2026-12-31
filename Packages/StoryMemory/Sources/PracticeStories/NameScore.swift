@@ -28,25 +28,27 @@ public struct NameScore: Sendable {
             let words = PracticePassage.simple(words)
             return words.hasSuffix(" s") ? String(words.dropLast(2)) : words
         }
-        var found: [String: (EntityKind, Bool)] = [:]
+        // Nil for one that the author is asked about.
+        var found: [String: EntityKind?] = [:]
+        func kind(_ entity: StoryEntity) -> EntityKind? { if case .known(let kind) = entity.kind { kind } else { nil } }
         for entity in record.entities where entity.isNamed || entity.kindJudgement.certainty == .question {
             for name in entity.names where !name.text.isEmpty {
-                found[simple(name.text)] = (entity.kind, entity.kindJudgement.certainty == .question)
+                found[simple(name.text)] = .some(entity.kindJudgement.certainty == .question ? nil : kind(entity))
             }
         }
-        for entity in record.entities where !entity.isNamed { for name in entity.names where !name.text.first!.isLowercase { found[simple(name.text)] = (entity.kind, false) } }
+        for entity in record.entities where !entity.isNamed { for name in entity.names where !name.text.first!.isLowercase { found[simple(name.text)] = .some(kind(entity)) } }
         let marks = story.marks.filter { !$0.isTitle && !$0.isThing }
         for (words, marks) in Dictionary(grouping: marks, by: { simple($0.words) }).sorted(by: { $0.key < $1.key }) {
             var row = Row()
             let name = marks[0].words, isPerson = marks[0].isPerson
-            if let (kind, isAsked) = found[words] {
-                if isAsked { row.asked = [name] } else if (kind == .person) == marks[0].isPerson || Set(marks.map(\.isPerson)).count > 1 { row.right = 1 } else { row.wrongKind = [name] }
+            if let kind = found[words] {
+                if kind == nil { row.asked = [name] } else if (kind == .person) == marks[0].isPerson || Set(marks.map(\.isPerson)).count > 1 { row.right = 1 } else { row.wrongKind = [name] }
             } else { row.missed = [name] }
             if isPerson { people += row } else { places += row }
         }
         let known = Set(marks.map { simple($0.words) })
-        for (words, (kind, isAsked)) in found.sorted(by: { $0.key < $1.key }) where !known.contains(words) {
-            if isAsked { wrongAsked.append(words) } else { wrong.append("\(words) (\(kind.rawValue))") }
+        for (words, kind) in found.sorted(by: { $0.key < $1.key }) where !known.contains(words) {
+            if let kind { wrong.append("\(words) (\(kind.rawValue))") } else { wrongAsked.append(words) }
         }
     }
 

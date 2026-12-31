@@ -6,7 +6,7 @@ import StoryMemory
 struct Named: Hashable, Sendable {
     var range: Range<Int>
     var item: ItemID
-    var isPerson: Bool
+    var kind: FoundKind
     var isSure: Bool
 }
 
@@ -94,9 +94,17 @@ struct Tokens {
                 join(first..<(last + 1))
                 all[first].isName = true
                 all[first].number = nil
-                all[first].whom = name.isPerson ? .person(name.item) : nil
-            } else if name.isPerson {
-                for index in first...last { all[index].whom = .doubtful }
+                all[first].whom = switch name.kind {
+                case .known(.person): .person(name.item)
+                case .known(.place): nil
+                case .unknown: .doubtful
+                }
+            } else {
+                // An age beside a name that may be somebody's belongs to nobody, and not to whoever else is there.
+                switch name.kind {
+                case .known(.person), .unknown: for index in first...last { all[index].whom = .doubtful }
+                case .known(.place): break
+                }
             }
         }
     }

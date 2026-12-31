@@ -4,6 +4,33 @@ public enum EntityKind: String, Codable, Hashable, Sendable, CaseIterable {
     case person, place
 }
 
+/// What a name names, as far as anybody can tell. There is no guess in `unknown`, and no way to compare this with
+/// `.person` alone, so whoever uses it has to say what happens to a name of which nobody knows.
+public enum FoundKind: Hashable, Sendable {
+    case known(EntityKind)
+    /// A name, and either nothing shows of what, or the text is read both ways. Only the author can say.
+    case unknown
+}
+
+extension FoundKind: Codable {
+    public init(from decoder: any Decoder) throws {
+        let name = try decoder.singleValueContainer().decode(String.self)
+        if name == "unknown" { self = .unknown; return }
+        guard let kind = EntityKind(rawValue: name) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "No kind: \(name)"))
+        }
+        self = .known(kind)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .known(let kind): try container.encode(kind.rawValue)
+        case .unknown: try container.encode("unknown")
+        }
+    }
+}
+
 /// How sure the memory is. Only `certain` may ever be treated as settled, and only the author makes anything certain.
 public enum Certainty: Int, Codable, Hashable, Sendable, Comparable, CaseIterable {
     /// Not joined, not assumed. The author decides.
@@ -127,7 +154,8 @@ public struct StoryEntity: Hashable, Sendable, Identifiable {
     /// The same across readings. It is the project item's own identity once the author has one.
     public var id: ItemID
     public var world: WorldID
-    public var kind: EntityKind
+    /// Unknown where only the author can say. Then it has mentions and nothing that only a person or a place can have.
+    public var kind: FoundKind
     /// Whether this is a person or place at all, and the right one of the two.
     public var kindJudgement: Judgement
     /// False for someone known only as "the captain" or "her father".

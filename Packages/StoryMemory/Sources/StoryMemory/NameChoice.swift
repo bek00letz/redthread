@@ -6,8 +6,8 @@ import ProjectModel
 /// Kept are words that are used as names more than once, or once in a way that only a name is: "said Mara", "Dr. Thole",
 /// "Sallow Road". What is left over is in `passedOver` and goes nowhere else.
 struct NameChoice: Sendable {
-    /// Every name, and what it names. Nil where the text doesn't show it.
-    private(set) var kinds: [String: EntityKind?] = [:]
+    /// Every name, and what it names, as far as the text shows it.
+    private(set) var kinds: [String: FoundKind] = [:]
     /// Looked like a name, but not enough.
     private(set) var passedOver: [String] = []
     /// "Poor Nell" is Nell.
@@ -38,7 +38,7 @@ struct NameChoice: Sendable {
         }
 
         for (key, found) in signs {
-            if Self.isName(key, found, rules, ordinary) { kinds[key] = .some(Self.kind(key, found)) } else { passedOver.append(key) }
+            if Self.isName(key, found, rules, ordinary) { kinds[key] = Self.kind(key, found) } else { passedOver.append(key) }
         }
         // "The Bingleys" are Bingley and the family.
         let families = kinds.keys.filter { key in
@@ -51,11 +51,14 @@ struct NameChoice: Sendable {
         passedOver = passedOver.filter { kinds[$0] == nil && !parts.contains($0) }.sorted()
     }
 
+    /// All of them, in a fixed order.
+    var names: [Suggestion.Name] { kinds.sorted { $0.key < $1.key }.map { Suggestion.Name($0.key, as: $0.value) } }
+
     /// The names among those seen in one passage.
     func names(in passage: [String: NameFinder.Signs]) -> [Suggestion.Name] {
         let seen = Set(passage.keys.map { shortened[$0] ?? $0 })
         return seen.union(seen.compactMap { key in key.lastIndex(of: " ").map { String(key[key.index(after: $0)...]) } }).sorted()
-            .compactMap { key in kinds[key].map { Suggestion.Name(key, $0) } }
+            .compactMap { key in kinds[key].map { Suggestion.Name(key, as: $0) } }
     }
 
     private static func isName(_ key: String, _ signs: NameFinder.Signs, _ rules: NameLanguage, _ ordinary: Set<String>) -> Bool {
@@ -79,24 +82,24 @@ struct NameChoice: Sendable {
 
     /// The Mac often takes one kind for the other, places most of all. So it only decides where nothing else does, only for somebody,
     /// and only for a full name or if it says so again and again.
-    private static func kind(_ key: String, _ signs: NameFinder.Signs) -> EntityKind? {
+    private static func kind(_ key: String, _ signs: NameFinder.Signs) -> FoundKind {
         let person = signs.person, place = signs.place
-        if max(person, place) >= 2, max(person, place) >= 2 * min(person, place) { return person > place ? .person : .place }
-        if signs.taggedPerson > (key.contains(" ") ? 0 : 1), signs.taggedPerson >= 4 * (signs.tagged - signs.taggedPerson), person >= place { return .person }
-        return nil
+        if max(person, place) >= 2, max(person, place) >= 2 * min(person, place) { return .known(person > place ? .person : .place) }
+        if signs.taggedPerson > (key.contains(" ") ? 0 : 1), signs.taggedPerson >= 4 * (signs.tagged - signs.taggedPerson), person >= place { return .known(.person) }
+        return .unknown
     }
 
     /// Part of somebody's name is somebody: "Mara" beside "Mara Voss", and "Tobias Fenn" beside "Mr. Fenn".
     private mutating func settleKinds(_ rules: NameLanguage) {
         func core(_ key: String) -> [String] { Array(key.split(separator: " ").map(String.init).drop { rules.titles.contains($0.lowercased()) }) }
         var people: Set<String> = []
-        for (key, kind) in kinds where kind == .person { people.formUnion([core(key).first, core(key).last].compactMap(\.self)) }
-        for (key, kind) in kinds where kind != .person {
+        for (key, kind) in kinds where kind == .known(.person) { people.formUnion([core(key).first, core(key).last].compactMap(\.self)) }
+        for (key, kind) in kinds where kind != .known(.person) {
             let words = core(key).map { $0.lowercased() }
             guard let first = words.first, !rules.isPlace(words.last!), !rules.placeOpenings.union(rules.places).contains(first) else { continue }
-            if core(key).contains(where: people.contains) { kinds[key] = .some(.person) }
+            if core(key).contains(where: people.contains) { kinds[key] = .known(.person) }
         }
         // "Mr. Darcy" is also Darcy.
-        for (key, kind) in kinds where kind == .person && core(key).count == 1 && kinds[core(key)[0]] == nil { kinds[core(key)[0]] = .some(.person) }
+        for (key, kind) in kinds where kind == .known(.person) && core(key).count == 1 && kinds[core(key)[0]] == nil { kinds[core(key)[0]] = .known(.person) }
     }
 }

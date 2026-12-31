@@ -124,7 +124,7 @@ struct Forms: Sendable {
     func index(written: String) -> Int? { Form(written: written).flatMap { position[$0.key] } }
 
     @discardableResult
-    mutating func add(_ form: Form, vote kind: EntityKind?, count: Int = 1) -> Int {
+    mutating func add(_ form: Form, vote kind: FoundKind, count: Int = 1) -> Int {
         let index: Int
         if let known = position[form.key] {
             index = known
@@ -134,7 +134,7 @@ struct Forms: Sendable {
             position[form.key] = index
             all.append(form)
         }
-        if let kind { all[index].votes[kind, default: 0] += count }
+        if case .known(let kind) = kind { all[index].votes[kind, default: 0] += count }
         return index
     }
 
@@ -184,7 +184,7 @@ struct Forms: Sendable {
             for end in ends where parts[end]?.isFromRules ?? true { parts[end] = form }
             guard form.core.count > 1 else { continue }
             for part in ends where part.count > 1 {
-                add(Form(derived: [part], from: form), vote: position[part] == nil ? .person : nil)
+                add(Form(derived: [part], from: form), vote: position[part] == nil ? .known(.person) : .unknown)
             }
         }
         let known = all.filter { $0.form == .name && $0.titles.isEmpty }.sorted { $0.words.count > $1.words.count }
@@ -197,7 +197,7 @@ struct Forms: Sendable {
                 // "Dr. Ann Lee" and not only "Dr. Ann".
                 let rest = known.first { $0.words[0] == name.key && $0.match(in: block, at: at + 1) != nil }?.words ?? [name.key]
                 let form = Form(derived: [title.key] + rest, from: source)
-                add(form, vote: position[form.key] == nil ? .person : nil)
+                add(form, vote: position[form.key] == nil ? .known(.person) : .unknown)
             }
         }
     }

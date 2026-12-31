@@ -67,7 +67,8 @@ import StoryReading
         guard let reading = reader.reading else { return }
         for id in reading.order {
             guard let entity = reading.entity(id) else { continue }
-            print("\n\(entity.kind): \(entity.names.map(\.text).joined(separator: ", ")) (\(entity.mentions.count))")
+            let kind = switch entity.kind { case .known(let kind): kind.rawValue; case .unknown: "person or place" }
+            print("\n\(kind): \(entity.names.map(\.text).joined(separator: ", ")) (\(entity.mentions.count))")
             for fact in reading.facts(about: id) { print("  \(fact.kind): “\(fact.words.quote)” \(fact.saying == .told ? "" : "(said)")") }
         }
         print("\nQuestions:")

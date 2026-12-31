@@ -90,12 +90,15 @@ public struct PassageScore: Sendable {
         // The memory also uses a fuller name that was only given as the same person.
         for name in given {
             guard let fuller = name.sameAs, !given.contains(where: { simple($0.written) == simple(fuller) }) else { continue }
-            given.append(.init(fuller, name.kind))
+            given.append(.init(fuller, as: name.kind))
         }
         for name in passage.names {
             let own = simple(name.words)
             if let found = given.first(where: { simple($0.written) == own || simple($0.written) == "the " + own }) {
-                if found.kind == nil { whole += 1; kindOpen.append(name.words) } else if (found.kind == .person) == name.isPerson { whole += 1 } else { wrongKind.append(name.words) }
+                switch found.kind {
+                case .unknown: whole += 1; kindOpen.append(name.words)
+                case .known(let kind): if (kind == .person) == name.isPerson { whole += 1 } else { wrongKind.append(name.words) }
+                }
             } else if given.contains(where: { part in (" " + own + " ").contains(" " + simple(part.written) + " ") && !passage.names.contains { simple($0.words) == simple(part.written) } }) {
                 cut.append(name.words)
             } else { missed.append(name.words) }

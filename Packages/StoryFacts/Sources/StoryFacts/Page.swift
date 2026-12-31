@@ -7,7 +7,7 @@ import StoryTime
 struct Named: Hashable, Sendable {
     var range: Range<Int>
     var item: ItemID
-    var kind: EntityKind
+    var kind: FoundKind
     /// Whether the memory takes these words to mean this one, and nobody else who shares the name.
     var isSure: Bool
 }
@@ -27,8 +27,8 @@ struct Token: Sendable {
     var stretch = 0
 
     var isPossessive: Bool { ending == "s" }
-    var person: Named? { name?.kind == .person ? name : nil }
-    var place: Named? { name?.kind == .place ? name : nil }
+    var person: Named? { name?.kind == .known(.person) ? name : nil }
+    var place: Named? { name?.kind == .known(.place) ? name : nil }
 }
 
 /// One paragraph, cut into words and sentences, with everybody the memory found in it.

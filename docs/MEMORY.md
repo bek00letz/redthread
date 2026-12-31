@@ -11,11 +11,11 @@ Status: finds people and places, without an interface. The code is in `Packages/
 4. Plain rules decide which names belong together. All of this is worked out again from the whole text each time, so a small change gives the same result as a first reading.
 5. The author's answers are applied. They always win.
 
-Where no model has read a passage, plain rules suggest names in step 1 instead. Everything after that is the same. See [Without a model](#without-a-model).
+Where no model will read a passage, plain rules suggest names in step 1 instead. Everything after that is the same. See [Without a model](#without-a-model).
 
 `MemoryReader.read` takes a `Project`, the answers and the cache of the last reading. It returns a `StoryRecord`, a report and the next cache. It never fails: without a model it uses the project's own items, the answers, older suggestions and what plain rules find, and the report lists what was not read.
 
-With `isAsking: false` it asks nothing and lists in `open` what is left, for whoever asks at their own pace. `Packages/StoryReading` does that for the app ([READING.md](READING.md)) and keeps the cache on this Mac.
+With `isAsking: false` it asks nothing and lists in `open` what is left, for whoever asks at their own pace. `obstacle` tells it which passages no model is going to read. `Packages/StoryReading` does that for the app ([READING.md](READING.md)) and keeps the cache on this Mac.
 
 **App:** show `report.unread` in plain words. `wasSearched` says that plain rules looked there; it is still unread. Show `report.unplacedAnswers` as answers to look at again.
 
@@ -38,11 +38,32 @@ With `isAsking: false` it asks nothing and lists in `open` what is left, for who
 - **People in separate worlds are never joined.** Title pages, dedications, epigraphs, forewords, acknowledgements and notes are not read.
 - **Identities** come from the project's item, then the last reading, then the words themselves. Two that were one for a while each get their own back.
 
+**A kind may be unknown.** `StoryEntity.kind` is `.known(.person)`, `.known(.place)` or `.unknown`, and can't be compared with `.person` alone, so nobody can forget the third case. It is unknown when nothing shows what a name names, when the text is read both ways, and when the author pointed at words without saying what they name. The author is asked, and until then:
+
+| Where | What an unknown one gets |
+|---|---|
+| Memory | Mentions, and its own card. Not joined by rules that hold only for people, and never inside a place or around one |
+| Facts | None, because every fact is about a person or about a place. "She" nearby may mean it, so that stays open |
+| Dates | An age beside it belongs to nobody |
+| Renaming | Found and renamed whole. No first name or surname is suggested, and nothing is doubted for sounding like a place |
+| `confirm` | Needs the kind from the author |
+
 **App:** put the best supported cases first and let the author settle many at once. When the author confirms someone, make a project item with the same identity, so it no longer depends on the cache.
 
 ## Without a model
 
 An older Mac, Apple Intelligence switched off, a language the model doesn't know, a passage it refuses: there `NameFinder` looks for names by plain rules and with the Mac's own word tagger. No model, no network.
+
+**It speaks only where no model will.** While one is there and on its way through the book, still downloading, paused or late, the passages ahead of it show nothing from the rules, so no name appears only to go again.
+
+| A name the rules found | |
+|---|---|
+| Stands in a passage a model will still read | Not shown, unless it was shown before |
+| Was shown before there was a model | Stays, with its identity, until the model has read every passage it is written in. Then the model's answer counts |
+| Was left out by a model wherever it read it | Not shown, also not in a refused passage |
+| Anything else | Shown |
+
+What the author has answered never goes.
 
 **It looks, then it chooses.** Looking counts how each word with a capital is used in a passage: inside a sentence or at its start, after "the", after "said", after "Mrs.", before "Road", after "in", above lines in a script. That is kept in the cache, so an unchanged passage is not looked at again. Choosing weighs the counts of the whole book, afresh each time.
 
@@ -54,9 +75,8 @@ An older Mac, Apple Intelligence switched off, a language the model doesn't know
 
 - **The rest goes to `report.passedOver`** and nowhere else: words seen once with nothing to speak for them. **App:** don't show them as found.
 - **Nothing it finds is certain.** The reason is `plainRules`.
-- **Where nothing shows if it is somebody or somewhere, it says so.** The kind is a question with the reason `kindUnknown`, and the author gets "person, place or neither?". Until then the entity's `kind` is `.person`, because the type has no third value. **App:** go by `kindJudgement`, not by `kind` alone. The Mac's tagger often takes a person for a place, so its word never makes a place.
-- **The passage still counts as unread.** A model reads it as soon as there is one, and then its answer replaces what the rules said. Whoever both found keeps their identity. A name only the rules had disappears.
-- **What a model left out stays out.** If it read "Kelpie" elsewhere and never named it, the rules don't bring it back in a refused passage.
+- **Where nothing shows if it is somebody or somewhere, it says so.** The kind is `.unknown` with the reason `kindUnknown`, and the author gets "person, place or neither?". The Mac's tagger often takes a person for a place, so its word never makes a place.
+- **The passage still counts as unread.** A model reads it as soon as there is one. Whoever both found keeps their identity.
 - **It adds nothing where a model has read.** That was measured on every marked text except the third set: beside Apple's answers it brought four names more, lost one, took two wrong ones away and added two. Too little for a second voice in every passage.
 
 ### How well
@@ -67,10 +87,10 @@ Counted is every way a name is written, once in each text. *Asked* means found, 
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | **Third set, plain rules** | **33** | **6** | **0** | **10** | **8** | **8** | **1** | **3** | **4** | **0** |
 | **Third set, Apple's model** | **40** | **6** | **0** | **3** | **18** | **0** | **0** | **2** | **12** | **1** |
-| Texts seen before, plain rules | 167 | 33 | 0 | 30 | 57 | 18 | 3 | 10 | 1 | 2 |
+| Texts seen before, plain rules | 168 | 32 | 0 | 30 | 57 | 18 | 3 | 10 | 1 | 2 |
 | Texts seen before, Apple's model | 204 | 18 | 0 | 8 | 85 | 0 | 1 | 2 | 20 | 1 |
 
-The third set is a story and 13 passages, written and marked before the finder and scored once, after it was committed. Nothing was changed after that. The same agent wrote both, so it is a check, not proof. In the story alone the rules found 15 of 16 people and all ten places, one of them as a person. In the short passages, where most names stand once, they missed 9 of 33 people.
+The third set is a story and 13 passages, written and marked before the finder and scored once, after it was committed. The rules were not changed after that. Later the unknown kind became a type of its own, which joins fewer names whose kind nobody knows. It left the third set as it was and settled one more name in the others. The same agent wrote both, so it is a check, not proof. In the story alone the rules found 15 of 16 people and all ten places, one of them as a person. In the short passages, where most names stand once, they missed 9 of 33 people.
 
 The other texts are the second story, the 49 passages, three openings of novels in the public domain and a page in two alphabets. The rules were worked out on them, so those figures flatter the rules. `swift run -c release TryNames` prints every table and every slip.
 
@@ -91,7 +111,7 @@ In "Pride and Prejudice" (121,730 words) it finds the people and places a reader
 - Names used once with nothing to speak for them, and nicknames of any kind.
 - Titles used as names ("the abbess"), and who "her father" is.
 - A ship, a horse or a firm can be listed as somebody or as a question.
-- On a Mac without word data it finds fewer: 128 people right instead of 167 in the texts seen before, and seven slips under *no name* instead of three.
+- On a Mac without word data it finds fewer: 128 people right instead of 168 in the texts seen before, and seven slips under *no name* instead of three.
 
 ## Scores
 

@@ -37,6 +37,18 @@ struct RenameTests {
         #expect(NewName(for: entity, to: "Edda").forms.first { $0.old == "Vance" }?.new == nil)
     }
 
+    @Test("A name of unknown kind is found and renamed whole, and nobody guesses at a first name")
+    func unknownKind() async throws {
+        let story = try Story("They spoke of Corrin Vale. Then Corrin Vale was gone.", rename: names)
+        let record = await story.record(adding: [.init("Corrin Vale", as: .unknown)])
+        let entity = try #require(record.entities.first { $0.label == "Corrin Vale" })
+        #expect(entity.kind == .unknown)
+        let name = NewName(for: entity, to: "Edda Holm")
+        #expect(name.forms == [NameForm(.full, "Corrin Vale", to: "Edda Holm")])
+        let plan = Renamer.withKnownWords.plan(name, in: story.project, record: record)
+        #expect((plan.sure + plan.look).map(\.new) == ["Edda Holm", "Edda Holm"])
+    }
+
     // MARK: What becomes of the words
 
     @Test("Possessives, capitals and the kind of apostrophe are kept")

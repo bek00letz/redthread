@@ -58,9 +58,11 @@ struct Resolver {
         var places: [Int: [(hit: Hit, id: ItemID)]] = [:]
         for (group, id) in zip(grouping.groups, ids) {
             guard let id, let main = group.links.first else { continue }
-            let entity = self.entity(id, group, kind: judged[main.form].1, grouping, world)
+            // The kind comes from the name that shows it: "Corrin" shows nothing where "Mrs. Corrin" does.
+            let shown = group.links.first { judged[$0.form].0 == group.kind } ?? main
+            let entity = self.entity(id, group, kind: judged[shown.form].1, grouping, world)
             record.entities.append(entity)
-            if group.kind == .place {
+            if entity.kind == .known(.place) {
                 for (_, hit) in group.hits { places[hit.block, default: []].append((hit, id)) }
             }
             if entity.kindJudgement.certainty == .question {
@@ -73,7 +75,7 @@ struct Resolver {
         for item in rules.items where taken.insert(item.id).inserted {
             // Known to the author, with no mention that is surely theirs.
             record.entities.append(StoryEntity(
-                id: item.id, world: world, kind: item.kind, kindJudgement: .author, isNamed: true,
+                id: item.id, world: world, kind: .known(item.kind), kindJudgement: .author, isNamed: true,
                 names: item.names.map { FoundName($0, .author) }, mentions: []
             ))
         }
@@ -89,8 +91,8 @@ struct Resolver {
             .find(claims: claims, rules: rules) { key in
                 forms[key].flatMap { form in
                     zip(grouping.groups, ids).first { group, _ in
-                        group.kind == .place && !group.isUndecided && group.links.contains { $0.form == form }
-                    }?.1
+                        group.kind == .known(.place) && !group.isUndecided && group.links.contains { $0.form == form }
+                    }?.1.flatMap { id in record.entity(id)?.kind == .known(.place) ? id : nil }
                 }
             }
         record.containments += found.containments
@@ -104,9 +106,9 @@ struct Resolver {
     ) -> Forms {
         var forms = Forms(blocks: blocks, world: world)
         for claim in claims.filter({ !$0.isFromRules }) + claims.filter(\.isFromRules) { forms.take(claim) }
-        for name in rules.names { if let form = Form(written: name) { forms.add(form, vote: rules.kinds[form.key]) } }
+        for name in rules.names { if let form = Form(written: name) { forms.add(form, vote: rules.kinds[form.key].map(FoundKind.known) ?? .unknown) } }
         forms.remove { rules.notNames.contains($0.key) }
-        forms.deriveShorterNames { Self.kind(of: $0, rules) == .person && !Self.isOfUnknownKind($0, rules) }
+        forms.deriveShorterNames { Self.kind(of: $0, rules) == .known(.person) }
         forms.remove { rules.notNames.contains($0.key) }
         forms.search()
 
@@ -127,21 +129,21 @@ struct Resolver {
         return forms
     }
 
-    private static func kind(of form: Form, _ rules: AuthorRules) -> EntityKind {
-        rules.kinds[form.key] ?? (form.votes[.person, default: 0] >= form.votes[.place, default: 0] ? .person : .place)
+    /// What to go by when names are joined: the author's word, or what most passages say. Read both ways it still is
+    /// what most say here, so that one slip doesn't take somebody apart. The record then says that it is not known.
+    private static func kind(of form: Form, _ rules: AuthorRules) -> FoundKind {
+        if let kind = rules.kinds[form.key] { return .known(kind) }
+        if form.votes.isEmpty { return .unknown }
+        return .known(form.votes[.person, default: 0] >= form.votes[.place, default: 0] ? .person : .place)
     }
 
-    /// Taken for a person until the author says, because there are more of them. The judgement says that it is a question.
-    private static func isOfUnknownKind(_ form: Form, _ rules: AuthorRules) -> Bool {
-        form.isFromRules && form.votes.isEmpty && rules.kinds[form.key] == nil
-    }
-
-    private func judgedKind(of form: Form, in forms: Forms, _ rules: AuthorRules) -> (EntityKind, Judgement) {
+    private func judgedKind(of form: Form, in forms: Forms, _ rules: AuthorRules) -> (FoundKind, Judgement) {
         let kind = Self.kind(of: form, rules)
         if rules.kinds[form.key] != nil { return (kind, .author) }
         let people = form.votes[.person, default: 0], places = form.votes[.place, default: 0]
         let source = form.isFromRules ? Reason.plainRules : .modelSuggests
-        if Self.isOfUnknownKind(form, rules) { return (kind, Judgement(.question, [source, .kindUnknown])) }
+        // Nobody suggested a name that only the author uses.
+        if kind == .unknown { return (kind, Judgement(.question, form.isFromRules ? [source, .kindUnknown] : [.kindUnknown])) }
         // One slip among many readings is not worth a question.
         if min(people, places) * 3 > max(people, places) { return (kind, Judgement(.question, [.readAsPersonAndPlace])) }
         if !rules.names.contains(form.key), forms.onlyStartsSentences(form) { return (kind, Judgement(.question, [source, .onlyStartsSentences])) }
@@ -185,7 +187,7 @@ struct Resolver {
             return FoundName(written ?? form.key, isItems ? .author : link.judgement)
         }
         return StoryEntity(
-            id: id, world: world, kind: group.kind, kindJudgement: kind, isNamed: group.isNamed, names: names, mentions: mentions
+            id: id, world: world, kind: kind.reasons.contains(.readAsPersonAndPlace) ? .unknown : group.kind, kindJudgement: kind, isNamed: group.isNamed, names: names, mentions: mentions
         )
     }
 
@@ -212,7 +214,7 @@ struct Resolver {
                     index = record.entities.count
                     found[key] = index
                     record.entities.append(StoryEntity(
-                        id: id, world: world, kind: name.kind ?? .person, kindJudgement: judgement, isNamed: false,
+                        id: id, world: world, kind: name.kind, kindJudgement: judgement, isNamed: false,
                         names: [FoundName(form.key, judgement)], mentions: []
                     ))
                 }
@@ -358,7 +360,8 @@ struct Resolver {
         }
         // An item the author joined to another leads to the one that remains.
         let id = project.item(id)?.id ?? id
-        var kind = EntityKind.person
+        // Whoever else has this name says what it names. Where nobody does, the author hasn't said it either.
+        var kind = FoundKind.unknown
         for index in record.entities.indices {
             guard record.entities[index].mentions.contains(where: overlaps) else { continue }
             kind = record.entities[index].kind
@@ -382,10 +385,12 @@ struct Resolver {
             }
             if !record.entities[index].names.contains(where: { $0.text == name.text }) { record.entities[index].names.append(name) }
         } else {
-            record.entities.append(StoryEntity(
-                id: id, world: block.world, kind: kind, kindJudgement: .author, isNamed: true,
-                names: [name], mentions: [mention]
-            ))
+            let entity = StoryEntity(
+                id: id, world: block.world, kind: kind, kindJudgement: kind == .unknown ? Judgement(.question, [.kindUnknown]) : .author,
+                isNamed: true, names: [name], mentions: [mention]
+            )
+            record.entities.append(entity)
+            if kind == .unknown { record.questions.append(question(.kind(id), block.world, [.kindUnknown], [entity])) }
         }
     }
 }

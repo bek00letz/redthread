@@ -22,7 +22,7 @@ import Testing
         #expect(record.one("Anna")?.mentions.count == 1)
         // However the accent was typed, it is one name, and the words stay as they were typed.
         #expect(record.entities.first { $0.label == "Zoë" }?.mentions.count == 3)
-        #expect(record.one("Oslo")?.kind == .place)
+        #expect(record.one("Oslo")?.kind == .known(.place))
     }
 
     @Test func aFullStopEndsANameUnlessItIsAnAbbreviation() async throws {
@@ -285,7 +285,7 @@ import Testing
             #expect(record.certainty(of: "the captain", in: ann) == .certain)
             #expect(record.one("Ann") != nil && record.one("Ann")?.id != ann?.id)
             #expect(record.one("Dawn") == nil)
-            #expect(record.one("Ness")?.kind == .place && record.one("Ness")?.kindJudgement.certainty == .certain)
+            #expect(record.one("Ness")?.kind == .known(.place) && record.one("Ness")?.kindJudgement.certainty == .certain)
             #expect(record.containments.map(\.judgement) == [.author])
             #expect(record.questions.isEmpty)
             cache = reading.cache

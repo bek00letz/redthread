@@ -129,6 +129,8 @@ struct ReadingTests {
             #expect(reading.model == state && suggester.asked == 0 && reader.progress == nil)
             // Dates need no names. The rest is said to be missing.
             #expect(!reading.timeline.moments.isEmpty && !reading.isComplete && reading.gaps.allSatisfy { $0.reason == .notYet })
+            // Plain rules speak only where no model will.
+            #expect(reading.record.entities.isEmpty == [.downloading, .busy, .notAnswering].contains(state), "\(state)")
             await session.close()
         }
     }
@@ -141,6 +143,57 @@ struct ReadingTests {
         isThere.turn(nil)
         try await wait { reader.reading?.isComplete == true }
         #expect(reader.reading?.model == .ready)
+        await session.close()
+    }
+
+    /// Knows every other name of the test below, and takes its time.
+    private struct Halfway: NameSuggester {
+        static let names = ["Tobin", "Ysmay", "Corrin", "Pell", "Oskar", "Lizzie", "Anselm", "Greta", "Viktor", "Nadia", "Hugo", "Winnie"]
+        static let known = Set(names.enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element))
+        let fingerprint = "halfway"
+        func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
+            try await Task.sleep(for: .milliseconds(40))
+            return Suggestion(names: Self.known.sorted().filter { request.passage.contains($0) }.map { .init($0, .person) })
+        }
+    }
+
+    /// Switched off and on again while it reads. Whoever is shown stays, unless the model has read all of them and says no.
+    @Test func noNameComesAndGoes() async throws {
+        var ids = IdentityMaker(Dice(3)), project = Project(id: ids.make(), title: "Trial")
+        for (number, name) in Halfway.names.enumerated() {
+            let id = try project.addSection(role: .chapter, ids: &ids), earlier = Halfway.names[max(0, number - 3)]
+            try project.type("“No,” said \(name). They all liked \(name). “Yes,” said \(earlier).", replacing: 0..<0, in: id, ids: &ids)
+        }
+        let power = Weather()
+        let model = ReadingModel(names: Halfway(), phrases: PracticeSorter(PracticeSuggester())) { _ in power.waiting == nil ? .ready : .switchedOff }
+        // On a busy Mac an answer may take longer than the other tests allow, and what fails twice is left for the next launch.
+        var pace = ReadingPace.hurried
+        (pace.limits.timePerPiece, pace.timePerPhrase) = (.seconds(20), .seconds(20))
+        let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: pace)
+        var shown: Set<String> = [], gone: Set<String> = [], back: Set<String> = [], tooEarly: Set<String> = [], isOff = false
+        let watcher = NSObject()
+        reader.observe(watcher) { change in
+            guard change == .reading, let reading = reader.reading else { return }
+            let now = Set(reading.record.entities.flatMap { $0.names.map(\.text) })
+            // Until it is switched off, nobody is shown whom the model doesn't know.
+            if !isOff { #expect(now.isSubset(of: Halfway.known)) }
+            let unread = reading.gaps.flatMap(\.blocks).compactMap { reading.project.passage(in: $0, 0..<Int.max)?.quote.string }
+            for name in shown.subtracting(now) {
+                gone.insert(name)
+                if unread.contains(where: { $0.contains(name) }) { tooEarly.insert(name) }
+            }
+            back.formUnion(gone.intersection(now))
+            shown = now
+        }
+        try await wait { !shown.isEmpty }
+        isOff = true
+        power.turn(.hot)
+        try await wait { reader.reading?.model == .switchedOff && !shown.isSubset(of: Halfway.known) }
+        #expect(!reader.reading!.isComplete)
+        power.turn(nil)
+        try await wait { reader.reading?.isComplete == true && reader.isAtRest }
+        #expect(shown == Halfway.known && !gone.isEmpty)
+        #expect(back.isEmpty && tooEarly.isEmpty, "\(back) \(tooEarly)")
         await session.close()
     }
 
