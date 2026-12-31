@@ -200,7 +200,7 @@ Before a change that touches much of the project, a named version is saved first
 - **`standIns`** in the first record names the parts that only stood in for one of the file, with their fingerprints. The file's own takes their place as soon as it can be read. A journal without that list has none.
 - **A chapter the journal says nothing about had not arrived.** Only one it says was deleted is taken out.
 - **A record cut short by a crash is ignored,** and the others count. Any other damage costs only the records it is in, and the whole journal is copied to `Set aside` before its place is used again, with the pictures beside it.
-- **A journal that can't be read is not an empty one.** It is left where it is and tried again next time.
+- **A journal that can't be read is not an empty one.** It is left where it is and tried again next time. Until then it follows its file through every save and rename, so no copy of the project is taken for it.
 - **Each journal says which file it is for:** its address, and which file it is: the drive, the number the drive gave it, and when it was made. That stays when the file is moved. On drives that give the number of a deleted file to the next one, such as FAT32, it counts only while there still is something at the old address. Two copies of one project therefore keep their own writing. Journals from before the number and the fingerprints were written down are still read.
 - **A journal in use is locked,** also for another running copy of the app. The lock ends with the app.
 

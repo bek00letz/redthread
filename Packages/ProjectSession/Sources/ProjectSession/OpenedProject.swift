@@ -35,6 +35,9 @@ public struct OpenedProject: Sendable {
     public private(set) var setApart: [ProjectID] = []
     /// Nothing waits without the author being told, so all of it is in here.
     public private(set) var waiting: [Waiting] = []
+    /// The journals for this very file that could not be settled this time. They go where the file goes (`ProjectSession.note`).
+    /// Otherwise they would soon be for a file that is gone, and a copy of the project could be taken for it.
+    private(set) var unsettled: [URL] = []
     let memory: WindowMemory
     let folders: WorkFolders
     /// True until the author gives the project a name and place.
@@ -58,9 +61,11 @@ public struct OpenedProject: Sendable {
         if !isUnnamed { folders.forgetNamedDraft(id, nowAt: url) }
         let found = JournalClaims.journals(for: id, at: isUnnamed ? nil : url, takesOrphans: takesOrphans, in: folders)
         var recovery = Recovery.nothing, spent: [RecoveryJournal] = [], apart: [ProjectID] = []
-        var waiting: [Waiting] = found.isUnreadable ? [.unreadable] : []
+        var waiting: [Waiting] = found.unreadable.isEmpty ? [] : [.unreadable]
 
-        func setApart(_ copy: ProjectPackage, from journal: RecoveryJournal) {
+        var unsettled = found.unreadable.filter { $0.claim == .own }.map(\.folder)
+
+        func setApart(_ copy: ProjectPackage, from journal: RecoveryJournal, _ claim: JournalClaims.Claim) {
             do {
                 apart.append(try Self.setApart(copy, folders: folders))
                 spent.append(journal)
@@ -68,6 +73,7 @@ public struct OpenedProject: Sendable {
                 // It stays where it is, and is offered again.
                 if !waiting.contains(.noRoom) { waiting.append(.noRoom) }
                 JournalClaims.release(journal.folder)
+                if claim == .own { unsettled.append(journal.folder) }
             }
         }
         for item in found.journals {
@@ -90,13 +96,13 @@ public struct OpenedProject: Sendable {
                 // Without a file there is no other copy it could belong to: it goes on from what was found.
                 guard item.claim != .beside || isUnnamed, isFirst else {
                     // From another copy, or a second one for this file. It can only stand beside it.
-                    if let copy = journal.recoverWithoutFile(fallbackID: id) { setApart(copy, from: journal) }
+                    if let copy = journal.recoverWithoutFile(fallbackID: id) { setApart(copy, from: journal, item.claim) }
                     continue
                 }
                 recovery = .broughtBack(saved: package.project)
                 package = recovered
                 spent.insert(journal, at: 0)
-            case .separateCopy(let copy): setApart(copy, from: journal)
+            case .separateCopy(let copy): setApart(copy, from: journal, item.claim)
             }
         }
         waiting += found.waiting.map { .elsewhere($0) }
@@ -125,6 +131,7 @@ public struct OpenedProject: Sendable {
             JournalClaims.release(old.folder)
         }
         if !isUnnamed {
+            for folder in unsettled { try? JournalClaims.note(url, in: folder) }
             if package.access != .editable { try? JournalClaims.note(url, in: journal.folder) }
             // The file is here and complete, so a copy that was on its way is no longer needed.
             if !package.notices.contains(where: { [.missing, .damaged, .stillOnItsWay].contains($0.kind) }) {
@@ -136,6 +143,7 @@ public struct OpenedProject: Sendable {
             memory: WindowMemory.read(folders.place(id)) ?? WindowMemory(), folders: folders, isUnnamed: isUnnamed
         )
         opened.setApart = apart
+        opened.unsettled = unsettled
         opened.waiting = waiting
         opened.isJournalBehind = isBehind
         return opened
@@ -168,14 +176,14 @@ public struct OpenedProject: Sendable {
                 if !journal.isDamaged { try? FileManager.default.removeItem(at: journal.folder) }
                 JournalClaims.release(journal.folder)
             }
-            if isDamaged || found.isUnreadable { throw OpeningFailure.unreadable }
+            if isDamaged || !found.unreadable.isEmpty { throw OpeningFailure.unreadable }
             // Only a folder with nothing in it goes.
             rmdir(folders.draftFolder(id).path)
             return nil
         }
         // Says that this journal belongs to a project without a file.
         try? FileManager.default.createDirectory(at: folders.draftFolder(id), withIntermediateDirectories: true)
-        var apart: [ProjectID] = [], waiting: [Waiting] = found.isUnreadable ? [.unreadable] : []
+        var apart: [ProjectID] = [], waiting: [Waiting] = found.unreadable.isEmpty ? [] : [.unreadable]
         for var other in others {
             defer { JournalClaims.release(other.folder) }
             guard let copy = other.recoverWithoutFile(fallbackID: id), copy.project != package.project else { continue }
@@ -201,6 +209,7 @@ public struct OpenedProject: Sendable {
         )
         opened.setApart = apart
         opened.waiting = waiting
+        opened.unsettled = found.unreadable.filter { $0.claim == .own }.map(\.folder)
         opened.isJournalBehind = isBehind
         return opened
     }
