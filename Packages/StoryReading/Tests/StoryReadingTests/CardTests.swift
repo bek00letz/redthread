@@ -73,6 +73,22 @@ struct CardTests {
         await session.close()
     }
 
+    @Test func aPlaceLeadsToWhatItIsInAndWhatItHolds() async throws {
+        var project = try InventedText.cast(), ids = IdentityMaker(Dice(7))
+        let section = try project.addSection(role: .chapter, ids: &ids)
+        try project.type("Larkhouse stood in Vell. Ilse went to Larkhouse, and Tobin went to Vell.", replacing: 0..<0, in: section, ids: &ids)
+        let session = try desk.open(project), reader = BookReader(session, nil)
+        try await wait { reader.isAtRest }
+        let house = try id("Larkhouse", reader), town = try id("Vell", reader)
+        if let question = reader.questions(about: house).first(where: { $0.replies.contains(.yes) && Set($0.about) == [house, town] }) {
+            try reader.answer(question, .yes)
+            try await wait { reader.isAtRest }
+        }
+        func leads(_ from: ItemID) -> [ItemID] { card(from, session, reader)!.rows.compactMap { if case .card(let id, _, _) = $0 { id } else { nil } } }
+        #expect(leads(house) == [town] && leads(town) == [house])
+        await session.close()
+    }
+
     /// The buttons and what the reader takes are two lists, and only one of them knows the words.
     @Test func everyQuestionOffersOnlyWhatCanBeAnswered() async throws {
         for project in [try InventedText.cast(), try PracticeBook.project(chapters: 4, wordsPerChapter: 1_500)] {
