@@ -31,6 +31,7 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 - **Language** is set on the project. A section, block or run of text names its own only where it differs. Text moved into a place with another language is marked with its own.
 - **Text is compared byte by byte.** "é" typed as one character and "é" typed as "e" plus an accent look the same and are kept as they were typed.
 - **A form** (novel, essays, screenplay) is a name. What it offers is a table in the app. Changing it never touches the text.
+- **A hole** is nothing but the author's brackets, so nothing is stored about it. `Hole` finds them. Brackets the author said are ordinary have the style `not-a-hole` on the opening one. Reading a paragraph takes that style off every other character, so it can't spread, also when an older program continued it while somebody typed. An older program carries it along like any style it does not know, checked with the build of 64aef1e9: every letter and every mark came back.
 - **A world** is the scope of the memory. A section uses its own world, or its part's, or the project's first. Collections, essays and verse start a new world for each piece.
 
 ## Identities
@@ -106,6 +107,7 @@ For the author only: a day, a section, the words added and removed, and the word
 - Pasting, cutting, dragging, importing and duplicating.
 - Moving, splitting, joining or deleting whole scenes and sections.
 - Going back to a version, find and replace, renaming, and wording the app or an assistant suggested.
+- A hole. The words that fill it count, and nothing is taken off for the hole itself. If its opening bracket and its words were typed in one undo step and the closing one in another, the words are in the day as added and as removed, and the net is right.
 
 **`brought` is the words that came from outside the book that day:** pasted, dropped, or from a Word or Pages file. They were written some other day, which the app can't know, so they are never part of `added`.
 

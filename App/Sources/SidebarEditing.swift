@@ -11,7 +11,7 @@ extension SidebarController {
 
     func prepareForEditing() {
         outline.doubleAction = #selector(doubleClicked)
-        for view in [outline, scroll] as [NSView] { view.registerForDraggedTypes([.sidebarRow]) }
+        for view in [outline, scroll] as [NSView] { view.registerForDraggedTypes([.sidebarRow, .bookWords]) }
         // Moved in the list, or opened on a page.
         outline.setDraggingSourceOperationMask([.move, .generic], forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
@@ -99,6 +99,8 @@ extension SidebarController: NSMenuDelegate {
 extension NSPasteboard.PasteboardType {
     /// Only ever used inside one window, so another app never sees what is dragged.
     static let sidebarRow = NSPasteboard.PasteboardType(Product.clipboardType + ".row")
+    /// Words from a page. Only those of this window's own pages are taken.
+    static let bookWords = NSPasteboard.PasteboardType(Product.clipboardType)
 }
 
 extension SidebarController {
@@ -129,9 +131,24 @@ extension SidebarController {
     func outlineView(
         _ view: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int
     ) -> NSDragOperation {
+        if areWordsOver { return showLandingOfWords() ? info.draggingSourceOperationMask.intersection([.move, .generic]) : [] }
         hold(over: view.row(at: view.convert(info.draggingLocation, from: nil)))
         proposed = slot(info, item, index)
         return showLanding() ? .move : []
+    }
+
+    /// Words from the page go to one place, wherever over the list they are: the end of Not placed, which comes for them.
+    func beginDrop(_ info: any NSDraggingInfo) {
+        guard !areWordsOver, naming == nil, filter == nil, takesWords(info) else { return }
+        areWordsOver = true
+        showAgain()
+    }
+
+    private func showLandingOfWords() -> Bool {
+        guard let row = find(rows, .zone(.unplaced)) else { return false }
+        outline.setDropItem(row, dropChildIndex: NSOutlineViewDropOnItemIndex)
+        landing.shape = shape(at: row, outline.isItemExpanded(row) ? row.children.count : nil)
+        return true
     }
 
     /// The line, or the ring around a row, is drawn exactly where the row will land.
@@ -185,11 +202,19 @@ extension SidebarController {
         letGo()
         proposed = nil
         landing.shape = nil
+        guard areWordsOver else { return }
+        areWordsOver = false
+        showAgain()
     }
 
     func outlineView(
         _ view: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int
     ) -> Bool {
+        if areWordsOver {
+            // The row comes before the empty Not placed would go, so nothing leaves and comes again.
+            defer { leaveDrop() }
+            return onWords(info)
+        }
         // Where the line is, and nowhere else.
         guard let slot = proposed, let moves = dragging else { return false }
         #if DEBUG

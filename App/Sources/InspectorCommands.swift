@@ -18,6 +18,7 @@ extension ProjectSplitController {
             self?.followInInspector()
             self?.keyboard?.neverNobodys()
         }
+        prepareHoles()
         let people = inspector.people
         people.chapter = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
         people.beforeKeeping = { [weak self] in self?.editor?.finishTyping() }

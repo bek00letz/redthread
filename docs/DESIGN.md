@@ -58,6 +58,25 @@ Decided by the author from pictures of the working app.
 - **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. ⌃⌘↑ and ⌃⌘↓ move the row that is marked in the sidebar up and down, from the sidebar and while writing. They were chosen because they mean nothing else in text. VoiceOver offers the same moves, because not everyone can drag.
 - **Deleting doesn't ask first.** Undo brings everything back.
 
+## Holes
+
+Chosen by the author, for writing on when something isn't known yet: a name, a smell, a whole argument. The details are a proposal they can overrule.
+
+- **[what is missing] in the text is a hole.** The closing bracket makes it. It gets a pale lavender ground, its brackets go pale, and nothing moves. It can be as long as a paragraph. The brackets are the author's own characters and stay reachable for the cursor.
+- **These are no holes:** empty brackets, a reference such as [12], brackets without their other half in the same paragraph, and a stage direction or an aside in brackets in a script. Within brackets in brackets, the outer pair is the hole.
+- **The first click on a hole selects it,** so the next letter takes its place, and one undo brings it back. The second click goes into its own words. This is the only place where the app offers words for replacing, because the author made them for that. Everywhere else, looking is never a selection.
+- **"Not a hole"** in the menu of a right click makes real brackets ordinary again.
+- **The list "Holes" is the third page of the inspector,** and an item in the View menu. Neither exists before the first hole does, and both come only when the author turns to the app. Each row has the words and the chapter. A click goes there and offers the hole, the arrow keys only look. No number, no reminder.
+- **Before exporting, one question** says that something is still open: export anyway, show it, or cancel. In the file a hole stands as on the page, brackets and all, so nothing is missing without a sign. Printing will ask the same.
+- **The app never fills one and never suggests how.** Holes are not counted as words, not spelled, and not read: "[his father's name]" is no fact.
+
+## Loose scenes
+
+- **Selected words can wait as a scene of their own** under Not placed: "Set as loose scene" in the menu of a right click and in the Section menu, or by dragging them anywhere onto the sidebar. A line or a ring shows that they go to Not placed. There is no "New loose scene".
+- **What stays reads on.** Whole paragraphs leave no gap, half a paragraph leaves no double space, and the author stays on their page with the cursor where the words were.
+- **Words out of several scenes become as many loose scenes,** because the author parted them. A whole scene keeps its title, note and label.
+- From there it is dragged to its place like any scene.
+
 ## Buttons for writing
 
 Asked for by the author: everything that can be typed as a sign, such as `***`, also has a button. Nobody needs to know the signs. The arrangement is the coordinator's proposal.
@@ -75,7 +94,7 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 
 The coordinator's brief; the arrangement is a proposal the author can overrule.
 
-- **The inspector is the panel at the right,** in the colour of the sidebar. ⌥⌘I or its button shows it. It has two pages, chosen at its top: "In my head", with the name of the scene below and one free text, and "People and places".
+- **The inspector is the panel at the right,** in the colour of the sidebar. ⌥⌘I or its button shows it. It has two pages, chosen at its top: "In my head", with the name of the scene below and one free text, and "People and places". A third, "Holes", is there while something is left open.
 - **It can't be taken for the book.** The page is paper with the book's letters. The note is on the tint, in the letters of the Mac, a little smaller. Empty, it says "What you picture here. It stays out of the book."
 - ⌥⌘→ goes into the note, as ⌥⌘← goes to the sidebar. Escape goes back to the page. Opening the panel leaves the cursor where it is.
 - **The sidebar has no sign for a scene with a note.** A row already has a label and the sign for not written. One more on some rows would make the others look unfinished, and a note is not a task. It shows as soon as the author is in the scene.

@@ -173,6 +173,27 @@ struct RoundTripTests {
         #expect(usual.report.count(.privateNotes) == count, "What stays behind is counted, joined or not")
     }
 
+    @Test("holes go out in their brackets and come back as holes, and nothing tells of brackets that are none")
+    func holes() throws {
+        var ids = IdentityMaker.repeatable(3)
+        var project = Project(id: ids.make(), title: "Low Water", author: "")
+        let chapter = try project.addSection(role: .chapter, title: "One", ids: &ids)
+        try project.type("He wrote [sic] to [his father's name].", replacing: 0..<0, in: chapter, ids: &ids)
+        try project.setHole(false, at: 9, in: chapter)
+        let loose = try project.addSection(role: .loose, title: "", in: .unplaced, ids: &ids)
+        try project.type("[stays home]", replacing: 0..<0, in: loose, ids: &ids)
+        #expect(project.holesInBook.map(\.words) == ["his father's name"] && project.holes.count == 2)
+
+        let file = try WordExport.make(from: project, options: .init(page: .a4)) { _ in Data() }
+        let zip = try ZipReader(file.data, limits: .standard)
+        for key in zip.entries.keys { #expect(!String(decoding: try zip.read(key, limit: 1 << 26)!, as: UTF8.self).contains("not-a-hole")) }
+        #expect(file.report.count(.unknownStyles) == 0)
+        let manuscript = try WordManuscript.read(file.data)
+        let back = try manuscript.makeProject(manuscript.structure(), form: project.form, ids: &ids).project
+        #expect(back.sections[back.outline[.body][0].section]?.plainText == project.sections[chapter]?.plainText)
+        #expect(back.holes.map(\.words) == ["sic", "his father's name"])
+    }
+
     @Test("a file says nothing about this Mac, its owner, the time or the app")
     func noTraces() throws {
         var maker = RandomProject(seed: 5)

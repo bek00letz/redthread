@@ -187,4 +187,12 @@ struct FindingTests {
         let reading = TimeReader().read(story.project)
         #expect(reading.expressions.isEmpty && reading.unknownLanguages == ["ro"])
     }
+
+    /// "[some date in 1911]" says nothing yet, and what stands around it stays where it is.
+    @Test func aHoleIsNoTime() async throws {
+        #expect(try await Self.found("It burned [some day in May 1911, ask Ada].").isEmpty)
+        let found = try await Self.found("It burned [on which day?] in 1911.")
+        #expect(found.map(\.passage.quote) == ["1911"] && found.map(\.passage.range) == [29..<33])
+        #expect(try await Self.found("It burned [on which day?] in 1911 [or 1912].").map(\.passage.quote) == ["1911"])
+    }
 }

@@ -36,8 +36,10 @@ enum MainMenu {
     /// Also what the bar's button says.
     static let lastPlaces = "Where was I?"
 
-    /// - Parameter rows: the choices of what the sidebar lists.
-    static func view(rows: [NSMenuItem]) -> [NSMenuItem] {
+    /// - Parameters:
+    ///   - rows: the choices of what the sidebar lists.
+    ///   - hasHoles: whether the author has left anything open. Before that there is no list of it.
+    static func view(rows: [NSMenuItem], hasHoles: Bool = false) -> [NSMenuItem] {
         [
             sidebar(),
             inspector(),
@@ -46,6 +48,7 @@ enum MainMenu {
             item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
             item("Writing history", #selector(ProjectSplitController.showWritingHistory(_:))),
             people(),
+        ] + (hasHoles ? [item("Holes", #selector(ProjectSplitController.showHoles(_:)))] : []) + [
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),
         ] + (rows.isEmpty ? [] : [.separator()] + rows) + [
             .separator(),

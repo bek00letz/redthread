@@ -54,6 +54,11 @@ final class SidebarController: NSViewController {
     var waitingContents: Contents?
     /// The row being dragged.
     var dragging: Moves?
+    /// Whether what is dragged are words of this book that can become a loose scene, and what happens when they are let go.
+    var takesWords: (any NSDraggingInfo) -> Bool = { _ in false }
+    var onWords: (any NSDraggingInfo) -> Bool = { _ in false }
+    /// Such words are over the list.
+    var areWordsOver = false
     /// The closed row something is held over, and what opens it.
     var held: (row: Row, opening: Timer)?
     /// Where the dragged row would land now.
@@ -116,6 +121,7 @@ final class SidebarController: NSViewController {
 
         // The system's line is in the accent colour, which can't be seen on this tint.
         outline.draggingDestinationFeedbackStyle = .none
+        outline.onDragIn = { [weak self] in self?.beginDrop($0) }
         outline.onDragOut = { [weak self] in self?.leaveDrop() }
 
         scroll.documentView = outline
@@ -196,7 +202,7 @@ final class SidebarController: NSViewController {
         nothing.isHidden = filter == nil || !zones.isEmpty
         nothing.stringValue = "Nothing has the label “\(filter?.name.string ?? "")”."
         // Something can always be set aside, also when nothing is yet. It comes last, so no row moves.
-        if dragging?.aside != nil, !zones.contains(where: { $0.id == .zone(.unplaced) }) { zones.append(.emptyUnplaced) }
+        if dragging?.aside != nil || areWordsOver, !zones.contains(where: { $0.id == .zone(.unplaced) }) { zones.append(.emptyUnplaced) }
         isQuiet = true
         defer { isQuiet = false }
         if rows.isEmpty, filter == nil, working == nil {
@@ -356,6 +362,13 @@ final class SidebarController: NSViewController {
         outline.scrollRowToVisible(index)
     }
 
+    /// Brings a row into sight that just came, or whatever it is folded into.
+    func reveal(_ id: ContentsItem.ID) {
+        var row = find(rows, id)
+        while let inner = row, outline.row(forItem: inner) < 0 { row = inner.parent }
+        if let row { outline.scrollRowToVisible(outline.row(forItem: row)) }
+    }
+
     /// Keeps the marked row in sight, for example while it moves.
     func showMarked() { if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) } }
 
@@ -457,6 +470,8 @@ final class SidebarOutline: NSOutlineView {
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
 
+    /// Something dragged came to the list, or the list moved under it.
+    var onDragIn: (any NSDraggingInfo) -> Void = { _ in }
     /// What is dragged left the list, or was let go.
     var onDragOut: () -> Void = {}
 
@@ -468,6 +483,7 @@ final class SidebarOutline: NSOutlineView {
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         placeAsked = enclosingScrollView?.contentView.bounds.origin
         lastHeard = ProcessInfo.processInfo.systemUptime
+        onDragIn(sender)
         return super.draggingEntered(sender)
     }
 

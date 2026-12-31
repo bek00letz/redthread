@@ -59,6 +59,10 @@ extension ProjectWindowController {
     @objc func exportWord(_ sender: Any?) {
         guard let window, window.attachedSheet == nil else { return }
         split.editor?.finishTyping()
+        split.afterHoles("Export") { [weak self] in self?.chooseWordFile(on: window) }
+    }
+
+    private func chooseWordFile(on window: NSWindow) {
         let panel = NSSavePanel(), choices = ExportChoices()
         panel.allowedContentTypes = [OpenableFiles.word]
         panel.nameFieldStringValue = window.title

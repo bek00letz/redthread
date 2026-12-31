@@ -94,6 +94,13 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.onName = { [weak self] item, title in self?.rename(item, to: title) }
         sidebar.onDelete = { [weak self] item in self?.delete(item) }
         sidebar.moves = { [weak self] id in self?.moves(id) }
+        sidebar.takesWords = { [weak self] drag in self?.source(of: drag)?.canSetLoose ?? false }
+        sidebar.onWords = { [weak self] drag in
+            guard let self, let page = source(of: drag) else { return false }
+            let holders = page.setDraggedLoose()
+            showLoose(holders)
+            return !holders.isEmpty
+        }
         sidebar.onMove = { [weak self] moves, slot in self?.move(moves, to: slot) }
         sidebar.spokenMoves = { [weak self] id in self?.spokenActions(id) ?? [] }
         sidebar.onOpenBeside = { [weak self] item in self?.openBeside(item) }
@@ -321,6 +328,7 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.show(contents, workingIn: rememberedPlace.flatMap { SectionID($0.section) } ?? session.firstToWrite)
         offerLabels()
         countWords()
+        updateHoles()
         if session.project.sections.isEmpty { return host.show(nil) }
         openPages()
         followCaret()
@@ -351,6 +359,9 @@ final class ProjectSplitController: NSSplitViewController {
         view.layoutSubtreeIfNeeded()
     }
 
+    /// The page these words are dragged from. Nil if they come from anywhere else.
+    private func source(of drag: any NSDraggingInfo) -> SectionEditor? { pages?.pages.first { $0.isSource(of: drag) } }
+
     func focusText() { editor?.focus() }
     /// Now, so that the letter after a key isn't lost. And once more, because a list takes the keyboard for itself while it
     /// handles a click, also after it has said what was clicked.
@@ -369,6 +380,7 @@ final class ProjectSplitController: NSSplitViewController {
             inspector.jotting.textSize = size
             inspector.lastPlaces.textSize = size
             inspector.people.textSize = size
+            inspector.holes.textSize = size
         }
         fitSidebar()
     }
@@ -418,11 +430,15 @@ final class ProjectSplitController: NSSplitViewController {
         isBehind = false
         offerLabels()
         countWords()
+        updateHoles()
     }
 
     private func attentionChanged(_ event: WritingAttention.Event) {
         if event == .rested || event == .turned, isBehind { updateSidebar() }
-        if event == .turned { closeEmptyBar() }
+        if event == .turned {
+            closeEmptyBar()
+            updateHoles()
+        }
     }
 
     func authorMoved() {

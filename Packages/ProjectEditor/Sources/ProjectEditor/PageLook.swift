@@ -166,7 +166,7 @@ public final class PageLook {
         _ header: BlockHeader, _ marks: Marks, startsScene: Bool, endsVerse: Bool = false, isRightToLeft: Bool = false
     ) -> [NSAttributedString.Key: Any] {
         let key = Key(
-            kind: header.kind, level: header.level, styles: marks.styles, startsScene: startsScene,
+            kind: header.kind, level: header.level, styles: marks.styles.filter(\.isLook), startsScene: startsScene,
             endsVerse: endsVerse, isRightToLeft: isRightToLeft, language: marks.language ?? header.language
         )
         if let known = known[key] { return known }

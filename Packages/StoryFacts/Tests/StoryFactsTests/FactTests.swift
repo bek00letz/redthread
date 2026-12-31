@@ -96,6 +96,14 @@ struct FactTests {
         #expect(reading.report.problems == [.unavailable] && !reading.report.isComplete)
     }
 
+    /// What is missing says nothing about anybody. The passages around it still read as the text does.
+    @Test func aHoleIsNoFact() async throws {
+        let desk = try await Desk("Mara had green eyes [Tom had blue eyes]. Tom [had red hair] left.")
+        let reading = await desk.read()
+        #expect(desk.about("Mara", reading) == ["looks: green eyes"] && desk.about("Tom", reading).isEmpty)
+        #expect(reading.facts(about: .item(desk.id("Mara"))).allSatisfy { desk.text.project.stillReads($0.words) })
+    }
+
     @Test func aFailingModelIsLeftAlone() async throws {
         let desk = try await Desk("Mara had a plan. Mara had a boat. Mara had a debt. Mara had a secret. Mara had a kite.")
         let fake = Fake(nil), reading = await desk.read(fake)

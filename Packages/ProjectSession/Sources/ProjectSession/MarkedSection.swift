@@ -164,8 +164,27 @@ private struct Builder {
 
 /// A word, or what stands between two words, with its looks.
 private struct Token: Hashable {
-    var pieces: [Inline]
-    var isWord: Bool
+    let pieces: [Inline]
+    let isWord: Bool
+    /// The pieces as the author sees them. What only the app knows about a letter is no change to it.
+    private let seen: [Inline]
+
+    init(pieces: [Inline], isWord: Bool) {
+        self.pieces = pieces
+        self.isWord = isWord
+        seen = pieces.map { inline in
+            guard case .text(let text, var marks) = inline else { return inline }
+            marks.styles = marks.styles.filter(\.isLook)
+            return .text(text, marks)
+        }
+    }
+
+    static func == (one: Token, other: Token) -> Bool { one.isWord == other.isWord && one.seen == other.seen }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(isWord)
+        hasher.combine(seen)
+    }
 
     var length: Int { pieces.reduce(0) { $0 + $1.length } }
 

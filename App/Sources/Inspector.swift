@@ -9,11 +9,12 @@ import StoryReading
 ///
 /// "Where was I?" takes the place of the note for a while. It never comes by itself.
 final class InspectorController: NSViewController {
-    enum Page: Int { case scene, people, lastPlaces }
+    enum Page: Int { case scene, people, holes, lastPlaces }
 
     let jotting: JottingEditor
     let lastPlaces = LastPlacesPage()
     let people: PeopleController
+    let holes = HolesPage()
     private let scenePage: ScenePage, session: ProjectSession
     /// The names are the headings of the pages. Here they would not fit into a narrow panel.
     private let tabs = NSSegmentedControl()
@@ -39,12 +40,7 @@ final class InspectorController: NSViewController {
         view.setAccessibilityElement(true)
         view.setAccessibilityRole(.group)
         view.setAccessibilityLabel("Inspector")
-        tabs.segmentCount = 2
-        for (index, symbol, name) in [(0, "text.bubble", "In my head"), (1, "person.2", "People and places")] {
-            tabs.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: name), forSegment: index)
-            tabs.setToolTip(name, forSegment: index)
-            tabs.setWidth(44, forSegment: index)
-        }
+        fillTabs()
         tabs.trackingMode = .selectOne
         tabs.target = self
         tabs.action = #selector(turn)
@@ -67,10 +63,36 @@ final class InspectorController: NSViewController {
             ])
             page.view.isHidden = page !== pages[self.page]
         }
-        tabs.selectedSegment = page == .people ? 1 : 0
+        tabs.selectedSegment = tab(of: page)
     }
 
-    private var pages: [Page: NSViewController] { [.scene: scenePage, .people: people, .lastPlaces: lastPlaces] }
+    private var pages: [Page: NSViewController] { [.scene: scenePage, .people: people, .holes: holes, .lastPlaces: lastPlaces] }
+
+    /// Whether the author has left anything open. Until then nobody sees that there could be such a list.
+    private(set) var hasHoles = false
+
+    func show(_ rows: [HolesPage.Row]) {
+        hasHoles = !rows.isEmpty
+        holes.show(rows)
+        fillTabs()
+    }
+
+    /// Finding back is about the scenes, so it counts as their page.
+    private func tab(of page: Page) -> Int { page == .lastPlaces ? 0 : page.rawValue }
+
+    /// The one for the holes stays as long as their page is open, also when the last one was just filled.
+    private func fillTabs() {
+        var all = [("text.bubble", "In my head"), ("person.2", "People and places")]
+        if hasHoles || page == .holes { all.append(("square.dashed", "Holes")) }
+        guard tabs.segmentCount != all.count else { return }
+        tabs.segmentCount = all.count
+        for (index, (symbol, name)) in all.enumerated() {
+            tabs.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: name), forSegment: index)
+            tabs.setToolTip(name, forSegment: index)
+            tabs.setWidth(44, forSegment: index)
+        }
+        tabs.selectedSegment = tab(of: page)
+    }
 
     /// The scene the author is at now.
     func follow(_ owner: NoteOwner?, _ name: PlaceName?) {
@@ -83,15 +105,15 @@ final class InspectorController: NSViewController {
         loadViewIfNeeded()
         guard new != page else { return }
         page = new
-        // Finding back is about the scenes, so it counts as their page.
-        tabs.selectedSegment = new == .people ? 1 : 0
+        fillTabs()
+        tabs.selectedSegment = tab(of: new)
         // The others are out of the way at once for the keyboard and for VoiceOver.
         for (page, controller) in pages { controller.view.isHidden = page != new }
         pages[new]?.view.fadeIn()
         onTurn()
     }
 
-    @objc private func turn() { show(tabs.selectedSegment == 1 ? .people : .scene) }
+    @objc private func turn() { if let page = Page(rawValue: tabs.selectedSegment) { show(page) } }
 }
 
 /// The colour of the sidebar, which is not the colour of the page.

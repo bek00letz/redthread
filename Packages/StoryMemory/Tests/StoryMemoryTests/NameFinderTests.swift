@@ -377,4 +377,12 @@ import Testing
         #expect(both.people.missed.count <= alone.people.missed.count && both.places.missed.count <= alone.places.missed.count)
         #expect(both.people.right >= alone.people.right - 2 && both.places.right >= alone.places.right - 4)
     }
+
+    /// A name in a hole is one the author has not decided on, and a hole between two words keeps them apart.
+    @Test func aHoleNamesNobody() async throws {
+        let reading = try await read("“No,” said Tobin. [Is she Ysmay?] “Yes,” said Pell [surname] Marsh. “Go,” said Pell.")
+        let names = found(reading), all = names.people.union(names.places).union(names.asked)
+        #expect(all.contains("Tobin") && all.contains("Pell") && !all.contains { $0.contains("Ysmay") || $0 == "Pell Marsh" })
+        #expect(reading.record.entities.flatMap(\.mentions).allSatisfy { [ExactString("Tobin"), "Pell", "Marsh"].contains($0.passage.quote) })
+    }
 }

@@ -47,6 +47,14 @@
 - **`JottingEditor` hands every letter to the project,** also in the middle of composing a character. There is nothing that could be lost or land on another scene when the caret moves on. Letters typed in one go are one undo, and Undo leads to the scene the note belongs to. A note counts no words.
 - **What comes later about a scene goes on `ScenePage`,** below the note.
 
+## Holes
+
+- **`Hole` in ProjectCore is the one answer to what a hole is.** The page, the list, counting, reading, exporting and the menu ask it.
+- **Whoever reads the story takes `textToRead`,** where a hole is as many stand-ins as it has characters, so positions stay the same. What the author searches, replaces or renames is `plainText`, with the holes in it.
+- **`InlineStyle.isLook` tells looks from what only the app knows.** Styles shown to the author, compared between versions or written to a Word file go through it.
+- **`updateHoles` brings the list and the way to it up to date,** only while the author looks at the app.
+- **`afterHoles` is for everything that lets the book out.** Printing calls it too.
+
 ## People and places
 
 - **`StoryCards` has every word on the list, the cards and the questions,** and decides what is on them. It is in the StoryReading package, knows no views, and is tested there (`CardTests`). The app only draws `CastList`, `StoryCard` and `ReadingWords`.
@@ -92,6 +100,8 @@
 - **Rows are dragged.** No menu lists moves. While something is dragged, Not placed is there even when it is empty, always last, so no row moves. A closed row opens when something that fits inside is held over it.
 - **Control, Command and an arrow move the marked row one step,** from the list and while writing (`RowStep`, `ProjectWindow`). Steps of one row right after each other are one undo, and none if they lead back to the start.
 - **VoiceOver gets the moves as actions of the row.**
+- **`Project.setLoose` takes out the paragraphs themselves** and only splits one of which a part stays. Nothing is copied, so footnotes, pictures, looks and decisions go along without more ado.
+- **Words dragged to the list go to Not placed,** wherever they are over it. The drop changes the project itself, so the page tells AppKit that nothing was moved (`isDragDone`). Otherwise it would delete the selection once more.
 - **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and its line stays where it is on screen.
 - **Deleting asks nothing.** Undo says what comes back. Deleting a part leaves its chapters.
 
