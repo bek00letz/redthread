@@ -33,6 +33,8 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case onlyOneInChapter
     case otherAlphabet
     case modelSuggests
+    /// Plain rules found it, and no model has read these words.
+    case plainRules
     case secondOpinionAgrees
     case textSaysInside
     /// The words are a sentence of their own: "Larkhouse stood in Upper Sallow."
@@ -50,6 +52,8 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case inCapitals
     case onlyStartsSentences
     case readAsPersonAndPlace
+    /// It is used like a name, but nothing shows of what.
+    case kindUnknown
     case impliedOnly
     case conflictsWithAnotherPlace
 }

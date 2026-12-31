@@ -10,6 +10,8 @@ public struct Word: Hashable, Sendable {
     public var end: Int
     /// The characters since the word before.
     public var gap: String
+    /// Whether the ending is that of "Mara’s".
+    var isPossessive = false
 
     var hasEnding: Bool { end != range.upperBound }
     public var isCapitalised: Bool { key.unicodeScalars.first.map(Word.isUpper) ?? false }
@@ -26,12 +28,28 @@ public struct Word: Hashable, Sendable {
         scalar.properties.isUppercase || scalar.properties.generalCategory == .titlecaseLetter
     }
 
+    /// The word with a possessive ending, as in "Tanner’s Row". Other endings are left out.
+    var whole: String { isPossessive ? key + "\u{2019}s" : key }
+
     /// Whether this word can continue a name that the word before began.
-    func continues(_ previous: Word) -> Bool {
-        guard !previous.hasEnding, !gap.isEmpty, !gap.contains("\u{2028}") else { return false }
+    /// - Parameter isOwned: "Row" also continues "Tanner’s".
+    func continues(_ previous: Word, isOwned: Bool = false) -> Bool {
+        guard !previous.hasEnding || isOwned && previous.isPossessive, !gap.isEmpty, !gap.contains("\u{2028}") else { return false }
         if gap.allSatisfy(\.isWhitespace) { return true }
         if ["-", "\u{2010}", "\u{2011}"].contains(gap) { return true }
         return gap.first == "." && previous.isAbbreviation && gap.dropFirst().allSatisfy(\.isWhitespace)
+    }
+
+    /// Written the way names are: a capital, and not all in capitals. "O’Brien" is one, "Don’t" and "C’était" are not.
+    var isLikeName: Bool {
+        guard isCapitalised, !isShouted, !key.contains(where: \.isNumber), key != "I" else { return false }
+        guard let mark = key.firstIndex(of: "\u{2019}") else { return true }
+        return key[key.index(after: mark)...].first?.isUppercase == true
+    }
+
+    /// Like `startsSentence`, and also after a bracket, a dash that opens a line, or a quotation mark of any kind.
+    func opensSentence(after previous: Word?) -> Bool {
+        startsSentence(after: previous) || gap.last.map { $0 == "'" || $0 == "(" || $0 == "[" || $0 == "—" && gap.dropLast().last != nil } == true
     }
 
     /// Whether a sentence or a line of speech begins here. When unsure, yes.
@@ -73,7 +91,8 @@ public enum Words {
             }
             words.append(Word(
                 key: string(scalars[index..<core]).precomposedStringWithCanonicalMapping,
-                range: offsets[index]..<offsets[core], end: offsets[end], gap: string(scalars[gapStart..<index])
+                range: offsets[index]..<offsets[core], end: offsets[end], gap: string(scalars[gapStart..<index]),
+                isPossessive: core < end && string(scalars[(core + 1)..<end]).lowercased() == "s"
             ))
             index = end
             gapStart = end
@@ -109,4 +128,10 @@ extension String {
     }
 
     var loweringFirst: String { prefix(1).lowercased() + dropFirst() }
+    /// "MARA" as "Mara".
+    var capitalised: String { prefix(1).uppercased() + dropFirst().lowercased() }
+}
+
+extension Character {
+    var isQuote: Bool { "“”„‘’«»\"'".contains(self) }
 }

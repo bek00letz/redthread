@@ -19,22 +19,28 @@ public struct PracticePassage: Sendable {
     public var language: LanguageTag
     public var text: String
     public var names: [Written]
+    /// The same as a book of its own.
+    public var story: PracticeStory
 
     public var request: SuggestionRequest { SuggestionRequest(passage: text, language: language) }
 
-    public static func all() throws -> [PracticePassage] {
-        let file = try String(contentsOf: PracticeStory.fixtures.appending(path: "passages.txt"), encoding: .utf8)
-        return ("\n" + file).components(separatedBy: "\n# ").dropFirst().map { part in
+    public static func all() throws -> [PracticePassage] { try passages(in: "passages") }
+
+    public static func passages(in file: String) throws -> [PracticePassage] {
+        let file = try String(contentsOf: PracticeStory.fixtures.appending(path: "\(file).txt"), encoding: .utf8)
+        return try ("\n" + file).components(separatedBy: "\n# ").dropFirst().map { part in
             let head = part.prefix { $0 != "\n" }.components(separatedBy: " | ")
             let body = part.drop { $0 != "\n" }.trimmingCharacters(in: .newlines).replacingOccurrences(of: "\n\n", with: "\n")
             let (text, marks) = PracticeStory.unmarked(body, in: BlockID(UUID()))
             var names: [Written] = []
-            for mark in marks {
+            for mark in marks where !mark.isThing {
                 if let known = names.firstIndex(where: { simple($0.words) == simple(mark.words) }) { names[known].who.insert(mark.who) }
                 else { names.append(Written(words: mark.words, isPerson: mark.isPerson, who: [mark.who])) }
             }
+            let language = LanguageTag(stringLiteral: head[3]), paragraphs = part.drop { $0 != "\n" }.trimmingCharacters(in: .newlines)
             return PracticePassage(
-                name: head[0], set: head[1], isDark: head[2] == "dark", language: LanguageTag(stringLiteral: head[3]), text: text, names: names
+                name: head[0], set: head[1], isDark: head[2] == "dark", language: language, text: text, names: names,
+                story: try PracticeStory(name: head[0], chapters: [paragraphs], language: language)
             )
         }
     }
@@ -57,6 +63,8 @@ public struct PassageScore: Sendable {
     /// Listed, but only a part of a name here, such as "Mr." or "Sergeant".
     public var parts: [String] = []
     public var wrongKind: [String] = []
+    /// Whole names of which it is not said what they name.
+    public var kindOpen: [String] = []
     public var missed: [String] = []
     /// Listed and in the passage, but not a name in it.
     public var notNames: [String] = []
@@ -87,7 +95,7 @@ public struct PassageScore: Sendable {
         for name in passage.names {
             let own = simple(name.words)
             if let found = given.first(where: { simple($0.written) == own || simple($0.written) == "the " + own }) {
-                if (found.kind == .person) == name.isPerson { whole += 1 } else { wrongKind.append(name.words) }
+                if found.kind == nil { whole += 1; kindOpen.append(name.words) } else if (found.kind == .person) == name.isPerson { whole += 1 } else { wrongKind.append(name.words) }
             } else if given.contains(where: { part in (" " + own + " ").contains(" " + simple(part.written) + " ") && !passage.names.contains { simple($0.words) == simple(part.written) } }) {
                 cut.append(name.words)
             } else { missed.append(name.words) }
@@ -126,7 +134,7 @@ public struct PassageScore: Sendable {
     }
 
     public var details: [String] {
-        [("cut", cut), ("wrong kind", wrongKind), ("missed", missed), ("only part of a name", parts), ("not a name", notNames), ("not in the text", invented), ("same person, missed", sameMissed), ("same person, wrong", sameWrong)]
+        [("cut", cut), ("wrong kind", wrongKind), ("kind left open", kindOpen), ("missed", missed), ("only part of a name", parts), ("not a name", notNames), ("not in the text", invented), ("same person, missed", sameMissed), ("same person, wrong", sameWrong)]
             .filter { !$0.1.isEmpty }.map { "- \($0.0): \($0.1.joined(separator: ", "))" }
     }
 }

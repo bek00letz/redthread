@@ -6,6 +6,8 @@ import ProjectModel
 struct Claim: Sendable {
     var blocks: Range<Int>
     var suggestion: Suggestion
+    /// From plain rules, because no model has read these paragraphs. Where a model has spoken about a name, it counts alone.
+    var isFromRules = false
 }
 
 /// One place in the text that matches a name: a paragraph and the words in it.
@@ -26,6 +28,8 @@ struct Form: Sendable {
     var hits: [Hit] = []
     /// Found as part of a fuller name instead of suggested.
     var isDerived = false
+    /// Nobody but the plain rules says so.
+    var isFromRules = false
 
     var key: String { words.joined(separator: " ") }
 
@@ -40,7 +44,9 @@ struct Form: Sendable {
 
     /// Turns what a model or the author wrote into words to look for. Nil when it cannot be a name.
     init?(written: String, form suggested: Suggestion.Form = .name) {
-        var words = Words.read(written).map(\.key)
+        let read = Words.read(written)
+        // The last ending is only grammar: "Mara’s".
+        var words = read.enumerated().map { $0.offset < read.count - 1 ? $0.element.whole : $0.element.key }
         guard (1...6).contains(words.count), written.count <= 80 else { return nil }
         func isLower(_ word: String) -> Bool { word.unicodeScalars.first?.properties.isLowercase ?? false }
         let first = words[0].lowercased()
@@ -67,10 +73,11 @@ struct Form: Sendable {
         self.words = words
     }
 
-    init(derived words: [String]) {
+    init(derived words: [String], from source: Form) {
         self.words = words
         form = .name
         isDerived = true
+        isFromRules = source.isFromRules
     }
 
     /// Whether this form is written at a word, and how far it reaches.
@@ -78,16 +85,19 @@ struct Form: Sendable {
         guard start + words.count <= block.words.count else { return nil }
         var isShouted = false
         for (offset, expected) in words.enumerated() {
-            let word = block.words[start + offset]
-            if offset > 0, !word.continues(block.words[start + offset - 1]) { return nil }
-            if word.key == expected { continue }
+            let word = block.words[start + offset], isOwned = offset > 0 && words[offset - 1].hasSuffix("\u{2019}s")
+            if offset > 0, !word.continues(block.words[start + offset - 1], isOwned: isOwned) { return nil }
+            if word.key == expected || word.whole == expected { continue }
             if offset == 0, form != .name, word.key.loweringFirst == expected { continue }
-            guard word.isShouted, word.key == expected.uppercased() else { return nil }
+            guard word.isShouted, [word.key, word.whole.uppercased()].contains(expected.uppercased()) else { return nil }
             isShouted = true
         }
         return (start + words.count - 1, isShouted)
     }
 }
+
+/// How the memory writes a name down to compare it. Nil when it cannot be one.
+func nameKey(_ written: String) -> String? { Form(written: written)?.key }
 
 /// Every form of name in one world, and where each is written.
 struct Forms: Sendable {
@@ -136,7 +146,10 @@ struct Forms: Sendable {
                 continue
             }
             if form.form == .implied { continue }
-            add(form, vote: name.kind)
+            let known = position[form.key]
+            if claim.isFromRules, let known, !all[known].isFromRules { continue }
+            let index = add(form, vote: name.kind)
+            if known == nil { all[index].isFromRules = claim.isFromRules }
             // Models often give the full name and forget to list it. It counts only if this world has it.
             if let fuller = name.sameAs.flatMap({ Form(written: $0) }), fuller.form == .name, position[fuller.key] == nil,
                indices.contains(where: { isWritten(fuller, in: $0..<($0 + 1)) }) {
@@ -164,14 +177,14 @@ struct Forms: Sendable {
 
     /// Adds what a full name implies: the first name and surname alone, and any title written before a known name.
     mutating func deriveShorterNames(isPerson: (Form) -> Bool) {
-        var parts: Set<String> = []
+        var parts: [String: Form] = [:]
         for form in all where form.form == .name && isPerson(form) && !form.core.isEmpty {
             // A word without a capital, as in "the Lee girl", is no name by itself.
             let ends = [form.core.first!, form.core.last!].filter { $0.unicodeScalars.first?.properties.isLowercase == false }
-            parts.formUnion(ends)
+            for end in ends where parts[end]?.isFromRules ?? true { parts[end] = form }
             guard form.core.count > 1 else { continue }
             for part in ends where part.count > 1 {
-                add(Form(derived: [part]), vote: position[part] == nil ? .person : nil)
+                add(Form(derived: [part], from: form), vote: position[part] == nil ? .person : nil)
             }
         }
         let known = all.filter { $0.form == .name && $0.titles.isEmpty }.sorted { $0.words.count > $1.words.count }
@@ -179,11 +192,11 @@ struct Forms: Sendable {
             let block = blocks[index]
             for at in block.words.indices.dropLast() {
                 let title = block.words[at], name = block.words[at + 1]
-                guard title.isCapitalised, LanguageRules.titles.contains(title.key.lowercased()), parts.contains(name.key),
+                guard title.isCapitalised, LanguageRules.titles.contains(title.key.lowercased()), let source = parts[name.key],
                       name.continues(title) else { continue }
                 // "Dr. Ann Lee" and not only "Dr. Ann".
                 let rest = known.first { $0.words[0] == name.key && $0.match(in: block, at: at + 1) != nil }?.words ?? [name.key]
-                let form = Form(derived: [title.key] + rest)
+                let form = Form(derived: [title.key] + rest, from: source)
                 add(form, vote: position[form.key] == nil ? .person : nil)
             }
         }
@@ -192,7 +205,7 @@ struct Forms: Sendable {
     /// Finds every form everywhere. Where several fit, the longest one counts, so "Ann" never claims "Ann Lee".
     mutating func search() {
         var byFirstWord: [String: [Int]] = [:]
-        for (index, form) in all.enumerated() { byFirstWord[form.words[0].lowercased(), default: []].append(index) }
+        for (index, form) in all.enumerated() { byFirstWord[Words.read(form.words[0])[0].key.lowercased(), default: []].append(index) }
         for key in byFirstWord.keys {
             byFirstWord[key]!.sort { left, right in
                 let one = all[left], two = all[right]
@@ -262,6 +275,8 @@ struct Forms: Sendable {
 
     private func startsSentence(_ hit: Hit) -> Bool {
         let words = blocks[hit.block].words
+        // Whoever speaks in a script is named above the lines, and that is no sentence.
+        if [.cue, .sceneHeading].contains(blocks[hit.block].role) { return false }
         return words[hit.first].startsSentence(after: hit.first > 0 ? words[hit.first - 1] : nil)
     }
 

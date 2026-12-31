@@ -14,12 +14,13 @@ public struct Suggestion: Codable, Hashable, Sendable {
 
     public struct Name: Codable, Hashable, Sendable {
         public var written: String
-        public var kind: EntityKind
+        /// Nil for a name of which nobody can say what it names.
+        public var kind: EntityKind?
         public var form: Form
         /// The fullest name the model thinks this person or place has.
         public var sameAs: String?
 
-        public init(_ written: String, _ kind: EntityKind, form: Form = .name, sameAs: String? = nil) {
+        public init(_ written: String, _ kind: EntityKind?, form: Form = .name, sameAs: String? = nil) {
             self.written = written
             self.kind = kind
             self.form = form
@@ -46,6 +47,15 @@ public struct Suggestion: Codable, Hashable, Sendable {
     public init(names: [Name] = [], inside: [Inside] = []) {
         self.names = names
         self.inside = inside
+    }
+
+    /// Whether it speaks of a name, alone or as a part of a longer one. The words are joined as in `Form.key`.
+    func names(_ key: String) -> Bool {
+        names.contains { name in
+            [name.written, name.sameAs].contains { written in
+                written.flatMap(nameKey).map { " \($0) ".contains(" \(key) ") } ?? false
+            }
+        }
     }
 }
 

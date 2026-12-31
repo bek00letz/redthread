@@ -446,7 +446,8 @@ import Testing
         _ = await MemoryReader(suggester: asked).read(project, cache: without.cache)
         #expect(!asked.take().isEmpty)
         let nothing = await MemoryReader(suggester: nil).read(project)
-        #expect(nothing.record.entities.isEmpty && nothing.report.unread.count == nothing.report.pieces)
+        // Plain rules find some of them, which is not the same as having read the book.
+        #expect(nothing.record.one("Ann Lee") != nil && nothing.report.unread.count == nothing.report.pieces && !nothing.report.isComplete)
     }
 
     @Test func aRefusalLosesOnlyThatPassage() async throws {

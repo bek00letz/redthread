@@ -103,10 +103,10 @@ struct Resolver {
         _ world: WorldID, _ claims: [Claim], _ rules: AuthorRules, allDates: Set<String>
     ) -> Forms {
         var forms = Forms(blocks: blocks, world: world)
-        for claim in claims { forms.take(claim) }
+        for claim in claims.filter({ !$0.isFromRules }) + claims.filter(\.isFromRules) { forms.take(claim) }
         for name in rules.names { if let form = Form(written: name) { forms.add(form, vote: rules.kinds[form.key]) } }
         forms.remove { rules.notNames.contains($0.key) }
-        forms.deriveShorterNames { Self.kind(of: $0, rules) == .person }
+        forms.deriveShorterNames { Self.kind(of: $0, rules) == .person && !Self.isOfUnknownKind($0, rules) }
         forms.remove { rules.notNames.contains($0.key) }
         forms.search()
 
@@ -131,14 +131,21 @@ struct Resolver {
         rules.kinds[form.key] ?? (form.votes[.person, default: 0] >= form.votes[.place, default: 0] ? .person : .place)
     }
 
+    /// Taken for a person until the author says, because there are more of them. The judgement says that it is a question.
+    private static func isOfUnknownKind(_ form: Form, _ rules: AuthorRules) -> Bool {
+        form.isFromRules && form.votes.isEmpty && rules.kinds[form.key] == nil
+    }
+
     private func judgedKind(of form: Form, in forms: Forms, _ rules: AuthorRules) -> (EntityKind, Judgement) {
         let kind = Self.kind(of: form, rules)
         if rules.kinds[form.key] != nil { return (kind, .author) }
         let people = form.votes[.person, default: 0], places = form.votes[.place, default: 0]
+        let source = form.isFromRules ? Reason.plainRules : .modelSuggests
+        if Self.isOfUnknownKind(form, rules) { return (kind, Judgement(.question, [source, .kindUnknown])) }
         // One slip among many readings is not worth a question.
         if min(people, places) * 3 > max(people, places) { return (kind, Judgement(.question, [.readAsPersonAndPlace])) }
-        if !rules.names.contains(form.key), forms.onlyStartsSentences(form) { return (kind, Judgement(.question, [.modelSuggests, .onlyStartsSentences])) }
-        return (kind, Judgement(.likely, [.modelSuggests]))
+        if !rules.names.contains(form.key), forms.onlyStartsSentences(form) { return (kind, Judgement(.question, [source, .onlyStartsSentences])) }
+        return (kind, Judgement(.likely, [source]))
     }
 
     private func entity(
@@ -205,7 +212,7 @@ struct Resolver {
                     index = record.entities.count
                     found[key] = index
                     record.entities.append(StoryEntity(
-                        id: id, world: world, kind: name.kind, kindJudgement: judgement, isNamed: false,
+                        id: id, world: world, kind: name.kind ?? .person, kindJudgement: judgement, isNamed: false,
                         names: [FoundName(form.key, judgement)], mentions: []
                     ))
                 }

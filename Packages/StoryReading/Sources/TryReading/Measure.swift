@@ -24,6 +24,10 @@ import StoryReading
         let plain = BookReader(open, model: nil, conditions: AnyMoment(), pace: pace)
         try await wait { plain.isCurrent }
         note("First reading without a model, nobody known yet", clock.duration(to: .now).inMilliseconds / 1000, "s")
+        let found = plain.reading!.record.entities.count
+        rows.append(("People and places it finds", found.formatted()))
+        let bare = try await longestTurn { try await type(in: open, plain, for: .seconds(8)) }
+        note("Longest turn of the main thread, typing without a model", bare.clock, "ms")
         await open.close()
 
         // The model knows every name and answers at once, so this is what the plain code costs.
