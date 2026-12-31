@@ -101,16 +101,19 @@ def compare(answers, found):
     def name(index):
         return cards[index]["label"]
 
+    def may_be_one(one, two):
+        """By the names on both cards as they are now. A card with two people on it is right about neither."""
+        return bool(who[one][0] and who[two][0] and who[one][0] & who[two][0]) and not who[one][1] and not who[two][1]
+
     # Cards that are one once the author has answered what is asked.
     group = list(range(len(cards)))
     for one, *options in found["questions"]:
         text = f"Is {name(one)} {' or '.join(map(name, options))}?"
-        mine, theirs = who[one][0], [who[other][0] for other in options]
-        if fitting := [other for other, them in zip(options, theirs) if mine and them and mine & them]:
+        if fitting := [other for other in options if may_be_one(one, other)]:
             lines["right"].append(text)
             if len(fitting) == 1:
                 group = [group[one] if at == group[fitting[0]] else at for at in group]
-        elif mine is None or None in theirs:
+        elif None in [who[card][0] for card in [one, *options]]:
             lines["can't be told"].append(text)
         else:
             lines["wrong"].append(text)
@@ -121,7 +124,7 @@ def compare(answers, found):
             lines["family can't be told"].append(text)
             continue
         fits = [answers.family.get(frozenset((a, b))) for a in one for b in two if a != b]
-        good = any(fit and fit[0] == tie["relation"] and (fit[0] != "parent" or fit[1] in one) for fit in fits)
+        good = not who[tie["one"]][1] and not who[tie["two"]][1] and any(fit and fit[0] == tie["relation"] and (fit[0] != "parent" or fit[1] in one) for fit in fits)
         lines["family right" if good else "family wrong"].append(text)
     for person in answers.people:
         # Only where there is no doubt who it is.

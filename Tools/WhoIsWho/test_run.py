@@ -79,6 +79,19 @@ class Run(unittest.TestCase):
         self.assertEqual(lines["wrong"], ["Is Tobin Mara Voss?", "Is Larkhouse Tobin?"])
         self.assertEqual(lines["missed"], ["Tobin: Tobin / Toby"])
 
+    def test_a_card_with_two_people_makes_nothing_right(self):
+        # Tobin is on the second card, and so is Ann. Yes to either question would add one more to them.
+        found = {
+            "cards": cards(["Tobin"], ["Tobin Hale", "Ann Voss"], ["Toby"], ["Mara"]),
+            "questions": [[0, 1], [1, 2], [0, 1, 2]],
+            "family": [{"relation": "siblings", "one": 3, "two": 1, "words": []}],
+        }
+        lines = compare(Answers(NOVEL), found)
+        self.assertEqual(lines["wrong"], ["Is Tobin Tobin Hale?", "Is Tobin Hale Toby?"])
+        self.assertEqual(lines["right"], ["Is Tobin Tobin Hale or Toby?"])
+        self.assertEqual((len(lines["family right"]), len(lines["family wrong"])), (0, 1))
+        self.assertEqual(lines["missed"], [])
+
     def test_answers_that_say_nothing_are_an_error(self):
         for text in ["Mara", "Mara:", "Mara: Mara\nmarried: Mara, Tobin", "Mara: Mara\nMara: Miss Voss"]:
             with self.assertRaises(SystemExit):
