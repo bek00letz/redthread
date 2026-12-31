@@ -76,6 +76,18 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public internal(set) var recent: [WorkedOn] = []
     /// The author sent away the line about a long absence, which began on this day.
     var absencePutAway = ""
+    /// The last state of the file of which this Mac had read everything (`ProjectPackage.wholeState`).
+    var wholeState = ""
+    /// Parts of the project that the author stopped waiting for (`ProjectPackage.keepWhatIsHere`).
+    var passedOver: [PassedOver] = []
+
+    struct PassedOver: Codable, Hashable, Sendable {
+        /// The address of the project's file. A copy of the project can be in another state.
+        var file: String
+        var path: String
+        /// The fingerprint of the one that was to come.
+        var expected: String
+    }
 
     public init() {}
 

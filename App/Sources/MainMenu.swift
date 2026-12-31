@@ -47,7 +47,7 @@ enum MainMenu {
             item("Writing history", #selector(ProjectSplitController.showWritingHistory(_:))),
             people(),
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),
-        ] + [.separator()] + rows + [
+        ] + (rows.isEmpty ? [] : [.separator()] + rows) + [
             .separator(),
             item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
             item("Smaller text", #selector(AppDelegate.makeTextSmaller(_:)), "-"),

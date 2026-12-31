@@ -150,12 +150,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         page.isEditable = session.isEditable
         page.isAutomaticLinkDetectionEnabled = false
         page.isAutomaticDataDetectionEnabled = false
-        // What the author set in System Settings for typing holds here too.
-        page.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
-        page.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
-        page.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
-        page.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
-        page.isContinuousSpellCheckingEnabled = true
+        page.checks(for: session)
         // The app never writes for the author.
         page.writingToolsBehavior = .none
         page.inlinePredictionType = .no

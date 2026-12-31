@@ -1,5 +1,22 @@
 # Design
 
+## While someone writes
+
+Decided by the author: the worry is not how many things the app can do, but drowning people who just want to write in distractions. Every feature has to pass these, new or old.
+
+1. **While someone types, nothing appears, moves, counts or changes colour outside their sentence.** The only exception is words at risk.
+2. **What isn't urgent waits** for the next opening or until it is asked for, and leaves at the first letter.
+3. **The app never opens a question, a card or a board by itself.**
+4. **A feature is invisible until it is first used.**
+5. **The writing window has five buttons and one line of text.** Something new replaces one of them, or lives in the side panel or in one separate room for the story.
+
+What follows from them:
+
+- **There is no "Edited" under the title.** The app saves by itself. Only a save that fails is worth a word.
+- **Spelling is marked in a pause,** never while the word or the sentence is being written. The names of the book are never marked. What is switched off in the Edit menu stays off.
+- **The word count and the names of untitled scenes** follow after five seconds of rest, or at once when the author turns to the app: a pointer that moves, a click, a menu. A row the author adds, moves or deletes is there at once, because they did that on purpose.
+- **One bar above the page, and two kinds of message.** Words at risk come with the next pause and stay until it is solved. Only when words are being lost at that moment does a message come in the middle of a word. Everything else is news: it shows when the book is opened, or when the author turns to the app, and is gone for good at the first letter. The line being written stays where it is.
+
 ## Colour
 
 Chosen by the author from mockups.
@@ -39,7 +56,7 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 
 - **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
 - **New scene** is a button of its own beside it, because it is used most.
-- **+** adds parts of the book, as before.
+- **+** adds parts of the book, and only that: no scene, which has its own button, and nothing the book has already. The Section menu has those.
 - **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
 - **It never opens by itself,** not even when text is selected. There is no "/" menu, because a slash is a character in a book.
 - The shortcut is not decided. Until the author picks one it is ⌘/, defined in one place.
@@ -79,7 +96,8 @@ Decided by the author from drawings.
 - **A label is a small upright coloured mark in front of the scene's name** in the sidebar. The name keeps its full width, and names line up whether or not a scene has a label.
 - Colour is never the only sign: pointing at the mark shows the label's name, VoiceOver reads it, and the list can be filtered by it.
 - Names and colours are the author's, chosen the same way as for board kinds.
-- **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. The whole line is the button, so it stays under the pointer when the words change. No progress bar and no celebration.
+- **Until a label is used,** there is one item, "Label", in the menus, with everything inside. The filter and its rows in the View menu come with the first label.
+- **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. The whole line is the button, so it stays under the pointer when the words change. No progress bar and no celebration. It opens a small panel of plain numbers. A box for a target is there only where the author clicks to set one.
 
 ## The writing history
 
@@ -88,7 +106,7 @@ How much was written each day and where in the book. Off to the side, for the au
 - **It is behind "Today" in the word count,** and "Writing history" in the View menu opens it directly. Both share one small panel: it is looked at for a moment and goes when the author writes on. A window of its own would have to be put away, and with two books open nobody would know whose it is. The price is that it can't stay open beside the page.
 - **A list of days, newest first, by month.** Each day has two columns of numbers, added and deleted. A click opens the day to its chapters, and a click on a chapter goes there. What was deleted since is one line, "No longer in the book".
 - **Added is everything that is new,** so a day with only pasting is not an empty day. If some of it was brought in, the open day begins with one quiet line: "312 written, 4,200 brought in". Without that there is nothing to tell apart, and no line.
-- **The daily target counts only what the author writes.** The word count panel says so under the targets.
+- **The daily target counts only what the author writes.** The word count panel says so, but only once there is a daily target.
 - **Nothing is judged.** The two numbers stand side by side in the same colour. There is no minus and no sum, so a day of revising is a day like any other. Days without writing are not there. No streaks, averages, charts, praise or missed targets.
 - **The panel keeps its size while it is open,** as wide as the longest date in the author's language.
 - An empty list says why in one sentence. In a book from a Word file it says that those words came from elsewhere. A book opened from one now has them on its first day.
@@ -110,7 +128,7 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 
 - **A small dialog** says what was found ("12 chapters, 48,210 words") and offers **Start writing** and **Look it over first**, with "Don't ask again". Ticking it remembers the button that is then chosen.
 - **Look it over first** shows the chapters and scenes that were found, to rename, join, split, move or leave out, and the list of what didn't come across. Then it makes the book.
-- **Start writing** opens the book at once. A bar above the page says what was found and what didn't come across, with a button that opens the same view for looking it over. So a quick choice is never a wrong one.
+- **Start writing** opens the book at once. A bar above the page says what was found and what didn't come across, with a button that opens the same view for looking it over. It shows only this first time and leaves at the first letter. "Look over chapters and scenes" in the File menu leads there at any time, so a quick choice is never a wrong one.
 - **"Don't ask again" can be undone** in the app's settings.
 - If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
 - **A Pages document opens in the same way.** Pages has to be on the Mac: it makes a Word copy out of sight, and the author allows that once. Pages never comes to the front by itself, and one that was open stays as it was.
@@ -120,7 +138,7 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 **Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.
 
 - The author can write from the moment the text is there. The reading never blocks, slows typing or moves the page.
-- **A small, quiet progress sign sits beside the word count** at the bottom of the sidebar: "Getting to know your book" with a thin line. Clicking it says how far it is and offers Pause. It fades away when done, with no message and no sound. It only appears when the reading takes more than a few seconds, so ordinary writing never shows it.
+- **Nothing in the writing window shows it.** No sign beside the word count, no bar and no message when it is done. Whoever wants to know how far it is finds that where the people and places are, with a way to pause it.
 - The chapter the author is in is read first, then its neighbours. What was found appears as it comes.
 - It goes on where it left off after quitting. It waits on low battery, in Low Power Mode and when the Mac is hot.
 - Opening the file itself shows progress only if it takes longer than about a second, with a way to cancel.
@@ -196,7 +214,7 @@ What is there now. The notes in the author's head, rename and the boards are not
 
 Decided by the author. One Board entry in the sidebar, with a switch at the top. Each board answers one question, so each picture stays simple.
 
-- **People: who are they to each other?** A family tree, with a different line for ties that aren't family. Family lines always show; other ties show for the person who is picked. Someone implied but never named, such as a father, keeps an open place. Someone who has died is marked with a red X through the box and when it happened. The tree shows the point in the story being worked on, so the X appears only from that chapter. If the dead turn up later, the app asks: it may be a flashback, a ghost, or a death the author knows is false. A cast without families is grouped by the scenes people share.
+- **People: who are they to each other?** A family tree, with a different line for ties that aren't family. Family lines always show; other ties show for the person who is picked. Someone implied but never named, such as a father, keeps an open place. Someone who has died is marked with a red X through the box and when it happened. The tree shows the point in the story being worked on, so the X appears only from that chapter. If the dead turn up later, their card has the question, for whenever the author opens it: it may be a flashback, a ghost, or a death the author knows is false. A cast without families is grouped by the scenes people share.
 - **Plot: what is going on, and when?** Like a subway map. Chapters run left to right, the main plot is the red thread, and subplots are lines that join it, leave it and cross. An end that ties into nothing is something to finish. A line that goes quiet for a long time is marked.
 - **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
 

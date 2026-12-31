@@ -77,11 +77,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
         page.isEditable = session.isEditable
         page.isAutomaticLinkDetectionEnabled = false
         page.isAutomaticDataDetectionEnabled = false
-        page.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
-        page.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
-        page.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
-        page.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
-        page.isContinuousSpellCheckingEnabled = true
+        page.checks(for: session)
         page.writingToolsBehavior = .none
         page.inlinePredictionType = .no
 

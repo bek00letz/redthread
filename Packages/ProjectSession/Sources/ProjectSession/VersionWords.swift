@@ -14,6 +14,8 @@ extension VersionFailure {
         case arranging
         /// Pictures that only the file still has.
         case lookingAtPictures, removingPictures(Int)
+        /// What is here, instead of waiting for a newer part.
+        case keeping
     }
 
     /// Whatever was about to change did not change, and the words say so wherever the author could wonder.
@@ -29,13 +31,14 @@ extension VersionFailure {
         case .lookingAtPictures: "The pictures in the file can’t be looked at"
         case .removingPictures(1): "The picture wasn’t removed"
         case .removingPictures: "The pictures weren’t removed"
+        case .keeping: "The project couldn’t be saved"
         }
         // Bringing back starts with a version of what is there now. That is usually what failed.
         let calm = switch attempt {
         case .saving: "Your writing is safe in \(app)."
         case .looking: "Nothing is lost. Your writing is still here."
         case .bringingBack: "Nothing was changed."
-        case .replacing, .removing, .lookingAtPictures, .removingPictures: "Nothing was changed."
+        case .replacing, .removing, .lookingAtPictures, .removingPictures, .keeping: "Nothing was changed."
         case .arranging: "Your book is as it was."
         }
         let advice = switch self {

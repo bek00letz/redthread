@@ -99,7 +99,10 @@ final class ProjectDocument: NSDocument {
             AppDelegate.shared?.showApart(opened.setApart, from: displayName ?? "")
         }
         guard let session else { return }
+        // A new window asks once, and would say "Edited" from then on. See `windowControllers`.
+        updateChangeCount(.changeCleared)
         addWindowController(ProjectWindowController(session, note: note))
+        refreshEdited()
     }
 
     /// The file was changed by something else. If nothing here waits to be saved, this is simply how the project is now.
@@ -110,6 +113,8 @@ final class ProjectDocument: NSDocument {
         try super.revert(toContentsOf: url, ofType: typeName)
         // Nothing can be typed between the question above and this.
         guard let package = fresh.withLock({ fresh in defer { fresh = nil }; return fresh }) else { return }
+        // A part the author had stopped waiting for came after all, and what they kept has to be a version first.
+        if session.hasToBeKept(before: package) { return goBack(to: package, session, keeping: "Before the newer part") }
         session.reload(package)
         noteOpenFile()
         refreshEdited()
@@ -121,9 +126,13 @@ final class ProjectDocument: NSDocument {
         do { package = try ProjectPackage.open(url) } catch { throw MessageError(opening: error, name: name) }
         // AppKit compares this before it saves. It is the file as it was just read.
         fileModificationDate = try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+        goBack(to: package, session, keeping: "Before going back to the file")
+    }
+
+    private func goBack(to package: ProjectPackage, _ session: ProjectSession, keeping name: String) {
         Task {
             do throws(VersionFailure) {
-                try await session.goBack(to: package, keeping: "Before going back to the file")
+                try await session.goBack(to: package, keeping: name)
                 window?.saveEnded(nil)
             } catch {
                 if let window = windowForSheet { error.words(.bringingBack(nil), app: Product.name).show(on: window) }
@@ -170,6 +179,24 @@ final class ProjectDocument: NSDocument {
         }
     }
 
+    /// While AppKit notes a change, it tells every window, only for "Edited" under the title. That word would come and go
+    /// while someone writes, and the title would shrink and move for it each time. A save that fails has a message. So
+    /// there is no window to tell. The document itself knows all of it, and saves and asks as always.
+    private var isNoting = false
+    override var windowControllers: [NSWindowController] { isNoting ? [] : super.windowControllers }
+
+    override func updateChangeCount(_ change: NSDocument.ChangeType) {
+        isNoting = true
+        defer { isNoting = false }
+        super.updateChangeCount(change)
+    }
+
+    override func updateChangeCount(withToken token: Any, for operation: NSDocument.SaveOperationType) {
+        isNoting = true
+        defer { isNoting = false }
+        super.updateChangeCount(withToken: token, for: operation)
+    }
+
     // While AppKit looks for something to ask before quitting. See `ProjectApplication`.
     override var isDocumentEdited: Bool { !ProjectApplication.isLookingForQuestions && super.isDocumentEdited }
     override var hasUnautosavedChanges: Bool { !ProjectApplication.isLookingForQuestions && super.hasUnautosavedChanges }
@@ -184,6 +211,20 @@ final class ProjectDocument: NSDocument {
             runModalSavePanel(for: .saveToOperation, delegate: nil, didSave: nil, contextInfo: nil)
         } else {
             saveAs(nil)
+        }
+    }
+
+    /// For parts that something may still be to come for. If the save fails, everything is as it was, and the bar stays.
+    func keepWhatIsHere() {
+        guard let session else { return }
+        Task {
+            do throws(VersionFailure) {
+                try await session.keepWhatIsHere(naming: "What you kept")
+                window?.saveEnded(nil)
+            } catch {
+                if let window = windowForSheet { error.words(.keeping, app: Product.name).show(on: window) }
+            }
+            refreshEdited()
         }
     }
 

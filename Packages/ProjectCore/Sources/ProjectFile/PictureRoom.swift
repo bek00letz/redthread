@@ -286,6 +286,8 @@ extension ProjectPackage {
         if format > .current { throw PictureDoubt.newerFormat }
         let there = Set(listing?.files ?? [])
         if !awaited.isEmpty || !standIns.isEmpty || !listed.keys.allSatisfy(there.contains) { throw PictureDoubt.stillArriving }
+        // The author stopped waiting for these, but they can still come, and nobody has read which pictures they show.
+        if !passedOver.isEmpty { throw PictureDoubt.stillArriving }
         if damaged.contains(where: { PartPath.assetName(from: $0) == nil }) { throw PictureDoubt.unreadable }
         // The order names a chapter that the list doesn't.
         if !openGaps.subtracting(absent).isEmpty { throw PictureDoubt.stillArriving }
