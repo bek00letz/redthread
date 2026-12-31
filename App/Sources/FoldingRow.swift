@@ -4,7 +4,7 @@ import AppKit
 ///
 /// The page can be as narrow as the sidebar, so a bar must never ask for more: AppKit would make the window wider for it.
 /// That is why nothing in here holds its width as firmly as the window does.
-final class FoldingRow: NSStackView {
+class FoldingRow: NSStackView {
     /// Shown on the line below now.
     private(set) var isFolded = false { didSet { onFold() } }
     var onFold: () -> Void = {}

@@ -304,6 +304,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The menu that this is chosen from has brought everything back already.
+    @objc func toggleOnlyPage(_ sender: Any?) { PageAlone.isWanted.toggle() }
+
     @objc func makeTextBigger(_ sender: Any?) { step(1) }
     @objc func makeTextSmaller(_ sender: Any?) { step(-1) }
     @objc func makeTextUsual(_ sender: Any?) { textSize = PageLook.usualSize }
@@ -317,10 +320,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
-        case #selector(makeTextBigger(_:)): textSize != PageLook.sizes.last
-        case #selector(makeTextSmaller(_:)): textSize != PageLook.sizes.first
-        case #selector(makeTextUsual(_:)): textSize != PageLook.usualSize
-        default: true
+        case #selector(makeTextBigger(_:)): return textSize != PageLook.sizes.last
+        case #selector(makeTextSmaller(_:)): return textSize != PageLook.sizes.first
+        case #selector(makeTextUsual(_:)): return textSize != PageLook.usualSize
+        case #selector(toggleOnlyPage(_:)): item.state = PageAlone.isWanted ? .on : .off
+        default: break
         }
+        return true
     }
 }

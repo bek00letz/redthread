@@ -69,12 +69,17 @@ public struct WorkFolders: Sendable, Hashable {
         draftFolder(id).appending(path: "Draft.\(fileExtension)", directoryHint: .isDirectory)
     }
 
+    /// What the author chose to keep where a newer part may still come (`KeptParts`), one folder for each project.
+    func kept(_ id: ProjectID) -> URL {
+        root.appending(path: "Kept", directoryHint: .isDirectory).appending(path: "\(id)", directoryHint: .isDirectory)
+    }
+
     func place(_ id: ProjectID) -> URL { places.appending(path: "\(id).json") }
 
     /// Removes everything this Mac keeps about a project without a name, once its text is in the Trash, in a file of
     /// its own, or there never was any.
     func forgetUnnamed(_ id: ProjectID) {
-        for leftover in [draftFolder(id), place(id), arrival(id), reading(id)] { try? FileManager.default.removeItem(at: leftover) }
+        for leftover in [draftFolder(id), place(id), arrival(id), reading(id), kept(id)] { try? FileManager.default.removeItem(at: leftover) }
     }
 
     /// Clears away what an earlier launch left empty, or was stopped from clearing away.
@@ -83,6 +88,43 @@ public struct WorkFolders: Sendable, Hashable {
         for id in unnamedProjects() {
             let addresses = (named(id).map { [$0.file] } ?? []) + JournalClaims.addresses(of: id, in: self)
             for file in addresses { forgetNamedDraft(id, nowAt: file) }
+        }
+    }
+
+    // MARK: Pictures that a project without a name is still missing
+
+    /// Writes down which pictures a project shows that nobody on this Mac could give it when it was made. Only the file of a
+    /// book has them, so that keeps them (`JournalClaims.pictures`) until it has handed them over.
+    func noteMissing(_ pictures: Set<AssetName>, in id: ProjectID) throws {
+        if pictures.isEmpty {
+            try? FileManager.default.removeItem(at: missingFile(id))
+        } else {
+            try Data(pictures.map(\.description).sorted().joined(separator: "\n").utf8).write(to: missingFile(id), options: .atomic)
+        }
+    }
+
+    private func missingFile(_ id: ProjectID) -> URL { draftFolder(id).appending(path: "missing pictures") }
+
+    /// - Throws: if a note is there and can't be read.
+    func missingPictures(of id: ProjectID) throws -> Set<AssetName> {
+        do {
+            return Set(try String(contentsOf: missingFile(id), encoding: .utf8).split(separator: "\n").compactMap { AssetName(String($0)) })
+        } catch CocoaError.fileReadNoSuchFile { return [] }
+    }
+
+    /// The file of a book is here, so it gives projects without a name what they are missing. One that is open, or can't be
+    /// written now, gets it the next time.
+    func handOverPictures(from book: ProjectPackage) {
+        for id in unnamedProjects() {
+            guard let missing = try? missingPictures(of: id), missing.contains(where: book.hasPicture), id != book.project.id,
+                  !JournalClaims.isUnnamedInUse(id, in: self), var draft = try? ProjectPackage.open(draftFile(id)), draft.access == .editable
+            else { continue }
+            var left = missing
+            for name in missing where book.hasPicture(name) {
+                guard let data = try? book.picture(name), (try? draft.addPicture(data, fileExtension: name.fileExtension)) == name else { continue }
+                left.remove(name)
+            }
+            if left != missing, (try? draft.save()) != nil { try? noteMissing(left, in: id) }
         }
     }
 

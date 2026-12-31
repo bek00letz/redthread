@@ -14,6 +14,8 @@ extension VersionFailure {
         case arranging
         /// Pictures that only the file still has.
         case lookingAtPictures, removingPictures(Int)
+        /// What is here, instead of waiting for a newer part.
+        case keeping
     }
 
     /// Whatever was about to change did not change, and the words say so wherever the author could wonder.
@@ -29,13 +31,14 @@ extension VersionFailure {
         case .lookingAtPictures: "The pictures in the file can’t be looked at"
         case .removingPictures(1): "The picture wasn’t removed"
         case .removingPictures: "The pictures weren’t removed"
+        case .keeping: "The project couldn’t be saved"
         }
         // Bringing back starts with a version of what is there now. That is usually what failed.
         let calm = switch attempt {
         case .saving: "Your writing is safe in \(app)."
         case .looking: "Nothing is lost. Your writing is still here."
         case .bringingBack: "Nothing was changed."
-        case .replacing, .removing, .lookingAtPictures, .removingPictures: "Nothing was changed."
+        case .replacing, .removing, .lookingAtPictures, .removingPictures, .keeping: "Nothing was changed."
         case .arranging: "Your book is as it was."
         }
         let advice = switch self {
@@ -65,7 +68,7 @@ extension VersionFailure {
 extension PictureDoubt {
     fileprivate var advice: String {
         switch self {
-        case .stillArriving: "Parts of the project are still on their way to this Mac, and they may use the picture. Try again when everything has arrived."
+        case .heldUp: "The project can’t be saved right now, because a newer one of a part may be on its way. Choose “Keep what is here” above the page, then try again."
         case .unreadable: "Something in the file can’t be read, and it may use the picture. So every picture stays."
         case .inConflict: "iCloud has two versions of this file. Choose the one to keep in the Finder, then try again."
         case .newerFormat: "A newer version of the app saved this file, and it may use the picture. Update the app on this Mac, then try again."

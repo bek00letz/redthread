@@ -9,6 +9,13 @@ public enum LanguageRules {
     /// "Ilse's", and "Ilse'll", "Ilse'd" and the like in speech.
     static let endings: Set<String> = ["s", "ll", "d", "ve", "re", "m"]
 
+    /// A name as it can stand in a sentence, with either apostrophe: "Ilse", "Ilse's", "James'".
+    static func forms(of name: String) -> Set<String> {
+        var forms = Set(["'", "\u{2019}"].flatMap { mark in endings.map { name + mark + $0 } })
+        if name.lowercased().hasSuffix("s") { forms.formUnion([name + "'", name + "\u{2019}"]) }
+        return forms.union([name])
+    }
+
     /// Words that stand before a name or in place of one, and so are never a first name.
     public static let titles: Set<String> = [
         "mr", "mrs", "ms", "mx", "miss", "dr", "prof", "st", "sir", "madam", "lady", "lord", "dame", "master", "mistress",

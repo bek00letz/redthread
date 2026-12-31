@@ -130,6 +130,9 @@ public final class PagesController: NSViewController {
         arrange(isAnimated: false)
     }
 
+    /// The pages themselves and the line between them, without the strips above.
+    public var papers: [NSView] { shown.map(\.page.view) + (isOtherShown ? [divider] : []) }
+
     private var shown: [PageSlot] { isOtherShown ? slots : [slots[writingIndex]] }
 
     private func frames() -> [NSRect] {

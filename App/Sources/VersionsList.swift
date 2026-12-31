@@ -10,8 +10,8 @@ final class VersionsList: NSViewController {
 
     private var versions: [SavedVersion] = []
     private var isMarking = false
-    private let table = NSTableView()
-    private let scroll = NSScrollView()
+    private let table = LeavableTable()
+    private let scroll = MarginScroll()
     private let note = NSTextField(wrappingLabelWithString: "")
     private let save = NSButton(title: "Save a version…", target: nil, action: nil)
 
@@ -30,12 +30,9 @@ final class VersionsList: NSViewController {
         table.delegate = self
         table.setAccessibilityLabel("Versions")
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
         // The first row begins level with the menu of chapters.
-        scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets.top = 10
-        scroll.backgroundColor = .textBackgroundColor
+        scroll.standsOnPage()
         note.font = .preferredFont(forTextStyle: .callout)
         note.textColor = RowLook.quiet
         note.isSelectable = false

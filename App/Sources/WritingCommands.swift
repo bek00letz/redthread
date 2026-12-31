@@ -188,7 +188,7 @@ extension ProjectSplitController {
         case #selector(setRowLabel(_:)), #selector(showOnly(_:)), #selector(showEveryRow(_:)):
             return menuItem.map(isLabelAvailable)
         case #selector(editLabels(_:)): return session.isEditable
-        case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)), #selector(showLastPlaces(_:)): return true
+        case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)), #selector(showLastPlaces(_:)), #selector(showPeople(_:)): return true
         case #selector(showOrHideSidebar(_:)):
             menuItem?.title = isSidebarShown ? "Hide sidebar" : "Show sidebar"
             return true
@@ -225,6 +225,18 @@ enum RowStep {
 final class ProjectWindow: NSWindow {
     var onStep: (RowStep) -> Void = { _ in }
     var keyboard: KeyboardDesk?
+    var isAskedByKeyboardAccess = false
+    var onKeyboardAccess: () -> Void = {}
+
+    override func accessibilityChildren() -> [Any]? {
+        noteWhoAsks()
+        return super.accessibilityChildren()
+    }
+
+    nonisolated override var accessibilityFocusedUIElement: Any? {
+        MainActor.assumeIsolated { noteWhoAsks() }
+        return super.accessibilityFocusedUIElement
+    }
 
     override func sendEvent(_ event: NSEvent) {
         // No letter is lost, whatever closed a moment ago.

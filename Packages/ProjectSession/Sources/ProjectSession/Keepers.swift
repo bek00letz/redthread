@@ -40,7 +40,12 @@ public final class FileKeeper: Sendable {
                 return needs
             }
             options.now = now
+            // Before the save, so there is no moment in which only the file has it. If this can't be written, the save matters
+            // more: then the bar doesn't say later that it was kept.
+            let kept = isNewPlace ? nil : KeptParts(project, at: url, in: folders)
+            try? kept?.write(package)
             try package.save(to: url, options: options)
+            kept?.settle(package)
             latest = package
             return package
         }
@@ -74,6 +79,12 @@ actor JournalKeeper {
         if let journal, let url, !JournalClaims.isNoted(url, in: journal.folder) { try JournalClaims.note(url, in: journal.folder) }
         try journal?.record(package)
         if let journal { JournalClaims.secure(journal.folder) }
+    }
+
+    /// See `RecoveryJournal.plan`. If it can't be written, a crash in the next moment makes a project of its own of the text.
+    func plan(removing pictures: Set<AssetName>, in package: ProjectPackage, from before: Project, to after: Project, for url: URL?) {
+        guard !isClosed, (try? record(package, for: url)) != nil else { return }
+        try? journal?.plan(removing: pictures, in: package, from: before, to: after)
     }
 
     /// Ends the journal. It is only removed when everything in it is safe elsewhere or no longer wanted.

@@ -13,10 +13,25 @@ extension ProjectSplitController {
         inspector.jotting.onLeave = { [weak self] in self?.focusText() }
         inspector.lastPlaces.onBack = { [weak self] in self?.leaveLastPlaces() }
         inspector.lastPlaces.onGo = { [weak self] place, isDone in self?.go(to: place, isDone: isDone) }
+        inspector.onTurn = { [weak self] in
+            self?.rememberSides()
+            self?.followInInspector()
+            self?.keyboard?.neverNobodys()
+        }
+        let people = inspector.people
+        people.chapter = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
+        people.beforeKeeping = { [weak self] in self?.editor?.finishTyping() }
+        people.place = { [weak self] in self?.editor?.section }
+        people.onLeave = { [weak self] in self?.focusText() }
+        people.onLook = { [weak self] in self?.look(at: $0) }
+        people.onWrite = { [weak self] in self?.write(after: $0) }
+        people.cardPage.selectedWords = { [weak self] in self?.selectedWords }
     }
 
     /// Shows what belongs to the scene the caret is in.
     func followInInspector() {
+        inspector.people.isShown = isInspectorShown && inspector.page == .people
+        inspector.people.authorMoved()
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
         inspector.follow(owner, owner.map { contents.placeName(of: $0, in: session.project) })
@@ -27,28 +42,38 @@ extension ProjectSplitController {
 
     /// Shows the panel, with the keyboard staying where it is.
     override func toggleInspector(_ sender: Any?) {
-        if isInspectorShown { inspector.showLastPlaces(false) }
+        if isInspectorShown, inspector.isShowingLastPlaces { inspector.show(.scene) }
         toggle(.inspector)
     }
 
     /// Puts the caret into the note, wherever the keyboard was.
     @objc func writeInMyHead(_ sender: Any?) {
         editor?.finishTyping()
-        inspector.showLastPlaces(false)
+        inspector.show(.scene)
         if !isInspectorShown { toggle(.inspector) }
         inspector.jotting.focus()
+    }
+
+    /// The list of people and places, or the card that was open, with the keyboard in it.
+    @objc func showPeople(_ sender: Any?) {
+        editor?.finishTyping()
+        inspector.show(.people)
+        if !isInspectorShown { toggle(.inspector) }
+        inspector.people.focus()
     }
 
     @objc func showLastPlaces(_ sender: Any?) {
         editor?.finishTyping()
         inspector.lastPlaces.show(session.lastPlaces())
-        inspector.showLastPlaces(true)
+        inspector.show(.lastPlaces)
         if !isInspectorShown { toggle(.inspector) }
         inspector.lastPlaces.focus()
     }
 
     private func leaveLastPlaces() {
-        inspector.showLastPlaces(false)
+        // Before the note comes, which is the one of the scene the author is in.
+        editor?.comeBack()
+        inspector.show(.scene)
         giveKeyboardBack(from: inspector.lastPlaces.view)
     }
 
@@ -58,7 +83,34 @@ extension ProjectSplitController {
         let place = session.lastPlaces(.max).first { $0.id == last.id }?.place ?? last.place
         guard now == place.section else { return NSSound.beep() }
         rememberPlace()
-        show(place, isInTheMiddle: true)
+        // The arrow keys only look, and Escape leads back to where the author wrote.
+        show(place, isInTheMiddle: true, isOnlyLooking: !isDone)
         if isDone { focusTextFromList() }
+    }
+
+    // MARK: People and places
+
+    /// Shows the words something on a card comes from. The keyboard stays in the card, because the author often looks at
+    /// one after the other. After a click on a button it can still be on the page, whose caret is somewhere else.
+    private func look(at place: ProjectSession.Place) {
+        rememberPlace()
+        if isOnPage(view.window?.firstResponder as? NSView) { inspector.people.focus() }
+        editor?.look(at: place)
+    }
+
+    /// The author wants to change these words.
+    private func write(after place: ProjectSession.Place) {
+        rememberPlace()
+        editor?.write(after: place)
+        focusTextFromList()
+    }
+
+    /// Words of one paragraph that are selected on the page.
+    private var selectedWords: Passage? {
+        guard let selection = editor?.selection, let section = session.project.sections[selection.section] else { return nil }
+        let range = selection.range, start = section.location(at: range.lowerBound)
+        guard !range.isEmpty, let words = session.project.passage(in: start.block, start.offset..<(start.offset + range.count)),
+              words.range.count == range.count else { return nil }
+        return words.trimmed
     }
 }

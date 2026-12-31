@@ -39,7 +39,7 @@ final class LookOverList: NSViewController {
     private var dragging: Moves?
     private var landingSlot: Slot?
     private let outline = LookOverOutline()
-    private let scroll = NSScrollView(), landing = LandingMark()
+    private let scroll = MarginScroll(), landing = LandingMark()
     private let fold = FooterButton()
 
     /// With more rows than this, only the chapters are listed at first, so a long book can be seen as a whole.
@@ -82,10 +82,6 @@ final class LookOverList: NSViewController {
         outline.setAccessibilityLabel("Chapters and scenes")
         outline.setAccessibilityIdentifier("LookOverRows")
         scroll.documentView = outline
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
-        scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
         scroll.scrollerInsets = NSEdgeInsets(top: -8, left: 0, bottom: -8, right: 0)
         fold.target = self
@@ -340,6 +336,7 @@ private final class LookOverOutline: NSOutlineView {
     var onDragOut: () -> Void = {}
 
     override func keyDown(with event: NSEvent) {
+        if passesOnEscape(event) { return }
         switch event.specialKey {
         case .carriageReturn, .enter, .newline: onReturn()
         case .delete, .deleteForward, .backspace: onDelete()

@@ -95,6 +95,21 @@ enum Disk {
     }
 }
 
+/// Writes one small file so that it is there whole or not at all, and still there after a crash.
+public enum SafeFile {
+    public static func write(_ data: Data, to url: URL) throws {
+        let folder = url.deletingLastPathComponent(), new = folder.appending(path: "new \(UUID().uuidString)")
+        do {
+            try Disk.write(data, to: new)
+            try Disk.move(new, to: url)
+        } catch {
+            try? FileManager.default.removeItem(at: new)
+            throw error
+        }
+        try Disk.flush(folder)
+    }
+}
+
 extension CocoaError {
     /// The system does not allow this process to do that, as opposed to it having failed.
     var isRefusal: Bool {

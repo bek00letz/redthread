@@ -265,6 +265,10 @@ struct FactTests {
         ("Mara had her daughter's red hair cut.", ["ties: her daughter"]),
         ("Mara had her mother's red coat.", ["ties: her mother"]),
         ("The cellar's keeper's lamp was bright.", []),
+        // Who he is to somebody belongs to his name, and what follows is his. Only where the two of them do something.
+        ("Mara's brother Tom was a baker.", ["ties: Mara's brother Tom", "ties: Mara's brother Tom", "work: a baker"]),
+        ("Mara laughed, and her older brother Tom had red hair.", ["ties: her older brother Tom", "ties: her older brother Tom", "looks: red hair"]),
+        ("Mara wrote to her brother Tom and had red hair.", ["ties: her brother Tom", "ties: her brother Tom", "looks: red hair"]),
         // What she has from her mother is.
         ("Mara had her mother's green eyes.", ["looks: her mother's green eyes", "ties: her mother"]),
         ("Mara had her mother's limp.", ["body: her mother's limp", "ties: her mother"]),

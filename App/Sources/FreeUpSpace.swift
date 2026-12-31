@@ -113,7 +113,7 @@ struct SparePicturesView: View {
                 Text(sum).foregroundStyle(.secondary).monospacedDigit()
             }
             .disabled(model.isBusy)
-            Text("The older versions keep the captions and show a note in place of each picture. This can’t be undone.")
+            Text(model.pictures.consequence)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

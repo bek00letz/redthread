@@ -313,6 +313,7 @@ public final class ProjectLibrary {
         // A second copy of the same project still has a use for it.
         if let project = ProjectID(entry.project), !entries.values.contains(where: { $0.project == entry.project }) {
             Readings.forget(project, in: folders)
+            try? FileManager.default.removeItem(at: folders.kept(project))
         }
     }
 

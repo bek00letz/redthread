@@ -34,6 +34,8 @@ final class SidebarController: NSViewController {
     var onDelete: (ContentsItem) -> Void = { _ in }
     /// The labels of the project, for the menu of a row.
     var labels: () -> [SceneLabel] = { [] }
+    /// Whether the book uses them.
+    var usesLabels: () -> Bool = { false }
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }
@@ -117,10 +119,6 @@ final class SidebarController: NSViewController {
         outline.onDragOut = { [weak self] in self?.leaveDrop() }
 
         scroll.documentView = outline
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
-        scroll.automaticallyAdjustsContentInsets = false
         let back = TintView()
         back.onExit = { [weak self] in self?.tidy() }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
@@ -436,7 +434,7 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
 
 /// Holds the list. The room above its first row and below its last, behind the toolbar and the line of words, is no part of
 /// the list for AppKit. For whoever drags a row there it is, so what is dragged over it goes to the list.
-final class SidebarScrollView: NSScrollView {
+final class SidebarScrollView: MarginScroll {
     private var list: SidebarOutline? { documentView as? SidebarOutline }
 
     // Only what a list answers. It has no `draggingEnded`, and calling that would end the app.

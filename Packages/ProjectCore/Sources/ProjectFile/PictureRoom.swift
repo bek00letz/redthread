@@ -6,8 +6,8 @@ import ProjectModel
 
 /// Why no picture is taken out of the file now. Nothing was changed.
 public enum PictureDoubt: Error, Hashable, Sendable {
-    /// Parts of the file are still on their way.
-    case stillArriving
+    /// The file can't be saved, because the author wrote in a part that something is still to come for.
+    case heldUp
     /// Something in the file can't be read, so nobody knows which pictures it uses.
     case unreadable
     /// iCloud has two states of the file, and the author has not chosen one.
@@ -30,6 +30,10 @@ public struct SparePicture: Hashable, Sendable, Identifiable {
     public let versions: [ProjectVersion]
     /// The days until it goes by itself, if no version shows it. 0 if the next save takes it. Nil if Undo may still need it.
     public let daysLeft: Int?
+    /// Something damaged may have shown it, so it doesn't go by itself.
+    public var mayBeInDamaged = false
+    /// Another part of the project may still arrive and show it, so it doesn't go by itself.
+    public var mayBeInLatePart = false
 
     public var id: AssetName { name }
 }
@@ -40,6 +44,8 @@ public struct PictureNeeds: Sendable {
     public var waiting: Set<String>
     /// Of this project's own journal and its undo steps. The author can still choose to remove these.
     public var own: Set<String>
+    /// Something damaged was set aside on this Mac. It may have named any picture, so none goes by itself.
+    public var isUncertain = false
 
     public init(waiting: Set<String> = [], own: Set<String> = []) {
         self.waiting = waiting
@@ -198,6 +204,14 @@ private struct PictureUses {
     /// By fingerprint, newest first.
     var versions: [String: [ProjectVersion]] = [:]
     var elsewhere: Set<String> = []
+    /// Something in the file was set aside damaged, and what it showed can't be read any more. The author can still choose
+    /// to remove a picture, and none goes by itself.
+    var isUncertain = false
+    /// Something may still come, and nobody here has read which pictures it shows. The same goes for it.
+    var isLatePossible = false
+
+    /// Whether what is found here is all there is.
+    var isAll: Bool { !isUncertain && !isLatePossible }
 }
 
 extension ProjectPackage {
@@ -211,6 +225,8 @@ extension ProjectPackage {
     /// The places of these pictures are about to be pasted, from a book that removed them for good. This one then knows it
     /// too. Not if it has the picture itself, and not if it lost the picture: a loss never looks like a decision.
     public mutating func noteRemovedElsewhere(_ names: Set<AssetName>) {
+        // Every change comes through here, and looking for pictures reads the whole book.
+        if names.isEmpty { return }
         let shown = project.pictures
         removedElsewhere.formUnion(names.filter {
             !hasPicture($0) && !removedPictures.contains($0) && !shown.contains($0) && listed[PartPath.asset($0)] == nil
@@ -223,7 +239,7 @@ extension ProjectPackage {
         removedElsewhere = removedElsewhere.filter { !hasPicture($0) }
         let gone = removedElsewhere.filter { !inBook.contains($0.fingerprint) }
         // Most of the time they are all in the book, and nothing has to be read.
-        let uses = gone.isEmpty ? nil : try? pictureUses(listing)
+        let found = gone.isEmpty ? nil : try? pictureUses(listing), uses = found?.isAll == true ? found : nil
         for name in removedElsewhere {
             let mark = name.fingerprint
             let isUsed = !gone.contains(name) || uses.map { $0.versions[mark] != nil || $0.elsewhere.contains(mark) } ?? true
@@ -258,17 +274,34 @@ extension ProjectPackage {
             let mark = name.fingerprint
             if shown.contains(mark) || uses.elsewhere.contains(mark) || needs.waiting.contains(mark) { return nil }
             let versions = uses.versions[mark] ?? []
-            let isWaiting = versions.isEmpty && !needs.own.contains(mark)
+            let isUncertain = uses.isUncertain || needs.isUncertain
+            let isWaiting = versions.isEmpty && !needs.own.contains(mark) && !isUncertain && !uses.isLatePossible
             return SparePicture(
-                name: name, bytes: listing.size(path), versions: versions, daysLeft: isWaiting ? records.daysLeft(name, now: now) : nil
+                name: name, bytes: listing.size(path), versions: versions, daysLeft: isWaiting ? records.daysLeft(name, now: now) : nil,
+                mayBeInDamaged: isUncertain, mayBeInLatePart: uses.isLatePossible
             )
         }.sorted { ($1.bytes, $0.name.description) < ($0.bytes, $1.name.description) }
     }
 
-    /// The versions that show a picture, newest first.
-    public func versions(showing name: AssetName) throws -> [ProjectVersion] {
-        guard let location else { return [] }
-        return try pictureUses(Listing(location)).versions[name.fingerprint] ?? []
+    /// The versions that show a picture, newest first, and whether a part that may still arrive could show it as well.
+    public func versions(showing name: AssetName) throws -> (versions: [ProjectVersion], mayBeInLatePart: Bool) {
+        guard let location else { return ([], false) }
+        let uses = try pictureUses(Listing(location))
+        return (uses.versions[name.fingerprint] ?? [], uses.isLatePossible)
+    }
+
+    /// Pictures this Mac took out of the file for good, as it still knows. A state of the file from before that can come
+    /// with a part that was late. Where that state doesn't bring the picture itself, it is removed and not lost.
+    public mutating func takeRemovals(_ names: Set<AssetName>) {
+        let gone = names.filter { !hasPicture($0) }
+        // What the file says itself stays as it is.
+        removedElsewhere.formUnion(gone.subtracting(removedPictures))
+        notices.removeAll { notice in notice.kind == .missing && gone.contains { PartPath.asset($0) == notice.path } }
+    }
+
+    /// What `takeRemovals` has to be told if something still comes, or if the file doesn't say it yet.
+    public var removalsToRemember: Set<AssetName> {
+        awaited.isEmpty && passedOver.isEmpty ? removedElsewhere : removedElsewhere.union(removedPictures)
     }
 
     private func pictures(in listing: Listing) -> [(path: String, name: AssetName)] {
@@ -285,19 +318,27 @@ extension ProjectPackage {
     private func pictureUses(_ listing: Listing?) throws -> PictureUses {
         if format > .current { throw PictureDoubt.newerFormat }
         let there = Set(listing?.files ?? [])
-        if !awaited.isEmpty || !standIns.isEmpty || !listed.keys.allSatisfy(there.contains) { throw PictureDoubt.stillArriving }
-        if damaged.contains(where: { PartPath.assetName(from: $0) == nil }) { throw PictureDoubt.unreadable }
-        // The order names a chapter that the list doesn't.
-        if !openGaps.subtracting(absent).isEmpty { throw PictureDoubt.stillArriving }
+        // One that is there and has something in it is broken. An empty one is only a place for what is to come.
+        if damaged.contains(where: { PartPath.assetName(from: $0) == nil && there.contains($0) && listing?.size($0) != 0 }) {
+            throw PictureDoubt.unreadable
+        }
+        var uses = PictureUses(), read: Set<String> = [PartPath.manifest]
+        uses.isLatePossible = !awaited.isEmpty || !standIns.isEmpty || !listed.keys.allSatisfy(there.contains)
+            // The author stopped waiting for these, but they can still come.
+            || !passedOver.isEmpty
+            // The order names a chapter that the list doesn't.
+            || !openGaps.subtracting(absent).isEmpty
         /// A file that is no part, as it is now.
         func data(_ path: String) throws -> Data {
             guard let data = try? listing?.data(path) else { throw PictureDoubt.unreadable }
-            if isToCome(path, there: Manifest.Entry(bytes: data.count, fingerprint: sha256(data))) { throw PictureDoubt.stillArriving }
+            if isToCome(path, there: Manifest.Entry(bytes: data.count, fingerprint: sha256(data))) { uses.isLatePossible = true }
             return data
         }
 
-        var uses = PictureUses(), read: Set<String> = [PartPath.manifest]
-        for path in there where path.hasPrefix(PartPath.versions) && !path.hasPrefix(PartPath.versionParts) { _ = try data(path) }
+        func isVersion(_ path: String) -> Bool { path.hasPrefix(PartPath.versions) && !path.hasPrefix(PartPath.versionParts) }
+        var arrived: Set<String> = []
+        for path in there where isVersion(path) { if sha256(try data(path)) == listed[path]?.fingerprint { arrived.insert(path) } }
+        let isVersionLate = listed.keys.contains { isVersion($0) && !arrived.contains($0) }
         let (versions, notices) = versions()
         if !notices.isEmpty { throw PictureDoubt.unreadable }
         var known: [String: Set<String>] = [:]
@@ -306,6 +347,8 @@ extension ProjectPackage {
             for mark in version.parts.values {
                 let path = ProjectVersion.storedCopy(mark)
                 if known[path] == nil {
+                    // It isn't here yet, and the list knows of it. That is a reason to be careful, and not damage.
+                    if !there.contains(path), listed[path] != nil { continue }
                     guard let data = try? stored(path), sha256(data) == mark else { throw PictureDoubt.unreadable }
                     known[path] = PictureMentions.find(in: data)
                 }
@@ -317,10 +360,24 @@ extension ProjectPackage {
         read.formUnion(known.keys)
         // Whatever else is in there, such as files of a newer version or damaged ones that were set aside.
         for path in listing?.files ?? [] where !read.contains(path) && !ProjectParts.isPart(path) && PartPath.assetName(from: path) == nil {
-            uses.elsewhere.formUnion(PictureMentions.find(in: try data(path)))
+            let data = try data(path)
+            // Belongs to a version that is still to come, so it is late like that one.
+            if isVersionLate, path.hasPrefix(PartPath.versionParts) { continue }
+            uses.elsewhere.formUnion(PictureMentions.find(in: data))
+            if path.hasPrefix(PartPath.setAside), !Self.saysAllItSaid(data, path) { uses.isUncertain = true }
         }
         uses.elsewhere.formUnion(PictureMentions.find(in: JSON.object(PictureRecords.rest(of: manifestExtras)).data))
         return uses
+    }
+
+    /// Whether what was set aside is still whole, so that every picture it showed can be found in it.
+    private static func saysAllItSaid(_ data: Data, _ path: String) -> Bool {
+        // The name says what it was, after the start of its fingerprint.
+        let was = path.dropFirst(PartPath.setAside.count).drop { $0 != "-" }.dropFirst()
+        // A picture shows no other.
+        if was.hasPrefix(PartPath.assets.replacing("/", with: "-")) { return true }
+        guard let json = try? JSON(data: data) else { return false }
+        return !was.hasPrefix(PartPath.sections.replacing("/", with: "-")) || (try? ProjectSection(json: json, place: path)) != nil
     }
 
     /// A copy somewhere else keeps every picture, and nothing is known yet about how long it does without one.
@@ -364,14 +421,14 @@ extension ProjectPackage {
         do {
             let uses = try pictureUses(listing)
             let unused = Set(candidates.filter { uses.versions[$0.fingerprint] == nil && !uses.elsewhere.contains($0.fingerprint) })
-            records.unused = records.unused.filter { unused.contains($0.key) }
-            for name in unused where records.noteUnused(name, now: options.now) { due.insert(name) }
+            records.unused = uses.isAll ? records.unused.filter { unused.contains($0.key) } : [:]
+            for name in unused where uses.isAll && records.noteUnused(name, now: options.now) { due.insert(name) }
             due.subtract(leaving)
             if !due.isEmpty || !leaving.isEmpty {
                 if let listing, options.isInConflict(listing.root) { throw PictureDoubt.inConflict }
                 guard let ask = options.pictureNeeds else { throw PictureDoubt.notAsked }
                 let needs = try ask()
-                for name in due where needs.waiting.contains(name.fingerprint) || needs.own.contains(name.fingerprint) {
+                for name in due where needs.isUncertain || needs.waiting.contains(name.fingerprint) || needs.own.contains(name.fingerprint) {
                     due.remove(name)
                     records.unused[name] = nil
                 }

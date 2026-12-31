@@ -51,6 +51,8 @@ extension ProjectSplitController {
 
     /// The author is on the other page now. All that speaks of their page follows.
     private func authorTurned() {
+        // The strips say which page has the keyboard now.
+        session.attention.turned()
         if let left = pages?.other { keyboard?.setAside(left.view) }
         authorMoved()
     }
@@ -77,6 +79,7 @@ extension ProjectSplitController {
 
     /// Makes room for the second page, or says that there is none.
     private func showSecondPage() {
+        session.attention.turned()
         fit.showSecondPage()
         rememberPlace()
         endHiddenSearch()
@@ -121,6 +124,7 @@ extension ProjectSplitController {
     /// Closes the page the author is not writing in, whichever side it is on. So they stay where they are.
     func closeSecondPage() {
         guard let pages, let other = pages.other else { return }
+        session.attention.turned()
         keyboard?.leave(other.view)
         session.memory.second = SecondPage(place: other.place, isOnTheLeft: pages.isOtherOnTheLeft, isClosed: true)
         fit.hideSecondPage()

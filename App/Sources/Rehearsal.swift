@@ -4,6 +4,7 @@ import InventedText
 import ProjectFile
 import ProjectModel
 import ProjectSession
+import StoryReading
 import WordFiles
 import WordOpening
 import os
@@ -21,6 +22,9 @@ enum Rehearsal {
 
     /// How many seconds a side of the window takes to come, so that it can be looked at on its way.
     static var slowness: Double? { value("RehearsalSlowly").flatMap(Double.init) }
+
+    /// What helps with reading. Nobody, so that every Mac finds the same.
+    static var model: ReadingModel?
 
     /// "1080x760"
     static var windowSize: NSSize? {
@@ -70,8 +74,13 @@ enum Rehearsal {
         // Control, Option, Command and a digit make the window that many hundred points wide. 0 stands for 1300, which holds
         // the sidebar and two pages.
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.modifierFlags.isSuperset(of: [.control, .option, .command]),
-                  let digit = event.charactersIgnoringModifiers.flatMap({ Double($0) }), let window = event.window
+            guard event.modifierFlags.isSuperset(of: [.control, .option, .command]) else { return event }
+            // With T, somebody puts the file in the Trash in Finder.
+            if event.charactersIgnoringModifiers?.lowercased() == "t" {
+                if let file = (event.window?.windowController?.document as? NSDocument)?.fileURL { try? FileManager.default.trashItem(at: file, resultingItemURL: nil) }
+                return nil
+            }
+            guard let digit = event.charactersIgnoringModifiers.flatMap({ Double($0) }), let window = event.window
             else { return event }
             var frame = window.frame
             frame.size.width = max(window.minSize.width, digit == 0 ? 1300 : digit * 100)
@@ -122,6 +131,7 @@ enum Rehearsal {
         case "tides":
             let illustrated = try InventedText.tides()
             (project, pictures) = (illustrated.project, illustrated.pictures)
+        case "cast": project = try InventedText.cast()
         case "labels": project = try InventedText.labelled()
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()
@@ -141,6 +151,11 @@ enum Rehearsal {
         for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
         let url = try file(package, named: value("RehearsalName") ?? "The Salt Ferry", in: Product.folders.root)
         if sample == "away" { return leave(url) }
+        if ["newer to come", "damaged and newer to come"].contains(sample) { try announce(url) }
+        if sample == "damaged and newer to come", let id = section("Three bells for the door", in: package.project) {
+            // Cut short, as by a bad drive.
+            try Data("{".utf8).write(to: url.appending(path: "sections/\(id).json"))
+        }
         show(url)
     }
 
@@ -155,6 +170,16 @@ enum Rehearsal {
             } catch { fatalError("The sample can't be made: \(error)") }
             show(url)
         }
+    }
+
+    /// Another Mac wrote in a chapter and saved. Its list is here, and the chapter itself isn't yet.
+    private static func announce(_ url: URL) throws {
+        var package = try ProjectPackage.open(url), ids = IdentityMaker()
+        guard let id = section("The crossing", in: package.project) else { return }
+        let part = url.appending(path: "sections/\(id).json"), older = try Data(contentsOf: part)
+        try package.project.type("Later: ", replacing: 0..<0, in: id, ids: &ids)
+        try package.save()
+        try older.write(to: part)
     }
 
     private static func show(_ url: URL) {

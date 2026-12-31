@@ -62,11 +62,7 @@ public struct CalendarDay: Hashable, Sendable, Comparable, CustomStringConvertib
 
     /// So many days on, whatever the clocks do in between.
     public func adding(days: Int) -> CalendarDay {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        guard let start = calendar.date(from: DateComponents(year: year, month: month, day: day)),
-              let end = calendar.date(byAdding: .day, value: days, to: start) else { return self }
-        return CalendarDay(end, in: .gmt)
+        Self.greenwich.date(byAdding: .day, value: days, to: noon).map { CalendarDay($0, in: .gmt) } ?? self
     }
 
     public static func < (left: CalendarDay, right: CalendarDay) -> Bool {

@@ -86,7 +86,7 @@ public struct OpenPhrase: Hashable, Sendable, Identifiable {
 /// would, but cuts phrases again only in the sections that changed.
 public struct FactReader: Sendable {
     private let sorter: (any PhraseSorter)?
-    private let kinds: [KindRow]
+    let kinds: [KindRow]
     private let languages: [String: FactLanguage]
     private let time: TimeReader
     /// The longest one phrase may take. It usually takes less than a second.
@@ -110,11 +110,12 @@ public struct FactReader: Sendable {
     /// - Parameters:
     ///   - record: Who and where is in the story. Without it there is nobody to say anything about.
     ///   - timeline: Where the story is in time, if that is known.
+    ///   - read: What somebody else who read the book says about it.
     ///   - previous: The last reading by this reader. Saves time and changes nothing else.
     ///   - isAsking: False to work with what is known and leave the rest in `open`, for whoever asks at their own pace
     ///     with `ask`.
     public func read(
-        _ project: Project, record: StoryRecord, timeline: Timeline? = nil, answers: [FactAnswer] = [], cache: FactCache = FactCache(),
+        _ project: Project, record: StoryRecord, timeline: Timeline? = nil, read: ReadFacts = ReadFacts(), answers: [FactAnswer] = [], cache: FactCache = FactCache(),
         previous: FactReading? = nil, isAsking: Bool = true
     ) async -> FactReading {
         var reading = FactReading()
@@ -169,13 +170,14 @@ public struct FactReader: Sendable {
             }
         }
         found += containments(record, reading.finders)
+        found += checked(read, besides: found, reading.finders, record)
         found = Self.numbered(found)
         placeInTime(&found, reading.pages, timeline)
         apply(answers, to: &found, reading.pages, &reading.report)
         let merged = Self.joined(found)
         reading.facts = merged.filter { $0.owner != nil }
         reading.questions = merged.filter { $0.owner == nil }
-        reading.pairs = Clashes(facts: found, finders: reading.finders).pairs(besides: answers)
+        reading.pairs = Clashes(facts: found, finders: reading.finders).pairs(besides: answers, and: read.pairs)
         return reading
     }
 
@@ -357,14 +359,16 @@ public struct FactReader: Sendable {
         }
     }
 
-    /// The same words about the same one, said in the same way, are one fact in several places.
+    /// The same words about the same one, said in the same way, are one fact in several places. So is the same conclusion,
+    /// whatever words it rests on and wherever each time is put.
     private static func joined(_ facts: [Fact]) -> [Fact] {
-        struct Same: Hashable { var owner: Who; var kind: FactKind; var saying: Saying; var words: String }
+        struct Same: Hashable { var owner: Who; var kind: FactKind?; var saying: Saying; var words: String; var conclusion: Conclusion?; var isEarlier = false }
         var known: [Same: Int] = [:], result: [Fact] = []
         for fact in facts {
             guard let owner = fact.owner else { result.append(fact); continue }
-            let same = Same(owner: owner, kind: fact.kind, saying: fact.saying, words: fact.words.quote.string.lowercased())
-            if let index = known[same], fact.judgement != .author {
+            let same = fact.conclusion.map { Same(owner: owner, saying: fact.saying, words: "", conclusion: $0, isEarlier: fact.isEarlier) }
+                ?? Same(owner: owner, kind: fact.kind, saying: fact.saying, words: fact.words.quote.string.lowercased())
+            if let index = known[same], fact.judgement != .author || result[index].judgement == .author {
                 result[index].alsoAt.append(fact.words)
             } else {
                 known[same] = result.count
@@ -379,33 +383,33 @@ public struct FactReader: Sendable {
     private func apply(_ answers: [FactAnswer], to facts: inout [Fact], _ pages: [Page], _ report: inout FactReport) {
         for answer in answers {
             let passages = switch answer {
-            case .fact(let one, of: _, _), .notAbout(let one, _), .notAFact(let one): [one]
-            case .bothRight(let one, let two): [one, two]
+            case .fact(let one, of: _, _, _), .notAbout(let one, _, _), .notAFact(let one, _): [one]
+            case .bothRight(let one, let two, _, _): [one, two]
             }
             let places = passages.compactMap { passage in pages.first { $0.block == passage.block }.flatMap { page in page.find(passage).map { (page, $0) } } }
             guard places.count == passages.count, let (page, range) = places.first else {
                 report.unplacedAnswers.append(answer)
                 continue
             }
-            func isMeant(_ fact: Fact) -> Bool { fact.words.block == page.block && fact.words.range.overlaps(range) }
+            let place = page.passage(range)
             switch answer {
-            case .fact(_, of: let item, let kind):
+            case .fact(_, of: let item, let kind, let conclusion):
+                func isMeant(_ fact: Fact) -> Bool { fact.words.block == page.block && fact.words.range.overlaps(range) && fact.conclusion == conclusion }
                 let old = facts.first { isMeant($0) && ($0.owner == nil || $0.owner == .item(item)) }
-                let place = facts.firstIndex(where: isMeant) ?? facts.count
+                let index = facts.firstIndex(where: isMeant) ?? facts.count
                 // What was found about somebody else in the same words stays: "Ilse's brother Tom" is about both.
                 facts.removeAll { isMeant($0) && ($0.owner == nil || $0.owner == .item(item)) }
-                guard let index = page.tokens.firstIndex(where: { $0.range.overlaps(range) }) else { continue }
-                let words = page.passage(range)
+                guard let first = page.tokens.firstIndex(where: { $0.range.overlaps(range) }) else { continue }
                 facts.insert(Fact(
-                    id: .init(block: page.block, words: words.quote, number: old?.id.number ?? 0, owner: .item(item)), section: page.section,
-                    world: page.world, owner: .item(item), candidates: [], kind: kind, words: words, sentence: page.sentence(of: index),
+                    id: .init(block: page.block, words: place.quote, number: old?.id.number ?? 0, owner: .item(item), conclusion: conclusion), section: page.section,
+                    world: page.world, owner: .item(item), candidates: [], kind: kind, words: place, sentence: page.sentence(of: first),
                     saying: old?.saying ?? .told, isEarlier: old?.isEarlier ?? false, judgement: .author, when: old?.when, alsoAt: []
-                ), at: min(place, facts.count))
-            case .notAbout(_, let item):
-                facts.removeAll { isMeant($0) && $0.owner == .item(item) }
-                for index in facts.indices where isMeant(facts[index]) { facts[index].candidates.removeAll { $0 == .item(item) } }
-                facts.removeAll { isMeant($0) && $0.owner == nil && $0.candidates.isEmpty }
-            case .notAFact: facts.removeAll(where: isMeant)
+                ), at: min(index, facts.count))
+            case .notAbout(_, let item, let conclusion):
+                facts.removeAll { $0.isDenied(at: place, conclusion) && $0.owner == .item(item) }
+                for index in facts.indices where facts[index].isDenied(at: place, conclusion) { facts[index].candidates.removeAll { $0 == .item(item) } }
+                facts.removeAll { $0.isDenied(at: place, conclusion) && $0.owner == nil && $0.candidates.isEmpty }
+            case .notAFact(_, let conclusion): facts.removeAll { $0.isDenied(at: place, conclusion) }
             case .bothRight: break
             }
         }

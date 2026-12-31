@@ -13,6 +13,7 @@ let package = Package(
     products: [
         .library(name: "StoryReading", targets: ["StoryReading"]),
         .library(name: "AppleReading", targets: ["AppleReading"]),
+        .library(name: "StoryCards", targets: ["StoryCards"]),
     ],
     dependencies: [
         .package(path: "../ProjectCore"), .package(path: "../ProjectSession"), .package(path: "../StoryMemory"),
@@ -25,11 +26,15 @@ let package = Package(
         .target(name: "AppleReading", dependencies: [
             "StoryReading", core, .product(name: "AppleSuggester", package: "StoryMemory"), .product(name: "AppleSorter", package: "StoryFacts"),
         ]),
+        // What the cards of people and places say, in words and in order. No interface.
+        .target(name: "StoryCards", dependencies: ["StoryReading", core, session, memory, facts, time]),
         // An invented book of any length and models that behave badly. Used by the tests and the trial.
         .target(name: "PracticeBook", dependencies: ["StoryReading", core, memory, facts]),
         // Run by hand on a Mac with Apple's model, on invented text.
         .executableTarget(name: "TryReading", dependencies: ["StoryReading", "AppleReading", "PracticeBook", core, session]),
-        .testTarget(name: "StoryReadingTests", dependencies: ["StoryReading", "PracticeBook", core, session, memory, facts, time]),
+        .testTarget(name: "StoryReadingTests", dependencies: [
+            "StoryReading", "StoryCards", "PracticeBook", core, session, .product(name: "InventedText", package: "ProjectSession"), memory, facts, time,
+        ]),
     ],
     swiftLanguageModes: [.v6]
 )

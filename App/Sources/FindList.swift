@@ -20,7 +20,7 @@ final class FindListController: NSViewController {
     private let field = FindField(), new = ReplaceField(), removing = ReplaceLine()
     private let status = NSTextField(labelWithString: "")
     private let replaceSwitch = ReplaceSwitch()
-    private let table = NSTableView(), scroll = NSScrollView()
+    private let table = LeavableTable(), scroll = MarginScroll()
     private let nothing = NSTextField(wrappingLabelWithString: "")
     private let every = NSButton(checkboxWithTitle: "All", target: nil, action: nil)
     private let replace = NSButton(title: "Replace", target: nil, action: nil)
@@ -76,10 +76,6 @@ final class FindListController: NSViewController {
         table.action = #selector(clicked)
         table.setAccessibilityLabel("Found in the project")
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
-        scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets.bottom = 8
 
         nothing.font = .preferredFont(forTextStyle: .callout)

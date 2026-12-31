@@ -51,6 +51,27 @@ struct LabelTests {
         #expect(try project.throughFiles().project.labels == [])
     }
 
+    @Test("Labels are used once something has one, or once the author made them their own")
+    mutating func whetherUsed() throws {
+        #expect(!project.usesLabels)
+        #expect(try !project.throughFiles().project.usesLabels)
+        let fresh = project
+        for subject in [Subject.scene(scenes[0].id), .section(chapter)] {
+            try project.setLabel(work, of: subject)
+            #expect(project.usesLabels)
+            try project.setLabel(nil, of: subject)
+            #expect(!project.usesLabels)
+        }
+        try project.updateLabel(work) { $0.name = "Again" }
+        #expect(project.usesLabels)
+        project = fresh
+        project.addLabel(name: "Check the tide", color: .palette("sky"), ids: &ids)
+        #expect(project.usesLabels)
+        project = fresh
+        for label in project.labels { try project.removeLabel(label.id) }
+        #expect(!project.usesLabels)
+    }
+
     @Test("A label stays with the title and note: splitting, joining, moving, copying, cutting")
     mutating func followScenes() throws {
         let first = scenes[0].id

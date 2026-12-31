@@ -1,0 +1,50 @@
+import Foundation
+import StoryFacts
+import StoryMemory
+
+/// What the cards say, in the one language the app speaks so far. Another language is another table like this one.
+enum CardWords {
+    static func title(_ kind: FoundKind) -> String {
+        switch kind {
+        case .known(.person): "Person"
+        case .known(.place): "Place"
+        case .unknown: "Person or place"
+        }
+    }
+
+    static func heading(_ kind: FoundKind) -> String {
+        switch kind {
+        case .known(.person): "People"
+        case .known(.place): "Places"
+        case .unknown: "Person or place?"
+        }
+    }
+
+    /// Over what becomes of a place after the point the author is at.
+    static let later = "Later"
+    /// Over what the author said about words that are gone.
+    static let gone = "No longer in the text"
+    /// Over what they said about somebody nobody finds any more, though the words are there.
+    static let nobody = "No longer among the people and places"
+
+    private static let kinds: [FactKind: String] = [
+        .looks: "Looks", .body: "Health", .work: "Work", .ties: "Family and friends", .belongings: "Belongings", .habits: "Habits",
+        .origin: "From", .home: "Lives", .whatItIs: "What it is", .inside: "Inside", .holds: "In it", .look: "Look", .light: "Light",
+        .sound: "Sound", .smell: "Smell",
+    ]
+
+    /// A kind that only a newer version knows is shown by its own name.
+    static func title(_ kind: FactKind) -> String { kinds[kind] ?? kind.name.string.prefix(1).uppercased() + kind.name.string.dropFirst() }
+
+    /// "look, light and smell", without a comma before "and", as everywhere in the app.
+    static func list(_ words: [String], _ join: ListFormatStyle<StringStyle, [String]>.ListType = .and) -> String {
+        words.formatted(.list(type: join).locale(Locale(identifier: "en_GB")))
+    }
+
+    /// Under what is concluded and not in the words themselves. The words are always beside it.
+    static func concluded(from words: String) -> String { "Concluded from \(quoted(words))" }
+    static func concluded(_ conclusion: Conclusion) -> String { "Concluded: \(conclusion.text)" }
+    static func title(_ conclusion: Conclusion) -> String { conclusion.text.prefix(1).uppercased() + conclusion.text.dropFirst() }
+
+    static func quoted(_ words: String) -> String { "“\(words)”" }
+}

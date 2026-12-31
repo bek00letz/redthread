@@ -28,6 +28,14 @@ public final class ProjectSession {
             case jotting(NoteOwner)
             /// One row of the sidebar goes up or down step by step.
             case moving(Moved)
+
+            /// Letters, in the text, a title or a note.
+            var isTyping: Bool {
+                switch self {
+                case .typing, .deleting, .titling, .noting, .jotting: true
+                case .coloring, .moving: false
+                }
+            }
         }
 
         /// A row by what it holds. The section around a scene changes on the way.
@@ -102,6 +110,12 @@ public final class ProjectSession {
     /// Which day it is where the author is. Tests bring their own.
     public var clock = WritingClock()
 
+    /// Whether the author is writing right now. Every letter is told to it here, wherever it was typed.
+    public let attention: WritingAttention
+
+    /// The names that spelling leaves alone. Empty until somebody has read the book for them.
+    public let names = KnownNames()
+
     private var ids: IdentityMaker
     private let journal: JournalKeeper
     private var finishers: [(owner: () -> AnyObject?, finish: () -> Void)] = []
@@ -132,6 +146,9 @@ public final class ProjectSession {
     private var goingBack: (project: Project, saved: ProjectPackage?)?
     /// Nothing can be written while the app looks whether all of it is safe, so that nothing comes in behind its back.
     private var isHeld = false
+    private var isKeeping = false
+    /// The pictures that are leaving the file right now.
+    private var watches: [PictureWatch] = []
     /// How often a change threw.
     private var refusals = 0
     private var run: (run: Run, length: Int, time: ContinuousClock.Instant)?
@@ -146,8 +163,10 @@ public final class ProjectSession {
 
     /// - Parameter recoveredName: what Undo calls going back to the last save after a crash.
     public init(
-        _ opened: OpenedProject, recoveredName: String = "Recovered writing", ids: IdentityMaker = IdentityMaker()
+        _ opened: OpenedProject, recoveredName: String = "Recovered writing", ids: IdentityMaker = IdentityMaker(),
+        attention: WritingAttention = WritingAttention()
     ) {
+        self.attention = attention
         package = opened.package
         isOnlyLooking = false
         isTrial = false
@@ -165,6 +184,9 @@ public final class ProjectSession {
         heldFromBefore = opened.isJournalBehind ? opened.package.project : nil
         recordedState = opened.package.savedState
         self.ids = ids
+        let address = opened.package.location?.standardizedFileURL.path
+        memory.decide(for: &package, at: address)
+        package.takeRemovals(Set(memory.removed.filter { $0.file == address }.flatMap(\.pictures).compactMap { AssetName($0) }))
         savedProject = opened.isNew || opened.package.savedState != nil ? opened.package.project : nil
         if case .broughtBack(let saved) = opened.recovery {
             savedProject = saved
@@ -172,6 +194,7 @@ public final class ProjectSession {
             history.record(recoveredName, before: saved)
         }
         if opened.isJournalBehind { trouble = [.journalStopped] }
+        rememberFile()
         Readings.isWanted(opened.package.project.id, in: opened.folders)
     }
 
@@ -190,6 +213,7 @@ public final class ProjectSession {
 
     private init(outOfFile project: Project, folders: WorkFolders, besides owner: ProjectSession?, isTrial: Bool) {
         self.owner = owner
+        attention = WritingAttention()
         looked = project
         package = ProjectPackage(project: project)
         isOnlyLooking = !isTrial
@@ -292,6 +316,7 @@ public final class ProjectSession {
     public func onTrouble(_ tell: @escaping () -> Void) { troubleHandler = tell }
 
     private func tell(_ cause: Change.Cause, previous: Project) {
+        for watch in watches { watch.look(at: project) }
         observers.removeAll { $0.owner() == nil }
         let change = Change(cause: cause, previous: previous)
         for observer in observers { observer.tell(change) }
@@ -378,6 +403,7 @@ public final class ProjectSession {
             self.run = nil
         }
         schedule()
+        if isWriting || run?.kind.isTyping == true { attention.wrote() }
         tell(.edit, previous: previous)
         return after
     }
@@ -471,24 +497,29 @@ public final class ProjectSession {
 
     /// The file was changed by something else, and this is how it is now. Nothing waits in here, so there is no moment
     /// in which a letter could be typed and lost.
-    /// - Returns: false if nothing happened. Either there is unsaved writing, and the author has to say what they want, or
-    ///   the new file has not arrived far enough to say what is in it. Until it has, no save goes over it.
+    /// - Returns: false if nothing happened. Either something here has to be kept first (`goBack`), or the new file has not
+    ///   arrived far enough to say what is in it. Until it has, no save goes over it.
     @discardableResult
     public func reload(_ fresh: ProjectPackage) -> Bool {
         finishComposing()
-        if hasUnsavedChanges || !fresh.canReplace(package) { return false }
+        if hasToBeKept(before: fresh) || !fresh.canReplace(package) { return false }
         show(fresh)
         return true
     }
 
-    /// The author chose the file over what is here. What is here is saved as a version in that file first.
+    /// Whether something here would be gone with this state of the file: unsaved writing, or what the author chose to keep
+    /// of a part whose newer one has come after all.
+    public func hasToBeKept(before fresh: ProjectPackage) -> Bool { hasUnsavedChanges || package.wouldBeLost(in: fresh) }
+
+    /// The author chose the file over what is here, or a part they had stopped waiting for has come. What
+    /// is here is saved as a version in that file first.
     ///
     /// Until that is done and nothing was written meanwhile, this session goes on from the file as it knew it before. So
     /// when this throws, or the app is gone in the middle of it, the file is still the one that something else changed:
     /// no save from here goes over it, and the writing from here is still unsaved.
     public func goBack(to fresh: ProjectPackage, keeping name: String) async throws(VersionFailure) {
         finishComposing()
-        guard hasUnsavedChanges else { return show(fresh) }
+        guard hasToBeKept(before: fresh) else { return show(fresh) }
         guard fresh.access == .editable, isEditable else { throw .readOnly }
         file.goBack(true)
         defer {
@@ -520,6 +551,7 @@ public final class ProjectSession {
         file.forget()
         package = fresh
         package.keepOpenParts(of: open)
+        rememberFile()
         savedProject = project
         history = ProjectHistory()
         run = nil
@@ -527,6 +559,78 @@ public final class ProjectSession {
         recordedProject = nil
         schedule()
         tell(.travel(nil), previous: previous)
+    }
+
+    // MARK: Parts that something is still to come for
+
+    /// What the version is called that has what the author kept.
+    public nonisolated static let keptName = "What you kept"
+
+    /// The author doesn't want to wait for them any longer. What is here of all of them is saved as the ordinary part, and
+    /// from then on it can be written in like any other. What it is now is also a version: if the one that was to come does
+    /// come one day, it is shown, and this is still there.
+    ///
+    /// Until the save is done nothing has changed, neither here nor in the file.
+    public func keepWhatIsHere(naming name: String) async throws(VersionFailure) {
+        guard isEditable else { throw .readOnly }
+        if isKeeping { return }
+        isKeeping = true
+        defer { isKeeping = false }
+        finishComposing()
+        var copy = await snapshot(), ids = IdentityMaker()
+        // It can have come since the author last looked.
+        guard copy.isWaiting else { return }
+        copy.keepWhatIsHere()
+        copy.keepVersion(named: ExactString(name), reason: .replaced, at: .now, ids: &ids)
+        do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
+        // The next launch has to know of the decision.
+        await flush()
+    }
+
+    /// The author brought something back from a version. Where something was still to come, they have decided.
+    func keepWhatIsHere(broughtBackIn before: Project) {
+        package.keepWhatIsHere(broughtBackIn: before)
+        rememberFile()
+    }
+
+    func watchPictures(_ names: Set<AssetName>) -> PictureWatch {
+        let watch = PictureWatch(names)
+        watch.look(at: project)
+        watches.append(watch)
+        return watch
+    }
+
+    func stopWatching(_ watch: PictureWatch) { watches.removeAll { $0 === watch } }
+
+    /// Tells the journal what the next save makes of the text, because the open book follows only after it.
+    func plan(removing pictures: Set<AssetName>, from before: Project, to after: Project) async {
+        let earlier = recording
+        let task = Task {
+            await earlier?.value
+            if isClosed { return }
+            await journal.plan(removing: pictures, in: package, from: before, to: after, for: isUnnamed ? nil : package.location)
+        }
+        recording = task
+        await task.value
+    }
+
+    /// Whether saving is refused because the author wrote in a part that something is still to come for.
+    public var isHeldUp: Bool { isEditable && package.isHeldUp }
+
+    /// How many parts came although the author had stopped waiting for them, and whether what they kept is a version.
+    public var cameAfterAll: (count: Int, isVersion: Bool)? {
+        package.cameAfterAll.isEmpty ? nil : (package.cameAfterAll.count, package.hasKeptVersions)
+    }
+
+    /// What this Mac has to know about the file when the project is opened again.
+    private func rememberFile() {
+        if let file = package.location?.standardizedFileURL.path {
+            memory.passedOver = memory.passedOver.filter { $0.file != file }
+                + package.passedOver.sorted { $0.key < $1.key }.map { .init(file: file, path: $0.key, expected: $0.value) }
+            let pictures = package.removalsToRemember.map(\.description).sorted()
+            memory.removed = memory.removed.filter { $0.file != file } + (pictures.isEmpty ? [] : [.init(file: file, pictures: pictures)])
+        }
+        if let state = package.wholeState { memory.wholeState = state }
     }
 
     // MARK: Safety
@@ -626,6 +730,7 @@ public final class ProjectSession {
         let late = package.lateParts.subtracting(known)
         if !late.isEmpty { history.takeIn { [package] in package.addLateParts(late, to: &$0) } }
         savedProject = saved.project
+        rememberFile()
         fileState = .there
         // The journal now has to start from the new file, even if nothing is typed again.
         schedule()
@@ -667,6 +772,10 @@ public final class ProjectSession {
 
     /// The Finder moved or renamed the file while it is open. Versions and pictures are read from there now.
     public func fileMoved(to url: URL) {
+        if let old = package.location, old.standardizedFileURL.path != url.standardizedFileURL.path {
+            memory.move(from: old.standardizedFileURL.path, to: url.standardizedFileURL.path)
+            KeptParts(project.id, at: old, in: folders).move(to: KeptParts(project.id, at: url, in: folders))
+        }
         package.moved(to: url)
         file.moved(to: url)
         note(url)

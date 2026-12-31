@@ -90,7 +90,7 @@ extension SidebarController: NSTextFieldDelegate {
 extension SidebarController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard let row = outline.item(atRow: outline.clickedRow) as? Row, row.item.id.section != nil else { return menu.items = [] }
-        menu.items = WritingMenu.rowCommands(for: row.item.id, labels())
+        menu.items = WritingMenu.rowCommands(for: row.item.id, labels(), areUsed: usesLabels())
     }
 }
 

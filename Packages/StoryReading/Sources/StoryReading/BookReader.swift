@@ -1,6 +1,7 @@
 import Foundation
 import ProjectModel
 import ProjectSession
+import StoryFacts
 import StoryMemory
 
 /// Reads one open project in the background and holds what is known about it.
@@ -39,14 +40,15 @@ public final class BookReader {
     ///   - session: a project that is open to be written in, not one that is only looked at.
     ///   - model: nil to go without.
     ///   - secondOpinion: another reader, such as the engine, that supports or questions what belongs together.
+    ///   - source: another reader that says what the book says, also what is only concluded from it.
     public init(
-        _ session: ProjectSession, model: ReadingModel?, secondOpinion: (any SecondOpinion)? = nil,
+        _ session: ProjectSession, model: ReadingModel?, secondOpinion: (any SecondOpinion)? = nil, source: (any FactSource)? = nil,
         conditions: any ReadingConditions = MacConditions(), pace: ReadingPace = ReadingPace()
     ) {
         self.session = session
         self.pace = pace
         file = ReadingFile(session.folders.reading(session.project.id), project: session.project.id)
-        worker = ReadingWorker(model: model, secondOpinion: secondOpinion, conditions: conditions, pace: pace, file: file)
+        worker = ReadingWorker(model: model, secondOpinion: secondOpinion, source: source, conditions: conditions, pace: pace, file: file)
         session.observe(self) { [weak self] in self?.projectChanged($0.previous) }
         session.beforeClosing(self) { [weak self] in await self?.close() }
         start()
@@ -179,6 +181,7 @@ public final class BookReader {
         follower = nil
         // The new reading knows the answers by itself. One that is still asked was not enough.
         settled = [:]
+        session.names.words = new.spellings
         tell(.reading)
     }
 

@@ -77,11 +77,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
         page.isEditable = session.isEditable
         page.isAutomaticLinkDetectionEnabled = false
         page.isAutomaticDataDetectionEnabled = false
-        page.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
-        page.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
-        page.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
-        page.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
-        page.isContinuousSpellCheckingEnabled = true
+        page.checks(for: session)
         page.writingToolsBehavior = .none
         page.inlinePredictionType = .no
 
@@ -187,8 +183,9 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
 
     // MARK: The project and the page
 
+    /// Right behind its number, where Undo leads.
     private var place: ProjectSession.Place? {
-        session.project.sections[section]?.footnote(note).map { .init(section: section, range: $0.position..<($0.position + 1)) }
+        session.project.sections[section]?.footnote(note).map { .init(section: section, range: ($0.position + 1)..<($0.position + 1)) }
     }
 
     private func attributes(_ header: BlockHeader, _ marks: Marks) -> [NSAttributedString.Key: Any] {

@@ -42,6 +42,7 @@ final class WordsPanel: NSObject {
             do { try session.setTarget(words, for: target) } catch { NSSound.beep() }
         }
         model.onHistory = { [weak self] in self?.show(.history) }
+        model.onLeave = { [weak self] in self?.close() }
         NotificationCenter.default.addObserver(self, selector: #selector(dayChanged), name: .NSCalendarDayChanged, object: nil)
     }
 
@@ -68,6 +69,7 @@ final class WordsPanel: NSObject {
         guard page == .history else {
             history = nil
             // Made anew, so that nothing typed the last time is still there.
+            model.typing = nil
             let holder = NSHostingController(rootView: WordsView(model: model))
             holder.sizingOptions = .preferredContentSize
             return turn(to: holder, holder.sizeThatFits(in: NSSize(width: 1000, height: 1000)))
@@ -177,8 +179,12 @@ final class WordsModel {
 
     var rows: [Row] = []
     var isEditable = true
+    /// The target that has a box to type in. It opens with a click, never with the panel.
+    var typing: WordTarget?
     @ObservationIgnored var onAim: (WordTarget, Int?) -> Void = { _, _ in }
     @ObservationIgnored var onHistory: () -> Void = {}
+    /// Escape, while a target is typed.
+    @ObservationIgnored var onLeave: () -> Void = {}
 }
 
 struct WordsView: View {
@@ -202,16 +208,18 @@ struct WordsView: View {
                         Text(row.name)
                         Text(row.count).monospacedDigit().foregroundStyle(.secondary).gridColumnAlignment(.trailing)
                     }
-                    AimField(row: row, isEditable: model.isEditable) { model.onAim(row.target, $0) }
+                    AimCell(model: model, row: row)
                 }
                 .help(row.target == .day ? "Opens the writing history. The words you type or dictate count. Pasted and dropped ones, and those from a file, are in the history as brought in." : "")
             }
             // Beside a target it would seem to be missing words on a day with a lot of pasting.
-            GridRow {
-                Text("Today’s target counts only the words you write.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .gridCellColumns(3)
+            if model.rows.contains(where: { $0.target == .day && $0.aim != nil }) {
+                GridRow {
+                    Text("Today’s target counts only the words you write.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .gridCellColumns(3)
+                }
             }
         }
         .lineLimit(1)
@@ -257,45 +265,37 @@ private struct RowButtonStyle: ButtonStyle {
     }
 }
 
-/// A number, or nothing for no target.
-private struct AimField: View {
+/// The target as a plain number, or a dash for none. The box to type in is there only once the author clicks it, and it
+/// lies over the number, so that nothing else moves.
+private struct AimCell: View {
+    let model: WordsModel
     let row: WordsModel.Row
-    let isEditable: Bool
-    let onAim: (Int?) -> Void
-    @State private var text = ""
-    @FocusState private var isFocused: Bool
 
-    private var shown: String { row.aim?.formatted() ?? "" }
+    private var isTyping: Bool { model.typing == row.target }
+    private var name: String { "Target for \(row.name.prefix(1).lowercased() + row.name.dropFirst())" }
 
     var body: some View {
-        TextField("None", text: $text)
-            .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.trailing)
-            .monospacedDigit()
-            .frame(width: 84)
-            .focused($isFocused)
-            .disabled(!isEditable)
-            .accessibilityLabel("Target for \(row.name.prefix(1).lowercased() + row.name.dropFirst())")
-            .accessibilityHint(row.target == .day ? "Counts only the words you write" : "")
-            .onAppear { text = shown }
-            // Undone, or set in another way.
-            .onChange(of: row.aim) { text = shown }
-            // Return is the end of typing, so Undo takes back the target next.
-            .onSubmit {
-                commit()
-                isFocused = false
+        Button { model.typing = row.target } label: {
+            Text(row.aim?.formatted() ?? "–")
+                .monospacedDigit()
+                .foregroundStyle(row.aim == nil ? .secondary : .primary)
+                .frame(width: 72, alignment: .trailing)
+        }
+        .buttonStyle(RowButtonStyle())
+        .disabled(!model.isEditable)
+        .opacity(isTyping ? 0 : 1)
+        .accessibilityHidden(isTyping)
+        .accessibilityLabel(name)
+        .accessibilityValue(row.aim?.formatted() ?? "None")
+        .accessibilityHint(row.target == .day ? "Counts only the words you write" : "")
+        .overlay {
+            if isTyping {
+                TargetBox(name: name, words: row.aim) { model.onAim(row.target, $0) } onEnd: {
+                    // Another one can have been clicked by then.
+                    if isTyping { model.typing = nil }
+                } onLeave: { model.onLeave() }
+                .padding(.horizontal, -6)
             }
-            .onChange(of: isFocused) { if !isFocused { commit() } }
-            .onDisappear(perform: commit)
-    }
-
-    private func commit() {
-        guard text != shown else { return }
-        let digits = text.compactMap(\.wholeNumberValue).prefix(8)
-        // Something was typed that is no number, so the target stays as it was.
-        if digits.isEmpty, !text.allSatisfy(\.isWhitespace) { return text = shown }
-        let words = digits.reduce(0) { $0 * 10 + $1 }
-        text = words > 0 ? words.formatted() : ""
-        onAim(words > 0 ? words : nil)
+        }
     }
 }

@@ -1,11 +1,14 @@
 import Foundation
 import ProjectFile
 import ProjectModel
+import Synchronization
 
 /// Where a picture is shown.
 public struct PictureUse: Hashable, Sendable {
     public let timesInBook: Int
     public let versions: Int
+    /// Another part of the project may still arrive and show it.
+    public var mayBeInLatePart = false
 }
 
 /// Taking pictures out of the file for good, because the author chose to. Which may go is decided by the save itself
@@ -23,7 +26,10 @@ extension ProjectSession {
 
     public func use(of picture: AssetName) async throws(VersionFailure) -> PictureUse {
         try await look { package in
-            PictureUse(timesInBook: package.project.count(of: picture), versions: try package.versions(showing: picture).count)
+            let found = try package.versions(showing: picture)
+            return PictureUse(
+                timesInBook: package.project.count(of: picture), versions: found.versions.count, mayBeInLatePart: found.mayBeInLatePart
+            )
         }
     }
 
@@ -50,8 +56,15 @@ extension ProjectSession {
         var copy = await snapshot(), ids = IdentityMaker()
         let before = copy.project
         copy.removePictures(names)
+        // The book has to stay without them until the file does.
+        let watch = watchPictures(names)
+        defer { stopWatching(watch) }
+        if !fromBook { copy.isShownAgain = { watch.isShown } }
         do {
-            if fromBook { try remove(names, from: &copy.project, &ids) }
+            if fromBook {
+                try remove(names, from: &copy.project, &ids)
+                await plan(removing: names, from: before, to: copy.project)
+            }
             try await save(copy)
         } catch { throw VersionFailure(error, file: package.location) }
 
@@ -67,6 +80,18 @@ extension ProjectSession {
     }
 }
 
+/// Pictures that are leaving the file and that the book must not show by then. The book changes on the main thread, and the
+/// save looks from its own.
+final class PictureWatch: Sendable {
+    let names: Set<AssetName>
+    private let shown = Atomic(false)
+
+    init(_ names: Set<AssetName>) { self.names = names }
+
+    var isShown: Bool { shown.load(ordering: .sequentiallyConsistent) }
+    func look(at project: Project) { shown.store(!names.isDisjoint(with: project.pictures), ordering: .sequentiallyConsistent) }
+}
+
 // MARK: - Words
 
 extension PictureUse {
@@ -80,6 +105,7 @@ extension PictureUse {
         default: "\(versions) older versions have it too. They keep the caption and show a note in its place."
         }
         words.append(older)
+        if mayBeInLatePart { words.append("If another part of the project still arrives, it shows a note in its place.") }
         words.append("This can’t be undone.")
         return Explanation("Remove this picture from all versions?", words.joined(separator: " "))
     }
@@ -93,6 +119,8 @@ extension SparePicture {
         switch names.count {
         case 0:
             switch daysLeft {
+            case nil where mayBeInDamaged: "In no version. It stays, because something damaged may have shown it"
+            case nil where mayBeInLatePart: "In no version. It stays, because another part may still arrive"
             case nil: "In no version. Undo can still bring it back"
             case 0?: "In no version, goes by itself with the next save"
             case 1?: "In no version, goes by itself in 1 day"
@@ -112,6 +140,12 @@ extension SparePicture {
 
 extension [SparePicture] {
     public var bytes: Int { reduce(0) { $0 + $1.bytes } }
+
+    /// What removing them does, before it is done.
+    public var consequence: String {
+        let late = contains(where: \.mayBeInLatePart) ? " If another part of the project still arrives, it shows the same note." : ""
+        return "The older versions keep the captions and show a note in place of each picture.\(late) This can’t be undone."
+    }
 
     /// Says it plainly when there is nothing to gain.
     public static var nothing: Explanation {

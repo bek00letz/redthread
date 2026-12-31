@@ -76,6 +76,17 @@ struct FoundTests {
         bench.check()
     }
 
+    /// A search selects what it found, as everywhere on the Mac. The author didn't, so it isn't selected when they come back.
+    @Test func whatWasFoundIsNotSelectedLater() throws {
+        let match = try #require(result.matches.first { $0.text.kind == .words })
+        bench.editor.go(to: match)
+        let end = bench.page.selectedRange().upperBound
+        #expect(bench.page.selectedRange().length > 0)
+        bench.editor.show(try #require(bench.session.project.outline.all.first { $0 != match.text.section && bench.session.project.sections[$0] != nil }))
+        bench.editor.show(match.text.section)
+        #expect(bench.page.selectedRange() == NSRange(location: end, length: 0))
+    }
+
     @Test func theTitleIsMarkedWhereItsWordsAre() throws {
         let match = try #require(result.matches.first { $0.text.kind == .title })
         bench.editor.go(to: match)

@@ -8,6 +8,8 @@ on:
       - "Packages/ProjectCore/**"
       - "Packages/ProjectSession/**"
       - "Packages/ProjectEditor/**"
+      - "Packages/Story*/Package.swift"
+      - "Packages/Story*/Sources/**"
       - "Packages/WordFiles/Package.swift"
       - "Packages/WordFiles/Sources/**"
       - ".github/workflows/app.yml"
@@ -116,7 +118,7 @@ jobs:
         if: always() && steps.window.outcome == 'failure'
         run: |
           sw_vers
-          log show --last 20m --style compact --predicate 'subsystem == "Rehearsal"' | tail -200
+          log show --last 90m --style compact --predicate 'subsystem == "Rehearsal"' | tail -3000
       - name: Look at it with more contrast
         id: contrast
         # Not after a cancel: the tests that were stopped can still be running, and would start and quit the same app.
@@ -130,6 +132,7 @@ jobs:
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
             -only-testing:AppUITests/WindowTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/InspectorTests/testPicturesWithMoreContrast \
+            -only-testing:AppUITests/PeopleTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/LibraryTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/VersionTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/FindTests/testPicturesWithMoreContrast \

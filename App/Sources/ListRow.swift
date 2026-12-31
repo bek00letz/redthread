@@ -11,6 +11,8 @@ protocol ListCell: NSView {
 /// a click does. The row's own view can't be the one: it would lie over the row, and nothing that points at the row reaches it.
 final class RowWords: NSTextField {
     var onPress: () -> Bool = { false }
+    /// What else can be done with the row.
+    var spokenActions: () -> [NSAccessibilityCustomAction] = { [] }
 
     override class var cellClass: AnyClass? {
         get { Cell.self }
@@ -20,6 +22,37 @@ final class RowWords: NSTextField {
     /// VoiceOver only knows the cell.
     private final class Cell: NSTextFieldCell {
         override func accessibilityPerformPress() -> Bool { (controlView as? RowWords)?.onPress() ?? false }
+        override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { (controlView as? RowWords)?.spokenActions() }
+    }
+}
+
+/// A list that Escape leaves at any moment.
+class LeavableTable: NSTableView {
+    override func keyDown(with event: NSEvent) { if !passesOnEscape(event) { super.keyDown(with: event) } }
+}
+
+/// And one that Return opens.
+final class KeyTable: LeavableTable {
+    var onReturn: () -> Void = {}, onEscape: () -> Void = {}
+
+    override func keyDown(with event: NSEvent) {
+        switch event.specialKey {
+        case .carriageReturn, .enter, .newline: onReturn()
+        default: super.keyDown(with: event)
+        }
+    }
+
+    override func cancelOperation(_ sender: Any?) { onEscape() }
+}
+
+extension NSTableView {
+    /// Escape leaves a list also right after a letter. AppKit looks for a row by its letters, and for a moment takes Escape
+    /// for the end of that, so the first one did nothing.
+    /// - Returns: whether it was Escape, and went where a list sends it that had no letter before.
+    func passesOnEscape(_ event: NSEvent) -> Bool {
+        guard event.charactersIgnoringModifiers == "\u{1B}" else { return false }
+        nextResponder?.keyDown(with: event)
+        return true
     }
 }
 

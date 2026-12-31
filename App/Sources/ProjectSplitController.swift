@@ -37,6 +37,8 @@ final class ProjectSplitController: NSSplitViewController {
     private var areSidesMoving = false
     private var waitingForSides: [() -> Void] = []
     private var updating: DispatchWorkItem?
+    /// The rows or the count are not yet what the project is.
+    private var isBehind = false
     private var remembering: DispatchWorkItem?
 
     var onMessage: (Message) -> Void = { _ in }
@@ -47,7 +49,7 @@ final class ProjectSplitController: NSSplitViewController {
         contents = Contents(session.project)
         words = WordsPanel(session)
         sidebar = SidebarController(folding: session.memory.folding)
-        inspector = InspectorController(session)
+        inspector = InspectorController(session, model: Product.readingModel)
         let known = UserDefaults.standard
         fit = WindowFit(
             sidebar: SidebarFit(
@@ -98,6 +100,7 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.outline.onLeaveBeside = { [weak self] in self?.openChosenBeside() }
         sidebar.onLeave = { [weak self] in self?.editor?.focus() }
         sidebar.labels = { [weak self] in self?.session.project.labels ?? [] }
+        sidebar.usesLabels = { [weak self] in self?.usesLabels ?? false }
         sidebar.footer.filters = { WritingMenu.filters(session.project.labels) }
         sidebar.footer.onShowAll = { [weak self] in self?.show(only: nil) }
         words.name = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
@@ -112,6 +115,7 @@ final class ProjectSplitController: NSSplitViewController {
         host.canAdd = session.isEditable
         // Before the page hears of a change, because the page asks what its chapter is called.
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        session.attention.observe(self) { [weak self] in self?.attentionChanged($0) }
         UndoDesk.shared.follow(session) { [weak self] in self?.viewIfLoaded?.window }
     }
 
@@ -182,9 +186,13 @@ final class ProjectSplitController: NSSplitViewController {
 
     private func moveSides(to widths: [WindowFit.Side: Double]) {
         let new = Set(widths.keys), leaving = shownSides.subtracting(new), coming = new.subtracting(shownSides)
+        session.attention.turned()
         shownSides = new
+        // Whatever the author only looked at from there.
+        if leaving.contains(.inspector) { editor?.comeBack() }
         for side in leaving { keyboard?.leave(panel(side)) }
         if leaving.contains(.sidebar) { words.close() }
+        if leaving.contains(.inspector) { followInInspector() }
         if coming.contains(.inspector) { followInInspector() }
         guard view.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             // Those that leave go first, so that the window never has to hold all of them.
@@ -235,13 +243,14 @@ final class ProjectSplitController: NSSplitViewController {
         for side in sides { item(side)?.maximumThickness = SidebarFit.most }
     }
 
-    private func rememberSides() {
+    func rememberSides() {
         let known = UserDefaults.standard
         known.set(fit.sidebar.width, forKey: Remembered.width)
         known.set(fit.isHidden(.sidebar), forKey: Remembered.isHidden)
         known.set(fit.inspector.width, forKey: Remembered.inspectorWidth)
         // The sidebar is the same in every window. The inspector belongs to the one it was opened in.
-        session.memory.isInspectorOpen = !fit.isHidden(.inspector)
+        // Only the author's own note comes back with the book. Everything else there is opened by hand.
+        session.memory.isInspectorOpen = !fit.isHidden(.inspector) && inspector.page == .scene
     }
 
     override func splitViewDidResizeSubviews(_ notification: Notification) {
@@ -310,6 +319,7 @@ final class ProjectSplitController: NSSplitViewController {
     func start() {
         fitSidebar()
         sidebar.show(contents, workingIn: rememberedPlace.flatMap { SectionID($0.section) } ?? session.firstToWrite)
+        offerLabels()
         countWords()
         if session.project.sections.isEmpty { return host.show(nil) }
         openPages()
@@ -358,6 +368,7 @@ final class ProjectSplitController: NSSplitViewController {
             for page in pages?.pages ?? [] { page.textSize = size }
             inspector.jotting.textSize = size
             inspector.lastPlaces.textSize = size
+            inspector.people.textSize = size
         }
         fitSidebar()
     }
@@ -366,21 +377,25 @@ final class ProjectSplitController: NSSplitViewController {
 
     private func projectDidChange(_ change: ProjectSession.Change) {
         let project = session.project, previous = change.previous
-        func shape(_ project: Project) -> [ExactString]? {
+        func shape(_ project: Project, _ isWriting: Bool) -> [ExactString]? {
             guard let id = editor?.section, let section = project.sections[id] else { return nil }
-            return [section.title] + section.scenes.map(\.title)
+            return isWriting ? section.scenes.map { ExactString("\($0.id)") } : [section.title] + section.scenes.map(\.title)
         }
         updating?.cancel()
         if project.sections.isEmpty { find.close() }
-        if change.cause != .edit || project.outline != previous.outline || shape(project) != shape(previous) {
+        // The rows, their names and the count stay as they are until the author rests or turns to the app. Only a row that
+        // comes, goes or moves is there at once, because they did that on purpose.
+        let isWriting = session.attention.state == .writing
+        isBehind = true
+        if change.cause != .edit || project.outline != previous.outline || shape(project, isWriting) != shape(previous, isWriting) {
             updateSidebar()
-        } else {
-            // Letters only change the first words of a scene. The list can wait until the hands rest.
+        } else if !isWriting {
             let work = DispatchWorkItem { [weak self] in self?.updateSidebar() }
             updating = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
         }
         if project.sections.isEmpty {
+            session.attention.turned()
             pages = nil
             fit.hideSecondPage()
             host.show(nil)
@@ -399,7 +414,15 @@ final class ProjectSplitController: NSSplitViewController {
             sidebar.show(contents)
         }
         followCaret()
+        if session.attention.state == .writing { return }
+        isBehind = false
+        offerLabels()
         countWords()
+    }
+
+    private func attentionChanged(_ event: WritingAttention.Event) {
+        if event == .rested || event == .turned, isBehind { updateSidebar() }
+        if event == .turned { closeEmptyBar() }
     }
 
     func authorMoved() {
@@ -411,7 +434,14 @@ final class ProjectSplitController: NSSplitViewController {
     /// The keyboard went to another view of the window.
     func keyboardMoved(to view: NSView, from before: NSView?) {
         if view === sidebar.outline, before !== view { placeBeforeList = editor?.place }
+        if !isOnPage(view) { session.attention.turned() }
         pages?.keyboardMoved(to: view)
+    }
+
+    /// In the text or the title of a chapter, on either page.
+    func isOnPage(_ view: NSView?) -> Bool {
+        guard let view, let pages = pages?.viewIfLoaded else { return false }
+        return view.isDescendant(of: pages)
     }
 
     func rememberSoon() {
@@ -427,18 +457,22 @@ final class ProjectSplitController: NSSplitViewController {
         editor?.focus()
     }
 
-    /// - Parameter isInTheMiddle: for somewhere the author has not been for a while, with what they wrote before it above.
-    func show(_ place: ProjectSession.Place, isInTheMiddle: Bool = false) {
+    /// - Parameters:
+    ///   - isInTheMiddle: for somewhere the author has not been for a while, with what they wrote before it above.
+    ///   - isOnlyLooking: they come back to where they wrote.
+    func show(_ place: ProjectSession.Place, isInTheMiddle: Bool = false, isOnlyLooking: Bool = false) {
         guard let editor, let section = session.project.sections[place.section] else { return }
         let caret = section.spot(at: min(place.range.lowerBound, section.length))
-        editor.show(place.section, at: WritingPlace(
+        let there = WritingPlace(
             section: place.section, caret: caret, selected: place.range.count, top: isInTheMiddle ? caret : nil,
             topDistance: isInTheMiddle ? host.view.safeAreaRect.height / 2 : 0
-        ))
+        )
+        if isOnlyLooking { editor.look(around: there) } else { editor.show(place.section, at: there) }
     }
 
     /// Something else takes the writing's place in the window. A search stays behind with nobody to close it, so it ends.
     func putAway() {
+        session.attention.turned()
         editor?.finishTyping()
         find.close()
         rememberPlace()
@@ -456,7 +490,7 @@ final class ProjectSplitController: NSSplitViewController {
         guard let editor else { return }
         let isElsewhere = sidebar.marked?.section != editor.section || sidebar.marked?.scene != editor.scene
         sidebar.mark(editor.section, scene: editor.scene)
-        if isElsewhere { showWords() }
+        if isElsewhere { if session.attention.state == .writing { isBehind = true } else { showWords() } }
         followInInspector()
     }
 

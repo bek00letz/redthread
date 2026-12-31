@@ -58,7 +58,12 @@ public struct OpenedProject: Sendable {
     ) throws -> OpenedProject {
         var package = try ProjectPackage.open(url)
         let id = package.project.id
-        if !isUnnamed { folders.forgetNamedDraft(id, nowAt: url) }
+        var memory = WindowMemory.read(folders.place(id)) ?? WindowMemory()
+        if !isUnnamed {
+            KeptParts(id, at: url, in: folders).bringBack(into: &package, &memory, folders: folders)
+            folders.forgetNamedDraft(id, nowAt: url)
+            folders.handOverPictures(from: package)
+        }
         let found = JournalClaims.journals(for: id, at: isUnnamed ? nil : url, takesOrphans: takesOrphans, in: folders)
         var recovery = Recovery.nothing, spent: [RecoveryJournal] = [], apart: [ProjectID] = []
         var waiting: [Waiting] = found.unreadable.isEmpty ? [] : [.unreadable]
@@ -140,7 +145,7 @@ public struct OpenedProject: Sendable {
         }
         var opened = OpenedProject(
             package: package, journal: journal, recovery: recovery,
-            memory: WindowMemory.read(folders.place(id)) ?? WindowMemory(), folders: folders, isUnnamed: isUnnamed
+            memory: memory, folders: folders, isUnnamed: isUnnamed
         )
         opened.setApart = apart
         opened.unsettled = unsettled
@@ -291,6 +296,7 @@ public struct OpenedProject: Sendable {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try package.save(to: folders.draftFile(package.project.id))
+            try folders.noteMissing(package.missingPictures(), in: package.project.id)
         } catch {
             if isNew { try? FileManager.default.removeItem(at: folder) }
             throw error

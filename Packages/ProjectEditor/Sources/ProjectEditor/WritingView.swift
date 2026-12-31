@@ -49,11 +49,14 @@ protocol WritingViewOwner: AnyObject {
     func openNote(at position: Int) -> Bool
     /// A click on its number, which also closes it.
     func pressNote(at position: Int) -> Bool
+    /// The page is about to have the keyboard.
+    /// - Parameter isClick: because the author clicked on it.
+    func keyboardComes(isClick: Bool)
 }
 
 /// The page. It lets AppKit do what it is good at, which is typing, input methods, dictation, selection and
 /// spelling, and hands every change of words to its owner.
-class WritingView: NSTextView {
+class WritingView: CheckedView {
     weak var owner: (any WritingViewOwner)?
 
     /// The space above the text, where the title stands.
@@ -112,6 +115,19 @@ class WritingView: NSTextView {
     }
 
     // MARK: Selection
+
+    /// However the keyboard comes here, by a key, a click, a panel that closes or VoiceOver, it comes through this.
+    override func becomeFirstResponder() -> Bool {
+        owner?.keyboardComes(isClick: isBeingClicked)
+        return super.becomeFirstResponder()
+    }
+
+    private var isBeingClicked: Bool {
+        guard let event = NSApp?.currentEvent, [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type), event.window === window
+        else { return false }
+        // A panel can lie over the page.
+        return window?.contentView?.superview?.hitTest(event.locationInWindow)?.isDescendant(of: self) == true
+    }
 
     override func setSelectedRanges(
         _ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool
@@ -454,6 +470,7 @@ class WritingView: NSTextView {
         let text = super.accessibilityAttributedString(for: range)
         let marks = (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
             + (owner?.foundMarks.words ?? []).map { ($0.range, $0.isCurrent ? "found, current" : "found") }
+            + [owner?.foundMarks.looked].compactMap { $0.map { ($0, "marked") } }
         guard let text, !marks.isEmpty else { return text }
         let spoken = NSMutableAttributedString(attributedString: text)
         for (place, word) in marks {

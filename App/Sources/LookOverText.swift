@@ -12,7 +12,7 @@ final class LookOverText: NSViewController {
     private var lines: [Arrangement.Line] = []
     private var chapterName = "chapter"
     private let table = LookOverTable()
-    private let scroll = NSScrollView()
+    private let scroll = MarginScroll()
 
     override func loadView() {
         let column = NSTableColumn(identifier: .init("Paragraph"))
@@ -33,9 +33,8 @@ final class LookOverText: NSViewController {
         table.setAccessibilityLabel("Text")
         table.setAccessibilityIdentifier("LookOverText")
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.backgroundColor = .textBackgroundColor
+        scroll.standsOnPage()
+        scroll.automaticallyAdjustsContentInsets = true
         scroll.contentInsets.bottom = 24
         view = scroll
     }
@@ -84,7 +83,7 @@ extension LookOverText: NSTableViewDataSource, NSTableViewDelegate {
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { !lines[row].isBefore }
 }
 
-private final class LookOverTable: NSTableView {
+private final class LookOverTable: LeavableTable {
     var onReturn: () -> Void = {}
 
     override func keyDown(with event: NSEvent) {
