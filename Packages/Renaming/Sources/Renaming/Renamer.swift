@@ -400,7 +400,9 @@ struct Search {
     /// The memory keeps a name apart as long as it doesn't know whose it is. Once the author said that everyone with it is one
     /// person, that is nobody else, unless they made a card for them.
     private func isNobodyElse(_ other: ItemID, _ form: NameForm) -> Bool {
-        settled.contains(form.old) && !cards.contains(other) && record.entity(other)?.names.allSatisfy { $0.text == form.old } ?? false
+        settled.contains(form.old) && !cards.contains(other) && record.entity(other)?.names.allSatisfy { other in
+            other.text == form.old || other.text.split(separator: " ").drop { LanguageRules.titles.contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters)) }.joined(separator: " ") == form.old
+        } ?? false
     }
 
     /// Whether there are such others, so that only the author's word about everyone makes a place sure.
@@ -545,11 +547,22 @@ struct Search {
     private func speaks(_ hit: Range<Int>, _ words: [Word], _ language: RenameLanguage) -> Bool {
         let at = hit.lowerBound, last = words[hit.upperBound - 1], after = hit.upperBound < words.count ? words[hit.upperBound] : nil
         guard last.end == last.range.upperBound else { return false }
+        if isAddressed(hit, words, language) { return true }
         if at > 0, words[at].gap == " ", language.onlyPeople.contains(words[at - 1].key), words[at - 1].gap.contains(where: { "”’\"'»".contains($0) }),
            after.map({ $0.gap != " " || !$0.isCapitalised }) ?? true { return true }
         guard let after, after.gap == " ", language.onlyPeople.contains(after.key) || language.selves.contains(after.key) else { return false }
         // Not "the Marta sighed", nor "Port Marta sighed".
         return at == 0 || isFirst(at, words) || !words[at - 1].isCapitalised && !LanguageRules.articles.contains(words[at - 1].key.lowercased())
+    }
+
+    /// "My dear Marta," is what somebody says to her.
+    private func isAddressed(_ hit: Range<Int>, _ words: [Word], _ language: RenameLanguage) -> Bool {
+        func isDear(_ at: Int) -> Bool { language.dear.contains(words[at].key.lowercased()) }
+        guard hit.lowerBound > 0, words[hit.lowerBound].gap == " ", isDear(hit.lowerBound - 1), words[hit.upperBound - 1].end == words[hit.upperBound - 1].range.upperBound,
+              hit.upperBound == words.count || words[hit.upperBound].gap.first.map({ ",.!?;:”’\"—".contains($0) }) ?? false else { return false }
+        var at = hit.lowerBound - 1
+        while at > 0, isDear(at - 1) { at -= 1 }
+        return isFirst(at, words) || language.dearTo.contains(words[at - 1].key.lowercased())
     }
 
     /// "The Marta", "the ferry Marta", "lived in Marta", "the streets of Marta", "the train to Marta"
@@ -558,8 +571,13 @@ struct Search {
         let key = words[at - 1].key.lowercased(), near = words[max(0, at - 6)..<min(words.count, at + 5)].map { $0.key.lowercased() }
         if LanguageRules.articles.contains(key) || language.things.contains(key) { return true }
         if at > 1, language.of.contains(key), language.partsOfPlaces.contains(words[at - 2].key.lowercased()) { return true }
-        if language.beforePlaces.union(language.to).contains(key), near.contains(where: language.ways.contains) { return true }
+        // "The train to Marta", but not "the journey was new to Marta"
+        let leading = words[max(0, at - 6)..<at - 1].map { $0.key.lowercased() }.split(whereSeparator: language.being.contains).last ?? []
+        if language.to.contains(key), leading.contains(where: language.ways.contains) { return true }
+        if language.beforePlaces.contains(key), near.contains(where: language.ways.contains) { return true }
         guard language.onlyBeforePlaces.contains(key) else { return false }
+        // "Her disappointment in Marta" says nothing about a place.
+        if at > 1, language.feltIn.contains(words[at - 2].key.lowercased()) { return false }
         // "He saw in Marta no sign of it"
         return tag != .personalName || near.contains { language.living.contains($0) || language.going.contains($0) || language.partsOfPlaces.contains($0) || language.things.contains($0) }
     }
@@ -599,12 +617,7 @@ struct Search {
         // "She knew that Marta slept", "all Marta's things"
         if language.that.contains(key(index - 1)), doesSomething { return false }
         if language.all.contains(key(index - 1)), last.end > last.range.upperBound { return false }
-        // "My dear Marta," is what somebody says to her.
-        if language.dear.contains(key(index - 1)), after.map({ $0.gap.first.map { ",.!?;:”’\"—".contains($0) } ?? false }) ?? true {
-            var at = index - 1
-            while at > 0, language.dear.contains(key(at - 1)) { at -= 1 }
-            if isFirst(at, words) || language.dearTo.contains(key(at - 1)) { return false }
-        }
+        if isAddressed(hit, words, language) { return false }
 
         var at = index, hasVerb = false
         while at > 0, at == index || words[at].gap.allSatisfy({ $0.isWhitespace || ",-\u{2010}\u{2011}".contains($0) }) {
@@ -613,7 +626,9 @@ struct Search {
             if LanguageRules.articles.contains(key(at)) || language.tellsApart.contains(key(at)) || tag(at) == .determiner {
                 // "In the morning Marta walked": the phrase belongs to the word that opens the sentence, and she does something. A noun
                 // has to stand right before her, for "in the good Christian lives a doubt" is about a good Christian.
-                let opens = at > 0 && tag(at - 1) == .preposition && (isFirst(at - 1, words) || words[at - 1].gap.contains(","))
+                var from = at - 1
+                while from > 0, tag(from) == .preposition, !isFirst(from, words), !words[from].gap.contains(","), tag(from - 1) == .noun, from > 1, tag(from - 2) == .determiner { from -= 3 }
+                let opens = from >= 0 && tag(from) == .preposition && (isFirst(from, words) || words[from].gap.contains(","))
                 let isAny = language.articles.map { [$0.consonant, $0.vowel].contains(key(at)) } ?? true
                 return !(opens && !isAny && doesSomething && at < index - 1 && tag(index - 1) == .noun)
             }
@@ -639,6 +654,11 @@ struct Search {
         let goesOn = hit.upperBound < words.count && words[hit.upperBound].gap == " " && words[hit.upperBound].isLowercase
             && [.verb, .adverb].contains(tagged(words[hit.upperBound], plain, .lexicalClass, language.code)) && !words[hit.lowerBound].gap.contains("(")
         if isAside(words[hit.lowerBound].gap), hit.lowerBound > 0, !goesOn, language.things.contains(key(hit.lowerBound - 1)) { result.append(.mayBeAThing) }
+        // "Her grandmother, Marta Vance," and "named it for Marta Vance"
+        if isAside(words[hit.lowerBound].gap), hit.lowerBound > 0, !goesOn, language.relatives.contains(key(hit.lowerBound - 1)) { result.append(.mayBeAnother) }
+        if hit.lowerBound > 1, ["for", "after"].contains(key(hit.lowerBound - 1)), words[max(0, hit.lowerBound - 5)..<hit.lowerBound - 1].contains(where: { language.naming.contains($0.key.lowercased()) }) {
+            result.append(.mayBeAnother)
+        }
         guard hit.upperBound < words.count else { return result }
         let next = words[hit.upperBound], near = hit.upperBound..<min(words.count, hit.upperBound + 4)
         if isAside(next.gap), near.contains(where: { index in
@@ -647,6 +667,14 @@ struct Search {
         let afterThe = LanguageRules.articles.contains(key(hit.upperBound)) && next.gap == " " ? hit.upperBound + 1 : hit.upperBound
         let isSameSentence = !next.gap.contains { ".!?…“”„«»\"\u{2028}".contains($0) }
         if isSameSentence, afterThe < words.count, language.tellsApart.contains(key(afterThe)), afterThe > hit.upperBound || next.isCapitalised { result.append(.mayBeAnother) }
+        // "Marta Vance, her grandmother," and "Marta Vance had been her great aunt", but not "Marta, her aunt’s guest,"
+        var said = hit.upperBound
+        while next.gap == " ", said < words.count, words[said].gap == " ", language.being.contains(key(said)) || said == hit.upperBound && key(said) == "had" { said += 1 }
+        if said < words.count, next.gap == ", " || said > hit.upperBound && words[said].gap == " ", language.tellsApart.contains(key(said)) {
+            let further = said..<min(words.count, said + 4)
+            if let at = further.first(where: { language.relatives.contains(key($0)) }), words[at].end == words[at].range.upperBound,
+               words[further.lowerBound..<at + 1].dropFirst().allSatisfy({ $0.gap == " " }) { result.append(.mayBeAnother) }
+        }
         if next.gap == " ", next.key.allSatisfy(\.isNumber) { result.append(.mayBeAnother) }
         // "Marta is a small village", "Jack of all trades"
         if next.gap == " ", language.being.contains(key(hit.upperBound)), words[near].contains(where: { language.things.contains($0.key.lowercased()) }) {

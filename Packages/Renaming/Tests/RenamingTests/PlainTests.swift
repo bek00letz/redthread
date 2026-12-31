@@ -18,7 +18,10 @@ struct PlainTests {
         "“How strange!” cried Marta.", "“My dear Marta, sit down.”", "“Oh, my dear, dear Marta!”", "She knew that Marta had gone.", "It needed all Marta’s patience.",
         "They crossed the river, Marta walked on.", "Marta herself said nothing.", "“No,” said Marta. “My coat is wet.”",
     ])
-    func plain(_ text: String) async throws { #expect(try await sure(plan(text)).count == 1, "\(text)") }
+    func plain(_ text: String) async throws {
+        let plan = try await plan(text)
+        #expect(sure(plan).count == 1, "\(plan.look.map(\.reasons))")
+    }
 
     @Test("A first name with its surname is that person, though the author said nothing yet", arguments: [
         "Marta Vance kept the lamp.", "In the morning Marta Vance walked down to the harbour.", "Bo saw Marta Vance’s coat.",
@@ -31,6 +34,7 @@ struct PlainTests {
         "The *Marta Vance* leaked at the bow.", "Marta Vance & Sons closed.", "Marta Vance, a ship of ten tons, sank.", "They sailed aboard Marta Vance.",
         "It was signed Mrs. Marta Vance.", "Every Marta Vance in the book was dead.", "He won the Marta Vance Prize.", "Marta Vance the elder spoke.",
         "They read “Marta Vance” on the stern.", "In the ferry Marta Vance slept forty men.", "They bought a boat, the Marta Vance, in spring.", "Port Marta Vance was closed.",
+        "It was named for her grandmother, Marta Vance, who died young.", "They had named the child after Marta Vance.", "Marta Vance, her grandmother, had driven it.", "Marta Vance had been her great aunt.", "Marta Vance was her mother.",
         "Marta Vance was built in the spring.", "» No ship leaves without the word of Marta Vance.",
     ])
     func against(_ text: String) async throws {
@@ -51,6 +55,11 @@ struct PlainTests {
         "A letter came from Marta.", "He sat down near Marta.", "They left Marta to walk by herself.", "She went back to Marta.",
     ])
     func somebody(_ text: String) async throws { #expect(try await sure(plan(book + text)).count == 9, "\(text)") }
+
+    @Test("What is felt in her makes no town of her", arguments: [
+        "Her disappointment in Marta did not last. A letter came from Marta.", "The journey was new to Marta. A letter came from Marta.", "Bo had lost his faith in Marta. A letter came from Marta.",
+    ])
+    func felt(_ text: String) async throws { #expect(try await sure(plan(book + text)).count >= 9, "\(text)") }
 
     @Test("But not if there is a town or a ship by that name too", arguments: [
         "They lived in Marta. A letter came from Marta.", "They sailed the Marta. They left Marta at dawn.", "The streets of Marta were wet. They went back to Marta.",

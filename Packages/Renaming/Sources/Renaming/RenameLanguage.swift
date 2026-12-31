@@ -25,10 +25,16 @@ public struct RenameLanguage: Sendable {
     public var onlyBeforePlaces: Set<String> = []
     /// Words that say, not far from a name, that people live there or go there: "lived", "train".
     public var living: Set<String> = [], ways: Set<String> = []
+    /// What "in" follows without going anywhere: "her disappointment in Marta".
+    public var feltIn: Set<String> = []
     /// What only people do, right after a name or right before it: "Marta nodded", "cried Marta". And "herself", as in "Marta herself".
     public var onlyPeople: Set<String> = [], selves: Set<String> = []
     /// "My dear Marta," and the words before "dear" there.
     public var dear: Set<String> = [], dearTo: Set<String> = []
+    /// Whom somebody may be beside a name: "her grandmother, Marta Vance," is a second one who had it first.
+    public var relatives: Set<String> = []
+    /// "Named after Marta Vance"
+    public var naming: Set<String> = []
     /// "That", which also opens what somebody knows, as in "she knew that Marta slept". And "all", as in "all Marta's things".
     public var that: Set<String> = [], all: Set<String> = []
     /// What follows a name in short sentences that say nothing of a place. A name the Mac takes for one in any of them
@@ -74,11 +80,16 @@ public struct RenameLanguage: Sendable {
         result.onlyBeforePlaces = list("in into inside outside through across around via entered throughout within cross crossed crosses crossing")
         result.living = list("live lives lived living born grew stay stays stayed staying house houses inn market mayor work works worked church school streets")
         result.ways = list("train bus ticket road trip journey flight miles ride rode drive drove fly flew sail sailed travel travelled traveled emigrated")
+        result.feltIn = list("disappointment disappointed confidence faith trust trusted trusting confide confided confiding belief believe believed "
+            + "perceive perceived perceiving")
         result.onlyPeople = list("said asked replied answered whispered murmured muttered shouted cried nodded shrugged sighed laughed smiled frowned blushed winced "
             + "grinned sobbed wept yawned blinked swallowed hesitated knelt gasped")
         result.selves = list("herself himself themselves")
         result.dear = list("dear dearest")
         result.dearTo = list("my our your")
+        result.relatives = list("mother father sister brother aunt uncle cousin niece nephew grandmother grandfather grandma grandpa granny gran nan daughter son "
+            + "granddaughter grandson wife husband widow widower ancestor ancestors godmother godfather stepmother stepfather namesake mum mom dad")
+        result.naming = list("name names named naming call calls called calling christen christened")
         result.that = ["that"]
         result.all = ["all"]
         result.plainEndings = [" sat down.", " is small."]
