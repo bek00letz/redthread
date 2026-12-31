@@ -7,6 +7,8 @@ import ProjectSession
 /// pinboard. The same in all of them, and never kept.
 public struct SubjectLook: Equatable {
     public let name: String
+    /// The first name of a person, if the book calls them by it.
+    public var firstName: String?
     /// "Person", or whatever the author calls that kind. For a scene, "Scene".
     public let kind: String
     /// Below the name, such as the chapter of a scene.

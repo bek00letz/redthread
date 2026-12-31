@@ -141,7 +141,8 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
 
     private func look(_ subject: Subject) -> SubjectLook? {
         if let known = looks[subject] { return known }
-        let look = SubjectLook(subject, in: project, contents)
+        var look = SubjectLook(subject, in: project, contents)
+        look?.firstName = desk.guide?.firstName(of: subject)
         looks[subject] = .some(look)
         return look
     }
@@ -149,10 +150,10 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
     func owners(of pin: Pin) -> [SubjectLook] { belongings.owners(of: pin).compactMap(look) }
     func subject(of pin: Pin) -> Subject? { belongings.shown(by: pin) }
 
-    func face(of pin: Pin) -> PinFace { PinFace(pin, owners: owners(of: pin), picture: pin.shows.asset == nil ? .waiting : pictures.shown(pin.shows)) }
+    func face(of pin: Pin) -> PinFace { PinFace(pin, owners: owners(of: pin), picture: pin.shows.asset == nil ? .waiting : pictures.shown(pin.shows, at: PinFace.size(pin.shows, pin.size))) }
 
-    /// Shows what the project has now.
-    func refresh() {
+    /// Shows what the project has now, and what the book calls everybody. Does nothing while nobody sees it.
+    public func refresh() {
         guard isShown, isViewLoaded else { return }
         contents.update(project)
         belongings = project.belongings
@@ -160,7 +161,7 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
         var shown = BoardContents(things: desk.pins.map { pin in
             let id = name(pin.id), at = CGPoint(x: pin.at.x, y: pin.at.y)
             if let someone = subject(of: pin), let look = look(someone) {
-                return BoardThing(id, frame: CGRect(origin: at, size: BoardCard.size), .card(BoardCard(look.name, detail: look.line, kind: look.kind, icon: look.icon, color: look.color)))
+                return BoardThing(id, frame: CGRect(origin: at, size: BoardCard.size), .card(BoardCard(look.name, shortName: look.firstName, detail: look.line, kind: look.kind, icon: look.icon, color: look.color)))
             }
             return thing(id, at, face(of: pin))
         }, threads: (project.board?.threads ?? []).map { thread in
@@ -178,7 +179,7 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
     private func thing(_ id: BoardID, _ at: CGPoint, _ face: PinFace) -> BoardThing {
         BoardThing(id, frame: CGRect(origin: at, size: face.whole), .drawing(BoardDrawing(
             face.spoken, icon: PinFace.icon(face.shows), color: face.color, version: face.version
-        ) { face.draw($0) }))
+        ) { face.draw($0) }), sizing: session.isEditable ? face.sizing : nil)
     }
 
     /// Shows a pin that is there, with a ring around it.
@@ -253,6 +254,18 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
     public func board(_ board: BoardView, didMove move: BoardMove) {
         let places = desk.pins.filter { move.things.contains(name($0.id)) }.map { ($0.id, PinPlace(x: $0.at.x + move.by.dx, y: $0.at.y + move.by.dy)) }
         attempt { try session.movePins(Dictionary(uniqueKeysWithValues: places)) }
+    }
+
+    public func board(_ board: BoardView, didSize id: BoardID, to frame: CGRect) {
+        guard let pin = pin(id) else { return }
+        // The strip that says whom it belongs to is no part of the picture.
+        let foot = face(of: pin).sizing?.foot ?? 0
+        attempt {
+            try session.updatePin(pin.id) {
+                $0.at = PinPlace(x: frame.minX, y: frame.minY)
+                $0.size = PinSize(width: frame.width, height: frame.height - foot)
+            }
+        }
     }
 
     public func board(_ board: BoardView, mayTie from: BoardID, to: BoardID?) -> Bool {

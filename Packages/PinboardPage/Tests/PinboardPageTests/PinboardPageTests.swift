@@ -69,7 +69,7 @@ struct PinboardPageTests {
         #expect(try desk.show(table.ilse) == card && table.pins.count == 1)
         #expect(try desk.show(table.ilse, at: place) == card && table.pins[0].at == place)
         guard case .card(let shown) = try table.thing(card).face else { return #expect(Bool(false)) }
-        #expect(shown.name == "Ilse Brandt" && shown.kind == "Person" && shown.icon == "person")
+        #expect(shown.name == "Ilse Brandt" && shown.kind == "Person" && shown.icon == "person" && shown.shortName == "Ilse")
         try table.session.change("Rename") { project, _ in
             try project.updateItem(ItemID(table.ilse.uuid)) { $0.name = "Ilse Holm" }
             return nil
@@ -166,6 +166,29 @@ struct PinboardPageTests {
         #expect(hidden.board.viewport.zoom == 1.5 && hidden.board.contents.things.count == 1)
     }
 
+    @Test("A photo is made larger by hand and keeps its shape, in one undo, and is read again sharper")
+    func sizes() async throws {
+        let photo = try pin(try #require(.picture(InventedText.drawing(width: 1200, height: 860), name: "The boat"))), note = try pin(.note("One"))
+        try desk.give([photo], to: table.larkhouse)
+        let before = try table.thing(photo), id = table.page.name(photo), sizing = try #require(before.sizing)
+        #expect(sizing.foot == PinFace.Strip.height && (try table.thing(note)).sizing == nil)
+        let undos = table.undos.count, shape = (before.frame.height - sizing.foot) / before.frame.width
+        table.board.picked = [id]
+        #expect(table.board.resizePicked(larger: true) && table.undos.count == undos + 1)
+        let after = try table.thing(photo)
+        #expect(after.frame.width > before.frame.width * 1.2 && abs((after.frame.height - sizing.foot) / after.frame.width - shape) < 0.001)
+        #expect(abs(after.frame.midX - before.frame.midX) < 0.01 && abs(after.frame.midY - before.frame.midY) < 0.01)
+        try table.session.undo()
+        #expect(try table.thing(photo).frame == before.frame)
+        // Larger than the first reading is sharp enough for. The one before stays until the next is there.
+        let shows = try #require(table.pins.first { $0.id == photo }).shows, pictures = table.page.pictures, large = CGSize(width: 600, height: 430)
+        func edge(_ size: CGSize) -> CGFloat? { if case .picture(let image) = pictures.shown(shows, at: size) { image.representations.first.map { CGFloat($0.pixelsWide) } } else { nil } }
+        for _ in 0..<200 where edge(.zero) == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(edge(.zero) == 1000 && edge(large) == 1000)
+        for _ in 0..<200 where edge(large) == 1000 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(edge(large) == 1200, "It has no more than that")
+    }
+
     @Test("Each menu holds what can be done there, and nothing else")
     func menus() throws {
         func titles(_ picked: Set<BoardID>) -> [String] { table.page.board(table.board, menuFor: picked, at: .zero)?.items.filter { !$0.isSeparatorItem }.map(\.title) ?? [] }
@@ -173,6 +196,9 @@ struct PinboardPageTests {
         let note = try pin(.note("One")), card = try #require(try desk.show(table.ilse))
         #expect(titles([table.page.name(note)]) == ["Write", "Belongs to…", "Tie a thread", "Bring to front", "Take off the pinboard"])
         #expect(titles([table.page.name(card)]) == ["Open the card", "Tie a thread", "Take off the pinboard"])
+        let photo = try pin(try #require(.picture(InventedText.drawing(width: 40, height: 30))))
+        #expect(titles([table.page.name(photo)]) == ["Show large", "Belongs to…", "Name…", "Make larger", "Make smaller", "Tie a thread", "Take off the pinboard"])
+        try table.session.undo()
         table.page.open(try #require(table.pins.last))
         #expect(table.opened == [table.ilse])
     }

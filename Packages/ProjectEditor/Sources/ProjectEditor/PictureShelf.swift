@@ -71,6 +71,9 @@ public final class Shelf<Name: Hashable & Sendable> {
         return .loading
     }
 
+    /// A picture that is there already. Asking for it starts nothing.
+    public func picture(ifThere name: Name) -> NSImage? { if !isRemoved(name), case .shown(let image, _)? = states[name] { image } else { nil } }
+
     /// Lets go of all but these, and gives those that could not be read another chance.
     public func keep(_ names: Set<Name>) {
         states = states.filter { name, state in

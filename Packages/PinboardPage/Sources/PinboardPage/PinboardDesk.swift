@@ -14,6 +14,12 @@ public protocol PinboardGuide: AnyObject {
     func confirm(_ subject: Subject) throws
     /// The author wants to go to a scene, or see somebody's card.
     func open(_ subject: Subject)
+    /// The first name of a person, as far as the book calls them by it. Nil for everybody and everything else.
+    func firstName(of subject: Subject) -> String?
+}
+
+extension PinboardGuide {
+    public func firstName(of subject: Subject) -> String? { nil }
 }
 
 /// One line in "Belongs to…".

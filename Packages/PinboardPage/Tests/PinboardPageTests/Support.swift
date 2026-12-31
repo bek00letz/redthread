@@ -81,4 +81,5 @@ final class Table: PinboardGuide {
     }
 
     func open(_ subject: Subject) { opened.append(subject) }
+    func firstName(of subject: Subject) -> String? { subject == ilse ? "Ilse" : nil }
 }

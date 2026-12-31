@@ -38,6 +38,7 @@ final class Pinboard: PinboardGuide {
         for pins in split.inspector.ownPins { pins.onReveal = { [weak self] in self?.open(showing: $0) } }
         for taker in split.inspector.takers { taker.onProblem = { [weak split] in split?.sayLeftBehind($0) } }
         session.observe(self) { [weak self] _ in self?.updateRow() }
+        reader?.observe(self) { [weak self] _ in if let self, isOpen { page.refresh() } }
     }
 
     private func makePage() -> PinboardController {
@@ -162,6 +163,12 @@ final class Pinboard: PinboardGuide {
         guard subject.form == .item, session.project.item(id) == nil else { return }
         guard let reader, case .known(let kind)? = reader.reading?.entity(id)?.kind else { throw AnswerProblem.wordsChanged }
         try reader.confirm(id, as: kind)
+    }
+
+    /// The one the memory took for the first name when it read the book. Nobody makes one up here.
+    func firstName(of subject: Subject) -> String? {
+        guard subject.form == .item, let entity = reader?.reading?.entity(ItemID(subject.uuid)), entity.kind == .known(.person) else { return nil }
+        return entity.names.first { $0.judgement.reasons.contains(.firstName) }?.text
     }
 
     func open(_ subject: Subject) {

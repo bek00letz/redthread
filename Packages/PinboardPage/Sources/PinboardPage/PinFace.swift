@@ -61,10 +61,23 @@ struct PinFace {
     /// With the strip.
     var whole: CGSize { CGSize(width: size.width, height: size.height + (strip == nil ? 0 : Strip.height)) }
 
+    private static let widths: ClosedRange<CGFloat> = 60...2000, heights: ClosedRange<CGFloat> = 44...4000
+
+    /// How large the author can make it on the board. Nil for what is as large as its words, or always the same.
+    var sizing: BoardSizing? {
+        switch shows {
+        case .picture, .pdf: break
+        case .note, .clipping, .link, .card, .unknown: return nil
+        }
+        // Both sides stay within what can be seen and held.
+        let shape = size.height / size.width, least = max(Self.widths.lowerBound, Self.heights.lowerBound / shape), most = min(Self.widths.upperBound, Self.heights.upperBound / shape)
+        return least < most ? BoardSizing(widths: least...most, foot: strip == nil ? 0 : Strip.height) : nil
+    }
+
     static func size(_ content: Pin.Content, _ chosen: PinSize?) -> CGSize {
         // Something drawn by another program may be any size. This is what can be seen and held.
         func within(_ value: Double, _ range: ClosedRange<CGFloat>) -> CGFloat { min(max(value, range.lowerBound), range.upperBound) }
-        let width = chosen.map { within($0.width, 60...2000) }, height = chosen.map { within($0.height, 44...4000) }
+        let width = chosen.map { within($0.width, widths) }, height = chosen.map { within($0.height, heights) }
         switch content {
         case .note(let words):
             let width = max(width ?? noteWidth, 120)

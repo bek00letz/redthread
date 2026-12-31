@@ -21,6 +21,8 @@ final class PinPictures {
     struct Name: Hashable, Sendable {
         let asset: AssetName
         var page: Int?
+        /// In pixels.
+        var longestEdge = PinPictures.edges[0]
     }
 
     private let shelf: Shelf<Name>
@@ -28,8 +30,8 @@ final class PinPictures {
     /// One is there now, or can't be read.
     var onArrival: () -> Void = {}
 
-    /// Sharp enough for a pin on the board at twice its size.
-    private nonisolated static let longestEdge = 1000
+    /// The first is sharp enough for most pins on the board at twice their size. The others are for what the author made larger.
+    nonisolated static let edges = [1000, 2000, 3000]
 
     init(_ session: ProjectSession) {
         let counts = counts
@@ -37,10 +39,10 @@ final class PinPictures {
             guard let package = session?.packageOfPictures else { return { _ in nil } }
             return { name in
                 guard let data = try? package.picture(name.asset) else { return nil }
-                guard let page = name.page else { return Shelf<Name>.picture(data, longestEdge: Self.longestEdge) }
+                guard let page = name.page else { return Shelf<Name>.picture(data, longestEdge: name.longestEdge) }
                 guard let pdf = PDFPages(data) else { return nil }
                 counts[name.asset] = pdf.count
-                return pdf.picture(of: page, longestEdge: Self.longestEdge).map { Shelf<Name>.Loaded($0, size: pdf.size(of: page)) }
+                return pdf.picture(of: page, longestEdge: name.longestEdge).map { Shelf<Name>.Loaded($0, size: pdf.size(of: page)) }
             }
         }
         shelf.isRemoved = { [weak session] in session?.packageOfPictures.isRemoved($0.asset) == true }
@@ -55,12 +57,16 @@ final class PinPictures {
         }
     }
 
-    func shown(_ content: Pin.Content) -> Shown {
-        guard let name = Self.name(of: content) else { return .waiting }
+    /// - Parameter size: how large it is on the board. While a sharper one is on its way, the one before stays.
+    func shown(_ content: Pin.Content, at size: CGSize = .zero) -> Shown {
+        guard var name = Self.name(of: content) else { return .waiting }
+        func shown(_ image: NSImage) -> Shown { name.page == nil ? .picture(image) : .page(image, of: counts[name.asset] ?? 1) }
+        let small = shelf.picture(ifThere: name), needed = 3 * max(size.width, size.height)
+        name.longestEdge = Self.edges.first { CGFloat($0) >= needed } ?? Self.edges.last!
         switch shelf.state(of: name) {
-        case .loading: return .waiting
-        case .shown(let image, _): return name.page == nil ? .picture(image) : .page(image, of: counts[name.asset] ?? 1)
-        case .unreadable: return .gone(name.page == nil ? "This picture can’t be read" : "This PDF can’t be read")
+        case .loading: return small.map(shown) ?? .waiting
+        case .shown(let image, _): return shown(image)
+        case .unreadable: return small.map(shown) ?? .gone(name.page == nil ? "This picture can’t be read" : "This PDF can’t be read")
         case .removed: return .gone("Removed to free up space")
         }
     }

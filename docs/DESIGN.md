@@ -261,6 +261,7 @@ Decided by the author. Their reason leads every later choice: "This is more like
 - **It opens in place of the page, and going back puts the cursor where it was.** Escape goes back once nothing is picked, and so does anything that leads to the page, such as a chapter in the sidebar.
 - **The strip that shows whom a pin belongs to is always there,** in the colour of that kind, not only while the pin is picked. A pin that belongs to nobody has none.
 - **All notes are yellow, like post-its.** There is no colour to choose.
+- **Photos and PDFs can be made larger and smaller,** by a corner or with + and -. Their proportions always stay, and nothing snaps.
 
 ## The board surface
 
@@ -269,6 +270,8 @@ Decided by the author, for the pinboard and all three boards.
 - **The ground is plain.** No dots and no grid, so only what the author put there is to be seen.
 - **Cards have the colour of their kind.** In dark mode they are a deep shade of it with light words, not the pastel itself.
 - **Threads on the pinboard hang a little,** like thread between two pins.
+- **Where a thread's words have no room, the thread makes a small loop,** like a real string with a curl in it. It is no symbol: one line of the same thickness and colour that crosses itself once. The words are never gone without a trace, and "the…" is never shown for them. Resting the pointer on the loop or picking the thread shows them all. When there is room again, the thread straightens and they come back.
+- **Zoomed far out, a card shows the first name before a name is cut off,** if the book uses it.
 - **What is picked has a ring** in the accent colour, with a narrow gap around the card.
 - **One line shows where a card falls into line** with another while it is dragged. Between cards of one size there is only one each way, along the edge, so it doesn't run through the words.
 - **The red X on someone who has died is softened** and lies behind the words, so the name can still be read.

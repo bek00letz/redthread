@@ -22,7 +22,7 @@ struct Pictures {
         let pdf = try pin(.pdf(ComingInTests.pdf(pages: 12), name: "Tide tables"), 660, 120)
         let note = try pin(.note("She writes the letters at night, and burns every second one."), 420, 280, table.ilse, table.larkhouse, table.scene)
         _ = try pin(.link(try #require(URL(string: "https://lights.example/lens")), title: "How a lens is cleaned"), 430, 440)
-        let smell = try pin(.note("It smells of paraffin and wet wool."), 680, 330)
+        let smell = try pin(.note("It smells of paraffin and wet wool."), 740, 330)
         let ilse = try #require(try desk.show(table.ilse, at: PinPlace(x: 330, y: 30)))
         _ = try desk.show(table.scene, at: PinPlace(x: 330, y: 130))
         try table.session.tiePins(clipping, note)
@@ -84,6 +84,22 @@ struct Pictures {
         narrow.board.zoomToFit(nil)
         narrow.board.picked = []
         try write(narrow.page.view, "narrow-\(name)")
+
+        // A thread with no room for its words: a gap that is too small for them, one that is too small for a loop, and from far away.
+        for (kind, gap) in [("close", 34.0), ("narrow", 5), ("room", 150)] {
+            let near = try Table(size: CGSize(width: 640, height: 360), appearance: appearance), width = Double(BoardCard.size.width)
+            let one = try #require(try near.desk.show(near.ilse, at: PinPlace(x: 0, y: 40))), other = try #require(try near.desk.show(near.larkhouse, at: PinPlace(x: width + gap, y: 52)))
+            let photo = try #require(try near.desk.pin([try #require(.picture(InventedText.drawing(width: 1200, height: 860), name: "The boat"))], at: CGPoint(x: width, y: 270), isDropped: true).first)
+            if let thread = try near.session.tiePins(one, other) { try near.session.labelThread(thread, "where she grew up") }
+            if let thread = try near.session.tiePins(one, photo) { try near.session.labelThread(thread, "the last summer") }
+            try await settle(near)
+            near.board.viewport = BoardViewport(center: CGPoint(x: width + gap / 2, y: 190), zoom: 0.9)
+            near.board.picked = kind == "room" ? [near.page.name(photo)] : []
+            try write(near.page.view, "loop-\(kind)-\(name)")
+        }
+        table.board.zoomToFit(nil)
+        table.board.viewport = BoardViewport(center: table.board.viewport.center, zoom: 0.4)
+        try write(table.page.view, "far-\(name)")
 
         let side = NSView(frame: CGRect(x: 0, y: 0, width: 280, height: 250)), own = OwnPinsView(table.desk, heading: "In your head", margin: 20)
         side.appearance = NSAppearance(named: appearance)

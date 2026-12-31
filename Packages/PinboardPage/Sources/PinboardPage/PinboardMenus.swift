@@ -71,6 +71,15 @@ extension PinboardController {
             case .clipping: items.append(.doing("Where it is from…") { [weak self] in self?.changeName(of: first) })
             case .note, .card, .unknown: break
             }
+            if face(of: first).sizing != nil {
+                func size(_ title: String, _ key: String, larger: Bool) -> NSMenuItem {
+                    let item = NSMenuItem.doing(title) { [weak self] in self?.board.resizePicked(larger: larger) }
+                    item.keyEquivalent = key
+                    item.keyEquivalentModifierMask = []
+                    return item
+                }
+                items += [.separator(), size("Make larger", "+", larger: true), size("Make smaller", "-", larger: false), .separator()]
+            }
             if board(board, mayTie: name(first.id), to: nil), desk.pins.count > 1 {
                 let tie = NSMenuItem.doing("Tie a thread") { [weak self] in self?.board.startThread(nil) }
                 tie.keyEquivalent = "t"

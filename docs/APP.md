@@ -314,7 +314,9 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **A thread that only passes a card** has a gap on both sides of it, so it isn't taken for tied. From the keyboard, T starts a thread at what is picked; `Keys.swift` lists every key.
 - **Colours come from the owner:** `kind.color.chosen` for a card, `PageColor.line` as the accent. `CardColors` works out the words that can be read on them. The rest of the look is in `BoardLook`, as decided in [DESIGN.md](DESIGN.md#the-board-surface).
 - **One thing at a time can be worked in with a real view** (`work(on:with:)`), such as a note being written. Everything else is drawn.
-- **The words of a thread stay between the things around them** (`Plan.placeOfLabel`): beside the middle if that is taken, shorter if there is too little room. A picked thread says all of them, in front of everything.
+- **The words of a thread stay between the things around them** (`Plan.words`): beside the middle if that is taken, shorter if there is too little room. Where less than half of them fits, or where they are too small to read, the thread itself has a loop (`Loop`), on the thread or pulled out from between two cards, never under one (`Plan.placeOfLoop`). It goes only when the thread is too small to be picked. The words come back a little later than they went, so nothing flickers at the limit. Resting on the loop or picking the thread says all of them, in front of everything. A new way to hide words has to go through `Plan.loop`.
+- **What may be made larger or smaller says so with `BoardThing.sizing`.** The board keeps the proportions and the corner across, and asks the owner once (`didSize`), by hand and from the keyboard.
+- **A name that has no room far out becomes `BoardCard.shortName`,** if the owner knows one. The board never shortens a name to a part of its own choice.
 - **`swift run -c release -Xswiftc -enable-testing MeasureBoard`** measures it with 1,000 things and 1,500 threads. `BOARD_PICTURES=folder swift test` keeps pictures of it.
 
 ## The pinboard
@@ -322,7 +324,8 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 `Packages/PinboardPage` is the pinboard of a book. It knows a session, and nothing of windows, of the page or of how people are found. `App/Sources/Pinboard.swift` is its place in the window. How it is meant is in [DESIGN.md](DESIGN.md#the-pinboard).
 
 - **`PinboardDesk` is the one place where something is pinned, given to somebody or taken off,** whoever asks: the board, a card in the panel, a row of the sidebar. It works whether the board is open or not. `addNote` is for the author's own words from elsewhere in the app, never for words the app made.
-- **`PinboardGuide` is what the desk asks the app:** whom something can belong to, to make somebody the reading found part of the book (in the same undo as the pin), and to open a card or a scene.
+- **`PinboardGuide` is what the desk asks the app:** whom something can belong to, to make somebody the reading found part of the book (in the same undo as the pin), to open a card or a scene, and for a person's first name, which is the one the memory found in the book.
+- **Pictures are read as sharp as their size on the board needs** (`PinPictures.edges`), and the one before stays until the next is there.
 - **`IncomingReader` reads what is dropped or pasted.** Nothing is fetched from the internet. Words come before a picture of them. Somebody dragged from a list carries the identity of their book, and is a stranger in every other.
 - **`TakingView` stands for somebody,** such as a card in the panel: it answers with a ring before it takes anything. A note in it takes words for itself and passes files and pictures on (`JottingEditor.pass`). `OwnPinsView` shows what belongs to them. Its notes are those of the board, not copies.
 - **It stands over the page, which is only hidden** (`PageHost.cover`), so going back finds everything as it was. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board.
