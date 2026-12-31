@@ -434,7 +434,7 @@ public final class BoardView: NSView {
             placeThings()
             if settling.isDone { canvas.renew(fresh.compactMap(plan.room)) }
         }
-        if !plan.curls.isEmpty { canvas.renew(plan.advancedCurls(by: step), isMoving: true) }
+        if !plan.curls.isEmpty { canvas.renew(plan.advanceCurls(by: step), isMoving: true) }
         let pull = hand.pullsAtEdges ? EdgePull.speed(at: pointer, in: camera.size) : .zero
         if pull != .zero {
             var viewport = camera.viewport

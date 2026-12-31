@@ -169,7 +169,6 @@ final class Painter {
         }
     }
 
-    /// A picked thread says all its words. The others say as much as there is room for between the things.
     /// The words of a thread as far as there is room for them. Where there is too little, a loop in the thread says that
     /// something is written there.
     private func drawLabel(_ index: Int, _ plan: Plan, _ camera: Camera, _ look: BoardLook, _ screen: CGFloat) {

@@ -233,8 +233,7 @@ struct Plan {
     mutating func settleWords(zoom: CGFloat, moves: Bool) -> [CGRect] {
         guard !unsettled.isEmpty else { return [] }
         var parts: [CGRect] = []
-        // Many at once are seen as a whole, and nobody follows a single one.
-        let moves = moves && zoom >= readable && unsettled.count <= 40, radius = Loop.radius(zoom: zoom, textSize: textSize)
+        let moves = moves && zoom >= readable, radius = Loop.radius(zoom: zoom, textSize: textSize)
         for index in unsettled {
             guard hasWords(index), let route = routes[index] else { continue }
             let was = isTight[index], old = stands[index]
@@ -243,7 +242,8 @@ struct Plan {
             stands[index] = now.map { Stand(loop: $0, middle: route.middle, zoom: zoom) }
             if was != isTight[index], let room = room(ofThread: index) { parts.append(room) }
             guard moves else { curls[index] = nil; continue }
-            guard curls[index] == nil else { continue }
+            // Many at once are seen as a whole, and nobody follows a single one.
+            guard curls[index] == nil, curls.count < 40 else { continue }
             if let old, old.zoom == zoom {
                 // It went away, or has to go somewhere else than where the thread takes it.
                 if now.map({ old.isFar(from: $0, route.middle) }) ?? true { curls[index] = Curl(old.moved(to: route.middle), amount: 1, middle: route.middle) }
@@ -258,12 +258,11 @@ struct Plan {
     /// - Returns: every part of the board that looks different now.
     mutating func advanceCurls(by step: TimeInterval) -> [CGRect] {
         var parts: [CGRect] = []
-        for index in curls.keys {
-            parts += [room(ofThread: index)].compactMap(\.self)
-            guard let middle = routes[index]?.middle, curls[index]?.advance(to: isTight[index] ? stands[index]?.loop : nil, middle: middle, by: step) == false else {
-                curls[index] = nil
-                continue
-            }
+        for (index, curl) in curls {
+            if let room = room(ofThread: index) { parts.append(room) }
+            var curl = curl
+            let hasArrived = routes[index].map { curl.advance(to: isTight[index] ? stands[index]?.loop : nil, middle: $0.middle, by: step) } ?? true
+            curls[index] = hasArrived ? nil : curl
         }
         return parts
     }
