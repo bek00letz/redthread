@@ -108,6 +108,7 @@ Text comes back exactly, byte by byte. So do titles, parts, chapters, scenes, ki
 - A heading without a level comes back at level 1, and none can be deeper than Word's nine.
 - Paragraphs in captions become ordinary ones. A footnote inside a footnote joins the outer one.
 - Text both raised and lowered is raised. Marks and elements this version does not know are left out, and reported.
+- Holes go out in their brackets and come back as holes. That some brackets are none is not written, so they come back as holes too.
 - Invisible control characters, which Word files cannot hold. Paragraph breaks in a title become line breaks.
 - Picture types Word cannot show (WebP, HEIC) become PNG. Photos lose their hidden details.
 
