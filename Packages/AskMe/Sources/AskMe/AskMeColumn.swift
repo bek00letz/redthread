@@ -181,9 +181,9 @@ final class PlaceButton: NSButton {
     /// As a hole looks on the page, and empty: a word or two are missing.
     private static func gap(_ font: NSFont) -> NSTextAttachment {
         let size = NSSize(width: (font.pointSize * 3).rounded(), height: (font.ascender - font.descender).rounded(.up)), gap = NSTextAttachment()
-        gap.image = NSImage(size: size, flipped: false) { room in
-            let radius = max(3, (font.pointSize / 5).rounded())
-            HoleLook.tint.setFill()
+        let radius = max(3, (font.pointSize / 5).rounded()), tint = HoleLook.tint
+        gap.image = NSImage(size: size, flipped: false) { @Sendable room in
+            tint.setFill()
             NSBezierPath(roundedRect: room, xRadius: radius, yRadius: radius).fill()
             return true
         }
