@@ -143,10 +143,10 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         switch item.action {
         case #selector(undo(_:)):
             name = session.undoName
-            item.title = name.map { "Undo \($0)" } ?? "Undo"
+            item.title = UndoWords.title("Undo", name)
         case #selector(redo(_:)):
             name = session.redoName
-            item.title = name.map { "Redo \($0)" } ?? "Redo"
+            item.title = UndoWords.title("Redo", name)
         default: return true
         }
         return session.isEditable && name != nil

@@ -87,9 +87,7 @@ enum MainMenu {
         ])
 
         let checker = #selector(NSText.checkSpelling(_:))
-        let edit = menu("Edit", [
-            item("Undo", #selector(ProjectSplitController.undo(_:)), "z"),
-            item("Redo", #selector(ProjectSplitController.redo(_:)), "z", [.command, .shift]),
+        let edit = menu("Edit", UndoDesk.shared.menuItems() + [
             .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),

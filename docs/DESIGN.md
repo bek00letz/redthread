@@ -107,6 +107,7 @@ Decided by the author from drawings: one page with the changes marked in it, and
 - **A capital stays a capital,** unless Match case is on. The bar says in one line what each spelling becomes.
 - **Two options and no more:** Match case and Whole words, behind the magnifier and in Edit, Find.
 - Return in the list's field goes to the next place and never replaces.
+- **Undo while typing in a field is about the field.** Right after replacing it takes the replacement back, wherever the cursor is. The menu says which: “Undo typing”, “Undo replace 13”.
 - "Looking…" comes only after half a second.
 
 ## Board cards

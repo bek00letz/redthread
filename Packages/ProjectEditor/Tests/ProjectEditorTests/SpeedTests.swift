@@ -162,7 +162,7 @@ struct SpeedTests {
         await settle { search.result.query.words == "the" }
         let places = search.plan?.count ?? 0, replacing = Heartbeat()
         try report("Replacing \(places) places, with a version before", try await time(1) { _ in
-            _ = try await search.replaceAll(undoName: "Replace all", keeping: "Before")
+            _ = try await search.replaceAll(undoName: { "Replace \($0)" }, keeping: "Before")
         })
         try report("Longest the page is held by that", [replacing.stop()])
         search.close()

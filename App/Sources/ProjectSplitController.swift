@@ -74,6 +74,7 @@ final class ProjectSplitController: NSSplitViewController {
         host.canAdd = session.isEditable
         // Before the page hears of a change, because the page asks what its chapter is called.
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        UndoDesk.shared.follow(session) { [weak self] in self?.viewIfLoaded?.window }
     }
 
     @available(*, unavailable)
@@ -254,6 +255,13 @@ final class ProjectSplitController: NSSplitViewController {
         let caret = section.spot(at: min(place.range.lowerBound, section.length))
         editor.show(place.section, at: WritingPlace(section: place.section, caret: caret, selected: place.range.count))
         editor.focus()
+    }
+
+    /// Something else takes the writing's place in the window. A search stays behind with nobody to close it, so it ends.
+    func putAway() {
+        editor?.finishTyping()
+        find.close()
+        rememberPlace()
     }
 
     func rememberPlace() {

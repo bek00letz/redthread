@@ -175,15 +175,20 @@ final class FindController {
 
     func replaceCurrent() {
         split.editor?.finishTyping()
+        let latest = split.session.history.past.last?.id
         do throws(VersionFailure) { try search.replaceCurrent(undoName: "Replace", from: wentElsewhere) } catch { explain(error) }
+        // Without a change it only went to the next place.
+        if split.session.history.past.last?.id != latest { UndoDesk.shared.offer(split.session) }
     }
 
     func replaceAll() {
         split.editor?.finishTyping()
         Task {
             do throws(VersionFailure) {
-                let count = try await search.replaceAll(undoName: "Replace all", keeping: search.versionName)
-                if count > 0 { (split.view.window?.windowController as? ProjectWindowController)?.say(.replaced(count)) }
+                let count = try await search.replaceAll(undoName: { "Replace \($0.formatted())" }, keeping: search.versionName)
+                guard count > 0 else { return }
+                UndoDesk.shared.offer(split.session)
+                (split.view.window?.windowController as? ProjectWindowController)?.say(.replaced(count))
             } catch {
                 explain(error)
             }

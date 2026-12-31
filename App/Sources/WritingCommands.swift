@@ -165,7 +165,7 @@ extension ProjectSplitController {
     func isAvailable(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
         let menuItem = item as? NSMenuItem
         func title(_ verb: String, _ name: String?) -> Bool {
-            menuItem?.title = name.map { "\(verb) \($0.prefix(1).lowercased() + $0.dropFirst())" } ?? verb
+            menuItem?.title = UndoWords.title(verb, name)
             return name != nil && session.isEditable
         }
         /// In the menu bar the item names what it is about. A menu opened on a row is already about that row.

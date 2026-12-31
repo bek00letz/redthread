@@ -108,6 +108,40 @@ final class FindTests: AppTestCase {
         assertComes(app.popovers.staticTexts["0 written"].firstMatch, "No written words")
     }
 
+    /// While the keyboard is in a field, Undo is about the words in it. The book could change out of sight.
+    func testUndoInAFieldLeavesTheBookAlone() {
+        start()
+        page.click()
+        app.typeKey(.upArrow, modifierFlags: .command)
+        app.typeText("Spring tide. ")
+        let before = text
+        findHere("tyde")
+        wait("Nothing yet") { self.status == "Nothing found" }
+        app.menuBars.menuBarItems["Edit"].click()
+        assertComes(app.menuBars.menuItems["Undo typing"].firstMatch, "What Undo is about")
+        app.typeKey(.escape, modifierFlags: [])
+        for _ in 0..<3 { app.typeKey("z", modifierFlags: .command) }
+        wait("The field is empty again") { (self.field.value as? String ?? "").isEmpty }
+        XCTAssertEqual(text, before, "The book stays as it was")
+        app.typeText("tide")
+        wait("Found") { self.status.contains("9") }
+        window.descendants(matching: .any)["ReplaceSwitch"].firstMatch.click()
+        assertComes(replacement, "The field for the new words")
+        replacement.click()
+        app.typeText("wave")
+        window.buttons["Replace all"].firstMatch.click()
+        wait("None is left") { !self.text.lowercased().contains("tide") }
+        // The keyboard goes to the other field, and Undo still takes back what was done last.
+        field.click()
+        app.menuBars.menuBarItems["Edit"].click()
+        assertComes(app.menuBars.menuItems["Undo replace 9"].firstMatch, "What Undo is about")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey("z", modifierFlags: .command)
+        wait("The replacement is taken back") { self.text == before }
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(text, before, "And nothing before it")
+    }
+
     /// The list follows what is written on the page beside it.
     func testWritingWhileTheListIsOpen() {
         start()

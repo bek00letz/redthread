@@ -10,6 +10,7 @@
 ## Rules
 
 - **Every change goes through `ProjectSession.change`.** That is what puts it in undo, the journal and the file. A view never keeps its own copy of the text; it hears of every change through `observe`.
+- **`UndoDesk` decides who answers Undo and Redo.** Both menu items end there. In a text field they belong to the typing in that field, and with nothing left nothing happens: the book could change out of sight. A change to the book made from inside the field takes its turn among the typing, and a replacement can be taken back from any field while it is the latest change. Everywhere else the one with the keyboard answers, and in a sheet or popover the project it hangs on.
 - **The editor's boundary is `SectionEditor`:** `show`, `place`, `reveal`, a few commands, and `onMove`. Everything behind it can be replaced.
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
 - **Nothing on the main thread waits for the disk** while someone writes.
@@ -122,6 +123,7 @@
 - **`BookSearch` holds what is looked for, what was found and where the author is.** The bar and the list both show it, so they can't disagree. When the project changes, the current place and what was unticked go along with the text.
 - **`ReplacePlan` is the preview and the order.** The list draws its sentences from it, and `ProjectSession.replaceAll` does exactly it, through `Project.rename`: every paragraph has to read as it did in the preview, or nothing changes. It is a `largeChange`, so a version is saved first and it doesn't count as writing.
 - **The bar isn't AppKit's `NSTextFinder`.** That compares letters in its own way, sees the text of one view, and replaces by typing into it. Titles, footnotes, the look of what is replaced and the version from before would all be missing.
+- **A search ends when something else takes the writing's place** (`ProjectSplitController.putAway`): older versions, or looking over chapters and scenes.
 - **`FoundMarks` draws the frames.** They follow an edit until the search has caught up, and only frames that changed are drawn again. The colour behind the words is opaque: see-through, it took most of the time a page takes to draw.
 - **The words come from the pasteboard every Mac app shares for finding,** and go there when the author goes on to the next one, as in Apple's apps.
 

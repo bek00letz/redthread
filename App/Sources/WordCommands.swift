@@ -11,8 +11,7 @@ extension ProjectWindowController {
 
     @objc func lookOverChapters(_ sender: Any?) {
         guard versions == nil, lookOver == nil, let arrival, let window else { return }
-        split.editor?.finishTyping()
-        split.rememberPlace()
+        split.putAway()
         let arrangement = Arrangement(session.project, findings: arrival.findings, folders: session.folders, besides: session)
         let lookOver = LookOverController(arrangement, report: arrival.report)
         self.lookOver = lookOver

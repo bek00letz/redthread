@@ -238,9 +238,10 @@ public final class BookSearch {
     }
 
     /// Replaces everything that is ticked.
+    /// - Parameter name: what Undo calls it, given how many there are.
     /// - Returns: how many.
     @discardableResult
-    public func replaceAll(undoName name: String, keeping version: String) async throws(VersionFailure) -> Int {
+    public func replaceAll(undoName name: (Int) -> String, keeping version: String) async throws(VersionFailure) -> Int {
         guard let plan, plan.count > 0, !isAtWork else { return 0 }
         isAtWork = true
         onChange(.planned)
@@ -249,7 +250,7 @@ public final class BookSearch {
             onChange(.planned)
         }
         do {
-            try await session.replaceAll(plan, undoName: name, keeping: version)
+            try await session.replaceAll(plan, undoName: name(plan.count), keeping: version)
         } catch {
             throw VersionFailure(error, file: session.package.location)
         }

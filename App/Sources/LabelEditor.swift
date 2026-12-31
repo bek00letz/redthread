@@ -172,7 +172,11 @@ private struct LabelRow: View {
                 .textFieldStyle(.plain)
                 .focused($isFocused)
                 .accessibilityLabel("Name of the label")
-                .onSubmit(commit)
+                // Return is the end of typing, so Undo takes back the name next.
+                .onSubmit {
+                    commit()
+                    isFocused = false
+                }
                 .onChange(of: isFocused) { if isFocused { model.chosen = label.id } else { commit() } }
             Text(uses == 0 ? "" : uses.formatted())
                 .monospacedDigit()

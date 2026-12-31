@@ -100,10 +100,11 @@ struct BookSearchTests {
         search.replace(with: "wave")
         await settle { search.plan?.count == 14 }
         search.leaveOut([search.result.matches[0].id], true)
-        #expect(try await search.replaceAll(undoName: "Replace all", keeping: "Before") == 13)
+        #expect(try await search.replaceAll(undoName: { "Replace \($0)" }, keeping: "Before") == 13)
+        #expect(UndoWords.title("Undo", session.undoName) == "Undo replace 13")
         await settle { search.result.matches.count == 1 }
         #expect(search.leftOut.count == 1 && search.plan?.count == 0)
-        #expect(try await search.replaceAll(undoName: "Replace all", keeping: "Before") == 0)
+        #expect(try await search.replaceAll(undoName: { "Replace \($0)" }, keeping: "Before") == 0)
         session.undo()
         await settle("Undo brings the list back") { search.result.matches.count == 14 }
     }
@@ -118,7 +119,7 @@ struct BookSearchTests {
             return nil
         }
         let before = session.project
-        await #expect(throws: VersionFailure.textChanged) { try await search.replaceAll(undoName: "Replace all", keeping: "Before") }
+        await #expect(throws: VersionFailure.textChanged) { try await search.replaceAll(undoName: { "Replace \($0)" }, keeping: "Before") }
         #expect(session.project == before && !search.isAtWork)
     }
 

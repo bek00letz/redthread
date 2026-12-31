@@ -12,6 +12,8 @@ final class PageTitle: NSTextField {
         lineBreakMode = .byWordWrapping
         cell?.wraps = true
         cell?.isScrollable = false
+        // Every letter goes into the project at once, so its undo is the only one.
+        cell?.allowsUndo = false
         textColor = PageColor.text
     }
 
