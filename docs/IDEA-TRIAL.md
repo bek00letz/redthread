@@ -68,6 +68,7 @@ Ten moods were marked before the change. Three of them hold one person, place or
 - **All twelve pure moods stay words,** also the two in French.
 - **The other ideas lose almost nothing:** one place in the long ramble, a truck. Two wrong cards went too: a hotel listed as a person, and a wrong place in the ramble.
 - **The Mac's word tagger was no help with people.** It takes "Quiet" for a name and "Something" for a noun. It is used for one thing: a piece without a verb, and without anyone or any place on a card, is no scene.
+- **Not every Mac can tell verbs in every language.** macOS fetches the word data for a language when it wants to. Without it, or where the language can't be told, this rule drops nothing, so there may be a scene too many. Without the data, pure moods in English and French still stay words. The tests use what one Mac's tagger said, so the scores are the same everywhere.
 - Still wrong: "All I know is there's a beekeeper" is shown as a scene, and "old horse" and "horse" are two cards.
 
 One idea is in Romanian, which Apple's model does not support. The app says so and keeps the text.

@@ -1,10 +1,11 @@
 // Asks Apple's on-device model to sort the invented ideas, scores the result, and can keep the raw answers for the
 // tests. Nothing leaves this Mac. Run it in Packages/IdeaReader:
 //
-//   swift run -c release TryIdeas [--only <start of an id>] [--held] [--varied] [--show] [--record | --replay]
+//   swift run -c release TryIdeas [--only <start of an id>] [--held] [--varied] [--show] [--record | --replay | --words]
 //
 // --held adds the ideas kept aside for the final score. --show prints every reading in full.
-// --replay uses the recorded answers instead of the model.
+// --replay uses the recorded answers instead of the model. --record also keeps what this Mac's word tagger says,
+// and --words keeps only that, without asking the model.
 import AppleIdeaModel
 import Foundation
 import IdeaReader
@@ -32,6 +33,12 @@ final class Recorder: IdeaModel {
 }
 
 let arguments = CommandLine.arguments
+let encoder = JSONEncoder()
+encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
+if arguments.contains("--words") {
+    try encoder.encode(try RecordedWords.read()).write(to: RecordedWords.file)
+    exit(0)
+}
 func value(after flag: String) -> String? { arguments.firstIndex(of: flag).map { arguments[$0 + 1] } }
 let recorder = Recorder(AppleIdeaModel(varied: arguments.contains("--varied")))
 if !arguments.contains("--replay") { do { try recorder.check("") } catch {
@@ -39,7 +46,9 @@ if !arguments.contains("--replay") { do { try recorder.check("") } catch {
     exit(2)
 } }
 let isReplay = arguments.contains("--replay")
-let reader = IdeaReader(model: isReplay ? Replay(try JSONDecoder().decode(Recording.self, from: Data(contentsOf: Recording.file))) : recorder)
+let reader = isReplay
+    ? IdeaReader(model: Replay(try JSONDecoder().decode(Recording.self, from: Data(contentsOf: Recording.file))), words: try RecordedWords.load())
+    : IdeaReader(model: recorder)
 var scores: [Score] = [], rows: [String] = []
 for idea in try PracticeIdea.all() where arguments.contains("--held") || !idea.heldBack {
     if let only = value(after: "--only"), !idea.id.hasPrefix(only) { continue }
@@ -65,8 +74,7 @@ print("\n" + Score.heading)
 rows.forEach { print($0) }
 if let total = Score.total(scores) { print(total.row("All")) }
 if arguments.contains("--record"), !isReplay {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
     try encoder.encode(recorder.recording).write(to: Recording.file)
+    try encoder.encode(try RecordedWords.read()).write(to: RecordedWords.file)
     print("Recorded \(recorder.recording.entries.count) answers.")
 }

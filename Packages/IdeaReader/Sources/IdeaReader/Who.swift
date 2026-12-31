@@ -1,5 +1,3 @@
-import NaturalLanguage
-
 /// Plain rules about who is somebody, and which words stand for the same one. The lists know English and French.
 extension Told {
     private static let nobody: Set<String> = [
@@ -61,20 +59,8 @@ extension Told {
         return zip(opening, opening.dropFirst()).contains { Self.counts.contains($0.plain) && Self.formWords.contains($1.plain) }
     }
 
-    /// "Lots of weather" and "short chapters" say what something is like. Without a verb nothing happens. The Mac's own
-    /// word tagger knows verbs well, also misspelled ones. It is no help with people: it takes "Quiet" for a name.
-    func pieceHasVerb() -> [Bool] {
-        let tagger = NLTagger(tagSchemes: [.lexicalClass])
-        tagger.string = text
-        return pieces.map { piece in
-            var hasVerb = false
-            tagger.enumerateTags(in: piece, unit: .word, scheme: .lexicalClass, options: [.omitWhitespace, .omitPunctuation]) { tag, _ in
-                hasVerb = tag == .verb
-                return !hasVerb
-            }
-            return hasVerb
-        }
-    }
+    /// The languages whose "she" and "nobody" are listed above.
+    static let known: Set<String> = ["en", "fr"]
 
     func hasSomebodyIn(_ pieces: Set<Int>) -> Bool {
         words.indices.contains { index in

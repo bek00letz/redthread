@@ -1,7 +1,6 @@
 import Foundation
 import FoundationModels
 import IdeaReader
-import NaturalLanguage
 
 /// Apple's on-device model. What the author says never leaves the Mac.
 public struct AppleIdeaModel: IdeaModel {
@@ -31,10 +30,8 @@ public struct AppleIdeaModel: IdeaModel {
         case .unavailable: throw IdeaProblem.failed
         }
         // A few words may be too little to tell a language by. Then it is simply tried.
-        let recognizer = NLLanguageRecognizer()
-        recognizer.processString(text)
-        guard let best = recognizer.languageHypotheses(withMaximum: 1).first, best.value > 0.6 else { return }
-        guard model.supportsLocale(Locale(identifier: best.key.rawValue)) else { throw IdeaProblem.unsupportedLanguage }
+        guard let language = MacWords.language(of: text) else { return }
+        guard model.supportsLocale(Locale(identifier: language.rawValue)) else { throw IdeaProblem.unsupportedLanguage }
     }
 
     public func answer(_ question: IdeaQuestion) async throws -> IdeaAnswer {

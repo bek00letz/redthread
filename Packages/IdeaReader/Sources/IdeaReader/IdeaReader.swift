@@ -6,10 +6,11 @@ public struct IdeaReader: Sendable {
     public static let comfortable = 300
 
     private let model: (any IdeaModel)?
+    private let words: any WordReader
     private let most: Int
 
-    public init(model: (any IdeaModel)?, most: Int = comfortable) {
-        (self.model, self.most) = (model, most)
+    public init(model: (any IdeaModel)?, words: any WordReader = MacWords(), most: Int = comfortable) {
+        (self.model, self.words, self.most) = (model, words, most)
     }
 
     /// `known` is what the project already has, when the author tells more later.
@@ -28,7 +29,7 @@ public struct IdeaReader: Sendable {
         for part in parts(of: reading.told) { await sort(part, into: &sorter, &reading) }
         sorter.dropPlacesAmongPeople()
         let people = sorter.joinDescriptions(.person), sites = sorter.joinDescriptions(.place)
-        sorter.dropMoods()
+        sorter.dropMoods(words.facts(about: text))
         reading.places = sorter.cards(.place)
         reading.people = sorter.cards(.person)
         reading.scenes = sorter.ordered()

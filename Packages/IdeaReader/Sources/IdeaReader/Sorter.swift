@@ -123,12 +123,20 @@ struct Sorter {
         things[.person]?.removeAll { places.contains(Told.plain(told.said($0.title))) }
     }
 
-    /// Nothing happens where there is no verb. With nobody and no place in it, an idea is a mood, and has no scenes.
-    mutating func dropMoods() {
-        // Somebody or a place in it speaks for a scene too, since the tagger misses verbs in dictated text.
-        let hasVerb = told.pieceHasVerb(), named = (cards(.person) + cards(.place)).reduce(into: Set<Int>()) { $0.formUnion($1.named) }
-        scenes.removeAll { !$0.pieces.contains { hasVerb[$0] || named.contains($0) } }
-        guard cards(.person).isEmpty, cards(.place).isEmpty else { return }
+    /// "Lots of weather" says what something is like, and without a verb nothing happens. With nobody and no place in
+    /// it, an idea is a mood, and has no scenes. Where the Mac cannot tell, nothing is dropped: one scene too many can
+    /// be seen and thrown away, and a lost one cannot.
+    mutating func dropMoods(_ facts: WordFacts) {
+        if let verbs = facts.verbs {
+            // Somebody or a place in it speaks for a scene too, since the tagger misses verbs in dictated text.
+            let named = (cards(.person) + cards(.place)).reduce(into: Set<Int>()) { $0.formUnion($1.named) }
+            let active = named.union(verbs.map { verb in
+                let start = String.Index(utf16Offset: verb, in: told.text)
+                return told.piece(at: start..<start)
+            })
+            scenes.removeAll { $0.pieces.isDisjoint(with: active) }
+        }
+        guard cards(.person).isEmpty, cards(.place).isEmpty, let language = facts.language, Told.known.contains(language) else { return }
         scenes.removeAll { !told.hasSomebodyIn($0.pieces) }
     }
 

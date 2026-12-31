@@ -72,3 +72,20 @@ public struct Replay: IdeaModel {
         throw entry.problem ?? .failed
     }
 }
+
+/// What one Mac knew about the words of each idea, so that the scores do not depend on the Mac they are worked out on.
+public struct RecordedWords: WordReader, Codable {
+    public var texts: [String: WordFacts]
+    public init(texts: [String: WordFacts]) { self.texts = texts }
+
+    public static let file = PracticeIdea.fixtures.appending(path: "recorded-words.json")
+    public static func load() throws -> RecordedWords { try JSONDecoder().decode(Self.self, from: Data(contentsOf: file)) }
+
+    /// Asks this Mac about every idea.
+    public static func read() throws -> RecordedWords {
+        let texts = try PracticeIdea.all().flatMap { [$0.text] + ($0.more.map { [$0.text] } ?? []) }
+        return RecordedWords(texts: Dictionary(texts.map { ($0, MacWords().facts(about: $0)) }, uniquingKeysWith: { first, _ in first }))
+    }
+
+    public func facts(about text: String) -> WordFacts { texts[text] ?? WordFacts(language: nil, verbs: nil) }
+}
