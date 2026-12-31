@@ -102,6 +102,8 @@ public final class ProjectSession {
 
     private var ids: IdentityMaker
     private let journal: JournalKeeper
+    private var finishers: [(owner: () -> AnyObject?, finish: () -> Void)] = []
+    private var isFinishing = false
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var troubleHandler: (() -> Void)?
     /// The project as its file has it, or as it was when it was new and empty.
@@ -217,6 +219,22 @@ public final class ProjectSession {
         observers.append(({ [weak owner] in owner }, tell))
     }
 
+    /// Calls right before anything changes the project: an edit, Undo and Redo, or another state of the file. A view in which
+    /// a letter is being composed ends that here, so the input method never goes on with words that are no longer there.
+    /// This is the one place for it, so no command has to remember. The view that makes the change itself does nothing.
+    public func beforeChanges(_ owner: AnyObject, _ finish: @escaping () -> Void) {
+        finishers.append(({ [weak owner] in owner }, finish))
+    }
+
+    private func finishComposing() {
+        // What is handed over now is a change as well.
+        if isFinishing { return }
+        isFinishing = true
+        defer { isFinishing = false }
+        finishers.removeAll { $0.owner() == nil }
+        for finisher in finishers { finisher.finish() }
+    }
+
     public func onTrouble(_ tell: @escaping () -> Void) { troubleHandler = tell }
 
     private func tell(_ cause: Change.Cause, previous: Project) {
@@ -251,6 +269,7 @@ public final class ProjectSession {
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
         guard isEditable else { throw PackageError.readOnly }
+        finishComposing()
         let previous = project
         var changed = previous
         let after = try body(&changed, &ids)
@@ -303,6 +322,7 @@ public final class ProjectSession {
     /// Makes several changes one undo, such as dragging words from one place to another. That is never writing.
     public func together<Result>(_ name: String, at place: Place? = nil, _ body: () throws -> Result) rethrows -> Result {
         if group != nil { return try body() }
+        finishComposing()
         group = (name, project, place)
         run = nil
         defer {
@@ -330,6 +350,7 @@ public final class ProjectSession {
 
     private func travel(_ move: (inout ProjectHistory, inout Project, inout WritingHistory) -> Place??) -> Bool {
         guard isEditable, group == nil else { return false }
+        finishComposing()
         let previous = project
         var project = previous
         guard let place = move(&history, &project, &package.writing) else { return false }
@@ -342,6 +363,7 @@ public final class ProjectSession {
 
     /// The file was changed by something else and nothing here was unsaved, so this is now the project.
     public func reload(_ opened: OpenedProject) async {
+        finishComposing()
         let previous = project
         await opened.discardJournal()
         file.forget()

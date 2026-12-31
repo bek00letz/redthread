@@ -45,6 +45,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// What the view did since the page last matched the project, as a range of the text before.
     private var touched: Range<Int>?
     private var isShowing = false
+    private var isComposingTitle = false
+    /// This page is the one that changes the project, so what is being composed here goes on.
+    private var isTaking = false
     private var isComposing = false
     private var isLayingOut = false
     private var isUpToDate = true
@@ -165,6 +168,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         view = scroll
 
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        session.beforeChanges(self) { [weak self] in self?.finishForOthers() }
         pictures?.onArrival = { [weak self] in self?.pictureArrived($0) }
         dress()
         fill()
@@ -208,7 +212,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     private func updateTitle() {
         let title = session.project.sections[section]?.title.string ?? "", name = nameOfSection(section)
-        if titleField.stringValue != title { titleField.stringValue = title }
+        if titleField.stringValue != title {
+            titleField.stringValue = title
+            // Otherwise all of it can be selected, for example after Redo, and the next letter would replace it.
+            titleField.currentEditor()?.selectedRange = NSRange(location: title.utf16.count, length: 0)
+        }
         titleField.language = language.name.string
         titleField.setName(name)
         // With a title of its own, the chapter's number moves to the small line above. Its place is always there, so
@@ -780,6 +788,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         isComposing = page.hasMarkedText()
         let before = selectionBefore ?? edit.old
         selectionBefore = nil
+        isTaking = true
+        defer { isTaking = false }
         do {
             isUpToDate = false
             if edit.count == 1 {
@@ -855,13 +865,18 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         return units
     }
 
+    /// Something else is about to change the project. Nearly always nothing is being composed, and then nothing happens.
+    private func finishForOthers() {
+        if isTaking { return }
+        let title = titleField.currentEditor() as? NSTextView
+        if page.hasMarkedText() || pending != nil || title?.hasMarkedText() == true { finishTyping() }
+    }
+
     /// Ends composing and hands over anything the view still holds, before something else changes the project.
     public func finishTyping() {
         placeLines()
-        if page.hasMarkedText() {
-            page.unmarkText()
-            page.inputContext?.discardMarkedText()
-        }
+        page.finishComposing()
+        (titleField.currentEditor() as? NSTextView)?.finishComposing()
         viewDidEdit()
     }
 
@@ -1183,7 +1198,11 @@ extension SectionEditor: NSTextViewDelegate, NSTextStorageDelegate, NSTextFieldD
         let id = section
         // A title is one line, however it was pasted.
         let title = titleField.stringValue.split(whereSeparator: \.isNewline).joined(separator: " ")
-        _ = try? session.change("Title", run: .init(.titling, in: id, from: 0, to: 0)) { project, _ in
+        let wasComposing = isComposingTitle
+        isComposingTitle = (titleField.currentEditor() as? NSTextView)?.hasMarkedText() == true
+        isTaking = true
+        defer { isTaking = false }
+        _ = try? session.change("Title", run: .init(.titling, in: id, from: 0, to: 0, continues: wasComposing)) { project, _ in
             try project.updateSection(id) { $0.title = ExactString(title) }
             return nil
         }

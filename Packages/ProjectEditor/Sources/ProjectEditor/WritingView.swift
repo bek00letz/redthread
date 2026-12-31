@@ -506,3 +506,12 @@ final class SpokenElement: NSAccessibilityElement {
         return MainActor.assumeIsolated { page?.owner?.openNote(at: position) == true }
     }
 }
+
+extension NSTextView {
+    /// Ends what the input method is doing. The letters stay as they are, and the next ones begin anew.
+    func finishComposing() {
+        guard hasMarkedText() else { return }
+        unmarkText()
+        inputContext?.discardMarkedText()
+    }
+}

@@ -20,8 +20,8 @@ public struct PastedText: Sendable {
         report.add(.missingPictures, count: fragment.assets.subtracting(self.pictures.keys).count)
     }
 
-    /// Neither words nor pictures.
-    public var isEmpty: Bool { fragment.lines.allSatisfy(\.inlines.isEmpty) }
+    /// There is nothing to paste, not even a line break.
+    public var isEmpty: Bool { fragment.lines.count < 2 && fragment.lines.allSatisfy(\.inlines.isEmpty) }
 
     /// The same for a place that holds no scenes, such as a footnote. Their titles and the author's notes about them are no
     /// part of the text, so they are named and don't become words there.
@@ -109,7 +109,9 @@ public struct PastedText: Sendable {
             // An ordinary paragraph takes on what it lands in, as plain text does.
             return Fragment.Line(header: draft.kind == .paragraph && block.header.language == nil ? nil : block.header, inlines: block.inlines)
         }
-        fragment = Fragment(lines: lines)
+        // Empty paragraphs alone are what is left of something that could not come along. Real line breaks are in the plain
+        // text beside it too.
+        fragment = Fragment(lines: lines.allSatisfy(\.inlines.isEmpty) ? [] : lines)
         pictures = text.pictures
         report = text.report
     }

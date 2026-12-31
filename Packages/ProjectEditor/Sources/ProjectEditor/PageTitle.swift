@@ -20,6 +20,11 @@ final class PageTitle: NSTextField {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    override class var cellClass: AnyClass? {
+        get { TitleCell.self }
+        set {}
+    }
+
     /// Decides how the words are hyphenated, if they have to be.
     var language = "" { didSet { if language != oldValue { widest = nil } } }
     private var full: CGFloat = 0, least: CGFloat = 0
@@ -157,4 +162,23 @@ final class PageTitle: NSTextField {
             : cell.cellSize(forBounds: bounds).height
         return max(measured, cell.cellSize(forBounds: bounds).height).rounded(.up)
     }
+}
+
+/// A field tells nobody about a character that is still being composed. This one does, so it is in the project at once like
+/// every other letter, and can't be lost with whatever happens next.
+private final class TitleCell: NSTextFieldCell {
+    private final class Editor: NSTextView {
+        override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+            super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+            didChangeText()
+        }
+    }
+
+    private lazy var editor = {
+        let editor = Editor()
+        editor.isFieldEditor = true
+        return editor
+    }()
+
+    override func fieldEditor(for view: NSView) -> NSTextView? { editor }
 }

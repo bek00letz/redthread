@@ -5,7 +5,8 @@ import ProjectText
 import WordFiles
 
 /// The words of one footnote, in a small popover at its number. They are written with the same view as the page, so
-/// typing, input methods, bold, languages and the clipboard work alike.
+/// typing, input methods, bold, languages and the clipboard work alike. Every letter is handed to the project at once,
+/// also while a character is still being composed, so nothing depends on how the popover closes.
 @MainActor
 final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate, NSMenuItemValidation, WritingViewOwner {
     let note: FootnoteID
@@ -29,6 +30,9 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     private var shown: [TextBlock] = []
     private var isShowing = false
     private var before = 0..<0
+    private var isComposing = false
+    /// This view is the one that changes the project, so what is being composed here goes on.
+    private var isTaking = false
     /// Cutting, pasting or moving, while the view does it.
     private var command: String?
 
@@ -96,6 +100,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         ])
         view = all
         session.observe(self) { [weak self] _ in self?.projectDidChange() }
+        session.beforeChanges(self) { [weak self] in if self?.isTaking == false { self?.finishComposing() } }
     }
 
     // MARK: Opening and closing
@@ -184,6 +189,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
 
     private func fill() {
         guard let content = session.project.sections[section]?.footnote(note)?.note.content else { return }
+        finishComposing()
         let caret = page.selectedRange(), fresh = render(content)
         shown = content
         isShowing = true
@@ -203,6 +209,16 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         fitHeight()
     }
 
+    /// Ends what the input method is doing, because the text under it is about to be another one.
+    private func finishComposing() {
+        isComposing = false
+        guard page.hasMarkedText() else { return }
+        isShowing = true
+        page.finishComposing()
+        isShowing = false
+        dress()
+    }
+
     private func projectDidChange() {
         guard let content = session.project.sections[section]?.footnote(note)?.note.content else { return close() }
         if content != shown { fill() }
@@ -210,11 +226,14 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
 
     /// Hands what the view holds to the project.
     private func take(_ name: String, isTyping: Bool) {
-        if page.hasMarkedText() { return }
+        let wasComposing = isComposing
+        isComposing = page.hasMarkedText()
         guard let current = session.project.sections[section]?.footnote(note)?.note.content else { return }
         let caret = page.selectedRange().location, note = note, section = section, storage = storage
         // The session joins letters typed one after the other.
-        let run = isTyping ? ProjectSession.Run(.noting(note), in: section, from: before.upperBound, to: caret) : nil
+        isTaking = true
+        defer { isTaking = false }
+        let run = isTyping ? ProjectSession.Run(.noting(note), in: section, from: before.upperBound, to: caret, continues: wasComposing) : nil
         do {
             try session.change(name, run: run, at: place, isWriting: isTyping) { [self] project, ids in
                 // A section of its own for a moment, because that is what reads text.
@@ -224,7 +243,8 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
                 try project.setFootnote(note, to: read, in: section)
                 return place
             }
-            dress()
+            // The input method still marks what it is working on.
+            if !isComposing { dress() }
         } catch {
             fill()
         }
@@ -251,7 +271,15 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
 
     func viewWillEdit() { before = Range(page.selectedRange()) ?? 0..<0 }
     func viewDidEdit() {
-        guard !isShowing, storage.string != shown.reduce(into: "", { $0 += $1.plainText + "\n" }) else { return }
+        if isShowing { return }
+        guard storage.string != shown.reduce(into: "", { $0 += $1.plainText + "\n" }) else {
+            // The last step of composing can leave the words as they are, and only take its marks off.
+            if isComposing, !page.hasMarkedText() {
+                isComposing = false
+                dress()
+            }
+            return
+        }
         take(command ?? "Footnote", isTyping: command == nil)
     }
 
@@ -271,7 +299,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
         guard let text = clipboard.read(from: board)?.withoutScenes else { return false }
         if let words = text.report.leftBehind { onLeftBehind(words) }
-        if page.hasMarkedText() { page.unmarkText() }
+        finishComposing()
         guard !text.isEmpty, let range = Range(page.selectedRange()) else { return true }
         do {
             let end = storage.length - range.upperBound

@@ -156,6 +156,50 @@ struct PasteTests {
         }
     }
 
+    @Test("Every character arrives and is saved as it is, one by one, typed or pasted", arguments: [
+        "e\u{301}\u{301}\u{301}", String(repeating: "\u{301}", count: 500), "\u{200D}", "a\u{FEFF}b", "\u{202E}abc\u{202C}", "\u{E000}\u{10FFFF}",
+        "🏳️‍🌈\u{200D}", "\u{1F1E6}", "é e\u{301}", "\u{A0}", "a\u{2028}b", "\t\t", "\u{1100}\u{1161}\u{11A8}", "a\u{0}\u{1}b",
+    ])
+    func exact(_ text: String) throws {
+        for isPaste in [false, true] {
+            let bench = try Bench()
+            bench.type("AB")
+            bench.select(1)
+            if isPaste {
+                bench.board.clearContents()
+                bench.board.setString(text, forType: .string)
+                #expect(bench.page.readSelection(from: bench.board))
+            } else {
+                bench.type(text)
+            }
+            bench.check()
+            let folder = FileManager.default.temporaryDirectory.appending(path: "exact-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            var package = ProjectPackage(project: bench.session.project)
+            try package.save(to: folder)
+            let saved = try #require(ProjectPackage.open(folder).project.sections[bench.editor.section]).plainText
+            // By scalars, because to Swift an A with an accent after it is not an A any more.
+            for words in [bench.text, saved, bench.page.string.trimmingCharacters(in: .newlines)] {
+                #expect(Array(words.trimmingCharacters(in: .newlines).unicodeScalars) == Array(("A" + text + "B").unicodeScalars), "paste \(isPaste)")
+            }
+        }
+    }
+
+    @Test("A line break alone is pasted too, however the other app writes it", arguments: ["\n", "\r", "\r\n", "\u{2029}"])
+    func lineBreak(_ text: String) throws {
+        for hasLooks in [false, true] {
+            let bench = try Bench()
+            bench.type("AB")
+            bench.select(1)
+            bench.board.clearContents()
+            if hasLooks { bench.board.setData(Data(#"{\rtf1\ansi\par}"#.utf8), forType: .rtf) }
+            bench.board.setString(text, forType: .string)
+            #expect(bench.page.readSelection(from: bench.board))
+            #expect(bench.text == "A\nB\n")
+            bench.check()
+        }
+    }
+
     // MARK: From other apps
 
     private struct Arrived {

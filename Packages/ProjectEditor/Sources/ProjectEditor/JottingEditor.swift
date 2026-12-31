@@ -28,6 +28,8 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     private var shown: ExactString = ""
     private var isShowing = false
     private var isComposing = false
+    /// This view is the one that changes the project, so what is being composed here goes on.
+    private var isTaking = false
     private var isChanging = false
     private var before = 0..<0
     private var typed = ""
@@ -93,6 +95,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         textSizeChanged()
         refresh()
         session.observe(self) { [weak self] _ in self?.refresh() }
+        session.beforeChanges(self) { [weak self] in if self?.isTaking == false { self?.finishComposing() } }
     }
 
     /// The size of the letters on the page. These are smaller, and grow along with it.
@@ -162,8 +165,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         isComposing = false
         guard page.hasMarkedText() else { return }
         isShowing = true
-        page.unmarkText()
-        page.inputContext?.discardMarkedText()
+        page.finishComposing()
         isShowing = false
     }
 
@@ -196,6 +198,8 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         isComposing = page.hasMarkedText()
         guard note != shown else { return }
         shown = note
+        isTaking = true
+        defer { isTaking = false }
         do {
             try session.setNote(
                 note.string, of: owner, page.command ?? "Note", typed: page.command == nil ? (before.upperBound, caret) : nil,
