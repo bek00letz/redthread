@@ -117,15 +117,23 @@ extension Project {
     func factAnswers(_ record: StoryRecord) -> [FactAnswer] { decisions.compactMap { FactAnswer($0, record, self) } }
     func timeAnswers(_ record: StoryRecord) -> [TimeAnswer] { decisions.compactMap { TimeAnswer($0, record, self) } }
 
-    /// Answers whose words the reading could not find any more, oldest first.
-    func lostAnswers(_ record: StoryRecord, _ memory: ReadingReport, _ facts: FactReport, _ timeline: Timeline) -> [LostAnswer] {
+    /// Answers whose words the reading could not find any more, or that are about somebody it didn't find, oldest first.
+    /// - Parameters:
+    ///   - homes: the section of every paragraph that was read.
+    ///   - isStillReading: the model may yet find whoever is missing.
+    func lostAnswers(
+        _ record: StoryRecord, _ memory: ReadingReport, _ facts: FactReport, _ timeline: Timeline, homes: [BlockID: SectionID], isStillReading: Bool
+    ) -> [LostAnswer] {
+        guard !decisions.isEmpty else { return [] }
         let answers = Set(memory.unplacedAnswers), about = Set(facts.unplacedAnswers), times = Set(timeline.unplacedAnswers)
-        guard !answers.isEmpty || !about.isEmpty || !times.isEmpty else { return [] }
+        // A chapter this Mac can't open may have the words, and the people.
+        let isWhole = outline.all.allSatisfy { sections[$0] != nil }
         return decisions.compactMap { decision in
             let isUnplaced = AuthorAnswer(decision).map(answers.contains) == true || FactAnswer(decision, record, self).map(about.contains) == true
                 || TimeAnswer(decision, record, self).map(times.contains) == true
             // In a language without rules nothing is placed, and nothing is lost either.
-            return isUnplaced ? LostAnswer(decision, record, self) : nil
+            let lost = LostAnswer(decision, record, self, isUnplaced: isUnplaced) { !isWhole && homes[$0.block] == nil }
+            return lost?.gone == nil && (isStillReading || !isWhole) ? nil : lost
         }
     }
 }

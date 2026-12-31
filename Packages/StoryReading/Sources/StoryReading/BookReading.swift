@@ -39,7 +39,7 @@ public struct BookReading: Sendable {
     public let gaps: [Gap]
     /// Languages the rules for facts or dates don't know. Nothing was looked for in them.
     public let unknownLanguages: Set<LanguageTag>
-    /// Answers whose words are gone from the text. `BookReader.lostAnswers` leaves out what was settled since.
+    /// Answers whose words are gone from the text, or whoever they were about. `BookReader.lostAnswers` leaves out what was settled since.
     public let lostAnswers: [LostAnswer]
     public internal(set) var model: ModelState
 
@@ -112,7 +112,9 @@ extension BookReading {
             }
             return (place(one.element).0, place(one.element).1, one.offset) < (place(two.element).0, place(two.element).1, two.offset)
         }.map(\.element)
-        lostAnswers = project.lostAnswers(memory.record, memory.report, facts.report, timeline)
+        lostAnswers = project.lostAnswers(
+            memory.record, memory.report, facts.report, timeline, homes: homes, isStillReading: model == .ready && gaps.contains { $0.reason == .notYet }
+        )
 
         let known = Set(record.entities.map(\.id))
         var successors = previous?.successors ?? [:]

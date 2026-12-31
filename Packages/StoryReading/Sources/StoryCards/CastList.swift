@@ -47,7 +47,10 @@ public struct CastList: Hashable, Sendable {
         }
         let known = Dictionary(uniqueKeysWithValues: reading.record.entities.map { ($0.id, $0) })
         let all = reading.order.compactMap { known[$0] }
-        let gone = lost.filter { $0.about == nil }.map { Row.lost(LostWords($0, in: reading, isOnCard: false)) }
+        let homeless = lost.filter { $0.about == nil }
+        let gone = [(CardWords.gone, homeless.filter { $0.gone != nil }), (CardWords.nobody, homeless.filter { $0.gone == nil })].flatMap { title, lost in
+            lost.isEmpty ? [] : [Row.heading(title)] + lost.map { .lost(LostWords($0, in: reading, isOnCard: false)) }
+        }
         rows = [FoundKind.known(.person), .known(.place), .unknown].flatMap { kind -> [Row] in
             let entries = all.filter { $0.kind == kind }.map { entity in
                 Entry(
@@ -56,7 +59,7 @@ public struct CastList: Hashable, Sendable {
                 )
             }
             return entries.isEmpty ? [] : [.heading(CardWords.heading(kind))] + entries.map(Row.entry)
-        } + (gone.isEmpty ? [] : [.heading(CardWords.gone)] + gone) + remarks
+        } + gone + remarks
     }
 }
 

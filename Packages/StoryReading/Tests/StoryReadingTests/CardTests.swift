@@ -89,6 +89,16 @@ struct CardTests {
         await session.close()
     }
 
+    /// The project opened on another Mac, where the file of one chapter is damaged.
+    private func open(_ project: Project, damaging section: SectionID) async throws -> (session: ProjectSession, desk: Desk) {
+        let desk = try Desk()
+        await (try desk.open(project)).close()
+        let place = desk.url.appending(path: "\(project.id).project"), all = FileManager.default.enumerator(at: place, includingPropertiesForKeys: nil)!
+        let file = try #require(all.lazy.compactMap { $0 as? URL }.first { $0.lastPathComponent.hasPrefix("\(section)") })
+        try Data("{".utf8).write(to: file)
+        return (try desk.open(project), desk)
+    }
+
     // MARK: Words that are gone
 
     private func gone(_ id: ItemID, _ session: ProjectSession, _ reader: BookReader) -> [LostWords] {
@@ -160,7 +170,41 @@ struct CardTests {
         try await replace("Merrow had been mentioned twice. Merrow was not on the list.", with: "The rest was silence.", session, reader)
         #expect(reader.reading!.entity(merrow) == nil)
         #expect(goneFromTheList(session, reader).map(\.line) == ["You said so about Merrow · Habits"])
+        #expect(goneFromTheList(session, reader).first?.answer.canMove == false)
         await session.close()
+    }
+
+    /// The words still stand, and nobody has the name any more.
+    @Test func whatWasSaidAboutSomebodyWhoIsGoneIsNotForgotten() async throws {
+        let (session, reader) = try await open(), merrow = try id("Merrow", reader)
+        try reader.keep(.fact(try passage("not on the list", session), of: merrow, .habits))
+        try await wait { reader.isAtRest }
+        try await replace("Merrow had been mentioned twice. Merrow was", with: "One of them had been mentioned twice. It was", session, reader)
+        #expect(reader.reading!.entity(merrow) == nil)
+        let lost = goneFromTheList(session, reader)
+        #expect(lost.map(\.text) == ["Merrow"] && lost.map(\.line) == ["You said “not on the list” · Habits"])
+        #expect(lost.first?.answer.canMove == false && lost.first?.place?.quote == "not on the list")
+        try reader.forget(try #require(lost.first).id)
+        #expect(goneFromTheList(session, reader).isEmpty)
+        await session.close()
+    }
+
+    /// Words this Mac can't open are not gone.
+    @Test func whatWasSaidInAChapterThatCantBeOpenedIsNotCalledGone() async throws {
+        let (session, reader) = try await open(), tobin = try id("Tobin", reader), merrow = try id("Merrow", reader)
+        let hair = try passage("black hair", session), list = try passage("not on the list", session)
+        try reader.keep(.fact(hair, of: tobin, .looks))
+        try reader.keep(.fact(list, of: merrow, .habits))
+        try await wait { reader.isAtRest }
+        let project = session.project, away = try #require(reader.reading?.section(of: hair))
+        await session.close()
+
+        let (partly, other) = try await open(project, damaging: away), rest = BookReader(partly, nil)
+        try await wait { rest.isAtRest }
+        #expect(partly.project.sections[away] == nil && partly.project.decisions.count == 2)
+        #expect(rest.lostAnswers.isEmpty)
+        await partly.close()
+        withExtendedLifetime(other) {}
     }
 
     @Test func aDateWhoseWordsAreGoneIsOnTheList() async throws {
@@ -316,15 +360,11 @@ struct CardTests {
         await session.close()
 
         // A chapter this Mac can't open, or that has not arrived.
-        let torn = try InventedText.cast(), away = "\(torn.outline.all[1])"
-        await (try desk.open(torn)).close()
-        let place = desk.url.appending(path: "\(torn.id).project"), all = FileManager.default.enumerator(at: place, includingPropertiesForKeys: nil)!
-        let file = try #require(all.lazy.compactMap { $0 as? URL }.first { $0.lastPathComponent.hasPrefix(away) })
-        try Data("{".utf8).write(to: file)
-        let partly = try desk.open(torn), rest = BookReader(partly, nil)
+        let cast = try InventedText.cast(), (partly, other) = try await open(cast, damaging: cast.outline.all[1]), rest = BookReader(partly, nil)
         try await wait { rest.isAtRest }
         #expect(self.words(rest).remarks.last == "Chapters that can’t be opened were not read.")
         await partly.close()
+        withExtendedLifetime(other) {}
 
         var ids = IdentityMaker(Dice(9)), blank = Project(id: ids.make())
         _ = try blank.addSection(role: .chapter, ids: &ids)

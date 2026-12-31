@@ -169,18 +169,20 @@ final class PeopleController: NSViewController {
     /// What the author said still stands, and only they can say what becomes of it.
     private func menu(for lost: LostWords) -> [NSMenuItem] {
         var items: [NSMenuItem] = []
-        if let words = cardPage.selectedWords() {
+        if !lost.answer.canMove {
+            // There is nobody to say it about.
+        } else if let words = cardPage.selectedWords() {
             items.append(.doing("Use “\(words.short)” instead") { [weak self] in self?.keep { try self?.reader?.move(lost.answer, to: words) } })
         } else {
             items.append(NSMenuItem(title: "To use other words, select them on the page", action: nil, keyEquivalent: ""))
         }
         if let place = lost.place, let section = lost.section.flatMap({ session.project.sections[$0] }), let range = PagePlaces(section).range(of: place) {
-            items.append(.doing("Go to where they were") { [weak self] in
+            items.append(.doing(place.range.isEmpty ? "Go to where they were" : "Go to the words") { [weak self] in
                 self?.onGo(.init(section: section.id, range: range), true)
                 self?.onLeave()
             })
         }
-        return items + [.separator(), .doing("Let go of this answer") { [weak self] in self?.keep { try self?.reader?.forget(lost.id) } }]
+        return items + (items.isEmpty ? [] : [.separator()]) + [.doing("Let go of this answer") { [weak self] in self?.keep { try self?.reader?.forget(lost.id) } }]
     }
 
     private func keep(_ work: () throws -> Void) {

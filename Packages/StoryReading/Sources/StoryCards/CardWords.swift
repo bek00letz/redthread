@@ -22,6 +22,8 @@ enum CardWords {
 
     /// Over what the author said about words that are gone.
     static let gone = "No longer in the text"
+    /// Over what they said about somebody nobody finds any more, though the words are there.
+    static let nobody = "No longer among the people and places"
 
     private static let kinds: [FactKind: String] = [
         .looks: "Looks", .body: "Health", .work: "Work", .ties: "Family and friends", .belongings: "Belongings", .habits: "Habits",

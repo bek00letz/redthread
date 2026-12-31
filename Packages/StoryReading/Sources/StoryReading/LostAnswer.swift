@@ -4,8 +4,8 @@ import StoryFacts
 import StoryMemory
 import StoryTime
 
-/// Something the author said about words that are gone from the text. It still stands in the project, and only they can say
-/// what becomes of it.
+/// Something the author said about words that are gone from the text, or about somebody who is. It still stands in the
+/// project, and only they can say what becomes of it.
 public struct LostAnswer: Hashable, Sendable, Identifiable {
     public enum Meaning: Hashable, Sendable {
         /// The words said this about somebody.
@@ -23,13 +23,23 @@ public struct LostAnswer: Hashable, Sendable, Identifiable {
     public let name: String?
     /// All the words it was about. Some of them may still be there.
     public let words: [Passage]
-    /// Which of them are gone. The first, if there are two.
-    public let gone: Int
+    /// Which of them are gone, the first if there are two. nil if they are all there, and whoever they were about is not.
+    public let gone: Int?
+    /// Whether it can be put on other words. What was said about somebody who is gone has nobody to be about.
+    public var canMove: Bool {
+        switch meaning {
+        case .fact, .mention: gone != nil && about != nil
+        case .anchor, .realHistory, .countedFrom, .sameTime: gone != nil
+        }
+    }
 }
 
 extension LostAnswer {
-    /// - Returns: nil for an answer whose words are all there, and for a no. With its words gone, that has nothing left to say.
-    init?(_ decision: Decision, _ record: StoryRecord, _ project: Project) {
+    /// - Parameters:
+    ///   - isUnplaced: the reading could not find its words.
+    ///   - canBeAway: words this Mac can't open. They may well be there.
+    /// - Returns: nil for an answer that holds, and for a no. With its words gone, that has nothing left to say.
+    init?(_ decision: Decision, _ record: StoryRecord, _ project: Project, isUnplaced: Bool, canBeAway: (Passage) -> Bool) {
         let meaning: Meaning? = switch decision.kind {
         case .fact: .fact(FactKind(name: decision.answer))
         case .mention: .mention
@@ -39,12 +49,16 @@ extension LostAnswer {
         case .sameTime: .sameTime
         default: nil
         }
-        guard let meaning, let gone = decision.passages.firstIndex(where: { !project.stillReads($0) }) else { return nil }
+        guard let meaning, !decision.passages.contains(where: canBeAway) else { return nil }
+        let entity = record.meant(by: decision, in: project).flatMap(record.entity)
+        let gone = isUnplaced ? decision.passages.firstIndex { !project.stillReads($0) } : nil
+        if gone == nil {
+            guard case .fact = meaning, entity == nil else { return nil }
+        }
         id = decision.id
         self.meaning = meaning
         self.gone = gone
         words = decision.passages
-        let entity = record.meant(by: decision, in: project).flatMap(record.entity)
         about = entity?.id
         name = entity?.label ?? decision.names.first?.string
     }
@@ -60,14 +74,14 @@ extension BookReader {
     /// The same answer, about other words from now on. One undo.
     /// - Parameter words: in the text as it is now.
     public func move(_ lost: LostAnswer, to words: Passage) throws {
+        guard lost.canMove, let gone = lost.gone else { throw AnswerProblem.notAnAnswer }
         guard session.project.stillReads(words), let old = session.project.decisions.first(where: { $0.id == lost.id }),
-              old.passages.indices.contains(lost.gone) else { throw AnswerProblem.wordsChanged }
+              old.passages.indices.contains(gone) else { throw AnswerProblem.wordsChanged }
         var all = old.passages
-        all[lost.gone] = words
+        all[gone] = words
         try session.change(Self.undoName) { project, ids in
             project.removeDecision(old.id)
-            let who = lost.about ?? old.subjects.first.map { ItemID($0.uuid) }
-            switch (lost.meaning, who) {
+            switch (lost.meaning, lost.about) {
             case (.fact(let kind), let who?): project.keep(.fact(words, of: who, kind), called: lost.name, ids: &ids)
             case (.mention, let who?): project.keep(.mention(words, is: who), called: lost.name, ids: &ids)
             case (.fact, nil), (.mention, nil): throw AnswerProblem.notAnAnswer
