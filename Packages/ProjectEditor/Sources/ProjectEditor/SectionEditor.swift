@@ -552,7 +552,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
                     to: old.lowerBound
                 )
         let id = section, marks = nextMarks
-        try session.change(isTyping || wasComposing ? "Typing" : "Delete", run: run, at: Place(section: id, range: before)) {
+        try session.change(isTyping || wasComposing ? "Typing" : "Delete", run: run, at: Place(section: id, range: before), isWriting: true) {
             project, ids in
             try project.type(text, replacing: old, in: id, ids: &ids)
             if let marks, isTyping {
@@ -568,7 +568,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// The fallback docs/FORMAT.md describes: the whole section, read from the page with its tags and marks.
     private func readBack(before: Range<Int>) throws {
         let id = section, storage = self.storage, caret = page.selectedRange()
-        try session.change("Typing", at: Place(section: id, range: before)) { project, ids in
+        try session.change("Typing", at: Place(section: id, range: before), isWriting: true) { project, ids in
             guard let current = project.sections[id] else { return nil }
             try project.setSection(SectionText.read(storage, into: current, ids: &ids).section)
             return Place(section: id, range: caret.location..<caret.upperBound)
@@ -592,13 +592,13 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Runs a command on the selection. The closure returns where the caret goes.
     private func perform(
-        _ name: String, _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
+        _ name: String, isWriting: Bool = false, _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
     ) {
         finishTyping()
         guard session.isEditable else { return NSSound.beep() }
         let place = selection
         do {
-            let after = try session.change(name, at: place) { project, ids in
+            let after = try session.change(name, at: place, isWriting: isWriting) { project, ids in
                 let caret = try body(&project, &ids, place.section, place.range)
                 return Place(section: place.section, range: caret..<caret)
             }
@@ -649,7 +649,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
                 return project.sections[id]?.position(of: line.block) ?? line.part.lowerBound
             }
         }
-        perform("Typing") { project, ids, id, range in
+        perform("Typing", isWriting: true) { project, ids, id, range in
             if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
             try project.splitBlock(at: range.lowerBound, in: id, ids: &ids)
             return range.lowerBound + 1

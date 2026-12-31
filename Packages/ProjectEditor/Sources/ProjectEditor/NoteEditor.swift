@@ -27,6 +27,8 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     private var shown: [TextBlock] = []
     private var isShowing = false
     private var before = 0..<0
+    /// Cutting, pasting or moving, while the view does it.
+    private var command: String?
 
     private static let width: CGFloat = 340, margin: CGFloat = 14, highest: CGFloat = 260
 
@@ -197,7 +199,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         // The session joins letters typed one after the other.
         let run = isTyping ? ProjectSession.Run(.noting(note), in: section, from: before.upperBound, to: caret) : nil
         do {
-            try session.change(name, run: run, at: place) { [self] project, ids in
+            try session.change(name, run: run, at: place, isWriting: isTyping) { [self] project, ids in
                 // A section of its own for a moment, because that is what reads text.
                 let model = ProjectSection(header: SectionHeader(id: SectionID(note.uuid), role: .notes), opening: current)
                 let read = SectionText.read(storage, into: model, ids: &ids).section.opening
@@ -233,7 +235,18 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     func viewWillEdit() { before = Range(page.selectedRange()) ?? 0..<0 }
     func viewDidEdit() {
         guard !isShowing, storage.string != shown.reduce(into: "", { $0 += $1.plainText + "\n" }) else { return }
-        take("Footnote", isTyping: true)
+        take(command ?? "Footnote", isTyping: command == nil)
+    }
+
+    /// The view makes the change itself, but it is a command and not typing.
+    private func run<Result>(_ name: String, _ body: () -> Result) -> Result {
+        command = name
+        defer { command = nil }
+        return body()
+    }
+
+    func dragged(_ body: () -> Bool) -> Bool {
+        session.together("Move text", at: place) { run("Move text", body) }
     }
 
     func insertParagraphBreak() { page.insertText("\n", replacementRange: page.selectedRange()) }
@@ -261,7 +274,8 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     }
 
     func pastePlain(from board: NSPasteboard) {
-        if let text = board.string(forType: .string) { page.insertText(text, replacementRange: page.selectedRange()) } else { NSSound.beep() }
+        guard let text = board.string(forType: .string) else { return NSSound.beep() }
+        run("Paste") { page.insertText(text, replacementRange: page.selectedRange()) }
     }
 
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
@@ -272,7 +286,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
         let board = NSPasteboard.general
         board.clearContents()
         for type in clipboard.written where !write(type, to: board) { return NSSound.beep() }
-        page.insertText("", replacementRange: page.selectedRange())
+        run("Cut") { page.insertText("", replacementRange: page.selectedRange()) }
     }
 
     private func marks(at position: Int) -> Marks {
@@ -319,7 +333,6 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSPopoverDelegate,
     func setElement(_ element: ProjectForm.TextElement) { NSSound.beep() }
     func state(of element: ProjectForm.TextElement) -> NSControl.StateValue { .off }
 
-    func dragged(_ body: () -> Bool) -> Bool { body() }
     func leaveUpwards() {}
     func widthDidChange() {}
     func openNote(at position: Int) -> Bool { false }

@@ -1,6 +1,6 @@
 extension Outline {
     /// What counts towards the length of the book: the manuscript, without front and back matter or what is not placed.
-    package var counted: [SectionID] { self[.body].flatMap(\.all) }
+    public var counted: [SectionID] { self[.body].flatMap(\.all) }
 }
 
 extension Project {

@@ -24,6 +24,8 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
     public var hasOwnTitle: Bool
     /// A scene that is planned but not written.
     public var isUnwritten: Bool
+    /// The author's mark in front of it.
+    public var label: SceneLabel?
     public var children: [ContentsItem]
 
     /// Not placed with nothing in it. `Contents` never lists it; it is there while something can be dropped on it.
@@ -39,6 +41,7 @@ public struct Contents: Hashable, Sendable {
     public private(set) var zones: [ContentsItem] = []
     private var names: [SectionID: String] = [:]
     private var known: [SectionID: (section: ProjectSection, scenes: [ContentsItem])] = [:]
+    private var labels: [SceneLabel] = []
 
     public static func == (left: Contents, right: Contents) -> Bool { left.zones == right.zones }
     public func hash(into hasher: inout Hasher) { hasher.combine(zones) }
@@ -48,7 +51,9 @@ public struct Contents: Hashable, Sendable {
     /// Brings the list up to date. Sections that did not change are not read again.
     public mutating func update(_ project: Project) {
         names = SectionNames.all(in: project)
-        known = known.filter { project.sections[$0.key] != nil }
+        // A label's name and colour are the project's, so a change to them reaches every scene.
+        known = project.labels == labels ? known.filter { project.sections[$0.key] != nil } : [:]
+        labels = project.labels
         var zones: [ContentsItem] = []
         for zone in OutlineZone.allCases {
             let nodes = project.outline[zone]
@@ -81,28 +86,40 @@ public struct Contents: Hashable, Sendable {
                 if title.isEmpty { title = SectionNames.firstWords(of: scene) }
                 return ContentsItem(
                     id: .section(section.id), title: title.isEmpty ? "Empty scene" : title, name: "Scene",
-                    hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, children: children
+                    hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, label: label(scene.header.record.labels),
+                    children: children
                 )
             }
             return ContentsItem(
                 id: .section(section.id), title: title.isEmpty ? name : title, name: name,
-                hasOwnTitle: hasOwnTitle, isUnwritten: false, children: scenes(of: section) + children
+                hasOwnTitle: hasOwnTitle, isUnwritten: false, label: label(section.header.labels),
+                children: scenes(of: section) + children
             )
         }
+    }
+
+    /// The one that shows. A label the project does not know, from a half-synced file, is passed over.
+    private func label(_ worn: [LabelID]) -> SceneLabel? {
+        worn.lazy.compactMap { id in labels.first { $0.id == id } }.first
     }
 
     private mutating func scenes(of section: ProjectSection) -> [ContentsItem] {
         if let known = known[section.id], known.section == section { return known.scenes }
         var items: [ContentsItem] = []
-        // One scene without a title is the chapter itself. Listing it would only repeat the row above.
-        if section.scenes.count > 1 || section.scenes.contains(where: { !$0.title.isEmpty }) {
+        // One scene without a title is the chapter itself. Listing it would only repeat the row above, unless it has
+        // a label of its own, which would otherwise be there and never show.
+        let own = label(section.header.labels)?.id
+        if section.scenes.count > 1 || section.scenes.contains(where: {
+            let worn = label($0.header.record.labels)?.id
+            return !$0.title.isEmpty || worn != nil && worn != own
+        }) {
             items = section.scenes.enumerated().map { index, scene in
                 let title = SectionNames.line(scene.title.string)
                 let words = title.isEmpty ? SectionNames.firstWords(of: scene) : title
                 return ContentsItem(
                     id: .scene(scene.id, in: section.id), title: words.isEmpty ? "Empty scene" : words,
                     name: "Scene \(index + 1)", hasOwnTitle: !title.isEmpty, isUnwritten: scene.isUnwritten,
-                    children: []
+                    label: label(scene.header.record.labels), children: []
                 )
             }
         }
@@ -124,6 +141,8 @@ public enum SectionNames {
 
     /// Roles that are counted when there can be many of them.
     private static let counted: Set<SectionRole> = [.part, .chapter, .story, .essay, .poem, .script, .act, .spread]
+
+    static func isCounted(_ role: SectionRole) -> Bool { counted.contains(role) }
 
     public static func name(of role: SectionRole) -> String {
         if role == .loose { return "Untitled" }
