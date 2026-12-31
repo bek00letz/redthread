@@ -64,10 +64,10 @@ struct RandomTypingTests {
         try agreeBeside("seed \(seed)", 9_000 + seed, project, first, second)
     }
 
-    /// `RANDOM_SEEDS=100..<400` tries others.
+    /// `RANDOM_SEEDS=100..<400` tries others. 538 typed an accented letter in bold right before the same letter.
     nonisolated static let besideSeeds: [UInt64] = {
         let asked = (ProcessInfo.processInfo.environment["RANDOM_SEEDS"] ?? "").components(separatedBy: "..<").compactMap(UInt64.init)
-        return asked.count == 2 && asked[0] < asked[1] ? Array(asked[0]..<asked[1]) : Array(0..<16)
+        return asked.count == 2 && asked[0] < asked[1] ? Array(asked[0]..<asked[1]) : Array(0..<16) + [538]
     }()
 
     private func agreeBeside(_ name: String, _ start: UInt64, _ project: Project, _ first: SectionID, _ second: SectionID) throws {

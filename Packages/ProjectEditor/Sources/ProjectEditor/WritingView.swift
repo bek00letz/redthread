@@ -7,7 +7,8 @@ import ProjectSession
 protocol WritingViewOwner: AnyObject {
     /// The view changed its own text, for example because a letter was typed.
     func viewDidEdit()
-    func viewWillEdit()
+    /// - Parameter range: what is about to be replaced, if it is one piece.
+    func viewWillEdit(_ range: NSRange?)
     func insertParagraphBreak()
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool
     func pastePlain(from board: NSPasteboard)
@@ -138,7 +139,7 @@ class WritingView: NSTextView {
             range.rangeValue.upperBound > lastPosition && (range.rangeValue.length > 0 || !string.isEmpty)
         }) { return false }
         guard super.shouldChangeText(inRanges: ranges, replacementStrings: strings) else { return false }
-        if strings != nil { owner?.viewWillEdit() }
+        if strings != nil { owner?.viewWillEdit(ranges.count == 1 ? ranges[0].rangeValue : nil) }
         return true
     }
 

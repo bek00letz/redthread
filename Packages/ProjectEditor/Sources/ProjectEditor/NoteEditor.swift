@@ -250,7 +250,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
 
     // MARK: What the view asks
 
-    func viewWillEdit() { before = Range(page.selectedRange()) ?? 0..<0 }
+    func viewWillEdit(_ range: NSRange?) { before = Range(page.selectedRange()) ?? 0..<0 }
     func viewDidEdit() {
         if isShowing { return }
         guard storage.string != shown.reduce(into: "", { $0 += $1.plainText + "\n" }) else {
