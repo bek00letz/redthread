@@ -61,11 +61,6 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
         appear()
     }
 
-    public override func viewDidAppear() {
-        super.viewDidAppear()
-        focus()
-    }
-
     public override func viewWillDisappear() {
         super.viewWillDisappear()
         disappear()
@@ -181,6 +176,11 @@ public final class AskMeController: NSViewController, InPlaceOfPage {
         guard let question else { return }
         isLookingUp = true
         onGo(question.raisedBy, question.section)
+    }
+
+    /// With nothing to ask, the page itself has the keyboard, and nobody else would make a command of Escape.
+    public override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { onLeave() } else { super.keyDown(with: event) }
     }
 
     public override func cancelOperation(_ sender: Any?) { onLeave() }

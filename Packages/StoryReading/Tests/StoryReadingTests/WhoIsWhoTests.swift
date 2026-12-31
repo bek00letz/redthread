@@ -156,6 +156,33 @@ final class WhoIsWhoTests {
         #expect(ties(reader).isEmpty && reader.session.project.decisions.map(\.kind) == [.notRelated])
     }
 
+    /// What the author said goes by names. Between a new name and the next reading, family stays on the card, and can be taken back.
+    @Test func familyStaysOnTheCardWithANewName() async throws {
+        let reader = try await open(Self.couple), session = reader.session
+        try reader.answer(try #require(ties(reader).first.flatMap { tie in reader.questions.first { $0.subject == .family(tie) } }), .yes)
+        try await wait { reader.isAtRest }
+        var draft = RenameDraft(try #require(reader.reading?.record.entities.first { $0.label == "Mr. Holm" }).id)
+        draft.name = "Mr. Crane"
+        for _ in 0..<2 {
+            let list = RenameList(draft, after: nil, in: reader.reading!, project: session.project) { _ in "One" }
+            for case .place(let place) in list.rows where place.group == .look { draft.answers[place.id] = .change }
+            for case .everyone(let one) in list.rows { draft.everyone[one.form] = true }
+        }
+        let list = RenameList(draft, after: nil, in: reader.reading!, project: session.project) { _ in "One" }
+        try reader.expect(#require(list.newNames))
+        try await session.rename(list, undoName: "Rename", keeping: "Before")
+        #expect(!reader.isCurrent)
+        for _ in 0..<2 {
+            let his = try card("Mr. Crane", reader), hers = try card("Mrs. Holm", reader)
+            #expect(his.rows.contains { if case .card(_, "Mrs. Holm, wife", _) = $0 { true } else { false } })
+            #expect(hers.rows.contains { if case .card(_, "Mr. Crane, husband", _) = $0 { true } else { false } })
+            let back = his.corrections.compactMap { if case .family(let answer) = $0.answer { Set(answer.names) } else { nil } }
+            #expect(back == [["Mr. Crane", "Mrs. Holm"]])
+            try await wait { reader.isCurrent && reader.isAtRest }
+        }
+        await session.close()
+    }
+
     @Test func aTieNeedsBothHalvesAndOneName() async throws {
         #expect(ties(try await open("Mrs. Holm put down her cup. Mrs. Holm waited for her husband.\nMr. Holm lit his pipe. Mr. Holm coughed.")).isEmpty)
         #expect(ties(try await open(Self.couple.replacingOccurrences(of: "Mr. Holm", with: "Mr. Crane"))).isEmpty)

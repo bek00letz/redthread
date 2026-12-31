@@ -177,14 +177,6 @@ final class PageDivider: NSView {
         onDrag(superview.convert(event.locationInWindow, from: nil).x - grip)
     }
 
-    func fadeIn() {
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 0
-        fade.toValue = 1
-        fade.duration = Motion.slide
-        layer?.add(fade, forKey: "arrival")
-    }
-
     override func accessibilityPerformIncrement() -> Bool {
         onStep(1)
         return true

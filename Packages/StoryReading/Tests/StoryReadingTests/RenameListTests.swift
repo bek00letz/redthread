@@ -96,6 +96,48 @@ struct RenameListTests {
         await session.close()
     }
 
+    /// Nobody waits for the next reading to see the new name, and an undo or a redo doesn't bring a wrong one back.
+    @Test func theCardHasTheNewNameAtOnce() async throws {
+        let (session, reader) = try await open()
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        draft.everyone["Ilse"] = true
+        for place in places(list(draft, session, reader), .look) { draft.answers[place.id] = .change }
+        let list = list(draft, session, reader)
+        func rename() async throws {
+            try reader.expect(#require(list.newNames))
+            try await session.rename(list, undoName: "Rename", keeping: "Before")
+        }
+        /// The heading, the names and the rows of everybody.
+        func names() throws -> [String] {
+            let reading = try #require(reader.reading), id = try #require(list.names.lazy.compactMap { reading.found(draft.item, called: $0) }.first)
+            let card = try #require(StoryCard(id, in: reading, questions: reader.questions(about: id), follow: reader.place) { _ in "" })
+            let rows = card.rows.compactMap { if case .words(let words) = $0, case .name(let name) = words.id { name } else { nil } }
+            let cast = CastList(reading, ReadingWords(reading, nil, isPaused: false) { _ in "" }) { _ in "" }
+            return [card.name] + rows + cast.rows.compactMap(\.entry).filter { $0.name.hasPrefix("Ilse") || $0.name.hasPrefix("Vera") }.map(\.name)
+        }
+        let old = ["Ilse Brandt", "Ilse Brandt", "Ilse", "Brandt", "Ilse Brandt"], new = ["Vera Lind", "Vera Lind", "Vera", "Lind", "Vera Lind"]
+        #expect(try names() == old)
+        try await rename()
+        #expect(try !reader.isCurrent && names() == new)
+        // Writing on in the same paragraph is no undo.
+        let section = try #require(session.project.outline.sections(in: .body).first { session.project.sections[$0]?.plainText.contains("Vera Lind kept") ?? false })
+        let start = try #require(session.project.sections[section]?.plainText.onlyPlace(of: "Vera Lind kept")).lowerBound
+        try session.type("Then ", replacing: start..<start, in: section)
+        #expect(try names() == new)
+        #expect(session.undo() && session.undo())
+        #expect(try names() == old)
+        #expect(session.redo())
+        #expect(try !reader.isCurrent && names() == new)
+        try await wait { reader.isCurrent && reader.isAtRest }
+        #expect(try names() == new)
+        // The same after the reading knows the new name.
+        #expect(session.undo())
+        #expect(try !reader.isCurrent && names() == old)
+        try await wait { reader.isCurrent && reader.isAtRest }
+        #expect(try names() == old)
+        await session.close()
+    }
+
     /// Without a card of their own, somebody is known by their names. One that is left behind must not take the rest along.
     @Test func whoKeepsAPartOfTheOldNameIsSomebodyElse() async throws {
         let (session, reader) = try await open()
@@ -135,6 +177,74 @@ struct RenameListTests {
         try await session.rename(shown, undoName: "Rename", keeping: "Before")
         #expect(session.project.board?.pins.map(\.shows) == [.note("Who has the key of Vera Lind?"), .clipping("Ilse Brandt was seen.", source: "Ilse Brandt")])
         #expect(session.project.board?.threads.map(\.label) == ["Where Vera Lind was"])
+        await session.close()
+    }
+
+    /// A label is offered like a note. What the author unticks keeps its name, and one undo brings the others back.
+    @Test func labelsAreAmongTheNotes() async throws {
+        let (session, reader) = try await open()
+        let week = try #require(try session.addLabel(named: "Ilse’s week", .palette("sky"))), night = try #require(try session.addLabel(named: "Night of Ilse Brandt", .palette("sky")))
+        try session.setLabel(week, of: .section(session.project.outline.all[0]))
+        try await wait { reader.isCurrent && reader.isAtRest }
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        draft.turned.insert(.notes)
+        func labels() -> [String] { session.project.labels.filter { [week, night].contains($0.id) }.map(\.name.string) }
+        let offered = places(list(draft, session, reader), .notes), before = session.project
+        #expect(offered.map(\.spot) == ["Label", "Label"] && offered.map(\.answer) == [.change, .change] && offered.map(\.id.place) == [.labelName(week), .labelName(night)])
+        draft.answers[offered[1].id] = .keep
+        try await session.rename(list(draft, session, reader), undoName: "Rename", keeping: "Before")
+        #expect(labels() == ["Vera’s week", "Night of Ilse Brandt"])
+        #expect(session.project.label(of: .section(session.project.outline.all[0]))?.id == week)
+        #expect(session.undo() && session.project == before)
+        await session.close()
+    }
+
+    /// Nobody waits before they open the next list. It stays theirs, whenever the first change is made and the book is read again.
+    @Test func aSecondListStaysWhenTheFirstChangeIsMade() async throws {
+        let (session, reader) = try await open()
+        let first = list(try draft("Ilse Brandt", "Vera Lind", reader), session, reader), turn = RenameTurn(), before = session.project
+        var ends: [String] = []
+        func start(_ list: RenameList) {
+            turn.start(list, in: session, keeping: "Before") { end in
+                switch end {
+                case .made(let isListOver): ends.append(isListOver ? "made" : "made, and the second list stays")
+                case .failed: ends.append("failed")
+                }
+            }
+        }
+        // Before anything is saved, the second list takes the first change back.
+        start(first)
+        #expect(turn.isUnderWay && turn.takeBack() && !turn.isUnderWay && !turn.takeBack())
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(ends.isEmpty && session.project == before)
+
+        // As soon as the change is there, but before all of it is over.
+        var tobin = try draft("Tobin", "Soren", reader), again: RenameDraft?
+        session.observe(turn) { _ in
+            guard again == nil, let reading = reader.reading, let vera = reading.record.entities.first(where: { $0.label == "Vera Lind" }) else { return }
+            _ = turn.takeBack()
+            again = RenameDraft(vera.id)
+            again?.name = "Signe Vos"
+            again?.follow(in: reading)
+            tobin.follow(in: reading)
+        }
+        try reader.expect(#require(first.newNames))
+        start(first)
+        try await wait { !ends.isEmpty }
+        #expect(ends == ["made, and the second list stays"] && !turn.isUnderWay && !reader.isCurrent)
+
+        // The next reading knows the first one only by the new name. A second list for the same one goes on with it too.
+        try await wait { reader.isCurrent && reader.isAtRest }
+        let reading = try #require(reader.reading)
+        tobin.follow(in: reading)
+        again?.follow(in: reading)
+        let others = list(tobin, session, reader)
+        #expect(others.title == "Rename Tobin" && others.count + others.open > 0)
+        let second = list(try #require(again), session, reader)
+        #expect(second.title == "Rename Vera Lind" && second.count > 0)
+        start(second)
+        try await wait { ends.count == 2 }
+        #expect(ends.last == "made" && text(session.project).contains("Signe Vos kept"))
         await session.close()
     }
 

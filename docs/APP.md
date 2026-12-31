@@ -280,9 +280,10 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 - **The places are found once for each new name,** beside the writing and one at a time. Answers use the same plan again, so they show at once.
 - **While somebody writes, the list stays as it is.** It catches up when they rest. An answer holds where its sentence still reads the same (`RenameDraft.follow`).
 - **Nothing changes that wasn't shown.** If the button is pressed before the list has caught up, it catches up first. If something is new then, that is said and nothing changes (`RenameList.hasNews`).
+- **A change is taken back by closing the list or opening another** until it is made (`RenameTurn`). After that the other list stays, and goes on with whoever it is about, also if they were just renamed (`RenameDraft.follow`).
 - **While the list is open, the card asks nothing** (`CardPage.isAsking`).
 - **If somebody has the new name already,** the list asks first whether they are the same. If not, the change keeps which of the two is meant where, as with people told apart.
-- **The card stays with whoever was renamed.** The reading knows people by their names, so the card looks for them under the new name, and after an undo under the old one.
+- **The card stays with whoever was renamed.** The reading knows people by their names, so the card looks for them under the new name, and after an undo under the old one. The next reading waits two to six seconds after the last letter, and half a minute more on a low battery, so until then the last one says the names the text has (`BookReader.expect`).
 
 ## Messages
 
@@ -345,7 +346,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Pictures are read as sharp as their size on the board needs** (`PinPictures.edges`), and the one before stays until the next is there.
 - **`IncomingReader` reads what is dropped or pasted.** Nothing is fetched from the internet. Words come before a picture of them. Somebody dragged from a list carries the identity of their book, and is a stranger in every other.
 - **`TakingView` stands for somebody,** such as a card in the panel: it answers with a ring before it takes anything. A note in it takes words for itself and passes files and pictures on (`JottingEditor.pass`). `OwnPinsView` shows what belongs to them. Its notes are those of the board, not copies.
-- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageCover.swift` is the one way in and out for whatever does so, the pinboard, the question and the book as pages alike. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
+- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageHost` in `ProjectEditor` is the one way in and out for whatever does so, the pinboard, the question and the book as pages alike, and `PageCover.swift` ties it to the rest of the window. `PageHostTests` goes at random between all of them, at any moment of a fade, and looks after each step whether exactly the right one is there, with the keyboard. Something new that stands there belongs in its list. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
 - **What the sidebar lists is what can be pinned.** A chapter whose only scene isn't listed is meant as a whole. Beside a scene the panel shows what belongs to it and to its chapter.
 - **Renaming someone** offers the author's own notes as a group of their own (`RenamePlan.ownNotes`), only if there are any, with the words on threads. Clippings, links and PDFs are never changed. Choosing a pinned note in the list shows it on the board.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it, light and dark, narrow and empty.
@@ -370,7 +371,8 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **`Typesetting` lays the book out in the background and keeps it while it is right.** A second visit shows it at once. The first change to the text lets go of it, on another thread. Leaving stops the work. While the author reads, a change is laid out anew and the pages stay until the new ones are there, at the same words.
 - **`PageInk` draws, on a thread of its own,** and only the pages in view, the next ones and those before (`PageImages`). Leaving lets go of all of them. Nothing here hands Core Graphics a closure: it would call it on a thread of its own, and one that belongs to the main actor ends the app.
 - **Where someone reads** is `ReadingController.place`. The sidebar marks it, and "Next chapter" goes by it. What is under In my head stays with the scene they write.
-- **A double click** becomes a `BookPlace` and goes to `write(at:)`, which ends where a click on a quoted sentence does.
+- **A double click** becomes a `BookPlace` and goes to `write(at:)`, which ends where a click on a quoted sentence does. Both clicks have to be on the pages: the first one of two in the whole book only opens them. `ClickTests` clicks on every part of the ground, the pages and the whole book.
+- **`PageHost` alone gives it the keyboard and fades it in.** Only pages that take longer than that fade in by themselves, on the empty ground.
 - **`READING_PICTURES=folder swift test`** keeps pictures of it. `MEASURE_READING=1 swift test -c release -Xswiftc -enable-testing --filter MeasureTests` measures it with 100,000 and 300,000 words.
 
 ## Checks

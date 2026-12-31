@@ -25,6 +25,20 @@ static IMP replace(Class class, SEL selector, id body) {
     return before;
 }
 
+@interface SeenWindow : NSWindow
+@end
+
+@implementation SeenWindow
+- (BOOL)isVisible { return YES; }
+@end
+
+NSWindow *OffScreenSeenWindow(NSSize size) {
+    NSWindow *window = [[SeenWindow alloc] initWithContentRect:(NSRect){NSZeroPoint, size} styleMask:NSWindowStyleMaskTitled
+                                                       backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    return window;
+}
+
 // MARK: The clipboard
 
 typedef NSPasteboard *(*Named)(id, SEL, NSPasteboardName);

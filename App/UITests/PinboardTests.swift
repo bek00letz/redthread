@@ -35,7 +35,7 @@ final class PinboardTests: AppTestCase {
         entry.click()
         assertComes(thing("Note, Who buys the oil?", in: board), "The note")
         // A chapter leads back as well.
-        window.outlines.firstMatch.staticTexts["The crossing"].firstMatch.click()
+        window.outlines.firstMatch.staticTexts["Chapter 1"].firstMatch.click()
         assertGoes(board, "The board")
     }
 
@@ -231,14 +231,15 @@ final class PinboardTests: AppTestCase {
         app.typeKey(.return, modifierFlags: [])
         let field = app.popovers.textFields["A few words"].firstMatch
         assertComes(field, "The field")
-        app.typeText("paid")
+        app.typeText("Paid")
         head.click()
-        // Longer than the panel takes to fade, and with a T, which would begin a thread on the board.
-        let words = "the gulls took it to the other side and let it go"
+        // Longer than the panel takes to fade, and with a T, which would begin a thread on the board. It begins with a capital,
+        // because macOS may make it one, in a note as on the page.
+        let words = "The gulls took it to the other side and let it go"
         app.typeText(words)
         wait("All of it is in the note, and there is \(head.value ?? "nothing")") { (head.value as? String)?.trimmingCharacters(in: .newlines) == words }
         assertGoes(field, "The field")
-        wait("The thread has its words") { thread.label.contains("paid") }
+        wait("The thread has its words") { thread.label.contains("Paid") }
         // Once more after everything has faded.
         app.typeText("t")
         wait("The keyboard is still in the note") { (head.value as? String)?.trimmingCharacters(in: .newlines) == words + "t" }
@@ -371,7 +372,17 @@ final class PinboardTests: AppTestCase {
             ("done with it", .nowhere, escape),
             ("back to the list, with the button", .nowhere, { self.window.buttons["Back to People and places"].firstMatch.click() }),
             ("out of the list", .whereTheyWrote, escape),
-            ("the page, with a click beside a card", .onThePage, { self.openTobin(); self.page.click() }),
+            // In the margin after the lines, and in the empty page below them. In the middle of a word, macOS might correct the
+            // half before the letter.
+            ("the page, with a click in its margin, beside a card", .onThePage, {
+                self.openTobin()
+                self.page.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).click()
+            }),
+            // His card is still open, so the shortcut leads back to it and not to the list.
+            ("back to his card", .nowhere, { self.app.typeKey("c", modifierFlags: [.command, .control]) }),
+            ("the page, with a click below the text, beside a card", .onThePage, {
+                self.page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).click()
+            }),
             ("telling two apart, from the page", .nowhere, { self.chooseOnCard("This is two people") }),
             ("back to the card", .nowhere, escape),
             ("a look at words, from the board", .nowhere, {
@@ -413,6 +424,19 @@ final class PinboardTests: AppTestCase {
             ("the next chapter, while reading", .nowhere, { self.app.typeKey(.downArrow, modifierFlags: [.command, .option]); self.assertComes(self.pages, "The pages") }),
             ("the whole book", .nowhere, { self.window.buttons["ReadingPlace"].firstMatch.click() }),
             ("back to the pages", .nowhere, { self.escape(); self.assertComes(self.pages, "The pages") }),
+            // Many people click twice on whatever they want to open. The second click comes to the pages that are there by then.
+            ("an opening of the whole book, with a double click", .nowhere, {
+                self.window.buttons["ReadingPlace"].firstMatch.click()
+                let small = self.window.descendants(matching: .any)["WholeBook"].firstMatch
+                self.assertComes(small, "The whole book")
+                small.buttons.element(boundBy: 1).doubleClick()
+                self.assertGoes(small, "The whole book")
+                self.assertComes(self.pages, "The pages")
+            }),
+            ("a click beside the pages", .nowhere, {
+                self.pages.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).click()
+                self.assertComes(self.pages, "The pages")
+            }),
             ("In my head, beside the pages", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
             ("back to reading", .nowhere, escape),
             ("the book printed, from the pages", .nowhere, {
@@ -429,6 +453,10 @@ final class PinboardTests: AppTestCase {
             ("the pages, from a question", .nowhere, read),
             ("the board, from the pages", .nowhere, openBoard),
             ("back from all of them", .whereTheyWrote, toggleBoard),
+            ("out of the pages, which came after the board", .whereTheyWrote, { self.openBoard(); self.read(); self.escape() }),
+            ("out of the pages, which came after a question", .whereTheyWrote, { self.ask(); self.read(); self.window.buttons["ReadingBack"].firstMatch.click() }),
+            ("out of a question, which came after the pages", .whereTheyWrote, { self.read(); self.ask(); self.escape() }),
+            ("out of the board, which came after the pages", .whereTheyWrote, { self.read(); self.openBoard(); self.escape() }),
             ("a word on a page", .onThePage, {
                 self.read()
                 sidebar.staticTexts["A coat on the hook"].firstMatch.click()

@@ -68,12 +68,15 @@ final class OpenBookView: NSView {
     /// Gives everything back.
     func close() {
         stop()
+        stage.removeAllAnimations()
         clear()
         (book, images, written, fit) = (nil, nil, nil, nil)
         openings.pages = 0
         turning = Turning()
         spoken = []
     }
+
+    var isAppearing: Bool { stage.animation(forKey: "appear") != nil }
 
     /// The first time they are there.
     func fadeInPages() {
@@ -151,8 +154,7 @@ final class OpenBookView: NSView {
         for index in seen {
             let opening = shown[index] ?? make(index)
             opening.arrange(fit, isBound: book.design.isBound, effectiveAppearance)
-            let x = room.midX - fit.size.width / 2 + (Double(index) - position) * bounds.width
-            opening.root.frame = CGRect(origin: CGPoint(x: snapped(x), y: snapped(room.midY - fit.size.height / 2)), size: fit.size)
+            opening.root.frame = CGRect(origin: origin(fit, away: (Double(index) - position) * bounds.width), size: fit.size)
             if let written, openings.opening(with: written.page) == index, let rows = book.extent(of: written.block, on: written.page) {
                 effectiveAppearance.performAsCurrentDrawingAppearance {
                     // On white paper, also at night.
@@ -164,6 +166,11 @@ final class OpenBookView: NSView {
         // Those that are seen, those that come next, and the ones before.
         let order = [turning.target] + seen.filter { $0 != turning.target } + [turning.target + 1, turning.target - 1].filter { !seen.contains($0) }
         images?.want(order.flatMap { openings.pages(in: $0).map(\.page) }, width: Int((fit.page.width / pixel).rounded()))
+    }
+
+    /// The upper left corner of an opening, so many points from where it lies at rest.
+    private func origin(_ fit: PageFit, away: CGFloat = 0) -> CGPoint {
+        CGPoint(x: snapped(room.midX - fit.size.width / 2 + away), y: snapped(room.midY - fit.size.height / 2))
     }
 
     private func snapped(_ place: CGFloat) -> CGFloat { (place / pixel).rounded() * pixel }
@@ -322,9 +329,18 @@ final class OpenBookView: NSView {
         }
     }
 
+    /// The first click of two was here as well. If it was in the whole book, it opened these pages, and nobody meant a word yet.
+    private var isClicked = false
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        isClicked = false
+    }
+
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        guard event.clickCount == 2, let hit = page(at: convert(event.locationInWindow, from: nil)) else { return }
+        if event.clickCount == 1 { isClicked = true }
+        guard event.clickCount == 2, isClicked, let hit = page(at: convert(event.locationInWindow, from: nil)) else { return }
         onPick(hit.point, hit.page)
     }
 
@@ -343,8 +359,7 @@ final class OpenBookView: NSView {
     /// Where a page is in this view, once it has come to rest.
     func frame(of page: Int) -> CGRect {
         guard let fit, let side = openings.pages(in: openings.opening(with: page)).first(where: { $0.page == page })?.side else { return .zero }
-        let left = room.midX - fit.size.width / 2 + CGFloat(side) * (fit.page.width + fit.gap)
-        return CGRect(origin: CGPoint(x: left, y: room.midY - fit.size.height / 2), size: fit.page)
+        return CGRect(origin: origin(fit), size: fit.page).offsetBy(dx: CGFloat(side) * (fit.page.width + fit.gap), dy: 0)
     }
 
     // MARK: Read aloud

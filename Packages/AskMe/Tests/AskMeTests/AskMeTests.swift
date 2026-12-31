@@ -189,6 +189,14 @@ struct AskMeTests {
         nothing.page.appear()
         #expect(nothing.page.question == nil && nothing.page.placeForKeyboard === nothing.page.column)
         #expect(nothing.page.column.acceptsFirstResponder)
+        var left = 0
+        nothing.page.onLeave = { left += 1 }
+        let escape = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1B}",
+            charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
+        )
+        nothing.page.column.keyDown(with: try #require(escape))
+        #expect(left == 1)
     }
 
     @Test("Closed without a letter, or with nothing left of it, there is nothing behind")

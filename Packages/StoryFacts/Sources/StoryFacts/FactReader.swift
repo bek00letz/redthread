@@ -53,6 +53,8 @@ public struct FactReading: Sendable {
 
     /// What a card shows about one person or place.
     public func facts(about who: Who) -> [Fact] { facts.filter { $0.owner == who } }
+    /// What may be said about them, for all anybody knows.
+    public func questions(about who: Who) -> [Fact] { questions.filter { $0.candidates.contains(who) } }
 
     /// The two ties a contradiction is between, if it is one between ties: her brother here, and her cousin there.
     public func ties(in pair: Pair) -> [Tie] {
@@ -79,7 +81,7 @@ public struct FactReading: Sendable {
             if isNear { near.append(page) }
         }
         guard !near.isEmpty else { return [] }
-        let about = facts(about: who) + questions.filter { $0.candidates.contains(who) }
+        let about = facts(about: who) + questions(about: who)
         return kinds.filter { row in
             guard row.about == .place, row.isSense, !about.contains(where: { $0.kind == row.kind }) else { return false }
             // "A narrow wooden building" says what it is, and how it looks.
