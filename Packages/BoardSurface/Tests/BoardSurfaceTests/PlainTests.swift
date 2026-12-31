@@ -74,15 +74,15 @@ struct CameraTests {
         #expect(!plan.isTight[0] && plan.curls.isEmpty)
         close(by: 5)
         #expect(plan.isTight[0] && plan.curls.count == 1 && plan.loop(0, zoom: 1)?.amount == 0 && plan.words(0, zoom: 1)?.strength == 1)
-        _ = plan.advancedCurls(by: 0.08)
+        _ = plan.advanceCurls(by: 0.08)
         #expect((0.1..<0.95).contains(plan.loop(0, zoom: 1)?.amount ?? 0))
         // A hand that trembles around the limit changes nothing.
         for way: CGFloat in [3, 5, 2, 6] { close(by: way); #expect(plan.isTight[0]) }
-        for _ in 0..<30 { _ = plan.advancedCurls(by: 0.05) }
+        for _ in 0..<30 { _ = plan.advanceCurls(by: 0.05) }
         #expect(plan.curls.isEmpty && plan.loop(0, zoom: 1)?.amount == 1 && plan.words(0, zoom: 1) == nil)
         close(by: -10)
         #expect(!plan.isTight[0] && plan.loop(0, zoom: 1)?.amount == 1, "It starts from what is seen")
-        for _ in 0..<30 { _ = plan.advancedCurls(by: 0.05) }
+        for _ in 0..<30 { _ = plan.advanceCurls(by: 0.05) }
         #expect(plan.loop(0, zoom: 1) == nil && plan.words(0, zoom: 1)?.strength == 1)
         close(by: 5, moves: false)
         #expect(plan.curls.isEmpty && plan.loop(0, zoom: 1)?.amount == 1, "Without movement it is there at once")

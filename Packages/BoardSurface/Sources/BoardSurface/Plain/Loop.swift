@@ -143,7 +143,7 @@ extension Route {
     ///   - amount: from 0, where it is straight, to 1.
     /// - Returns: `over` is the short stretch that lies on top where it crosses itself.
     func looped(_ loop: Loop, radius: CGFloat, amount: CGFloat) -> (path: CGPath, over: CGPath) {
-        let way = Way(path), at = way.nearest(to: loop.foot), base = way.place(at), radius = radius * amount
+        let way = Way(self.path), at = way.nearest(to: loop.foot), base = way.place(at), radius = radius * amount
         let foot = CGPoint(x: base.at.x + (loop.foot.x - base.at.x) * amount, y: base.at.y + (loop.foot.y - base.at.y) * amount)
         let before = min(Loop.run * radius, at), after = min(Loop.run * radius, way.length - at)
         let a = way.place(at - before), b = way.place(at + after), up = loop.up
@@ -164,7 +164,7 @@ extension Route {
         for corner in way.corners(0..<at - before) { path.addLine(to: corner) }
         path.addLine(to: a.at)
         for bend in [into, round, out] { path.addCurve(to: bend.d, control1: bend.b, control2: bend.c) }
-        for corner in way.corners(at + after..<way.length) { path.addLine(to: corner) }
+        for corner in way.corners(min(at + after, way.length)..<way.length) { path.addLine(to: corner) }
         path.addLine(to: way.place(way.length).at)
         let over = CGMutablePath()
         over.addLines(between: stride(from: 0.95, through: 1, by: 0.01).map(round.place) + stride(from: 0.05, through: 0.4, by: 0.05).map(out.place))
