@@ -1,11 +1,11 @@
 import AppKit
+import ProjectEditor
 import SwiftUI
 
 /// Where a target is typed. Nothing in it means no target.
 ///
-/// It is AppKit's field, because it has to have the keyboard as soon as it is there. The panel around it leaves the keyboard
-/// to the page until something in it asks for it, and with SwiftUI's `FocusState` that sometimes came too late: the author
-/// clicked, typed, and the words went nowhere.
+/// It is AppKit's field, because it has to have the keyboard as soon as it is there (`KeyboardStart`). The panel around it
+/// leaves the keyboard to the page until something in it asks for it.
 struct TargetBox: NSViewRepresentable {
     let name: String
     let words: Int?
@@ -27,6 +27,7 @@ final class TargetField: NSTextField, NSTextFieldDelegate {
     var onAim: (Int?) -> Void = { _ in }
     var onEnd: () -> Void = {}
     var onLeave: () -> Void = {}
+    private let keyboard = KeyboardStart()
     private var shown: String?
     /// What stands in it, also when the editor is gone with the window.
     private var typed = ""
@@ -55,17 +56,15 @@ final class TargetField: NSTextField, NSTextFieldDelegate {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        // Once the click that brought it is over, or that would take the keyboard away again.
-        DispatchQueue.main.async { [weak self] in
-            guard let self, let window, currentEditor() == nil else { return }
-            window.makeKey()
-            window.makeFirstResponder(self)
-        }
+        if window != nil { keyboard.give(self) }
     }
 
     /// The panel closes, for whatever reason. What was typed counts.
     override func viewWillMove(toWindow new: NSWindow?) {
-        if new == nil { commit() }
+        if new == nil {
+            keyboard.end()
+            commit()
+        }
         super.viewWillMove(toWindow: new)
     }
 

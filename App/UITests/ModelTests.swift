@@ -12,10 +12,10 @@ final class ModelTests: AppTestCase {
     private var sendAndRead: XCUIElement { app.sheets.buttons["Send and read"].firstMatch }
 
     /// SwiftUI gives some of its words as a label, some as a title and some as a value.
-    private func begins(_ words: String) -> NSPredicate { NSPredicate(format: "label BEGINSWITH %@ OR title BEGINSWITH %@ OR value BEGINSWITH %@", words, words, words) }
+    private func has(_ words: String) -> NSPredicate { NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@", words, words, words) }
     private func button(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR title BEGINSWITH %@", words, words)).firstMatch }
-    /// Two lines that belong together are one element for VoiceOver, and that isn't always a plain text.
-    private func words(_ words: String) -> XCUIElement { app.windows.descendants(matching: .any).matching(begins(words)).firstMatch }
+    /// Two lines that belong together are one element for VoiceOver, with both in its label. That isn't always a plain text.
+    private func words(_ words: String) -> XCUIElement { app.windows.descendants(matching: .any).matching(has(words)).firstMatch }
     private func anything(_ label: String) -> XCUIElement {
         app.windows.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR title == %@", label, label)).firstMatch
     }
@@ -56,7 +56,7 @@ final class ModelTests: AppTestCase {
     private func addAModel() {
         showSettings()
         begin("Anthropic")
-        app.typeText("invented-key")
+        type("invented-key")
         XCTAssertFalse(words("It works").exists, "The key was tried before anybody said so")
         app.typeKey(.return, modifierFlags: [])
         assertComes(words("It works"), "What the try-out says")
@@ -65,6 +65,32 @@ final class ModelTests: AppTestCase {
         assertGoes(app.sheets.firstMatch, "The page that adds a model")
         assertComes(words("For everything"), "What the model does")
         closeSettings()
+        // From here on one step seldom needs the one before, and a round takes long. So all that is wrong is found in one.
+        continueAfterFailure = true
+    }
+
+    /// Says what is wrong and goes on, because the steps after it still have something to tell.
+    private func note(_ isRight: Bool, _ what: String, line: UInt = #line) {
+        let before = continueAfterFailure
+        continueAfterFailure = true
+        XCTAssertTrue(isRight, "\(what). \(whatIsThere)", line: line)
+        continueAfterFailure = before
+    }
+
+    private func isSoon(_ isTrue: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(4)
+        while !isTrue(), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+        return isTrue()
+    }
+
+    /// Types where the keyboard is, which has to be the field for the key.
+    private func type(_ key: String, line: UInt = #line) {
+        let check = app.sheets.buttons["Check"].firstMatch
+        app.typeText(key)
+        if isSoon({ check.isEnabled }) { return }
+        note(false, "What was typed didn't go into the field for the key", line: line)
+        app.secureTextFields.firstMatch.click()
+        app.typeText(key)
     }
 
     /// The question has come, and yes was pressed.
@@ -85,7 +111,7 @@ final class ModelTests: AppTestCase {
         app.typeKey("w", modifierFlags: .command)
         showSettings()
         assertComes(words("Your book is read on this Mac"), "What it says to them")
-        XCTAssertFalse(words("For everything").exists || words("Books that ").exists)
+        XCTAssertFalse(words("For everything").exists || words("Books that may").exists || words("Books that were").exists)
     }
 
     func testAModelIsAddedAndAsksBeforeTheBookIsSent() {
@@ -103,7 +129,12 @@ final class ModelTests: AppTestCase {
         // Nobody sends a book by hurrying through a sheet.
         app.typeKey(.return, modifierFlags: [])
         Thread.sleep(forTimeInterval: 0.5)
-        XCTAssertTrue(sendAndRead.exists, "Return said yes")
+        if !sendAndRead.exists {
+            note(read.exists, "Return said yes")
+            note(false, "Return closed the question")
+            read.click()
+            assertComes(sendAndRead, "The question again")
+        }
         sendAndRead.click()
         assertGoes(sendAndRead, "The question")
         assertGoes(read, "The button that reads, because all is read,")
@@ -162,7 +193,11 @@ final class ModelTests: AppTestCase {
         showList()
         assertComes(change, "Who reads")
         change.click()
-        choose(inOpenMenu: NSPredicate(format: "title BEGINSWITH 'Names'"), "Names")
+        // The menu behind it opens by itself.
+        let names = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Names'"))
+        func item() -> XCUIElement? { names.allElementsBoundByIndex.first { $0.frame.width > 0 && $0.isHittable } }
+        wait("Names is in the menu") { item() != nil }
+        item()?.hover()
         choose(inOpenMenu: NSPredicate(format: "title BEGINSWITH 'No model'"), "No model")
         assertComes(words("Names by plain rules, ties by Lamp 2"), "Who does what now")
     }
@@ -171,15 +206,30 @@ final class ModelTests: AppTestCase {
         launchWithBook("models wrong")
         showSettings()
         begin("OpenAI")
+        continueAfterFailure = true
+        // Back and in again, and the field has the keyboard as before.
+        app.sheets.buttons["Back"].firstMatch.click()
+        assertComes(button("OpenAI"), "The services again")
+        button("OpenAI").click()
+        assertComes(app.secureTextFields.firstMatch, "The field for the key")
+        Thread.sleep(forTimeInterval: 0.5)
         app.typeText("sk-ant-invented")
-        assertComes(words("This is a key for Anthropic"), "Whose key it is")
+        if !isSoon({ words("This is a key for Anthropic").exists }) {
+            note(false, "What was typed after Back didn't go into the field, or nobody said whose key it is")
+            app.secureTextFields.firstMatch.click()
+            app.typeText("sk-ant-invented")
+        }
         XCTAssertFalse(app.sheets.buttons["Check"].firstMatch.isEnabled, "It could be sent all the same")
         app.typeKey("a", modifierFlags: .command)
-        app.typeText("wrong")
+        type("wrong")
         app.typeKey(.return, modifierFlags: [])
         assertComes(words("That didn’t work"), "What went wrong")
         XCTAssertFalse(app.sheets.buttons["Add"].exists)
         keep("model-key-wrong")
+        // The wrong one is selected, so the next one takes its place.
+        app.typeText("invented-key")
+        app.typeKey(.return, modifierFlags: [])
+        note(isSoon { words("It works").exists }, "Another key didn't take the place of the wrong one")
         app.typeKey(.escape, modifierFlags: [])
         assertGoes(app.sheets.firstMatch, "The page that adds a model")
         assertComes(words("Your book is read on this Mac"), "Nothing was added")
@@ -215,15 +265,17 @@ final class ModelTests: AppTestCase {
         press(button("Anthropic"), "The first service")
         assertComes(app.secureTextFields.firstMatch, "The field for the key")
         Thread.sleep(forTimeInterval: 0.5)
-        app.typeText("invented-key")
+        type("invented-key")
         app.typeKey(.return, modifierFlags: [])
         wait("It can be added") { self.app.sheets.buttons["Add"].firstMatch.exists && self.app.sheets.buttons["Add"].firstMatch.isEnabled }
         app.typeKey(.return, modifierFlags: [])
         assertGoes(app.sheets.firstMatch, "The page that adds a model")
         closeSettings()
+        continueAfterFailure = true
         showList()
         assertComes(read, "The button that reads")
-        press(read, "The button that reads")
+        // It stands above the list, which has the keyboard.
+        press(read, "The button that reads", isBefore: true)
         assertComes(sendAndRead, "The question")
         press(sendAndRead, "The yes")
         assertGoes(sendAndRead, "The question")
@@ -234,12 +286,21 @@ final class ModelTests: AppTestCase {
     }
 
     /// Goes to a button with Tab and presses it with the space bar.
-    private func press(_ element: XCUIElement, _ what: String, line: UInt = #line) {
+    /// - Parameter isBefore: Shift and Tab lead there.
+    private func press(_ element: XCUIElement, _ what: String, isBefore: Bool = false, line: UInt = #line) {
         assertComes(element, what, line: line)
-        for _ in 0..<30 {
+        var ways: [String] = []
+        for _ in 0..<12 {
             if element.value(forKey: "hasKeyboardFocus") as? Bool == true { return app.typeKey(.space, modifierFlags: []) }
-            app.typeKey(.tab, modifierFlags: [])
+            // On the page Tab would write.
+            if page.exists, page.value(forKey: "hasKeyboardFocus") as? Bool == true {
+                ways.append("the page")
+                break
+            }
+            app.typeKey(.tab, modifierFlags: isBefore ? .shift : [])
+            ways.append("Tab")
         }
-        XCTFail("Tab never comes to: \(what)", line: line)
+        note(false, "Tab never comes to: \(what), after \(ways)", line: line)
+        element.click()
     }
 }

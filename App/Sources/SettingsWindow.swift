@@ -15,6 +15,7 @@ final class SettingsWindowController: NSWindowController {
         window.isRestorable = false
         super.init(window: window)
         window.center()
+        NotificationCenter.default.addObserver(self, selector: #selector(cameToFront), name: NSWindow.didBecomeKeyNotification, object: window)
     }
 
     @available(*, unavailable)
@@ -26,6 +27,9 @@ final class SettingsWindowController: NSWindowController {
     }
 
     func applyTextSize() { pages.applyTextSize() }
+
+    /// Also when it was closed and is there again, or a book was read meanwhile.
+    @objc private func cameToFront(_ notification: Notification) { pages.lookAgain() }
 
     override func cancelOperation(_ sender: Any?) { close() }
 }
@@ -42,7 +46,7 @@ final class SettingsPages: NSTabViewController {
         for page in Page.allCases {
             let host = switch page {
             case .general: NSHostingController(rootView: AnyView(GeneralSettings()))
-            case .models: NSHostingController(rootView: Self.modelsPage)
+            case .models: NSHostingController(rootView: modelsPage)
             }
             host.sizingOptions = .preferredContentSize
             if page == .models { models = host }
@@ -55,9 +59,15 @@ final class SettingsPages: NSTabViewController {
         }
     }
 
-    private static var modelsPage: AnyView { AnyView(ModelsSettings(OnlineParts.models).modifier(ModelPageSize())) }
+    private var looks = 0
+    private var modelsPage: AnyView { AnyView(ModelsSettings(OnlineParts.models, looks: looks).modifier(ModelPageSize())) }
 
-    func applyTextSize() { models?.rootView = Self.modelsPage }
+    func applyTextSize() { models?.rootView = modelsPage }
+
+    func lookAgain() {
+        looks += 1
+        applyTextSize()
+    }
 
     override func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
         super.tabView(tabView, didSelect: item)

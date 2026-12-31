@@ -1,13 +1,17 @@
+import AppKit
 import OnlineModels
+import ProjectEditor
 import SwiftUI
 
 /// Adding a model: a list of services, then the key and the model on one page.
 public struct AddModelPage: View {
     @Bindable var adding: Adding
-    @FocusState private var focus: Field?
+    @FocusState private var focus: Place?
+    @Environment(\.wordScale) private var scale
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
 
-    private enum Field { case name, address, key }
+    /// The fields see to themselves.
+    private enum Place { case firstService, main }
 
     public init(_ adding: Adding) { self.adding = adding }
 
@@ -48,6 +52,7 @@ public struct AddModelPage: View {
                     Rows(haveSigns: true) {
                         ForEach(adding.services, id: \.address) { service in
                             ServiceRow(sign: "network", name: service.name, below: Self.models[service.address] ?? "") { adding.choose(service) }
+                                .focused($focus, equals: service.address == adding.services.first?.address ? .firstService : nil)
                         }
                         ServiceRow(sign: "ellipsis.circle", name: "Another service", below: "Most others work too, with their address and a key") { adding.choose(nil) }
                     }
@@ -57,6 +62,7 @@ public struct AddModelPage: View {
             Spacer()
             Button("Cancel", role: .cancel) { adding.cancel() }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
         }
+        .begins($focus, at: .firstService)
     }
 
     /// What people know them by.
@@ -73,10 +79,10 @@ public struct AddModelPage: View {
                 }
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 10) {
                     if adding.isOther {
-                        row("Name") { TextField("Name", text: $adding.name, prompt: Text("Shown in the app")).focused($focus, equals: .name) }
+                        row("Name") { field("Name", $adding.name, "Shown in the app", start: 0) }
                         row("Address") {
                             VStack(alignment: .leading, spacing: 4) {
-                                TextField("Address", text: $adding.address, prompt: Text(verbatim: "https://models.example/v1")).focused($focus, equals: .address)
+                                field("Address", $adding.address, "https://models.example/v1")
                                 if !adding.address.isEmpty, adding.currentService == nil { note("Only secure addresses work. They begin with https.") }
                             }
                         }
@@ -86,28 +92,28 @@ public struct AddModelPage: View {
                             HStack {
                                 Text("In your Mac’s keychain")
                                 Spacer()
-                                Button("Use another") { adding.useAnotherKey(); focus = .key }.buttonStyle(WordsButtonStyle())
+                                Button("Use another") { adding.useAnotherKey() }.buttonStyle(WordsButtonStyle())
                             }
                         } else {
                             VStack(alignment: .leading, spacing: 4) {
                                 // Dots from the first letter on. It is emptied when it was kept, and never filled again.
-                                SecureField("Key", text: $adding.key, prompt: Text("Paste it here")).focused($focus, equals: .key).onSubmit { adding.go() }
+                                field("Key", $adding.key, "Paste it here", isSecret: true, start: adding.keyStart)
                                 note("Kept in your Mac’s keychain. Never in a book.")
                             }
                         }
                     }
                     if !adding.found.isEmpty, !adding.isReplacing { row("Model") { modelMenu } }
                 }
-                .textFieldStyle(.roundedBorder)
                 if let words = adding.words { result(words).transition(.opacity) }
             }
         } foot: {
             if !adding.isReplacing { Button("Back") { adding.back() }.buttonStyle(QuietButtonStyle()).disabled(adding.isAdding) }
             Spacer()
             Button("Cancel", role: .cancel) { adding.cancel() }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
-            Button(mainButton) { adding.go() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!adding.canAdd && !adding.canCheck)
+            Button(mainButton) { adding.go() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!canGo).focused($focus, equals: .main)
         }
-        .onAppear { focus = adding.isOther ? .name : .key }
+        // Without a field there is only the button. It can't have the keyboard while it is looked at, so it gets it back after.
+        .onChange(of: adding.usesKeptKey && canGo, initial: true) { if adding.usesKeptKey, canGo { DispatchQueue.main.async { focus = .main } } }
     }
 
     /// Nothing goes anywhere before it is pressed, so it says what it does next.
@@ -134,6 +140,15 @@ public struct AddModelPage: View {
             Text(name).gridColumnAlignment(.trailing).accessibilityHidden(true)
             content().frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var canGo: Bool { adding.canAdd || adding.canCheck }
+
+    private func field(_ name: String, _ text: Binding<String>, _ prompt: String, isSecret: Bool = false, start: Int? = nil) -> some View {
+        TypingField(
+            name, text: text, prompt: prompt, isSecret: isSecret, start: start, size: (NSFont.preferredFont(forTextStyle: .body).pointSize * scale).rounded(),
+            onReturn: { adding.go() }, onEscape: { adding.cancel() }
+        )
     }
 
     private func note(_ words: String) -> some View {

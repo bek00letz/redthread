@@ -13,14 +13,17 @@ public struct ModelsSettings: View {
         var id: String { switch self { case .adding(let adding): "\(ObjectIdentifier(adding))"; case .sent(let entry): entry.id } }
     }
 
-    public init(_ models: Models) {
-        self.models = models
+    /// How often the window came to the front. What was sent can be more by then.
+    private let looks: Int
+
+    public init(_ models: Models, looks: Int = 0) {
+        (self.models, self.looks) = (models, looks)
         _books = State(initialValue: SentBooks(models))
     }
 
     /// With the list there already, for tests.
     init(_ models: Models, _ books: SentBooks) {
-        self.models = models
+        (self.models, looks) = (models, 0)
         _books = State(initialValue: books)
     }
 
@@ -34,7 +37,7 @@ public struct ModelsSettings: View {
             .frame(width: Sheet<EmptyView, EmptyView>.width(scale))
             .fixedSize(horizontal: false, vertical: true)
             .atWordScale()
-            .task(id: models.hasAdded) { await books.look() }
+            .task(id: [models.hasAdded ? 1 : 0, looks]) { await books.look() }
             .sheet(item: $sheet, onDismiss: { Task { await books.look() } }) { sheet in
                 switch sheet {
                 case .adding(let adding): AddModelPage(adding)
