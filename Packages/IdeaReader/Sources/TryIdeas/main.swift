@@ -1,7 +1,7 @@
 // Asks Apple's on-device model to sort the invented ideas, scores the result, and can keep the raw answers for the
 // tests. Nothing leaves this Mac. Run it in Packages/IdeaReader:
 //
-//   swift run -c release TryIdeas [--only <id>] [--held] [--varied] [--show] [--record]
+//   swift run -c release TryIdeas [--only <start of an id>] [--held] [--varied] [--show] [--record]
 //
 // --held adds the ideas kept aside for the final score. --show prints every reading in full.
 import AppleIdeaModel
@@ -40,7 +40,7 @@ do { try recorder.check("") } catch {
 let reader = IdeaReader(model: recorder)
 var scores: [Score] = [], rows: [String] = []
 for idea in try PracticeIdea.all() where arguments.contains("--held") || !idea.heldBack {
-    if let only = value(after: "--only"), only != idea.id { continue }
+    if let only = value(after: "--only"), !idea.id.hasPrefix(only) { continue }
     let clock = ContinuousClock.now
     let reading = await reader.read(idea.text)
     let seconds = Double((ContinuousClock.now - clock).components.seconds) + Double((ContinuousClock.now - clock).components.attoseconds) / 1e18

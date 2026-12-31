@@ -942,5 +942,245 @@
    "family",
    "A card game in 1974"
   ]
+ },
+ {
+  "id": "other-murder",
+  "language": "en",
+  "heldBack": true,
+  "note": "Pim and the granddaughter are one person.",
+  "text": "A retired locksmith called Oda Brandt finds her neighbour dead in his kitchen, stabbed, and every lock in the house is one she fitted herself. The police think it's her. Her granddaughter Pim doesn't. It ends in the lock museum in Harrow Lane where the real killer has to open a safe with her watching.",
+  "people": [
+   [
+    "Oda Brandt"
+   ],
+   [
+    "her neighbour",
+    "neighbour"
+   ],
+   [
+    "Pim",
+    "Her granddaughter Pim",
+    "Her granddaughter"
+   ],
+   [
+    "the real killer",
+    "killer",
+    "real killer"
+   ]
+  ],
+  "places": [
+   [
+    "the lock museum",
+    "lock museum in Harrow Lane"
+   ],
+   [
+    "Harrow Lane"
+   ]
+  ],
+  "scenes": [
+   "finds her neighbour dead",
+   "has to open a safe"
+  ],
+  "order": [
+   0,
+   1
+  ],
+  "unsure": [],
+  "optional": [
+   "his kitchen",
+   "kitchen",
+   "the house",
+   "house",
+   "police",
+   "the police"
+  ]
+ },
+ {
+  "id": "other-night-bus",
+  "language": "en",
+  "heldBack": true,
+  "note": "Neither the name nor the end is decided.",
+  "text": "ok so there's this guy, not sure about his name yet, he drives a night bus. every night the same woman gets on at the hospital and gets off at the cemetery. he follows her once. turns out she's the one who digs the graves. they start eating together at 4am at a petrol station. his brother comes back from prison somewhere in there. i don't know how it ends",
+  "people": [
+   [
+    "guy"
+   ],
+   [
+    "woman",
+    "the same woman",
+    "same woman"
+   ],
+   [
+    "his brother",
+    "brother"
+   ]
+  ],
+  "places": [
+   [
+    "hospital"
+   ],
+   [
+    "cemetery"
+   ],
+   [
+    "petrol station"
+   ]
+  ],
+  "scenes": [
+   "he follows her once",
+   "they start eating together",
+   "his brother comes back"
+  ],
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "prison",
+   "night bus",
+   "a night bus"
+  ]
+ },
+ {
+  "id": "other-lighthouse",
+  "language": "en",
+  "heldBack": true,
+  "note": "The storm was long before. Nobody is not a person.",
+  "text": "It's 2061 and Lien runs a lighthouse nobody needs. A boat arrives with her sister Mai who has been dead for twenty years. Before that, when they were kids, there was the storm, and Lien let go of her hand. In the last scene they turn the light off together.",
+  "people": [
+   [
+    "Lien"
+   ],
+   [
+    "Mai",
+    "her sister Mai",
+    "her sister"
+   ]
+  ],
+  "places": [
+   [
+    "lighthouse"
+   ]
+  ],
+  "scenes": [
+   "A boat arrives",
+   "there was the storm",
+   "they turn the light off"
+  ],
+  "order": [
+   1,
+   0,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "boat"
+  ]
+ },
+ {
+  "id": "other-mood",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "I want it to feel like the last week of summer, everything a bit too bright, nobody saying what they mean.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "other-two-tomas",
+  "language": "en",
+  "heldBack": true,
+  "note": "Two people, one name.",
+  "text": "Old Tomas owned the mill and young Tomas burned it down. Young Tomas is his grandson. The old man knows and tells the insurance people it was the wind. At the funeral young Tomas tells the priest.",
+  "people": [
+   [
+    "Old Tomas",
+    "The old man",
+    "old man"
+   ],
+   [
+    "young Tomas",
+    "his grandson"
+   ],
+   [
+    "the priest",
+    "priest"
+   ]
+  ],
+  "places": [
+   [
+    "the mill",
+    "mill"
+   ]
+  ],
+  "scenes": [
+   "young Tomas burned it down",
+   "tells the insurance people",
+   "At the funeral"
+  ],
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "unsure": [],
+  "optional": [
+   "insurance people",
+   "the insurance people",
+   "funeral"
+  ]
+ },
+ {
+  "id": "other-play",
+  "language": "en",
+  "heldBack": true,
+  "note": "The first sentence is about the play and is no scene.",
+  "text": "Two acts, one room, a waiting room at a vet's. Bettina has a parrot that repeats what her husband said the night he left. Mr Okafor has an empty carrier. In act two the vet comes out and the parrot says something nobody expected.",
+  "people": [
+   [
+    "Bettina"
+   ],
+   [
+    "Mr Okafor",
+    "Okafor"
+   ],
+   [
+    "the vet",
+    "vet"
+   ],
+   [
+    "her husband",
+    "husband"
+   ]
+  ],
+  "places": [
+   [
+    "waiting room",
+    "a waiting room at a vet's",
+    "waiting room at a vet's"
+   ]
+  ],
+  "scenes": [
+   "the vet comes out"
+  ],
+  "order": [
+   0
+  ],
+  "unsure": [],
+  "optional": [
+   "parrot",
+   "a parrot",
+   "the parrot",
+   "room",
+   "vet's",
+   "a vet's",
+   "one room"
+  ]
  }
 ]
