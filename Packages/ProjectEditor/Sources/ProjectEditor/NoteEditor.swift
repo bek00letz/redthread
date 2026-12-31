@@ -37,6 +37,8 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     private var refused: Range<Int>?
     /// Cutting, pasting or moving, while the view does it.
     private var command: String?
+    /// What the command puts in comes from outside the book.
+    private var isBringing = false
 
     private static let width: CGFloat = 340, margin: CGFloat = 14
     /// From here on the words scroll.
@@ -251,7 +253,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
         defer { isTaking = false }
         let run = isTyping ? ProjectSession.Run(.noting(note), in: section, from: before.upperBound, to: caret, continues: wasComposing) : nil
         do {
-            try session.change(name, run: run, at: place, isWriting: isTyping) { [self] project, ids in
+            try session.change(name, run: run, at: place, isWriting: isTyping, broughtIn: isBringing && !isTyping) { [self] project, ids in
                 // A section of its own for a moment, because that is what reads text.
                 let model = ProjectSection(header: SectionHeader(id: SectionID(note.uuid), role: .notes), opening: current)
                 let read = SectionText.read(storage, into: model, ids: &ids).section.opening
@@ -316,9 +318,13 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     }
 
     /// The view makes the change itself, but it is a command and not typing.
-    private func run<Result>(_ name: String, _ body: () -> Result) -> Result {
+    private func run<Result>(_ name: String, broughtIn: Bool = false, _ body: () -> Result) -> Result {
         command = name
-        defer { command = nil }
+        isBringing = broughtIn
+        defer {
+            command = nil
+            isBringing = false
+        }
         return body()
     }
 
@@ -329,13 +335,14 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     func insertParagraphBreak() { page.insertText("\n", replacementRange: page.selectedRange()) }
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
-        guard let text = clipboard.read(from: board)?.withoutScenes else { return false }
+        guard let text = clipboard.read(from: board)?.withoutScenes.arriving(where: session.package.hasPicture) else { return false }
         finishComposing()
         guard let range = Range(page.selectedRange()) else { return false }
+        let broughtIn = !clipboard.comesFrom(session.project.id, board)
         if !text.isEmpty {
             do {
                 let end = storage.length - range.upperBound
-                try session.change(command ?? "Paste", at: place, bringing: text.pictures) { [self] project, ids in
+                try session.change(command ?? "Paste", at: place, broughtIn: broughtIn, bringing: text.pictures, removed: text.removed) { [self] project, ids in
                     try project.paste(text.fragment, replacing: range, inNote: note, of: section, ids: &ids)
                     return place
                 }
@@ -354,14 +361,14 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
 
     func pastePlain(from board: NSPasteboard) {
         guard let (text, leftBehind) = clipboard.plain(from: board) else { return NSSound.beep() }
-        run("Paste") { page.insertText(text, replacementRange: page.selectedRange()) }
+        run("Paste", broughtIn: !clipboard.comesFrom(session.project.id, board)) { page.insertText(text, replacementRange: page.selectedRange()) }
         if refused == nil, let leftBehind { onLeftBehind(leftBehind) }
     }
 
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
         guard let range = Range(page.selectedRange()), !range.isEmpty,
               let fragment = try? session.project.copy(range, inNote: note, of: section) else { return false }
-        return clipboard.write(fragment, as: type, to: board) { try? session.packageOfPictures.picture($0) }
+        return clipboard.write(fragment, of: session.project.id, as: type, to: board) { try session.packageOfPictures.picture($0) }
     }
 
     func cutSelection() {

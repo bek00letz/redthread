@@ -92,7 +92,7 @@ private struct WordWriter {
     mutating func write(_ picture: (AssetName) throws -> Data) throws {
         // Every picture is prepared first, so writing the text cannot fail halfway.
         for name in project.pictures.union(project.nestedPictures).sorted(by: { $0.description < $1.description }) {
-            if let file = store(name, try? picture(name)) { stored[name] = file }
+            if let data = report.file(of: name, from: picture), let file = store(name, data) { stored[name] = file }
         }
         let hasTitlePage = project.outline[.front].contains { project.sections[$0.section]?.header.role == .titlePage }
         if !hasTitlePage { writeTitles() }
@@ -493,8 +493,8 @@ private struct WordWriter {
 
     // MARK: Pictures
 
-    private mutating func store(_ name: AssetName, _ data: Data?) -> StoredPicture? {
-        guard let data, let ready = PictureFile.prepared(data) else {
+    private mutating func store(_ name: AssetName, _ data: Data) -> StoredPicture? {
+        guard let ready = PictureFile.prepared(data) else {
             report.add(.missingPictures, text: name.description)
             return nil
         }

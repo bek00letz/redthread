@@ -11,6 +11,8 @@ final class ProjectWindowController: NSWindowController {
     /// Set while the author looks back at older versions.
     var versions: VersionsController?
     let versionsToolbar = VersionsToolbar()
+    /// While pictures are being taken out of the file.
+    var isRemovingPictures = false
     /// Set while the author looks over the chapters and scenes of a book that came from a file.
     var lookOver: LookOverController?
     var lookOverToolbar: LookOverToolbar?

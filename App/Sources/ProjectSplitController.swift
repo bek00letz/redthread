@@ -311,7 +311,7 @@ final class ProjectSplitController: NSSplitViewController {
     /// Shows the project where the author left it. Called once the window has its size.
     func start() {
         fitSidebar()
-        sidebar.show(contents, workingIn: rememberedPlace.flatMap { SectionID($0.section) } ?? firstToWrite)
+        sidebar.show(contents, workingIn: rememberedPlace.flatMap { SectionID($0.section) } ?? session.firstToWrite)
         countWords()
         if session.project.sections.isEmpty { return host.show(nil) }
         openPages()
@@ -327,25 +327,12 @@ final class ProjectSplitController: NSSplitViewController {
     /// One page or two, as the author left them. Also when all chapters were gone, and some are back.
     private func openPages() {
         let place = rememberedPlace
-        guard let section = place.flatMap({ SectionID($0.section) }) ?? firstToWrite else { return }
+        guard let section = place.flatMap({ SectionID($0.section) }) ?? session.firstToWrite else { return }
         makeEditor(section)
         editor?.show(section, at: place)
         restoreSecondPage()
         if pages?.other == nil { fit.hideSecondPage() } else { fit.showSecondPage() }
         fitSidebar()
-    }
-
-    /// The first chapter of the body, or whatever there is.
-    private var firstToWrite: SectionID? {
-        let project = session.project
-        func first(_ nodes: [OutlineNode]) -> SectionID? {
-            for node in nodes {
-                if let section = project.sections[node.section], section.header.role != .part { return section.id }
-                if let inside = first(node.children) { return inside }
-            }
-            return nil
-        }
-        return first(project.outline[.body]) ?? project.outline.all.first { project.sections[$0] != nil }
     }
 
     func makeEditor(_ section: SectionID) {

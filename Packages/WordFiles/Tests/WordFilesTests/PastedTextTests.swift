@@ -45,6 +45,27 @@ struct PastedTextTests {
         #expect(report.leftBehind == "The files of 2 pictures are missing, so only their descriptions are here.")
     }
 
+    @Test("A picture that was removed on purpose is not called missing")
+    func removedPictures() throws {
+        var ids = IdentityMaker(Dice(78))
+        let names = try (1...3).map { try #require(AssetName(data: Data("drawing \($0)".utf8), fileExtension: "png")) }
+        let fragment = Fragment(lines: [.init(inlines: names.map { .picture(Picture(id: ids.make(), asset: $0)) })])
+        func said(there: Range<Int> = 0..<0, removed: Range<Int> = 0..<0) -> String? {
+            let files = Dictionary(uniqueKeysWithValues: there.map { (names[$0], Data("drawing \($0 + 1)".utf8)) })
+            return PastedText(fragment, pictures: files, removed: Set(names[removed])).report.leftBehind
+        }
+        #expect(said(there: 0..<3) == nil && said(there: 0..<3, removed: 0..<3) == nil)
+        #expect(said(there: 0..<2, removed: 2..<3) == "1 picture was removed earlier, so only its description is here.")
+        #expect(said(removed: 0..<3) == "3 pictures were removed earlier, so only their descriptions are here.")
+        #expect(said(there: 0..<1, removed: 1..<2)
+            == "The file of 1 picture is missing, so only its description is here. 1 picture was removed earlier, so only its description is here.")
+        // The book it goes to has two of them itself, and shows them.
+        let text = PastedText(fragment, removed: Set(names[1...])), there = text.arriving { $0 != names[2] }
+        #expect(text.removed == Set(names[1...]) && there.removed == [names[2]])
+        #expect(there.report.leftBehind == "1 picture was removed earlier, so only its description is here.")
+        #expect(text.arriving { _ in true }.report.leftBehind == nil)
+    }
+
     @Test("Whatever is left out of a Word file has a name here", arguments: WordReport.Subject.allCases)
     func named(_ subject: WordReport.Subject) {
         var report = WordReport()

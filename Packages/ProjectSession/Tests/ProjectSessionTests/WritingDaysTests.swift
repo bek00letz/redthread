@@ -89,6 +89,21 @@ struct WritingDaysTests {
         #expect(WordChange(removed: 640).spoken == "640 words deleted")
     }
 
+    @Test("A day on which words were only brought in is there, with their chapters, and says where they came from")
+    func broughtIn() throws {
+        let id = try #require(package.project.outline.all.first), day = try #require(CalendarDay("2031-01-02"))
+        var history = WritingHistory()
+        history.count(WrittenWords(day: day, sections: [id: WordChange(brought: 4200)]))
+        let found = try #require(WritingDays(history, in: package.project, calendar: Self.gregorian).days.first)
+        #expect(found.day == day && found.words == WordChange(brought: 4200) && found.parts.map(\.section) == [id])
+        #expect(found.words.new == 4200 && found.words.sources == "4,200 brought in" && found.words.spoken == "4,200 words brought in")
+        let both = WordChange(added: 312, removed: 40, brought: 4200)
+        #expect(both.new == 4512 && both.sources == "312 written, 4,200 brought in")
+        #expect(both.spoken == "312 words written, 4,200 words brought in, 40 words deleted")
+        // Nothing to tell apart, and nothing to say about days that never knew.
+        #expect(WordChange(added: 312, removed: 40).sources == nil)
+    }
+
     @Test("An empty list says why, also where a file brought all the words")
     func nothing() {
         #expect(WritingDays.nothing(in: package.project, words: 0) == "The days you write on are listed here.")

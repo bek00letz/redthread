@@ -22,6 +22,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public var onLeftBehind: (String) -> Void = { _ in }
     /// What the menu of a right click offers besides what every text has.
     public var pageMenuItems: () -> [NSMenuItem] = { [] }
+    /// The app's own items for a picture that is right-clicked. One that was removed has none.
+    public var pictureMenuItems: (AssetName) -> [NSMenuItem] = { _ in [] }
     /// Whether this is the page the author writes in. Two can stand side by side, and then only that one goes where Undo
     /// leads. On the other, nothing moves by itself: it shows every change, and the line being read stays where it is.
     public var isWritten: () -> Bool = { true }
@@ -106,6 +108,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             guard let package = session?.packageOfPictures else { return { _ in throw CocoaError(.fileNoSuchFile) } }
             return { try package.picture($0) }
         }
+        pictures?.isRemoved = { [weak session] in session?.packageOfPictures.isRemoved($0) == true }
         let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         container.widthTracksTextView = false
@@ -939,7 +942,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// - Returns: false if the project refused. Then nothing changed, on the page neither, and the caret is where it was.
     @discardableResult
     private func perform(
-        _ name: String, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:], _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
+        _ name: String, isWriting: Bool = false, broughtIn: Bool = false, bringing pictures: [AssetName: Data] = [:],
+        removed: Set<AssetName> = [], _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
     ) -> Bool {
         finishTyping()
         guard session.isEditable else {
@@ -948,7 +952,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
         let place = selection
         do {
-            let after = try session.change(name, at: place, isWriting: isWriting, bringing: pictures) { project, ids in
+            let after = try session.change(name, at: place, isWriting: isWriting, broughtIn: broughtIn, bringing: pictures, removed: removed) { project, ids in
                 let caret = try body(&project, &ids, place.section, place.range)
                 return Place(section: place.section, range: caret..<caret)
             }
@@ -1177,17 +1181,17 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard range.length > 0,
               let fragment = try? session.project.copy(range.location..<range.upperBound, in: section)
         else { return false }
-        return clipboard.write(fragment, as: type, to: board, pictures: picture)
+        return clipboard.write(fragment, of: session.project.id, as: type, to: board, pictures: picture)
     }
 
-    private func picture(_ name: AssetName) -> Data? { try? session.packageOfPictures.picture(name) }
+    private func picture(_ name: AssetName) throws -> Data { try session.packageOfPictures.picture(name) }
 
     func cutSelection() {
         let board = NSPasteboard.general, clipboard = self.clipboard
         perform("Cut") { project, ids, id, range in
             let fragment = try project.cut(range, in: id, ids: &ids)
             board.clearContents()
-            for type in clipboard.written where !clipboard.write(fragment, as: type, to: board, pictures: picture) {
+            for type in clipboard.written where !clipboard.write(fragment, of: project.id, as: type, to: board, pictures: picture) {
                 throw CocoaError(.fileWriteUnknown)
             }
             return range.lowerBound
@@ -1195,14 +1199,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
-        guard let text = clipboard.read(from: board) else { return false }
-        return paste(text)
+        guard let text = clipboard.read(from: board)?.arriving(where: session.package.hasPicture) else { return false }
+        return paste(text, broughtIn: !clipboard.comesFrom(session.project.id, board))
     }
 
     func pastePlain(from board: NSPasteboard) {
         guard let (text, leftBehind) = clipboard.plain(from: board) else { return NSSound.beep() }
         // Like typing, it takes on the style of what it lands in.
-        let isDone = perform("Paste") { project, ids, id, range in
+        let isDone = perform("Paste", broughtIn: !clipboard.comesFrom(session.project.id, board)) { project, ids, id, range in
             let length = project.sections[id]?.length ?? 0
             try project.type(text, replacing: range, in: id, ids: &ids)
             return range.upperBound + (project.sections[id]?.length ?? 0) - length
@@ -1211,8 +1215,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     /// - Returns: false if the project refused. Then whoever dragged the words here still has them.
-    private func paste(_ text: PastedText) -> Bool {
-        let isDone = text.isEmpty || perform("Paste", bringing: text.pictures) { project, ids, id, range in
+    private func paste(_ text: PastedText, broughtIn: Bool) -> Bool {
+        let isDone = text.isEmpty || perform("Paste", broughtIn: broughtIn, bringing: text.pictures, removed: text.removed) { project, ids, id, range in
             let length = project.sections[id]?.length ?? 0
             try project.paste(text.fragment, replacing: range, in: id, ids: &ids)
             return range.upperBound + (project.sections[id]?.length ?? 0) - length

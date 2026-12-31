@@ -86,10 +86,12 @@ Decided by the author from drawings.
 How much was written each day and where in the book. Off to the side, for the author only.
 
 - **It is behind "Today" in the word count,** and "Writing history" in the View menu opens it directly. Both share one small panel: it is looked at for a moment and goes when the author writes on. A window of its own would have to be put away, and with two books open nobody would know whose it is. The price is that it can't stay open beside the page.
-- **A list of days, newest first, by month.** Each day has two columns of numbers, written and deleted. A click opens the day to its chapters, and a click on a chapter goes there. What was deleted since is one line, "No longer in the book".
+- **A list of days, newest first, by month.** Each day has two columns of numbers, added and deleted. A click opens the day to its chapters, and a click on a chapter goes there. What was deleted since is one line, "No longer in the book".
+- **Added is everything that is new,** so a day with only pasting is not an empty day. If some of it was brought in, the open day begins with one quiet line: "312 written, 4,200 brought in". Without that there is nothing to tell apart, and no line.
+- **The daily target counts only what the author writes.** The word count panel says so under the targets.
 - **Nothing is judged.** The two numbers stand side by side in the same colour. There is no minus and no sum, so a day of revising is a day like any other. Days without writing are not there. No streaks, averages, charts, praise or missed targets.
 - **The panel keeps its size while it is open,** as wide as the longest date in the author's language.
-- An empty list says why in one sentence. In a book from a Word file it says that those words came from elsewhere.
+- An empty list says why in one sentence. In a book from a Word file it says that those words came from elsewhere. A book opened from one now has them on its first day.
 
 ## The library
 

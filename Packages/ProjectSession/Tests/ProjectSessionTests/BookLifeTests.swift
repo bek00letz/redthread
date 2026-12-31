@@ -44,6 +44,10 @@ private final class BookLife {
     private var loose: [Int: Set<String>] = [:], safe: [Int: Set<String>] = [:]
     /// Files of the other Mac that have not arrived.
     private var onTheWay: [Int: [(path: String, from: URL?)]] = [:]
+    /// The fingerprints of parts the other Mac wrote and this one can't have read.
+    private var unseen: [Int: Set<String>] = [:]
+    /// The parts that the list announced here and that have not arrived.
+    private var promised: [Int: Set<String>] = [:]
     private var hidden: [URL] = []
     private var number = 0
 
@@ -136,6 +140,7 @@ private final class BookLife {
             // The document notices that the file changed, however much of it is there.
             guard let session = open[book], let fresh = try? ProjectPackage.open(url) else { return }
             let isShown = session.reload(fresh)
+            if isShown { checkNothingWaitsUnseen(session, book, "read again") }
             wrote(book, "read again \(isShown), \(session.package.notices.count { $0.kind == .stillOnItsWay }) on their way")
         default:
             if open[book] == nil { openBook(book) }
@@ -146,6 +151,7 @@ private final class BookLife {
         do {
             open[book] = try desk.open(files[book])
             wrote(book, "opened: \(short(open[book]!.recovery))")
+            checkNothingWaitsUnseen(open[book]!, book, "opened")
         } catch {
             wrote(book, "can't be opened: \(error)")
         }
@@ -164,6 +170,7 @@ private final class BookLife {
             try await session.save(to: url)
             makeSafe(book)
             wrote(book, "saved")
+            checkNothingWaitsUnseen(session, book, "saved")
         } catch {
             wrote(book, "not saved: \(error)")
         }
@@ -213,7 +220,11 @@ private final class BookLife {
             let added = try other.project.addSection(role: .chapter, ids: &ids), also = word(book)
             try other.project.type("A new chapter there, with \(also).", replacing: 0..<0, in: added, ids: &ids)
         }
-        try other.save()
+        do { try other.save() } catch {
+            // That Mac waits for a part as well, and wrote in it.
+            #expect(!other.awaited.isEmpty, "\(error), seed \(seed)")
+            return wrote(book, "not saved elsewhere")
+        }
         let theirs = Set(FileManager.default.subpaths(atPath: there.path) ?? []), ours = Set(FileManager.default.subpaths(atPath: files[book].path) ?? [])
         func data(_ url: URL) -> Data? { try? Data(contentsOf: url) }
         onTheWay[book] = theirs.union(ours).sorted().compactMap { path in
@@ -222,20 +233,27 @@ private final class BookLife {
             if data(from) == data(files[book].appending(path: path)) { return nil }
             return (path, theirs.contains(path) ? from : nil)
         }.shuffled(using: &dice)
+        promised[book] = []
+        unseen[book, default: []].formUnion(onTheWay[book]!.compactMap { $0.from.flatMap(mark) })
         wrote(book, "elsewhere \(new) in \(chapter)")
     }
 
-    /// iCloud puts one file, or all that are left, where it belongs. If the file here was saved meanwhile it makes no
-    /// mixture of the two: the later save wins, and the other one never comes.
+    /// iCloud puts one file, or all that are left, where it belongs. If both Macs changed the same part before they heard
+    /// of each other, it makes no mixture of the two: the later save wins, and the other one never comes. But once the
+    /// list has come and announced a part, that part comes, whatever a save here made of the list or the part by then.
     private func arrive(_ book: Int, all: Bool) {
         guard var waiting = onTheWay[book], !waiting.isEmpty else { return }
         reveal()
         for _ in 0..<(all ? waiting.count : 1) {
             let (path, from) = waiting.removeFirst(), to = files[book].appending(path: path)
-            let words = [from, to].map { url in url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" }.map(tokens)
-            // What the other Mac replaces it had read, and what this one wrote since is not iCloud's to keep.
-            let lost = words[1].subtracting(words[0])
-            if !lost.isEmpty {
+            func words(_ url: URL?) -> Set<String> { url.map { tokens((try? String(contentsOf: $0, encoding: .utf8)) ?? "") } ?? [] }
+            let isAnnounced = promised[book]?.contains(path) == true
+            var lost = words(to).subtracting(words(from))
+            // The list is of both Macs as well, so it can't come over a part that both changed.
+            if path == PartPath.manifest {
+                for (path, from) in waiting { lost.formUnion(words(files[book].appending(path: path)).subtracting(words(from))) }
+            }
+            if !lost.isEmpty, !isAnnounced {
                 waiting = []
                 wrote(book, "the rest never comes")
                 break
@@ -244,11 +262,28 @@ private final class BookLife {
             if let from {
                 try? FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? FileManager.default.copyItem(at: from, to: to)
-                safe[book, default: []].formUnion(words[0])
+                safe[book, default: []].formUnion(words(from))
+                if let mark = mark(from) { unseen[book]?.remove(mark) }
+                if path == PartPath.manifest { promised[book] = Set(waiting.filter { $0.from != nil }.map(\.path)) }
             }
             wrote(book, "arrived \(path)")
         }
         onTheWay[book] = waiting
+    }
+
+    private func mark(_ url: URL) -> String? { (try? Data(contentsOf: url)).map(sha256) }
+
+    /// Nothing waits unseen: if the list of files announces a part that the other Mac wrote and that isn't here, the window
+    /// says so. This looks at the files only, and not at what the app makes of them.
+    private func checkNothingWaitsUnseen(_ session: ProjectSession, _ book: Int, _ when: String) {
+        guard session.isEditable, let data = try? Data(contentsOf: files[book].appending(path: PartPath.manifest)),
+              let json = try? JSON(data: data), let list = try? Manifest(json: json).files
+        else { return }
+        for (path, entry) in list where ProjectParts.isPart(path) && PartPath.historyYear(from: path) == nil {
+            guard unseen[book]?.contains(entry.fingerprint) == true, mark(files[book].appending(path: path)) != entry.fingerprint,
+                  !session.package.notices.contains(where: { $0.path == path }) else { continue }
+            Issue.record("\(path) waits unseen, \(when), book \(book), seed \(seed)\n\(log.joined(separator: "\n"))")
+        }
     }
 
     private func tokens(_ text: String) -> Set<String> { Set(text.matches(of: /Q\d+B\d+Q/).map { String($0.output) }) }
@@ -290,8 +325,21 @@ private final class BookLife {
             // Going on writes over whatever is written over.
             if session.isEditable {
                 try session.type(" on")
-                do { try await session.save(to: url) } catch { Issue.record("The last save failed: \(error), seed \(seed)") }
-                #expect(try tokens(ProjectSession(OpenedProject.open(url, folders: folders)).wholeText) == tokens(texts[book]!))
+                var place = url
+                do {
+                    try await session.save(to: url)
+                } catch {
+                    // Only for a part that is still to come, and then the copy that the app offers has everything.
+                    #expect(!session.package.awaited.isEmpty, "The last save failed: \(error), seed \(seed)\n\(log.joined(separator: "\n"))")
+                    place = desk.file("Copy of \(book)")
+                    do { try await session.save(to: place, isNewPlace: true) } catch {
+                        Issue.record("Not even a copy: \(error), seed \(seed)\n\(log.joined(separator: "\n"))")
+                        continue
+                    }
+                }
+                await session.close()
+                desk.letGo()
+                #expect(try tokens(ProjectSession(OpenedProject.open(place, folders: folders)).wholeText) == tokens(texts[book]!), "Seed \(seed)\n\(log.joined(separator: "\n"))")
             }
         }
         for id in folders.unnamedProjects() {

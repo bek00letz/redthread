@@ -107,6 +107,10 @@
 - **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
 - **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
 - **VoiceOver finds each beside the text** as a `SpokenElement`.
+- **Deleting a picture never asks and never removes its file.** That happens only in `ProjectSession.removePictures`, for "Remove from all versions…" and File ▸ "Free up space…", or by itself after 30 days without any use. All three end in `ProjectPackage.picturesToLeaveOut`; [FORMAT.md](FORMAT.md) says what counts. The file comes first and the open text after, so a removal that fails changes nothing. Never delete a file from `assets/` anywhere else, and never add a second check for what is still on its way: `ProjectPackage.isToCome` is the only one.
+- **A picture that is pasted stays in memory until a save that was begun after it is done,** also if the file has it already. A save under way could be taking it out just then (`settled` in `ProjectPackage`).
+- **Whoever saves a copy of the project says what Undo needs** (`picturesInUndo`, set by `snapshot`). Without it no picture goes.
+- **A removed picture says "This picture was removed"** where it was, with its caption, in versions and after going back or undoing. `PictureShelf.isRemoved` asks the file each time, so there is nothing to keep up to date. One that is only missing says that it can't be read. `WordReport.file(of:from:)` tells the two apart for whatever takes pictures elsewhere, and a paste hands `PastedText.removed` to `ProjectSession.change`.
 
 ## Letters being composed
 
@@ -120,6 +124,7 @@ An accent, Japanese, Chinese or Korean is composed in steps, and macOS keeps the
 Words never disappear without a word, however they arrive.
 
 - **`Clipboard` is the one way in and out,** for paste, drag and drop, the page, a footnote and the note about a scene. It takes the richest of what is offered that has something in it: our own, Word, rich text with pictures, rich text, a web page, a picture, plain text. `PastedText` in WordFiles reads what comes from elsewhere.
+- **What comes from outside the book is in the writing history as brought in.** `Clipboard.comesFrom` knows by the book's identity in our own type, and `ProjectSession.change(broughtIn:)` counts it, also as part of a drag. Whoever says nothing is not counted.
 - **Pictures travel with their files.** Our own type holds the text and the bytes of its pictures, so they arrive in another book also after the first one is closed. `ProjectSession.change(bringing:)` puts them into the book in the same step, once, however often they are pasted. Undo leaves the file for Redo.
 - **What can't come along is said in one quiet line** above the page (`WordReport.leftBehind`), for example "2 comments didn’t come across. They’re still in the original."
 - **Where a note can't be a note, its words stand in square brackets** (`withNotesInBrackets`). That is so for a note pasted into a footnote, for the note about a scene, for Paste and match style, and for the text other apps get from us. Where a picture can't be one, its caption stands there, or else its description.
@@ -180,7 +185,7 @@ Words never disappear without a word, however they arrive.
 - **An older version is drawn by the page itself.** `ProjectSession(lookingAt:)` has no file and no journal and refuses every change, so `SectionEditor` shows it like any chapter. There is no second renderer.
 - **`MarkedSection` is one chapter with both texts in it.** It is an ordinary section plus the ranges that were cut and added, only to look at. Only `look(atBoth:)` puts it into a project, the one that is looked at, so footnotes and copying are about what is on the page. Never put it into the author's.
 - **Pictures of an older version come from the open project's file** (`packageOfPictures`), read-only like everything else there. What is no letter gets its own mark (`ChangeLook.draw`), because the looks of text mean nothing to it.
-- **`WritingDays` makes the list of days out of the writing history,** in one pass and away from the main thread. It decides what a day is made of: joined chapters count for the one they are part of now, and everything deleted since is one line. `DayWords` names the days in the author's language and calendar. The history itself is only read. `WordsPanel` shows it in the popover of the word count, `HistoryListController` draws it, and every row has the same height, so ten years are there at once.
+- **`WritingDays` makes the list of days out of the writing history,** in one pass and away from the main thread. It decides what a day is made of, written and brought in: joined chapters count for the one they are part of now, and everything deleted since is one line. `DayWords` names the days in the author's language and calendar. The history itself is only read. `WordsPanel` shows it in the popover of the word count, `HistoryListController` draws it, and every row has the same height, so ten years are there at once.
 - **Looking is not writing.** A session that looks has a writing history of its own that stays empty, and bringing something back is a `largeChange`, which never counts. The word count belongs to the writing and goes out of sight with it; a version says its own number of words beside its name.
 - **The marks are drawn** (`ChangeMarks`), so nothing that is copied carries them. Where a cut and an added stretch meet there is room, made with spacing and never with a character, so every position stays true. Colour is never the only sign, and VoiceOver hears "cut" and "added".
 - **`ListRowView` draws the chosen row** in the library and in the list of versions, with the colours of `RowLook`, like the sidebar. A list with the system's own selection would put white words on lavender.
@@ -227,15 +232,17 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | File changed on another Mac while there is unsaved writing here | Two projects: the file, and the writing from here |
 | File moved or renamed | Nothing. It is followed. |
 | File gone | What this Mac still has, as a project without a name. If that is nothing, its row in the library, with "Find it…" |
-| File deleted while it is open, with everything saved | The window goes on. When it is closed, the book is a project without a name |
+| File deleted while it is open, or replaced by another project, with everything saved | The window goes on. When it is closed, the book is a project without a name |
 | Unsaved writing for a file on a drive that is away | Its row in the library says so and opens a copy. The writing comes back in the file with the drive |
 | Unsaved writing for a file that was moved aside | A bar in the window of the file that stands there now, and a row in the library. Both open a copy |
 | File in the Trash while it is open | A bar that says so and offers a copy |
 | A chapter had not arrived from iCloud Drive | A bar that says a part can’t be read. It is taken in with the next save after it arrives |
-| A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so. The new one follows by itself. Until then a save leaves that chapter alone in the file. If the author writes in it, the file can't be saved, the bar says that it was changed somewhere else, and offers a copy |
+| A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so. The new one follows by itself. Until then a save leaves that chapter alone in the file. If the author writes in it, the file can't be saved, the bar says that it was changed somewhere else, and offers a copy. It is the same after the book was closed or the app was gone |
+| The older chapter is still in the file, and the list already announces a newer one | The older one is shown, and a bar says that a newer one seems to be on its way and offers a copy to write in now. Everything else is as in the row above |
 | Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
 | Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |
+| A picture can't be removed for certain, because parts are on their way, can't be read or are needed by waiting writing | Nothing changes, and a sheet says which of these it is |
 | Saving fails | A bar that stays until it works, with one thing to do |
 
 ## Checks

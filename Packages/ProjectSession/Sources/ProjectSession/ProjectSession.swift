@@ -118,11 +118,11 @@ public final class ProjectSession {
     private var recordedState: String?
     /// What the journal from before still has, whole, as long as there was no room to begin it again. Nil once there was.
     private var heldFromBefore: Project?
-    /// Whether the file is there, as far as was seen when it last mattered.
+    /// Whether the project's own file is there, as far as was seen when it last mattered.
     private var fileState = FileState.there
 
     private enum FileState { case there, gone, unsure }
-    private let journalFolder: URL?
+    let journalFolder: URL?
     private let unsettledJournals: [URL]
     private var recording: Task<Void, Never>?
     private var isMemoryUnsaved = false
@@ -135,7 +135,7 @@ public final class ProjectSession {
     /// How often a change threw.
     private var refusals = 0
     private var run: (run: Run, length: Int, time: ContinuousClock.Instant)?
-    private var group: (name: String, project: Project, place: Place?)?
+    private var group: (name: String, project: Project, place: Place?, brought: WrittenWords?)?
 
     /// The longest a change waits before it is written to the journal.
     public static let journalDelay = Duration.milliseconds(500)
@@ -157,7 +157,7 @@ public final class ProjectSession {
         isUnnamed = opened.isUnnamed
         memory = opened.memory
         folders = opened.folders
-        file = FileKeeper(safeFolder: opened.folders.arriving)
+        file = FileKeeper(opened.folders, journal: opened.journal.folder)
         journal = JournalKeeper(opened.journal)
         journalFolder = opened.journal.folder
         unsettledJournals = opened.unsettled
@@ -199,7 +199,7 @@ public final class ProjectSession {
         isUnnamed = true
         memory = WindowMemory()
         self.folders = folders
-        file = FileKeeper(safeFolder: folders.arriving)
+        file = FileKeeper(folders)
         journal = JournalKeeper(nil)
         journalFolder = nil
         unsettledJournals = []
@@ -245,15 +245,16 @@ public final class ProjectSession {
     /// stand in for some that are still on their way (`ProjectPackage.keepOpenParts`). The journal has those, so they are
     /// no reason to save, which could get in the way of what is coming.
     ///
-    /// Something can also have deleted the file since. Then nothing is in it (`lookForFile`).
+    /// Something can also have deleted the file since, or put another in its place. Then nothing is in it (`lookForFile`).
     private var isAllInFile: Bool { !hasUnsavedChanges && !package.holdsPartsNotInFile && fileState == .there }
 
-    /// Looks whether the file is still there, before anything depends on it that can't be undone. A drive that doesn't
-    /// answer doesn't hold up closing. The journal then stays, as if the file was gone.
+    /// Looks whether the file is still there and still this project, before anything depends on it that can't be undone. A
+    /// drive that doesn't answer doesn't hold up closing. The journal then stays, as if the file was gone.
     func lookForFile() async {
         guard !isUnnamed, isEditable, let url = package.location else { return }
-        let isGone = await Background.run(for: .seconds(2)) { JournalClaims.isGone(url.path) }
-        fileState = isGone.map { $0 ? .gone : .there } ?? .unsure
+        let id = project.id
+        let isThere = await Background.run(for: .seconds(2)) { JournalClaims.isThere(id, at: url.path) } ?? nil
+        fileState = isThere.map { $0 ? .there : .gone } ?? .unsure
     }
 
     /// Whether to save before this is closed. If the journal can't be written, only the file is left for everything.
@@ -305,20 +306,26 @@ public final class ProjectSession {
     ///   - place: the selection before the change. The closure returns the one after it.
     ///   - isWriting: words were typed, dictated or deleted in the text, so they count for the day. Nothing else does
     ///     (docs/FORMAT.md, "Writing history"), so whoever says nothing is not counted.
+    ///   - broughtIn: the words come from outside the book, by pasting or dropping. They are in the history as that, and
+    ///     never as written. Words that were in the book already are neither.
     ///   - pictures: the files of the pictures the change brings along. The project keeps each once, however often it is
     ///     brought, and undoing the change leaves the file for Redo and for older versions.
+    ///   - removed: pictures whose places the change brings from a book that removed them. This one then knows it too, for as
+    ///     long as it shows such a place.
     @discardableResult
     public func change(
-        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:],
+        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false, broughtIn: Bool = false,
+        bringing pictures: [AssetName: Data] = [:], removed: Set<AssetName> = [],
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
-        try change(name, run: run, at: place, isWriting: isWriting, bringing: pictures, jotting: nil, body)
+        try change(name, run: run, at: place, isWriting: isWriting, broughtIn: broughtIn, bringing: pictures, removed: removed, jotting: nil, body)
     }
 
     /// - Parameter owner: whose note in the author's head changes. It isn't writing, and still work on that scene.
     @discardableResult
     func change(
-        _ name: String, run: Run?, at place: Place?, isWriting: Bool, bringing pictures: [AssetName: Data] = [:], jotting owner: NoteOwner?,
+        _ name: String, run: Run?, at place: Place?, isWriting: Bool, broughtIn: Bool = false, bringing pictures: [AssetName: Data] = [:],
+        removed: Set<AssetName> = [], jotting owner: NoteOwner?,
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
         var isRefused = true
@@ -338,9 +345,14 @@ public final class ProjectSession {
             for (name, data) in pictures { _ = try package.addPicture(data, fileExtension: name.fileExtension) }
             self.package = package
         }
+        package.noteRemovedElsewhere(removed)
         package.project = changed
         isRefused = false
-        if group == nil {
+        let brought = broughtIn ? WrittenWords(from: previous, to: changed, on: clock.today, broughtIn: true) : nil
+        if let earlier = group {
+            // Counted with the whole of it, at the end.
+            if let brought { group?.brought = earlier.brought?.and(brought) ?? brought }
+        } else {
             if let run, joins(run) {
                 history.extendLatest(after: after)
                 // A row that is back where it began. An undo that does nothing would only puzzle.
@@ -356,6 +368,7 @@ public final class ProjectSession {
                 self.run = nil
             }
             if isWriting { history.countLatest(in: &package.writing, now: changed, on: clock.today) }
+            if let brought { history.countLatest(brought, in: &package.writing) }
         }
         if isWriting || owner != nil { rememberWork(at: after, jotting: owner) }
         if let run {
@@ -383,15 +396,19 @@ public final class ProjectSession {
         run = nil
     }
 
-    /// Makes several changes one undo, such as dragging words from one place to another. That is never writing.
+    /// Makes several changes one undo, such as dragging words from one place to another. That is never writing. Words
+    /// that came from outside the book with it are in the history as that.
     /// If the closure throws, none of them happened.
     public func together<Result>(_ name: String, at place: Place? = nil, _ body: () throws -> Result) rethrows -> Result {
         if group != nil { return try body() }
         finishComposing()
-        group = (name, project, place)
+        group = (name, project, place, nil)
         run = nil
         defer {
-            if let group, group.project != project { history.record(group.name, before: group.project, at: group.place) }
+            if let group, group.project != project {
+                history.record(group.name, before: group.project, at: group.place)
+                if let words = group.brought { history.countLatest(words, in: &package.writing) }
+            }
             group = nil
             run = nil
         }
@@ -483,6 +500,7 @@ public final class ProjectSession {
             await flush()
             let open = package
             var copy = next, ids = IdentityMaker()
+            copy.picturesInUndo = { [history] in history.pictures }
             copy.keepVersion(ofOpen: open, named: ExactString(name), at: .now, ids: &ids)
             goingBack = (copy.project, nil)
             do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
@@ -569,7 +587,9 @@ public final class ProjectSession {
     /// A copy to save in the background, already in the journal, so that a crash during the save finds its way back.
     public func snapshot() async -> ProjectPackage {
         await flush()
-        return package
+        var copy = package
+        copy.picturesInUndo = { [history] in history.pictures }
+        return copy
     }
 
     /// Whether everything here would survive if the app were gone now: it is in the file or in the journal, also in the
@@ -583,7 +603,7 @@ public final class ProjectSession {
     public var isInTrash: Bool { !isUnnamed && package.location.map(LibraryLook.isInTrash) == true }
 
     /// Writes a copy that this project doesn't go on in.
-    public func fileForCopy() -> FileKeeper { FileKeeper(safeFolder: folders.arriving) }
+    public func fileForCopy() -> FileKeeper { FileKeeper(folders) }
 
     func hold(_ isHeld: Bool) {
         if isHeld, !self.isHeld { finishComposing() }

@@ -80,14 +80,21 @@ public struct WrittenWords: Hashable, Sendable {
         self.sections = sections
     }
 
-    public init(from old: Project, to new: Project, on day: CalendarDay) {
+    /// - Parameter broughtIn: the words that are new came from outside the book. What they replaced isn't counted.
+    public init(from old: Project, to new: Project, on day: CalendarDay, broughtIn: Bool = false) {
         self.day = day
         var changes: [SectionID: WordChange] = [:]
         for id in Set(old.sections.keys).union(new.sections.keys) where old.sections[id] != new.sections[id] {
-            let change = WordChange(from: old.sections[id]?.blocks ?? [], to: new.sections[id]?.blocks ?? [])
+            var change = WordChange(from: old.sections[id]?.blocks ?? [], to: new.sections[id]?.blocks ?? [])
+            if broughtIn { change = WordChange(brought: change.added) }
             if change != WordChange() { changes[id] = change }
         }
         sections = changes
+    }
+
+    /// Two changes that are one step for the author, on the day of the first.
+    public func and(_ other: WrittenWords) -> WrittenWords {
+        WrittenWords(day: day, sections: sections.merging(other.sections) { $0 + $1 })
     }
 }
 
@@ -105,6 +112,7 @@ public struct WritingHistory: Hashable, Sendable {
     package struct Section: Hashable, Sendable {
         package var days: [CalendarDay: Entry] = [:]
         package var extras = JSONObject()
+        fileprivate var writtenDays: [CalendarDay] { days.filter { $0.value.words.isWriting }.map(\.key) }
     }
 
     /// One file. Only the current one changes, so the crash journal stays small after years of use.
@@ -119,16 +127,16 @@ public struct WritingHistory: Hashable, Sendable {
 
     public var isEmpty: Bool { years.isEmpty }
 
-    /// Every day something was written, in order.
+    /// Every day something was written, in order. A day on which words were only brought in is not one.
     public var days: [CalendarDay] {
-        Set(years.values.flatMap { $0.sections.values.flatMap(\.days.keys) }).sorted()
+        Set(years.values.flatMap { $0.sections.values.flatMap(\.writtenDays) }).sorted()
     }
 
     /// The day something was last written in each section, also in those that are gone.
     public var lastDays: [SectionID: CalendarDay] {
         years.values.reduce(into: [:]) { result, year in
             for (id, section) in year.sections {
-                if let day = section.days.keys.max(), result[id].map({ $0 < day }) ?? true { result[id] = day }
+                if let day = section.writtenDays.max(), result[id].map({ $0 < day }) ?? true { result[id] = day }
             }
         }
     }
@@ -143,8 +151,7 @@ public struct WritingHistory: Hashable, Sendable {
         for (number, year) in years where day == nil || day?.year == number {
             for (id, record) in year.sections where section == nil || section == id {
                 for (date, entry) in record.days where day == nil || day == date {
-                    total.added += entry.words.added
-                    total.removed += entry.words.removed
+                    total = total + entry.words
                 }
             }
         }
@@ -184,6 +191,7 @@ public struct WritingHistory: Hashable, Sendable {
                 }
                 words.words.added = max(words.words.added, entry.words.added)
                 words.words.removed = max(words.words.removed, entry.words.removed)
+                words.words.brought = max(words.words.brought, entry.words.brought)
                 here.days[day] = words
             }
             year.sections[id] = here
@@ -202,6 +210,7 @@ public struct WritingHistory: Hashable, Sendable {
             var entry = section.days[written.day] ?? Entry()
             entry.words.added = sum(entry.words.added, change.added)
             entry.words.removed = sum(entry.words.removed, change.removed)
+            entry.words.brought = sum(entry.words.brought, change.brought)
             // Whatever holds nothing any more goes, so that taking back leaves no trace.
             section.days[written.day] = entry == Entry() ? nil : entry
             year.sections[id] = section == Section() ? nil : section
@@ -226,12 +235,15 @@ extension WritingHistory.Year {
                     throw FormatError(place: "\(dayPlace).day", reason: "is not a day of this year")
                 }
                 let added = try row.integer("added") ?? 0, removed = try row.integer("removed") ?? 0
-                guard (0...WritingHistory.most).contains(added), (0...WritingHistory.most).contains(removed) else {
+                // Days from before this was counted don't have it.
+                let brought = try row.integer("brought") ?? 0
+                guard [added, removed, brought].allSatisfy((0...WritingHistory.most).contains) else {
                     throw FormatError(place: dayPlace, reason: "has an impossible number of words")
                 }
                 var entry = section.days[day] ?? WritingHistory.Entry()
                 entry.words.added = min(entry.words.added + added, WritingHistory.most)
                 entry.words.removed = min(entry.words.removed + removed, WritingHistory.most)
+                entry.words.brought = min(entry.words.brought + brought, WritingHistory.most)
                 entry.extras.append(row.rest)
                 section.days[day] = entry
             }
@@ -251,6 +263,7 @@ extension WritingHistory.Year {
                 row.set("day", .string(ExactString(day.description)))
                 if entry.words.added > 0 { row.set("added", .integer(entry.words.added)) }
                 if entry.words.removed > 0 { row.set("removed", .integer(entry.words.removed)) }
+                if entry.words.brought > 0 { row.set("brought", .integer(entry.words.brought)) }
                 return row.finish(entry.extras)
             }))
             return part.finish(section.extras)

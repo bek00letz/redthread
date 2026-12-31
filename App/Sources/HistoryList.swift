@@ -3,7 +3,8 @@ import ProjectEditor
 import ProjectModel
 import ProjectSession
 
-/// The days something was written on, newest first. A day opens to the chapters, and a chapter leads to its page.
+/// The days something was written or brought in, newest first. A day opens to where its words came from, if some were
+/// brought in, and to the chapters. A chapter leads to its page.
 /// It only shows what `WritingDays` says, and nothing here judges a day.
 final class HistoryListController: NSViewController {
     var name: (SectionID) -> String = { _ in "" }
@@ -13,10 +14,12 @@ final class HistoryListController: NSViewController {
 
     /// One row. An outline knows its rows by identity.
     final class Node {
-        enum Kind { case month(CalendarDay), day(WritingDays.Day), part(WritingDays.Part) }
+        enum Kind { case month(CalendarDay), day(WritingDays.Day), sources(String), part(WritingDays.Part) }
         let kind: Kind
         /// Made when the day is opened for the first time.
-        private(set) lazy var children: [Node] = if case .day(let day) = kind { day.parts.map { Node(.part($0)) } } else { [] }
+        private(set) lazy var children: [Node] = if case .day(let day) = kind {
+            (day.words.sources.map { [Node(.sources($0))] } ?? []) + day.parts.map { Node(.part($0)) }
+        } else { [] }
         init(_ kind: Kind) { self.kind = kind }
         var day: CalendarDay? { if case .day(let day) = kind { day.day } else { nil } }
     }
@@ -27,7 +30,7 @@ final class HistoryListController: NSViewController {
     private var words = DayWords(today: CalendarDay(.now, in: .current))
     private var gone = ""
     private let scroll = NSScrollView(), nothing = NSTextField(wrappingLabelWithString: "")
-    private let written = NSTextField(labelWithString: "Written"), deleted = NSTextField(labelWithString: "Deleted")
+    private let added = NSTextField(labelWithString: "Added"), deleted = NSTextField(labelWithString: "Deleted")
 
     // MARK: Building
 
@@ -50,7 +53,7 @@ final class HistoryListController: NSViewController {
         title.lineBreakMode = .byTruncatingTail
         title.setContentCompressionResistancePriority(.init(200), for: .horizontal)
 
-        for label in [written, deleted] {
+        for label in [added, deleted] {
             label.font = .preferredFont(forTextStyle: .subheadline)
             label.textColor = RowLook.quiet
             // Every row says it with its numbers.
@@ -94,7 +97,7 @@ final class HistoryListController: NSViewController {
         nothing.setAccessibilityIdentifier("NothingWritten")
 
         view = NSView()
-        for part in [back, title, written, deleted, line, scroll, nothing] as [NSView] {
+        for part in [back, title, added, deleted, line, scroll, nothing] as [NSView] {
             part.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(part)
         }
@@ -105,17 +108,17 @@ final class HistoryListController: NSViewController {
             title.leadingAnchor.constraint(greaterThanOrEqualTo: back.trailingAnchor, constant: 8),
             back.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
             back.centerYAnchor.constraint(equalTo: title.centerYAnchor),
-            written.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 12),
-            deleted.firstBaselineAnchor.constraint(equalTo: written.firstBaselineAnchor),
-            line.topAnchor.constraint(equalTo: written.bottomAnchor, constant: 6),
+            added.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 12),
+            deleted.firstBaselineAnchor.constraint(equalTo: added.firstBaselineAnchor),
+            line.topAnchor.constraint(equalTo: added.bottomAnchor, constant: 6),
             line.leadingAnchor.constraint(equalTo: view.leadingAnchor), line.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.topAnchor.constraint(equalTo: line.bottomAnchor), scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             nothing.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 32),
             nothing.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -32),
             nothing.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
-        ] + HistoryCell.columns(written, deleted, in: view, until: list.trailingAnchor))
-        head = [written, deleted, line]
+        ] + HistoryCell.columns(added, deleted, in: view, until: list.trailingAnchor))
+        head = [added, deleted, line]
     }
 
     private var head: [NSView] = []
@@ -129,7 +132,7 @@ final class HistoryListController: NSViewController {
         let name = words.samples.map(HistoryCell.width).max() ?? 0
         let wide = min(max(name + HistoryCell.start + HistoryCell.edge + HistoryCell.column * 2 + 28, unit * 11), unit * 18)
         guard let days, !days.isEmpty else { return NSSize(width: wide, height: unit * 7) }
-        let rows = nodes.count + (days.days.lazy.map(\.parts.count).max() ?? 0)
+        let rows = nodes.count + (days.days.lazy.map { $0.parts.count + ($0.words.sources == nil ? 0 : 1) }.max() ?? 0)
         let head = 14 + HistoryCell.line(.headline) + 12 + HistoryCell.line(.subheadline) + 7
         return NSSize(width: wide.rounded(.up), height: (head + min(CGFloat(rows), 13) * unit + Self.air).rounded(.up))
     }
@@ -165,6 +168,7 @@ final class HistoryListController: NSViewController {
         switch node.kind {
         case .month(let day): cell.show(words.month(of: day), nil, .month)
         case .day(let day): cell.show(words.name(of: day.day), day.words, .day)
+        case .sources(let words): cell.show(words, nil, .gone)
         case .part(let part): cell.show(part.section.map(name) ?? gone, part.words, canOpen(node) ? .chapter : .gone)
         }
         cell.onPress = { [weak self, weak cell] in
@@ -186,7 +190,7 @@ final class HistoryListController: NSViewController {
     private func act(on row: Int) -> Bool {
         guard let node = table.item(atRow: row) as? Node else { return false }
         switch node.kind {
-        case .month: return false
+        case .month, .sources: return false
         case .day:
             let isOpen = table.isItemExpanded(node)
             guard view.window?.isVisible == true, !Motion.isReduced else {
@@ -228,7 +232,7 @@ extension HistoryListController: NSOutlineViewDataSource, NSOutlineViewDelegate 
     func outlineView(_ view: NSOutlineView, typeSelectStringFor column: NSTableColumn?, item: Any) -> String? {
         guard let node = item as? Node else { return nil }
         return switch node.kind {
-        case .month: nil
+        case .month, .sources: nil
         case .day(let day): words.name(of: day.day)
         case .part(let part): part.section.map(name) ?? gone
         }
@@ -266,7 +270,7 @@ final class HistoryTable: NSOutlineView {
     }
 }
 
-/// A month, a day or a chapter, with how much was written and deleted. The two stand side by side and are never set
+/// A month, a day or a chapter, with how much was added and deleted. The two stand side by side and are never set
 /// against each other.
 final class HistoryCell: NSTableCellView, ListCell {
     enum Kind { case month, day, chapter, gone }
@@ -281,11 +285,11 @@ final class HistoryCell: NSTableCellView, ListCell {
     static let start: CGFloat = 30, edge: CGFloat = 20
     /// Room for a number, whatever the numerals and the words above them.
     static let column = widest + 16
-    private static let widest = max(width(of: 88_888.formatted()), width(of: "Written"), width(of: "Deleted"))
+    private static let widest = max(width(of: 88_888.formatted()), width(of: "Added"), width(of: "Deleted"))
 
     /// The two columns. Numbers end at their right in every language, also where the columns are at the left of a row.
-    static func columns(_ written: NSView, _ deleted: NSView, in view: NSView, until end: NSLayoutXAxisAnchor) -> [NSLayoutConstraint] {
-        zip([written, deleted], [edge + column, edge]).flatMap { part, distance in
+    static func columns(_ added: NSView, _ deleted: NSView, in view: NSView, until end: NSLayoutXAxisAnchor) -> [NSLayoutConstraint] {
+        zip([added, deleted], [edge + column, edge]).flatMap { part, distance in
             let room = NSLayoutGuide()
             view.addLayoutGuide(room)
             return [
@@ -296,7 +300,7 @@ final class HistoryCell: NSTableCellView, ListCell {
     }
 
     private let name = RowWords(labelWithString: "")
-    private let written = NSTextField(labelWithString: ""), deleted = NSTextField(labelWithString: "")
+    private let added = NSTextField(labelWithString: ""), deleted = NSTextField(labelWithString: "")
     private var kind = Kind.day
     private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
     var onPress: () -> Bool {
@@ -309,11 +313,11 @@ final class HistoryCell: NSTableCellView, ListCell {
         identifier = Self.id
         name.lineBreakMode = .byTruncatingTail
         name.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        for number in [written, deleted] {
+        for number in [added, deleted] {
             number.font = Self.digits
             number.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
-        for label in [name, written, deleted] {
+        for label in [name, added, deleted] {
             label.translatesAutoresizingMaskIntoConstraints = false
             // The name says all of it at once.
             label.isSpoken = label === name
@@ -321,10 +325,10 @@ final class HistoryCell: NSTableCellView, ListCell {
         }
         NSLayoutConstraint.activate([
             name.leadingAnchor.constraint(equalTo: leadingAnchor), name.centerYAnchor.constraint(equalTo: centerYAnchor),
-            name.trailingAnchor.constraint(lessThanOrEqualTo: written.leadingAnchor, constant: -8),
-            written.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
+            name.trailingAnchor.constraint(lessThanOrEqualTo: added.leadingAnchor, constant: -8),
+            added.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
             deleted.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
-        ] + Self.columns(written, deleted, in: self, until: trailingAnchor))
+        ] + Self.columns(added, deleted, in: self, until: trailingAnchor))
     }
 
     @available(*, unavailable)
@@ -336,7 +340,7 @@ final class HistoryCell: NSTableCellView, ListCell {
         self.name.toolTip = name
         self.name.font = kind == .month ? .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold) : Self.font
         // A day on which nothing was deleted says nothing about it, and the other way round.
-        written.stringValue = words.flatMap { $0.added == 0 ? nil : $0.added.formatted() } ?? ""
+        added.stringValue = words.flatMap { $0.new == 0 ? nil : $0.new.formatted() } ?? ""
         deleted.stringValue = words.flatMap { $0.removed == 0 ? nil : $0.removed.formatted() } ?? ""
         self.name.setAccessibilityLabel([name, words?.spoken].compactMap { $0 }.joined(separator: ", "))
         dress()
@@ -351,6 +355,6 @@ final class HistoryCell: NSTableCellView, ListCell {
 
     private func dress() {
         let look = RowLook(kind == .month ? .heading : kind == .day ? .title : .scene, place, in: effectiveAppearance)
-        for label in [name, written, deleted] { label.textColor = look.words }
+        for label in [name, added, deleted] { label.textColor = look.words }
     }
 }

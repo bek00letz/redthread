@@ -102,6 +102,9 @@ public struct NewBook: Sendable {
     /// Keeps the book and everything known about where it came from. From here on it is a project like any other.
     public func keep(in folders: WorkFolders, now: Date = .now) throws -> OpenedProject {
         var package = ProjectPackage(project: project)
+        // The day has all of its words, as brought in. A day the author spent on this must not look empty.
+        let day = CalendarDay(now, in: .autoupdatingCurrent)
+        package.writing.count(WrittenWords(from: Project(id: project.id), to: project, on: day, broughtIn: true))
         let used = project.pictures
         for (name, data) in pictures where used.contains(name) { _ = try package.addPicture(data, fileExtension: name.fileExtension) }
         let arrival = Arrival(file: file, date: now, found: summary.title, report: report, findings: findings, source: source)

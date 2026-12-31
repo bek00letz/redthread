@@ -343,7 +343,7 @@ public final class ProjectLibrary {
             do {
                 guard let opened = try OpenedProject.openUnnamed(id, folders: folders) else { return .success(nil) }
                 claimed = opened.journal
-                let file = FileKeeper(safeFolder: folders.arriving)
+                let file = FileKeeper(folders)
                 if try OpenedProject.throwAway(opened.package, file, folders: folders, trash: trash) {
                     return .success(opened.journal)
                 }

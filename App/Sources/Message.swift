@@ -151,6 +151,12 @@ struct Message: Equatable {
     /// What was pasted is here, except for this.
     static func leftBehind(_ words: String) -> Message { Message(symbol: "doc.on.clipboard", text: words) }
 
+    static func madeRoom(_ bytes: Int) -> Message {
+        Message(symbol: "checkmark.circle", text: "The project’s file is \(bytes.formatted(.byteCount(style: .file))) smaller.")
+    }
+
+    static let pictureRemoved = Message(symbol: "checkmark.circle", text: "The picture is gone from the project and all its versions.")
+
     static let noRoomBeside = Message(
         symbol: "rectangle.split.2x1", text: "A second page fits once the window is wider or the text is smaller."
     )
@@ -180,6 +186,13 @@ struct Message: Equatable {
             return Message(symbol: "clock", text: late == 1
                 ? "One part of this project hasn’t arrived yet. Until it’s here, you see it as this Mac last had it."
                 : "\(late) parts of this project haven’t arrived yet. Until they’re here, you see them as this Mac last had them.")
+        }
+        let older = count([.notAsListed])
+        if older > 0 {
+            return Message(symbol: "clock", text: older == 1
+                ? "One part of this project may not be the latest. A newer one seems to be on its way. To write in that part now, save a copy."
+                : "\(older) parts of this project may not be the latest. Newer ones seem to be on their way. To write in those parts now, save a copy.",
+                action: .saveCopy)
         }
         if count([.notInOutline]) > 0 {
             return Message(symbol: "tray", text: "Some text had lost its place in the project. It’s under Not placed.")

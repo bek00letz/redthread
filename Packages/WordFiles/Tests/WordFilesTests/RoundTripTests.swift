@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import ProjectFile
 import ProjectModel
 import Testing
 import UniformTypeIdentifiers
@@ -305,6 +306,11 @@ struct RoundTripTests {
             .controlCharacters, .clashingStyles, .unknownStyles, .nestedNotes, .missingPictures, .unknownElements, .textKinds,
             .emptySections, .unwrittenScenes,
         ] { #expect(file.report.count(subject) > 0, "\(subject) was not reported") }
+        #expect(file.report.count(.removedPictures) == 0)
+        // One the author took out is no loss, and its caption still comes along.
+        let without = try WordExport.make(from: project, options: .init(page: .a4)) { _ in throw PackageError.pictureWasRemoved }
+        #expect(without.report.count(.removedPictures) == 1 && without.report.count(.missingPictures) == 0)
+        #expect(without.report.count(.captions) == file.report.count(.captions))
         // All words are there all the same.
         let manuscript = try WordManuscript.read(file.data)
         let back = try manuscript.makeProject(manuscript.structure(), ids: &ids).project.allWords

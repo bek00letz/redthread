@@ -138,6 +138,7 @@ enum Rehearsal {
         }
         var package = switch sample {
         case "versions": try InventedText.novelWithVersions()
+        case "older pictures": try InventedText.bookWithOlderPictures()
         case "history", "long history": try InventedText.novelWithHistory()
         default: ProjectPackage(project: project)
         }

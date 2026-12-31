@@ -23,6 +23,7 @@ extension ProjectSplitController {
         }
         page.onLeftBehind = { [weak self] in self?.sayLeftBehind($0) }
         page.pageMenuItems = { WritingMenu.pageItems() }
+        page.pictureMenuItems = { WritingMenu.pictureItems($0) }
         return page
     }
 

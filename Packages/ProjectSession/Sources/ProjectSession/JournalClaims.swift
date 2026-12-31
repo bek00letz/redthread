@@ -263,7 +263,7 @@ enum JournalClaims {
         if lstat(noteFile(folder).path, &info) != 0, errno == ENOENT { return nil }
         guard let address = try? String(contentsOf: noteFile(folder), encoding: .utf8), !address.isEmpty else { return .unknown }
         let identity = (try? String(contentsOf: identityFile(folder), encoding: .utf8)).flatMap { FileIdentity($0) }
-        return .file(path(URL(filePath: address)), identity)
+        return .file(path(URL(filePath: identity?.current(address) ?? address)), identity)
     }
 
     /// Where the file is now that a journal was written for.
@@ -329,6 +329,15 @@ enum JournalClaims {
         var info = stat()
         guard lstat(address, &info) != 0, errno == ENOENT || errno == ENOTDIR else { return false }
         return !Drive.isAway(URL(filePath: address))
+    }
+
+    /// Whether a project's own file is still at an address. Another project, or something that is none, can have been put
+    /// there. Nil if nobody can say: the file can't be read now, or hasn't all arrived.
+    static func isThere(_ id: ProjectID, at address: String) -> Bool? {
+        if isGone(address) { return false }
+        if let found = ProjectGlance.identity(at: URL(filePath: address, directoryHint: .isDirectory)) { return found == id }
+        var info = stat()
+        return stat(address, &info) == 0 && info.st_mode & S_IFMT != S_IFDIR ? false : nil
     }
 
     /// Remembers which file a journal is for: where it is, and which one it is, because it can be moved while the app
@@ -425,6 +434,28 @@ enum JournalClaims {
         )
     }
 
+    /// The pictures that journals of a project mention or hold, also the damaged ones that were set aside, whoever they
+    /// are for. A name in a record that can't be read counts too.
+    /// - Parameter own: the journal of whoever asks.
+    /// - Throws: if any of them can't be looked at. It could need any picture then.
+    static func pictures(of id: ProjectID, besides own: URL?, in folders: WorkFolders) throws -> PictureNeeds {
+        func names(in folder: URL) throws -> [String] {
+            var info = stat()
+            if lstat(folder.path, &info) != 0, errno == ENOENT { return [] }
+            return try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        }
+        var needs = PictureNeeds()
+        for place in [folders.journals, folders.setAside] {
+            for name in try names(in: place) where name == "\(id)" || name.hasPrefix("\(id)-") {
+                let folder = place.appending(path: name, directoryHint: .isDirectory)
+                var found = Set(try names(in: folder.appending(path: "pictures")).compactMap { AssetName($0)?.fingerprint })
+                if !isEmpty(folder) { found.formUnion(PictureMentions.find(in: try Data(contentsOf: folder.appending(path: "journal")))) }
+                if own.map({ key($0) == key(folder) }) == true { needs.own.formUnion(found) } else { needs.waiting.formUnion(found) }
+            }
+        }
+        return needs
+    }
+
     /// Whether a project's file, or one that has no file yet, is open right now, in this app or another copy of it.
     static func isOpen(_ url: URL, _ id: ProjectID?, in folders: WorkFolders) -> Bool {
         let address = path(url)
@@ -469,6 +500,15 @@ struct FileIdentity: Equatable, CustomStringConvertible {
     }
 
     var description: String { "\(drive) \(number) \(made) \(isForGood ? "kept" : "reused")" }
+
+    /// An address on this drive, with the name the drive has now. It can have got another one on another computer.
+    func current(_ address: String) -> String {
+        let root = Drive.root(of: address)
+        guard root != "/", Self.drive(of: root)?.name != drive else { return address }
+        let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil) ?? []
+        guard let now = mounted.first(where: { Drive.root(of: $0.path) != "/" && Self.drive(of: $0.path)?.name == drive }) else { return address }
+        return now.path + address.dropFirst(root.count)
+    }
 
     private static func made(_ info: stat) -> String? {
         info.st_birthtimespec.tv_sec > 0 ? "\(info.st_birthtimespec.tv_sec).\(info.st_birthtimespec.tv_nsec)" : nil

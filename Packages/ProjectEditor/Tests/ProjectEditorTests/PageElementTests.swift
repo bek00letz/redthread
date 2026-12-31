@@ -246,6 +246,22 @@ struct PageElementTests {
         bench.check()
     }
 
+    @Test("A picture that was removed for good says so with its caption, and one that is only missing never does")
+    func removedPicture() async throws {
+        let shelf = try #require(bench.editor.pictures), before = bench.current
+        guard case .picture(let removed) = elements()[1].element.content,
+              case .picture(let missing) = elements()[3].element.content else { return #expect(Bool(false), "There are two pictures") }
+        shelf.isRemoved = { $0 == removed.asset }
+        guard case .removed = shelf.state(of: removed.asset) else { return #expect(Bool(false), "It is known as removed") }
+        _ = shelf.state(of: missing.asset)
+        try await until { shelf.isUnreadable(missing.asset) }
+        #expect(shelf.hasNothingToShow(removed.asset) && !shelf.isUnreadable(removed.asset))
+        let spoken = (bench.page.accessibilityChildren() ?? []).compactMap { ($0 as? SpokenElement)?.accessibilityLabel() }
+        #expect(spoken.filter { $0.hasPrefix("This picture was removed. Picture, A small boat") }.count == 1)
+        #expect(spoken.contains("Picture, The second drawing"))
+        #expect(bench.current == before)
+    }
+
     @Test("A picture is never enlarged, and a high one stays on one page")
     func fitting() {
         #expect(ElementCell.fit(NSSize(width: 100, height: 50), 600) == NSSize(width: 100, height: 50))

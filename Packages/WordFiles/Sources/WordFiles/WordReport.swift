@@ -1,4 +1,6 @@
 import Foundation
+import ProjectFile
+import ProjectModel
 
 /// What came across, what changed on the way, and what did not come at all. Used in both directions.
 ///
@@ -69,6 +71,27 @@ public struct WordReport: Hashable, Sendable, Codable {
         }
     }
 
+    /// The file of a picture, or a line about why there is none. The one place that tells what was removed on purpose from
+    /// what was lost, for everything that takes pictures somewhere else.
+    mutating func file(of name: AssetName, from picture: (AssetName) throws -> Data) -> Data? {
+        do { return try picture(name) } catch PackageError.pictureWasRemoved {
+            add(.removedPictures, text: name.description)
+        } catch {
+            add(.missingPictures, text: name.description)
+        }
+        return nil
+    }
+
+    /// The file of a picture was found after all.
+    mutating func found(_ name: AssetName) {
+        for index in lines.indices where [.missingPictures, .removedPictures].contains(lines[index].subject) {
+            let before = lines[index].items.count
+            lines[index].items.removeAll { $0.text == name.description }
+            lines[index].count -= before - lines[index].items.count
+        }
+        lines.removeAll { $0.count == 0 }
+    }
+
     mutating func updateLast(_ subject: Subject, _ change: (inout Item) -> Void) {
         guard let index = lines.firstIndex(where: { $0.subject == subject }),
               let last = lines[index].items.indices.last else { return }
@@ -120,7 +143,7 @@ extension WordReport {
         case leftOutBefore, moviesAndSounds
         // Left out when a Word file is made.
         case unplacedSections, unwrittenScenes, emptySections, sceneTitles, privateNotes, privateDecisions
-        case storyRecord, missingPictures, unknownElements, unknownStyles, controlCharacters
+        case storyRecord, removedPictures, missingPictures, unknownElements, unknownStyles, controlCharacters
         // Changed when a Word file comes in.
         case trackedInsertions, trackedMoves, trackedFormatting, endnotes, noteMarks, fields, internalLinks
         case pictureLinks, croppedPictures, listNumbers, headingNumbers, highlights, colours, capitals, alignment
@@ -142,7 +165,7 @@ extension WordReport {
                  .headersAndFooters, .tableOfContents, .linkedPictures, .unreadablePictures, .picturesInside, .drawings,
                  .embeddedObjects, .fieldChoices, .documentDetails, .placeholders, .readingAids, .unknownSymbols, .macros, .unrecognised,
                  .leftOutBefore, .moviesAndSounds, .unplacedSections, .unwrittenScenes, .emptySections, .sceneTitles, .privateNotes, .privateDecisions,
-                 .storyRecord, .missingPictures, .unknownElements, .unknownStyles, .controlCharacters:
+                 .storyRecord, .removedPictures, .missingPictures, .unknownElements, .unknownStyles, .controlCharacters:
                 .leftOut
             case .trackedInsertions, .trackedMoves, .trackedFormatting, .endnotes, .noteMarks, .fields,
                  .internalLinks, .pictureLinks, .croppedPictures, .listNumbers, .headingNumbers, .highlights,
@@ -190,6 +213,7 @@ extension WordReport {
             case .privateNotes: ("1 private note was left out.", "# private notes were left out.")
             case .privateDecisions: ("1 decision was left out.", "# decisions were left out.")
             case .storyRecord: ("The story record was left out.", "The story record was left out, with # people, places and questions.")
+            case .removedPictures: ("1 picture was removed from the project earlier, so it was left out. Its caption is there.", "# pictures were removed from the project earlier, so they were left out. Their captions are there.")
             case .missingPictures: ("The file of 1 picture is missing, so it was left out.", "The files of # pictures are missing, so they were left out.")
             case .unknownElements: ("1 element made by a newer version was left out.", "# elements made by a newer version were left out.")
             case .unknownStyles: ("1 kind of text style is unknown to this version and was left out.", "# text styles are unknown to this version and were left out.")

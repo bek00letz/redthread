@@ -27,7 +27,7 @@ extension Rehearsal {
     /// Writing that never reached its file, and a file that can't be opened: it is in a Trash of its own.
     private static func leaveUnsaved(_ url: URL, in shelf: URL) async throws {
         let session = ProjectSession(try OpenedProject.open(url, folders: Product.folders))
-        guard let chapter = session.project.outline[.body].first?.section else { return }
+        guard let chapter = session.firstToWrite else { return }
         try session.change("Typing") { project, ids in
             try project.type("Only on this Mac. ", replacing: 0..<0, in: chapter, ids: &ids)
             return nil

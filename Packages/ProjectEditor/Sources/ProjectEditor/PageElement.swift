@@ -132,7 +132,7 @@ final class ElementCell: NSTextAttachmentCell {
             let width = column(container)
             let shelf = Self.shelf(container)
             // What only says that there is nothing to see needs no more than a strip.
-            let size = shelf?.isUnreadable(picture.asset) == true
+            let size = shelf?.hasNothingToShow(picture.asset) == true
                 ? NSSize(width: width, height: (looks.size * 3.4).rounded()) : Self.fit(shelf?.size(of: picture.asset), width)
             let caption = caption(picture)
             guard caption.length > 0 else { return NSRect(origin: .zero, size: size) }
@@ -215,14 +215,17 @@ final class ElementCell: NSTextAttachmentCell {
             )
         // Only the place, without words that would flash by.
         case .loading: Self.sheet(area).fill()
-        case .unreadable:
-            let words = NSAttributedString(string: "This picture can’t be read", attributes: Self.quiet(looks.size))
+        case .unreadable, .removed:
+            let isRemoved = if case .removed = state { true } else { false }
+            let words = NSAttributedString(string: isRemoved ? Self.removed : "This picture can’t be read", attributes: Self.quiet(looks.size))
             Self.sheet(area).fill()
             drawLine("photo", words, in: area)
         }
     }
 
     // MARK: Placeholders
+
+    static let removed = "This picture was removed"
 
     private static func quiet(_ size: CGFloat) -> [NSAttributedString.Key: Any] {
         [.font: NSFont.systemFont(ofSize: (size * 0.76).rounded()), .foregroundColor: NSColor.secondaryLabelColor]

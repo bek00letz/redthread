@@ -98,13 +98,19 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 
 ## Writing history
 
-For the author only: a day, a section, and the words added and removed. No times, and nothing about the Mac.
+For the author only: a day, a section, the words added and removed, and the words brought in. No times, and nothing about the Mac.
 
-**What counts is typing, dictating and deleting in the text.** These don't count:
+**`added` and `removed` are typing, dictating and deleting in the text.** They are what the daily target goes by. These don't count:
 
-- Pasting, cutting, dragging, importing and duplicating. Words keep the day they were written, and the app can't know that day for words from elsewhere.
+- Pasting, cutting, dragging, importing and duplicating.
 - Moving, splitting, joining or deleting whole scenes and sections.
 - Going back to a version, find and replace, renaming, and wording the app or an assistant suggested.
+
+**`brought` is the words that came from outside the book that day:** pasted, dropped, or from a Word or Pages file. They were written some other day, which the app can't know, so they are never part of `added`.
+
+- What was in this book already is not brought in, whichever way it is pasted. The app's own clipboard type says which book its words are from.
+- What a paste replaces is not counted.
+- The field is only there if there were any. A day from before it existed has none, and nothing can be said about it. It came with 1.2. An older build carries it along like any field it does not know.
 
 **How it is counted:**
 
@@ -118,7 +124,7 @@ For the author only: a day, a section, and the words added and removed. No times
 
 One file a year, so a day's writing touches one small file: at most about 50 KB for writing in two sections every day of the year.
 
-**App:** after a change that is writing, call `ProjectHistory.countLatest(in:now:on:)` with `ProjectPackage.writing`, also when the change joined the last undo step. Use the `undo` and `redo` that take the history.
+**App:** after a change that is writing, call `ProjectHistory.countLatest(in:now:on:)` with `ProjectPackage.writing`, also when the change joined the last undo step. For words that were brought in, make `WrittenWords(…, broughtIn: true)` and call `countLatest(_:in:)`. Use the `undo` and `redo` that take the history.
 
 ## What the author told the memory
 
@@ -186,6 +192,7 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 - **Any other unreadable file** is reported and its bytes are kept. The rest can be edited.
 - **A damaged picture** is reported and never stops the rest from being saved. Adding the same picture again mends it, and the damaged file is set aside. Opening checks only the size of pictures; a slower check reads them in full.
 - **Missing files** are reported each time, until they return or the author removes the entry.
+- **A picture that was removed for good** is not missing. The manifest says so (see [Pictures that leave the file](#pictures-that-leave-the-file)), and nothing is reported.
 - **Text the outline does not mention** appears under Not placed. It is never hidden.
 - **Repeated identities**, from files mixed by a sync service, are repaired the same way every time and reported.
 
@@ -199,7 +206,7 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
    | Not as it was read | Stops, because someone else changed it |
    | Never read, and readable by now | Takes it into the project. It had only not arrived when the project was opened |
    | Never read, and still not readable | Carries it along untouched |
-   | Announced in the list, and not there yet | Leaves its place empty and goes on announcing it |
+   | Announced in the list, and not there yet | Leaves its place as it is, empty or with the older one, and goes on announcing it |
 
 2. Write a complete new package in a replacement folder macOS provides on the same drive, waiting for each file to reach the disk.
 3. Open that package as if for the first time and compare it with the project.
@@ -210,12 +217,20 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
    | The new file… | What is open here |
    |---|---|
    | mentions a part, in its list or in the order of the project, and can't give it yet | stays, marked as standing in (`keepOpenParts`) |
+   | has an older part than its list announces | gives way to the one in the file, which then stands in |
    | doesn't mention a part | goes. It was deleted on the other Mac |
    | has no readable list or order | stays altogether. Such a file can't say what was deleted |
 
    What stands in is no unsaved writing, so it is no reason to save and asks nothing. The journal has it until the file does. When the part arrives, it takes that place, with the next look at the file or the next save.
 
-   **A save in between leaves such a part alone.** The words on their way are newer than those standing in, and nobody here has read them. If the older ones were written there, a sync service could take them for the latest and drop the newer. So the save writes everything else, the list goes on naming the part with the fingerprint it announced, and the bar stays. Only words that have exactly that fingerprint are written. If the author wrote in the part or deleted it, there are two of it, and the save is refused as for any changed file. Their writing is in the journal, and a copy saved elsewhere has all of it. The same goes for the story and the decisions, also in a project that was opened before they arrived.
+   **Whether something is still to come is one fact, read off the file:** the list announces a fingerprint, and what is there isn't that (`ProjectPackage.announced`). It makes no difference whether the part is missing, can't be read or is an older one, nor whether the project was opened, brought back after a crash, read again or saved meanwhile. The list and a part arrive in any order, so when they differ, either can be the later one. What this Mac last read of the part tells (`settle`):
+
+   | This Mac last read | So |
+   |---|---|
+   | the announced one | Nothing unseen is to come. What is there now came later, and it is an ordinary part |
+   | another one, or nobody knows | The announced one may still be to come. Neither of the two is written over |
+
+   **A save in between leaves such a part alone.** The words on their way are newer than those standing in, and nobody here has read them. If the older ones were written there, a sync service could take them for the latest and drop the newer. So the save writes everything else, the list goes on naming the part with the fingerprint it announced, and the bar stays. Only words that have exactly that fingerprint are written. If the author wrote in the part or deleted it, there are two of it, and the save is refused as for any changed file. Their writing is in the journal, and a copy saved elsewhere has all of it. The same goes for the order, the story and the decisions, also in a project that was opened before they arrived. A part that is there and broken, of which nothing stands in, is set aside as before when a new one takes its place.
 
    The writing history is left out of this. It only counts words. If the file of a year is late and words are written here, this Mac's count of that year is saved in its place.
 
@@ -245,14 +260,20 @@ Before a change that touches much of the project, a named version is saved first
 - **A chapter the journal says nothing about had not arrived.** Only one it says was deleted is taken out.
 - **A record cut short by a crash is ignored,** and the others count. Any other damage costs only the records it is in, and the whole journal is copied to `Set aside` before its place is used again, with the pictures beside it.
 - **A journal that can't be read is not an empty one.** It is left where it is and tried again next time. Until then it follows its file through every save and rename, so no copy of the project is taken for it.
-- **Each journal says which file it is for:** its address, and which file it is: the drive, the number the drive gave it, and when it was made. That stays when the file is moved. On drives that give the number of a deleted file to the next one, such as FAT32, it counts only while there still is something at the old address. Two copies of one project therefore keep their own writing. Journals from before the number and the fingerprints were written down are still read.
+- **Each journal says which file it is for:** its address, and which file it is: the drive, the number the drive gave it, and when it was made. That stays when the file is moved. On drives that give the number of a deleted file to the next one, such as FAT32, it counts only while there still is something at the old address. A drive that got another name is still the same one, and the address goes along. Two copies of one project therefore keep their own writing. Journals from before the number and the fingerprints were written down are still read.
 - **A journal in use is locked,** also for another running copy of the app. The lock ends with the app.
 
 **What can still be other than expected.** Nothing here loses writing.
 
 - A book moved to another drive while the app was gone goes on with its unsaved writing if it is opened before the app looks for writing without a file, or by opening it to start the app. Later, that writing is a project of its own.
 - A copy opened from waiting writing has only the pictures that this Mac has. Those that are only in the file come with the file.
+- Something else can change a part and not the list, while the book is closed here. Then nobody can tell that from a part whose newer one is late. It is shown as it is, a bar says so, and it can't be written in until the list and the part agree. That is so after the other Mac saved the book once more, or in a copy.
 - If the changed file has no readable list or order, the open book stays as it is, and it can't be saved there until the file is whole.
+
+**What can still go wrong with two Macs.** The app can't prevent these alone, and nothing is done about them yet.
+
+- Both Macs change the same part before they hear of each other, and the sync service puts one over the other instead of keeping both. Words that were already saved and closed on this Mac are then gone with the file. iCloud Drive usually keeps both and says so.
+- The other Mac's list lands on top of a newer one from here. The parts saved here then differ from it, and look like ones whose newer state is still to come. Nothing is written over, but they can't be written in on this Mac until the other one has saved the book again, or in a copy. If this Mac remembered every state it once read, it could tell.
 
 After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. This happens only if every file the journal knows is as it was in one of the journal's own states: as it was read, or as it was saved from here later. If anything else changed one of them, the journal's side becomes a separate project with its pictures. The two are never mixed.
 
@@ -273,7 +294,7 @@ One rule, in `JournalClaims.claim`, and everything that finds a journal asks it.
 
 - **It fits** if every file the journal knows is as it was in one of the journal's own states, as above.
 - **Writing that waits can be opened as a copy.** It stays for its file as well and comes back there.
-- **A journal that has nothing new is no unsaved writing.** It counts only if its file is gone. If the file was gone when the project was closed, the journal says so (`last copy`), and the next launch makes a project of it.
+- **A journal that has nothing new is no unsaved writing.** It counts only if its file is gone. If the file was gone when the project was closed, or another project stood in its place, the journal says so (`last copy`), and the next launch makes a project of it.
 - **Journals from before these things were written down:** a file known only by its address is looked for in the library and in its folder. Whether anything is new in them follows from the fingerprint of the file's list: a list made of the journal's parts has it only if the file had all of them.
 
 **App:** open the journal, recover, reset, then record as they write. `ProjectSession` does all of this, and the journal is written before every save.
@@ -308,6 +329,38 @@ Four rules, each in one place that everything goes through:
 | Quit | Journals of what is in a file | First every project is made safe, then all are closed. If one can't be, none is closed and the app stays |
 | Throw one away in the library | As when closing one without a name | It asks first. A journal that can't be read goes to the Trash as it is |
 
+## Pictures that leave the file
+
+Deleting a picture from the text leaves its file alone: older versions, Undo and another Mac may still need it. Every other file a save finds is carried along. A picture is left out in only two cases, and one place decides both, while the new file is put together (`ProjectPackage.picturesToLeaveOut`). The save is an ordinary one, so whatever interrupts it leaves the old file or the new one, whole.
+
+| | When | If there is any doubt |
+|---|---|---|
+| **The author chose it:** "Remove from all versions…" or "Free up space…" | With that save | The save is refused and nothing changes |
+| **Nothing uses it any more** | After 30 days in which every save found it unused | It stays, and the 30 days begin again |
+
+**What the book shows never goes,** also inside footnotes and captions. The copy that was read back is checked for it once more.
+
+**What counts as a use:** the book; every version; any other file or element in the project that mentions its fingerprint, also one this version does not know; what was set aside; every journal of the project on this Mac, whichever copy it is for; the steps of Undo and Redo. An author who chooses to remove a picture is not held up by their own undo steps: Undo then brings back its place and caption.
+
+**What counts as doubt:** anything that is still to come, a part, a version or a stored part that can't be read, a newer format, two unsettled states of the file in iCloud, a journal that can't be read, or nobody to ask about Undo and journals.
+
+**Whether something is still to come** is the same fact as for a save (`ProjectPackage.isToCome`, see [Saving](#saving)): the list announces a fingerprint, and what is there isn't that. It goes for versions as well as for parts, because either can show a picture that nothing else does. So a save goes on announcing a version that isn't there. If it never comes, no picture leaves this file any more, and a copy saved elsewhere waits for nothing. What a stored part without its version mentions stays there too. A picture the author wants to remove is refused before anything is written.
+
+**Why 30 days:** another Mac can't be asked. It may have the book open with writing that shows the picture. A Mac that stays away longer finds the note in its place. The days are counted from save to save. A clock that went back begins them again, and no more than 7 days count between two saves, so a clock that jumped ahead takes nothing away.
+
+New in 1.2: `manifest.json` has two lists for this. They are written in one step with the list of files, so they never disagree with it:
+
+| Field | Each entry |
+|---|---|
+| `removedPictures` | `asset`, the name of the file, and `removed`, when. An older version of the book shows a note in its place. A picture with this fingerprint that is added again is a new one, and its entry goes. |
+| `unusedPictures` | `asset`; `since`, from when the days count; `seen`, the last save that counted. An entry goes when something uses the picture again. |
+
+- **A loss never looks like a decision.** Only `removedPictures` makes a picture that is not there quiet. Any other is reported as missing.
+- **A program that doesn't know the lists keeps them** and opens the file without a word about it. Only after going back to a version whose picture was removed does it say that a part can't be read. It can still edit and save.
+- **A copy saved somewhere else keeps every picture,** and begins to count anew.
+- **A place pasted from a book that removed the picture** brings the entry along, so "removed" means the same in every book. It is in the file only while the book or a version shows such a place, so undoing the paste leaves nothing behind. A book that has the picture shows it and gets no entry, and neither does one that lost it. The journal names these pictures too, in `removedPictures`.
+- **Writing that comes back from a journal with a picture in it** puts that picture back into the file.
+
 ## Rules for changing this format
 
 - **Minor version:** may add fields, files, kinds of block, marks and elements. Must not change the meaning or type of an existing field, or put sections anywhere but the four outline lists. Per-file entries in the manifest are rebuilt on every save, so nothing may be added there.
@@ -315,6 +368,13 @@ Four rules, each in one place that everything goes through:
 - **What an older program does with a new field** when it edits: a field on a scene, section, item or decision stays with that record, and is copied when the scene or section is duplicated. A field on a paragraph is copied to both halves when the paragraph is split, so nothing that must be unique belongs there. Passages follow the words only in `decisions`.
 - Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
+
+### What each version added
+
+| Version | New |
+|---|---|
+| 1.1 | Labels, word targets, and `names` and `world` in decisions |
+| 1.2 | `comesBack` and `real` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
 
 ## Checked on paper for later
 

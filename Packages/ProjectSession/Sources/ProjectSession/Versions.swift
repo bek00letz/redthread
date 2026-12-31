@@ -21,6 +21,8 @@ public enum VersionFailure: Error, Hashable, Sendable {
     case damaged([SectionID])
     /// The section is not in this version, or cannot be read there.
     case noSuchSection
+    /// It isn't certain that nothing else needs a picture.
+    case pictures(PictureDoubt)
 
     /// The one way from any error to what the author is told.
     ///
@@ -31,6 +33,10 @@ public enum VersionFailure: Error, Hashable, Sendable {
     public init(_ error: any Error, file: URL? = nil) {
         if let failure = error as? VersionFailure {
             self = failure
+            return
+        }
+        if let doubt = error as? PictureDoubt {
+            self = .pictures(doubt)
             return
         }
         if error as? EditError == .textChanged {

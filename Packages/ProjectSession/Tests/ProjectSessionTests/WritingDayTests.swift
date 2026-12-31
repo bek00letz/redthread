@@ -120,6 +120,54 @@ struct WritingDayTests {
         #expect(session.package.writing.isEmpty)
     }
 
+    /// Puts words at the beginning, the way pasting does.
+    private func paste(_ text: String, in id: SectionID, broughtIn: Bool, _ session: ProjectSession) throws {
+        try session.change("Paste", broughtIn: broughtIn) { project, ids in
+            try project.type(text, replacing: 0..<0, in: id, ids: &ids)
+            return nil
+        }
+    }
+
+    @Test("Pasted words are in the day as brought in, and never count for its target")
+    func pasting() throws {
+        let (session, _) = try open(), id = try chapter(session)
+        try paste("Three pasted words ", in: id, broughtIn: true, session)
+        #expect(today(session) == WordChange(brought: 3))
+        #expect(WordLine.today(today(session)) == "0 written")
+        // Pasting is no reason to say that the author was here writing.
+        #expect(session.lastDay == nil)
+        try session.type(" and two", in: id)
+        // Words of the book itself, only moved.
+        try paste("They were here already ", in: id, broughtIn: false, session)
+        #expect(today(session) == WordChange(added: 2, brought: 3))
+        while session.undo() {}
+        #expect(session.package.writing.isEmpty)
+        while session.redo() {}
+        #expect(today(session) == WordChange(added: 2, brought: 3))
+    }
+
+    @Test("Words dragged in from another app are brought in, and words dragged within the book are not")
+    func dropping() throws {
+        let (session, _) = try open(), id = try chapter(session)
+        #expect(session.drag { (try? paste("Four words came along ", in: id, broughtIn: true, session)) != nil })
+        #expect(today(session) == WordChange(brought: 4))
+        #expect(session.drag { (try? paste("And these only moved ", in: id, broughtIn: false, session)) != nil })
+        #expect(today(session) == WordChange(brought: 4))
+        session.undo()
+        #expect(today(session) == WordChange(brought: 4))
+        session.undo()
+        #expect(session.package.writing.isEmpty)
+        // Refused halfway, so nothing came.
+        struct Refused: Error {}
+        #expect(throws: Refused.self) {
+            try session.together("Move text") {
+                try paste("Four words came along ", in: id, broughtIn: true, session)
+                throw Refused()
+            }
+        }
+        #expect(session.package.writing.isEmpty)
+    }
+
     @Test("What is typed over midnight belongs to the day it began, and the next words to the new day")
     func midnight() throws {
         let (session, hands) = try open("2031-04-02T23:59:58Z"), id = try chapter(session)

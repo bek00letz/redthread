@@ -90,6 +90,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(saveVersion(_:)): session.isEditable
+        case #selector(freeUpSpace(_:)), #selector(removeFromAllVersions(_:)): isWriting && session.isEditable && !isRemovingPictures
         case #selector(showVersions(_:)): isWriting
         case #selector(lookOverChapters(_:)): isWriting && arrival != nil
         case #selector(exportWord(_:)): isWriting
