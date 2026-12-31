@@ -61,6 +61,13 @@ extension ProjectForm {
         }
     }
 
+    /// Words without the bracket they begin with, or else the one they end with.
+    public static func removingBracket(from words: String) -> String {
+        if let first = words.first, "(（".contains(first) { return String(words.dropFirst()) }
+        if let last = words.last, ")）".contains(last) { return String(words.dropLast()) }
+        return words
+    }
+
     /// Whether the first bracket is closed by the last one.
     static func isInBrackets(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespaces)

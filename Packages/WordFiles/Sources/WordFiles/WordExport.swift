@@ -78,6 +78,7 @@ private struct WordWriter {
     /// Paragraphs of footnotes found inside a footnote. Word has no such thing, so they follow it.
     private var nested: [[TextBlock]] = []
     private var hasQuotationMarks = false
+    private var form: ProjectForm { ProjectForm.named(project.form) }
 
     init(project: Project, options: WordExport.Options) {
         self.project = project
@@ -163,13 +164,14 @@ private struct WordWriter {
             marks = []
             startsPage = false
         }
-        for (block, quotation) in zip(opening, QuotationMarks.around(opening, in: language)) {
+        for (block, quotation) in zip(opening, form.marks(around: opening, in: language)) {
             write(block, in: .text, language, depth: depth, marks: marks, startsPage: startsPage, quotation: quotation)
             marks = []
             startsPage = false
         }
         for (index, scene) in written.enumerated() {
-            if index > 0 {
+            // The heading of a scene in a script says that it begins.
+            if index > 0, !(form.isScript && scene.blocks.first?.kind == .sceneHeading) {
                 paragraph(
                     plain: options.sceneBreak, style: StyleName.identifier(StyleName.sceneBreak), language: project.language
                 )
@@ -197,7 +199,7 @@ private struct WordWriter {
                 startsPage = false
             }
             if scene.isUnwritten { continue }
-            for (block, quotation) in zip(scene.blocks, QuotationMarks.around(scene.blocks, in: language)) {
+            for (block, quotation) in zip(scene.blocks, form.marks(around: scene.blocks, in: language)) {
                 write(block, in: .text, language, depth: depth, marks: marks, startsPage: startsPage, quotation: quotation)
                 marks = []
                 startsPage = false
@@ -360,13 +362,13 @@ private struct WordWriter {
         report.add(.notes)
         let id = noteCount
         notes += "<w:footnote w:id=\"\(id)\">"
-        for (index, (block, quotation)) in zip(note.content, QuotationMarks.around(note.content, in: language)).enumerated() {
+        for (index, (block, quotation)) in zip(note.content, form.marks(around: note.content, in: language)).enumerated() {
             write(block, in: .notes, language, depth: depth, startsNote: index == 0, quotation: quotation)
         }
         // Whatever these hold in turn is added while going through them.
         while !nested.isEmpty {
             let blocks = nested.removeFirst()
-            for (block, quotation) in zip(blocks, QuotationMarks.around(blocks, in: language)) {
+            for (block, quotation) in zip(blocks, form.marks(around: blocks, in: language)) {
                 write(block, in: .notes, language, depth: depth, quotation: quotation)
             }
         }
@@ -642,8 +644,10 @@ private struct WordWriter {
             "Parenthetical": "<w:ind w:left=\"2304\" w:right=\"2304\" w:firstLine=\"0\"/>",
             "Transition": "<w:ind w:firstLine=\"0\"/><w:jc w:val=\"right\"/>",
         ]
+        // The capitals belong to the style, so the words in the file are those that were typed.
+        let capitals = Set(form.elements.filter { $0.shown == .inCapitals }.compactMap { StyleName.style(for: $0.kind) })
         for name in usedKinds.sorted() {
-            xml += style(name, isCustom: name != "Quote", paragraph: looks[name] ?? "<w:ind w:firstLine=\"0\"/>")
+            xml += style(name, isCustom: name != "Quote", paragraph: looks[name] ?? "<w:ind w:firstLine=\"0\"/>", run: capitals.contains(name) ? "<w:caps/>" : "")
         }
         xml += "<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/>"
             + "<w:basedOn w:val=\"DefaultParagraphFont\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>"
