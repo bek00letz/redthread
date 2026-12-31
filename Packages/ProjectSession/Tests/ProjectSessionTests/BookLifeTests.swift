@@ -20,7 +20,8 @@ struct BookLifeTests {
         return Array(0..<(setting["BOOK_LIVES"].flatMap { UInt64($0) } ?? 24))
     }
 
-    @Test("Everything that was safe stays within reach, in the right book", arguments: seeds)
+    // One after the other, so that the tests beside them get their turn on the main thread.
+    @Test("Everything that was safe stays within reach, in the right book", .serialized, arguments: seeds)
     func life(_ seed: UInt64) async throws {
         let life = try BookLife(seed)
         for _ in 0..<45 { try await life.step() }

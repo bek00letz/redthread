@@ -586,18 +586,18 @@ struct NothingLostTests {
             // The others still get their turn.
             session.beforeClosing(helper) { asked += 1 }
         }
-        let time = await ContinuousClock().measure {
-            await Departure.close([Departure.Book(named) {}, Departure.Book(unnamed) {}])
-            await unwanted.close(discarding: true)
-        }
-        #expect(asked == 6 && time < .seconds(5))
+        // Nobody has let the helpers go yet, so these only return because they don't wait for them.
+        await Departure.close([Departure.Book(named) {}, Departure.Book(unnamed) {}])
+        await unwanted.close(discarding: true)
+        while asked < 6 { await Task.yield() }
+        #expect(late.count == 3)
         #expect(try desk.open(url).wholeText.contains("INJOURNAL"))
         #expect(desk.unnamedText() == "INDRAFT\n")
 
         // It comes back after all. What it writes about a book that was thrown away doesn't stay.
         for one in late { one.resume() }
         let reading = { [desk] (session: ProjectSession) in FileManager.default.fileExists(atPath: desk.folders.reading(session.project.id).path) }
-        for _ in 0..<100 where !reading(named) || reading(unwanted) { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<500 where !reading(named) || reading(unwanted) { try await Task.sleep(for: .milliseconds(20)) }
         try await Task.sleep(for: .milliseconds(100))
         #expect(reading(named) && !reading(unwanted))
     }

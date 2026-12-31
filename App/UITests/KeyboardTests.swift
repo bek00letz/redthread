@@ -83,6 +83,57 @@ final class KeyboardTests: AppTestCase {
         ])
     }
 
+    /// A panel that fades out is closed. Every press counts, also one that comes right after another.
+    func testPressingAButtonTwiceInQuickSuccession() {
+        start("keyboard twice")
+        /// Long enough for a panel to come back that shouldn't, or to go.
+        func settle() { Thread.sleep(forTimeInterval: 0.8) }
+        var written = ""
+        func write(_ letter: String, _ after: String) {
+            app.typeText(letter)
+            written += letter
+            wait("After \(after). There is \(text)") { self.text == "One \(written)two.\n" }
+        }
+        let styles = window.toolbars.buttons["Text styles"].firstMatch
+        for (name, button, inside) in [("the word count", wordCount, target), ("the text styles", styles, bold)] {
+            XCTContext.runActivity(named: name) { _ in
+                button.click()
+                assertComes(inside, name)
+                button.click()
+                assertGoes(inside, name)
+                settle()
+                XCTAssertFalse(inside.exists, "The click that closed \(name) opened it again")
+                write("a", "a click on the button of \(name)")
+                button.doubleClick()
+                settle()
+                XCTAssertFalse(inside.exists, "The second press didn't close \(name)")
+                button.click()
+                assertComes(inside, name)
+                button.doubleClick()
+                settle()
+                XCTAssertTrue(inside.exists, "The second press didn't open \(name) again")
+                escape()
+                button.click()
+                assertComes(inside, "\(name), right after Escape")
+                settle()
+                XCTAssertTrue(inside.exists, "The end of the first one took the second along: \(name)")
+                escape()
+                write("b", "Escape in \(name), opened for the second time")
+            }
+        }
+        choose("View", "Writing history")
+        assertComes(history, "The history")
+        escape()
+        choose("View", "Word count")
+        assertComes(target, "The word count, right after the history")
+        // Its button closes it, whatever it shows.
+        choose("View", "Writing history")
+        assertComes(history, "The history, in the place of the counts")
+        wordCount.click()
+        assertGoes(history, "The history")
+        write("c", "the history")
+    }
+
     func testAfterBarsAndPanels() {
         start("keyboard panels")
         check([

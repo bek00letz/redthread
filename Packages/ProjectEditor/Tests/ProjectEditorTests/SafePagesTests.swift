@@ -122,6 +122,32 @@ struct SafePagesTests {
         #expect(bench.text != text as String)
     }
 
+    @Test("A footnote opens on the page it was pressed on, and what is composed in it is in the project whichever page is next")
+    func footnotes() async throws {
+        let project = try InventedText.notesAndPictures().project, id = project.outline.all[1]
+        let bench = try Bench(project, section: id, size: NSSize(width: 1300, height: 700), beside: id)
+        let one = bench.editor, two = try #require(bench.pages.other)
+        var numbers: [Int] = []
+        one.storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: one.storage.length)) { value, range, _ in
+            if case .note? = (value as? PageElement)?.content { numbers.append(range.location) }
+        }
+        let number = try #require(numbers.first)
+        #expect(one.pressNote(at: number))
+        let note = try #require(one.note)
+        for step in ["に", "日本"] {
+            note.page.setMarkedText(step, selectedRange: NSRange(location: (step as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        #expect(two.pressNote(at: number))
+        bench.pages.keyboardMoved(to: two.page)
+        #expect(bench.editor === two && two.note != nil)
+        let books = [Departure.Book(bench.session) { try await bench.session.saveUnnamed() }]
+        #expect(await Departure.prepare(books).isEmpty)
+        let saved = try ProjectPackage.open(try #require(bench.session.package.location)).project
+        #expect(saved == bench.session.project)
+        #expect(saved.sections[id]?.footnote(note.note)?.note.content.map(\.plainText).joined().hasSuffix("日本") == true)
+        bench.check()
+    }
+
     @Test("When a chapter goes and comes back, the page beside shows it again, and the author's own page stays", arguments: [false, true])
     func comingBack(isSame: Bool) async throws {
         let bench = try await bench(isSame ? .sameLeft : .left), session = bench.session
