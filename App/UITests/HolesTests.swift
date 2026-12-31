@@ -43,7 +43,12 @@ final class HolesTests: AppTestCase {
         place.click()
         app.typeKey(.upArrow, modifierFlags: .option)
         app.typeKey(.downArrow, modifierFlags: [.option, .shift])
-        place.press(forDuration: 1, thenDragTo: row("Chapter 3").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        // The toolbar takes no words. They stay, and stay selected.
+        drag(place, to: window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.03)), holding: 0.5)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(text, before, "Words were lost that nobody took")
+        XCTAssertFalse(row("Not placed").exists)
+        drag(place, to: row("Chapter 3").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), holding: 1)
         assertComes(row("Not placed"), "Its heading")
         XCTAssertEqual(text, before.replacingOccurrences(of: words + "\n", with: ""), "Only these words left the page, and once")
         app.typeKey("z", modifierFlags: .command)
