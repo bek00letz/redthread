@@ -173,14 +173,17 @@ extension Resolver {
 
     /// What one of them is called: first what tells them apart, then what they all are called.
     private func names(of one: StoryEntity, _ entity: StoryEntity, _ side: Side?, _ name: SharedName, _ found: SharedSigns) -> [FoundName] {
-        // So is an item of the project.
+        // So is an item of the project. Somebody new has only the names that are written where they are meant.
         if one.id != entity.id, project.item(one.id) != nil { return one.names }
-        let own = entity.names.filter { Form(written: $0.text)?.side.map { $0 == side } ?? true }
-        let names = own.isEmpty ? entity.names : own
+        let written = Set(one.mentions.map(\.passage.quote.string))
+        let own = entity.names.filter { other in
+            (one.id == entity.id || written.contains(other.text)) && Form(written: other.text)?.side.map { $0 == side } ?? true
+        }
+        let names = own.isEmpty ? one.names : own
         if project.item(one.id) != nil { return names }
         guard let side, one.id != name.bare else { return names }
-        let written = found.signs.filter { $0.side == side && $0.strength != .relation }.map(\.words.quote.string)
-        guard let called = written.first(where: { $0.first?.isLowercase == true }) ?? written.first else { return names }
+        let marked = found.signs.filter { $0.side == side && $0.strength != .relation }.map(\.words.quote.string)
+        guard let called = marked.first(where: { $0.first?.isLowercase == true }) ?? marked.first else { return names }
         return [FoundName(called, Judgement(.likely, [.mainName]))] + names.filter { $0.text != called }
     }
 }

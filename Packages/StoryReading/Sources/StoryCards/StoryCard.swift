@@ -192,8 +192,10 @@ extension StoryCard {
         if !later.isEmpty { rows += [.heading(CardWords.later)] + later.sorted { order.isAfter($1.section, $0.section) }.map { row($0, isLater: true) } }
 
         let shared = reading.record.sharedName(of: entity.id)
-        rows.append(.heading(entity.names.count == 1 ? "Name" : "Names"))
-        rows += entity.names.enumerated().map { index, name in
+        // "Old Tom" is over the card already. Of the names it is only "Tom".
+        let names = shared == nil ? entity.names : entity.names.filter { name in entity.mentions.contains { $0.passage.quote.string == name.text } }
+        if !names.isEmpty { rows.append(.heading(names.count == 1 ? "Name" : "Names")) }
+        rows += names.enumerated().map { index, name in
             // Of all mentions only this name's, or the first one if it is written differently everywhere.
             let mention = entity.mentions.first { $0.passage.quote.string == name.text }
             guard let mention else { return .note(name.text) }
