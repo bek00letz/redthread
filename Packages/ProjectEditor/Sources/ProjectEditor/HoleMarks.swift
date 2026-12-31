@@ -1,5 +1,6 @@
 import AppKit
 import ProjectModel
+import ProjectSession
 
 /// How a hole looks on the page: its words on a pale ground, its brackets paler than the words. All of its characters are
 /// there and can be reached, because they are the author's own.
@@ -97,5 +98,46 @@ extension Sequence<TextBlock> {
             start += block.length + 1
         }
         return found
+    }
+}
+
+// MARK: - From a list
+
+extension SectionEditor {
+    /// Shows a hole and touches nothing.
+    public func look(at hole: OpenHole) {
+        guard let range = range(of: hole) else { return }
+        look(at: .init(section: hole.section, range: range))
+    }
+
+    /// Goes to a hole the author chose, and offers it like a click on it does.
+    /// - Returns: false if it is in a footnote, which is open now and has the keyboard.
+    @discardableResult
+    public func offer(_ hole: OpenHole) -> Bool {
+        guard let range = range(of: hole) else { return true }
+        finishTyping()
+        endLook()
+        show(hole.section)
+        guard let current = session.project.sections[section] else { return true }
+        let isOnPage = current.block(hole.block) != nil
+        // A footnote or a picture is not what is to be replaced.
+        select(isOnPage ? range : range.upperBound..<range.upperBound)
+        bringIntoView(range)
+        if isOnPage { return true }
+        guard openNote(at: range.lowerBound), let note else { return true }
+        var start = 0
+        for block in current.footnote(note.note)?.note.content ?? [] {
+            if block.id == hole.block { note.page.setSelectedRange(NSRange(location: start + hole.range.lowerBound, length: hole.range.count)) }
+            start += block.length + 1
+        }
+        return false
+    }
+
+    public func focusNote() { note?.takeKeyboard() }
+
+    /// Where it is on the page. One in a footnote is at the number.
+    private func range(of hole: OpenHole) -> Range<Int>? {
+        guard let section = session.project.sections[hole.section], let words = session.project.passage(in: hole.block, hole.range) else { return nil }
+        return PagePlaces(section).range(of: words)
     }
 }

@@ -138,5 +138,14 @@ struct HoleTests {
         try project.setSection(ProjectSection(header: section.header, opening: [], scenes: [ProjectScene(id: ids.make(), blocks: [block])]))
         #expect(project.holes.map(\.words) == ["yard", "gate", "which letter"])
         #expect(project.holes.map(\.id.number) == [0, 1, 0] && project.holes[2].block == note.content[0].id)
+
+        let before = project, inNote = project.holes[2]
+        try project.setHole(false, inNote)
+        #expect(project.holes.map(\.words) == ["yard", "gate"])
+        try project.setHole(false, project.holes[1])
+        #expect(project.holes.map(\.words) == ["yard"])
+        #expect(project.sections[first]?.blocks.map(\.plainText) == before.sections[first]?.blocks.map(\.plainText))
+        try project.setHole(true, inNote)
+        #expect(project.holes.map(\.words) == ["yard", "which letter"])
     }
 }

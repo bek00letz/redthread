@@ -203,4 +203,41 @@ extension Project {
             if isHole { marks.styles.remove(.notAHole) } else { marks.styles.insert(.notAHole) }
         }
     }
+
+    /// The same for one from the list, which can also be in a footnote or caption.
+    public mutating func setHole(_ isHole: Bool, _ hole: OpenHole) throws {
+        try edit(hole.section) { section in
+            func changed(_ blocks: [TextBlock]) -> [TextBlock] { blocks.map { $0.settingHole(isHole, hole) } }
+            section.setContent(
+                opening: changed(section.opening),
+                scenes: section.scenes.map { ProjectScene(header: $0.header, blocks: changed($0.blocks)) }
+            )
+            return nil
+        }
+    }
+}
+
+private extension TextBlock {
+    func settingHole(_ isHole: Bool, _ hole: OpenHole) -> TextBlock {
+        guard id != hole.block else {
+            let start = hole.range.lowerBound
+            let bracket = slice(start..<start + 1).map { inline -> Inline in
+                guard case .text(let text, var marks) = inline else { return inline }
+                if isHole { marks.styles.remove(.notAHole) } else { marks.styles.insert(.notAHole) }
+                return .text(text, marks)
+            }
+            return TextBlock(header: header, inlines: slice(0..<start) + bracket + slice(start + 1..<length))
+        }
+        guard paragraph(hole.block) != nil else { return self }
+        return TextBlock(header: header, inlines: inlines.map { inline in
+            switch inline {
+            case .text, .unknown: return inline
+            case .footnote(let footnote):
+                return .footnote(Footnote(id: footnote.id, content: footnote.content.map { $0.settingHole(isHole, hole) }, extras: footnote.extras))
+            case .picture(var picture):
+                picture.caption = picture.caption.map { $0.settingHole(isHole, hole) }
+                return .picture(picture)
+            }
+        })
+    }
 }

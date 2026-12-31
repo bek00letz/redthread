@@ -17,6 +17,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         var existing: Set<SectionRole> = []
         var labels: [SceneLabel] = []
         var usesLabels = false
+        var hasHoles = false
     }
 
     private let kind: Kind
@@ -40,6 +41,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             new.labels = project.labels
             new.usesLabels = split?.usesLabels ?? false
         }
+        if kind == .view { new.hasHoles = split?.inspector.hasHoles ?? false }
         if kind == .adding || kind == .section, let project { new.existing = Set(form.offers.filter { project.existing($0) != nil }.map(\.role)) }
         if new == source { return }
         source = new
@@ -49,7 +51,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         case .adding: adding(form, new.existing)
         case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels, areUsed: new.usesLabels) + [.separator()] + moving
         case .format: looks(form)
-        case .view: MainMenu.view(rows: new.usesLabels ? Self.shownRows(new.labels) : [])
+        case .view: MainMenu.view(rows: new.usesLabels ? Self.shownRows(new.labels) : [], hasHoles: new.hasHoles)
         }
         // A button that opens a menu takes the first item put into it for its own title, and hides it.
         menu.items.first?.isHidden = false

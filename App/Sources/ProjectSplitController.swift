@@ -321,6 +321,7 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.show(contents, workingIn: rememberedPlace.flatMap { SectionID($0.section) } ?? session.firstToWrite)
         offerLabels()
         countWords()
+        updateHoles()
         if session.project.sections.isEmpty { return host.show(nil) }
         openPages()
         followCaret()
@@ -369,6 +370,7 @@ final class ProjectSplitController: NSSplitViewController {
             inspector.jotting.textSize = size
             inspector.lastPlaces.textSize = size
             inspector.people.textSize = size
+            inspector.holes.textSize = size
         }
         fitSidebar()
     }
@@ -418,11 +420,15 @@ final class ProjectSplitController: NSSplitViewController {
         isBehind = false
         offerLabels()
         countWords()
+        updateHoles()
     }
 
     private func attentionChanged(_ event: WritingAttention.Event) {
         if event == .rested || event == .turned, isBehind { updateSidebar() }
-        if event == .turned { closeEmptyBar() }
+        if event == .turned {
+            closeEmptyBar()
+            updateHoles()
+        }
     }
 
     func authorMoved() {
