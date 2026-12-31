@@ -12,6 +12,8 @@ struct RememberedFileTests {
         memory.second = memory.place.map { SecondPage(place: $0, isOnTheLeft: true, isClosed: true) }
         memory.leftShare = 0.4
         memory.pinboard = PinboardPlace(x: -120.5, y: 80, zoom: 1.5)
+        memory.people = PinboardPlace(x: 3, y: 4, zoom: 0.5)
+        memory.stood = [StoodAt(person: UUID(), name: "Mara", relative: "mother", x: 1, y: 2, isStranger: true)]
         memory.folding.choose(.section(SectionID(UUID())), isOpen: false)
         memory.isInspectorOpen = true
         memory.recent = [WorkedOn(section: "s", scene: "c", spot: spot, day: "2031-04-02")]
