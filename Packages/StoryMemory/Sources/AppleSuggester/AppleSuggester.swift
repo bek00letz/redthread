@@ -6,18 +6,20 @@ import StoryMemory
 /// Apple's on-device model as a source of suggestions. The text never leaves the Mac.
 public struct AppleSuggester: NameSuggester {
     /// Raise this when the instructions or the shape of the answer change.
-    private static let version = 1
+    private var version: Int { isTyped ? 1 : 2 }
 
     private let model = SystemLanguageModel(useCase: .general, guardrails: .permissiveContentTransformations)
 
-    public init() {}
+    private let isTyped: Bool
+
+    public init(isTyped: Bool = false) { self.isTyped = isTyped }
 
     public var isAvailable: Bool { model.isAvailable }
 
     /// A new system version may bring a new model, so its answers are asked for again.
     public var fingerprint: String {
         let system = ProcessInfo.processInfo.operatingSystemVersion
-        return "apple-on-device/\(Self.version)/\(system.majorVersion).\(system.minorVersion)"
+        return "apple-on-device/\(version)/\(system.majorVersion).\(system.minorVersion)"
     }
 
     private static let instructions = """
@@ -35,8 +37,15 @@ public struct AppleSuggester: NameSuggester {
             throw SuggesterProblem.unsupportedLanguage
         }
         // A new session each time: nothing carries over from one passage to the next.
-        let session = LanguageModelSession(model: model, instructions: Self.instructions)
+        let session = LanguageModelSession(model: model, instructions: isTyped ? Self.instructions : PlainLines.instructions)
         do {
+            guard isTyped else {
+                // Apple's stricter safety filter always reads a typed answer, whatever this app asks for. It stops
+                // ordinary fiction, so the answer is plain text.
+                return try PlainLines.suggestion(from: await session.respond(
+                    to: "Passage:\n\(request.passage)", options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 600)
+                ).content, about: request.passage)
+            }
             return try await session.respond(
                 to: "Passage:\n\(request.passage)", generating: Answer.self,
                 options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 1400)
@@ -46,8 +55,19 @@ public struct AppleSuggester: NameSuggester {
         }
     }
 
-    private static func problem(_ error: any Error) -> any Error {
-        if error is CancellationError { return error }
+    static func problem(_ error: any Error) -> any Error {
+        if error is CancellationError || error is SuggesterProblem { return error }
+        // macOS 27 still throws these.
+        if let error = error as? LanguageModelSession.GenerationError {
+            switch error {
+            case .refusal, .guardrailViolation: return SuggesterProblem.refused
+            case .rateLimited, .concurrentRequests, .assetsUnavailable: return SuggesterProblem.unavailable
+            case .unsupportedLanguageOrLocale: return SuggesterProblem.unsupportedLanguage
+            // The answer ran past the room there is, usually by repeating itself.
+            case .exceededContextWindowSize, .decodingFailure: return SuggesterProblem.unreadable
+            default: return SuggesterProblem.failed
+            }
+        }
         if #available(macOS 27.0, *) {
             if error is SystemLanguageModel.Error { return SuggesterProblem.unavailable }
             if let error = error as? LanguageModelError {
@@ -56,12 +76,10 @@ public struct AppleSuggester: NameSuggester {
                 case .rateLimited: return SuggesterProblem.unavailable
                 case .timeout: return SuggesterProblem.tooSlow
                 case .unsupportedLanguageOrLocale: return SuggesterProblem.unsupportedLanguage
-                // The answer ran past the room there is, usually by repeating itself.
                 case .contextSizeExceeded: return SuggesterProblem.unreadable
                 default: return SuggesterProblem.failed
                 }
             }
-            return SuggesterProblem.unreadable
         }
         return SuggesterProblem.failed
     }

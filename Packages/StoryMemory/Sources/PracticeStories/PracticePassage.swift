@@ -54,6 +54,8 @@ public struct PassageScore: Sendable {
     public var whole = 0
     /// Names of which only a part was given, such as "Oda" for "Oda Brandt".
     public var cut: [String] = []
+    /// Listed, but only a part of a name here, such as "Mr." or "Sergeant".
+    public var parts: [String] = []
     public var wrongKind: [String] = []
     public var missed: [String] = []
     /// Listed and in the passage, but not a name in it.
@@ -77,6 +79,11 @@ public struct PassageScore: Sendable {
         // Someone known only through family, such as "his wife", is no name, and the memory doesn't use them.
         var given: [Suggestion.Name] = []
         for name in answer.names where name.form != .implied && !given.contains(where: { simple($0.written) == simple(name.written) }) { given.append(name) }
+        // The memory also uses a fuller name that was only given as the same person.
+        for name in given {
+            guard let fuller = name.sameAs, !given.contains(where: { simple($0.written) == simple(fuller) }) else { continue }
+            given.append(.init(fuller, name.kind))
+        }
         for name in passage.names {
             let own = simple(name.words)
             if let found = given.first(where: { simple($0.written) == own || simple($0.written) == "the " + own }) {
@@ -88,7 +95,8 @@ public struct PassageScore: Sendable {
         let text = " " + simple(passage.text) + " "
         for name in given where !passage.names.contains(where: { simple(name.written) == simple($0.words) || simple(name.written) == "the " + simple($0.words) }) {
             if !text.contains(" " + simple(name.written) + " ") { invented.append(name.written) }
-            else if !passage.names.contains(where: { (" " + simple($0.words) + " ").contains(" " + simple(name.written) + " ") }) { notNames.append(name.written) }
+            else if passage.names.contains(where: { (" " + simple($0.words) + " ").contains(" " + simple(name.written) + " ") }) { parts.append(name.written) }
+            else { notNames.append(name.written) }
         }
         countPairs(passage, given)
     }
@@ -99,8 +107,8 @@ public struct PassageScore: Sendable {
         var said: Set<Set<String>> = []
         for name in given {
             guard let other = name.sameAs, simple(other) != simple(name.written) else { continue }
-            if let one = who(name.written), let two = who(other), !one.isDisjoint(with: two) { said.insert(one.intersection(two)) }
-            else { sameWrong.append("\(name.written) = \(other)") }
+            guard let one = who(name.written), let two = who(other) else { continue }
+            if one.isDisjoint(with: two) { sameWrong.append("\(name.written) = \(other)") } else { said.insert(one.intersection(two)) }
         }
         let several = Dictionary(grouping: passage.names.flatMap { name in name.who.map { ($0, name.words) } }, by: \.0).filter { $0.value.count > 1 }
         for (one, forms) in several.sorted(by: { $0.key < $1.key }) {
@@ -109,16 +117,16 @@ public struct PassageScore: Sendable {
     }
 
     public static let head = """
-        | Way of asking | Refused | No answer | Whole names | Cut | Wrong kind | Missed | Not a name | Not in the text | Same person: found, missed, wrong |
-        |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+        | Way of asking | Refused | No answer | Whole names | Cut | Wrong kind | Missed | Part of a name | Not a name | Not in the text | Same person: found, missed, wrong |
+        |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
         """
 
     public func line(_ title: String) -> String {
-        "| \(title) | \(refused) of \(passages) | \(unanswered) | \(whole) | \(cut.count) | \(wrongKind.count) | \(missed.count) | \(notNames.count) | \(invented.count) | \(same), \(sameMissed.count), \(sameWrong.count) |"
+        "| \(title) | \(refused) of \(passages) | \(unanswered) | \(whole) | \(cut.count) | \(wrongKind.count) | \(missed.count) | \(parts.count) | \(notNames.count) | \(invented.count) | \(same), \(sameMissed.count), \(sameWrong.count) |"
     }
 
     public var details: [String] {
-        [("cut", cut), ("wrong kind", wrongKind), ("missed", missed), ("not a name", notNames), ("not in the text", invented), ("same person, missed", sameMissed), ("same person, wrong", sameWrong)]
+        [("cut", cut), ("wrong kind", wrongKind), ("missed", missed), ("only part of a name", parts), ("not a name", notNames), ("not in the text", invented), ("same person, missed", sameMissed), ("same person, wrong", sameWrong)]
             .filter { !$0.1.isEmpty }.map { "- \($0.0): \($0.1.joined(separator: ", "))" }
     }
 }
