@@ -452,8 +452,9 @@ final class SidebarOutline: NSOutlineView {
     var onLeave: () -> Void = {}
     /// Option and Return: the chosen row goes on the second page.
     var onLeaveBeside: () -> Void = {}
-    /// Option and a click on a row. False if it can't be opened.
-    var onOpenBeside: (Int) -> Bool = { _ in false }
+    /// Whether Option and a click on this row open it on the second page.
+    var canOpenBeside: (Int) -> Bool = { _ in false }
+    var onOpenBeside: (Int) -> Void = { _ in }
     var onDelete: () -> Void = {}
     /// The keyboard went elsewhere.
     var onRest: () -> Void = {}
@@ -525,10 +526,21 @@ final class SidebarOutline: NSOutlineView {
     /// With Option, a click is about the second page. The list keeps out of it: nothing is chosen in it, and the keyboard
     /// stays where the author writes.
     override func mouseDown(with event: NSEvent) {
-        let keys = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        guard keys == .option else { return super.mouseDown(with: event) }
+        guard let index = rowToOpenBeside(event) else { return super.mouseDown(with: event) }
+        if event.clickCount == 1 { onOpenBeside(index) }
+    }
+
+    /// AppKit gives the keyboard to what was clicked before it tells of the click. In `mouseDown` it is too late to say no.
+    override var acceptsFirstResponder: Bool {
+        if let event = NSApp.currentEvent, rowToOpenBeside(event) != nil { return false }
+        return super.acceptsFirstResponder
+    }
+
+    private func rowToOpenBeside(_ event: NSEvent) -> Int? {
+        guard event.type == .leftMouseDown, event.window === window,
+              event.modifierFlags.intersection([.command, .control, .option, .shift]) == .option else { return nil }
         let index = row(at: convert(event.locationInWindow, from: nil))
-        if event.clickCount == 1, index >= 0, !onOpenBeside(index) { super.mouseDown(with: event) }
+        return index >= 0 && canOpenBeside(index) ? index : nil
     }
 
     override func resignFirstResponder() -> Bool {

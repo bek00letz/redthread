@@ -1,4 +1,5 @@
 import AppKit
+import PagesLink
 import ProjectSession
 import UniformTypeIdentifiers
 import WordFiles
@@ -20,7 +21,7 @@ final class DocumentController: NSDocumentController {
 
     override func beginOpenPanel(_ panel: NSOpenPanel, forTypes types: [String]?, completionHandler: @escaping (Int) -> Void) {
         panel.allowedContentTypes = OpenableFiles.projects + OpenableFiles.texts
-        panel.message = "Choose a project, or a Word file to make a book from."
+        panel.message = "Choose a project, or a Word or Pages document to make a book from."
         super.beginOpenPanel(panel, forTypes: nil, completionHandler: completionHandler)
     }
 }
@@ -30,16 +31,19 @@ enum OpenableFiles {
     static let word = UTType("org.openxmlformats.wordprocessingml.document") ?? .data
     static var projects: [UTType] { [UTType(Product.projectType)].compactMap { $0 } }
 
+    /// Pages has two kinds, a folder and a single file. macOS knows both, also on a Mac without Pages.
+    private static let pages = ["com.apple.iwork.pages.pages", "com.apple.iwork.pages.sffpages"].compactMap { UTType($0) }
+
     private static let endings = ["docx", "docm", "dotx", "doc", "rtf", "rtfd", "odt", "pages", "gdoc", "scriv", "pdf", "txt", "md"]
-    /// Word files, and what people have their books in instead. Those can't be opened, but choosing one says how to
-    /// get a Word file out of it. In grey it would say nothing.
-    static let texts = [word] + endings.compactMap { UTType(filenameExtension: $0) }
+    /// Word files, Pages documents, and what else people have their books in. That can't be opened, but choosing it says
+    /// how to get a Word file out of it. In grey it would say nothing.
+    static let texts = [word] + pages + endings.compactMap { UTType(filenameExtension: $0) }
 
     static func isProject(_ url: URL) -> Bool { url.pathExtension.lowercased() == Product.fileExtension.lowercased() }
     static func isText(_ url: URL) -> Bool { endings.contains(url.pathExtension.lowercased()) }
 }
 
-/// Makes books from Word files, one file after the other. The files are only ever read.
+/// Makes books from Word files and Pages documents, one after the other. They are only ever read.
 final class WordOpener {
     static let shared = WordOpener()
     static let choiceKey = "OpeningWordFiles"
@@ -60,6 +64,22 @@ final class WordOpener {
     private var windows: [LookOverWindowController] = []
     private var progress: ReadingWindow?
     private var whenIdle: (() -> Void)?
+
+    private let pages: any PagesApp
+    private let desk: PagesDesk
+    /// Where Pages finds copies of documents, and leaves its own.
+    static let copies = URL.temporaryDirectory.appending(path: "Pages", directoryHint: .isDirectory)
+
+    private init() {
+        var pages: any PagesApp = InstalledPages()
+        #if DEBUG
+        if let pretend = Rehearsal.pages { pages = pretend }
+        #endif
+        self.pages = pages
+        desk = PagesDesk(pages, folder: Self.copies, app: Product.name)
+        // Nothing is being opened yet, so these are from a time when the app was stopped in the middle.
+        desk.clearLeftovers()
+    }
 
     var isBusy: Bool { current != nil || !windows.isEmpty }
 
@@ -101,8 +121,7 @@ final class WordOpener {
         let file: ReadFile
         let books: [Bool?: NewBook]
 
-        init(_ url: URL) throws {
-            let file = try ReadFile(from: url)
+        init(_ file: ReadFile) throws {
             self.file = file
             let answers: [Bool?] = file.question == nil ? [nil] : [true, false]
             books = try Dictionary(uniqueKeysWithValues: answers.map { ($0, try file.book(blankLinesSeparate: $0)) })
@@ -110,16 +129,27 @@ final class WordOpener {
     }
 
     private func read(_ waiting: Waiting) {
-        let url = waiting.url, name = url.deletingPathExtension().lastPathComponent
-        let reading = Task.detached(priority: .userInitiated) { try Found(url) }
+        let url = waiting.url, name = url.deletingPathExtension().lastPathComponent, source = BookSource(url), desk = desk
+        let progress = ReadingWindow(source, name)
+        let tell: @Sendable (PagesDesk.Stage) -> Void = { [weak progress] stage in
+            DispatchQueue.main.async { [weak progress] in progress?.show(stage) }
+        }
+        let reading = Task.detached(priority: .userInitiated) {
+            switch source {
+            case .word: return try Found(ReadFile(from: url))
+            case .pages:
+                return try Found(ReadFile(await desk.copy(of: url, tell), name: name))
+            }
+        }
         var isGivenUp = false
-        let progress = ReadingWindow(name) { [weak self] in
+        progress.onCancel = { [weak self] in
             // A file that comes from a slow drive can't be interrupted, so nobody waits for it.
             isGivenUp = true
             reading.cancel()
             self?.closeProgress()
             self?.done()
         }
+        progress.onShowPages = { [weak self] in self?.pages.show() }
         self.progress = progress
         progress.showSoon()
         Task {
@@ -131,7 +161,7 @@ final class WordOpener {
                 MainActor.assumeIsolated {
                     switch result {
                     case .success(let found): decide(found, waiting)
-                    case .failure(let error): explain(error, name)
+                    case .failure(let error): explain(error, name, source)
                     }
                 }
             }
@@ -143,11 +173,41 @@ final class WordOpener {
         progress = nil
     }
 
-    private func explain(_ error: any Error, _ name: String) {
-        let words = WordFileError(error).words(for: name)
+    private func explain(_ error: any Error, _ name: String, _ source: BookSource) {
         NSApp.activate()
-        words.show()
+        switch source {
+        case .word: WordFileError(error).words(for: name).show()
+        case .pages:
+            let failure = PagesFailure(error), alert = failure.words(for: name, app: Product.name).alert
+            if let way = failure.way {
+                alert.addButton(withTitle: way.title)
+                alert.addButton(withTitle: "Cancel")
+            }
+            if alert.runModal() == .alertFirstButtonReturn, let way = failure.way { take(way) }
+        }
         done()
+    }
+
+    private func take(_ way: PagesFailure.Way) {
+        switch way {
+        case .showPages: pages.show()
+        case .automationSettings:
+            guard let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") else { return }
+            NSWorkspace.shared.open(settings)
+        }
+    }
+
+    /// The app is about to quit. What Pages has open for it is closed first, unless Pages takes too long.
+    func stopForQuitting() async {
+        waiting = []
+        progress?.onCancel()
+        let desk = desk
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await desk.untilTidy() }
+            group.addTask { try? await Task.sleep(for: .seconds(5)) }
+            await group.next()
+            group.cancelAll()
+        }
     }
 
     // MARK: Deciding
@@ -169,7 +229,7 @@ final class WordOpener {
             do {
                 try await make(book, waiting.window)
             } catch {
-                RunLoop.main.perform { MainActor.assumeIsolated { Self.explanation(error).show() } }
+                RunLoop.main.perform { MainActor.assumeIsolated { Self.explanation(error, book.source).show() } }
             }
             done()
         }
@@ -183,10 +243,8 @@ final class WordOpener {
         window?.close()
     }
 
-    private static func explanation(_ error: any Error) -> Explanation {
-        Explanation("The book wasn’t made", (error as? CocoaError)?.code == .fileWriteOutOfSpace
-            ? "The disk is full. Free some space and open the Word file again. It is unchanged."
-            : "It couldn’t be written to this Mac. The Word file is unchanged, so you can open it again.")
+    private static func explanation(_ error: any Error, _ source: BookSource) -> Explanation {
+        Explanation("The book wasn’t made", source.notMade(isDiskFull: (error as? CocoaError)?.code == .fileWriteOutOfSpace))
     }
 
     // MARK: Looking it over first
@@ -203,7 +261,7 @@ final class WordOpener {
                     window.close()
                 } catch {
                     window.lookOver.isBusy = false
-                    if let sheet = window.window { Self.explanation(error).show(on: sheet) }
+                    if let sheet = window.window { Self.explanation(error, book.source).show(on: sheet) }
                 }
             }
         }
@@ -227,7 +285,7 @@ final class WordOpener {
                     AppDelegate.shared?.show(book)
                     window.close()
                 }
-                if let sheet = window.window { Self.explanation(error).show(on: sheet) }
+                if let sheet = window.window { Self.explanation(error, window.arranged.source).show(on: sheet) }
                 return false
             }
         }
@@ -370,12 +428,20 @@ private final class ExampleView: NSView {
 
 /// "Reading …", for files that take longer than a moment.
 private final class ReadingWindow: NSWindowController {
-    private let onCancel: () -> Void
+    var onCancel: () -> Void = {}
+    var onShowPages: () -> Void = {}
+    private let name: String
+    private let label: NSTextField
+    private let bar = NSProgressIndicator()
+    private let showPages = NSButton(title: PagesFailure.Way.showPages.title, target: nil, action: #selector(goToPages))
     private var showing: Task<Void, any Error>?
+    private var silence: Task<Void, any Error>?
+    /// How long Pages may take before it seems to be waiting for something. Long books take a while too, so nothing is stopped.
+    private static let patience = Duration.seconds(20)
 
-    init(_ name: String, _ onCancel: @escaping () -> Void) {
-        self.onCancel = onCancel
-        let label = NSTextField(labelWithString: "Reading \(Quoted.name(name))…"), bar = NSProgressIndicator()
+    init(_ source: BookSource, _ name: String) {
+        self.name = Quoted.name(name)
+        label = NSTextField(labelWithString: "Reading \(self.name)…")
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         bar.isIndeterminate = true
@@ -383,7 +449,11 @@ private final class ReadingWindow: NSWindowController {
         bar.setAccessibilityLabel(label.stringValue)
         let cancel = NSButton(title: "Cancel", target: nil, action: #selector(giveUp))
         cancel.keyEquivalent = "\u{1B}"
-        let stack = NSStackView(views: [label, bar, cancel])
+        // It comes to the left of Cancel, so nothing moves when it does.
+        showPages.isHidden = true
+        let buttons = NSStackView(views: [showPages, cancel])
+        buttons.spacing = 8
+        let stack = NSStackView(views: [label, bar, buttons])
         stack.orientation = .vertical
         stack.alignment = .trailing
         stack.spacing = 12
@@ -391,13 +461,34 @@ private final class ReadingWindow: NSWindowController {
         label.widthAnchor.constraint(equalToConstant: 320).isActive = true
         bar.widthAnchor.constraint(equalToConstant: 320).isActive = true
         let window = NSPanel(contentRect: NSRect(origin: .zero, size: stack.fittingSize), styleMask: [.titled], backing: .buffered, defer: true)
-        window.title = "Opening a Word file"
+        window.title = source.openingTitle
         window.contentView = stack
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
         super.init(window: window)
         cancel.target = self
+        showPages.target = self
         bar.startAnimation(nil)
+    }
+
+    func show(_ stage: PagesDesk.Stage) {
+        label.stringValue = stage.words(for: name)
+        bar.setAccessibilityLabel(label.stringValue)
+        silence?.cancel()
+        switch stage {
+        case .fetching, .asking: showPages.isHidden = true
+        case .working:
+            showPages.isHidden = true
+            silence = Task { [weak self] in
+                try await Task.sleep(for: Self.patience)
+                self?.show(.silent)
+            }
+        case .silent:
+            showPages.isHidden = false
+            NSAccessibility.post(element: window ?? NSApp as Any, notification: .announcementRequested, userInfo: [
+                .announcement: label.stringValue, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+            ])
+        }
     }
 
     @available(*, unavailable)
@@ -414,8 +505,10 @@ private final class ReadingWindow: NSWindowController {
 
     override func close() {
         showing?.cancel()
+        silence?.cancel()
         super.close()
     }
 
     @objc private func giveUp() { onCancel() }
+    @objc private func goToPages() { onShowPages() }
 }

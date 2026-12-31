@@ -13,7 +13,7 @@ extension ProjectWindowController {
         guard versions == nil, lookOver == nil, let arrival, let window else { return }
         split.putAway()
         let arrangement = Arrangement(session.project, findings: arrival.findings, folders: session.folders, besides: session)
-        let lookOver = LookOverController(arrangement, report: arrival.report)
+        let lookOver = LookOverController(arrangement, report: arrival.report, from: arrival.source)
         self.lookOver = lookOver
         lookOver.onLeave = { [weak self] in self?.leaveLookOver() }
         lookOver.onFinish = { [weak self] in self?.takeOver(arrangement) }

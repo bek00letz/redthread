@@ -38,12 +38,12 @@ final class LookOverController: NSViewController {
     private var shown: Arrangement.Row?
     private var lastIndex = 0
 
-    init(_ arrangement: Arrangement, report: WordReport?, showing pane: Pane = .rows) {
+    init(_ arrangement: Arrangement, report: WordReport?, from source: BookSource, showing pane: Pane = .rows) {
         self.arrangement = arrangement
         self.report = report
         self.pane = report == nil ? .rows : pane
         list = LookOverList(arrangement)
-        words = LookOverReport(report ?? WordReport())
+        words = LookOverReport(report ?? WordReport(), from: source)
         super.init(nibName: nil, bundle: nil)
         UndoDesk.shared.follow(arrangement.session) { [weak self] in self?.viewIfLoaded?.window }
     }

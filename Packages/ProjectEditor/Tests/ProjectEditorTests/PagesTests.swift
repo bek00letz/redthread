@@ -196,6 +196,69 @@ struct PagesTests {
         bench.check()
     }
 
+    /// What takes the end of a chapter away while a caret is in it.
+    enum Loss: CaseIterable { case lastScene, lastParagraph, lastWords, everything }
+
+    @Test("When the end of a chapter goes, the caret or the selection there stays in the text, and typing, deleting and undo go on from there", arguments: Loss.allCases, [true, false])
+    func endGoes(_ loss: Loss, onOther: Bool) throws {
+        let project = try InventedText.novel(), first = try #require(project.outline.all.first { project.sections[$0]?.title == "The crossing" })
+        for typed in ["x", "\n", ""] {
+            // AppKit moves only what a change touches. A selection that ends right before what goes is not touched, and yet it
+            // would hold the last line break afterwards, which nobody can type over.
+            for place in ["before", "across", "beginning", "inside", "end", "selected"] where loss != .everything || !["before", "across"].contains(place) {
+                let bench = try Bench(project, section: first, size: Self.wide, beside: first)
+                let reader = onOther ? try #require(bench.pages.other) : bench.editor
+                let section = bench.current, end = section.length - 1
+                let scene = try #require(section.scenes.last), paragraph = try #require(section.blocks.last)
+                let start: Int = switch loss {
+                case .lastScene: try #require(section.position(of: scene.blocks[0].id))
+                case .lastParagraph: try #require(section.position(of: paragraph.id))
+                case .lastWords: end - 5
+                case .everything: 0
+                }
+                let selected: NSRange = switch place {
+                case "before": NSRange(location: start - 5, length: 5)
+                case "across": NSRange(location: start - 5, length: 8)
+                case "beginning": NSRange(location: start, length: 0)
+                case "inside": NSRange(location: start + 2, length: 0)
+                case "end": NSRange(location: end, length: 0)
+                default: NSRange(location: start, length: end - start)
+                }
+                reader.page.setSelectedRange(selected)
+                let what: Comment = "\(loss), \(place), \(typed.debugDescription)"
+                try bench.session.change("Loss") { project, ids in
+                    switch loss {
+                    case .lastScene: _ = try project.deleteScene(scene.id, ids: &ids)
+                    case .lastWords: try project.type("", replacing: start..<end, in: first, ids: &ids)
+                    case .lastParagraph: try project.type("", replacing: (start - 1)..<end, in: first, ids: &ids)
+                    case .everything: try project.type("", replacing: 0..<end, in: first, ids: &ids)
+                    }
+                    return nil
+                }
+                bench.check("\(what)")
+                let lost = bench.session.project
+                let last = bench.current.length - 1, low = min(selected.location, last)
+                // A selection of which only a part is left is a caret, as everywhere on the Mac.
+                let expected = place == "across" ? NSRange(location: last, length: 0) : NSRange(location: low, length: min(selected.upperBound, last) - low)
+                #expect(reader.page.selectedRange() == expected, what)
+                // The author goes to that page with the keyboard and writes on.
+                bench.window.makeFirstResponder(reader.page)
+                bench.pages.keyboardMoved(to: reader.page)
+                if typed == "\n" { bench.page.insertNewline(nil) } else if typed.isEmpty { bench.page.deleteBackward(nil) } else { bench.type(typed) }
+                bench.check("\(what)")
+                // Without a selection, deleting takes the letter before the caret, if there is one.
+                let isDeleting = typed.isEmpty && expected.length == 0 && expected.location > 0
+                let part = isDeleting ? NSRange(location: expected.location - 1, length: 1) : expected
+                #expect(bench.text == (lost.sections[first]!.plainText as NSString).replacingCharacters(in: part, with: typed), what)
+                if bench.session.project != lost { bench.session.undo() }
+                #expect(bench.session.project == lost, what)
+                bench.session.undo()
+                #expect(bench.session.project.sections[first] == section, what)
+                bench.check("\(what), undone")
+            }
+        }
+    }
+
     @Test("Undo goes to the page the change was made on, and the other stays where it is")
     func undo() throws {
         let bench = try bench(), left = bench.editor, right = try #require(bench.pages.other)

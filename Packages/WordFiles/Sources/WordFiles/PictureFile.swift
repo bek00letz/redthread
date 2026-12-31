@@ -1,6 +1,8 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import ProjectFile
+import ProjectModel
 import UniformTypeIdentifiers
 
 /// What a picture file is, judged by its content. Names lie.
@@ -20,6 +22,9 @@ enum PictureFile {
         }
         return nil
     }
+
+    /// What the project calls a picture. Nil if it is none.
+    static func name(of data: Data) -> AssetName? { kind(of: data).flatMap { AssetName(data: data, fileExtension: $0) } }
 
     /// Types every version of Word can show, with the names Word files use for them.
     static let shownByWord: [String: String] = [
@@ -75,12 +80,24 @@ enum PictureFile {
             || facts[kCGImagePropertyIPTCDictionary] != nil
     }
 
+    /// The same picture in a type that takes less room. Nil if this Mac can't read it.
+    static func smaller(_ data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              // A larger one would lose some of its detail on the way.
+              max(facts[kCGImagePropertyPixelWidth] as? Int ?? .max, facts[kCGImagePropertyPixelHeight] as? Int ?? .max) <= largest
+        else { return nil }
+        return asPNG(source)
+    }
+
+    private static let largest = 6000
+
     private static func asPNG(_ source: CGImageSource) -> Data? {
         // Drawn upright, because the new file says nothing about how it was held.
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 6000,
+            kCGImageSourceThumbnailMaxPixelSize: largest,
         ]
         let output = NSMutableData()
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),

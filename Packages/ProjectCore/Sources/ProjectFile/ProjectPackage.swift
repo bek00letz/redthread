@@ -311,6 +311,11 @@ extension ProjectPackage {
         newVersionFiles = newVersionFiles.filter { saved.entries[$0.key] == nil }
     }
 
+    /// Whether adopting the file of a saved copy brings parts that are not here yet.
+    public func hasArrivals(in saved: ProjectPackage) -> Bool {
+        saved.late.contains { late[$0.key]?.part != $0.value.part }
+    }
+
     /// The files that could be read only after the project was opened, and are in the project since.
     public var lateParts: Set<String> { Set(late.keys) }
 

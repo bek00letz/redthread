@@ -2,6 +2,7 @@ import AppKit
 import ProjectModel
 import ProjectSession
 import ProjectText
+import WordFiles
 
 /// Shows one section of an open project and lets the author write in it.
 ///
@@ -17,6 +18,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public private(set) var section: SectionID
     /// The caret or the page moved, or another section is shown.
     public var onMove: () -> Void = {}
+    /// Something that was pasted could not come along whole. In words for the author.
+    public var onLeftBehind: (String) -> Void = { _ in }
     /// What the menu of a right click offers besides what every text has.
     public var pageMenuItems: () -> [NSMenuItem] = { [] }
     /// Whether this is the page the author writes in. Two can stand side by side, and then only that one goes where Undo
@@ -42,6 +45,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// What the view did since the page last matched the project, as a range of the text before.
     private var touched: Range<Int>?
     private var isShowing = false
+    private var isComposingTitle = false
+    /// This page is the one that changes the project, so what is being composed here goes on.
+    private var isTaking = false
     private var isComposing = false
     private var isLayingOut = false
     private var isUpToDate = true
@@ -53,6 +59,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// The paragraphs in view, while others may wait to be placed, and whether a change reached them.
     private var seen: Range<Int>?, isSeenChanged = false
     private var selectionBefore: Range<Int>?
+    /// What AppKit said it would replace.
+    private var asked: Range<Int>?
     /// Where the last change left the caret. Anywhere else, the author moved it.
     private var expected: NSRange?
     /// Styles and a language chosen with no text selected. They apply to what is typed next.
@@ -167,6 +175,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         view = scroll
 
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        session.beforeChanges(self) { [weak self] in self?.finishForOthers() }
         pictures?.onArrival = { [weak self] in self?.pictureArrived($0) }
         dress()
         fill()
@@ -210,7 +219,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     private func updateTitle() {
         let title = session.project.sections[section]?.title.string ?? "", name = nameOfSection(section)
-        if titleField.stringValue != title { titleField.stringValue = title }
+        if titleField.stringValue != title {
+            titleField.stringValue = title
+            // Otherwise all of it can be selected, for example after Redo, and the next letter would replace it.
+            titleField.currentEditor()?.selectedRange = NSRange(location: title.utf16.count, length: 0)
+        }
         titleField.language = language.name.string
         titleField.setName(name)
         // With a title of its own, the chapter's number moves to the small line above. Its place is always there, so
@@ -743,8 +756,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     // MARK: Typing
 
-    func viewWillEdit() {
-        if pending == nil { selectionBefore = Range(page.selectedRange()) }
+    func viewWillEdit(_ range: NSRange?) {
+        guard pending == nil else { return }
+        selectionBefore = Range(page.selectedRange())
+        asked = range.flatMap { Range($0) }
     }
 
     /// Where the caret was before a letter that the project refused.
@@ -757,8 +772,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         if page.hasMarkedText() {
             // AppKit sets the same letters once more for this, which is no edit.
             isShowing = true
-            page.unmarkText()
-            page.inputContext?.discardMarkedText()
+            page.finishComposing()
             isShowing = false
             fill()
         }
@@ -797,6 +811,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     func viewDidEdit() {
+        let asked = asked
+        self.asked = nil
         guard let edit = pending else {
             putCaretBack()
             // Composing can end without changing a letter. The looks left alone until now are put right.
@@ -814,10 +830,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         isComposing = page.hasMarkedText()
         let before = selectionBefore ?? edit.old
         selectionBefore = nil
+        isTaking = true
+        defer { isTaking = false }
         do {
             isUpToDate = false
             if edit.count == 1 {
-                try take(edit.old, newEnd: edit.newEnd, wasComposing: wasComposing, before: before)
+                try take(edit.old, asked, newEnd: edit.newEnd, wasComposing: wasComposing, before: before)
             } else {
                 try readBack(before: before)
             }
@@ -834,10 +852,20 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     /// Hands one replaced range to the project.
-    private func take(_ replaced: Range<Int>, newEnd: Int, wasComposing: Bool, before: Range<Int>) throws {
+    /// - Parameter asked: the part of it that AppKit meant to replace.
+    private func take(_ replaced: Range<Int>, _ asked: Range<Int>?, newEnd: Int, wasComposing: Bool, before: Range<Int>) throws {
         var old = replaced
         var new = units(replaced.lowerBound..<newEnd)
-        // The view may report more than it changed. Letters that stayed the same keep their marks.
+        // The view may report more than it changed, for example the letters an accent could belong to. Between two equal
+        // letters the words alone don't tell which one is new.
+        if let asked, replaced.lowerBound <= asked.lowerBound, asked.upperBound <= replaced.upperBound {
+            let was = shown.text(in: replaced), head = asked.lowerBound - replaced.lowerBound, tail = replaced.upperBound - asked.upperBound
+            if head + tail <= new.count, was.prefix(head) == new.prefix(head), was.suffix(tail) == new.suffix(tail) {
+                old = asked
+                new = Array(new[head..<(new.count - tail)])
+            }
+        }
+        // Letters that stayed the same keep their marks.
         if !old.isEmpty, !new.isEmpty {
             let was = shown.text(in: old)
             var head = zip(was, new).prefix { $0 == $1 }.count
@@ -892,25 +920,35 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         return units
     }
 
+    /// Something else is about to change the project. Nearly always nothing is being composed, and then nothing happens.
+    private func finishForOthers() {
+        if isTaking { return }
+        let title = titleField.currentEditor() as? NSTextView
+        if page.hasMarkedText() || pending != nil || title?.hasMarkedText() == true { finishTyping() }
+    }
+
     /// Ends composing and hands over anything the view still holds, before something else changes the project.
     public func finishTyping() {
         placeLines()
-        if page.hasMarkedText() {
-            page.unmarkText()
-            page.inputContext?.discardMarkedText()
-        }
+        page.finishComposing()
+        (titleField.currentEditor() as? NSTextView)?.finishComposing()
         viewDidEdit()
     }
 
     /// Runs a command on the selection. The closure returns where the caret goes.
+    /// - Returns: false if the project refused. Then nothing changed, on the page neither, and the caret is where it was.
+    @discardableResult
     private func perform(
-        _ name: String, isWriting: Bool = false, _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
-    ) {
+        _ name: String, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:], _ body: (inout Project, inout IdentityMaker, SectionID, Range<Int>) throws -> Int
+    ) -> Bool {
         finishTyping()
-        guard session.isEditable else { return NSSound.beep() }
+        guard session.isEditable else {
+            NSSound.beep()
+            return false
+        }
         let place = selection
         do {
-            let after = try session.change(name, at: place, isWriting: isWriting) { project, ids in
+            let after = try session.change(name, at: place, isWriting: isWriting, bringing: pictures) { project, ids in
                 let caret = try body(&project, &ids, place.section, place.range)
                 return Place(section: place.section, range: caret..<caret)
             }
@@ -918,8 +956,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             if let after { select(after.range) }
             showNextLetter()
             page.scrollRangeToVisible(page.selectedRange())
+            return true
         } catch {
             NSSound.beep()
+            return false
         }
     }
 
@@ -955,11 +995,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     func insertParagraphBreak() {
         if page.selectedRange().length == 1, openNote(at: page.selectedRange().location) { return }
         if let line = sceneBreakLine {
-            return perform("New scene") { project, ids, id, _ in
+            perform("New scene") { project, ids, id, _ in
                 try project.type("", replacing: line.part, in: id, ids: &ids)
                 try project.splitScene(at: line.part.lowerBound, in: id, ids: &ids)
                 return project.sections[id]?.position(of: line.block) ?? line.part.lowerBound
             }
+            return
         }
         perform("Typing", isWriting: true) { project, ids, id, range in
             if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
@@ -1094,6 +1135,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         note?.close()
         select(position..<(position + 1))
         let editor = NoteEditor(id, in: section, session, clipboard, pictures)
+        editor.onLeftBehind = { [weak self] in self?.onLeftBehind($0) }
         editor.onClose = { [weak self, weak editor] byKey in
             guard let self, let editor, self.note === editor else { return }
             self.note = nil
@@ -1135,15 +1177,17 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard range.length > 0,
               let fragment = try? session.project.copy(range.location..<range.upperBound, in: section)
         else { return false }
-        return clipboard.write(fragment, as: type, to: board)
+        return clipboard.write(fragment, as: type, to: board, pictures: picture)
     }
+
+    private func picture(_ name: AssetName) -> Data? { try? session.packageOfPictures.picture(name) }
 
     func cutSelection() {
         let board = NSPasteboard.general, clipboard = self.clipboard
         perform("Cut") { project, ids, id, range in
             let fragment = try project.cut(range, in: id, ids: &ids)
             board.clearContents()
-            for type in clipboard.written where !clipboard.write(fragment, as: type, to: board) {
+            for type in clipboard.written where !clipboard.write(fragment, as: type, to: board, pictures: picture) {
                 throw CocoaError(.fileWriteUnknown)
             }
             return range.lowerBound
@@ -1151,33 +1195,36 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
-        guard let fragment = clipboard.read(type, from: board) else { return false }
-        paste(fragment)
-        return true
+        guard let text = clipboard.read(from: board) else { return false }
+        return paste(text)
     }
 
     func pastePlain(from board: NSPasteboard) {
-        guard let text = board.string(forType: .string) else { return NSSound.beep() }
+        guard let (text, leftBehind) = clipboard.plain(from: board) else { return NSSound.beep() }
         // Like typing, it takes on the style of what it lands in.
-        perform("Paste") { project, ids, id, range in
+        let isDone = perform("Paste") { project, ids, id, range in
             let length = project.sections[id]?.length ?? 0
             try project.type(text, replacing: range, in: id, ids: &ids)
             return range.upperBound + (project.sections[id]?.length ?? 0) - length
         }
+        if isDone, let leftBehind { onLeftBehind(leftBehind) }
     }
 
-    private func paste(_ fragment: Fragment) {
-        perform("Paste") { project, ids, id, range in
+    /// - Returns: false if the project refused. Then whoever dragged the words here still has them.
+    private func paste(_ text: PastedText) -> Bool {
+        let isDone = text.isEmpty || perform("Paste", bringing: text.pictures) { project, ids, id, range in
             let length = project.sections[id]?.length ?? 0
-            try project.paste(fragment, replacing: range, in: id, ids: &ids)
+            try project.paste(text.fragment, replacing: range, in: id, ids: &ids)
             return range.upperBound + (project.sections[id]?.length ?? 0) - length
         }
+        if isDone, let words = text.report.leftBehind { onLeftBehind(words) }
+        return isDone
     }
 
     /// Dragging words is a paste and a deletion. The author sees one move, so it is one undo.
     func dragged(_ body: () -> Bool) -> Bool {
         finishTyping()
-        return session.together("Move text", at: selection, body)
+        return session.drag(at: selection, body)
     }
 
     // MARK: For the window's own use
@@ -1230,15 +1277,23 @@ extension SectionEditor: NSTextViewDelegate, NSTextStorageDelegate, NSTextFieldD
         let id = section
         // A title is one line, however it was pasted.
         let title = titleField.stringValue.split(whereSeparator: \.isNewline).joined(separator: " ")
+        let wasComposing = isComposingTitle, editor = titleField.currentEditor() as? NSTextView
+        isComposingTitle = editor?.hasMarkedText() == true
+        isTaking = true
+        defer { isTaking = false }
         do {
-            try session.change("Title", run: .init(.titling, in: id, from: 0, to: 0)) { project, _ in
+            try session.change("Title", run: .init(.titling, in: id, from: 0, to: 0, continues: wasComposing)) { project, _ in
                 try project.updateSection(id) { $0.title = ExactString(title) }
                 return nil
             }
         } catch {
             // It can't be kept, so it must not look as if it were.
             NSSound.beep()
+            isComposingTitle = false
+            let caret = editor?.selectedRange().upperBound, typed = titleField.stringValue.utf16.count
+            editor?.finishComposing()
             updateTitle()
+            if let caret { editor?.setSelectedRange(NSRange(location: max(0, caret - max(0, typed - titleField.stringValue.utf16.count)), length: 0)) }
         }
         layOutPage()
     }

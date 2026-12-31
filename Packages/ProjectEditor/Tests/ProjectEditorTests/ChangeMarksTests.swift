@@ -9,8 +9,7 @@ import Testing
 @Suite("An older version on the page", .serialized) @MainActor
 struct ChangeMarksTests {
     private func window(_ editor: SectionEditor) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = NSWindow.forTest(NSSize(width: 760, height: 300))
         window.contentViewController = editor
         window.setContentSize(NSSize(width: 760, height: 300))
         window.layoutIfNeeded()

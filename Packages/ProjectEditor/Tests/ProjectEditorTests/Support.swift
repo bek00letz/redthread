@@ -1,5 +1,6 @@
 import AppKit
 import InventedText
+import ProjectFile
 import ProjectModel
 import ProjectSession
 import ProjectText
@@ -18,7 +19,7 @@ final class Bench {
     var canvas: NSBitmapImageRep?
     private let folder: URL
 
-    init(_ project: Project? = nil, section: SectionID? = nil, size: NSSize = NSSize(width: 760, height: 700), beside: SectionID? = nil) throws {
+    init(_ project: Project? = nil, section: SectionID? = nil, size: NSSize = NSSize(width: 760, height: 700), beside: SectionID? = nil, pictures: [Data] = []) throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "editor-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let folders = WorkFolders(root: folder, fileExtension: "project")
@@ -28,7 +29,8 @@ final class Bench {
             try OpenedProject.new(folders: folders, language: "en", ids: &fresh), ids: IdentityMaker(InventedText.Dice(99))
         )
         if let project {
-            try session.change("Sample") { current, _ in
+            let files = pictures.compactMap { data in AssetName(data: data, fileExtension: "png").map { ($0, data) } }
+            try session.change("Sample", bringing: Dictionary(files) { first, _ in first }) { current, _ in
                 current = project
                 return nil
             }
@@ -38,10 +40,7 @@ final class Bench {
         let editor = SectionEditor(session: session, section: first, clipboard: clipboard)
         pages = PagesController(editor)
         board = NSPasteboard(name: NSPasteboard.Name("editor-\(UUID().uuidString)"))
-        window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable], backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
+        window = .forTest(size, [.titled, .resizable])
         window.contentViewController = pages
         window.setContentSize(size)
         window.layoutIfNeeded()

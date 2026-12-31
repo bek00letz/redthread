@@ -4,6 +4,8 @@ import InventedText
 import ProjectFile
 import ProjectModel
 import ProjectSession
+import WordFiles
+import WordOpening
 import os
 
 /// Lets tests start the app with invented text and in a chosen look, away from the real projects.
@@ -26,7 +28,32 @@ enum Rehearsal {
         return NSSize(width: parts[0], height: parts[1])
     }
 
+    /// What stands in for Pages, so that no rehearsal starts the real one. Only App/Checks/pages-trial.sh asks for that.
+    static var pages: (any PagesApp)? {
+        let way = value("RehearsalPages")
+        return folderName == nil || way == "real" ? nil : PretendPages(way: way)
+    }
+
+    /// Hands over any document as if it were a Word file already, which is what the checks put in it.
+    private nonisolated struct PretendPages: PagesApp {
+        /// "missing", "refused", "silent", or nothing for one that does what it is asked.
+        let way: String?
+
+        func find() async -> URL? { way == "missing" ? nil : URL(filePath: "/") }
+        func start(_ app: URL) async throws -> Bool { false }
+        func needsPermission() async throws -> Bool { if way == "refused" { throw PagesFailure.notAllowed } else { false } }
+        func askPermission() async throws {}
+        func open(_ file: URL) async throws { if way == "silent" { try await Task.sleep(for: .seconds(600)) } }
+        func words(of file: URL) async -> OriginalWords { OriginalWords(boxes: ["A lamp in every window."]) }
+        func export(_ file: URL, to target: URL) async throws { try Data(contentsOf: file).write(to: target) }
+        func close(_ file: URL) async {}
+        func quitIfUnused() async {}
+        @MainActor func show() { Rehearsal.note("Pages would come to the front") }
+    }
+
     static func prepare() {
+        // Before anything clears them away.
+        if value("RehearsalTask") == "report" { say("copies \((try? FileManager.default.contentsOfDirectory(atPath: WordOpener.copies.path).count) ?? 0)") }
         if value("RehearsalStart") == "fresh", folderName != nil {
             try? FileManager.default.removeItem(at: Product.folders.root)
             // What was chosen in an earlier rehearsal as well, such as a hidden sidebar. This is a first launch.
@@ -193,6 +220,9 @@ enum Rehearsal {
             say("named \(document.fileURL != nil)")
             say("text " + project.outline.all.compactMap { project.sections[$0]?.plainText }
                 .joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            if let arrival = Arrival.of(project.id, in: Product.folders) {
+                say("report " + arrival.report.plainText.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            }
         }
         say("done")
         exit(0)

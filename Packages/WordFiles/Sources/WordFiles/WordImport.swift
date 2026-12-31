@@ -281,7 +281,7 @@ private struct ProjectBuilder {
         guard var header = project.sections[id]?.header else { return }
         header.note = ExactString(section.note)
         let everything = section.opening.map(\.block) + section.scenes.flatMap { $0.blocks.map(\.block) }
-        if let main = Self.mainLanguage(everything), main != project.language { header.language = main }
+        if let main = DraftBlock.mainLanguage(everything), main != project.language { header.language = main }
         if everything.isEmpty, section.scenes.isEmpty {
             // Nothing written yet. It keeps the shape the form gives a new section.
             try project.updateSection(id) { $0 = header }
@@ -290,7 +290,7 @@ private struct ProjectBuilder {
         let language = header.language ?? project.language
         func made(_ drafts: [(paragraph: Int, block: DraftBlock)]) -> [TextBlock] {
             drafts.map { paragraph, draft in
-                let block = Self.block(draft, within: language, &ids)
+                let block = draft.made(within: language, &ids)
                 blocks[paragraph] = blocks[paragraph] ?? block.id
                 return block
             }
@@ -304,8 +304,10 @@ private struct ProjectBuilder {
         for (scene, draft) in zip(scenes, section.scenes) { placesOfScenes[scene.id] = draft.place }
         try project.setSection(ProjectSection(header: header, opening: opening, scenes: scenes))
     }
+}
 
-    private static func mainLanguage(_ blocks: [DraftBlock]) -> LanguageTag? {
+extension DraftBlock {
+    static func mainLanguage(_ blocks: [DraftBlock]) -> LanguageTag? {
         var letters: [LanguageTag: Int] = [:]
         var all = 0
         for block in blocks {
@@ -318,22 +320,23 @@ private struct ProjectBuilder {
     }
 
     /// Names a language only where it differs from what is around it.
-    private static func block(_ draft: DraftBlock, within outer: LanguageTag, _ ids: inout IdentityMaker) -> TextBlock {
-        let own = mainLanguage([draft]) ?? (draft.plain.isEmpty ? draft.language : nil) ?? outer
-        var header = BlockHeader(id: ids.make(), kind: draft.kind, level: draft.level)
+    /// - Parameter outer: nil if nothing is known of what is around it.
+    func made(within outer: LanguageTag?, _ ids: inout IdentityMaker) -> TextBlock {
+        let own = Self.mainLanguage([self]) ?? (plain.isEmpty ? language : nil) ?? outer
+        var header = BlockHeader(id: ids.make(), kind: kind, level: level)
         if own != outer { header.language = own }
         var inlines: [Inline] = []
-        for inline in draft.inlines {
+        for inline in self.inlines {
             switch inline {
             case .text(let run):
                 var marks = Marks(styles: run.styles, link: run.link.map { ExactString($0) })
                 if let language = run.language, language != own { marks.language = language }
                 inlines.append(.text(ExactString(run.text), marks))
             case .note(let blocks):
-                let content = blocks.map { block($0, within: own, &ids) }
+                let content = blocks.map { $0.made(within: own, &ids) }
                 inlines.append(.footnote(Footnote(id: ids.make(), content: content)))
             case .picture(let picture):
-                let caption = picture.caption.map { block($0, within: own, &ids) }
+                let caption = picture.caption.map { $0.made(within: own, &ids) }
                 inlines.append(.picture(Picture(
                     id: ids.make(), asset: picture.asset, placement: picture.placement,
                     alternativeText: ExactString(picture.alternativeText), caption: caption

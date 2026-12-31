@@ -26,7 +26,7 @@
 - **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered, for every window. Going away for want of room never is.
 - **`showOrHideSidebar` is the command,** in the menu and in the toolbar. AppKit's `toggleSidebar` is also answered by the window of an open popover, which says there is no sidebar and switches the button off. That button takes no other command, so the toolbar has its own.
 - **`onceSidesAreThere` waits until the sides have stopped moving.** A popover doesn't open from a button that is still outside the window.
-- **After a click in a list, `focusTextFromList` gives the page the keyboard.** The list takes it for itself once more when the click is done, so it is given twice. The same goes for a row dropped on a page.
+- **After a click in a list, `focusTextFromList` gives the page the keyboard.** The list takes it for itself once more when the click is done, so it is given twice. The same goes for a row dropped on a page. A click that must leave the keyboard where it is, as with Option, has to be declined in `acceptsFirstResponder`: AppKit asks that before `mouseDown`.
 - **Double-click, or Rename in a menu, names a row in place.** Return keeps the name, Escape doesn't. While someone types there, the list doesn't change under them.
 
 ## The inspector
@@ -47,6 +47,8 @@
 - **`WindowFit` gives the room,** as it does for the sides. Both pages have `comfortableWidth` or there is only one. Opening a second page lets the inspector go first, then the sidebar. A side asked for after that stays, and the second page waits (`newer`). What waits keeps its editor, so it comes back as it was.
 - **What is read or written stays where it is on screen.** `SectionEditor.keepingLine` holds one line through all steps of a change: that of the caret on the page being written on, the top one on the other. It is chosen anew only once somebody scrolls or goes elsewhere, so a window made narrower and wider again ends where it began.
 - **A change is laid into the other page letter by letter.** `ShownText.update` exchanges only what differs, so the caret and the held line stay on their words. Where nothing differs it does nothing, which is why a letter in one chapter costs the page with another nothing but its drawing.
+- **What was typed is what AppKit said it would replace** (`shouldChangeText`). The text storage reports more than that, for example all letters an accent could belong to, and between two equal letters the words alone don't tell which is new.
+- **A selection never holds the last line break,** because nothing there could be typed over or deleted. `WritingView` keeps to that whenever a selection is set. `PageLayout` does when a text gets shorter, whoever made it so, because AppKit then moves only a selection the change touches. Every `WritingView` therefore needs a `PageLayout`.
 - **With the same chapter on both sides, words are there at once and lines a moment later.** The words of the other page are exchanged with every letter, so copying, finding and reading aloud always have those of the project. Placing the lines above the ones in view costs time, up to 29 ms in a chapter of 20,000 words. If nothing in view changes, that waits until the hands rest (`updateBeside`). Whoever draws, points, scrolls or asks where a line is places them first (`placeLines`). So must anything new that measures lines on a page.
 - **Room below the last line** (`roomBelow`) lets it be written in the middle of the window. It is never so much that the last lines could be scrolled out of sight, however low the window or large the text.
 - **The pages are laid out once, at their final width, and then slide.** So no line breaks anew along the way.
@@ -93,6 +95,24 @@
 - **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
 - **VoiceOver finds each beside the text** as a `SpokenElement`.
 
+## Letters being composed
+
+An accent, Japanese, Chinese or Korean is composed in steps, and macOS keeps the letter open until it is done.
+
+- **Every step is in the project at once,** on the page, in a title, in a footnote and in the note about a scene. So nothing hangs on how a view closes. For titles, `PageTitle` has a field editor of its own, because a field tells nobody about these steps.
+- **Whatever changes the project finishes the letter first.** `ProjectSession.beforeChanges` is the one place: edits, several edits together, Undo, Redo, another state of the file, and the check before closing or quitting all pass it. No command has to remember. The view that is typed in does nothing there, so its own steps go on. A new view that is typed in registers there. Without it macOS closes the letter in the text and nobody tells the input method, which then goes on with words that are no longer its own.
+
+## Copying and pasting
+
+Words never disappear without a word, however they arrive.
+
+- **`Clipboard` is the one way in and out,** for paste, drag and drop, the page, a footnote and the note about a scene. It takes the richest of what is offered that has something in it: our own, Word, rich text with pictures, rich text, a web page, a picture, plain text. `PastedText` in WordFiles reads what comes from elsewhere.
+- **Pictures travel with their files.** Our own type holds the text and the bytes of its pictures, so they arrive in another book also after the first one is closed. `ProjectSession.change(bringing:)` puts them into the book in the same step, once, however often they are pasted. Undo leaves the file for Redo.
+- **What can't come along is said in one quiet line** above the page (`WordReport.leftBehind`), for example "2 comments didn’t come across. They’re still in the original."
+- **Where a note can't be a note, its words stand in square brackets** (`withNotesInBrackets`). That is so for a note pasted into a footnote, for the note about a scene, for Paste and match style, and for the text other apps get from us. Where a picture can't be one, its caption stands there, or else its description.
+- **A footnote takes everything:** pictures stay pictures, headings, quotes and scenes become ordinary paragraphs (`Fragment.insideNote`). Titles and notes of whole scenes are named instead, because they are not part of the text.
+- **Paste and match style takes the plain text the other app offers,** which has its own way with lists and tables. If words are missing in it, it takes them from the richer text.
+
 ## Labels
 
 - **A row's label comes with it in `ContentsItem`.** The mark stands in room no title uses, so names line up.
@@ -129,6 +149,8 @@
 
 - **Every file is opened in one place,** `DocumentController`, whether it comes from the menu, the Dock, the Finder or the library. A project becomes a document. Anything else goes to `WordOpener`, one file at a time, and is only ever read.
 - **Files from other writing apps can be chosen too,** so the app can say how to get a Word file out of them. In grey they would say nothing. `WordFileError` has the words, with a menu path only where it is certain.
+- **Pages documents open the same way.** Pages makes a Word copy of them first ([WORD.md](WORD.md#pages-documents)). `BookSource` has every word that differs between the two, and travels with the book into its report. The window that shows the wait says what Pages is doing, and after 20 seconds offers to show Pages, in case it has a question.
+- **Quitting** first closes what Pages has open for the app, for five seconds at most.
 - **Looking over works on a copy** (`Arrangement`), before the book exists and after the author has written in it. Every step is one of the project's own changes on the text as it is, so words written since simply go along. Nothing is worked out again from the file.
 - **On an open book the copy is taken over by `ProjectSession.adopt`:** a version first, one undo, nothing counted as written. If the book changed in the meantime it refuses and says so.
 - **`Arrangement.offers` is the one list of what can be done with a row.** The buttons, the keyboard and VoiceOver all use it.
@@ -179,7 +201,7 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 
 - **Quitting asks nothing.** `Departure.prepare` makes every project safe, and `Departure.close` closes them only if all are. In between nothing can be written.
 - **AppKit would ask about projects without a name.** While it looks for something to ask, `ProjectDocument` says that nothing was edited (`ProjectApplication.isLookingForQuestions`). What it knows stays true, because AppKit can also decide not to quit, for example with a sheet open. Never clear the change count for this.
-- **A letter the project refuses isn't on the page either,** with one page or two. While the app looks whether everything is safe, nothing can be written, and the caret stays where it was. Letters being composed are in the project at once, so they are saved like any other.
+- **What the project refuses isn't on the page either,** a letter, a paste or a drop, on the page, in a footnote or in a note about a scene. A move is a paste and a deletion: if one half is refused, `ProjectSession.drag` takes the other back. While the app looks whether everything is safe, nothing can be written, and the caret stays where it was. Letters being composed are in the project at once. They are finished before the app looks (`beforeChanges`), so they are saved like any other.
 - **Closing goes through `ProjectDocument.canClose`.** Only there is it known that the author was asked and chose "Delete". Any other way to close keeps the project.
 - **Whoever keeps files of their own about a project** tidies up in `ProjectSession.beforeClosing`. The author's words are safe by then, so closing waits a second at most and goes on without them.
 - **A message that offers a way out has to offer one that works then.** "Save a copy…" works with the file gone, changed, damaged or in the Trash.
@@ -208,3 +230,5 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 `.github/workflows/packages.yml` tests every other package a change can affect, all on one Mac. `Tools/PackageChecks/choose.py` works out which, from the Package.swift files, so a new package needs no workflow of its own.
 
 `.github/workflows/app.yml` tests ProjectSession and ProjectEditor, measures speed in an optimised build, uses the real sandboxed app, takes pictures of it, and kills it while it is typing (`App/Checks/kill-while-typing.sh`).
+
+On anybody's own Mac, ProjectEditor's tests can't put a window on the screen, take the keyboard or reach the clipboard: the target `OffScreen` sees to that by being linked, and a test that needs a screen says `.needsScreen`, runs on GitHub and is skipped elsewhere. `Tools/PackageChecks/off_screen.py` fails when any other package test or tool makes or shows a window, or uses the real clipboard.

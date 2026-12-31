@@ -57,5 +57,6 @@ Use standard Mac control sizes, with the whole row or button clickable. The 44pt
 ## Checks
 
 - Builds, tests and lint run in GitHub Actions. Do not run the full suite on the author's Mac.
+- Nothing run on the author's Mac shows a window, takes the keyboard or touches the clipboard. What needs that runs on GitHub. A place far outside the screens isn't enough: macOS moves such windows back.
 - The engine comes from Draftline (MIT). Keep its licence and copyright notice.
 - Redthread itself is GPL, version 3 or later. Anything added must have a licence that allows that, and be listed in THIRD-PARTY-NOTICES.md.

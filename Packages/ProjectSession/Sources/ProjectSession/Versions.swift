@@ -126,6 +126,7 @@ extension ProjectSession {
     ) async throws -> ProjectVersion {
         for _ in 0..<3 {
             let kept = try await keepVersion(version, reason, .now)
+            finishComposing()
             // Written while the version was being saved? Then it lacks those words, and another one is needed.
             guard kept.project == project else { continue }
             endRun()

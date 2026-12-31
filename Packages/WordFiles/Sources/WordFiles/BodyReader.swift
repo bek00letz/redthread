@@ -5,8 +5,16 @@ import ProjectModel
 /// Turns the text of a Word file into drafts, and writes down everything that does not fit.
 ///
 /// The rule for every element here: it is kept, or it is reported. What this code does not know is reported too,
-/// with any words in it, so a new kind of element can never disappear unnoticed.
+/// with any words in it, so a new kind of element can never disappear unnoticed. `Leftovers` checks that afterwards.
 final class BodyReader {
+    /// What the words are for.
+    enum Purpose {
+        /// A book. Tables and text boxes stay in the report, where the author can read them.
+        case book
+        /// Something pasted, which has no report to read. Their words come along as ordinary paragraphs.
+        case passage
+    }
+
     /// One flow of paragraphs: the text itself, or the inside of a note.
     final class Flow {
         var paragraphs: [DraftParagraph] = []
@@ -29,10 +37,14 @@ final class BodyReader {
         enum Kind: Equatable { case code, link(String), contents, other }
         var instruction = ""
         var kind = Kind.code
+        /// What a drop-down field shows. The file says it beside the text, not in it.
+        var choice: String?
+        var hasWords = false
     }
 
-    private let archive: WordArchive
+    let archive: WordArchive
     private let styles: StyleSheet
+    private let purpose: Purpose
     private var notes: [String: XMLNode] = [:]
     private var endnotes: [String: XMLNode] = [:]
     private var comments: [String: XMLNode] = [:]
@@ -49,11 +61,19 @@ final class BodyReader {
     let body = Flow()
     private(set) var report = WordReport()
     private(set) var pictures: [AssetName: Data] = [:]
+    /// Words of attributes that are in the book or in the report now.
+    private var taken: Set<String> = []
+    /// Text boxes of the paragraph being read. They follow it as paragraphs of their own.
+    private var boxes: [[XMLNode]] = []
+    /// The parts of the file besides its text that hold words.
+    private let margins: [XMLNode]
 
     init(archive: WordArchive, styles: StyleSheet, notes: XMLNode?, endnotes: XMLNode?, comments: XMLNode?,
-         noteLinks: [String: WordArchive.Link], endnoteLinks: [String: WordArchive.Link]) {
+         noteLinks: [String: WordArchive.Link], endnoteLinks: [String: WordArchive.Link], purpose: Purpose = .book) {
         self.archive = archive
         self.styles = styles
+        self.purpose = purpose
+        margins = [notes, endnotes, comments].compactMap { $0 }
         self.noteLinks = ["w:footnote": noteLinks, "w:endnote": endnoteLinks]
         func index(_ root: XMLNode?, _ name: String) -> [String: XMLNode] {
             var found: [String: XMLNode] = [:]
@@ -79,13 +99,33 @@ final class BodyReader {
 
     // MARK: Blocks
 
+    /// Reads one element of the text itself, and then looks for words in it that nobody asked for.
+    func readTop(_ node: XMLNode, links: [String: WordArchive.Link]) throws {
+        let place = place
+        try readBlock(node, into: body, links: links)
+        settle(node, at: place)
+    }
+
+    /// Whatever kind of thing it is, known or not: its words are in the book by now, or they go into the report.
+    func settle(_ node: XMLNode, at place: WordReport.Place? = nil) {
+        let left = Leftovers.words(in: node, taken: taken)
+        if !left.isEmpty { report.add(.unrecognised, at: place, text: left.joined(separator: " ")) }
+    }
+
     /// Reads one element that stands on its own: a paragraph, a table, or something holding them.
     func readBlock(_ node: XMLNode, into flow: Flow, links: [String: WordArchive.Link]) throws {
         switch node.name {
         case "w:p":
+            // A note is read in the middle of the paragraph around it.
+            let outer = boxes
+            boxes = []
             try readParagraph(node, into: flow, links: links)
+            let own = boxes
+            boxes = outer
+            for box in own { for child in box { try readBlock(child, into: flow, links: links) } }
         case "w:tbl":
             endContents()
+            if purpose == .passage { return try readCells(node, into: flow, links: links) }
             report.add(.tables, at: placeAfter, text: words(in: node))
         case "w:sdt":
             if node.first("w:sdtPr")?.first("w:docPartObj")?.first("w:docPartGallery")?["w:val"] == "Table of Contents" {
@@ -96,6 +136,7 @@ final class BodyReader {
                 report.add(.placeholders, at: placeAfter, text: words(in: node))
                 return
             }
+            reportChoices(node, at: placeAfter)
             for child in node.first("w:sdtContent")?.children ?? [] { try readBlock(child, into: flow, links: links) }
         case "w:customXml", "w:ins", "w:moveTo", "w:smartTag":
             count(node)
@@ -114,12 +155,59 @@ final class BodyReader {
             if let id = node["w:id"], commentPlaces[id] == nil { commentPlaces[id] = place }
         case "w:sectPr":
             break
-        case "w:altChunk", "w:subDoc":
-            report.add(.embeddedObjects, at: placeAfter, text: "")
+        case "w:altChunk":
+            try readInserted(node, into: flow, links: links)
+        case "w:subDoc":
+            report.add(.embeddedObjects, at: placeAfter, text: node["r:id"].flatMap { links[$0]?.target } ?? "")
         default:
             skipped(node, at: placeAfter)
         }
     }
+
+    /// The cells of a table one after the other, row by row.
+    private func readCells(_ node: XMLNode, into flow: Flow, links: [String: WordArchive.Link]) throws {
+        for child in node.children {
+            switch child.name {
+            case "w:tr", "w:tc", "w:sdt", "w:sdtContent", "w:customXml", "w:ins", "w:moveTo": try readCells(child, into: flow, links: links)
+            case "w:tblPr", "w:tblGrid", "w:trPr", "w:tcPr", "w:tblPrEx", "w:sdtPr", "w:sdtEndPr", "w:customXmlPr": break
+            default: try readBlock(child, into: flow, links: links)
+            }
+        }
+    }
+
+    /// Another file whose text Word shows at this place. It is read by whoever reads such files.
+    private func readInserted(_ node: XMLNode, into flow: Flow, links: [String: WordArchive.Link]) throws {
+        endContents()
+        guard let link = node["r:id"].flatMap({ links[$0] }), !link.isExternal else {
+            report.add(.embeddedObjects, at: placeAfter, text: node["r:id"].flatMap { links[$0]?.target } ?? "")
+            return
+        }
+        guard let inside = InsertedFile.read(WordArchive.resolve(link.target, from: archive.mainPart), in: archive) else {
+            report.add(.embeddedObjects, at: placeAfter, text: Self.fileName(link.target))
+            return
+        }
+        report.add(.insertedFiles, at: placeAfter, text: Self.fileName(link.target))
+        report.add(inside.report, from: flow === body ? body.paragraphs.count : placeAfter.paragraph)
+        pictures.merge(inside.pictures) { own, _ in own }
+        flow.paragraphs += inside.paragraphs
+    }
+
+    private static func fileName(_ target: String) -> String { target.split(separator: "/").last.map(String.init) ?? target }
+
+    /// The choices of a form field that are not the one it shows.
+    private func reportChoices(_ control: XMLNode, at place: WordReport.Place) {
+        guard let settings = control.first("w:sdtPr"), let list = settings.first("w:dropDownList") ?? settings.first("w:comboBox") else { return }
+        let shown = control.first("w:sdtContent")?.all("w:t").map(\.text).joined() ?? ""
+        var others: [String] = []
+        for item in list.children where item.name == "w:listItem" {
+            let words = item["w:displayText"] ?? item["w:value"] ?? ""
+            for name in ["w:displayText", "w:value"] { take(item[name]) }
+            if !words.isEmpty, words != shown { others.append(words) }
+        }
+        if !others.isEmpty { report.add(.fieldChoices, at: place, text: others.joined(separator: ", ")) }
+    }
+
+    private func take(_ words: String?) { if let words, !words.isEmpty { taken.insert(Leftovers.bare(words)) } }
 
     private func mark(_ node: XMLNode) -> Mark? {
         styles.isOurs ? node["w:name"].flatMap { Mark($0) } : nil
@@ -339,7 +427,8 @@ final class BodyReader {
             var inner = setting
             if let id = node["r:id"], let link = setting.links[id] {
                 inner.link = link.target + (node["w:anchor"].map { "#" + $0 } ?? "")
-                report.add(.links, at: place, text: inner.link ?? "")
+                take(node["w:tooltip"])
+                report.add(.links, at: place, text: (inner.link ?? "") + (node["w:tooltip"].map { $0.isEmpty ? "" : " (\($0))" } ?? ""))
             } else if node["w:anchor"] != nil {
                 // Lines of a table of contents are such links too, and go with it.
                 if !isInContents { report.add(.internalLinks, at: place, text: words(in: node)) }
@@ -362,12 +451,14 @@ final class BodyReader {
             if node.first("w:sdtPr")?.first("w:showingPlcHdr")?.isOn == true {
                 report.add(.placeholders, at: place, text: words(in: node))
             } else if let content = node.first("w:sdtContent") {
+                reportChoices(node, at: place)
                 try readInside(content, setting, line)
             }
         case "w:smartTag", "w:customXml", "w:dir", "w:bdo":
             try readInside(node, setting, line)
         case "m:oMath", "m:oMathPara":
-            report.add(.equations, at: place, text: words(in: node))
+            let words = words(in: node)
+            if purpose == .passage { line.block.append(DraftText(text: words)) } else { report.add(.equations, at: place, text: words) }
         case "mc:AlternateContent":
             if let choice = chosen(node) { try readInside(choice, setting, line) }
         case "w:subDoc":
@@ -422,6 +513,7 @@ final class BodyReader {
             case "w:fldChar":
                 flush()
                 followField(child["w:fldCharType"], line)
+                if let form = child.first("w:ffData") { readForm(form) }
             case "w:footnoteReference", "w:endnoteReference":
                 flush()
                 try readNote(child, line)
@@ -435,8 +527,12 @@ final class BodyReader {
                 try readDrawing(child, setting, line)
             case "w:object":
                 flush()
-                let name = child.all("o:OLEObject").first?["ProgID"] ?? ""
-                report.add(.embeddedObjects, at: place, text: name)
+                let object = child.all("o:OLEObject").first
+                if let part = object?["r:id"].flatMap({ setting.links[$0] }), !part.isExternal {
+                    archive.pass(WordArchive.resolve(part.target, from: archive.mainPart))
+                }
+                report.add(.embeddedObjects, at: place, text: object?["ProgID"] ?? "")
+                readBoxes(child)
             case "mc:AlternateContent":
                 flush()
                 guard let choice = chosen(child) else { break }
@@ -476,6 +572,7 @@ final class BodyReader {
             line.touchedContents = true
             return
         }
+        for index in fields.indices { fields[index].hasWords = true }
         if isInCode {
             // Words can only be here if the field was put together in an unusual way.
             report.add(.unrecognised, at: place, text: text)
@@ -653,6 +750,10 @@ final class BodyReader {
             noteField(fields[last].kind, fields[last].instruction)
         case "end":
             guard let field = fields.popLast() else { return }
+            if let choice = field.choice {
+                // Some programs write the choice into the text as well.
+                if !field.hasWords, let line { line.block.append(DraftText(text: choice)) } else { taken.insert(Leftovers.bare(choice)) }
+            }
             if field.kind == .contents { line?.touchedContents = true }
             // A field without a result, such as an index entry, shows nothing on the page.
             if field.kind == .code { report.add(.fields, at: place, text: field.instruction) }
@@ -671,10 +772,26 @@ final class BodyReader {
         }
     }
 
+    /// A drop-down field as older documents have them. The one that is chosen belongs to the text.
+    private func readForm(_ form: XMLNode) {
+        guard let list = form.first("w:ddList"), let last = fields.indices.last else { return }
+        let choices = list.children.filter { $0.name == "w:listEntry" }.map { $0["w:val"] ?? "" }
+        let chosen = (list.first("w:result") ?? list.first("w:default"))?["w:val"].flatMap { Int($0) } ?? 0
+        for choice in choices { take(choice) }
+        if choices.indices.contains(chosen) { fields[last].choice = choices[chosen] }
+        let others = choices.enumerated().filter { $0.offset != chosen && !$0.element.isEmpty }.map(\.element)
+        if !others.isEmpty { report.add(.fieldChoices, at: place, text: others.joined(separator: ", ")) }
+    }
+
     /// Instructions and links end with their paragraph at the latest. A damaged file may never say where they
     /// end, and then the rest of the book would be taken for part of them.
     private func closeFields() {
         for field in fields where field.kind == .code { report.add(.fields, at: place, text: field.instruction) }
+        for index in fields.indices {
+            guard let choice = fields[index].choice else { continue }
+            fields[index].choice = nil
+            if !fields[index].hasWords { report.add(.fieldChoices, at: place, text: choice) }
+        }
         fields.removeAll { field in
             if case .link = field.kind { return true }
             return field.kind == .code
@@ -819,6 +936,7 @@ final class BodyReader {
             let text = words(in: margin)
             // Page numbers alone are not worth a mention, and the same words are often there several times.
             if text.contains(where: \.isLetter), seen.insert(text).inserted { report.add(.headersAndFooters, text: text) }
+            settle(margin)
         }
         // A note can hold another, which then counts as found.
         for id in notes.keys.sorted(by: numerically) where usedNotes.insert(id).inserted { reportUnused(notes[id]!) }
@@ -827,6 +945,7 @@ final class BodyReader {
         for (text, place) in movedAway where !text.isEmpty && !movedHere.contains(text) {
             report.add(.deletedText, at: place, text: text)
         }
+        for margin in self.margins { settle(margin) }
     }
 
     private func reportUnused(_ note: XMLNode) {
@@ -838,6 +957,19 @@ final class BodyReader {
         (Int(left) ?? .max, left) < (Int(right) ?? .max, right)
     }
 
+    /// Reports words that stand outside the text, unless they are in the book or in the report anyway. Word keeps the
+    /// title of a book in up to four places.
+    func leaveOut(_ subject: WordReport.Subject, _ words: String) {
+        if known == nil {
+            known = Leftovers.bare(body.paragraphs.map(\.block.everyWord).joined() + report.lines.flatMap(\.items).map(\.text).joined())
+        }
+        let bare = Leftovers.bare(words)
+        if bare.isEmpty || known?.contains(bare) == true { return }
+        known? += bare
+        report.add(subject, text: words)
+    }
+    private var known: String?
+
     func addMacros() { report.add(.macros) }
 
     // MARK: Pictures
@@ -848,12 +980,45 @@ final class BodyReader {
         case unreadable(String)
     }
 
-    private func readDrawing(_ node: XMLNode, _ setting: Setting, _ line: Line) throws {
-        var isEmpty = true
-        for box in node.all("w:txbxContent", except: ["mc:Fallback"]) {
-            isEmpty = false
-            report.add(.textBoxes, at: place, text: words(in: box))
+    /// The words in text boxes and in lettering that is drawn as a picture. False if there are none.
+    @discardableResult
+    private func readBoxes(_ node: XMLNode) -> Bool {
+        var found = false
+        for box in node.outermost("w:txbxContent", except: ["mc:Fallback"]) {
+            found = true
+            if purpose == .passage { boxes.append(box.children) } else { report.add(.textBoxes, at: place, text: words(in: box)) }
         }
+        for letters in node.all("v:textpath", except: ["mc:Fallback", "w:txbxContent"]) {
+            guard let words = letters["string"], !words.isEmpty else { continue }
+            found = true
+            take(words)
+            if purpose == .passage { boxes.append([XMLNode.paragraph(words)]) } else { report.add(.drawings, at: place, text: words) }
+        }
+        return found
+    }
+
+    /// The words of a chart or a diagram, which are in parts of their own.
+    private func wordsBehind(_ node: XMLNode, _ links: [String: WordArchive.Link]) -> String {
+        var found: [String] = []
+        func follow(_ node: XMLNode) {
+            for (name, id) in node.attributes.sorted(by: { $0.key < $1.key }) where name.hasPrefix("r:") {
+                guard node.name != "a:blip", let link = links[id], !link.isExternal else { continue }
+                let part = WordArchive.resolve(link.target, from: archive.mainPart)
+                guard !PartKind.isPlumbing(link.type, part), let root = try? archive.xml(part) else { continue }
+                found.append(words(in: root))
+                // The numbers behind a chart are left out with it.
+                for inner in ((try? archive.links(of: part)) ?? [:]).values where !inner.isExternal {
+                    archive.pass(WordArchive.resolve(inner.target, from: part))
+                }
+            }
+            for child in node.children { follow(child) }
+        }
+        follow(node)
+        return found.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func readDrawing(_ node: XMLNode, _ setting: Setting, _ line: Line) throws {
+        var isEmpty = !readBoxes(node)
         if node.all("v:rect").contains(where: { $0["o:hr"] == "t" || $0["o:hr"] == "true" }) {
             line.isRule = true
             return
@@ -868,13 +1033,14 @@ final class BodyReader {
                 .contains { Int($0) != 0 } ?? false
             let turn = picture.first("pic:spPr")?.first("a:xfrm")
             let isTurned = (turn?["rot"]).map { Int($0) != 0 } ?? false || turn?["flipH"] == "1" || turn?["flipV"] == "1"
-            let alternative = about?["descr"] ?? own?["descr"] ?? about?["title"] ?? ""
+            let alternative = [about?["descr"], own?["descr"], about?["title"]].lazy.compactMap { $0 }.first { !$0.isEmpty } ?? ""
             return (blip?["r:embed"] ?? blip?["r:link"], alternative, crop || isTurned)
         } + node.all("v:imagedata", except: inside).map { data in
             (data["r:id"] ?? data["r:pict"], node.all("v:shape").first?["alt"] ?? "", false)
         }
         for (id, alternative, isCropped) in sources {
             isEmpty = false
+            take(alternative)
             switch try picture(id, setting.links) {
             case .found(let name):
                 if isInContents || isInCode {
@@ -894,12 +1060,16 @@ final class BodyReader {
                 if isCropped { report.add(.croppedPictures, at: place) }
                 if about?.first("a:hlinkClick") != nil { report.add(.pictureLinks, at: place) }
             case .linked(let address):
-                report.add(.linkedPictures, at: place, text: address)
+                report.add(.linkedPictures, at: place, text: alternative.isEmpty ? address : "\(address): \(alternative)")
             case .unreadable(let name):
                 report.add(.unreadablePictures, at: place, text: alternative.isEmpty ? name : "\(name): \(alternative)")
             }
         }
-        if isEmpty { report.add(.drawings, at: place, text: about?["descr"] ?? "") }
+        guard isEmpty else { return }
+        take(about?["descr"])
+        let words = [about?["descr"] ?? "", Leftovers.words(in: node, taken: taken).joined(separator: " "), wordsBehind(node, setting.links)]
+        for word in words { take(word) }
+        report.add(.drawings, at: place, text: words.filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     private func picture(_ id: String?, _ links: [String: WordArchive.Link]) throws -> PictureResult {
@@ -911,10 +1081,7 @@ final class BodyReader {
         let name = part.split(separator: "/").last.map(String.init) ?? part
         // One bad picture must not keep the whole book out.
         if let data = try? archive.read(part, limit: archive.limits.pictureBytes),
-           let type = PictureFile.kind(of: data) {
-            // The project file decides how pictures are named, so it is asked rather than imitated.
-            var namer = BodyReader.namer
-            let asset = try namer.addPicture(data, fileExtension: type)
+           let asset = PictureFile.name(of: data) {
             pictures[asset] = data
             result = .found(asset)
         } else {
@@ -923,8 +1090,6 @@ final class BodyReader {
         pictureNames[part] = result
         return result
     }
-
-    private static let namer = ProjectPackage(project: Project(id: ProjectID(UUID())))
 
     // MARK: What is left out
 
@@ -984,6 +1149,19 @@ final class BodyReader {
         case "w:sym": result += "[\(node["w:font"] ?? "") \(node["w:char"] ?? "")]"
         case "w:instrText", "w:delInstrText", "w:pPr", "w:rPr", "w:tblPr", "w:tcPr", "w:trPr", "w:sdtPr":
             break
+        case "w:sdt":
+            reportChoices(node, at: placeAfter)
+            for child in node.children { gather(child, deleted, &result) }
+        case "w:ddList":
+            let choices = node.children.filter { $0.name == "w:listEntry" }.compactMap { $0["w:val"] }.filter { !$0.isEmpty }
+            for choice in choices { take(choice) }
+            if !choices.isEmpty { result += "[\(choices.joined(separator: ", "))]" }
+        case "v:textpath":
+            take(node["string"])
+            result += node["string"] ?? ""
+        case "w:altChunk":
+            // Links are only known for the text itself. Where the reader can't follow, the part is found at the end.
+            report.add(.embeddedObjects, at: placeAfter)
         case "w:moveFrom": count(node)
         case "w:del":
             if deleted {
@@ -1002,14 +1180,17 @@ final class BodyReader {
         case "mc:AlternateContent":
             for child in chosen(node)?.children ?? [] { gather(child, deleted, &result) }
         case "wp:docPr":
-            if let words = node["descr"], !words.isEmpty { result += "[\(words)]" }
+            if let words = node["descr"], !words.isEmpty {
+                take(words)
+                result += "[\(words)]"
+            }
         case "a:t": result += node.text + " "
         case "pic:pic", "v:imagedata": report.add(.picturesInside, at: placeAfter)
         case "w:ins", "w:moveTo":
             if !deleted { count(node) }
             for child in node.children { gather(child, deleted, &result) }
         default:
-            if !node.text.isEmpty { result += node.text + " " }
+            if Leftovers.holdsWords(node), !node.text.isEmpty { result += node.text + " " }
             for child in node.children { gather(child, deleted, &result) }
             if node.name == "w:p" || node.name == "w:tr" { result += "\n" }
             if node.name == "w:tc" {

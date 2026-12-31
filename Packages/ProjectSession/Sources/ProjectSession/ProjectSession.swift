@@ -104,6 +104,8 @@ public final class ProjectSession {
 
     private var ids: IdentityMaker
     private let journal: JournalKeeper
+    private var finishers: [(owner: () -> AnyObject?, finish: () -> Void)] = []
+    private var isFinishing = false
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var troubleHandler: (() -> Void)?
     /// How long closing waits for whoever asked to be told.
@@ -129,6 +131,8 @@ public final class ProjectSession {
     private var goingBack: (project: Project, saved: ProjectPackage?)?
     /// Nothing can be written while the app looks whether all of it is safe, so that nothing comes in behind its back.
     private var isHeld = false
+    /// How often a change threw.
+    private var refusals = 0
     private var run: (run: Run, length: Int, time: ContinuousClock.Instant)?
     private var group: (name: String, project: Project, place: Place?)?
 
@@ -259,6 +263,22 @@ public final class ProjectSession {
         observers.append(({ [weak owner] in owner }, tell))
     }
 
+    /// Calls right before anything changes the project: an edit, Undo and Redo, or another state of the file. A view in which
+    /// a letter is being composed ends that here, so the input method never goes on with words that are no longer there.
+    /// This is the one place for it, so no command has to remember. The view that makes the change itself does nothing.
+    public func beforeChanges(_ owner: AnyObject, _ finish: @escaping () -> Void) {
+        finishers.append(({ [weak owner] in owner }, finish))
+    }
+
+    func finishComposing() {
+        // What is handed over now is a change as well.
+        if isFinishing { return }
+        isFinishing = true
+        defer { isFinishing = false }
+        finishers.removeAll { $0.owner() == nil }
+        for finisher in finishers { finisher.finish() }
+    }
+
     /// For those who keep files of their own about the project. The author's words are safe before anyone is called, so
     /// closing gives them `closingLimit` and goes on without them.
     public func beforeClosing(_ owner: AnyObject, _ finish: @escaping () async -> Void) {
@@ -282,26 +302,41 @@ public final class ProjectSession {
     ///   - place: the selection before the change. The closure returns the one after it.
     ///   - isWriting: words were typed, dictated or deleted in the text, so they count for the day. Nothing else does
     ///     (docs/FORMAT.md, "Writing history"), so whoever says nothing is not counted.
+    ///   - pictures: the files of the pictures the change brings along. The project keeps each once, however often it is
+    ///     brought, and undoing the change leaves the file for Redo and for older versions.
     @discardableResult
     public func change(
-        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false,
+        _ name: String, run: Run? = nil, at place: Place? = nil, isWriting: Bool = false, bringing pictures: [AssetName: Data] = [:],
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
-        try change(name, run: run, at: place, isWriting: isWriting, jotting: nil, body)
+        try change(name, run: run, at: place, isWriting: isWriting, bringing: pictures, jotting: nil, body)
     }
 
     /// - Parameter owner: whose note in the author's head changes. It isn't writing, and still work on that scene.
     @discardableResult
     func change(
-        _ name: String, run: Run?, at place: Place?, isWriting: Bool, jotting owner: NoteOwner?,
+        _ name: String, run: Run?, at place: Place?, isWriting: Bool, bringing pictures: [AssetName: Data] = [:], jotting owner: NoteOwner?,
         _ body: (inout Project, inout IdentityMaker) throws -> Place?
     ) throws -> Place? {
+        var isRefused = true
+        defer { if isRefused { refusals += 1 } }
         guard isEditable, !isHeld else { throw PackageError.readOnly }
+        finishComposing()
         let previous = project
         var changed = previous
         let after = try body(&changed, &ids)
-        guard changed != previous else { return after }
+        guard changed != previous else {
+            isRefused = false
+            return after
+        }
+        if !pictures.isEmpty {
+            // All of them, or none.
+            var package = package
+            for (name, data) in pictures { _ = try package.addPicture(data, fileExtension: name.fileExtension) }
+            self.package = package
+        }
         package.project = changed
+        isRefused = false
         if group == nil {
             if let run, joins(run) {
                 history.extendLatest(after: after)
@@ -346,8 +381,10 @@ public final class ProjectSession {
     }
 
     /// Makes several changes one undo, such as dragging words from one place to another. That is never writing.
+    /// If the closure throws, none of them happened.
     public func together<Result>(_ name: String, at place: Place? = nil, _ body: () throws -> Result) rethrows -> Result {
         if group != nil { return try body() }
+        finishComposing()
         group = (name, project, place)
         run = nil
         defer {
@@ -355,7 +392,31 @@ public final class ProjectSession {
             group = nil
             run = nil
         }
-        return try body()
+        do { return try body() } catch {
+            if let group, group.project != project {
+                let previous = project
+                package.project = group.project
+                schedule()
+                tell(.edit, previous: previous)
+            }
+            throw error
+        }
+    }
+
+    /// What Undo calls words that were dragged.
+    public static let dragName = "Move text"
+
+    /// Dragging words is a paste and a deletion, and AppKit makes them one after the other. The author sees one move, so it
+    /// is one undo, and if one half is refused the other didn't happen either. Otherwise the words would be nowhere.
+    /// - Returns: false also when something was refused, so whoever the words come from keeps them.
+    public func drag(at place: Place? = nil, _ body: () -> Bool) -> Bool {
+        struct Refused: Error {}
+        let earlier = refusals
+        return (try? together(Self.dragName, at: place) {
+            let isDone = body()
+            if refusals != earlier { throw Refused() }
+            return isDone
+        }) ?? false
     }
 
     public var undoName: String? { history.past.last?.name }
@@ -375,6 +436,7 @@ public final class ProjectSession {
 
     private func travel(_ move: (inout ProjectHistory, inout Project, inout WritingHistory) -> Place??) -> Bool {
         guard isEditable, !isHeld, group == nil else { return false }
+        finishComposing()
         let previous = project
         var project = previous
         guard let place = move(&history, &project, &package.writing) else { return false }
@@ -393,6 +455,7 @@ public final class ProjectSession {
     ///   the new file has not arrived far enough to say what is in it. Until it has, no save goes over it.
     @discardableResult
     public func reload(_ fresh: ProjectPackage) -> Bool {
+        finishComposing()
         if hasUnsavedChanges || !fresh.canReplace(package) { return false }
         show(fresh)
         return true
@@ -404,6 +467,7 @@ public final class ProjectSession {
     /// when this throws, or the app is gone in the middle of it, the file is still the one that something else changed:
     /// no save from here goes over it, and the writing from here is still unsaved.
     public func goBack(to fresh: ProjectPackage, keeping name: String) async throws(VersionFailure) {
+        finishComposing()
         guard hasUnsavedChanges else { return show(fresh) }
         guard fresh.access == .editable, isEditable else { throw .readOnly }
         file.goBack(true)
@@ -421,12 +485,15 @@ public final class ProjectSession {
             do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
             guard let saved = goingBack?.saved else { throw .notSaved("Nobody said that the version is saved") }
             next = saved
+            finishComposing()
             // Written on while it was being saved? Then the version lacks those words, and another one is needed.
             if project == open.project { return show(next) }
         }
         throw .keptChanging
     }
 
+    /// Whoever calls this has finished what is being composed, and only then looked whether anything is unsaved. Letters
+    /// that were handed over in here would be replaced without a word.
     private func show(_ fresh: ProjectPackage) {
         let previous = project, open = package
         file.forget()
@@ -515,7 +582,10 @@ public final class ProjectSession {
     /// Writes a copy that this project doesn't go on in.
     public func fileForCopy() -> FileKeeper { FileKeeper(safeFolder: folders.arriving) }
 
-    func hold(_ isHeld: Bool) { self.isHeld = isHeld }
+    func hold(_ isHeld: Bool) {
+        if isHeld, !self.isHeld { finishComposing() }
+        self.isHeld = isHeld
+    }
 
     /// Takes note of a save that is done. The author may have written on since the copy was made.
     /// - Parameter isNamed: the file is where the author put it.
@@ -525,6 +595,8 @@ public final class ProjectSession {
             goingBack?.saved = saved
             return
         }
+        // A chapter that arrived takes the place of what stood in for it, also on the page.
+        if package.hasArrivals(in: saved) { finishComposing() }
         let previous = project, known = package.lateParts, earlierState = package.savedState
         package.adoptFile(of: saved)
         // Chapters that arrived while the project was open. An undo must not take them out again.
@@ -593,7 +665,7 @@ public final class ProjectSession {
     @discardableResult
     public func close(discarding: Bool = false, isQuitting: Bool = false) async -> ProjectID? {
         if isClosed { return nil }
-        isHeld = true
+        hold(true)
         pending?.cancel()
         pending = nil
         await flush()

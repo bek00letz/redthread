@@ -2,6 +2,7 @@ import AppKit
 import ProjectModel
 import ProjectSession
 import ProjectText
+import WordFiles
 
 /// The words of one footnote, in a small popover at its number. They are written with the same view as the page, so
 /// typing, input methods, bold, languages and the clipboard work alike. Every letter is handed to the project at once,
@@ -16,10 +17,11 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     let look = PageLook(size: 15)
     /// The author is done. True if they said so with the keyboard, and not by clicking somewhere else.
     var onClose: (Bool) -> Void = { _ in }
+    var onLeftBehind: (String) -> Void = { _ in }
     private var isLeftByKey = false
 
     private let storage = NSTextStorage()
-    private let layout = NSLayoutManager()
+    private let layout: NSLayoutManager = PageLayout()
     let page: WritingView
     private let heading = NSTextField(labelWithString: "")
     private let scroll = NSScrollView()
@@ -29,10 +31,16 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     private var isShowing = false
     private var before = 0..<0
     private var isComposing = false
+    /// This view is the one that changes the project, so what is being composed here goes on.
+    private var isTaking = false
+    /// Where the caret was before a letter that the project refused.
+    private var refused: Range<Int>?
     /// Cutting, pasting or moving, while the view does it.
     private var command: String?
 
-    private static let width: CGFloat = 340, margin: CGFloat = 14, highest: CGFloat = 260
+    private static let width: CGFloat = 340, margin: CGFloat = 14
+    /// From here on the words scroll.
+    static let highest: CGFloat = 260
 
     init(_ note: FootnoteID, in section: SectionID, _ session: ProjectSession, _ clipboard: Clipboard, _ pictures: PictureShelf?) {
         self.note = note
@@ -96,6 +104,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
         ])
         view = all
         session.observe(self) { [weak self] _ in self?.projectDidChange() }
+        session.beforeChanges(self) { [weak self] in if self?.isTaking == false { self?.finishComposing() } }
     }
 
     // MARK: Opening and closing
@@ -110,7 +119,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
             guard let self else { return }
             onClose(isLeftByKey)
         }
-        panel.open(self, size: fittingSize, .beside(place, of: area, .maxY))
+        panel.open(self, size: fit(), .beside(place, of: area, .maxY))
         takeKeyboard()
         page.setSelectedRange(NSRange(location: max(0, storage.length - 1), length: 0))
     }
@@ -151,13 +160,27 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
         return session.isEditable && name != nil
     }
 
-    private func fitHeight() { panel.size = fittingSize }
+    private func fitHeight() { panel.size = fit() }
 
-    private var fittingSize: NSSize {
+    /// Gives the words their width, and says how large the panel has to be for them. Where the Mac shows scroll bars all the
+    /// time, long words make room for theirs. It goes again once they fit beside it, so nothing flickers in between.
+    func fit() -> NSSize {
         guard let container = page.textContainer else { return view.frame.size }
-        layout.ensureLayout(for: container)
-        let words = min(max(layout.usedRect(for: container).height, look.size * 1.6), Self.highest).rounded(.up)
-        return NSSize(width: Self.width, height: words + heading.fittingSize.height + 30)
+        func height() -> CGFloat {
+            layout.ensureLayout(for: container)
+            return layout.usedRect(for: container).height
+        }
+        var words = height()
+        let isLong = words > Self.highest
+        let bar = isLong && scroll.scrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        let width = Self.width - Self.margin * 2 - bar
+        if container.size.width != width {
+            container.size.width = width
+            page.setFrameSize(NSSize(width: width, height: page.frame.height))
+            words = height()
+        }
+        let room = isLong ? Self.highest : min(max(words, look.size * 1.6), Self.highest).rounded(.up)
+        return NSSize(width: Self.width, height: room + heading.fittingSize.height + 30)
     }
 
     // MARK: The project and the page
@@ -183,12 +206,22 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     private func fill() {
         guard let content = session.project.sections[section]?.footnote(note)?.note.content else { return }
         finishComposing()
-        let caret = page.selectedRange()
+        let caret = page.selectedRange(), fresh = render(content)
         shown = content
         isShowing = true
-        storage.setAttributedString(render(content))
+        // Only what is different, because a view that drags words remembers where the others are.
+        let old = storage.string as NSString, new = fresh.string as NSString
+        let most = min(old.length, new.length)
+        var start = 0, end = 0
+        while start < most, old.character(at: start) == new.character(at: start) { start += 1 }
+        while end < most - start, old.character(at: old.length - 1 - end) == new.character(at: new.length - 1 - end) { end += 1 }
+        storage.replaceCharacters(
+            in: NSRange(location: start, length: old.length - start - end),
+            with: fresh.attributedSubstring(from: NSRange(location: start, length: new.length - start - end))
+        )
         isShowing = false
         page.setSelectedRange(caret)
+        dress()
         fitHeight()
     }
 
@@ -197,9 +230,9 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
         isComposing = false
         guard page.hasMarkedText() else { return }
         isShowing = true
-        page.unmarkText()
-        page.inputContext?.discardMarkedText()
+        page.finishComposing()
         isShowing = false
+        dress()
     }
 
     private func projectDidChange() {
@@ -214,6 +247,8 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
         guard let current = session.project.sections[section]?.footnote(note)?.note.content else { return }
         let caret = page.selectedRange().location, note = note, section = section, storage = storage
         // The session joins letters typed one after the other.
+        isTaking = true
+        defer { isTaking = false }
         let run = isTyping ? ProjectSession.Run(.noting(note), in: section, from: before.upperBound, to: caret, continues: wasComposing) : nil
         do {
             try session.change(name, run: run, at: place, isWriting: isTyping) { [self] project, ids in
@@ -227,9 +262,24 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
             // The input method still marks what it is working on.
             if !isComposing { dress() }
         } catch {
-            fill()
+            // It can't be kept, so it must not look as if it were.
+            NSSound.beep()
+            let caret = before
+            refused = caret
+            putCaretBack()
+            // AppKit is not done with the letter, and puts the caret behind it.
+            refused = caret
+            DispatchQueue.main.async { [weak self] in self?.putCaretBack() }
         }
         fitHeight()
+    }
+
+    private func putCaretBack() {
+        guard let refused else { return }
+        self.refused = nil
+        fill()
+        let end = max(0, storage.length - 1), low = min(refused.lowerBound, end)
+        page.setSelectedRange(NSRange(location: low, length: min(refused.upperBound, end) - low))
     }
 
     /// Gives every letter the looks that belong to it. The words are already there.
@@ -250,11 +300,12 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
 
     // MARK: What the view asks
 
-    func viewWillEdit() { before = Range(page.selectedRange()) ?? 0..<0 }
+    func viewWillEdit(_ range: NSRange?) { before = Range(page.selectedRange()) ?? 0..<0 }
     func viewDidEdit() {
         if isShowing { return }
         guard storage.string != shown.reduce(into: "", { $0 += $1.plainText + "\n" }) else {
             // The last step of composing can leave the words as they are, and only take its marks off.
+            putCaretBack()
             if isComposing, !page.hasMarkedText() {
                 isComposing = false
                 dress()
@@ -272,40 +323,45 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     }
 
     func dragged(_ body: () -> Bool) -> Bool {
-        session.together("Move text", at: place) { run("Move text", body) }
+        session.drag(at: place) { run(ProjectSession.dragName, body) }
     }
 
     func insertParagraphBreak() { page.insertText("\n", replacementRange: page.selectedRange()) }
 
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool {
-        guard let fragment = clipboard.read(type, from: board) else { return false }
-        // A note holds words. A picture or another note has no place in it.
-        let lines = fragment.lines.map { line in
-            line.inlines.reduce(into: NSMutableAttributedString()) { text, inline in
-                guard case .text(let words, let marks) = inline else { return }
-                text.append(NSAttributedString(string: words.string, attributes: marks == .none ? [:] : [.textMarks: AttributeBox(marks)]))
+        guard let text = clipboard.read(from: board)?.withoutScenes else { return false }
+        finishComposing()
+        guard let range = Range(page.selectedRange()) else { return false }
+        if !text.isEmpty {
+            do {
+                let end = storage.length - range.upperBound
+                try session.change(command ?? "Paste", at: place, bringing: text.pictures) { [self] project, ids in
+                    try project.paste(text.fragment, replacing: range, inNote: note, of: section, ids: &ids)
+                    return place
+                }
+                // The project told this view already, so the words are here.
+                page.setSelectedRange(NSRange(location: max(0, storage.length - end), length: 0))
+                page.scrollRangeToVisible(page.selectedRange())
+            } catch {
+                // Nothing happened, and whoever dragged the words here still has them.
+                NSSound.beep()
+                return false
             }
         }
-        let text = NSMutableAttributedString()
-        for (index, line) in lines.enumerated() {
-            if index > 0 { text.append(NSAttributedString(string: "\n")) }
-            text.append(line)
-        }
-        guard text.length > 0, page.shouldChangeText(in: page.selectedRange(), replacementString: text.string) else { return text.length == 0 }
-        let start = page.selectedRange()
-        storage.replaceCharacters(in: start, with: text)
-        page.setSelectedRange(NSRange(location: start.location + text.length, length: 0))
-        take("Paste", isTyping: false)
+        if let words = text.report.leftBehind { onLeftBehind(words) }
         return true
     }
 
     func pastePlain(from board: NSPasteboard) {
-        guard let text = board.string(forType: .string) else { return NSSound.beep() }
+        guard let (text, leftBehind) = clipboard.plain(from: board) else { return NSSound.beep() }
         run("Paste") { page.insertText(text, replacementRange: page.selectedRange()) }
+        if refused == nil, let leftBehind { onLeftBehind(leftBehind) }
     }
 
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
-        clipboard.write(Clipboard.fragment(storage.attributedSubstring(from: page.selectedRange())), as: type, to: board)
+        guard let range = Range(page.selectedRange()), !range.isEmpty,
+              let fragment = try? session.project.copy(range, inNote: note, of: section) else { return false }
+        return clipboard.write(fragment, as: type, to: board) { try? session.packageOfPictures.picture($0) }
     }
 
     func cutSelection() {

@@ -148,6 +148,9 @@ struct Message: Equatable {
         Message(symbol: "bookmark", text: "You last wrote here on \(day).", action: .whereWasI)
     }
 
+    /// What was pasted is here, except for this.
+    static func leftBehind(_ words: String) -> Message { Message(symbol: "doc.on.clipboard", text: words) }
+
     static let noRoomBeside = Message(
         symbol: "rectangle.split.2x1", text: "A second page fits once the window is wider or the text is smaller."
     )

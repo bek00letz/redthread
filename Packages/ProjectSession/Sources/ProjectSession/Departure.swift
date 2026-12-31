@@ -47,6 +47,7 @@ public enum Departure {
     /// has just said that they do not want it.
     public static func mayClose(_ session: ProjectSession, isUnwanted: Bool) async -> Bool {
         if isUnwanted { return true }
+        session.finishComposing()
         await session.flush()
         await session.lookForFile()
         return session.isSafe

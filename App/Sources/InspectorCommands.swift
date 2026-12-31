@@ -7,6 +7,7 @@ extension ProjectSplitController {
     func prepareInspector() {
         inspector.jotting.place = { [weak self] in self?.editor?.selection }
         // Letters just typed on the page can have begun a new scene.
+        inspector.jotting.onLeftBehind = { [weak self] in self?.sayLeftBehind($0) }
         inspector.jotting.onFocus = { [weak self] in self?.followInInspector() }
         // The panel stays. Going to the page is what the author wants.
         inspector.jotting.onLeave = { [weak self] in self?.focusText() }
