@@ -161,35 +161,34 @@ final class Picture {
         vImagePremultipliedAlphaBlend_BGRA8888(&from, &under, &to, vImage_Flags(kvImageNoFlags))
     }
 
-    /// Where it belongs for another zoom, and nothing around it. Several parts at once, because a frame has no time for one
+    /// Where it belongs for another zoom, and nothing around it. Several bands at once, because a frame has no time for one
     /// after the other.
     func lay(_ other: Picture, scaledTo camera: Camera) {
-        guard let from = other.buffer, let to = buffer, let old = other.camera, let sheet else { return }
+        guard let image = other.image, let pixels, let context, let old = other.camera, let sheet else { return }
         let scale = camera.zoom / old.zoom, there = camera.toView(old.visible)
-        let corner = CGPoint(x: there.minX * sheet.screen, y: there.minY * sheet.screen)
-        let size = CGSize(width: CGFloat(from.width) * scale, height: CGFloat(from.height) * scale)
-        // Whole pixels, and none that is only half covered.
-        let left = max(Int(corner.x.rounded(.up)), 0), right = min(Int((corner.x + size.width).rounded(.down)), Int(to.width))
-        let top = max(Int(corner.y.rounded(.up)), 0), bottom = min(Int((corner.y + size.height).rounded(.down)), Int(to.height))
+        // In pixels, and whole ones, so that none is only half covered.
+        let place = CGRect(
+            x: there.minX * sheet.screen, y: there.minY * sheet.screen, width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale
+        )
+        let left = max(Int(place.minX.rounded(.up)), 0), right = min(Int(place.maxX.rounded(.down)), context.width)
+        let top = max(Int(place.minY.rounded(.up)), 0), bottom = min(Int(place.maxY.rounded(.down)), context.height)
         guard right > left, bottom > top else { return }
-        let bands = min(12, bottom - top), work = Bands(from: from, to: to)
-        DispatchQueue.concurrentPerform(iterations: bands) { band in
-            let start = top + (bottom - top) * band / bands, end = top + (bottom - top) * (band + 1) / bands
-            var from = work.from
-            var part = vImage_Buffer(
-                data: work.to.data + start * work.to.rowBytes + left * 4, height: vImagePixelCount(end - start), width: vImagePixelCount(right - left),
-                rowBytes: work.to.rowBytes
-            )
-            // Accelerate counts from the lower left, in both pictures.
-            var way = vImage_CGAffineTransform(
-                a: Double(scale), b: 0, c: 0, d: Double(scale), tx: Double(corner.x) - Double(left), ty: Double(end) - Double(corner.y + size.height)
-            )
-            var none: [UInt8] = [0, 0, 0, 0]
-            vImageAffineWarpCG_ARGB8888(&from, &part, nil, &way, &none, vImage_Flags(kvImageEdgeExtend | kvImageDoNotTile))
+        let count = min(12, bottom - top), row = context.bytesPerRow, width = context.width
+        let work = Band.Work(memory: pixels.start, space: sheet.space)
+        DispatchQueue.concurrentPerform(iterations: count) { number in
+            let start = top + (bottom - top) * number / count, end = top + (bottom - top) * (number + 1) / count
+            guard let band = CGContext.forScreen(width, end - start, work.space, work.memory + start * row, row) else { return }
+            band.clip(to: CGRect(x: left, y: 0, width: right - left, height: end - start))
+            band.interpolationQuality = .low
+            band.setBlendMode(.copy)
+            band.drawUpright(image, in: place.offsetBy(dx: 0, dy: -CGFloat(start)))
         }
     }
 
-    private struct Bands: @unchecked Sendable { let from: vImage_Buffer, to: vImage_Buffer }
+    private enum Band {
+        /// Every band writes to rows of its own.
+        struct Work: @unchecked Sendable { let memory: UnsafeMutableRawPointer, space: CGColorSpace }
+    }
 
     func show(in view: CGContext) {
         guard let image, let sheet else { return }

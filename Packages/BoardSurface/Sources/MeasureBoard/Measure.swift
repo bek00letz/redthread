@@ -78,18 +78,25 @@ import PracticeBoard
         })
         board.letGo()
 
-        note("Pinching from everything to actual size", {
-            board.zoomToFit(nil)
-            let step = pow(1 / fit, 1.0 / 60) - 1
-            let times = (1...60).map { turn in
+        func pinch(_ name: String, from start: CGFloat, to end: CGFloat) {
+            let place = CGPoint(x: 700, y: 450)
+            board.viewport = BoardViewport(center: CGPoint(x: 4_000, y: 2_300), zoom: start)
+            repeat { canvas.draw(board) } while !board.canvas.isFinished
+            let step = pow(end / start, 1.0 / 60) - 1
+            note("Pinching from \(name)", (1...60).map { turn in
                 time {
-                    board.pinch(by: step, at: CGPoint(x: 700, y: 450), turn == 1 ? .begins : .goesOn)
+                    board.pinch(by: step, at: place, turn == 1 ? .begins : .goesOn)
                     canvas.draw(board)
                 }
-            }
-            board.pinch(by: 0, at: CGPoint(x: 700, y: 450), .ends)
-            return times
-        }())
+            })
+            board.pinch(by: 0, at: place, .ends)
+            var after: [Double] = []
+            repeat { after.append(time { canvas.draw(board) }) } while !board.canvas.isFinished
+            note("Afterwards, until all is sharp: \(after.count) frames", after)
+        }
+        board.picked = []
+        pinch("everything to actual size", from: fit, to: 1)
+        pinch("actual size to everything", from: 1, to: fit)
         note("Finding what is under the pointer", (0..<500).map { step in
             time { _ = board.plan.hit(CGPoint(x: Double(step * 7 % 1_440), y: Double(step * 11 % 900)), board.camera) }
         })
