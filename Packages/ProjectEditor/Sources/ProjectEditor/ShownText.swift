@@ -47,6 +47,8 @@ struct ShownText {
         /// The letter it stands at: the first of the paragraph, its line break, or the last one before the notes.
         var position: Int
         var isRightToLeft: Bool
+        /// What they stand around: a quote, or an aside in a script.
+        var kind = BlockKind.quote
     }
 
     /// What is drawn on the page beside the letters.
@@ -92,10 +94,10 @@ struct ShownText {
             && source == Source(section: section, language: language, notesBefore: notesBefore, changes: changes)
     }
 
-    private static func paragraphs(of section: ProjectSection, _ language: LanguageTag, _ notesBefore: Int, _ changes: MarkedSection?) -> [Paragraph] {
+    private static func paragraphs(of section: ProjectSection, _ language: LanguageTag, _ form: ProjectForm, _ notesBefore: Int, _ changes: MarkedSection?) -> [Paragraph] {
         var result: [Paragraph] = [], notes = notesBefore
         func add(_ blocks: [TextBlock], _ scene: SceneHeader?) {
-            let marks = QuotationMarks.around(blocks, in: language)
+            let marks = form.marks(around: blocks, in: language)
             for (index, block) in blocks.enumerated() {
                 let startsScene = scene != nil && index == 0 && !result.isEmpty
                 let count = block.inlines.count { if case .footnote = $0 { true } else { false } }
@@ -136,12 +138,15 @@ struct ShownText {
         }
     }
 
-    private static func render(_ paragraphs: some Sequence<Paragraph>, _ look: PageLook) -> NSMutableAttributedString {
+    private static func render(_ paragraphs: some Sequence<Paragraph>, _ language: LanguageTag, _ look: PageLook) -> NSMutableAttributedString {
         let text = NSMutableAttributedString()
         for paragraph in paragraphs {
-            let start = text.length, isRightToLeft = paragraph.isRightToLeft
+            let start = text.length, isRightToLeft = paragraph.isRightToLeft, isInCapitals = look.form.shown(paragraph.block.kind) == .inCapitals
             text.append(SectionText.render(paragraph.block, in: paragraph.scene) { header, marks in
-                look.attributes(header, marks, startsScene: paragraph.startsScene, endsVerse: paragraph.endsVerse, isRightToLeft: isRightToLeft)
+                var looks = look.attributes(header, marks, startsScene: paragraph.startsScene, endsVerse: paragraph.endsVerse, isRightToLeft: isRightToLeft)
+                // The words stay as they were typed. Only the shapes drawn for them are others.
+                if isInCapitals { looks[.shownInCapitals] = (marks.language ?? header.language ?? language).name.string }
+                return looks
             })
             showElements(of: paragraph.block, in: text, at: start, numbers: paragraph.noteNumbers, marks: paragraph.changes?.elements ?? [], look)
             HoleLook.pale(paragraph.block, in: text, at: start)
@@ -173,7 +178,7 @@ struct ShownText {
 
     /// A section exactly as it looks when it is opened.
     static func render(_ section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int, changes: MarkedSection? = nil) -> NSAttributedString {
-        render(paragraphs(of: section, language, notesBefore, changes), look)
+        render(paragraphs(of: section, language, look.form, notesBefore, changes), language, look)
     }
 
     /// Shows a section from nothing.
@@ -184,11 +189,11 @@ struct ShownText {
         _ storage: NSTextStorage, with section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int,
         changes: MarkedSection? = nil
     ) {
-        paragraphs = Self.paragraphs(of: section, language, notesBefore, changes)
+        paragraphs = Self.paragraphs(of: section, language, look.form, notesBefore, changes)
         source = Source(section: section, language: language, notesBefore: notesBefore, changes: changes)
         lengths = paragraphs.map { $0.block.length + 1 }
         unfinished = []
-        storage.setAttributedString(Self.render(paragraphs, look))
+        storage.setAttributedString(Self.render(paragraphs, language, look))
         measure()
     }
 
@@ -207,7 +212,7 @@ struct ShownText {
             if let marks = paragraph.quotation {
                 let isRightToLeft = paragraph.isRightToLeft
                 func add(_ words: String, _ place: QuoteMark.Place, _ position: Int) {
-                    drawn.quoteMarks.append(QuoteMark(words: words, place: place, position: position, isRightToLeft: isRightToLeft))
+                    drawn.quoteMarks.append(QuoteMark(words: words, place: place, position: position, isRightToLeft: isRightToLeft, kind: paragraph.block.kind))
                 }
                 if let before = marks.before { add(before, .before, position) }
                 if let after = marks.after {
@@ -230,7 +235,7 @@ struct ShownText {
         _ storage: NSTextStorage, to section: ProjectSection, _ language: LanguageTag, _ look: PageLook, notesBefore: Int,
         changes: MarkedSection? = nil, touched: Range<Int>?, composing: NSRange?
     ) {
-        let new = Self.paragraphs(of: section, language, notesBefore, changes)
+        let new = Self.paragraphs(of: section, language, look.form, notesBefore, changes)
         source = Source(section: section, language: language, notesBefore: notesBefore, changes: changes)
         let settled = composing == nil ? unfinished : []
         func isSame(_ old: Paragraph, _ new: Paragraph) -> Bool { old == new && !settled.contains(new.block.id) }
@@ -251,7 +256,7 @@ struct ShownText {
         let changed = new[start..<(new.count - end)]
         let low = min(before, storage.length)
         let range = NSRange(location: low, length: max(0, storage.length - after - low))
-        let fresh = Self.render(changed, look)
+        let fresh = Self.render(changed, language, look)
 
         storage.beginEditing()
         // The words are mostly there already, usually because they were just typed. Only what differs is exchanged, so that a

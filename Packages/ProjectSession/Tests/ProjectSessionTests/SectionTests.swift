@@ -365,3 +365,35 @@ struct SectionTests {
         #expect(Moves(.zone(.body), in: project, contents) == nil)
     }
 }
+
+/// What a project is: a novel, a screenplay, a play.
+@MainActor @Suite("The kind of project")
+struct KindOfProjectTests {
+    @Test("Saying it is one step, and one undo takes it back")
+    func setting() throws {
+        let desk = try Desk(), session = try desk.new()
+        try session.type("The tide.")
+        session.endRun()
+        let before = session.project
+        try session.setForm(.screenplay)
+        #expect(session.project.form == .screenplay && session.text(session.firstChapter) == "The tide.\n")
+        try session.setForm(.screenplay)
+        #expect(session.undo() && session.project.sections == before.sections && session.project.form == .novel)
+    }
+
+    @Test("Every kind can be said in plain words, and a memoir doesn't lose what it is")
+    func names() {
+        #expect(ProjectForm.choices(with: .novel).map(SectionNames.name) == ["Novel", "Screenplay", "Stage play"])
+        #expect(ProjectForm.choices(with: .memoir).map(SectionNames.name) == ["Memoir", "Novel", "Screenplay", "Stage play"])
+    }
+
+    @Test("One script is a script, and only a series counts them")
+    func scripts() throws {
+        let desk = try Desk(), session = try desk.new()
+        try session.setForm(.screenplay)
+        func names() -> [String] { session.project.outline[.body].map { SectionNames.all(in: session.project)[$0.section] ?? "" } }
+        #expect(names() == ["Script"])
+        try session.addChapter(after: session.firstChapter)
+        #expect(names() == ["Script 1", "Script 2"])
+    }
+}

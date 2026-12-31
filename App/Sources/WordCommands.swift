@@ -1,11 +1,12 @@
 import AppKit
+import ProjectFile
 import ProjectModel
 import ProjectSession
 import UniformTypeIdentifiers
 import WordFiles
 import WordOpening
 
-/// What a project has to do with Word files: looking over where it came from, and saving it as one.
+/// What a project has to do with files of other apps: looking over where it came from, and saving it as one.
 extension ProjectWindowController {
     // MARK: Looking over
 
@@ -54,41 +55,62 @@ extension ProjectWindowController {
         showWriting()
     }
 
-    // MARK: Saving as a Word file
+    // MARK: Saving as a Word file or a Fountain file
 
     @objc func exportWord(_ sender: Any?) {
-        guard let window, window.attachedSheet == nil else { return }
-        split.editor?.finishTyping()
-        split.afterHoles("Export") { [weak self] in self?.chooseWordFile(on: window) }
-    }
-
-    private func chooseWordFile(on window: NSWindow) {
-        let panel = NSSavePanel(), choices = ExportChoices()
-        panel.allowedContentTypes = [OpenableFiles.word]
-        panel.nameFieldStringValue = window.title
-        panel.prompt = "Export"
-        panel.message = "Save the book as a Word file. Your project stays as it is."
-        panel.accessoryView = choices.view
-        panel.isExtensionHidden = false
-        panel.beginSheetModal(for: window) { [weak self] answer in
-            guard answer == .OK, let url = panel.url else { return }
+        let choices = ExportChoices()
+        chooseFile("Word file", OpenableFiles.word, "Save the book as a Word file. Your project stays as it is.", choices.view) {
             choices.remember()
-            self?.export(to: url, choices.options)
+            let options = choices.options
+            return { package in
+                let made = try WordExport.make(from: package.project, options: options, picture: package.picture)
+                return (made.data, made.report)
+            }
         }
     }
 
-    private func export(to url: URL, _ options: WordExport.Options) {
+    @objc func exportFountain(_ sender: Any?) {
+        chooseFile("Fountain file", OpenableFiles.fountain, "Save the script as a Fountain file, which other script apps can open. Your project stays as it is.") {
+            { package in
+                let made = FountainExport.make(from: package.project)
+                return (made.data, made.report)
+            }
+        }
+    }
+
+    private typealias Making = @Sendable (ProjectPackage) throws -> (data: Data, report: WordReport)
+
+    /// - Parameter making: asked once the author has said yes.
+    private func chooseFile(_ kind: String, _ type: UTType, _ message: String, _ choices: NSView? = nil, making: @escaping () -> Making) {
+        guard let window, window.attachedSheet == nil else { return }
+        split.editor?.finishTyping()
+        split.afterHoles("Export") { [weak self] in
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [type]
+            panel.nameFieldStringValue = window.title
+            panel.prompt = "Export"
+            panel.message = message
+            panel.accessoryView = choices
+            panel.isExtensionHidden = false
+            panel.beginSheetModal(for: window) { answer in
+                guard answer == .OK, let url = panel.url else { return }
+                self?.export(to: url, kind, making())
+            }
+        }
+    }
+
+    private func export(to url: URL, _ kind: String, _ make: @escaping Making) {
         let name = url.deletingPathExtension().lastPathComponent
         Task {
             let package = await session.snapshot()
             do {
-                let made = try await Task.detached(priority: .userInitiated) {
-                    let made = try WordExport.make(from: package.project, options: options, picture: package.picture)
+                let report = try await Task.detached(priority: .userInitiated) {
+                    let made = try make(package)
                     try made.data.write(to: url, options: .atomic)
-                    return made
+                    return made.report
                 }.value
-                say(.exported(name, "Word file", url))
-                if let window, let words = made.surprises(in: name) { words.show(on: window) }
+                say(.exported(name, kind, url))
+                if let window, let words = report.surprises(in: name) { words.show(on: window) }
             } catch {
                 let problem = MessageError(saving: error, name: name)
                 if let window { Explanation(problem.title, problem.exportAdvice).show(on: window) }

@@ -106,10 +106,11 @@ struct FormTests {
     @Test("A paragraph becomes an element of the form, and words another language, without touching a letter")
     func elementsAndLanguages() throws {
         var project = try Samples.novel()
+        var ids = IdentityMaker.repeatable()
         let before = try #require(project.sections.values.first { $0.blocks.count > 2 })
         let range = 0..<(before.blocks[0].length + 3)
         let quote = try #require(ProjectForm.named(project.form).elements.first { $0.kind == .quote })
-        try project.setElement(quote, range, in: before.id)
+        try project.setElement(quote, range, in: before.id, ids: &ids)
         try project.setLanguage("fr", range, in: before.id)
         let after = try #require(project.sections[before.id])
         #expect(after.plainText.utf8.elementsEqual(before.plainText.utf8))

@@ -56,6 +56,8 @@ package struct ParagraphRules {
         // Where two such rooms meet, there is the larger one.
         if !isSame { place.above = max(place.above, previous?.after ?? 0) }
         if !startsPiece, !isSame || look.staysWithNext && previous?.staysWithNext == true { place.above = max(place.above, look.before) }
+        // What somebody says and how they say it is one speech.
+        if let previousKind, look.joins.contains(previousKind) { place.above = 0 }
         return place
     }
 
@@ -90,6 +92,16 @@ extension TextBlock {
             case .footnote: true
             case .sign, .picture, .unknown: false
             }
+        }
+    }
+
+    /// The same as this form shows it: a name of a script stands in capitals. Every letter keeps its place.
+    /// - Parameter language: that of the paragraph.
+    package func pieces(_ quotation: QuotationMarks?, in form: ProjectForm, _ language: LanguageTag) -> [Piece] {
+        guard form.shown(kind) == .inCapitals else { return pieces(quotation) }
+        return pieces(quotation).map { piece in
+            guard case .words(let words, let marks, let place) = piece, let capitals = form.capitals(kind, marks.language ?? language) else { return piece }
+            return .words(capitals.of(words), marks, at: place)
         }
     }
 

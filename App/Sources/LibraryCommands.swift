@@ -80,7 +80,7 @@ extension LibraryListController {
     // MARK: Adding and finding
 
     @objc func addProject(_ sender: Any?) {
-        let panel = panel("Add", "Choose projects for the list. Their files stay where they are. A Word or Pages document becomes a new book.")
+        let panel = panel("Add", "Choose projects for the list. Their files stay where they are. A Word, Pages or Fountain file becomes a new book.")
         panel.allowedContentTypes += OpenableFiles.texts
         panel.allowsMultipleSelection = true
         choose(with: panel) { [weak self] in self?.add($0) }

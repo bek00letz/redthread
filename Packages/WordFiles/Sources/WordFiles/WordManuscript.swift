@@ -25,8 +25,10 @@ public struct WordManuscript: Sendable {
     /// The title as it stands in the text itself, or as a file made here states it. What other files say about
     /// themselves is often left over from another document, so `title` may be nothing the author knows.
     public let ownTitle: String?
-    /// It was made by an export from here, so what it says about itself is true.
-    public var isExported: Bool { isOurs }
+    /// The author, where the file is sure to mean them: it was made here, or their name stands on its title page.
+    public let ownAuthor: String?
+    /// What it is a manuscript of. A Word file says nothing about that.
+    public let form: FormID
     /// The language most of it is written in.
     public let language: LanguageTag
     public internal(set) var report: WordReport
@@ -36,6 +38,8 @@ public struct WordManuscript: Sendable {
     let drafts: [DraftParagraph]
     let isOurs: Bool
     let namesSceneBreaks: Bool
+    /// What a file says itself about its sections and scenes. Nil where they have to be found.
+    let statedStructure: WordStructure?
 
     public static func read(from file: URL) throws -> WordManuscript {
         guard let facts = try? file.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey]) else {
@@ -114,6 +118,9 @@ public struct WordManuscript: Sendable {
         pictures = reader.pictures
         paragraphs = drafts.map { Paragraph(text: $0.block.plain, isBlank: $0.isBlank, style: $0.styleName) }
         author = stated("dc:creator")
+        ownAuthor = isOurs ? author : nil
+        form = .novel
+        statedStructure = nil
 
         let shown = drafts.first { $0.role == .title && !$0.isBlank && !$0.marks.contains(.titles) }?.block.plain
         title = isOurs ? stated("dc:title") : shown ?? stated("dc:title")
@@ -128,6 +135,24 @@ public struct WordManuscript: Sendable {
             report.add(.languages, at: WordReport.Place(paragraph: index))
         }
         let beginnings = paragraphs
+        report.describePlaces { WordManuscript.beginning(of: $0, in: beginnings) }
+        self.report = report
+    }
+
+    /// From a file that has only text in it, and says itself what each line is.
+    init(drafts: [DraftParagraph], title: String?, author: String?, language: LanguageTag, form: FormID, report: WordReport, structure: WordStructure) {
+        self.drafts = drafts
+        isOurs = false
+        namesSceneBreaks = true
+        pictures = [:]
+        paragraphs = drafts.map { Paragraph(text: $0.block.plain, isBlank: $0.isBlank, style: $0.styleName) }
+        (self.title, ownTitle) = (title, title)
+        (self.author, ownAuthor) = (author, author)
+        self.language = language
+        self.form = form
+        statedStructure = structure
+        let beginnings = paragraphs
+        var report = report
         report.describePlaces { WordManuscript.beginning(of: $0, in: beginnings) }
         self.report = report
     }

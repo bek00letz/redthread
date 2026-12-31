@@ -115,6 +115,39 @@ final class WordTests: AppTestCase {
         keep("pages-left-out")
     }
 
+    /// A script comes in through the same question, the same bar and the same list.
+    func testAFountainFileOpensLikeAWordFile() {
+        let script = """
+            Title: The late ferry
+
+            INT. FERRY HOUSE - NIGHT
+
+            Rain on the window. [[Or snow?]]
+
+            ILSE
+            Who left the lamp on?
+
+            EXT. QUAY - DAY
+
+            Nobody.
+            """
+        open("fountain start", "ask", ["RehearsalFile": Data(script.utf8).base64EncodedString(), "RehearsalName": "The late ferry.fountain"])
+        let start = app.buttons["Start writing"].firstMatch
+        assertComes(start, "The question")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "2 scenes, ")).firstMatch.exists)
+        keepScreen("fountain-question")
+        start.click()
+        assertComes(text("1 thing didn’t come across"), "The bar above the page")
+        wait("The text is there") { self.words.contains("Who left the lamp on?") }
+        window.buttons["Look it over"].firstMatch.click()
+        assertComes(rows, "The scenes")
+        window.radioButtons["What didn’t come across"].firstMatch.click()
+        let list = window.textViews["LookOverReport"].firstMatch
+        wait("The note is there") { (list.value as? String)?.contains("Or snow?") == true }
+        assertComes(text("The Fountain file itself is unchanged"), "The note below the list")
+        keep("fountain-left-out")
+    }
+
     func testPagesThatMayNotBeAskedSaysWhereToAllowIt() {
         open("pages refused", "ask", ["RehearsalName": "The Late Boat.pages", "RehearsalPages": "refused"])
         assertComes(app.buttons["Open System Settings"].firstMatch, "The way to the settings")

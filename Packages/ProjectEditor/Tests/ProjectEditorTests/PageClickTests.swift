@@ -34,6 +34,39 @@ struct PageClickTests {
         #expect(lost == [])
     }
 
+    // MARK: Scripts
+
+    /// Every kind of line, each of another width and some of several rows, so there is margin on both sides of nearly all of it.
+    private static func script(_ form: FormID) throws -> Project {
+        var ids = IdentityMaker(InventedText.Dice(21)), project = Project(id: ids.make(), title: "The Salt Ferry", form: form)
+        let rules = ProjectForm.named(form), id = try project.addSection(role: rules.bodyRoles[0], ids: &ids)
+        let long = "It’s forty minutes when the tide is in a good mood, and longer when it isn’t. Nobody has ever asked it which."
+        let lines: [(BlockKind, ExactString)] = [
+            (.sceneHeading, "int. ferry - night"), (rules.telling, ExactString(long)), (.cue, "Ansgar"), (.parenthetical, "quietly"),
+            (.dialogue, ExactString(long)), (.cue, "Ilse"), (.dialogue, "No."), (.transition, "cut to:"), (.cue, ""),
+        ]
+        let blocks = lines.map { TextBlock(id: ids.make(), kind: $0.0, text: $0.1) }
+        let header = try #require(project.sections[id]?.header)
+        try project.setSection(ProjectSection(header: header, scenes: [ProjectScene(id: ids.make(), blocks: blocks)]))
+        return project
+    }
+
+    @Test("In a script, beside a name, a line and a transition", arguments: [FormID.screenplay, .stagePlay], [380, 760, 1600])
+    func script(form: FormID, width: Double) throws {
+        let bench = try Bench(try Self.script(form), size: NSSize(width: width, height: 760))
+        let lost = try lost(on: bench.page)
+        #expect(lost == [])
+    }
+
+    /// The margins are half of such a page. A click there means the row beside it: its beginning on the left, its end on the right.
+    @Test("In a script the caret comes to the row that was clicked beside", arguments: [FormID.screenplay, .stagePlay], [380, 760])
+    func besideLines(form: FormID, width: Double) throws {
+        let bench = try Bench(try Self.script(form), size: NSSize(width: width, height: 760)), page = bench.page
+        #expect(PageClicks.missed(page, bench.current) == [])
+    }
+
+    // MARK: Elsewhere
+
     @Test("On both of two pages")
     func twoPages() throws {
         let project = try InventedText.cast(), chapters = project.outline.all
@@ -75,5 +108,28 @@ struct PageClickTests {
         let bench = try Bench(try InventedText.cast()), page = bench.page
         let line = page.frame(of: 0), index = page.characterIndexForInsertion(at: NSPoint(x: page.bounds.maxX - 4, y: line.midY))
         #expect(index > 0 && abs(page.frame(of: index - 1).midY - line.midY) < 2)
+    }
+}
+
+/// Clicks on both sides of every row.
+@MainActor enum PageClicks {
+    /// The rows where one brings the caret anywhere else than to the end that is nearer.
+    static func missed(_ page: WritingView, _ section: ProjectSection) -> [String] {
+        guard let layout = page.layoutManager, let container = page.textContainer else { return ["no layout"] }
+        layout.ensureLayout(for: container)
+        var missed: [String] = [], start = 0
+        for block in section.blocks {
+            let glyphs = layout.glyphRange(forCharacterRange: NSRange(location: start, length: block.length + 1), actualCharacterRange: nil)
+            layout.enumerateLineFragments(forGlyphRange: glyphs) { _, used, _, row, _ in
+                let words = layout.characterRange(forGlyphRange: row, actualGlyphRange: nil), y = used.midY + page.textContainerOrigin.y
+                let left = page.characterIndexForInsertion(at: NSPoint(x: 3, y: y)), right = page.characterIndexForInsertion(at: NSPoint(x: page.bounds.maxX - 3, y: y))
+                // Behind the last letter of a row, the caret may stand before or after the space it breaks at.
+                if left != words.location || !(words.upperBound - 1...words.upperBound).contains(right) || right > start + block.length {
+                    missed.append("\(block.kind) \(words): \(left), \(right)")
+                }
+            }
+            start += block.length + 1
+        }
+        return missed
     }
 }

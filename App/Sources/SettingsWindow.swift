@@ -92,7 +92,7 @@ struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            Picker("When opening a Word or Pages document:", selection: $choice) {
+            Picker("When opening a file from another app:", selection: $choice) {
                 ForEach(OpeningChoice.allCases, id: \.self) { Text($0.name).tag($0) }
             }
             .pickerStyle(.radioGroup)

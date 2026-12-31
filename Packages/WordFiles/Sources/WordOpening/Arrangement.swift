@@ -189,10 +189,16 @@ public final class Arrangement {
         case .zone: return nil
         case .section(let id): return above(id).flatMap { contents.item(.section($0))?.shortName }
         case .scene(let id, let home):
-            guard let section = project.sections[home], let index = section.scenes.firstIndex(where: { $0.id == id }) else { return nil }
+            guard !keepsItsBeginning(row), let section = project.sections[home], let index = section.scenes.firstIndex(where: { $0.id == id }) else { return nil }
             if index == 0 { return section.opening.contains { $0.length > 0 } ? contents.item(.section(home))?.shortName : nil }
             return contents.item(.scene(section.scenes[index - 1].id, in: home))?.shortName
         }
+    }
+
+    /// In a script a scene heading begins a scene, wherever it is. Joined with the one above, it would only begin again.
+    func keepsItsBeginning(_ row: Row) -> Bool {
+        guard case .scene(let id, let home) = row, ProjectForm.named(project.form).isScript else { return false }
+        return project.sections[home]?.scenes.first { $0.id == id }?.blocks.first { $0.length > 0 }?.kind == .sceneHeading
     }
 
     /// Rows of one kind, one right below the other, can become one.
@@ -200,7 +206,7 @@ public final class Arrangement {
         let rows = inOrder(rows)
         guard rows.count > 1 else { return rows.first.map { joinName($0) != nil } ?? false }
         for (upper, lower) in zip(rows, rows.dropFirst()) {
-            if isLeftOut(upper) || isLeftOut(lower) { return false }
+            if isLeftOut(upper) || isLeftOut(lower) || keepsItsBeginning(lower) { return false }
             switch (upper, lower) {
             case (.section(let upper), .section(let lower)): if above(lower) != upper { return false }
             case (.scene(let upper, let home), .scene(let lower, let other)) where home == other:

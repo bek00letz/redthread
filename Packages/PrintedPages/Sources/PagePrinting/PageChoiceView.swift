@@ -33,7 +33,7 @@ public final class PageChoiceView: NSView {
         (self.choice, self.place, self.region) = (choice, place, region)
         super.init(frame: .zero)
         lastSizes[choice.kind] = choice.size
-        kinds.addItems(withTitles: PageChoice.kinds.map(PageChoice.name(of:)))
+        kinds.addItems(withTitles: choice.script == nil ? PageChoice.kinds.map(PageChoice.name(of:)) : [choice.name])
         for (button, name) in [(kinds, "Pages"), (sizes, "Size")] {
             button.setAccessibilityLabel(name)
             button.target = self
@@ -59,6 +59,8 @@ public final class PageChoiceView: NSView {
             kinds.widthAnchor.constraint(equalToConstant: Self.menuWidth), sizes.widthAnchor.constraint(equalTo: kinds.widthAnchor),
             words.widthAnchor.constraint(equalToConstant: Self.width), wordsHeight,
         ])
+        // A script has one kind of page. What it is stands there, and there is nothing to choose.
+        grid.row(at: 0).isHidden = choice.script != nil
         makeRoom()
         update()
     }
@@ -66,9 +68,9 @@ public final class PageChoiceView: NSView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Made in code") }
 
     @objc private func choose(_ sender: NSPopUpButton) {
-        let kind = PageChoice.kinds[max(0, kinds.indexOfSelectedItem)]
+        let kind = choice.script == nil ? PageChoice.kinds[max(0, kinds.indexOfSelectedItem)] : choice.kind
         let size = sender === sizes && sizes.indexOfSelectedItem >= 0 ? PageChoice.sizes(for: kind)[sizes.indexOfSelectedItem] : lastSizes[kind]
-        let new = PageChoice(kind, size, in: region)
+        let new = PageChoice(kind, size, script: choice.script, in: region)
         lastSizes[kind] = new.size
         guard new != choice else { return }
         choice = new
@@ -80,7 +82,7 @@ public final class PageChoiceView: NSView {
     private var asksForSize: Bool { place == .saving || choice.kind == .book }
 
     private func update() {
-        kinds.selectItem(withTitle: PageChoice.name(of: choice.kind))
+        kinds.selectItem(withTitle: choice.name)
         sizes.removeAllItems()
         sizes.addItems(withTitles: PageChoice.sizes(for: choice.kind).map(PageChoice.name(of:)))
         sizes.selectItem(withTitle: PageChoice.name(of: choice.size))
@@ -95,7 +97,7 @@ public final class PageChoiceView: NSView {
     /// As much as the longest words need, whichever kind is chosen. Nothing around it moves then.
     private func makeRoom() {
         let heights = PageChoice.kinds.map { kind in
-            words.stringValue = words(for: PageChoice(kind, in: region))
+            words.stringValue = words(for: PageChoice(kind, script: choice.script, in: region))
             return words.sizeThatFits(NSSize(width: Self.width, height: .greatestFiniteMagnitude)).height
         }
         wordsHeight.constant = ceil(heights.max() ?? 0)
@@ -117,5 +119,5 @@ public final class PageChoiceView: NSView {
             return
         }
     }
-    package var shown: [String] { [kinds.titleOfSelectedItem, words.stringValue, sizes.isHidden ? nil : sizes.titleOfSelectedItem].compactMap(\.self) }
+    package var shown: [String] { [choice.script == nil ? kinds.titleOfSelectedItem : nil, words.stringValue, sizes.isHidden ? nil : sizes.titleOfSelectedItem].compactMap(\.self) }
 }

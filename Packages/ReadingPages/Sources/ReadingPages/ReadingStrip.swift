@@ -15,14 +15,14 @@ final class ReadingStrip: NSView {
     var onChoose: (PageChoice) -> Void = { _ in }
     var onMissing: (String) -> Void = { _ in }
 
-    private static let all = [PageKind.book, .manuscript].flatMap { kind in PageChoice.sizes(for: kind).map { PageChoice(kind, $0) } }
+    private var all: [PageChoice] = []
     private let line = NSBox()
     private var words: (long: String, short: String) = ("", ""), losses: String?
 
     init() {
         super.init(frame: .zero)
         line.boxType = .separator
-        choices.addItems(withTitles: Self.all.map(\.shortName))
+        list()
         choices.controlSize = .regular
         choices.font = .systemFont(ofSize: 12)
         choices.target = self
@@ -68,11 +68,21 @@ final class ReadingStrip: NSView {
     func offer(_ whole: Bool) { place.toolTip = whole ? "Show the whole book" : "Back to these pages" }
 
     var choice = PageChoice(.book) {
-        didSet { choices.selectItem(at: Self.all.firstIndex(of: choice) ?? 0) }
+        didSet {
+            if choice.script != oldValue.script { list() }
+            choices.selectItem(at: all.firstIndex(of: choice) ?? 0)
+        }
+    }
+
+    private func list() {
+        all = choice.all
+        choices.removeAllItems()
+        choices.addItems(withTitles: all.map(\.shortName))
+        needsLayout = true
     }
 
     @objc private func choose() {
-        let new = Self.all[max(choices.indexOfSelectedItem, 0)]
+        let new = all[max(choices.indexOfSelectedItem, 0)]
         if new != choice { onChoose(new) }
     }
 

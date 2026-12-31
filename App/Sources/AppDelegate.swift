@@ -180,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func openNewIfNothingIsOpen() {
         guard NSDocumentController.shared.documents.isEmpty, !isLibraryShown else { return }
-        // A Word or Pages document is on its way to become a book. An empty one beside it would only be in the way.
+        // A file from another app is on its way to become a book. An empty one beside it would only be in the way.
         if WordOpener.shared.isBusy { return WordOpener.shared.afterwards { [weak self] in self?.openNewIfNothingIsOpen() } }
         newProject(nil)
     }

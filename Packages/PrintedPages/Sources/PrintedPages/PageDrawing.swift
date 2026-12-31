@@ -124,6 +124,9 @@ public final class PageDrawing {
             // All of it is one line, so that it is read as one. The number is never cut off, however long the title is.
             let whole = cut(names.joined(separator: " / "), to: design.textWidth) { line($0 + (names.isEmpty ? "" : " / ") + "\(number)") }
             put(whole, right - Fonts.width(whole), head, in: context)
+        case .script:
+            let folio = line("\(number).")
+            put(folio, right - Fonts.width(folio), 45, in: context)
         case .book:
             let folio = line("\(number)", scale: 0.95), width = Fonts.width(folio)
             if page.kind == .opening {

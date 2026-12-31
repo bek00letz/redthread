@@ -7,6 +7,12 @@ extension ProjectForm {
         offers.first { $0.place == .next } ?? Offer(role: .chapter, zone: .body, place: .next)
     }
 
+    /// What a project can be made into. One that is something else already, such as a memoir, keeps that among them.
+    public static func choices(with current: FormID) -> [FormID] {
+        let usual: [FormID] = [.novel, .screenplay, .stagePlay]
+        return usual.contains(current) ? usual : [current] + usual
+    }
+
     /// The offer for a role, also if it is not in the list.
     func place(of role: SectionRole) -> Offer.Place { Self.bodyPlaces[role] ?? .next }
 }
@@ -25,6 +31,15 @@ extension Project {
 // MARK: - Adding
 
 extension ProjectSession {
+    /// Says what the project is: a novel, a screenplay, a play. No word changes, and one undo takes it back.
+    public func setForm(_ form: FormID, at place: Place? = nil) throws {
+        guard form != project.form else { return }
+        try change(SectionNames.kindOfProject, at: place) { project, ids in
+            try project.setForm(form, ids: &ids)
+            return place
+        }
+    }
+
     /// Where a project opens that has no place to go back to: the first chapter of the body, or whatever there is. A part
     /// before it is only its heading.
     public var firstToWrite: SectionID? {

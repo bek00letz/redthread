@@ -14,9 +14,9 @@ package struct EBook {
 
     /// - Parameter day: the format wants to know when a book was last changed. It is told the day and no more.
     package init(_ project: Project, on day: Date = .now, pictures: @escaping PictureReader) throws {
-        let design = PageDesign.book(.a5)
+        let design = PageDesign.book(.a5), form = ProjectForm.named(project.form)
         var report = PageReport(.eBook)
-        if [.screenplayPages, .stagePlayPages].contains(ProjectForm.named(project.form).pageLayout) { report.add(.scripts) }
+        if form.pageLayout == .screenplayPages { report.add(.scripts) }
         let contents = BookContents(project, report: &report)
 
         var zip = ZipWriter()
@@ -34,7 +34,7 @@ package struct EBook {
         }
         for section in contents.sections {
             try Task.checkCancellation()
-            var page = SectionPage(section, of: contents.title, design, shared)
+            var page = SectionPage(section, of: contents.title, design, form, shared)
             try page.write()
             shared = page.shared
             try add(page.document, (section.nameInContents, section.depth), section.zone)
@@ -49,7 +49,7 @@ package struct EBook {
         if package.isEmpty { try add(SectionPage.empty(contents.title, project.language), nil, .body) }
 
         package.describesPictures = shared.pictures.areDescribed
-        try zip.add("\(EBookPackage.folder)/book.css", Data(EBookStyle(design).sheet.utf8))
+        try zip.add("\(EBookPackage.folder)/book.css", Data(EBookStyle(design, form).sheet.utf8))
         try zip.add("\(EBookPackage.folder)/contents.xhtml", Data(package.contents.utf8))
         try zip.add("\(EBookPackage.folder)/contents.ncx", Data(package.olderContents.utf8))
         try zip.add("\(EBookPackage.folder)/book.opf", Data(package.document.utf8))

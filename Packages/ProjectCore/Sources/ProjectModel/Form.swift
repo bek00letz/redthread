@@ -26,17 +26,40 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
         public var level: Int?
         /// What Return leads to from the end of this element.
         public var next: BlockKind
+        /// What Return makes of it while it has no words, in the same line. Nil: Return begins another line, as always.
+        public var emptied: BlockKind?
+        /// What Tab makes of it while it has no words. Nil: Tab is an ordinary Tab.
+        public var tabbed: BlockKind?
+        /// How its words look beside how they are stored.
+        public var shown: ShownWords
 
-        public init(_ kind: BlockKind, level: Int? = nil, next: BlockKind) {
+        public init(
+            _ kind: BlockKind, level: Int? = nil, next: BlockKind, emptied: BlockKind? = nil, tabbed: BlockKind? = nil,
+            shown: ShownWords = .asTyped
+        ) {
             self.kind = kind
             self.level = level
             self.next = next
+            self.emptied = emptied
+            self.tabbed = tabbed
+            self.shown = shown
         }
 
         /// Whether a paragraph is one of these. A heading without a level is a large one.
         public func describes(_ header: BlockHeader) -> Bool {
             header.kind == kind && (kind != .heading || header.level ?? 1 == level ?? 1)
         }
+    }
+
+    /// Letters at the start of a line that say what the line is, for people who know them from elsewhere.
+    public struct Sign: Hashable, Sendable {
+        /// In small letters. Typed in any.
+        public var words: [String]
+        /// In which lines it means something.
+        public var kinds: Set<BlockKind>
+        public var becomes: BlockKind
+        /// The page shows it by itself then, so it isn't one of the words.
+        public var isTakenOut: Bool
     }
 
     /// A section the author can add, and where it belongs.
@@ -96,6 +119,10 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
     public var frontRoles: [SectionRole]
     public var backRoles: [SectionRole]
     public var elements: [TextElement]
+    /// The kinds of a page of script inside a book. Not offered until there is one, but each knows what it leads to: that
+    /// belongs to the kind of paragraph and not to the book. A script has all of its own among its elements.
+    public var passage: [TextElement] = []
+    public var signs: [Sign] = []
     /// New sections in the body begin with a scene.
     public var usesScenes: Bool
     /// People, places and dates are real, so the anchor date is not free to move.
@@ -120,9 +147,28 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
     /// What ordinary text is in this form: paragraphs in a novel, lines of verse in a book of poems.
     public var usualElement: TextElement { elements.first ?? TextElement(.paragraph, next: .paragraph) }
 
-    public func kind(after kind: BlockKind) -> BlockKind? {
-        elements.first { $0.kind == kind }?.next
+    public func element(_ kind: BlockKind) -> TextElement? {
+        elements.first { $0.kind == kind } ?? passage.first { $0.kind == kind }
     }
+
+    /// What paragraphs can be made: what the form offers, and among the lines of a script everything a script is made of.
+    /// - Parameter kinds: those of the paragraphs it is about.
+    public func elements(among kinds: some Sequence<BlockKind>) -> [TextElement] {
+        let used = Set(kinds)
+        guard passage.contains(where: { used.contains($0.kind) }) else { return elements }
+        return elements + passage.filter { element in
+            // The directions of a play are only there where one was brought in.
+            !elements.contains { $0.kind == element.kind } && (element.kind != .stageDirection || used.contains(.stageDirection))
+        }
+    }
+
+    public func kind(after kind: BlockKind) -> BlockKind? { element(kind)?.next }
+
+    /// Whether it is written in names and lines. Then a scene heading begins a scene.
+    public var isScript: Bool { pageLayout == .screenplayPages || pageLayout == .stagePlayPages }
+
+    /// What happens is told in this among names and lines. A page of script in a book is set like a screenplay.
+    public var telling: BlockKind { elements.contains { $0.kind == .stageDirection } ? .stageDirection : .action }
 
     /// The form with this name, or a plain one if a newer version invented it.
     public static func named(_ id: FormID) -> ProjectForm {
@@ -146,16 +192,22 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
                 .init(.heading, level: 2, next: .verse), .init(.epigraph, next: .verse),
             ]
                 + proseElements.filter { $0.kind == .paragraph || $0.kind == .quote },
+            passage: passage(in: .verse), signs: passageSigns,
             usesScenes: false, isFactual: false, memory: .perPiece, pageLayout: .bookPages,
             exports: [.word, .epub, .pdf]
         ),
         ProjectForm(
             id: .screenplay, bodyRoles: [.script, .act], frontRoles: [.titlePage], backRoles: [.notes],
             elements: [
-                .init(.sceneHeading, next: .action), .init(.action, next: .action), .init(.cue, next: .dialogue),
-                .init(.dialogue, next: .cue), .init(.parenthetical, next: .dialogue),
-                .init(.transition, next: .sceneHeading),
+                .init(.sceneHeading, next: .action, emptied: .action, shown: .inCapitals),
+                .init(.action, next: .action, tabbed: .cue),
+                .init(.cue, next: .dialogue, emptied: .action, tabbed: .action, shown: .inCapitals),
+                .init(.dialogue, next: .cue, emptied: .action, tabbed: .parenthetical),
+                .init(.parenthetical, next: .dialogue, emptied: .dialogue, tabbed: .dialogue, shown: .inBrackets),
+                .init(.transition, next: .sceneHeading, emptied: .action, shown: .inCapitals),
+                .init(.paragraph, next: .paragraph, tabbed: .cue),
             ],
+            signs: signs(in: [.action, .paragraph, .cue]),
             usesScenes: true, isFactual: false, memory: .shared, pageLayout: .screenplayPages,
             exports: [.pdf, .fountain, .finalDraft]
         ),
@@ -163,14 +215,44 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
             id: .stagePlay, bodyRoles: [.act, .script], frontRoles: [.titlePage, .castList, .epigraph],
             backRoles: [.notes],
             elements: [
-                .init(.sceneHeading, next: .stageDirection), .init(.stageDirection, next: .cue),
-                .init(.cue, next: .dialogue), .init(.dialogue, next: .cue),
-                .init(.parenthetical, next: .dialogue), .init(.heading, level: 1, next: .stageDirection),
+                // The setting is a sentence, so it stands as it was typed.
+                .init(.sceneHeading, next: .stageDirection, emptied: .stageDirection),
+                .init(.stageDirection, next: .stageDirection, tabbed: .cue),
+                .init(.cue, next: .dialogue, emptied: .stageDirection, tabbed: .stageDirection, shown: .inCapitals),
+                .init(.dialogue, next: .cue, emptied: .stageDirection, tabbed: .parenthetical),
+                .init(.parenthetical, next: .dialogue, emptied: .dialogue, tabbed: .dialogue, shown: .inBrackets),
+                .init(.heading, level: 1, next: .stageDirection, emptied: .stageDirection),
+                .init(.paragraph, next: .paragraph, tabbed: .cue),
             ],
+            signs: signs(in: [.stageDirection, .paragraph, .cue]),
             usesScenes: true, isFactual: false, memory: .shared, pageLayout: .stagePlayPages,
             exports: [.pdf, .word, .fountain]
         ),
     ]
+
+    /// "int." makes a scene heading. Behind a line there is a name waiting, and nobody is called that.
+    private static func signs(in kinds: Set<BlockKind>) -> [Sign] {
+        [
+            Sign(words: ["int.", "ext.", "int/ext.", "ext/int.", "i/e."], kinds: kinds, becomes: .sceneHeading, isTakenOut: false),
+            Sign(words: ["(", "（"], kinds: [.dialogue, .cue], becomes: .parenthetical, isTakenOut: true),
+        ]
+    }
+
+    /// In the text of a book "int." is only a word.
+    private static let passageSigns = signs(in: [.action, .stageDirection, .cue])
+
+    /// Everything a script is made of, inside a book. An empty line of it leads back to the book's own text.
+    private static func passage(in usual: BlockKind) -> [TextElement] {
+        [
+            .init(.sceneHeading, next: .action, emptied: .action, shown: .inCapitals),
+            .init(.action, next: .action, emptied: usual, tabbed: .cue),
+            .init(.stageDirection, next: .stageDirection, emptied: usual, tabbed: .cue),
+            .init(.cue, next: .dialogue, emptied: .action, tabbed: .action, shown: .inCapitals),
+            .init(.dialogue, next: .cue, emptied: .action, tabbed: .parenthetical),
+            .init(.parenthetical, next: .dialogue, emptied: .dialogue, tabbed: .dialogue, shown: .inBrackets),
+            .init(.transition, next: .sceneHeading, emptied: .action, shown: .inCapitals),
+        ]
+    }
 
     private static let front: [SectionRole] = [.titlePage, .dedication, .epigraph, .foreword]
     private static let back: [SectionRole] = [.acknowledgements, .notes]
@@ -184,8 +266,11 @@ public struct ProjectForm: Hashable, Sendable, Identifiable {
         _ id: FormID, roles: [SectionRole], scenes: Bool = true, factual: Bool = false,
         memory: Memory = .shared, layout: PageLayout = .bookPages
     ) -> ProjectForm {
-        ProjectForm(
-            id: id, bodyRoles: roles, frontRoles: front, backRoles: back, elements: proseElements,
+        let passage = passage(in: .paragraph)
+        return ProjectForm(
+            id: id, bodyRoles: roles, frontRoles: front, backRoles: back,
+            // One row for a page of script. The rest comes with it.
+            elements: proseElements + passage.filter { $0.kind == .action }, passage: passage, signs: passageSigns,
             usesScenes: scenes, isFactual: factual, memory: memory, pageLayout: layout,
             exports: [.word, .epub, .pdf]
         )

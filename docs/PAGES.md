@@ -6,7 +6,7 @@ How a project becomes pages for paper, a PDF and the screen, and how it becomes 
 
 `PageMaker.shared` makes the pages of a project and writes them as a PDF, `PageDrawing` draws one, and `BookPrinting` prints them. Paper, PDF and screen draw the same pages, so what is seen is what is printed.
 
-- **A design is data:** size, margins, font, first lines set in or gaps, even or ragged edges, signs between scenes. `PageDesign.manuscript` and `.book` are the two there are.
+- **A design is data:** size, margins, font, first lines set in or gaps, even or ragged edges, signs between scenes. `PageDesign.manuscript` and `.book` are the two for prose, `.screenplay` and `.stagePlay` those for scripts. How script pages look is in [SCRIPTS.md](SCRIPTS.md#pages).
 - **What goes on a page follows Word files:** the same order, the same scenes left out because nothing is written in them, the same marks around quotes. Nothing from Not placed or the pinboard, no notes, labels or scene titles (`OnlyTheBookTests`, see [WORD.md](WORD.md#making-one)).
 - **Every line knows its paragraph and the place in it,** so a click on a page can lead to the text. `BookPlace.swift` has the way there and back: the page of a place in the text, and the word at a point of a page. `BookSource` is everything that decides what pages show, for whoever keeps some and asks whether they are still right.
 - **`PageMaker` works on a thread of its own, one book after the other.** Asking for a font can wait for another program of macOS. With several books at once on the threads Swift shares between tasks, all of them waited and nothing went on, which the first tests ran into. Both kinds of work stop when their task is cancelled. A PDF is only there once it is complete.
@@ -15,7 +15,7 @@ How a project becomes pages for paper, a PDF and the screen, and how it becomes 
 
 ## The choice, and printing
 
-`PageChoice` is all the author can choose: manuscript or book pages, and the size. It is kept in the project (`pages`, see [FORMAT.md](FORMAT.md#pages)). `PageChoiceView` asks for it, in the window that saves a PDF and in the one that prints.
+`PageChoice` is all the author can choose: manuscript or book pages, and the size. In a script the form decides the kind of page, so only the paper is left to choose. It is kept in the project (`pages`, see [FORMAT.md](FORMAT.md#pages)). `PageChoiceView` asks for it, in the window that saves a PDF and in the one that prints.
 
 - **When printing, a manuscript fills the paper chosen in macOS's part of the window,** so there is no question about its size. The row for it comes last and keeps its room, so nothing moves when the choice changes. A book page keeps its size and stands in the middle of the sheet.
 - **The preview follows the choice** once the new pages are laid out in the background. If Print is pressed before that, they are laid out first: what is printed is what was chosen.
@@ -47,6 +47,7 @@ How a project becomes pages for paper, a PDF and the screen, and how it becomes 
 - Drawn with 360 dots to an inch at most. A photo is packed anew, so a PDF doesn't say where or when it was taken.
 - A PDF knows what is a title, a paragraph, a footnote or a picture, with the author's description of it, for whoever has it read aloud.
 - Not shown, and said: a picture whose file is missing, damaged or removed, and one inside a footnote.
+- **A note, a caption and whatever is inside them** speak the language of what is right around them, unless they name their own. Hyphens, capitals and quotation marks follow it, as in Word files and e-books.
 
 ## Front and back matter
 
@@ -61,6 +62,8 @@ A paragraph is broken as a whole: each possible set of lines has a cost, and the
 
 Words are broken by the rules of their own language, where macOS has them. Japanese, Chinese and Turkish have none there.
 
+**A speech in a script** is a name and what belongs to it. `Composer` prepares the lines that would stand at the foot and the head of a page if it broke there, and `Paginator` uses them only where it does.
+
 No page begins with the last line of a paragraph or ends with the first one of the next. A heading stays with its text. A footnote begins on the page of its number, and a long one goes on over the next pages.
 
 ## The same on every Mac
@@ -72,4 +75,4 @@ No page begins with the last line of a paragraph or ends with the first one of t
 
 ## Not yet
 
-The page layout of scripts (reported), printed contents, the cover of an e-book.
+Scene numbers of scripts, printed contents, the cover of an e-book.

@@ -58,7 +58,7 @@ The author has seen pictures of the first pages and is happy with them. First li
 
 The rest is a proposal the author can overrule:
 
-- **Two kinds of pages.** Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
+- **Two kinds of pages,** and a script has its own ([SCRIPTS.md](SCRIPTS.md#pages)). Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
 - **The letters of a book are STIX Two Text,** those of a manuscript Times New Roman.
 - **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet. The small line on the writing page follows the same rule. Neither says "Story 2" or "Dedication": a book doesn't. The sidebar still does.
 - **A title page is made from title and author** if there is none, or if nothing is written on it yet. It has no number.
@@ -100,7 +100,7 @@ Chosen by the author, for writing on when something isn't known yet: a name, a s
 
 Asked for by the author: everything that can be typed as a sign, such as `***`, also has a button. Nobody needs to know the signs. The arrangement is the coordinator's proposal.
 
-- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
+- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu. In a page of script inside a book there are a few rows more ([SCRIPTS.md](SCRIPTS.md#a-script-inside-a-novel)).
 - **New scene** is a button of its own beside it, because it is used most.
 - **+** adds parts of the book, and only that: no scene, which has its own button, and nothing the book has already. The Section menu has those.
 - **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
@@ -178,7 +178,8 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 - **"Don't ask again" can be undone** in the app's settings.
 - If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
 - **A Pages document opens in the same way.** Pages has to be on the Mac: it makes a Word copy out of sight, and the author allows that once. Pages never comes to the front by itself, and one that was open stays as it was.
-- The Word or Pages document is never changed. The list of what didn't come across can be read and copied.
+- **A Fountain file opens in the same way,** counted in scenes instead of chapters.
+- The file itself is never changed. The list of what didn't come across can be read and copied.
 - **At first only the marks in the file count:** headings, chapter names, new pages, signs such as `***`, rare blank lines. Nothing has read the story yet. Once the memory has, it can offer places that might begin a new scene, such as a jump in time or a change of place. It offers them only in the view for looking over, with the reason, and never splits anything itself.
 
 **Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.

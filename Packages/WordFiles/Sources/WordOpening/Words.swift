@@ -9,6 +9,8 @@ public struct BookSummary: Hashable, Sendable {
     public let scenes: Int
     /// Only then are scenes worth a word.
     private let isDividedIntoScenes: Bool
+    /// A script is counted in scenes. Whatever holds them, such as acts, comes after that.
+    private let isScript: Bool
     public let words: Int
     /// Parts, a prologue and the like, by name.
     private let others: [String]
@@ -17,7 +19,8 @@ public struct BookSummary: Hashable, Sendable {
 
     /// - Parameter words: if they were counted already.
     public init(_ project: Project, words: Int? = nil) {
-        let usual = ProjectForm.named(project.form).usualSection.role
+        let form = ProjectForm.named(project.form), usual = form.usualSection.role
+        isScript = form.isScript
         let sections = project.outline.sections(in: .body).compactMap { project.sections[$0] }
         // One piece without a title is a text that nothing divides.
         let isWhole = sections.count == 1 && sections[0].title.isEmpty && sections[0].header.role == usual
@@ -29,7 +32,7 @@ public struct BookSummary: Hashable, Sendable {
         many = Self.many(one)
         var counts: [(name: String, count: Int)] = []
         for id in OutlineZone.allCases.filter({ $0 != .unplaced }).flatMap(project.outline.sections(in:)) {
-            guard let role = project.sections[id]?.header.role, role != usual else { continue }
+            guard let role = project.sections[id]?.header.role, role != usual || form.isScript && !isWhole else { continue }
             let name = SectionNames.name(of: role).lowercased()
             if let index = counts.firstIndex(where: { $0.name == name }) { counts[index].count += 1 } else { counts.append((name, 1)) }
         }
@@ -44,15 +47,16 @@ public struct BookSummary: Hashable, Sendable {
     /// "12 chapters, 48,210 words".
     public var title: String {
         let words = WordLine.words(words)
+        if isScript { return "\(scenes == 1 ? "1 scene" : "\(scenes.formatted()) scenes"), \(words)" }
         return chapters == 0 ? "\(words), not divided into \(many)" : "\(chapters == 1 ? "1 \(one)" : "\(chapters.formatted()) \(many)"), \(words)"
     }
 
     /// What else there is, in a sentence. Nil if there is nothing to add.
     public var details: String? {
         var parts = others
-        if isDividedIntoScenes { parts.append("\(scenes.formatted()) scenes") }
+        if isDividedIntoScenes, !isScript { parts.append("\(scenes.formatted()) scenes") }
         if !parts.isEmpty { return "There \(parts[0].hasPrefix("1 ") ? "is" : "are") also \(parts.formatted(.list(type: .and)))." }
-        return chapters == 0 ? "You can divide it when you look it over, or at any time while you write." : nil
+        return chapters == 0 && !isScript ? "You can divide it when you look it over, or at any time while you write." : nil
     }
 }
 

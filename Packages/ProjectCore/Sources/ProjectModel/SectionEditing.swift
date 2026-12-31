@@ -309,12 +309,12 @@ extension ProjectSection {
     }
 
     /// Return at the end of a heading or cue moves on to what normally follows it, as the form says.
-    /// So does Return in one that is still empty.
+    /// So does Return in one that is still empty, and in a script also Return inside one: the rest is no second name.
     @discardableResult
     package mutating func splitBlock(at position: Int, form: ProjectForm, ids: inout IdentityMaker) -> EditMap {
         let wasEmpty = block(location(at: position).block)?.length == 0
         let map = replace(position..<position, with: .paragraphBreak, ids: &ids)
-        if map.start.offset > 0 || wasEmpty, let new = block(map.newEnd.block), new.length == 0,
+        if map.start.offset > 0 || wasEmpty, let new = block(map.newEnd.block), new.length == 0 || form.isOneLine(new.kind),
            let next = form.kind(after: new.kind) {
             updateBlock(new.id) { header in
                 header.kind = next
