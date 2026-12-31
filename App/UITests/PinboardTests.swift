@@ -110,7 +110,8 @@ final class PinboardTests: AppTestCase {
     private var book: String { window.identifier }
     private var list: XCUIElement { window.tables["PeopleAndPlaces"].firstMatch }
     private var card: XCUIElement { window.tables["Card"].firstMatch }
-    /// A sentence the question on a card quotes. One click leads to its words, to change them.
+    /// A sentence the question on a card quotes. Where two don't match, one click leads to its words, to change them. In any
+    /// other question it only shows them.
     private var quoted: XCUIElement { window.buttons.matching(NSPredicate(format: "label CONTAINS 'red hair'")).firstMatch }
 
     private func escape() { app.typeKey(.escape, modifierFlags: []) }
@@ -127,6 +128,13 @@ final class PinboardTests: AppTestCase {
         showPeople()
         thing("Tobin", in: list).click()
         assertComes(card, "His card")
+    }
+    /// Once it is said that the red hair is Tobin's, it doesn't match the black hair two scenes later.
+    private func sayWhoseHairItIs() {
+        let yes = window.buttons["Yes"].firstMatch
+        assertComes(yes, "Whether the red hair is Tobin’s")
+        yes.click()
+        assertComes(window.buttons["Both are right"].firstMatch, "The two sentences that don’t match")
     }
     /// From the menu beside the name on a card.
     private func chooseOnCard(_ title: String) {
@@ -181,6 +189,7 @@ final class PinboardTests: AppTestCase {
         XCTAssertEqual(book, before, "They only looked, and the caret is elsewhere")
 
         // To change them. Now the letter belongs right behind the words, in whichever chapter they are.
+        sayWhoseHairItIs()
         choose("View", "Pinboard")
         assertComes(board, "The board")
         assertComes(quoted, "The sentence in the question")
@@ -306,7 +315,7 @@ final class PinboardTests: AppTestCase {
                 self.assertGoes(self.board, "The board")
             }),
             ("back from looking", .whereTheyWrote, { self.escape(); self.assertComes(self.list, "The list"); self.escape() }),
-            ("words to change, from the board", .onThePage, { self.openTobin(); self.openBoard(); self.quoted.click() }),
+            ("words to change, from the board", .onThePage, { self.openTobin(); self.sayWhoseHairItIs(); self.openBoard(); self.quoted.click() }),
             ("somebody shown on the board, from their card", .nowhere, { self.chooseOnCard("Show on pinboard") }),
             ("somebody dragged there", .nowhere, {
                 self.window.buttons["Back to People and places"].firstMatch.click()

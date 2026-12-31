@@ -20,6 +20,7 @@
 		F10000000000000000000064 /* StoryCards in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000065 /* StoryCards */; };
 		F10000000000000000000067 /* PinboardPage in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000068 /* PinboardPage */; };
 		F10000000000000000000070 /* AskMe in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000071 /* AskMe */; };
+		F1000000000000000000006A /* ListDrops in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000006B /* ListDrops */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -79,6 +80,7 @@
 				F10000000000000000000073 /* PrintedPages in Frameworks */,
 				F10000000000000000000067 /* PinboardPage in Frameworks */,
 				F10000000000000000000070 /* AskMe in Frameworks */,
+				F1000000000000000000006A /* ListDrops in Frameworks */,
 				F10000000000000000000007 /* InventedText in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -157,6 +159,7 @@
 				F10000000000000000000074 /* PrintedPages */,
 				F10000000000000000000068 /* PinboardPage */,
 				F10000000000000000000071 /* AskMe */,
+				F1000000000000000000006B /* ListDrops */,
 				F10000000000000000000008 /* InventedText */,
 			);
 			productName = App;
@@ -217,6 +220,7 @@
 				F10000000000000000000075 /* XCLocalSwiftPackageReference "../Packages/PrintedPages" */,
 				F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */,
 				F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */,
+				F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F10000000000000000000018 /* Products */;
@@ -424,6 +428,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/AskMe;
 		};
+		F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/ListDrops;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -491,6 +499,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */;
 			productName = AskMe;
+		};
+		F1000000000000000000006B /* ListDrops */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */;
+			productName = ListDrops;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
