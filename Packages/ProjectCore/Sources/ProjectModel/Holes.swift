@@ -196,6 +196,11 @@ extension Project {
     /// All that is left open, in the book's order, and then in what has no place yet.
     public var holes: [OpenHole] { outline.all.flatMap { sections[$0]?.holes ?? [] } }
 
+    /// Those in what is printed and exported, which is everything that has its place.
+    public var holesInBook: [OpenHole] {
+        [OutlineZone.front, .body, .back].flatMap(outline.sections).flatMap { sections[$0]?.holes ?? [] }
+    }
+
     /// Says that a hole is none: its brackets are ordinary ones. Or that it is one after all.
     /// - Parameter position: of the opening bracket in its section.
     public mutating func setHole(_ isHole: Bool, at position: Int, in id: SectionID) throws {

@@ -108,6 +108,23 @@ extension ProjectSplitController {
         inspector.holes.focus()
     }
 
+    /// Before the book goes out, to a file or on paper: says once that something is still open, and goes ahead if the
+    /// author wants. What has no place in the book yet stays home, and so do its holes.
+    func afterHoles(_ verb: String, _ work: @escaping () -> Void) {
+        let count = session.project.holesInBook.count
+        guard count > 0, let window = view.window else { return work() }
+        let alert = HoleWords.alert(verb, isOne: count == 1)
+        alert.beginSheetModal(for: window) { [weak self] answer in
+            // The next sheet can only come once this one is gone.
+            alert.window.orderOut(nil)
+            switch answer {
+            case .alertFirstButtonReturn: work()
+            case .alertSecondButtonReturn: self?.showHoles(nil)
+            default: break
+            }
+        }
+    }
+
     private func sayOrdinary(_ hole: OpenHole) {
         guard session.project.holes.contains(hole) else { return NSSound.beep() }
         do {
@@ -130,5 +147,18 @@ extension ProjectSplitController {
         guard editor?.offer(hole) == false else { return focusTextFromList() }
         // The footnote it is in has the keyboard. The list takes it once more after a click.
         DispatchQueue.main.async { [weak self] in self?.editor?.focusNote() }
+    }
+}
+
+enum HoleWords {
+    /// - Parameter verb: what the author is about to do, such as "Export".
+    static func alert(_ verb: String, isOne: Bool) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = isOne ? "There is still a hole in the book" : "There are still holes in the book"
+        alert.informativeText = isOne ? "It goes along as it stands on the page, in its brackets." : "They go along as they stand on the page, in their brackets."
+        alert.addButton(withTitle: "\(verb) anyway")
+        alert.addButton(withTitle: isOne ? "Show it" : "Show them")
+        alert.addButton(withTitle: "Cancel")
+        return alert
     }
 }

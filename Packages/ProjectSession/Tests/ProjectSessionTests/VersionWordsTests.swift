@@ -60,6 +60,17 @@ import Testing
         #expect(!marked(["The same words."], ["The same words."]).hasMarks)
     }
 
+    @Test func bracketsSaidToBeNoHoleAreNoChange() throws {
+        var project = Project(id: ProjectID(UUID())), ids = IdentityMaker()
+        let chapter = try project.addSection(role: .chapter, ids: &ids)
+        try project.type("He wrote [sic] on it.", replacing: 0..<0, in: chapter, ids: &ids)
+        let before = project.sections[chapter]
+        try project.setHole(false, at: 9, in: chapter)
+        #expect(project.sections[chapter] != before)
+        let page = try #require(MarkedSection(from: before, to: project.sections[chapter]))
+        #expect(!page.hasMarks && page.section.plainText == "He wrote [sic] on it.\n" && page.section.holes.isEmpty)
+    }
+
     @Test func aMovedParagraphNeverSharesAnIdentityWithItself() {
         let blocks = (0..<3).map { _ in BlockID(UUID()) }, id = SectionID(UUID())
         let old = section(["First one here.", "Second one here.", "Third one here."], id: id, blocks: blocks)
