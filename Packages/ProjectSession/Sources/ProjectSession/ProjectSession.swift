@@ -123,6 +123,7 @@ public final class ProjectSession {
 
     private enum FileState { case there, gone, unsure }
     private let journalFolder: URL?
+    private let unsettledJournals: [URL]
     private var recording: Task<Void, Never>?
     private var isMemoryUnsaved = false
     private var pending: Task<Void, Never>?
@@ -159,6 +160,7 @@ public final class ProjectSession {
         file = FileKeeper(safeFolder: opened.folders.arriving)
         journal = JournalKeeper(opened.journal)
         journalFolder = opened.journal.folder
+        unsettledJournals = opened.unsettled
         recordedProject = opened.isJournalBehind ? nil : opened.package.project
         heldFromBefore = opened.isJournalBehind ? opened.package.project : nil
         recordedState = opened.package.savedState
@@ -200,6 +202,7 @@ public final class ProjectSession {
         file = FileKeeper(safeFolder: folders.arriving)
         journal = JournalKeeper(nil)
         journalFolder = nil
+        unsettledJournals = []
         recordedProject = project
         ids = IdentityMaker()
         savedProject = project
@@ -631,7 +634,10 @@ public final class ProjectSession {
 
     private func note(_ url: URL) {
         // If this can't be written, the next record sees to it.
-        if let journalFolder, !isClosed { try? JournalClaims.note(url, in: journalFolder) }
+        guard !isClosed else { return }
+        if let journalFolder { try? JournalClaims.note(url, in: journalFolder) }
+        // The author can have thrown one away in the library meanwhile.
+        for folder in unsettledJournals where !JournalClaims.isEmpty(folder) { try? JournalClaims.note(url, in: folder) }
     }
 
     /// Saves a project that has no name yet among the app's own files, away from the main thread.

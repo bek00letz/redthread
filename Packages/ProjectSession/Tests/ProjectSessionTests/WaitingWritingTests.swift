@@ -45,6 +45,42 @@ struct WaitingWritingTests {
         return away
     }
 
+    // MARK: It can't be settled for now
+
+    @Test("A journal that can't be read for now follows its book through saves and renames, and a copy never gets its writing", arguments: [false, true])
+    func unreadable(isMovedFirst: Bool) async throws {
+        let original = try desk.save(InventedText.novel(), as: "Novel"), first = desk.file("Copy"), second = desk.file("Copy again")
+        try FileManager.default.copyItem(at: original, to: first)
+        let before = try desk.open(first)
+        try before.type(" UNSAVED", in: before.chapters[0])
+        await before.flush()
+        desk.letGo()
+        var url = first
+        if isMovedFirst {
+            url = desk.file("Copy moved")
+            try FileManager.default.moveItem(at: first, to: url)
+        }
+        let old = journal().appending(path: "journal")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: old.path)
+        let session = try desk.open(url)
+        #expect(session.waiting == [.unreadable])
+        try session.type(" MORE", in: session.chapters[1])
+        try await session.save(to: url)
+        try FileManager.default.moveItem(at: url, to: second)
+        session.fileMoved(to: second)
+        try session.type(" STILL", in: session.chapters[1])
+        try await session.save(to: second)
+        await session.close()
+        desk.letGo()
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: old.path)
+        #expect(!(try desk.open(original)).wholeText.contains("UNSAVED"))
+        #expect(!desk.unnamedText().contains("UNSAVED"))
+        let again = try desk.open(second)
+        #expect(again.text(again.chapters[1]).contains("STILL"))
+        #expect((again.wholeText + desk.unnamedText()).contains("UNSAVED"))
+    }
+
     // MARK: Its drive is away
 
     @Test("Writing for a file on a drive that is away is in the library, and can be opened as a copy")

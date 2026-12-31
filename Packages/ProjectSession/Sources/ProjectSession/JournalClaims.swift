@@ -89,7 +89,7 @@ enum JournalClaims {
     }
 
     /// Whether there is certainly no journal in a folder. One that cannot be looked at is not an empty one.
-    private static func isEmpty(_ folder: URL) -> Bool {
+    static func isEmpty(_ folder: URL) -> Bool {
         var info = stat()
         return lstat(folder.appending(path: "journal").path, &info) != 0 && errno == ENOENT
     }
@@ -160,8 +160,8 @@ enum JournalClaims {
     ///   - takesOrphans: for a project without a name, also those whose own file is gone.
     static func journals(
         for id: ProjectID, at url: URL?, takesOrphans: Bool, in folders: WorkFolders
-    ) -> (journals: [Found], waiting: [UnsavedWriting], isUnreadable: Bool) {
-        var found: [Found] = [], waiting: [UnsavedWriting] = [], isUnreadable = false
+    ) -> (journals: [Found], waiting: [UnsavedWriting], unreadable: [(folder: URL, claim: Claim)]) {
+        var found: [Found] = [], waiting: [UnsavedWriting] = [], unreadable: [(folder: URL, claim: Claim)] = []
         let file = url.map { (path: path($0), identity: FileIdentity(of: $0)) }
         let isUnnamedToo = FileManager.default.fileExists(atPath: folders.draftFolder(id).path)
         for folder in self.folders(for: id, in: folders) {
@@ -192,12 +192,12 @@ enum JournalClaims {
                 found.append(Found(journal: try RecoveryJournal(folder: folder, setAside: folders.setAside), claim: claim))
             } catch {
                 release(folder)
-                isUnreadable = true
+                unreadable.append((folder, claim))
             }
         }
         func rank(_ claim: Claim) -> Int { claim == .own ? 0 : claim == .heir ? 1 : 2 }
         let inOrder = (0...2).flatMap { wanted in found.filter { rank($0.claim) == wanted } }
-        return (inOrder, waiting, isUnreadable)
+        return (inOrder, waiting, unreadable)
     }
 
     /// A journal nobody has used. It is on disk with the first record.

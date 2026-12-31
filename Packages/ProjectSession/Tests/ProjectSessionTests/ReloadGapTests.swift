@@ -121,7 +121,6 @@ struct ReloadGapTests {
         try session.type(" MINE", in: books.other)
         try await session.save(to: books.here)
         #expect(session.text(books.late) == books.before)
-        #expect(try ProjectPackage.open(books.here).project == session.project, "The open words are in the file")
         try arriveLate(books)
         if isReadAgain {
             try reload(books)
@@ -137,20 +136,92 @@ struct ReloadGapTests {
         #expect(isTidy)
     }
 
-    @Test("It never arrives: the open words are saved", arguments: Gap.allCases)
-    func neverArrives(_ gap: Gap) async throws {
+    private func bytes(_ file: URL) -> Data? {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        return try? Data(contentsOf: file)
+    }
+
+    @Test("A save never writes the older words where newer ones are on their way, and the bar says so until they come", arguments: Gap.allCases, [false, true])
+    func savedMeanwhile(_ gap: Gap, isCrash: Bool) async throws {
         let books = try books(), session = books.session
+        try arrive(books, without: [books.path], gap)
+        let onDisk = gap == .missing ? nil : gap == .empty ? Data() : bytes(books.there.appending(path: books.path))
+        let announced = try ProjectPackage.open(books.there).filesListed[books.path]
+        try reload(books)
+        for word in [" MINE", " MORE"] {
+            try session.type(word, in: books.other)
+            try await session.save(to: books.here)
+            #expect(session.text(books.late) == books.before && !session.hasUnsavedChanges)
+            #expect(session.package.notices.filter { $0.path == books.path }.map(\.kind) == [.stillOnItsWay])
+            #expect(try ProjectPackage.open(books.here).filesListed[books.path] == announced, "The file still says that there are newer ones")
+        }
+        await session.flush()
+        #expect(session.isSafe)
+        if isCrash { await desk.crash(session) } else { await session.close() }
+
+        // It doesn't come for long: the words stay on the page on this Mac, however often the book is opened.
+        for _ in 0..<2 {
+            let again = try desk.open(books.here)
+            #expect(again.text(books.late) == books.before && again.text(books.other).contains("MORE"))
+            #expect(!again.hasUnsavedChanges && again.package.notices.contains { $0.path == books.path && $0.kind == .stillOnItsWay })
+            await again.close()
+        }
+        #expect(bytes(books.file) == onDisk, "Nothing was written in its place")
+        try arriveLate(books)
+        let last = try desk.open(books.here)
+        #expect(last.project.sections[books.late] == (try ProjectPackage.open(books.there).project.sections[books.late]))
+        await last.close()
+        #expect(isTidy)
+    }
+
+    @Test("If the other Mac has the same words in it, they are written: then the file is whole", arguments: Gap.allCases)
+    func sameWords(_ gap: Gap) async throws {
+        let books = try books(isChangedThere: false), session = books.session
         try arrive(books, without: [books.path], gap)
         try reload(books)
         try session.type(" MINE", in: books.other)
         try await session.save(to: books.here)
         #expect(!session.package.notices.contains { $0.path == books.path })
+        #expect(try ProjectPackage.open(books.here).project == session.project)
         await session.close()
-        let again = try desk.open(books.here)
-        #expect(again.text(books.late) == books.before && again.text(books.other).contains("MINE"))
-        #expect(again.project.outline == session.project.outline)
-        await again.close()
         #expect(isTidy)
+    }
+
+    @Test("A copy somewhere else has everything that is on the page")
+    func copy() async throws {
+        let books = try books(), session = books.session, place = desk.file("Copy")
+        try arrive(books, without: [books.path])
+        try reload(books)
+        try session.type(" MINE", in: books.late)
+        await #expect(throws: PackageError.changedOnDisk) { try await session.save(to: books.here) }
+        _ = try session.fileForCopy().write(await session.snapshot(), to: place, isNewPlace: true)
+        let copy = try ProjectPackage.open(place)
+        #expect(copy.project == session.project && copy.notices.allSatisfy { $0.kind == .setAside })
+        await session.close()
+    }
+
+    @Test("Someone is added while the story of the book is still on its way: it isn't written over", arguments: [false, true])
+    func addedToStory(isOpen: Bool) async throws {
+        let books = try books { project, _ in try project.updateItem(project.items[0].id) { $0.name = "Marah" } }
+        var session = books.session
+        if !isOpen { await session.close() }
+        try arrive(books, without: ["story.json"])
+        if isOpen { try reload(books) } else { session = try desk.open(books.here) }
+        try session.change("Add") { project, ids in
+            project.addItem("Tomas", ids: &ids)
+            return nil
+        }
+        await #expect(throws: PackageError.changedOnDisk) { try await session.save(to: books.here) }
+        #expect(!FileManager.default.fileExists(atPath: books.here.appending(path: "story.json").path))
+        await session.flush()
+        #expect(session.isSafe)
+        session.undo()
+        try session.type(" MINE", in: books.other)
+        try await session.save(to: books.here)
+        try arriveLate(books, "story.json")
+        #expect(session.reload(try ProjectPackage.open(books.here)))
+        #expect(session.project.items.map(\.name) == ["Marah"])
+        await session.close()
     }
 
     @Test("The book is closed, or the app is gone, before it arrives", arguments: [false, true], [false, true])
@@ -204,7 +275,9 @@ struct ReloadGapTests {
         try reload(books)
         try session.type(" MINE", in: books.late)
         if isSavedFirst {
-            try await session.save(to: books.here)
+            // The other Mac's words aren't here, so nobody can know what this would replace.
+            await #expect(throws: PackageError.changedOnDisk) { try await session.save(to: books.here) }
+            #expect(!FileManager.default.fileExists(atPath: books.file.path))
             try session.type(" TOO", in: books.late)
         }
         await session.flush()
@@ -235,7 +308,12 @@ struct ReloadGapTests {
         let whole = try ProjectPackage.open(books.there).project
         #expect(session.project.items == (path == "story.json" && !arrives ? before.items : whole.items))
         #expect(session.project.decisions == whole.decisions)
-        #expect(try ProjectPackage.open(books.here).project == session.project)
+        #expect(try ProjectPackage.open(books.here).project.sections == session.project.sections)
+        if !arrives {
+            try arriveLate(books, path)
+            try reload(books)
+        }
+        #expect(try ProjectPackage.open(books.here).project == session.project && session.project.items == whole.items)
         await session.close()
         #expect(isTidy)
     }
@@ -297,7 +375,7 @@ struct ReloadGapTests {
         try await session.save(to: books.here)
         #expect(session.text(books.late).hasPrefix("NEWER") == arrives)
         await session.close()
-        #expect(isTidy)
+        #expect(desk.folders.unnamedProjects().isEmpty && desk.journals.isEmpty == arrives, "What is only on this Mac stays on it")
     }
 
     // MARK: Not listed
@@ -314,7 +392,7 @@ struct ReloadGapTests {
             try session.type(" MINE", in: books.other)
             try await session.save(to: books.here)
             let saved = try ProjectPackage.open(books.here)
-            #expect(saved.project.sections[gone] == nil && saved.project == session.project)
+            #expect(saved.project.sections[gone] == nil && saved.project.outline == session.project.outline)
             try arriveLate(books)
         } else {
             try arrive(books, without: [])
