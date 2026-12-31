@@ -1,3 +1,4 @@
+import BookSamples
 import CoreText
 import Foundation
 import ImageIO

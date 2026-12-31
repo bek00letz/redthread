@@ -1,3 +1,4 @@
+import BookSamples
 import Foundation
 import PDFKit
 import ProjectFile

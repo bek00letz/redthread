@@ -1,20 +1,20 @@
 import Foundation
 import ProjectFile
 import ProjectModel
-@testable import PrintedPages
+import PrintedPages
 
-/// A project with every combination that pages have to carry, in any form. The words are nonsense.
-struct RandomBook {
+/// A project with every combination that pages and e-books have to carry, in any form. The words are nonsense.
+package struct RandomBook {
     private var dice: Dice
     private var ids: IdentityMaker
 
-    init(seed: UInt64) { (dice, ids) = (Dice(seed), IdentityMaker(Dice(seed &+ 1_000_003))) }
+    package init(seed: UInt64) { (dice, ids) = (Dice(seed), IdentityMaker(Dice(seed &+ 1_000_003))) }
 
     /// Wide, tall, tiny, and one whose file is gone.
     private static let pictures: [(name: AssetName, data: Data?)] = [(900, 400), (300, 2000), (20, 16), nil].enumerated().map { number, size in
         (AssetName(data: Data("\(number)".utf8), fileExtension: "png")!, size.map { Drawn.png($0.0, $0.1) })
     }
-    static let picture: PictureReader = { name in
+    package static let picture: PictureReader = { name in
         guard let data = pictures.first(where: { $0.name == name })?.data else { throw CocoaError(.fileNoSuchFile) }
         return data
     }
@@ -30,7 +30,7 @@ struct RandomBook {
     private static let languages: [LanguageTag] = ["ro", "ru", "he", "ar", "ja", "ko", "zh-Hant", "en-GB", "tr", "x-invented", "de"]
     private static let styles: [InlineStyle] = [.emphasis, .strong, .underline, .strikethrough, .smallCaps, .subscript, .superscript, "sparkling"]
 
-    mutating func make(_ form: FormID) throws -> Project {
+    package mutating func make(_ form: FormID) throws -> Project {
         var project = Project(
             id: ids.make(), title: dice.chance(80) ? "The Salt & Ferry" : "", author: dice.chance(70) ? "A. Writer" : "",
             language: dice.pick(["en", "en", "ru", "ro", "he", "de", "ja"]), form: form

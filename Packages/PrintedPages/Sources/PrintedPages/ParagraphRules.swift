@@ -12,6 +12,8 @@ package struct ParagraphRules {
         package var indent = 0.0
         /// Empty lines above it.
         package var above = 0.0
+
+        package init(kind: BlockKind, look: PageDesign.Look) { (self.kind, self.look) = (kind, look) }
     }
 
     private let design: PageDesign

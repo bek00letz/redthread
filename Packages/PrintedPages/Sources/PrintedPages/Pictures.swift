@@ -20,8 +20,8 @@ public struct SetPicture: Hashable, Sendable {
 }
 
 /// How large the pictures of a book are. Only that is kept while pages are laid out, and none of the pictures.
-struct PictureSizes {
-    enum Found {
+package struct PictureSizes {
+    package enum Found {
         case size(CGSize)
         /// Taken out of the project by the author.
         case removed
@@ -31,9 +31,9 @@ struct PictureSizes {
     let reader: PictureReader
     private var known: [AssetName: Found] = [:]
 
-    init(_ reader: @escaping PictureReader) { self.reader = reader }
+    package init(_ reader: @escaping PictureReader) { self.reader = reader }
 
-    mutating func find(_ name: AssetName) -> Found {
+    package mutating func find(_ name: AssetName) -> Found {
         if let found = known[name] { return found }
         let found = autoreleasepool { read(name) }
         known[name] = found
@@ -84,24 +84,38 @@ final class PictureInk {
     }
 
     private func make(_ key: Key) -> CGImage? {
-        guard let data = try? reader(key.name), let source = CGImageSourceCreateWithData(data as CFData, nil),
+        guard let data = try? reader(key.name), let drawn = DrawnPicture(data, longest: key.edge) else { return nil }
+        // A photo stays packed as one. Every dot of it on its own would make a PDF ten times as large.
+        guard drawn.isPhoto, let photo = drawn.photo(quality: 0.9), let provider = CGDataProvider(data: photo as CFData) else { return drawn.image }
+        return CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) ?? drawn.image
+    }
+}
+
+/// Only what a picture shows, upright. Everything else its file says is left behind.
+package struct DrawnPicture {
+    package let image: CGImage
+    package let isPhoto: Bool
+
+    /// - Parameter longest: the most dots along the longer side.
+    package init?(_ data: Data, longest: Int) {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = facts[kCGImagePropertyPixelWidth] as? Int, let height = facts[kCGImagePropertyPixelHeight] as? Int,
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                  kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), key.edge), kCGImageSourceShouldCacheImmediately: true,
+                  kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), longest), kCGImageSourceShouldCacheImmediately: true,
               ] as CFDictionary)
         else { return nil }
-        // A photo stays packed as one. Every dot of it on its own would make a PDF ten times as large.
-        let isPhoto = ["public.jpeg", "public.heic", "public.heif"].contains(CGImageSourceGetType(source) as String?)
-        return isPhoto ? Self.packed(image) ?? image : image
+        self.image = image
+        isPhoto = ["public.jpeg", "public.heic", "public.heif"].contains(CGImageSourceGetType(source) as String?)
     }
 
-    private static func packed(_ image: CGImage) -> CGImage? {
+    package func photo(quality: Double) -> Data? { Self.packed(image, "public.jpeg", [kCGImageDestinationLossyCompressionQuality: quality]) }
+
+    package static func packed(_ image: CGImage, _ type: String, _ how: [CFString: Any] = [:]) -> Data? {
         let data = NSMutableData()
-        guard let target = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
-        guard CGImageDestinationFinalize(target), let provider = CGDataProvider(data: data) else { return nil }
-        return CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        guard let target = CGImageDestinationCreateWithData(data, type as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(target, image, how as CFDictionary)
+        return CGImageDestinationFinalize(target) ? data as Data : nil
     }
 }
