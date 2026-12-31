@@ -186,7 +186,7 @@ public final class PagesController: NSViewController {
             let start = before.firstIndex(of: slot).map { centers[$0] - slot.frame.midX } ?? slot.away
             slot.slide(from: start, to: 0)
         }
-        if isOtherShown, divider.superview != nil, before.count < 2 { divider.fadeIn() }
+        if isOtherShown, divider.superview != nil, before.count < 2 { divider.fadeIn(Motion.slide) }
         for slot in leaving {
             slot.slide(from: slot.slidBy, to: slot.away) { [weak self, weak slot] in
                 guard let self, let slot, self.leaving.contains(slot) else { return }
