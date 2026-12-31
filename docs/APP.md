@@ -34,7 +34,7 @@
 - **The page gets its room first.** `PageLook.comfortableWidth` says how much that is at the chosen text size. If the sidebar no longer fits beside it, it goes away, and comes back when it fits (`SidebarFit`). Hiding it by hand is remembered, for every window. Going away for want of room never is.
 - **`showOrHideSidebar` is the command,** in the menu and in the toolbar. AppKit's `toggleSidebar` is also answered by the window of an open popover, which says there is no sidebar and switches the button off. That button takes no other command, so the toolbar has its own.
 - **`onceSidesAreThere` waits until the sides have stopped moving.** A popover doesn't open from a button that is still outside the window.
-- **After a click in a list, `focusTextFromList` gives the page the keyboard.** The list takes it for itself once more when the click is done, so it is given twice. The same goes for a row dropped on a page. A click that must leave the keyboard where it is, as with Option, has to be declined in `acceptsFirstResponder`: AppKit asks that before `mouseDown`.
+- **After a click in a list, `focusTextFromList` gives the page the keyboard.** The list takes it for itself once more when the click is done, so it is given twice. The same goes for a row dropped on a page. A click that must leave the keyboard where it is, as with Option, has to be declined in `acceptsFirstResponder`: AppKit asks that before `mouseDown`. A page in the panel that comes after a click in the one before gets it twice as well (`PeopleController.turn`). Otherwise a list out of sight would hold it.
 - **Double-click, or Rename in a menu, names a row in place.** Return keeps the name, Escape doesn't. While someone types there, the list doesn't change under them.
 
 ## The inspector
@@ -67,7 +67,7 @@
 - **The panel changes only while `WritingAttention` allows `.onApp`,** and comes up to date when the author `turned`. Anything new in it has to go through `refresh`, which asks for this. An answer or its undo is no writing. While the author looks at the panel, a row that leads to another chapter leaves the card as it is.
 - **`CardVisit` decides what a card may ask:** one question each time it is opened. It is in `StoryCards`, with its test.
 - **Which card is open is remembered while the book is open,** and nowhere else.
-- **`TellApartPage` stands in the place of the card** while the author tells people with one name apart. What it says is a `NamesakeList` from `StoryCards`. `PeopleController.separation` is what they said so far. It goes along with a new reading and is gone when they leave the page.
+- **`TellApartPage` stands in the place of the card** while the author tells people with one name apart. What it says is a `NamesakeList` from `StoryCards`. `PeopleController.separation` is what they said so far. It goes along with a new reading and is gone when they leave the page. It takes the keyboard when it opens, also from the page, because its numbers and Escape are keys.
 - **A rehearsal reads without a language model,** so UI tests find the same people on every Mac (`PeopleTests`, sample `cast`).
 
 ## Two pages
