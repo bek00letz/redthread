@@ -9,6 +9,8 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
     public struct Quote: Hashable, Sendable {
         public let sentence: FoundSentence
         public let place: StoryCard.Place
+        /// "Concluded: short", if it is about that and not about the words themselves.
+        public let concluded: String?
         /// The fact on the same card that the sentence is about. Whatever can be said about it is said there.
         public let row: StoryCard.Row.ID?
     }
@@ -83,10 +85,10 @@ public struct CardQuestion: Hashable, Sendable, Identifiable {
         quotes = passages.enumerated().compactMap { index, passage in
             let now = follow(passage)
             guard now.passage != nil, let section = now.section, let sentence = reading.sentence(around: passage) else { return nil }
-            let fact = facts.isEmpty ? nil : reading.facts(about: entity.id).first { $0.id == facts[index].id || $0.alsoAt.contains(facts[index].words) }
+            let fact = facts.isEmpty ? nil : reading.facts(about: entity.id).first { $0.id == facts[index].id || $0.conclusion == facts[index].conclusion && $0.alsoAt.contains(facts[index].words) }
             return Quote(sentence: sentence, place: .init(
                 passage: now.passage, section: section, chapter: chapter(section), isBeingReadAgain: now.isBeingReadAgain
-            ), row: fact.map { .fact($0.id) })
+            ), concluded: facts.isEmpty ? nil : facts[index].conclusion.map { CardWords.concluded($0) }, row: fact.map { .fact($0.id) })
         }
         if quotes.isEmpty, !passages.isEmpty { return nil }
     }

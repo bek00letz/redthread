@@ -67,7 +67,7 @@ extension BookReader {
         case (.whose(let fact), .one(let who)): return [.fact(.fact(try now(fact.words), of: who, fact.kind), called: try name(who))]
         case (.whose(let fact), .notOne(let who)): return [.fact(.notAbout(try now(fact.words), who), called: try name(who))]
         case (.whose(let fact), _): return [.fact(.notAFact(try now(fact.words)))]
-        case (.twoFacts(let pair), _): return [.fact(.bothRight(try now(pair.first.words), try now(pair.second.words)))]
+        case (.twoFacts(let pair), _): return [.fact(.bothRight(try now(pair.first.words), try now(pair.second.words), pair.first.conclusion, pair.second.conclusion))]
         case (.dates(let mismatch), _): return [.time(.fits(try mismatch.passages.map(now)))]
         case (.countedFrom(let distance), .from(let words)): return [.time(.distance(try now(distance.passage), from: try now(words)))]
         case (.countedFrom, _): throw AnswerProblem.notAnAnswer
@@ -82,9 +82,9 @@ extension BookReader {
     public func keep(_ answers: [FactAnswer]) throws {
         let kept = try answers.map { answer in
             let (who, words): (ItemID?, [Passage]) = switch answer {
-            case .fact(let words, of: let who, _), .notAbout(let words, let who): (who, [words])
-            case .notAFact(let words): (nil, [words])
-            case .bothRight(let one, let two): (nil, [one, two])
+            case .fact(let words, of: let who, _, _), .notAbout(let words, let who, _): (who, [words])
+            case .notAFact(let words, _): (nil, [words])
+            case .bothRight(let one, let two, _, _): (nil, [one, two])
             }
             guard words.allSatisfy(session.project.stillReads) else { throw AnswerProblem.wordsChanged }
             return Kept.fact(answer, called: try who.map(name))
@@ -92,8 +92,8 @@ extension BookReader {
         let made = try keep(kept)
         for answer in answers {
             switch answer {
-            case .notAbout(let words, let who): settleDoubts(about: words, of: who, by: made)
-            case .notAFact(let words): settleDoubts(about: words, by: made)
+            case .notAbout(let words, let who, let conclusion): settleDoubts(about: words, conclusion, of: who, by: made)
+            case .notAFact(let words, let conclusion): settleDoubts(about: words, conclusion, by: made)
             case .fact, .bothRight: break
             }
         }
@@ -103,14 +103,22 @@ extension BookReader {
 
     /// A contradiction is over as soon as one of its sides is about somebody else, or was misread.
     /// - Parameter who: nil if the words are about nobody.
-    private func settleDoubts(about words: Passage, of who: ItemID? = nil, by decisions: [DecisionID]) {
+    private func settleDoubts(about words: Passage, _ conclusion: Conclusion? = nil, of who: ItemID? = nil, by decisions: [DecisionID]) {
         for question in reading?.questions ?? [] {
-            switch question.subject {
-            case .twoFacts, .dates: break
-            case .who, .whose, .countedFrom: continue
-            }
             guard who.map(question.about.contains) ?? true else { continue }
-            let isMeant = question.passages.contains { place(of: $0).passage.map { $0.block == words.block && $0.range.overlaps(words.range) } ?? false }
+            let isMeant = switch question.subject {
+            case .twoFacts(let pair):
+                [pair.first, pair.second].contains { fact in
+                    guard let now = place(of: fact.words).passage else { return false }
+                    var fact = fact
+                    fact.words = now
+                    return fact.isDenied(at: words, conclusion)
+                }
+            // A date is in the words themselves.
+            case .dates:
+                conclusion == nil && question.passages.contains { place(of: $0).passage.map { $0.block == words.block && $0.range.overlaps(words.range) } ?? false }
+            case .who, .whose, .countedFrom: false
+            }
             if isMeant { settled(question, by: decisions) }
         }
     }
@@ -204,7 +212,7 @@ extension BookReader {
                 case .dismissed(let asked):
                     made.append(project.addDecision(
                         .neverAsk, passages: asked.passages, answer: asked.kind.name, names: asked.names.map { ExactString($0) },
-                        in: asked.names.isEmpty ? nil : asked.world, ids: &ids
+                        in: asked.names.isEmpty ? nil : asked.world, conclusions: asked.conclusions, ids: &ids
                     ))
                 }
             }

@@ -15,8 +15,16 @@ struct Clashes {
         var beside: Set<String>
     }
 
-    func pairs(besides answers: [FactAnswer]) -> [Pair] {
-        let fine = answers.compactMap { answer in if case .bothRight(let one, let two) = answer { (one, two) } else { nil } }
+    /// - Parameter named: those that somebody else who read the book holds against each other.
+    func pairs(besides answers: [FactAnswer], and named: [ReadFacts.Two] = []) -> [Pair] {
+        typealias Side = (words: Passage, conclusion: Conclusion?)
+        let fine: [(Side, Side)] = answers.compactMap { answer in
+            if case .bothRight(let one, let two, let first, let second) = answer { ((one, first), (two, second)) } else { nil }
+        }
+        func isFine(_ one: Fact, _ two: Fact) -> Bool {
+            func isMeant(_ side: Side, _ fact: Fact) -> Bool { side.conclusion == fact.conclusion && side.words.isMeant(by: fact.words) }
+            return fine.contains { isMeant($0, one) && isMeant($1, two) || isMeant($1, one) && isMeant($0, two) }
+        }
         let pages = Dictionary(finders.map { ($0.page.block, $0.page) }, uniquingKeysWith: { first, _ in first })
         var result: [Pair] = []
         // Only what the story itself tells as so, about somebody certain, and not as already past.
@@ -24,22 +32,42 @@ struct Clashes {
         for (owner, facts) in plain {
             for (language, contrast) in languages.flatMap({ language in language.contrasts.map { (language, $0) } }) {
                 let values = facts.compactMap { fact in
-                    pages[fact.words.block].flatMap { $0.language.code == language.code ? value(of: fact, on: $0, contrast) : nil }
+                    pages[fact.words.block].flatMap { $0.language.code == language.code ? Self.saying(fact, $0) : nil }.flatMap { value(of: fact, on: $0, contrast) }
                 }
                 guard values.count > 1, !isChanged(contrast, of: owner) else { continue }
                 for (index, one) in values.enumerated() {
                     guard let other = values[..<index].first(where: { $0.families.isDisjoint(with: one.families) && $0.beside == one.beside && isOneThing($0.fact, one.fact) }),
                           !result.contains(where: { $0.first.id == other.fact.id || $0.second.id == one.fact.id }) else { continue }
-                    let isFine = fine.contains { pair in
-                        pair.0.isMeant(by: other.fact.words) && pair.1.isMeant(by: one.fact.words)
-                            || pair.1.isMeant(by: other.fact.words) && pair.0.isMeant(by: one.fact.words)
-                    }
-                    if !isFine { result.append(Pair(first: other.fact, second: one.fact)) }
+                    if !isFine(other.fact, one.fact) { result.append(Pair(first: other.fact, second: one.fact)) }
                 }
             }
         }
+        // The same two conclusions are one question, however many sentences lead to them.
+        var asked = Set(result.map { [Claim($0.first), Claim($0.second)] as Set })
+        for two in named {
+            func fact(_ one: ReadFacts.One) -> Fact? {
+                plain[.item(one.about)]?.first { fact in
+                    fact.words.block == one.words.block && fact.words.range.overlaps(one.words.range)
+                        && (fact.conclusion == one.conclusion || fact.conclusion == nil && one.conclusion == Conclusion(one.words.quote.string))
+                }
+            }
+            guard two.first.about == two.second.about, let one = fact(two.first), let other = fact(two.second), one.id != other.id,
+                  asked.insert([Claim(one), Claim(other)]).inserted, !isFine(one, other) else { continue }
+            result.append(isBefore(one, other) ? Pair(first: one, second: other) : Pair(first: other, second: one))
+        }
         let order = Dictionary(facts.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         return result.sorted { (order[$0.second.id] ?? 0) < (order[$1.second.id] ?? 0) }
+    }
+
+    /// What a fact says about somebody: its conclusion, or its own words where they stand.
+    private struct Claim: Hashable {
+        var owner: Who?, conclusion: Conclusion?, id: Fact.ID?
+        init(_ fact: Fact) { (owner, conclusion, id) = (fact.owner, fact.conclusion, fact.conclusion == nil ? fact.id : nil) }
+    }
+
+    private func isBefore(_ one: Fact, _ two: Fact) -> Bool {
+        func place(_ fact: Fact) -> (Int, Int) { (finders.firstIndex { $0.page.block == fact.words.block } ?? .max, fact.words.range.lowerBound) }
+        return place(one) < place(two)
     }
 
     /// Red hair the author put under what somebody carries is no hair of theirs. What was only sorted says less.
@@ -54,9 +82,18 @@ struct Clashes {
         }
     }
 
+    /// Where it stands what a fact says: on its page, and for a conclusion on a small one of its own. The words that it rests
+    /// on say it in some other way.
+    private static func saying(_ fact: Fact, _ page: Page) -> Page? {
+        guard let conclusion = fact.conclusion else { return page }
+        let block = TextBlock(id: page.block, text: ExactString(conclusion.text))
+        let source = Page.Source(block: block, tag: page.source.tag, isAside: false, names: [], sceneInSection: 0)
+        return Page(source, section: page.section, world: page.world, scene: page.scene, language: page.language, time: TimeReader())
+    }
+
     /// The value a fact gives, such as "green" for the eyes. Nil when it says nothing of the kind, or two things at once.
     private func value(of fact: Fact, on page: Page, _ contrast: FactLanguage.Contrast) -> Value? {
-        let words = page.tokens.indices.filter { page.tokens[$0].range.overlaps(fact.words.range) }
+        let words = page.tokens.indices.filter { fact.conclusion != nil || page.tokens[$0].range.overlaps(fact.words.range) }
         func part(_ index: Int) -> String? { page.value("bodyPart", index) ?? page.value("mark", index).map { _ in page.tokens[index].key } }
         guard let thing = words.first(where: { part($0).map(contrast.things.contains) ?? false }),
               // "One green eye" leaves room for another.

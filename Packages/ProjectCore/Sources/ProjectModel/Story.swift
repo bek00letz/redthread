@@ -124,6 +124,13 @@ public struct Decision: Hashable, Sendable, Identifiable {
         /// The words in the passages don't match, and that's how it should be.
         public static let stillFits: Kind = "still-fits"
 
+        // The same four about what was concluded from the words, and not about the words themselves. They have names of
+        // their own, because a program that doesn't know `conclusions` would take the others to be about all of the words.
+        public static let concludedFact: Kind = "concluded-fact"
+        public static let concludedNotAbout: Kind = "concluded-not-about"
+        public static let concludedMisread: Kind = "concluded-misread"
+        public static let concludedStillFits: Kind = "concluded-still-fits"
+
         // When things happen.
         /// The date the story hangs on.
         public static let timeAnchor: Kind = "time-anchor"
@@ -157,12 +164,14 @@ public struct Decision: Hashable, Sendable, Identifiable {
     public var comesBack: CalendarDay?
     /// Really happened, so it stays when the story moves.
     public var isReal: Bool
+    /// What was concluded from each passage, in the same order. Empty text where the words themselves are meant.
+    public var conclusions: [ExactString]
     public var extras: JSONObject
 
     public init(
         id: DecisionID, kind: Kind, subjects: [Subject] = [], passages: [Passage] = [],
         answer: ExactString = "", names: [ExactString] = [], world: WorldID? = nil, comesBack: CalendarDay? = nil,
-        isReal: Bool = false, extras: JSONObject = JSONObject()
+        isReal: Bool = false, conclusions: [ExactString] = [], extras: JSONObject = JSONObject()
     ) {
         self.id = id
         self.kind = kind
@@ -173,6 +182,7 @@ public struct Decision: Hashable, Sendable, Identifiable {
         self.world = world
         self.comesBack = comesBack
         self.isReal = isReal
+        self.conclusions = conclusions
         self.extras = extras
     }
 }
@@ -283,6 +293,14 @@ extension Decision: Storable {
         }
         isReal = fields.rest["real"] == .bool(true)
         if isReal { _ = fields.value("real") }
+        conclusions = []
+        if case .array(let values)? = fields.rest["conclusions"], !values.isEmpty {
+            let texts = values.compactMap { value in if case .string(let text) = value { text } else { nil } }
+            if texts.count == values.count {
+                conclusions = texts
+                _ = fields.value("conclusions")
+            }
+        }
         extras = fields.rest
     }
 
@@ -297,6 +315,7 @@ extension Decision: Storable {
         fields.set("world", world)
         fields.set("comesBack", text: comesBack.map { ExactString($0.description) })
         if isReal { fields.set("real", .bool(true)) }
+        fields.set("conclusions", texts: conclusions)
         return fields.finish(extras)
     }
 }

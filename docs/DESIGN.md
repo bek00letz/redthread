@@ -194,6 +194,7 @@ Decided by the author: cards are coloured by kind, and both kinds and colours ca
 Decided by the author from mockups.
 
 - **Facts first.** Short labelled facts, each with its chapter. Clicking one goes to its sentence.
+- **What is only concluded says so.** "Short" stands in the letters of the app, not of the book, and below it "Concluded from" with the author's words. Everything else about the row is the same.
 - **In your head** is a part of the same card, for what the author knows and has not written. Each note says whether it is on the page yet.
 - **Doubt is a question on the card,** such as "Is this about Ilse?", with Yes and No. It never interrupts writing.
 - **A small × on every question** is for not wanting it, whatever the reason: it doesn't matter, it is about something else, or the app misread. It is not asked again unless those words change, and undo brings it back. It takes nothing off the card. Leaving the card without an answer is "not now", so that needs no button: the question is there the next time.

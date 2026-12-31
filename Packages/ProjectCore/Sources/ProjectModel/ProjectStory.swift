@@ -111,11 +111,11 @@ extension Project {
     public mutating func addDecision(
         _ kind: Decision.Kind, about subjects: [Subject] = [], passages: [Passage] = [],
         answer: ExactString = "", names: [ExactString] = [], in world: WorldID? = nil, comesBack: CalendarDay? = nil,
-        isReal: Bool = false, ids: inout IdentityMaker
+        isReal: Bool = false, conclusions: [ExactString] = [], ids: inout IdentityMaker
     ) -> DecisionID {
         let decision = Decision(
             id: ids.make(), kind: kind, subjects: subjects, passages: passages, answer: answer,
-            names: names, world: world, comesBack: comesBack, isReal: isReal
+            names: names, world: world, comesBack: comesBack, isReal: isReal, conclusions: conclusions
         )
         decisions.append(decision)
         return decision.id

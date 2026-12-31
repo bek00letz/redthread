@@ -4,7 +4,7 @@ import StoryCards
 
 /// A line of the author's words or a name, and quietly below it where that is.
 final class WordsCell: NSTableCellView, ListCell {
-    enum Style { case name, quote, card }
+    enum Style { case name, quote, concluded, card }
 
     private let words = RowWords(wrappingLabelWithString: ""), line = NSTextField(wrappingLabelWithString: "")
     private let more = NSButton()
@@ -17,13 +17,14 @@ final class WordsCell: NSTableCellView, ListCell {
         identifier = Self.id(style, textSize)
         let scale = textSize / PageLook.usualSize
         switch style {
-        case .name, .card: words.font = .systemFont(ofSize: max(12, (NSFont.preferredFont(forTextStyle: .body).pointSize * scale).rounded()), weight: .medium)
+        case .name, .concluded, .card: words.font = .systemFont(ofSize: max(12, (NSFont.preferredFont(forTextStyle: .body).pointSize * scale).rounded()), weight: .medium)
         // The author's own words, in the letters of the book.
         case .quote: words.font = PageLook.font(max(14, (textSize * 0.82).rounded()))
         }
         line.font = .preferredFont(forTextStyle: .subheadline)
         words.maximumNumberOfLines = style == .quote ? 4 : 2
-        line.maximumNumberOfLines = 2
+        // Below a conclusion stand the words it comes from.
+        line.maximumNumberOfLines = style == .concluded ? 5 : 2
         for label in [words, line] {
             label.isSelectable = false
             label.isSpoken = label === words

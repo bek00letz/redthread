@@ -92,7 +92,7 @@ extension BookQuestion {
     }
 
     private init(_ pair: Pair) {
-        id = "facts \(Self.name(pair.first.words)) \(Self.name(pair.second.words))"
+        id = "facts \(Self.name(pair.first)) \(Self.name(pair.second))"
         subject = .twoFacts(pair)
         about = pair.first.owner?.item.map { [$0] } ?? []
         passages = [pair.first.words, pair.second.words]
@@ -118,6 +118,7 @@ extension BookQuestion {
 
     /// The paragraph and the words, not the position, which changes with every word before it.
     private static func name(_ passage: Passage) -> String { "\(passage.block) “\(passage.quote)”" }
+    private static func name(_ fact: Fact) -> String { name(fact.words) + (fact.conclusion.map { " (\($0.key))" } ?? "") }
 }
 
 extension Who {

@@ -66,6 +66,7 @@ What the model refuses is not asked again until the words or the model change. W
 | Any of them | don't ask this | `never-ask` |
 
 - **"Not now" is no answer.** Nothing is kept, and the question stays. A `later` from an older book still counts until its day.
+- **About a conclusion** the same answers are kept as `concluded-fact`, `concluded-not-about`, `concluded-misread` and `concluded-still-fits`, and only end what was asked about that conclusion ([FACTS.md](FACTS.md#what-another-reader-concludes)).
 - **A fact that is wrong ends its questions.** `keep` takes several answers as one undo, for a line on a card that stands for several places. After `not-about` or `misread`, two facts or dates that rested on those words are no longer asked about, before the next reading too.
 - **`reader.reading.spellings`** has the names in the book word by word, with their possessives, for a spelling checker. Only sure ones: the author's, or those written the same way more than once. It is worked out with the reading, so looking a word up costs nothing. `BookReader` hands them to the session (`KnownNames`), and every text view asks there.
 - **Without being asked** the author can say all of this too, with `keep`: a fact they point at, the date the story hangs on, real history, two things at the same time, a birth. The passages are of the text as it is now.

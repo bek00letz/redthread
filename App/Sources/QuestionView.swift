@@ -228,7 +228,11 @@ final class QuoteView: NSView {
         label.maximumNumberOfLines = 5
         label.cell?.truncatesLastVisibleLine = true
         label.toolTip = text.string
-        line.stringValue = quote.place.chapter
+        let below = [quote.concluded, quote.place.chapter].compactMap { $0 }
+        line.usesSingleLineMode = false
+        line.maximumNumberOfLines = below.count
+        line.stringValue = below.joined(separator: "\n")
+        line.toolTip = quote.concluded
         line.font = .preferredFont(forTextStyle: .subheadline)
         line.textColor = RowLook.quiet
         line.lineBreakMode = .byTruncatingTail
@@ -247,7 +251,7 @@ final class QuoteView: NSView {
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("\(text.string), \(quote.place.chapter)")
+        setAccessibilityLabel(([text.string] + below).joined(separator: ", "))
         setAccessibilityHelp("Goes to these words")
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }
