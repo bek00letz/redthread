@@ -29,7 +29,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private let titleField = PageTitle()
     private let nameLabel = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "Start writing")
-    private var look: PageLook
+    private(set) var look: PageLook
     private var shown = ShownText()
 
     /// What the view did to its text and the model has not heard of yet, as one replaced range.
@@ -44,8 +44,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private var selectionBefore: Range<Int>?
     /// Where the last change left the caret. Anywhere else, the author moved it.
     private var expected: NSRange?
-    /// Styles chosen with no text selected. They apply to what is typed next.
-    private var nextStyles: Set<InlineStyle>?
+    /// Styles and a language chosen with no text selected. They apply to what is typed next.
+    private var nextMarks: Marks?
     /// Where the author was in the sections they left.
     private var visited: [SectionID: WritingPlace] = [:]
 
@@ -139,12 +139,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func fill() {
         guard let section = session.project.sections[section] else { return }
         isShowing = true
-        shown.fill(storage, with: section, look)
+        shown.fill(storage, with: section, language, look)
         isShowing = false
         pending = nil
         touched = nil
         isComposing = false
-        nextStyles = nil
+        nextMarks = nil
         updateTitle()
         layOutPage()
         updateHint(isAnimated: false)
@@ -163,7 +163,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private func updateHint(isAnimated: Bool) {
         let isEmpty = storage.length <= 1 && session.isEditable
         guard isEmpty == hint.isHidden || hint.alphaValue != (isEmpty ? 1 : 0) else { return }
-        if isEmpty || !isAnimated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if isEmpty || !isAnimated || Motion.isReduced {
             hint.alphaValue = isEmpty ? 1 : 0
             hint.isHidden = !isEmpty
             return
@@ -288,6 +288,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         onMove()
     }
 
+    /// Shows a place the session named, moving the page only if it is out of view.
+    public func go(to place: Place) {
+        show(place.section)
+        select(place.range)
+        page.scrollRangeToVisible(page.selectedRange())
+        onMove()
+    }
+
     private func scrollToTop() {
         let clip = scroll.contentView
         clip.scroll(to: NSPoint(x: 0, y: -clip.contentInsets.top))
@@ -308,13 +316,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let clip = scroll.contentView
         let y = line.minY + page.topMargin - look.sceneGap - clip.contentInsets.top
         let target = clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: y), size: clip.bounds.size)).origin
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || view.window == nil {
+        if Motion.isReduced || view.window == nil {
             clip.scroll(to: target)
         } else {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.32
-                // Starts fast and settles without overshooting, like a spring that is fully damped.
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
+                Motion.settle(context)
                 clip.animator().setBoundsOrigin(target)
             }
         }
@@ -333,6 +339,27 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             section: section, caret: current.spot(at: selection.location), selected: selection.length,
             top: top.map { current.spot(at: $0.position) }, topDistance: top.map { Double($0.distance) } ?? 0
         )
+    }
+
+    /// The same, held by the line the caret is in. For a change of the order, which can take the words around it
+    /// somewhere else: what the author is looking at then stays where it was. Out of view, the top line has to do.
+    public var placeByCaret: WritingPlace {
+        var place = self.place
+        let caret = page.selectedRange().location
+        guard storage.length > 0, caret < storage.length else { return place }
+        let line = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: caret), effectiveRange: nil)
+        let distance = line.minY + page.topMargin - visibleTop
+        let clip = scroll.contentView
+        guard distance > -line.height, distance < clip.bounds.height - clip.contentInsets.top else { return place }
+        place.top = place.caret
+        place.topDistance = Double(distance)
+        return place
+    }
+
+    /// The selected characters, as the session names them.
+    public var selection: Place {
+        let range = page.selectedRange()
+        return Place(section: section, range: range.location..<range.upperBound)
     }
 
     /// The scene the caret is in, or nil in a section's opening.
@@ -381,8 +408,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         guard isViewLoaded else { return }
         guard session.project.sections[section] != nil else {
             // The section on the page is gone, for example because adding it was undone.
-            let all = session.project.outline.all
-            var next = all.first
+            var next = session.project.nearest(to: section, in: change.previous)
             if case .travel(let place?) = change.cause, session.project.sections[place.section] != nil { next = place.section }
             if let next { show(next, at: visited[next]) }
             return
@@ -408,11 +434,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let composing = page.hasMarkedText() ? page.markedRange() : nil
         isShowing = true
         isUpToDate = true
-        let starts = shown.sceneStarts
-        shown.update(storage, to: current, look, touched: touched, composing: composing)
+        let marks = shown.drawn
+        shown.update(storage, to: current, language, look, touched: touched, composing: composing)
         touched = nil
         isShowing = false
-        if shown.sceneStarts != starts { page.needsDisplay = true }
+        if shown.drawn != marks { page.needsDisplay = true }
         let oldTitle = titleField.stringValue, oldName = nameLabel.stringValue
         updateTitle()
         if titleField.stringValue != oldTitle || nameLabel.stringValue != oldName { layOutPage() }
@@ -477,7 +503,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             // The project refused, so the page goes back to what the project has.
             fill()
         }
-        if !isComposing { nextStyles = nil }
+        if !isComposing { nextMarks = nil }
     }
 
     /// Hands one replaced range to the project.
@@ -509,12 +535,15 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
                     from: before.isEmpty && before.lowerBound == old.upperBound ? old.upperBound : old.lowerBound,
                     to: old.lowerBound
                 )
-        let id = section, styles = nextStyles
+        let id = section, marks = nextMarks
         try session.change(isTyping || wasComposing ? "Typing" : "Delete", run: run, at: Place(section: id, range: before)) {
             project, ids in
             try project.type(text, replacing: old, in: id, ids: &ids)
-            if let styles, isTyping {
-                try project.mark(old.lowerBound..<end, in: id) { $0.styles = styles }
+            if let marks, isTyping {
+                try project.mark(old.lowerBound..<end, in: id) {
+                    $0.styles = marks.styles
+                    $0.language = marks.language
+                }
             }
             return Place(section: id, range: newEnd..<newEnd)
         }
@@ -536,8 +565,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         return units
     }
 
-    /// Ends composing and hands over anything the view still holds, before something else changes the text.
-    private func finishTyping() {
+    /// Ends composing and hands over anything the view still holds, before something else changes the project.
+    public func finishTyping() {
         if page.hasMarkedText() {
             page.unmarkText()
             page.inputContext?.discardMarkedText()
@@ -551,22 +580,58 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     ) {
         finishTyping()
         guard session.isEditable else { return NSSound.beep() }
-        let selection = page.selectedRange()
-        let range = selection.location..<selection.upperBound, id = section
+        let place = selection
         do {
-            let after = try session.change(name, at: Place(section: id, range: range)) { project, ids in
-                let caret = try body(&project, &ids, id, range)
-                return Place(section: id, range: caret..<caret)
+            let after = try session.change(name, at: place) { project, ids in
+                let caret = try body(&project, &ids, place.section, place.range)
+                return Place(section: place.section, range: caret..<caret)
             }
-            nextStyles = nil
+            nextMarks = nil
             if let after { select(after.range) }
+            showNextLetter()
             page.scrollRangeToVisible(page.selectedRange())
         } catch {
             NSSound.beep()
         }
     }
 
+    /// Runs a command that leaves the words and the selection as they are.
+    func changeLooks(_ name: String, _ body: (inout Project, SectionID, Range<Int>) throws -> Void) {
+        finishTyping()
+        guard session.isEditable else { return NSSound.beep() }
+        let place = selection
+        do {
+            try session.change(name, at: place) { project, _ in
+                try body(&project, place.section, place.range)
+                return place
+            }
+            select(place.range)
+            showNextLetter()
+        } catch {
+            NSSound.beep()
+        }
+    }
+
+    /// In an empty paragraph the caret takes the size of what will stand there.
+    private func showNextLetter() {
+        let caret = page.selectedRange()
+        guard caret.length == 0, caret.location < storage.length,
+              (storage.string as NSString).character(at: caret.location) == 0x0A,
+              caret.location == 0 || (storage.string as NSString).character(at: caret.location - 1) == 0x0A
+        else { return }
+        let look = storage.attributes(at: caret.location, effectiveRange: nil)
+        page.typingAttributes = look.filter { [.font, .foregroundColor, .paragraphStyle].contains($0.key) }
+    }
+
+    /// Return. A line that only says *** becomes a scene break.
     func insertParagraphBreak() {
+        if let line = sceneBreakLine {
+            return perform("New scene") { project, ids, id, _ in
+                try project.type("", replacing: line.part, in: id, ids: &ids)
+                try project.splitScene(at: line.part.lowerBound, in: id, ids: &ids)
+                return project.sections[id]?.position(of: line.block) ?? line.part.lowerBound
+            }
+        }
         perform("Typing") { project, ids, id, range in
             if !range.isEmpty { try project.type("", replacing: range, in: id, ids: &ids) }
             try project.splitBlock(at: range.lowerBound, in: id, ids: &ids)
@@ -574,13 +639,27 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         }
     }
 
+    /// The whole line the caret is at the end of, if it stands for a scene break.
+    private var sceneBreakLine: (block: BlockID, part: Range<Int>)? {
+        finishTyping()
+        let place = selection
+        guard place.range.isEmpty, place.range.lowerBound >= Self.sceneBreak.count,
+              let current = session.project.sections[section],
+              let block = current.blocks(touching: place.range).first?.block, block.plainText == Self.sceneBreak,
+              let start = current.position(of: block.id), start + block.length == place.range.lowerBound
+        else { return nil }
+        return (block.id, start..<(start + block.length))
+    }
+
+    private static let sceneBreak = "***"
+
     func leaveUpwards() { focusTitle() }
 
     // MARK: Styles
 
     func isOn(_ style: InlineStyle) -> Bool {
         let range = page.selectedRange()
-        if range.length == 0 { return styles(at: range.location).contains(style) }
+        if range.length == 0 { return marks(at: range.location).styles.contains(style) }
         var isOn = true, hasText = false
         storage.enumerateAttribute(.textMarks, in: range) { value, run, stop in
             // Line breaks carry no marks.
@@ -595,14 +674,28 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         return isOn && hasText
     }
 
-    /// The styles typing at a position would have: those of the letter before it, in the same paragraph.
-    private func styles(at position: Int) -> Set<InlineStyle> {
-        if let nextStyles { return nextStyles }
+    /// The marks typing at a position would have: those of the letter before it, in the same paragraph.
+    private func marks(at position: Int) -> Marks {
+        if let nextMarks { return nextMarks }
         let text = storage.string as NSString
         let isAtStart = position == 0 || text.character(at: position - 1) == 0x0A
         let index = isAtStart ? position : position - 1
-        guard index < storage.length else { return [] }
-        return (storage.attribute(.textMarks, at: index, effectiveRange: nil) as? AttributeBox<Marks>)?.value.styles ?? []
+        guard index < storage.length else { return .none }
+        return (storage.attribute(.textMarks, at: index, effectiveRange: nil) as? AttributeBox<Marks>)?.value ?? .none
+    }
+
+    /// The language marked for what is typed next, or nil for that of the paragraph.
+    var languageOfNext: LanguageTag? { marks(at: page.selectedRange().location).language }
+
+    func setNextLanguage(_ language: LanguageTag) {
+        finishTyping()
+        guard session.isEditable else { return NSSound.beep() }
+        let caret = page.selectedRange().location
+        var next = marks(at: caret)
+        let block = session.project.sections[section]?.blocks(touching: caret..<caret).first?.block
+        let isUsual = language == block?.header.language ?? self.language
+        next.language = isUsual ? nil : language
+        nextMarks = next
     }
 
     func toggle(_ style: InlineStyle) {
@@ -610,7 +703,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let selection = page.selectedRange()
         guard session.isEditable else { return NSSound.beep() }
         if selection.length == 0 {
-            nextStyles = styles(at: selection.location).symmetricDifference([style])
+            var next = marks(at: selection.location)
+            next.styles.formSymmetricDifference([style])
+            nextMarks = next
             return
         }
         let isOn = isOn(style), id = section
@@ -674,16 +769,19 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// Dragging words is a paste and a deletion. The author sees one move, so it is one undo.
     func dragged(_ body: () -> Bool) -> Bool {
         finishTyping()
-        let selection = page.selectedRange()
-        return session.together("Move text", at: Place(section: section, range: selection.location..<selection.upperBound), body)
+        return session.together("Move text", at: selection, body)
     }
 
     // MARK: For the window's own use
 
-    var sceneStarts: [Int] { shown.sceneStarts }
+    var sceneStarts: [Int] { shown.drawn.sceneStarts }
+    var letters: [Range<Int>] { shown.drawn.letters }
+    /// The language of the text around everything that names none of its own.
+    private var language: LanguageTag { session.project.language(of: section) }
+    var quoteMarks: [ShownText.QuoteMark] { shown.drawn.quoteMarks }
     var sceneGap: CGFloat { look.sceneGap }
     /// What the page would look like if it were opened now. Tests compare it with what is there.
-    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, look) } }
+    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look) } }
     var scrollView: NSScrollView { scroll }
     var titleView: NSTextField { titleField }
 }
@@ -703,7 +801,7 @@ extension SectionEditor: NSTextViewDelegate, NSTextStorageDelegate, NSTextFieldD
         guard notification.object as? NSTextView === page, pending == nil, !isShowing, !page.hasMarkedText() else { return }
         if page.selectedRange() != expected {
             expected = nil
-            nextStyles = nil
+            nextMarks = nil
             session.endRun()
         }
         onMove()

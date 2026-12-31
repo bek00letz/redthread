@@ -13,6 +13,37 @@ struct ShownText {
         var block: TextBlock
         var scene: SceneHeader?
         var startsScene: Bool
+        /// The last line of a poem, which has a gap below it.
+        var endsVerse = false
+        var quotation: QuotationMarks?
+
+        var isRightToLeft: Bool { Direction.startsRightToLeft(block.plainText.unicodeScalars) }
+
+        /// Whether a footnote or a picture stands between the last word and the end of the paragraph.
+        var hasNotesAfterQuotation: Bool {
+            guard let quotation, quotation.end < block.length else { return false }
+            return block.plainText.reversed().prefix { $0 == "\u{FFFC}" || $0.isWhitespace }.contains("\u{FFFC}")
+        }
+    }
+
+    /// A mark the app puts at a quote. It is drawn beside the words and never among them, so it cannot be
+    /// selected, searched for, counted or saved.
+    struct QuoteMark: Equatable {
+        enum Place { case before, after, beforeNotes }
+        var words: String
+        var place: Place
+        /// The letter it stands at: the first of the paragraph, its line break, or the last one before the notes.
+        var position: Int
+        var isRightToLeft: Bool
+    }
+
+    /// What is drawn on the page beside the letters.
+    struct Drawn: Equatable {
+        /// Where each scene after the first begins.
+        var sceneStarts: [Int] = []
+        /// Neighbouring paragraphs of one letter are one range.
+        var letters: [Range<Int>] = []
+        var quoteMarks: [QuoteMark] = []
     }
 
     private var paragraphs: [Paragraph] = []
@@ -21,16 +52,22 @@ struct ShownText {
     /// Paragraphs left alone because a character was being composed in them.
     private var unfinished: Set<BlockID> = []
 
-    /// Where each scene after the first begins.
-    private(set) var sceneStarts: [Int] = []
+    private(set) var drawn = Drawn()
     private(set) var length = 0
 
-    private static func paragraphs(of section: ProjectSection) -> [Paragraph] {
-        var result = section.opening.map { Paragraph(block: $0, scene: nil, startsScene: false) }
-        for scene in section.scenes {
-            for (index, block) in scene.blocks.enumerated() {
-                result.append(Paragraph(block: block, scene: scene.header, startsScene: index == 0 && !result.isEmpty))
+    private static func paragraphs(of section: ProjectSection, _ language: LanguageTag) -> [Paragraph] {
+        var result: [Paragraph] = []
+        func add(_ blocks: [TextBlock], _ scene: SceneHeader?) {
+            let marks = QuotationMarks.around(blocks, in: language)
+            for (index, block) in blocks.enumerated() {
+                let startsScene = scene != nil && index == 0 && !result.isEmpty
+                result.append(Paragraph(block: block, scene: scene, startsScene: startsScene, quotation: marks[index]))
             }
+        }
+        add(section.opening, nil)
+        for scene in section.scenes { add(scene.blocks, scene.header) }
+        for index in result.indices where result[index].block.kind == .verse {
+            result[index].endsVerse = index + 1 == result.count || result[index + 1].block.kind != .verse
         }
         return result
     }
@@ -38,21 +75,28 @@ struct ShownText {
     private static func render(_ paragraphs: some Sequence<Paragraph>, _ look: PageLook) -> NSMutableAttributedString {
         let text = NSMutableAttributedString()
         for paragraph in paragraphs {
+            let start = text.length, isRightToLeft = paragraph.isRightToLeft
             text.append(SectionText.render(paragraph.block, in: paragraph.scene) { header, marks in
-                look.attributes(header, marks, startsScene: paragraph.startsScene)
+                look.attributes(header, marks, startsScene: paragraph.startsScene, endsVerse: paragraph.endsVerse, isRightToLeft: isRightToLeft)
             })
+            if let marks = paragraph.quotation, let after = marks.after, paragraph.hasNotesAfterQuotation {
+                // The numbers of the notes follow the closing mark, so there has to be room for it before them.
+                // AppKit adds it on the right of a letter, whichever way the text runs.
+                let last = (text.string as NSString).rangeOfComposedCharacterSequence(at: start + marks.end - (isRightToLeft ? 0 : 1))
+                text.addAttribute(.kern, value: look.width(ofQuoteMark: after), range: last)
+            }
         }
         return text
     }
 
     /// A section exactly as it looks when it is opened.
-    static func render(_ section: ProjectSection, _ look: PageLook) -> NSAttributedString {
-        render(paragraphs(of: section), look)
+    static func render(_ section: ProjectSection, _ language: LanguageTag, _ look: PageLook) -> NSAttributedString {
+        render(paragraphs(of: section, language), look)
     }
 
     /// Shows a section from nothing.
-    mutating func fill(_ storage: NSTextStorage, with section: ProjectSection, _ look: PageLook) {
-        paragraphs = Self.paragraphs(of: section)
+    mutating func fill(_ storage: NSTextStorage, with section: ProjectSection, _ language: LanguageTag, _ look: PageLook) {
+        paragraphs = Self.paragraphs(of: section, language)
         lengths = paragraphs.map { $0.block.length + 1 }
         unfinished = []
         storage.setAttributedString(Self.render(paragraphs, look))
@@ -61,9 +105,26 @@ struct ShownText {
 
     private mutating func measure() {
         var position = 0
-        sceneStarts = []
+        drawn = Drawn()
         for (paragraph, length) in zip(paragraphs, lengths) {
-            if paragraph.startsScene { sceneStarts.append(position) }
+            if paragraph.startsScene { drawn.sceneStarts.append(position) }
+            if paragraph.block.kind == .letter {
+                if !paragraph.startsScene, let last = drawn.letters.last, last.upperBound == position {
+                    drawn.letters[drawn.letters.count - 1] = last.lowerBound..<(position + length)
+                } else {
+                    drawn.letters.append(position..<(position + length))
+                }
+            }
+            if let marks = paragraph.quotation {
+                let isRightToLeft = paragraph.isRightToLeft
+                func add(_ words: String, _ place: QuoteMark.Place, _ position: Int) {
+                    drawn.quoteMarks.append(QuoteMark(words: words, place: place, position: position, isRightToLeft: isRightToLeft))
+                }
+                if let before = marks.before { add(before, .before, position) }
+                if let after = marks.after {
+                    if paragraph.hasNotesAfterQuotation { add(after, .beforeNotes, position + marks.end - 1) } else { add(after, .after, position + length - 1) }
+                }
+            }
             position += length
         }
         length = position
@@ -76,10 +137,10 @@ struct ShownText {
     ///     break is deleted, for example, the page keeps one paragraph's break and the project may keep the other's.
     ///   - composing: a character that is still being composed. Its looks belong to the input method.
     mutating func update(
-        _ storage: NSTextStorage, to section: ProjectSection, _ look: PageLook, touched: Range<Int>?,
+        _ storage: NSTextStorage, to section: ProjectSection, _ language: LanguageTag, _ look: PageLook, touched: Range<Int>?,
         composing: NSRange?
     ) {
-        let new = Self.paragraphs(of: section)
+        let new = Self.paragraphs(of: section, language)
         let settled = composing == nil ? unfinished : []
         func isSame(_ old: Paragraph, _ new: Paragraph) -> Bool { old == new && !settled.contains(new.block.id) }
         let (firstTouched, lastTouched) = paragraphs(touching: touched)

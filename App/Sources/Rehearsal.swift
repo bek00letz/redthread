@@ -66,6 +66,10 @@ enum Rehearsal {
         case "no chapters":
             var ids = IdentityMaker()
             project = Project(id: ids.make())
+        case "styles": project = try InventedText.styles()
+        case "quotes": project = try InventedText.quotes()
+        case "many chapters": project = try InventedText.manyChapters()
+        case "nothing aside": project = try InventedText.novelWithNothingAside()
         default:
             project = try InventedText.novel()
             if sample == "long title", let id = section("The crossing", in: project) {

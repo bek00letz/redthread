@@ -1,0 +1,161 @@
+import AppKit
+import ProjectEditor
+import ProjectModel
+import ProjectSession
+
+/// A menu that depends on the project in front: what it can hold, and how its text can look.
+///
+/// Every item comes from the project's form. A new form, or a new row in one, needs nothing here.
+///
+/// Whoever shows the menu keeps this, because a menu does not hold on to its delegate.
+final class WritingMenu: NSObject, NSMenuDelegate {
+    enum Kind { case adding, section, format }
+
+    /// What the items were made from. They are made again only when this differs.
+    private struct Source: Equatable {
+        var form: FormID
+        var existing: Set<SectionRole> = []
+    }
+
+    private let kind: Kind
+    private var source: Source?
+    private let language = LanguageMenu()
+    let menu: NSMenu
+
+    init(_ kind: Kind, title: String) {
+        self.kind = kind
+        menu = NSMenu(title: title)
+        super.init()
+        menu.delegate = self
+        menuNeedsUpdate(menu)
+    }
+
+    /// AppKit asks before the menu opens, and before it looks here for a shortcut.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let project = ProjectSplitController.inFront?.session.project, form = ProjectForm.named(project?.form ?? .novel)
+        var new = Source(form: form.id)
+        if kind != .format, let project { new.existing = Set(form.offers.filter { project.existing($0) != nil }.map(\.role)) }
+        if new == source { return }
+        source = new
+        // The languages move into the new item, and a menu can only be in one.
+        for item in menu.items where item.submenu === language.menu { item.submenu = nil }
+        menu.items = switch kind {
+        case .adding: adding(form, new.existing)
+        case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil) + [.separator()] + moving
+        case .format: looks(form)
+        }
+        // A button that opens a menu takes the first item put into it for its own title, and hides it.
+        menu.items.first?.isHidden = false
+    }
+
+    // MARK: Adding
+
+    private func adding(_ form: ProjectForm, _ existing: Set<SectionRole>) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
+        for zone in [OutlineZone.body, .front, .back] {
+            let offers = form.offers.filter { $0.zone == zone }
+            if offers.isEmpty { continue }
+            // What the book is told in needs no heading.
+            if zone != .body { items.append(.sectionHeader(title: SectionNames.name(of: zone))) }
+            for offer in offers {
+                let isUsual = offer == form.usualSection
+                items.append(item(offer, isUsual: isUsual, exists: existing.contains(offer.role)))
+                if isUsual, form.usesScenes {
+                    items.append(MainMenu.item("New scene", #selector(ProjectSplitController.newScene(_:)), "n", [.command, .option]))
+                }
+            }
+        }
+        return items
+    }
+
+    private func item(_ offer: ProjectForm.Offer, isUsual: Bool, exists: Bool) -> NSMenuItem {
+        let name = SectionNames.name(of: offer.role).lowercased()
+        // There is one dedication. If it is there already, the item leads to it.
+        let title = exists ? "Go to \(name)" : offer.isSingle ? "Add \(name)" : "New \(name)"
+        let item = MainMenu.item(
+            title, #selector(ProjectSplitController.addSection(_:)), isUsual ? "n" : "", isUsual ? [.command, .shift] : []
+        )
+        item.representedObject = offer
+        return item
+    }
+
+    // MARK: Rows
+
+    /// Moving is not among them: rows are dragged, or go step by step with the keyboard (`RowStep`).
+    /// - Parameter row: what the commands are about, or nil for the row the author is at.
+    static func rowCommands(for row: ContentsItem.ID?) -> [NSMenuItem] {
+        // Shortcuts belong in the menu bar, not in a menu opened with the mouse.
+        func key(_ key: String) -> String { row == nil ? key : "" }
+        let items = [
+            MainMenu.item("Rename", #selector(ProjectSplitController.renameRow(_:)), key("r"), [.command, .option]),
+            MainMenu.item("Delete", #selector(ProjectSplitController.deleteRow(_:))),
+        ]
+        for item in items { item.representedObject = row }
+        return items
+    }
+
+    private var moving: [NSMenuItem] {
+        [
+            MainMenu.item("Previous chapter", #selector(ProjectSplitController.showPreviousChapter(_:)), "\u{F700}", [.command, .option]),
+            MainMenu.item("Next chapter", #selector(ProjectSplitController.showNextChapter(_:)), "\u{F701}", [.command, .option]),
+            MainMenu.item("Choose in the sidebar", #selector(ProjectSplitController.goToSidebar(_:)), "\u{F702}", [.command, .option]),
+        ]
+    }
+
+    // MARK: Looks
+
+    private func looks(_ form: ProjectForm) -> [NSMenuItem] {
+        let elements = form.elements.enumerated().map { index, element in
+            // Ordinary text is 0, and the others count up from there.
+            let item = MainMenu.item(
+                element.title, #selector(TextStyling.setTextElement(_:)), index < 10 ? "\(index)" : "", [.command, .option]
+            )
+            item.representedObject = element
+            return item
+        }
+        let languages = NSMenuItem(title: "Language", action: nil, keyEquivalent: "")
+        languages.submenu = language.menu
+        return [
+            MainMenu.item("Bold", #selector(TextStyling.toggleBold(_:)), "b"),
+            MainMenu.item("Italic", #selector(TextStyling.toggleItalic(_:)), "i"),
+            .separator(),
+        ] + elements + [.separator(), languages]
+    }
+}
+
+/// The languages words can be marked as: that of the text, the likely ones, and every other the Mac knows.
+private final class LanguageMenu: NSObject, NSMenuDelegate {
+    let menu = NSMenu(title: "Language")
+
+    override init() {
+        super.init()
+        menu.delegate = self
+    }
+
+    /// There are no shortcuts here, and finding the languages reads the whole project. Not for every key that is pressed.
+    func menuHasKeyEquivalent(
+        _ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>,
+        action: UnsafeMutablePointer<Selector?>
+    ) -> Bool { false }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard let split = ProjectSplitController.inFront else { return menu.items = [] }
+        let choices = LanguageChoices(split.session.project, in: split.editor?.section)
+        menu.items = choice([choices.usual])
+        if !choices.likely.isEmpty { menu.items += [.separator()] + choice(choices.likely) }
+        if !choices.others.isEmpty {
+            let more = NSMenuItem(title: "Other", action: nil, keyEquivalent: "")
+            more.submenu = NSMenu(title: "Other")
+            more.submenu?.items = choice(choices.others)
+            menu.items += [.separator(), more]
+        }
+    }
+
+    private func choice(_ tags: [LanguageTag]) -> [NSMenuItem] {
+        tags.map { tag in
+            let item = MainMenu.item(LanguageChoices.name(of: tag), #selector(TextStyling.setTextLanguage(_:)))
+            item.representedObject = tag
+            return item
+        }
+    }
+}

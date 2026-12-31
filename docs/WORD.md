@@ -46,6 +46,7 @@ Real heading styles, scene breaks, footnotes, pictures, title and author. The fi
 - **Never at all:** Not placed, and the story record.
 - **Photos** lose hidden details such as where they were taken. The picture itself is not touched.
 - Invisible bookmarks mark where sections and scenes begin. They hold no words.
+- **Quotes** go out with their quotation marks as real characters, by the same rule as on the page. They have a character style of their own, "Quotation Mark", so bringing the file back in leaves them out again. Words typed beside them in Word stay. If the paragraph is no longer a quote, the marks stay too.
 
 ## Out and in again
 
