@@ -161,8 +161,7 @@ enum TestPicture {
 
     /// Without the notes a Mac may add by itself, so it goes through an export byte for byte.
     static func plain(_ number: Int) -> Data {
-        let data = make(number)
-        return PictureDetails.removed(fromPNG: data) ?? data
+        OutgoingPicture(make(number))!.data
     }
 }
 

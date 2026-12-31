@@ -22,7 +22,8 @@ public struct Clipboard {
 
     /// - Parameters:
     ///   - project: the book the words are from. `comesFrom` asks for it.
-    ///   - pictures: the file of a picture, so that it can go to another book, also after this one is closed. That one was
+    ///   - pictures: the file of a picture, so that it can go to another book, also after this one is closed. Any app can read
+    ///     what lies on the clipboard, so its hidden details stay here (`CopiedPictures`). That one was
     ///     removed for good goes along too, because only this book knows it.
     func write(
         _ fragment: Fragment, of project: ProjectID, as type: NSPasteboard.PasteboardType, to board: NSPasteboard,
@@ -30,16 +31,20 @@ public struct Clipboard {
     ) -> Bool {
         switch type {
         case self.type:
-            var files: [String: Data] = [:], removed: [String] = []
+            var files: [String: Data] = [:], clean: [String: Data] = [:], removed: [String] = []
+            CopiedPictures.shared.forget()
             for name in fragment.assets {
-                do { files[name.description] = try pictures(name) } catch PackageError.pictureWasRemoved {
+                do {
+                    guard let picture = CopiedPictures.shared.leaving(try pictures(name)) else { continue }
+                    if picture.lostDetails { clean[name.description] = picture.data } else { files[name.description] = picture.data }
+                } catch PackageError.pictureWasRemoved {
                     removed.append(name.description)
                 } catch {
                     // Whoever pastes it says that it is missing.
                 }
             }
             let parcel: [String: Any] = [
-                Parcel.text: fragment.json.data, Parcel.pictures: files, Parcel.removed: removed, Parcel.project: "\(project)",
+                Parcel.text: fragment.json.data, Parcel.pictures: files, Parcel.clean: clean, Parcel.removed: removed, Parcel.project: "\(project)",
             ]
             guard let data = try? PropertyListSerialization.data(fromPropertyList: parcel, format: .binary, options: 0) else { return false }
             return board.setData(data, forType: type)
@@ -52,7 +57,7 @@ public struct Clipboard {
         }
     }
 
-    private enum Parcel { static let text = "text", pictures = "pictures", removed = "removed", project = "project" }
+    private enum Parcel { static let text = "text", pictures = "pictures", clean = "clean", removed = "removed", project = "project" }
 
     private func parcel(on board: NSPasteboard) -> [String: Any]? {
         board.data(forType: type).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
@@ -81,9 +86,16 @@ public struct Clipboard {
         if type == self.type {
             guard let parcel = parcel(on: board), let text = parcel[Parcel.text] as? Data, let json = try? JSON(data: text),
                   let fragment = try? Fragment(json: json, place: "clipboard") else { return nil }
-            let files = (parcel[Parcel.pictures] as? [String: Data] ?? [:]).compactMap { name, data in AssetName(name).map { ($0, data) } }
+            func files(_ key: String) -> [AssetName: Data] {
+                Dictionary((parcel[key] as? [String: Data] ?? [:]).compactMap { name, data in AssetName(name).map { ($0, data) } }) { first, _ in first }
+            }
+            var pictures = files(Parcel.pictures), clean = files(Parcel.clean)
+            for (name, data) in clean {
+                guard let original = CopiedPictures.shared.original(of: data), AssetName(data: original, fileExtension: name.fileExtension) == name else { continue }
+                (pictures[name], clean[name]) = (original, nil)
+            }
             let removed = (parcel[Parcel.removed] as? [String] ?? []).compactMap { AssetName($0) }
-            return PastedText(fragment, pictures: Dictionary(files) { first, _ in first }, removed: Set(removed))
+            return PastedText(fragment, pictures: pictures, clean: clean, removed: Set(removed))
         }
         guard let data = board.data(forType: type) else { return nil }
         switch type {

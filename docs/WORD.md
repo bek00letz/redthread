@@ -94,7 +94,7 @@ Real heading styles, scene breaks, footnotes, pictures, title and author. The fi
 
 - **Never without asking:** notes, decisions and scene titles. Each has its own option, off by default.
 - **Never at all:** Not placed, the pinboard and the story record, and no picture that is only there. `OnlyTheBookTests` in PrintedPages puts a word of its own into every such place and looks for it in all four kinds of file: paper, PDF, e-book and Word. A new place to write something belongs in it.
-- **Photos** lose hidden details such as where they were taken. The picture itself is not touched.
+- **Photos** lose hidden details such as where they were taken and whose camera it was. The picture itself is not touched ([APP.md](APP.md#copying-and-pasting)).
 - Invisible bookmarks mark where sections and scenes begin. They hold no words.
 - **Quotes** go out with their quotation marks as real characters, by the same rule as on the page. They have a character style of their own, "Quotation Mark", so bringing the file back in leaves them out again. Words typed beside them in Word stay. If the paragraph is no longer a quote, the marks stay too.
 
