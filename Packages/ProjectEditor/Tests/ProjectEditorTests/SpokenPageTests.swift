@@ -6,7 +6,8 @@ import ProjectSession
 import Testing
 @testable import ProjectEditor
 
-/// What VoiceOver finds on the page beside the words. Read from the tree it goes through, and without a window.
+/// What the page answers when it is asked for what stands on it beside the words, without a window. This is not yet what VoiceOver
+/// gets: `ScriptTests` in App/UITests reads what arrives in another program.
 @MainActor
 @Suite("What stands on the page is there for VoiceOver")
 struct SpokenPageTests {
@@ -80,6 +81,38 @@ struct SpokenPageTests {
         #expect(things(on: bench.page).last === button)
         button.isHidden = true
         #expect(things(on: bench.page).last !== button)
+    }
+
+    /// Notes what it is asked. A question it doesn't support would be kept by AppKit as an error.
+    private final class Listener: NSView {
+        var asked: Set<String> = []
+        override func isAccessibilityHidden() -> Bool { asked.insert("hidden"); return super.isAccessibilityHidden() }
+        override func isAccessibilityEnabled() -> Bool { asked.insert("enabled"); return super.isAccessibilityEnabled() }
+        override func isAccessibilityFocused() -> Bool { asked.insert("focused"); return super.isAccessibilityFocused() }
+        override func accessibilityLabel() -> String? { asked.insert("label"); return super.accessibilityLabel() }
+        override func accessibilityTitle() -> String? { asked.insert("title"); return super.accessibilityTitle() }
+        override func accessibilityValue() -> Any? { asked.insert("value"); return super.accessibilityValue() }
+        override func accessibilityHelp() -> String? { asked.insert("help"); return super.accessibilityHelp() }
+        override func accessibilityIdentifier() -> String { asked.insert("identifier"); return super.accessibilityIdentifier() }
+        override func accessibilityWindow() -> Any? { asked.insert("window"); return super.accessibilityWindow() }
+    }
+
+    /// One question too many, and AppKit throws away the whole answer: no title, no notes and no pictures for anybody.
+    @Test("Whoever asks for what is on the page asks the things themselves nothing more")
+    func quiet() throws {
+        let bench = try Page(), listener = Listener(frame: NSRect(x: 0, y: 0, width: 40, height: 40))
+        listener.setAccessibilityElement(true)
+        bench.page.put(listener, above: false)
+        listener.asked = []
+        _ = NSAccessibility.unignoredChildren(from: [listener])
+        let needed = listener.asked
+        listener.asked = []
+        #expect(bench.page.accessibilityChildren()?.last as? NSView === listener)
+        #expect(listener.asked == needed)
+        _ = bench.page.accessibilityHitTest(.zero)
+        #expect(listener.asked == needed)
+        listener.alphaValue = 0
+        #expect(bench.page.accessibilityChildren()?.last as? NSView !== listener, "What has faded isn't there")
     }
 
     @Test("The name in grey is there for whoever asks again")

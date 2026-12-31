@@ -385,8 +385,11 @@ class WritingView: CheckedView {
 
     private var placed: [(view: NSView, isAbove: Bool)] = []
 
+    /// Asks the views only how they are drawn, and what has faded away isn't there. Never ask them anything of accessibility here,
+    /// such as `isAccessibilityHidden`: a text field doesn't support that, AppKit remembers the question as an error, and then
+    /// throws away the whole answer another program is waiting for, with everything in it.
     private func standing(above isAbove: Bool) -> [Any] {
-        NSAccessibility.unignoredChildren(from: placed.filter { $0.isAbove == isAbove && !$0.view.isHidden && !$0.view.isAccessibilityHidden() }.map(\.view))
+        NSAccessibility.unignoredChildren(from: placed.filter { $0.isAbove == isAbove && !$0.view.isHidden && $0.view.alphaValue > 0 }.map(\.view))
     }
 
     /// The innermost of these things at a place on the screen. Between them is the page.

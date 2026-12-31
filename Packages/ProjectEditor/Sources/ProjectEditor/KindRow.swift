@@ -8,13 +8,7 @@ final class KindRow: NSView {
     private(set) var buttons: [QuietButton] = []
     private var forms: [FormID] = []
     /// While it goes it can't be pressed any more.
-    var isOffered = false {
-        didSet {
-            guard isOffered != oldValue else { return }
-            setAccessibilityHidden(!isOffered)
-            Motion.fade(self, to: isOffered ? 1 : 0)
-        }
-    }
+    var isOffered = false { didSet { if isOffered != oldValue { Motion.fade(self, to: isOffered ? 1 : 0) } } }
 
     func show(_ current: FormID, _ choose: @escaping (FormID) -> Void) {
         let choices = ProjectForm.choices(with: current)

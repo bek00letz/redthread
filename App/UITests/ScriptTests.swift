@@ -64,6 +64,54 @@ final class ScriptTests: AppTestCase {
         assertPage(shows: "ANSGAR", "screenplay-read")
     }
 
+    /// Everything that lies on the page beside its words, as another program gets it. The page's own answer is tested in
+    /// Packages/ProjectEditor, but macOS stands in between and may throw the whole list away, the title with it. So every case is
+    /// read before anything fails, and each keeps the tree it was read from.
+    /// What macOS doesn't give a test is the help and what is said with a line: the name in grey, and the dots of a new scene.
+    func testWhatIsFoundOnThePage() {
+        continueAfterFailure = true
+        func begins(_ query: XCUIElementQuery, _ words: String) -> XCUIElement { query.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
+        func read(_ what: String, title: String, placeholder: String = "", kinds: Bool = false, others: [(String, XCUIElement)] = [], line: UInt = #line) {
+            let tree = XCTAttachment(string: window.debugDescription)
+            tree.name = "tree, \(what)"
+            tree.lifetime = .keepAlways
+            add(tree)
+            XCTAssertTrue(begins(window.textFields, title).exists, "\(what): no title", line: line)
+            XCTAssertEqual(page.placeholderValue ?? "", placeholder, "\(what): the words of an empty page", line: line)
+            XCTAssertEqual(window.radioGroups["Kind of project"].firstMatch.exists, kinds, "\(what): the group of kinds", line: line)
+            for name in ["Novel", "Screenplay", "Stage play"] {
+                XCTAssertEqual(kind(name).exists, kinds, "\(what): \(name)", line: line)
+                if kinds, kind(name).exists { XCTAssertEqual(isMarked(kind(name)), name == "Novel", "\(what): \(name) is chosen", line: line) }
+            }
+            for (name, element) in others { XCTAssertTrue(element.exists, "\(what): no \(name)", line: line) }
+        }
+
+        // The title, the placeholder and the kinds.
+        launch("found")
+        read("an empty project", title: "Title of Chapter 1", placeholder: "Start writing", kinds: true)
+        // The same page without the placeholder and the kinds.
+        app.typeText("Fog.")
+        wait("The first letters") { self.text.lowercased().hasPrefix("fog.") }
+        read("a page with words", title: "Title of Chapter 1")
+        // The placeholder without the kinds, so these three tell which of them is in the way.
+        choose("Section", "New chapter")
+        wait("The new chapter") { !self.text.lowercased().hasPrefix("fog.") }
+        read("an empty chapter", title: "Title of Chapter 2", placeholder: "Start writing")
+        app.terminate()
+
+        // Footnotes and pictures are things of their own, and not views.
+        launch("found notes", ["RehearsalSample": "notes and pictures", "RehearsalSize": "1080x1000"])
+        window.outlines.staticTexts["The chart"].firstMatch.click()
+        wait("The chapter is open") { self.text.hasPrefix("The chart had been drawn") }
+        read("notes and pictures", title: "Title of ", others: [
+            ("first footnote", begins(window.buttons, "Footnote 1")), ("second footnote", begins(window.buttons, "Footnote 2")), ("picture", begins(window.images, "Picture")),
+        ])
+        app.terminate()
+
+        launch("found play", ["RehearsalSample": "play"])
+        read("a play", title: "Title of ")
+    }
+
     /// One item in the File menu says it at any time, and one undo takes it back.
     func testTheFileMenuChangesTheKindOfProject() {
         launch("kind", ["RehearsalSample": "novel"])
