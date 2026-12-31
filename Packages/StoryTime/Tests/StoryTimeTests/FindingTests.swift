@@ -143,6 +143,21 @@ struct FindingTests {
         #expect(try await Self.found(text, ["Ada", "Bo"]).first?.event == event)
     }
 
+    /// The same whether the memory knows the place, only knows that it is a name, or has never heard of it.
+    @Test(arguments: [FoundKind.known(.place), .unknown, nil])
+    func whatTheMemoryKnowsOfAPlaceChangesNothing(_ kind: FoundKind?) async throws {
+        func read(_ text: String, _ place: String) async throws -> TimeReading {
+            let story = try Story([text, "So they spoke of Ada, and of \(place)."])
+            let names = [Suggestion.Name("Ada", .person)] + (kind.map { [.init(place, as: $0)] } ?? [])
+            let record = await MemoryReader(suggester: Namer(names: names), finder: nil).read(story.project).record
+            return TimeReader().read(story.project, record: record)
+        }
+        #expect(try await read("Ada left for Ulm on 3 April 1911.", "Ulm").expressions.map(\.event) == [.left])
+        #expect(try await read("Ada reached Ulm on 3 April 1911.", "Ulm").expressions.map(\.event) == [.arrived])
+        #expect(try await read("He lived in 1911 Harbour Road until the end.", "Harbour Road").expressions.allSatisfy { $0.judgement.certainty == .question })
+        #expect(try await read("He lived at 1911 Mill Lane.", "Mill Lane").unread.map(\.otherUse) == [.house])
+    }
+
     @Test func whoGivesBirthIsNotBorn() async throws {
         let found = try #require(try await Self.found("Ada gave birth on 3 April 1911.", ["Ada"]).first)
         #expect(found.event == .born && found.who == nil)

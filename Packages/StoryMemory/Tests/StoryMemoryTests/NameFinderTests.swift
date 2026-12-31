@@ -6,7 +6,7 @@ import ProjectModel
 import Synchronization
 import Testing
 
-/// Finding names by plain rules, where no model has read. The tagger here is a small list, so the result is the same on any Mac.
+/// Finding names by plain rules, alone and before a model. The tagger here is a small list, so the result is the same on any Mac.
 @Suite struct NameFinderTests {
     /// Knows a few names and nothing about classes of words.
     final class Listed: WordTagger {
@@ -96,6 +96,11 @@ import Testing
         #expect(names.people == ["Fenn"] && names.asked.isEmpty)
     }
 
+    @Test func aWordWithANumberIsALabel() async throws {
+        let names = found(try await read("She slept in Room 12. They met in Room 1812, and she took Flight 7 home. He lived in Vell 9 years, and she lived in Vell."))
+        #expect(names.people.isEmpty && names.places.union(names.asked) == ["Vell"])
+    }
+
     @Test func headingsAndSignsNameNobody() async throws {
         let names = found(try await read("The Long Way Home\n\nNO ENTRY BY ORDER OF THE HARBOUR BOARD\n\nIt rained. They walked on."))
         #expect(names.people.isEmpty && names.places.isEmpty && names.asked.isEmpty)
@@ -146,137 +151,114 @@ import Testing
 
     private static let page = "“No,” said Mara. They lived in Vell, and Mara hated Vell.\n\nThe Kelpie came in. He looked at the Kelpie. They said Kelpie twice."
 
-    @Test func aPassageTheRulesSearchedIsStillUnreadAndTheModelReadsItLater() async throws {
-        let project = try Project.story(Self.page, "It rained. Mara slept.")
-        let without = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
-        #expect(without.record.one("Mara")?.kind == .known(.person))
-        #expect(without.report.unread.count == 2 && without.report.unread.allSatisfy { $0.wasSearched && $0.problem == .unavailable })
-        #expect(!without.report.isComplete && without.open.count == 2 && without.report.reused == 0)
-        // Nobody looked here, and it says so.
-        let bare = await MemoryReader(suggester: nil, finder: nil).read(project)
-        #expect(bare.record.entities.isEmpty && bare.report.unread.allSatisfy { !$0.wasSearched })
-
-        let asked = Asked(FakeModel(people: ["Mara"], places: ["Vell"]))
-        let with = await MemoryReader(suggester: asked, finder: Self.silent).read(project, cache: without.cache)
-        #expect(asked.take().count == 2 && with.report.isComplete && with.open.isEmpty)
-        // Whoever is found both ways stays the same person, and a word the model leaves out goes.
-        #expect(with.record.one("Mara")?.id == without.record.one("Mara")?.id)
-        #expect(with.record.one("Kelpie") == nil)
-    }
-
-    @Test func whereAModelHasReadTheRulesAddNothing() async throws {
-        let project = try Project.story(Self.page)
-        let model = FakeModel(people: ["Mara"])
-        let with = await MemoryReader(suggester: model, finder: Self.silent).read(project)
-        let only = await MemoryReader(suggester: model, finder: nil).read(project)
-        #expect(with.record == only.record)
-    }
-
-    @Test func whatAModelLeftOutStaysOutInARefusedPassage() async throws {
-        let project = try Project.story(Self.page, "REFUSED it was. The Kelpie sank. “Oh,” said Tobin. They all mourned the Kelpie. Tobin wept.")
-        let picky = Asked { request in
-            if request.passage.contains("REFUSED") { throw SuggesterProblem.refused }
-            return Suggestion(names: [.init("Mara", .person), .init("Vell", .place)])
-        }
-        let reading = await MemoryReader(suggester: picky, finder: Self.silent).read(project)
-        #expect(reading.record.one("Tobin")?.kind == .known(.person))
-        #expect(!reading.record.entities.contains { $0.names.contains { $0.text.contains("Kelpie") } })
-        #expect(reading.report.unread.map(\.problem) == [.refused] && reading.report.unread[0].wasSearched)
-        // The same from what was kept, without asking again about what was read.
-        let again = await MemoryReader(suggester: picky, finder: Self.silent).read(project, cache: reading.cache)
-        #expect(again.record == reading.record)
-    }
-
     /// Everybody the record has, by every name.
     private func names(_ reading: Reading) -> Set<String> { Set(reading.record.entities.flatMap { $0.names.map(\.text) }) }
 
-    @Test func whileAModelIsOnItsWayTheRulesSayNothing() async throws {
-        let project = try Project.story(Self.page, "They sent for Tobin. “Yes,” said Tobin. “No,” said Mara.", "“Oh,” said Pell. Pell wept.")
-        let reader = MemoryReader(suggester: FakeModel(people: ["Mara"]), finder: Self.silent)
-        let waiting = await reader.read(project, isAsking: false)
-        #expect(waiting.record.entities.isEmpty && waiting.open.count == 3)
-        #expect(waiting.report.passedOver.isEmpty && waiting.report.unread.allSatisfy { $0.problem == .notAsked && !$0.wasSearched })
+    @Test func theRulesComeFirstAndWhatTheyFoundIsStillUnread() async throws {
+        let project = try Project.story(Self.page, "It rained. Mara slept.")
+        let asked = Asked(FakeModel(people: ["Mara"], places: ["Vell"])), reader = MemoryReader(suggester: asked, finder: Self.silent)
+        let first = await reader.read(project, isAsking: false)
+        #expect(asked.take().isEmpty && names(first) == ["Mara", "Vell", "Kelpie"] && first.record.one("Mara")?.kind == .known(.person))
+        #expect(first.report.unread.map(\.problem) == [.notAsked, .notAsked] && first.open.count == 2 && first.report.reused == 0)
 
-        // One passage was refused. Tobin is nowhere else, and Mara is where the model still has to read.
-        let refused = try #require(waiting.open.first { $0.request.passage.contains("Tobin") }).id
-        let one = await reader.read(project, cache: waiting.cache, isAsking: false) { $0.id == refused ? .refused : nil }
-        #expect(names(one) == ["Tobin"])
-        #expect(one.report.unread.map(\.wasSearched) == [false, true, false])
-
-        // Switched off, or a language it doesn't know: then nobody else will say it.
-        for problem in [SuggesterProblem.unavailable, .unsupportedLanguage] {
-            let all = await reader.read(project, cache: waiting.cache, isAsking: false) { _ in problem }
-            #expect(names(all).isSuperset(of: ["Mara", "Tobin", "Pell"]) && all.report.unread.allSatisfy { $0.problem == problem && $0.wasSearched })
-        }
-        // Given up until the next launch: the rules speak there and nowhere else. Then it is asked for again, and what was
-        // shown stays.
-        for problem in [SuggesterProblem.tooSlow, .failed] {
-            let given = await reader.read(project, cache: waiting.cache, isAsking: false) { $0.id == refused ? problem : nil }
-            #expect(names(given) == ["Tobin"] && given.report.unread.map(\.wasSearched) == [false, true, false])
-            let launched = await reader.read(project, cache: given.cache, isAsking: false)
-            #expect(names(launched) == ["Tobin"] && launched.record.one("Tobin")?.id == given.record.one("Tobin")?.id)
-        }
-        // An answer that is late or broken is asked for again, so nothing is shown meanwhile.
-        for problem in [SuggesterProblem.tooSlow, .failed] {
-            let late = await MemoryReader(suggester: Asked { _ in throw problem }, finder: Self.silent).read(project)
-            #expect(late.record.entities.isEmpty)
-        }
-        // A model that turns out not to be there is none.
-        let gone = await MemoryReader(suggester: Asked { _ in throw SuggesterProblem.unavailable }, finder: Self.silent).read(project)
-        #expect(gone.record.entities.count > 2 && gone.report.unread.allSatisfy { $0.problem == .unavailable })
+        let read = await reader.read(project, cache: first.cache)
+        #expect(asked.take().count == 2 && read.report.isComplete && read.open.isEmpty)
+        // It says nothing about the Kelpie, so nothing changes for it.
+        #expect(read.record.one("Kelpie") == first.record.one("Kelpie") && read.record.one("Kelpie") != nil)
+        #expect(read.record.one("Mara")?.id == first.record.one("Mara")?.id)
+        // Both say so, each by itself.
+        #expect(read.record.one("Mara")?.kindJudgement == Judgement(.likely, [.modelSuggests, .plainRules]))
+        #expect(first.record.one("Mara")?.kindJudgement == Judgement(.likely, [.plainRules]))
+        // Without a model, or where it won't read, it is the same as before the model came to it.
+        let none = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
+        let refused = await MemoryReader(suggester: Asked { _ in throw SuggesterProblem.refused }, finder: Self.silent).read(project)
+        #expect(none.record == first.record && refused.record == first.record && refused.report.unread.map(\.problem) == [.refused, .refused])
     }
 
-    /// The rules find Kelpie, then there is a model that doesn't. It has to have read every passage with the word in it, also
-    /// where the rules saw no sign of a name.
-    @Test func aNameThatWasShownStaysUntilAModelHasReadAllOfIt() async throws {
-        let project = try Project.story(Self.page, "Kelpie sank.", "It rained. “Oh,” said Tobin.", "Nobody mourned Kelpie, or Tobin.")
-        let off = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
-        #expect(names(off).isSuperset(of: ["Kelpie", "Mara", "Tobin"]))
-        let id = off.record.one("Kelpie")?.id
-
-        let model = FakeModel(people: ["Mara", "Tobin"], places: ["Vell"]), reader = MemoryReader(suggester: model, finder: Self.silent)
-        var last = await reader.read(project, cache: off.cache, isAsking: false)
-        #expect(names(last) == names(off) && last.record.one("Kelpie")?.id == id)
+    /// Passage by passage, with a model that knows a few of them and some the rules miss.
+    @Test func aModelThatReadsOnTakesNobodyAway() async throws {
+        let project = try Project.story(
+            Self.page, "Kelpie sank. They had heard of Corrin.", "It rained. “Oh,” said Tobin. Nobody had seen Pip.", "Nobody mourned Kelpie, or Tobin."
+        )
+        let reader = MemoryReader(suggester: FakeModel(people: ["Mara", "Pip", "Corrin"]), finder: Self.silent)
+        var last = await reader.read(project, isAsking: false)
+        #expect(names(last).isSuperset(of: ["Kelpie", "Mara", "Tobin", "Vell"]) && names(last).isDisjoint(with: ["Pip", "Corrin"]))
         while let open = last.open.first {
             var cache = last.cache
             cache.keep(try await reader.ask(open), about: open)
             // As it is after a new start of the app.
             cache = try JSONDecoder().decode(ReadingCache.self, from: JSONEncoder().encode(cache))
-            last = await reader.read(project, cache: cache, isAsking: false)
-            let isLeft = last.open.contains { $0.request.passage.contains("Kelpie") }
-            #expect((last.record.one("Kelpie")?.id == id) == isLeft, "\(last.open.count) left")
-            #expect(names(last).isSuperset(of: ["Mara", "Tobin"]))
-            // Switched off in between changes nothing.
-            let pause = await reader.read(project, cache: last.cache, isAsking: false) { _ in .unavailable }
-            #expect((pause.record.one("Kelpie") != nil) == isLeft)
+            let next = await reader.read(project, cache: cache, isAsking: false)
+            for one in last.record.entities { #expect(next.record.entity(one.id)?.label == one.label) }
+            last = next
         }
-        // Once gone it stays gone, also if the model does.
-        let without = await MemoryReader(suggester: nil, finder: Self.silent).read(project, cache: last.cache)
-        #expect(without.record.one("Kelpie") == nil && without.report.isComplete)
+        #expect(names(last).isSuperset(of: ["Kelpie", "Mara", "Tobin", "Vell", "Pip", "Corrin"]))
+        let afresh = await reader.read(project)
+        #expect(last.record.entities == afresh.record.entities)
     }
 
-    @Test func aShownNameGoesFromARefusedPassageOnceTheModelLeftItOut() async throws {
-        let project = try Project.story(Self.page, "They all mourned the Kelpie. The Kelpie sank.")
-        let off = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
-        #expect(off.record.one("Kelpie") != nil)
-        let reader = MemoryReader(suggester: FakeModel(people: ["Mara"]), finder: Self.silent)
-        let first = await reader.read(project, cache: off.cache, isAsking: false)
-        let refused = try #require(first.open.last).id
-        let half = await reader.read(project, cache: first.cache, isAsking: false) { $0.id == refused ? .refused : nil }
-        #expect(half.record.one("Kelpie") != nil)
-        var cache = half.cache
-        cache.keep(try await reader.ask(first.open[0]), about: first.open[0])
-        let done = await reader.read(project, cache: cache, isAsking: false) { $0.id == refused ? .refused : nil }
-        #expect(done.record.one("Kelpie") == nil && done.record.one("Mara") != nil)
+    // MARK: When the two don't agree
+
+    @Test func anotherKindBecomesAQuestionAndKeepsItsCard() async throws {
+        let project = try Project.story("“No,” said Mara. They all liked Mara.")
+        let rules = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
+        let both = await MemoryReader(suggester: FakeModel(people: [], places: ["Mara"]), finder: Self.silent).read(project, cache: rules.cache)
+        let one = try #require(both.record.one("Mara"))
+        #expect(one.id == rules.record.one("Mara")?.id && one.kind == .unknown && one.kindJudgement == Judgement(.question, [.readAsPersonAndPlace]))
+        #expect(both.record.questions.map(\.subject) == [.kind(one.id)])
     }
 
-    @Test func whatTheAuthorAnsweredNeverGoes() async throws {
+    @Test func onlyAPlainNoIsAQuestion() async throws {
+        let project = try Project.story("“No,” said Mara. They all liked Mara.", "Then Mara left.")
+        func read(_ first: Suggestion, _ second: Suggestion) async -> StoryRecord {
+            let model = Asked { $0.passage.hasPrefix("Then") ? second : first }
+            return await MemoryReader(suggester: model, finder: Self.silent).read(project).record
+        }
+        #expect(await read(.init(), .init()).questions.isEmpty)
+        let denied = await read(.init(notNames: ["Mara"]), .init())
+        let one = try #require(denied.one("Mara"))
+        #expect(one.kind == .known(.person) && one.kindJudgement == Judgement(.question, [.plainRules, .modelDisagrees]))
+        #expect(denied.questions.map(\.subject) == [.kind(one.id)])
+        // It names her elsewhere, so that was a slip.
+        #expect(await read(.init(notNames: ["Mara"]), .init(names: [.init("Mara", .person)])).questions.isEmpty)
+    }
+
+    @Test func aModelSaysWhatTheRulesCouldNot() async throws {
+        let project = try Project.story("Nobody spoke of Corrin. They had all loved Corrin once.")
+        let rules = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
+        #expect(rules.record.one("Corrin")?.kind == .unknown && rules.record.questions.count == 1)
+        let both = await MemoryReader(suggester: FakeModel(people: [], places: ["Corrin"]), finder: Self.silent).read(project, cache: rules.cache)
+        #expect(both.record.one("Corrin")?.kind == .known(.place) && both.record.one("Corrin")?.id == rules.record.one("Corrin")?.id)
+        #expect(both.record.questions.isEmpty)
+    }
+
+    /// The model reads a name longer or shorter than the rules did. It is still the same card.
+    @Test func aNameReadOtherwiseKeepsItsCard() async throws {
+        func cards(_ text: String, _ old: String, _ new: String, no: [String] = []) async throws -> (ItemID?, ItemID?, Int) {
+            let project = try Project.story(text)
+            let rules = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
+            let model = Asked { _ in Suggestion(names: [.init(new, .place)], notNames: no) }
+            let both = await MemoryReader(suggester: model, finder: Self.silent).read(project, cache: rules.cache)
+            return (rules.record.one(old)?.id, both.record.one(new)?.id, both.record.entities.count)
+        }
+        let longer = try await cards("They saw Kelpie rock in the sun. He looked at Kelpie rock.", "Kelpie", "Kelpie rock")
+        #expect(longer.0 != nil && longer.0 == longer.1 && longer.2 == 1)
+        let shorter = try await cards("Left Munich at noon. Left Munich again at night.", "Left Munich", "Munich")
+        #expect(shorter.0 != nil && shorter.0 == shorter.1 && shorter.2 == 1)
+        let denied = try await cards("They sat in the Old Munich all day. He hated the Old Munich.", "Old Munich", "Munich", no: ["Old"])
+        #expect(denied.0 != nil && denied.0 == denied.1 && denied.2 == 1)
+        // Without that, nobody knows how much of it is the name.
+        #expect(try await cards("They sat in the Old Munich all day. He hated the Old Munich.", "Old Munich", "Munich").1 == nil)
+    }
+
+    @Test func whatTheAuthorAnsweredCounts() async throws {
         let project = try Project.story(Self.page)
         let off = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
-        let id = off.record.one("Kelpie")?.id
-        let read = await MemoryReader(suggester: FakeModel(people: ["Mara"]), finder: Self.silent)
-            .read(project, answers: [.kind("Kelpie", .place, in: project.world)], cache: off.cache)
-        #expect(read.report.isComplete && read.record.one("Kelpie")?.kind == .known(.place) && read.record.one("Kelpie")?.id == id)
+        let reader = MemoryReader(suggester: FakeModel(people: ["Mara", "Kelpie"]), finder: Self.silent)
+        let place = await reader.read(project, answers: [.kind("Kelpie", .place, in: project.world)], cache: off.cache)
+        #expect(place.record.one("Kelpie")?.kind == .known(.place) && place.record.one("Kelpie")?.id == off.record.one("Kelpie")?.id)
+        let none = await reader.read(project, answers: [.notAName("Kelpie", in: project.world)], cache: off.cache)
+        #expect(none.record.one("Kelpie") == nil)
     }
 
     // MARK: Unknown
@@ -300,7 +282,7 @@ import Testing
     @Test func unknownNamesAreNotJoinedAsPeopleAre() async throws {
         let project = try Project.story("They spoke of Sorrel Water. Nobody liked Sorrel.")
         func read(_ kind: FoundKind) async -> StoryRecord {
-            await MemoryReader(suggester: FakeModel([.init("Sorrel Water", as: kind), .init("Sorrel", as: .unknown)])).read(project).record
+            await MemoryReader(suggester: FakeModel([.init("Sorrel Water", as: kind), .init("Sorrel", as: .unknown)]), finder: nil).read(project).record
         }
         #expect(await read(.unknown).entities.map(\.kind) == [.unknown, .unknown])
         let known = await read(.known(.person))
@@ -377,5 +359,22 @@ import Testing
         #expect(score.people.right >= 125 && score.places.right >= 58)
         #expect(score.people.wrongKind.count + score.places.wrongKind.count <= 3)
         #expect(score.wrong.count + score.wrongAsked.count <= 7)
+    }
+
+    /// The same texts and Apple's recorded answers. With the rules first, no more names may be missed than by the model alone.
+    @Test func rulesFirstMissNobodyTheModelFinds() async throws {
+        var alone = NameScore(), both = NameScore()
+        func add(_ stories: [PracticeStory], _ recording: String) async throws {
+            let model = try ScoreTests.Replay(recording)
+            for story in stories {
+                alone.add(story, await MemoryReader(suggester: model, finder: nil).read(story.project).record)
+                both.add(story, await MemoryReader(suggester: model, finder: Self.silent).read(story.project).record)
+            }
+        }
+        for story in try [PracticeStory.second()] + PracticeStory.novels() { try await add([story], story.name) }
+        try await add(try PracticePassage.all().map(\.story), "passages")
+        print("\(NameScore.head)\n\(alone.line("Model alone"))\n\(both.line("Rules without word data, then the model"))")
+        #expect(both.people.missed.count <= alone.people.missed.count && both.places.missed.count <= alone.places.missed.count)
+        #expect(both.people.right >= alone.people.right - 2 && both.places.right >= alone.places.right - 4)
     }
 }

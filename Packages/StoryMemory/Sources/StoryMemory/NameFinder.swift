@@ -9,7 +9,7 @@ import ProjectModel
 /// the counts of the whole book, because a name shows itself by being used again. It would rather miss a name than list a word.
 public struct NameFinder: Sendable {
     /// Raise this when looking counts anything else.
-    private static let version = 1
+    private static let version = 2
 
     private let makeTagger: @Sendable () -> any WordTagger
 
@@ -161,6 +161,8 @@ public struct NameFinder: Sendable {
 
                 var signs = Signs()
                 let before = first > 0 ? words[first - 1] : nil, after = last + 1 < words.count ? words[last + 1] : nil
+                // "Room 1812" and "Flight 7" are numbers of something.
+                if run.count == 1, let after, after.gap == " ", after.isNumber { continue }
                 let core = run.drop(while: isTitle)
                 if core.count == 1, core.count < run.count, rules.peoples.contains(lower(core.first!)) { continue }
                 if core.isEmpty {

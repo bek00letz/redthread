@@ -6,7 +6,7 @@ import StoryMemory
 /// Apple's on-device model as a source of suggestions. The text never leaves the Mac.
 public struct AppleSuggester: NameSuggester {
     /// Raise this when the instructions, or how the answers are read, change.
-    private static let version = 2
+    private static let version = 3
 
     private let model = SystemLanguageModel(useCase: .general, guardrails: .permissiveContentTransformations)
 
@@ -32,7 +32,8 @@ public struct AppleSuggester: NameSuggester {
             let words = LeftOut.words(in: request.passage, after: names, language: request.language.description)
             guard !words.isEmpty else { return Suggestion(names: names) }
             let more = try await ask(PlainLines.secondQuestion(request.passage, names, words), PlainLines.secondInstructions)
-            return Suggestion(names: PlainLines.adding(more, about: words, to: names, of: request.passage))
+            let all = PlainLines.adding(more, about: words, to: names, of: request.passage)
+            return Suggestion(names: all, notNames: PlainLines.notNames(in: more, about: words, beside: all))
         } catch {
             throw Self.problem(error)
         }

@@ -6,7 +6,7 @@ import ProjectModel
 struct Claim: Sendable {
     var blocks: Range<Int>
     var suggestion: Suggestion
-    /// From plain rules, because no model has read these paragraphs. Where a model has spoken about a name, it counts alone.
+    /// From plain rules. What a model says about a name is kept apart, so that it shows whether the two agree.
     var isFromRules = false
 }
 
@@ -30,6 +30,8 @@ struct Form: Sendable {
     var isDerived = false
     /// Nobody but the plain rules says so.
     var isFromRules = false
+    /// What the plain rules take it for. Nil if they don't list it.
+    var kindByRules: FoundKind?
 
     var key: String { words.joined(separator: " ") }
 
@@ -107,6 +109,8 @@ struct Forms: Sendable {
     private let world: WorldID
     private(set) var all: [Form] = []
     private(set) var setAside: [String] = []
+    /// Words that a model says are no names.
+    private(set) var denied: Set<String> = []
     /// Words that this world also writes in lower case.
     private let ordinaryWords: Set<String>
     private var position: [String: Int] = [:]
@@ -138,7 +142,8 @@ struct Forms: Sendable {
         return index
     }
 
-    /// Takes in what a model said about some paragraphs. Only what is written there counts.
+    /// Takes in what a model or the plain rules say about some paragraphs. Only what is written there counts. The models come
+    /// first: where one has named something, its votes count and the rules only agree or disagree.
     mutating func take(_ claim: Claim) {
         for name in claim.suggestion.names {
             guard let form = Form(written: name.written, form: name.form), isWritten(form, in: claim.blocks) else {
@@ -147,9 +152,12 @@ struct Forms: Sendable {
             }
             if form.form == .implied { continue }
             let known = position[form.key]
-            if claim.isFromRules, let known, !all[known].isFromRules { continue }
+            if claim.isFromRules, let known, !all[known].isFromRules {
+                all[known].kindByRules = name.kind
+                continue
+            }
             let index = add(form, vote: name.kind)
-            if known == nil { all[index].isFromRules = claim.isFromRules }
+            if claim.isFromRules { (all[index].isFromRules, all[index].kindByRules) = (true, name.kind) }
             // Models often give the full name and forget to list it. It counts only if this world has it.
             if let fuller = name.sameAs.flatMap({ Form(written: $0) }), fuller.form == .name, position[fuller.key] == nil,
                indices.contains(where: { isWritten(fuller, in: $0..<($0 + 1)) }) {
@@ -157,6 +165,10 @@ struct Forms: Sendable {
             }
         }
     }
+
+    /// Notes the words that a model was asked about one by one and said are no names. It doesn't take any away: another
+    /// passage may name them.
+    mutating func note(notNames: [String]) { denied.formUnion(notNames.compactMap(nameKey)) }
 
     func isWritten(_ form: Form, in range: Range<Int>) -> Bool { !hits(of: form, in: range).isEmpty }
 
@@ -268,6 +280,9 @@ struct Forms: Sendable {
     func onlyStartsSentences(_ form: Form) -> Bool {
         form.words.count == 1 && !form.hits.isEmpty && form.hits.allSatisfy(startsSentence)
     }
+
+    /// The same for a name of several words, before anything was searched for.
+    func alwaysStartsSentences(_ form: Form) -> Bool { indices.allSatisfy { hits(of: form, in: $0..<($0 + 1)).allSatisfy(startsSentence) } }
 
     func isOrdinaryWord(_ form: Form) -> Bool {
         form.words.count == 1 && ordinaryWords.contains(form.words[0].lowercased())

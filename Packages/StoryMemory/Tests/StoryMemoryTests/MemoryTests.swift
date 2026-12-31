@@ -4,10 +4,10 @@ import ProjectModel
 import StoryMemory
 import Testing
 
-/// Finding names and joining them.
+/// Finding names and joining them. Without the plain rules, so that only the names given here are in play.
 @Suite struct WhoAndWhereTests {
     private func read(_ project: Project, _ model: FakeModel, answers: [AuthorAnswer] = []) async -> StoryRecord {
-        await MemoryReader(suggester: model).read(project, answers: answers).record
+        await MemoryReader(suggester: model, finder: nil).read(project, answers: answers).record
     }
 
     @Test func everyMentionPointsAtItsExactWords() async throws {

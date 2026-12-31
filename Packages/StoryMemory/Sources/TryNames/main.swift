@@ -1,4 +1,4 @@
-// Shows what the plain rules find without a model, next to Apple's recorded answers. Asks no model and sends nothing.
+// Shows what the plain rules find, Apple's recorded answers, and the two together. Asks no model and sends nothing.
 //
 //   swift run -c release TryNames            the marked texts, with everything that went wrong
 //   swift run -c release TryNames <file> [language]     the names in a text of your own, and how long it took
@@ -8,13 +8,14 @@ import ProjectModel
 import StoryMemory
 
 struct Replay: NameSuggester {
-    let recording: Recording
-    var fingerprint: String { recording.model }
+    let entries: [Recording.Entry], fingerprint = "recorded"
 
-    init(_ name: String) throws { recording = try JSONDecoder().decode(Recording.self, from: Data(contentsOf: PracticeStory.recording(of: name))) }
+    init(_ names: [String]) throws {
+        entries = try names.flatMap { try JSONDecoder().decode(Recording.self, from: Data(contentsOf: PracticeStory.recording(of: $0))).entries }
+    }
 
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
-        guard let answer = recording.entries.first(where: { $0.passage == request.passage })?.answer else { throw SuggesterProblem.refused }
+        guard let answer = entries.first(where: { $0.passage == request.passage })?.answer else { throw SuggesterProblem.refused }
         return answer
     }
 }
@@ -42,22 +43,19 @@ if let file = CommandLine.arguments.dropFirst().first {
         print(score.line(title))
         details += ["", title] + score.details
     }
-    let passages = try PracticePassage.all(), second = try PracticeStory.second()
-    await score("Second story, plain rules", [second], nil, NameFinder())
-    await score("Second story, Apple's model", [second], try Replay("second-story"), nil)
-    for set in ["seen", "first", "second"] {
-        let stories = passages.filter { $0.set == set }.map(\.story)
-        await score("Passages, \(set), plain rules", stories, nil, NameFinder())
-        await score("Passages, \(set), Apple's model", stories, try Replay("passages"), nil)
+    /// Rules alone, a model alone, and both as the app does it.
+    func compare(_ title: String, _ stories: [PracticeStory], _ recording: [String]) async throws {
+        await score("\(title), rules alone", stories, nil, NameFinder())
+        let model = try Replay(recording)
+        await score("\(title), model alone", stories, model, nil)
+        await score("\(title), rules and then the model", stories, model, NameFinder())
     }
-    for novel in try PracticeStory.novels() {
-        await score("\(novel.name), plain rules", [novel], nil, NameFinder())
-        await score("\(novel.name), Apple's model", [novel], try Replay(novel.name), nil)
-    }
+    let passages = try PracticePassage.all().map(\.story), second = try PracticeStory.second(), novels = try PracticeStory.novels()
+    try await compare("Second story", [second], [second.name])
+    try await compare("Passages", passages, ["passages"])
+    try await compare("Novels", novels, novels.map(\.name))
+    try await compare("All of these", [second] + passages + novels, [second.name, "passages"] + novels.map(\.name))
     let third = try PracticeStory.third(), last = try PracticePassage.passages(in: "third-passages").map(\.story)
-    await score("Third story, plain rules", [third], nil, NameFinder())
-    await score("Third story, Apple's model", [third], try Replay(third.name), nil)
-    await score("Passages, third, plain rules", last, nil, NameFinder())
-    await score("Passages, third, Apple's model", last, try Replay("third-passages"), nil)
+    try await compare("Third set", [third] + last, [third.name, "third-passages"])
     print(details.joined(separator: "\n"))
 }

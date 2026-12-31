@@ -47,24 +47,27 @@ public struct Suggestion: Codable, Hashable, Sendable {
 
     public var names: [Name]
     public var inside: [Inside]
+    /// Words it was asked about one by one, and said that they name nobody and no place. What it only left out is not here.
+    public var notNames: [String]
 
-    public init(names: [Name] = [], inside: [Inside] = []) {
+    public init(names: [Name] = [], inside: [Inside] = [], notNames: [String] = []) {
         self.names = names
         self.inside = inside
+        self.notNames = notNames
     }
 
-    /// Whether it speaks of a name, alone or as a part of a longer one. The words are joined as in `Form.key`.
-    func names(_ key: String) -> Bool {
-        names.contains { name in
-            [name.written, name.sameAs].contains { written in
-                written.flatMap(nameKey).map { " \($0) ".contains(" \(key) ") } ?? false
-            }
-        }
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        names = try container.decode([Name].self, forKey: .names)
+        inside = try container.decode([Inside].self, forKey: .inside)
+        // Older answers don't say.
+        notNames = try container.decodeIfPresent([String].self, forKey: .notNames) ?? []
     }
 }
 
 /// A few paragraphs to read. It carries nothing about the rest of the project, so the same words always
-/// give the same question and an answer can be kept until those words change.
+/// give the same question and an answer can be kept until those words change. Nor does it say what plain rules
+/// found: the answer has to be the model's own, or agreeing means nothing.
 public struct SuggestionRequest: Hashable, Sendable {
     public var passage: String
     public var language: LanguageTag

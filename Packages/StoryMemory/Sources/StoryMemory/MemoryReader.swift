@@ -21,13 +21,12 @@ public struct ReadingReport: Hashable, Sendable {
         public var problem: SuggesterProblem
         /// An older answer for these paragraphs was used, checked against the words as they are now.
         public var usedOlderAnswer: Bool
-        /// Plain rules looked for names here meanwhile. They see less than a model does, so this still counts as unread.
-        public var wasSearched = false
     }
 
     public var pieces = 0
     public var asked = 0
     public var reused = 0
+    /// What no model has read as it is now. Plain rules look for names everywhere, but they see less, so it counts as unread.
     public var unread: [Unread] = []
     /// Names that were suggested and are not in the passage, or are not names. None of them were used.
     public var setAside: [String] = []
@@ -66,9 +65,9 @@ public struct OpenPassage: Hashable, Sendable, Identifiable {
 
 /// Reads a project and says who and where is in it.
 ///
-/// The model only suggests. Plain search finds every mention, plain rules decide what may be joined, and the
-/// author's answers win. Everything after the model is worked out afresh each time from the whole text, so a
-/// reading after a small change gives what a first reading would.
+/// Plain rules go through all of it first, and a model adds what they missed. Both only suggest. Plain search finds every
+/// mention, plain rules decide what may be joined, and the author's answers win. Everything after the suggestions is worked
+/// out afresh each time from the whole text, so a reading after a small change gives what a first reading would.
 public struct MemoryReader: Sendable {
     private let suggester: (any NameSuggester)?
     private let secondOpinion: (any SecondOpinion)?
@@ -76,7 +75,7 @@ public struct MemoryReader: Sendable {
     private let limits: ReadingLimits
     private let classes = KnownClasses()
 
-    /// - Parameter finder: looks for names by plain rules where no model has read. Nil to leave those passages alone.
+    /// - Parameter finder: looks for names by plain rules. Nil to go by the model alone.
     public init(
         suggester: (any NameSuggester)?, secondOpinion: (any SecondOpinion)? = nil, finder: NameFinder? = NameFinder(),
         limits: ReadingLimits = ReadingLimits()
@@ -92,11 +91,8 @@ public struct MemoryReader: Sendable {
     /// - Parameters:
     ///   - isAsking: false to work with what is known and leave the rest in `open`, for whoever asks at their own pace
     ///     with `ask`.
-    ///   - obstacle: only without asking. Why no model will read a passage, as far as the caller knows, or nil if one will.
-    ///     It decides where the plain rules speak. `tooSlow` and `failed` mean here that the caller has given up on it for now.
     public func read(
-        _ project: Project, answers: [AuthorAnswer] = [], cache: ReadingCache = ReadingCache(), isAsking: Bool = true,
-        obstacle: @Sendable (OpenPassage) -> SuggesterProblem? = { _ in nil }
+        _ project: Project, answers: [AuthorAnswer] = [], cache: ReadingCache = ReadingCache(), isAsking: Bool = true
     ) async -> Reading {
         let blocks = Pieces.blocks(of: project)
         let pieces = Pieces.cut(blocks, wordLimit: limits.wordsPerPiece)
@@ -104,7 +100,9 @@ public struct MemoryReader: Sendable {
         var next = ReadingCache()
         report.pieces = pieces.count
 
-        var claims: [WorldID: [Claim]] = [:], open: [OpenPassage] = [], prospects: [String: Prospect] = [:]
+        var claims: [WorldID: [Claim]] = [:], open: [OpenPassage] = []
+        look(blocks, pieces, cache.seen, &next)
+        choose(blocks, pieces, next.seen, &report) { claims[$0, default: []].append($1) }
         var failures = 0, isUnavailable = suggester == nil
         for piece in pieces {
             let known = cache.answers[piece.key]
@@ -121,7 +119,7 @@ public struct MemoryReader: Sendable {
                 )
                 do {
                     guard isAsking, failures < limits.failuresBeforeStopping, !Task.isCancelled else {
-                        throw isUnavailable ? SuggesterProblem.unavailable : isAsking ? .notAsked : obstacle(left) ?? .notAsked
+                        throw isUnavailable ? SuggesterProblem.unavailable : .notAsked
                     }
                     if suggester != nil { report.asked += 1 }
                     answer = ReadingCache.Answer(passage: passage, asker: asker, suggestion: try await ask(left))
@@ -129,7 +127,6 @@ public struct MemoryReader: Sendable {
                 } catch {
                     let problem = SuggesterProblem(error)
                     open.append(left)
-                    prospects[piece.key] = problem.prospect(isAsking: isAsking)
                     switch problem {
                     case .unavailable: (failures, isUnavailable) = (limits.failuresBeforeStopping, true)
                     case .tooSlow, .failed: failures += 1
@@ -140,14 +137,10 @@ public struct MemoryReader: Sendable {
                     ))
                 }
             }
-            next.seen[piece.key] = cache.seen[piece.key]
             guard let answer else { continue }
             next.answers[piece.key] = answer
-            if answer.leftOut == nil { next.noteLeftOut(piece.key) }
             claims[piece.world, default: []].append(Claim(blocks: piece.blocks, suggestion: answer.suggestion))
         }
-        next.shown = cache.shown
-        search(blocks, pieces, unread: prospects, &next, &report) { claims[$0, default: []].append($1) }
 
         var opinions: [NameOpinion] = []
         if let secondOpinion {
@@ -171,80 +164,39 @@ public struct MemoryReader: Sendable {
         return Reading(record: result.record, report: report, cache: next, open: open)
     }
 
-    /// Looks for names by plain rules in what no model will read. Where one still will, they are silent, so that no name
-    /// appears only to go again.
-    ///
-    /// | A name found by the rules | |
-    /// |---|---|
-    /// | stands in a passage a model will still read | Not shown, unless it was shown before |
-    /// | was shown before, and an unread passage has it that a model could read | Stays |
-    /// | was left out by a model wherever it read it | Not shown |
-    /// | anything else | Shown |
-    private func search(
-        _ blocks: [ReadBlock], _ pieces: [Piece], unread: [String: Prospect], _ cache: inout ReadingCache, _ report: inout ReadingReport,
-        _ add: (WorldID, Claim) -> Void
+    /// Notes how the words with a capital are used in each passage, or takes it from what was kept.
+    private func look(_ blocks: [ReadBlock], _ pieces: [Piece], _ known: [String: ReadingCache.Seen], _ cache: inout ReadingCache) {
+        guard let eyes = finder?.eyes() else { return }
+        for piece in pieces {
+            if Task.isCancelled { return }
+            let language = piece.request.language.description, here = blocks[piece.blocks]
+            let roles = Set(here.map(\.role)) == [.text] ? "" : here.map(\.role.rawValue).joined(separator: " ")
+            let passage = ReadingCache.fingerprint(language, piece.request.passage), by = eyes.fingerprint(language) + roles
+            cache.seen[piece.key] = known[piece.key].flatMap { $0.passage == passage && $0.by == by ? $0 : nil }
+                ?? ReadingCache.Seen(passage: passage, by: by, names: eyes.look(at: here))
+        }
+    }
+
+    /// Finds names by plain rules in all of it, whether a model has read it or not. What they find depends on the text alone,
+    /// so a model that reads further never makes a name go.
+    private func choose(
+        _ blocks: [ReadBlock], _ pieces: [Piece], _ seen: [String: ReadingCache.Seen], _ report: inout ReadingReport, _ add: (WorldID, Claim) -> Void
     ) {
         struct Text: Hashable { var world: WorldID, language: LanguageTag }
-        let before = Set(cache.shown)
-        guard let finder, !unread.isEmpty, !before.isEmpty || unread.values.contains(where: { $0 != .soon }) else {
-            // Everything was read, or everything will be and nothing was shown yet.
-            cache.shown = []
-            return
-        }
-        let eyes = finder.eyes()
+        var passedOver: Set<String> = [], texts: [Text] = []
         func text(_ piece: Piece) -> Text { Text(world: piece.world, language: piece.request.language) }
-        var texts: [Text] = [], shown: Set<String> = [], passedOver: Set<String> = []
-        for piece in pieces where unread[piece.key] != nil && !texts.contains(text(piece)) { texts.append(text(piece)) }
+        for piece in pieces where !texts.contains(text(piece)) { texts.append(text(piece)) }
         for one in texts {
-            let pieces = pieces.filter { text($0) == one }, language = one.language.description
-            let asker = eyes.fingerprint(language)
+            let pieces = pieces.filter { text($0) == one }
             var ordinary: Set<String> = []
-            for piece in pieces {
-                if Task.isCancelled { return }
-                let here = blocks[piece.blocks], roles = Set(here.map(\.role)) == [.text] ? "" : here.map(\.role.rawValue).joined(separator: " ")
-                let passage = ReadingCache.fingerprint(language, piece.request.passage), by = asker + roles
-                if cache.seen[piece.key].map({ $0.passage != passage || $0.by != by }) ?? true {
-                    cache.seen[piece.key] = ReadingCache.Seen(passage: passage, by: by, names: eyes.look(at: here))
-                    cache.noteLeftOut(piece.key)
-                }
-                for block in here { for word in block.words where word.isLowercase { ordinary.insert(word.key) } }
-            }
-            let choice = NameChoice(pieces.map { cache.seen[$0.key]!.names }, language: language, ordinary: ordinary)
-            let answers = pieces.compactMap { cache.answers[$0.key] }
-            let leftOut = Set(answers.flatMap { $0.leftOut ?? [] }).filter { name in !answers.contains { $0.suggestion.names(name) } }
-
-            // Which words the unread passages have. More than the signs, because "Mara slept." alone is no sign of a name.
-            let left: [(Piece, Prospect, Set<String>)] = pieces.compactMap { piece in
-                unread[piece.key].map { (piece, $0, Set(blocks[piece.blocks].flatMap { $0.words.lazy.map(\.key) })) }
-            }
-            func id(_ name: String) -> String { "\(one.world)\n\(language)\n\(name)" }
-            typealias Written = [(word: String, inCapitals: String)]
-            func has(_ words: Set<String>, _ name: Written) -> Bool { name.allSatisfy { words.contains($0.word) || words.contains($0.inCapitals) } }
-            var stays: [(name: Suggestion.Name, words: Written)] = [], silent = leftOut
-            for name in choice.names {
-                let written = Words.read(name.written).map { (word: $0.key, inCapitals: $0.key.uppercased()) }
-                if before.contains(id(name.written)), left.contains(where: { $0.1 != .never && has($0.2, written) }) {
-                    stays.append((name, written))
-                    silent.remove(name.written)
-                } else if left.contains(where: { $0.1 == .soon && has($0.2, written) }) { silent.insert(name.written) }
-            }
-            for (piece, _, words) in left {
-                var names = choice.names(in: cache.seen[piece.key]!.names).filter { !silent.contains($0.written) }
-                // One that stays counts wherever it is written, also without a sign.
-                for (name, written) in stays where has(words, written) && !names.contains(name) {
-                    guard let form = Form(written: name.written), piece.blocks.contains(where: { index in
-                        blocks[index].words.indices.contains { form.match(in: blocks[index], at: $0) != nil }
-                    }) else { continue }
-                    names.append(name)
-                }
-                add(piece.world, Claim(blocks: piece.blocks, suggestion: Suggestion(names: names), isFromRules: true))
-                shown.formUnion(names.map { id($0.written) })
+            for piece in pieces { for block in blocks[piece.blocks] { for word in block.words where word.isLowercase { ordinary.insert(word.key) } } }
+            let signs = pieces.map { seen[$0.key]?.names ?? [:] }
+            let choice = NameChoice(signs, language: one.language.description, ordinary: ordinary)
+            for (piece, signs) in zip(pieces, signs) where !signs.isEmpty {
+                add(one.world, Claim(blocks: piece.blocks, suggestion: Suggestion(names: choice.names(in: signs)), isFromRules: true))
             }
             passedOver.formUnion(choice.passedOver)
-            let searched = Set(left.lazy.filter { $0.1 != .soon }.flatMap { blocks[$0.0.blocks].map(\.id) })
-            for index in report.unread.indices where report.unread[index].blocks.first.map(searched.contains) == true { report.unread[index].wasSearched = true }
         }
-        cache.shown = shown.sorted()
         report.passedOver = passedOver.sorted()
     }
 
@@ -282,28 +234,6 @@ extension SuggesterProblem {
     /// What an error means to a reading.
     public init(_ error: any Error) {
         self = error as? SuggesterProblem ?? (error is CancellationError ? .notAsked : .failed)
-    }
-}
-
-/// Whether a model will read a passage it hasn't read.
-private enum Prospect {
-    /// It is there and hasn't come to it, or will try again.
-    case soon
-    /// Not now, but one day it may: once there is a model, or after a new start.
-    case perhapsLater
-    /// Not these words.
-    case never
-}
-
-extension SuggesterProblem {
-    /// - Parameter isAsking: whether this came from asking just now. Otherwise the caller says so, who won't ask again for now.
-    fileprivate func prospect(isAsking: Bool) -> Prospect {
-        switch self {
-        case .notAsked: .soon
-        case .tooSlow, .failed: isAsking ? .soon : .perhapsLater
-        case .unavailable: .perhapsLater
-        case .refused, .unreadable, .unsupportedLanguage: .never
-        }
     }
 }
 

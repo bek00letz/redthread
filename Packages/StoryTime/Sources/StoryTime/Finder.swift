@@ -361,7 +361,7 @@ struct Finder {
     private func isHouse(_ number: Int) -> Bool {
         let first = number + 1
         return (first..<first + 3).contains { index in
-            index < all.count && (first...index).allSatisfy { tokens.joins($0) && all[$0].isCapitalised } && ready.has("street", all[index].key)
+            index < all.count && (first...index).allSatisfy { tokens.joins($0) && all[$0].isCapitalised } && ready.has("street", all[index].lastKey)
         }
     }
 
@@ -445,11 +445,14 @@ struct Finder {
         let between = verb + 1..<date, word = all[verb].key
         let onlyTravels = (ready.value("left", word) ?? ready.value("arrived", word)) == 1
         if onlyTravels, (2...4).contains(between.count), ready.has("toPlace", all[verb + 1].key),
-           between.dropFirst().allSatisfy({ tokens.joins($0) && all[$0].whom == nil && !ready.has("anyOne", all[$0].key) }) { return true }
+           between.dropFirst().allSatisfy({ tokens.joins($0) && isNobody($0) && !ready.has("anyOne", all[$0].key) }) { return true }
         return between.allSatisfy { index in
-            all[index].whom == nil && (all[index].isName || all[index].isCapitalised || ready.has("onTheWay", all[index].key))
+            isNobody(index) && (all[index].isName || all[index].isCapitalised || ready.has("onTheWay", all[index].key))
         }
     }
+
+    /// Whether a word is not known to be somebody. A name of unknown kind counts like one the memory has never seen.
+    private func isNobody(_ index: Int) -> Bool { all[index].whom == nil || all[index].mayBePlace }
 
     private func subject(of verb: Int, in sentence: Int, mustTouch: Bool) -> Who? {
         var index = verb - 1, isTouching = true, found: Set<Who> = []

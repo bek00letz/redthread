@@ -17,6 +17,8 @@ struct Token: Sendable {
 
     /// In lower case, with one kind of apostrophe and without an ending such as "'s".
     var key: String
+    /// The same of the last word, where several were joined: "road" of "Harbour Road".
+    var lastKey: String
     var range: Range<Int>
     /// The characters since the word before.
     var gap: String
@@ -29,6 +31,8 @@ struct Token: Sendable {
     var whom: Whom?
     /// Part of a name, so not a word with a meaning of its own.
     var isName = false
+    /// The memory knows it as a name and not what of, so it may be somewhere as well as somebody.
+    var mayBePlace = false
     var isSpoken = false
     var startsSentence = false
     var sentence = 0
@@ -50,7 +54,7 @@ struct Tokens {
 
     private func words(_ text: String) -> [Token] {
         Words.read(text).map { word in
-            var token = Token(key: word.key.lowercased(), range: word.range, gap: word.gap, isCapitalised: word.isCapitalised)
+            var token = Token(key: word.key.lowercased(), lastKey: word.key.lowercased(), range: word.range, gap: word.gap, isCapitalised: word.isCapitalised)
             if word.end > word.range.upperBound {
                 token.ending = String(text.words(at: word.range.upperBound..<word.end).dropFirst()).lowercased()
             }
@@ -82,6 +86,7 @@ struct Tokens {
     private mutating func join(_ range: Range<Int>) {
         all[range.lowerBound].range = all[range.lowerBound].range.lowerBound..<all[range.upperBound - 1].range.upperBound
         all[range.lowerBound].ending = all[range.upperBound - 1].ending
+        all[range.lowerBound].lastKey = all[range.upperBound - 1].lastKey
         all.removeSubrange((range.lowerBound + 1)..<range.upperBound)
     }
 
@@ -99,10 +104,11 @@ struct Tokens {
                 case .known(.place): nil
                 case .unknown: .doubtful
                 }
+                all[first].mayBePlace = name.kind == .unknown
             } else {
                 // An age beside a name that may be somebody's belongs to nobody, and not to whoever else is there.
                 switch name.kind {
-                case .known(.person), .unknown: for index in first...last { all[index].whom = .doubtful }
+                case .known(.person), .unknown: for index in first...last { (all[index].whom, all[index].mayBePlace) = (.doubtful, name.kind == .unknown) }
                 case .known(.place): break
                 }
             }
