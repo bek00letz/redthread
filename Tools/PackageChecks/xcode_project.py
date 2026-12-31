@@ -3,9 +3,11 @@
 
 Its ids are written by hand. Two branches can take the same one for different things, and git merges that without a word:
 then one of the two is gone, and the app doesn't link. So every id has one meaning, everything named is there, everything
-there is used, and each package the app's code imports is linked.
+there is used, and each package the app's code imports is linked. Xcode also likes to write whose certificate it is into
+the project, which is public.
 """
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -62,6 +64,17 @@ def not_linked(project, manifests, code):
     return sorted((imported & set().union(*modules.values())) - linked)
 
 
+def personal(files):
+    """Where a certificate, a team or a profile stands. `files` has each text by its path."""
+    kept = "Config/Signing.xcconfig"
+    found = [f"{path} belongs only on the Mac that signs. Take it out of git" for path in files if path == kept]
+    for path, text in files.items():
+        for name, value in re.findall(r'^\s*"?(DEVELOPMENT_TEAM|DevelopmentTeam|CODE_SIGN_IDENTITY|PROVISIONING_PROFILE\w*)(?:\[.*?\])?"?\s*=[ \t]*(.*?);?\s*$', text, flags=re.M):
+            if value.strip('"') not in ("", "-") and path != kept:
+                found.append(f"{path} says {name}. That belongs into {kept}, which git ignores")
+    return found
+
+
 def main():
     project = (ROOT / PROJECT).read_text()
     found = problems(project)
@@ -71,6 +84,8 @@ def main():
     manifests = {path.parent.name: path.read_text() for path in sorted(ROOT.glob("Packages/*/Package.swift"))}
     code = [path.read_text() for path in sorted((ROOT / "App/Sources").rglob("*.swift"))]
     found += [f"The app imports {name} and doesn't link it" for name in not_linked(project, manifests, code)]
+    tracked = subprocess.run(["git", "ls-files", "*.xcconfig", "*.pbxproj"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
+    found += personal({path: (ROOT / path).read_text() for path in tracked if path and (ROOT / path).exists()})
     for one in found:
         print(f"{PROJECT}: {one}")
     print(f"The Xcode project: {len(found)} problems")

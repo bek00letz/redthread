@@ -2,7 +2,7 @@
 """Run with: python3 Tools/PackageChecks/test_xcode_project.py"""
 import unittest
 
-from xcode_project import PROJECT, ROOT, not_linked, problems
+from xcode_project import PROJECT, ROOT, not_linked, personal, problems
 
 GOOD = (ROOT / PROJECT).read_text()
 ASK, PAGES = "F10000000000000000000071 /* AskMe */", "F10000000000000000000074 /* PrintedPages */"
@@ -39,6 +39,12 @@ class XcodeProject(unittest.TestCase):
         project = "\t\t\tproductName = Both;\n\t\t};\n"
         self.assertEqual(not_linked(project, manifests, ["import AppKit\nimport One\n@testable import Two\nimport Four\n"]), [])
         self.assertEqual(not_linked(project, manifests, ["import Three\n"]), ["Three"])
+
+    def test_a_certificate_in_the_repository_is_found(self):
+        self.assertEqual(personal({"a.xcconfig": "// DEVELOPMENT_TEAM = its team\nCODE_SIGN_IDENTITY = -\nDEVELOPMENT_TEAM =\n", PROJECT: GOOD}), [])
+        for line in ("CODE_SIGN_IDENTITY = Some One", "CODE_SIGN_IDENTITY[sdk=macosx*] = Some One", '\t\t\t\tDEVELOPMENT_TEAM = ABC;', '\t"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Some One";', "DevelopmentTeam = ABC;"):
+            self.assertEqual(len(personal({"a": line})), 1, line)
+        self.assertEqual(len(personal({"Config/Signing.xcconfig": "DEVELOPMENT_TEAM = ABC"})), 1)
 
 
 if __name__ == "__main__":

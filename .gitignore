@@ -7,6 +7,8 @@ xcuserdata/
 *.draftline
 *.pages
 .env*
+# Whose certificate signs the app on this Mac. See App/Support/App.xcconfig.
+Config/Signing.xcconfig
 
 # Swift packages and the engine library, all rebuilt from source
 .build/
