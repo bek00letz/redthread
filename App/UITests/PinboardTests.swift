@@ -313,10 +313,16 @@ final class PinboardTests: AppTestCase {
             ("done with it", .nowhere, escape),
             ("back to the list, with the button", .nowhere, { self.window.buttons["Back to People and places"].firstMatch.click() }),
             ("out of the list", .whereTheyWrote, escape),
-            ("the page, with a click beside a card", .onThePage, {
+            // In the margin after the lines, and in the empty page below them. In the middle of a word, macOS might correct the
+            // half before the letter.
+            ("the page, with a click in its margin, beside a card", .onThePage, {
                 self.openTobin()
-                // Beside the end of a line. In the middle of a word, macOS might correct the half before the letter.
                 self.page.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).click()
+            }),
+            // His card is still open, so the shortcut leads back to it and not to the list.
+            ("back to his card", .nowhere, { self.app.typeKey("c", modifierFlags: [.command, .control]) }),
+            ("the page, with a click below the text, beside a card", .onThePage, {
+                self.page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).click()
             }),
             ("telling two apart, from the page", .nowhere, { self.chooseOnCard("This is two people") }),
             ("back to the card", .nowhere, escape),
