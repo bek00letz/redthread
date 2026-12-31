@@ -6,7 +6,7 @@ import Testing
 private let olderBuild = ProcessInfo.processInfo.environment["OLDER_BUILD"].map { URL(filePath: $0) }
 
 /// Books written by this code, in the hands of a build that people have. That build is a program of its own, made from
-/// its own file code by `Tools/OlderBuild/run.py`, which runs these tests. Without it they are skipped.
+/// its own code by `Tools/OlderBuild/run.py`, which runs these tests. Without it they are skipped.
 @Suite("With the builds people have", .enabled(if: olderBuild != nil, "Run Tools/OlderBuild/run.py"))
 struct OlderBuildTests {
     struct Failure: Error, CustomStringConvertible { let description: String }
@@ -92,6 +92,52 @@ struct OlderBuildTests {
         try older("copy", pinned.path, copy.path)
         let there = try ProjectPackage.open(copy)
         #expect(there.project.board == kept && there.notices == [] && there.access == .editable)
+    }
+
+    /// `related` and `not-related` came to 1.2 without a new number, and so may others.
+    @Test("Answers it doesn't know stay as they are while it edits, and it reads them as nothing at all")
+    func unknownAnswers() throws {
+        let kinds: [(Decision.Kind, ExactString)] = [
+            (.related, "married"), (.related, "parent"), (.notRelated, "siblings"), (.neverAsk, "related"),
+            // Nothing writes these. They stand for whatever comes next.
+            ("came-later", "same-thing"), (.neverAsk, "came-later"),
+        ]
+        func book(_ answers: [(Decision.Kind, ExactString)]) throws -> PictureRoomTests.Book {
+            var book = try PictureRoomTests.Book()
+            let world = try #require(book.package.project.worlds.first).id, before = book.package.project.decisions
+            try book.package.project.type(
+                "Tobias Hale opened the door. Mrs. Hale was already asleep, and Tobias did not wake her. Ada Hale had a brother. ",
+                replacing: 0..<0, in: book.chapter, ids: &book.ids
+            )
+            #expect(before.isEmpty)
+            for (kind, answer) in answers {
+                for names in [["Tobias Hale", "Mrs. Hale"], ["Mrs. Hale", "Tobias Hale"], ["Tobias", "Tobias Hale"]] as [[ExactString]] {
+                    book.package.project.addDecision(kind, answer: answer, names: names, in: world, ids: &book.ids)
+                }
+            }
+            try book.save()
+            return book
+        }
+        func read(_ book: PictureRoomTests.Book) throws -> [String] { try older("read", book.file.path, book.folder.file("Work").path) }
+
+        var answered = try book(kinds)
+        let kept = answered.package.project.decisions, file = answered.file.appending(path: "decisions.json"), before = try Data(contentsOf: file)
+        #expect(try kept.count == kinds.count * 3 && format(answered.file) == FormatVersion(major: 1, minor: 2))
+        // The same people and the same questions as without them. An answer it does know makes a difference.
+        let plain = try read(book([]))
+        #expect(plain.contains { $0.hasPrefix("asks who") }, "\(plain)")
+        #expect(try read(answered) == plain)
+        #expect(try read(book([(.neverAsk, "same-thing"), (.differentThings, "")])) != plain)
+
+        #expect(try older("look", answered.file.path) == ["editable"])
+        try older("write", answered.file.path, "There", "90")
+        try older("version", answered.file.path, "Made there")
+        try older("write", answered.file.path, "Later", "0")
+        #expect(try Data(contentsOf: file) == before)
+        try older("back", answered.file.path, "Made there")
+        try answered.reopen()
+        #expect(answered.package.notices == [] && answered.package.project.decisions == kept)
+        #expect(answered.package.project.sections[answered.chapter]?.plainText.contains("There") == true)
     }
 
     @Test("Every awkward board leaves the book open to it, and it leaves every awkward board as it was", arguments: try! ["odd", "broken"].flatMap { folder in
