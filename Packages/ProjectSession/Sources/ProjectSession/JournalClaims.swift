@@ -451,8 +451,8 @@ enum JournalClaims {
                 let folder = place.appending(path: name, directoryHint: .isDirectory)
                 var found = Set(try names(in: folder.appending(path: "pictures")).compactMap { AssetName($0)?.fingerprint })
                 if !isEmpty(folder) { found.formUnion(PictureMentions.find(in: try Data(contentsOf: folder.appending(path: "journal")))) }
-                // Only damaged ones are set aside, and what can't be read in one may have named any picture.
-                if place == folders.setAside { needs.isUncertain = true }
+                // Damaged ones are set aside, and what can't be read in one may have named any picture.
+                if place == folders.setAside, !RecoveryJournal.isWhole(in: folder) { needs.isUncertain = true }
                 if own.map({ key($0) == key(folder) }) == true { needs.own.formUnion(found) } else { needs.waiting.formUnion(found) }
             }
         }

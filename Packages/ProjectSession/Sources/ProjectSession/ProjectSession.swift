@@ -187,6 +187,7 @@ public final class ProjectSession {
         let address = opened.package.location?.standardizedFileURL.path
         package.passOver(Dictionary(memory.passedOver.filter { $0.file == address }.map { ($0.path, $0.expected) }) { _, new in new })
         package.settle(knowingWhole: memory.wholeState)
+        package.takeRemovals(Set(memory.removed.filter { $0.file == address }.flatMap(\.pictures).compactMap { AssetName($0) }))
         savedProject = opened.isNew || opened.package.savedState != nil ? opened.package.project : nil
         if case .broughtBack(let saved) = opened.recovery {
             savedProject = saved
@@ -622,6 +623,8 @@ public final class ProjectSession {
         if let file = package.location?.standardizedFileURL.path {
             memory.passedOver = memory.passedOver.filter { $0.file != file }
                 + package.passedOver.sorted { $0.key < $1.key }.map { .init(file: file, path: $0.key, expected: $0.value) }
+            let pictures = package.removalsToRemember.map(\.description).sorted()
+            memory.removed = memory.removed.filter { $0.file != file } + (pictures.isEmpty ? [] : [.init(file: file, pictures: pictures)])
         }
         if let state = package.wholeState { memory.wholeState = state }
     }

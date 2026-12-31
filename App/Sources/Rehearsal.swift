@@ -151,7 +151,11 @@ enum Rehearsal {
         for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
         let url = try file(package, named: value("RehearsalName") ?? "The Salt Ferry", in: Product.folders.root)
         if sample == "away" { return leave(url) }
-        if sample == "newer to come" { try announce(url) }
+        if ["newer to come", "damaged and newer to come"].contains(sample) { try announce(url) }
+        if sample == "damaged and newer to come", let id = section("Three bells for the door", in: package.project) {
+            // Cut short, as by a bad drive.
+            try Data("{".utf8).write(to: url.appending(path: "sections/\(id).json"))
+        }
         show(url)
     }
 

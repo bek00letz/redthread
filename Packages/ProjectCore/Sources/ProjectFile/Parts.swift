@@ -84,6 +84,7 @@ package enum ProjectParts {
             PartPath.story: storyPart(project),
             PartPath.decisions: decisionsPart(project),
         ]
+        WholeBook.onRead?()
         for section in project.sections.values { parts[PartPath.section(section.id)] = section.json }
         return parts
     }

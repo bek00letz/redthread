@@ -80,6 +80,8 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     var wholeState = ""
     /// Parts of the project that the author stopped waiting for (`ProjectPackage.keepWhatIsHere`).
     var passedOver: [PassedOver] = []
+    /// Pictures the author removed for good, while something may still come that shows them (`ProjectPackage.takeRemovals`).
+    var removed: [Removed] = []
 
     struct PassedOver: Codable, Hashable, Sendable {
         /// The address of the project's file. A copy of the project can be in another state.
@@ -87,6 +89,13 @@ public struct WindowMemory: Codable, Hashable, Sendable {
         var path: String
         /// The fingerprint of the one that was to come.
         var expected: String
+    }
+
+    struct Removed: Codable, Hashable, Sendable {
+        /// The address of the project's file.
+        var file: String
+        /// The names of their files.
+        var pictures: [String]
     }
 
     public init() {}

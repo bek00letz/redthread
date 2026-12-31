@@ -1,7 +1,8 @@
 import Foundation
 import InventedText
 import ProjectFile
-import ProjectModel
+@testable import ProjectModel
+import Synchronization
 import Testing
 @testable import ProjectSession
 
@@ -152,7 +153,7 @@ struct PictureRoomTests {
         #expect(has(shown))
     }
 
-    @Test("While a newer chapter is still to come nothing is removed, the words say why, and nothing changed", arguments: [false, true])
+    @Test("A picture shown in a chapter whose newer one is still to come can't be removed until that is decided. The words say what to do, and nothing changed", arguments: [false, true])
     func stillToCome(isOpen: Bool) async throws {
         var session = try desk.open(url)
         let shown = try #require(session.project.pictures.first)
@@ -170,16 +171,18 @@ struct PictureRoomTests {
         session.undo()
         let before = session.project, redo = try #require(session.redoName), list = try Data(contentsOf: url.appending(path: "manifest.json"))
 
-        let why = VersionFailure.pictures(.stillArriving)
-        await #expect(throws: why) { try await session.sparePictures() }
-        await #expect(throws: why) { try await session.use(of: shown) }
+        let why = VersionFailure.pictures(.heldUp)
+        #expect(try await session.sparePictures().allSatisfy(\.mayBeInLatePart))
+        let use = try await session.use(of: shown)
+        #expect(use.mayBeInLatePart && use.question.advice.contains("If another part of the project still arrives, it shows a note in its place."))
         await #expect(throws: why) { try await session.removePictures([shown], fromBook: true) }
         #expect(session.project == before && session.redoName == redo)
         #expect(has(shown) && !session.package.isRemoved(shown))
         #expect(try Data(contentsOf: path) == older && Data(contentsOf: url.appending(path: "manifest.json")) == list)
         let words = why.words(.removingPictures(1), app: "The app")
         #expect(words.title == "The picture wasn’t removed")
-        #expect(words.advice.hasPrefix("Nothing was changed. Parts of the project are still on their way"))
+        #expect(words.advice.hasPrefix("Nothing was changed. The project can’t be saved right now"))
+        #expect(words.advice.contains("“Keep what is here”"))
 
         // It arrives, and trying again works.
         try newer.write(to: path)
@@ -369,6 +372,65 @@ struct PictureRoomTests {
         #expect(read.isRemoved(gone) && read.notices == [])
     }
 
+    @Test("In a backup the author decided about, they can free up space. What still comes then says that the picture was removed", arguments: [false, true], [false, true])
+    func freeUpInBackup(comesWithItsList: Bool, isOpen: Bool) async throws {
+        var other = try ProjectPackage.open(url)
+        let chapter = try #require(other.project.outline.all.first { other.project.sections[$0]?.assets.isEmpty == false })
+        let path = url.appending(path: "sections/\(chapter).json"), older = try Data(contentsOf: path)
+        let name = try other.addPicture(Data("a drawing".utf8), fileExtension: "png")
+        var ids = IdentityMaker()
+        let section = try #require(other.project.sections[chapter])
+        let block = TextBlock(header: BlockHeader(id: ids.make()), inlines: [.picture(Picture(id: ids.make(), asset: name))])
+        try other.project.setSection(ProjectSection(header: section.header, opening: section.opening + [block], scenes: section.scenes))
+        try other.save()
+        let theirs = desk.file("Theirs"), files = FileManager.default
+        try files.copyItem(at: url, to: theirs)
+        // A tool copied the list of one save and the chapter of another.
+        try older.write(to: path)
+        var session = try desk.open(url)
+        try await session.keepWhatIsHere(naming: "Before")
+        let spare = try #require(try await session.sparePictures().first { $0.name == name })
+        #expect(spare.versionWords == "In no version. It stays, because another part may still arrive")
+        #expect([spare].consequence.contains("If another part of the project still arrives, it shows the same note."))
+        for day in stride(from: 0.0, through: 60, by: 6) {
+            try session.type(" d")
+            try await save(session, day: day)
+        }
+        #expect(has(name), "None goes by itself")
+        try await session.removePictures([name], fromBook: false)
+        #expect(!has(name))
+        if !isOpen {
+            await session.close()
+            desk.letGo()
+        }
+
+        if comesWithItsList {
+            try files.removeItem(at: url)
+            try files.copyItem(at: theirs, to: url)
+            try files.removeItem(at: url.appending(path: "assets/\(name)"))
+        } else {
+            try Data(contentsOf: theirs.appending(path: "sections/\(chapter).json")).write(to: path)
+        }
+        if isOpen {
+            try await session.goBack(to: try ProjectPackage.open(url), keeping: "Before the newer part")
+        } else {
+            session = try desk.open(url)
+        }
+        func isSaid(_ session: ProjectSession) -> Bool {
+            session.project.pictures.contains(name) && session.package.isRemoved(name)
+                && !session.package.notices.contains { [.missing, .damaged].contains($0.kind) }
+        }
+        #expect(isSaid(session), "\(session.package.notices)")
+        await session.close()
+        desk.letGo()
+        // Also if nothing was saved in between, and after it was.
+        let again = try desk.open(url)
+        #expect(isSaid(again), "\(again.package.notices)")
+        try again.type(" ON")
+        try await again.save(to: url)
+        #expect(try ProjectPackage.open(url).isRemoved(name))
+    }
+
     private func paste(_ name: AssetName, _ data: Data, _ session: ProjectSession) throws {
         try session.change("Paste", bringing: [name: data]) { project, ids in
             let section = try #require(project.sections[session.firstChapter])
@@ -477,10 +539,36 @@ struct PictureRoomTests {
             try await save(again, day: day)
         }
         #expect(has(name) && has(shown))
-        let words = try await again.sparePictures().first { $0.name == name }?.versionWords
-        #expect(words == "In no version. It stays, because something damaged may have shown it")
+        func words() async throws -> String? { try await again.sparePictures().first { $0.name == name }?.versionWords }
+        #expect(try await words() == "In no version. It stays, because something damaged may have shown it")
+        // Once it is gone, or whole again, nothing is in the way any more.
+        let away = desk.url.appending(path: "Away")
+        try FileManager.default.moveItem(at: aside, to: away)
+        #expect(try await words()?.contains("goes by itself in") == true)
+        try FileManager.default.moveItem(at: away, to: aside)
+        var whole = try RecoveryJournal(folder: desk.url.appending(path: "Whole"))
+        try whole.reset(to: ProjectPackage(project: InventedText.novel()))
+        try Data(contentsOf: desk.url.appending(path: "Whole/journal")).write(to: aside.appending(path: "journal"))
+        #expect(try await words()?.contains("goes by itself in") == true)
         try await again.removePictures([name], fromBook: false)
         #expect(!has(name))
+    }
+
+    @Test("A letter never reads the whole book, whatever came with it")
+    func workOfALetter() throws {
+        let session = try desk.open(url), reads = Mutex(0)
+        try WholeBook.$onRead.withValue({ reads.withLock { $0 += 1 } }) {
+            for number in 0..<20 {
+                try session.type("a")
+                try session.change("Typing", isWriting: true) { project, ids in
+                    try project.type("b", replacing: number..<number, in: session.firstChapter, ids: &ids)
+                    return nil
+                }
+            }
+            #expect(reads.withLock { $0 } == 0)
+            _ = session.project.pictures
+            #expect(reads.withLock { $0 } == 1, "It is counted")
+        }
     }
 
     @Test("What is asked and said is plain, and names the numbers")
@@ -488,7 +576,7 @@ struct PictureRoomTests {
         #expect(PictureUse(timesInBook: 1, versions: 0).question.advice == "No older version has it. This can’t be undone.")
         #expect(PictureUse(timesInBook: 2, versions: 3).question.advice
             == "It’s in the book 2 times, and goes from all of these places. 3 older versions have it too. They keep the caption and show a note in its place. This can’t be undone.")
-        for doubt in [PictureDoubt.stillArriving, .unreadable, .inConflict, .newerFormat, .isShown, .isWaitedFor, .notAsked] {
+        for doubt in [PictureDoubt.heldUp, .unreadable, .inConflict, .newerFormat, .isShown, .isWaitedFor, .notAsked] {
             let words = VersionFailure(doubt).words(.removingPictures(2), app: "The app")
             #expect(words.title == "The pictures weren’t removed" && words.advice.hasPrefix("Nothing was changed. "), "\(doubt)")
         }

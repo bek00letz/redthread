@@ -630,6 +630,13 @@ public struct RecoveryJournal: Sendable {
         return Data("\(sha256(content)) \(content.count)\n".utf8) + content
     }
 
+    /// Whether every byte of a journal can be read, so that nothing it says is unknown. Changes nothing.
+    public static func isWhole(in folder: URL) -> Bool {
+        guard let data = try? Data(contentsOf: folder.appending(path: "journal")) else { return false }
+        let found = records(in: data)
+        return !data.isEmpty && !found.isDamaged && found.length == data.count
+    }
+
     /// Reads every record that is whole. A crash while writing can cut the last one short, which is nothing unusual.
     /// Anything else that cannot be read is damage, and what comes after it is still found.
     private static func records(in data: Data) -> (records: [Record], length: Int, isDamaged: Bool) {

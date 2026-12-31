@@ -68,7 +68,7 @@ extension VersionFailure {
 extension PictureDoubt {
     fileprivate var advice: String {
         switch self {
-        case .stillArriving: "Parts of the project are still on their way to this Mac, and they may use the picture. Try again when everything has arrived."
+        case .heldUp: "The project can’t be saved right now, because a newer one of a part may be on its way. Choose “Keep what is here” above the page, then try again."
         case .unreadable: "Something in the file can’t be read, and it may use the picture. So every picture stays."
         case .inConflict: "iCloud has two versions of this file. Choose the one to keep in the Finder, then try again."
         case .newerFormat: "A newer version of the app saved this file, and it may use the picture. Update the app on this Mac, then try again."

@@ -449,6 +449,7 @@ extension ProjectPackage {
         passOver(open.passedOver)
         settle(knowing: open.readState)
         if let state = open.wholeState { settle(knowingWhole: state) }
+        takeRemovals(open.removedPictures.union(open.removedElsewhere))
     }
 
     /// Ends the waiting for everything this Mac had already read. The part and the list arrive in any order, so when they
@@ -799,9 +800,13 @@ extension ProjectPackage {
         let source = try isInPlace ? location.map { Source(listing: try checkUnchanged($0), isAsRead: true) } : findSource()
         if !isInPlace { new.entries = entries.filter { source?.listing.marks[$0.key] != nil } }
         if let source { try new.takeInArrivals(from: source, isInPlace: isInPlace) }
-        // Taking a picture out also writes in the text. While something is still to come, that is the reason to say no,
-        // and not what another Mac wrote.
-        if isInPlace, !new.leaving.isEmpty, !new.awaited.isEmpty { throw PictureDoubt.stillArriving }
+        if isInPlace, !new.leaving.isEmpty {
+            // Taking a picture out can also write in the text. Where something is still to come, that is the reason to say
+            // no, and not what another Mac wrote.
+            if new.isHeldUp { throw PictureDoubt.heldUp }
+            // Also in what only stands in for a part of the file, and is on the page.
+            if !new.leaving.isDisjoint(with: new.project.pictures) { throw PictureDoubt.isShown }
+        }
         if isInPlace { new.passOver(new.passedOver) }
         let left = try isInPlace ? new.partsToLeave() : []
         try step(.checked)
@@ -1372,7 +1377,8 @@ extension ProjectPackage {
 extension Project {
     /// Every picture the text shows.
     public var pictures: Set<AssetName> {
-        sections.values.reduce(into: []) { $0.formUnion($1.assets) }
+        WholeBook.onRead?()
+        return sections.values.reduce(into: []) { $0.formUnion($1.assets) }
     }
 }
 

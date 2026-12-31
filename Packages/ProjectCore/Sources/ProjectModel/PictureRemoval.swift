@@ -77,6 +77,12 @@ extension [Inline] {
     }
 }
 
+/// Reading a whole book takes longer than a letter may. Whatever does it says so here, so that a test can count how often
+/// that happens, on a Mac of any speed.
+package enum WholeBook {
+    @TaskLocal package static var onRead: (@Sendable () -> Void)?
+}
+
 extension ProjectHistory {
     /// Every picture that undoing or redoing could show again. A step shares most chapters with the one before it, and
     /// those are not looked at again.

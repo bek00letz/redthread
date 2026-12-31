@@ -73,6 +73,40 @@ final class QuietTests: AppTestCase {
         }
     }
 
+    /// One chapter is damaged, and a newer one of another may be on its way. There is one bar, so they take turns.
+    func testABarWithNothingToDoDoesNotHideTheOneWithAButton() {
+        launch("quiet two bars", ["RehearsalSample": "damaged and newer to come", "RehearsalLook": "light"])
+        let damaged = text("One part of this project can’t be read"), late = text("One part of this project may not be the latest")
+        let dismiss = window.buttons["Dismiss"].firstMatch, keepIt = window.buttons["Keep what is here"].firstMatch
+        assertComes(damaged, "The bar about the damaged chapter")
+        XCTAssertFalse(late.exists || keepIt.exists, "There are two at once")
+        keep("two-bars-first")
+        // It is about words at risk, so writing doesn't put it away, and nothing takes its place meanwhile.
+        page.click()
+        app.typeText("One. ")
+        XCTAssertTrue(damaged.exists, "It went at a letter")
+        XCTAssertFalse(late.exists, "Another came in the middle of writing")
+        // Put away, the other one has its turn.
+        dismiss.click()
+        assertGoes(damaged, "The bar about the damaged chapter")
+        assertComes(late, "The bar about the newer chapter")
+        XCTAssertTrue(keepIt.isHittable, "Its button can't be used")
+        keep("two-bars-second")
+        page.click()
+        app.typeText("Two. ")
+        // Longer than a rest. Neither of them comes or goes with it.
+        Thread.sleep(forTimeInterval: 6)
+        XCTAssertTrue(late.exists && !damaged.exists)
+        keepIt.click()
+        assertGoes(late, "The bar about the newer chapter")
+        // Both are done with, also after the next rest and the save that comes with it.
+        page.click()
+        app.typeText("Three. ")
+        Thread.sleep(forTimeInterval: 8)
+        XCTAssertFalse(damaged.exists || late.exists || keepIt.exists, "One of them came back")
+        XCTAssertTrue(self.text.contains("One. ") && self.text.contains("Two. ") && self.text.contains("Three. "))
+    }
+
     // MARK: Only the page
 
     private static let onlyPage = "Show only the page while writing"
