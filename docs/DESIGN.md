@@ -227,6 +227,16 @@ Decided by the author. One Board entry in the sidebar, with a switch at the top.
 - **Plot: what is going on, and when?** Like a subway map. Chapters run left to right, the main plot is the red thread, and subplots are lines that join it, leave it and cross. An end that ties into nothing is something to finish. A line that goes quiet for a long time is marked.
 - **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
 
+## The pinboard
+
+Decided by the author. Their reason leads every later choice: "This is more like the research place, where stuff comes in from the outside. The people, plot and map are more like where stuff goes out from the inside."
+
+- **Nothing the app concludes ever appears on the pinboard.** Everything on it was put there by the author.
+- **Nothing on it is ever read as the story by itself.** It adds no people, facts, questions or words to the book.
+- **It has its own entry in the sidebar, "Pinboard".** It is not a fourth board behind the switch in Board.
+- **The strip that shows whom a pin belongs to is always there,** in the colour of that kind, not only while the pin is picked. A pin that belongs to nobody has none.
+- **All notes are yellow, like post-its.** There is no colour to choose.
+
 ## The board surface
 
 Decided by the author, for the pinboard and all three boards.
