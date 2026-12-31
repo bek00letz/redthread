@@ -7,6 +7,18 @@ final class ScriptTests: AppTestCase {
     private func kind(_ name: String) -> XCUIElement { window.radioButtons[name].firstMatch }
     private func isMarked(_ element: XCUIElement) -> Bool { (element.value as? NSNumber)?.intValue == 1 || element.value as? String == "1" }
 
+    /// The menu bar has items of the same name, and while a menu is closed they have no size.
+    private func isInOpenMenu(_ title: String) -> Bool {
+        app.menuBars.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex.contains { $0.frame.width > 0 && $0.isHittable }
+    }
+    private func openExportMenu() {
+        app.menuBars.menuBarItems["File"].click()
+        app.menuBars.menuItems["Export"].firstMatch.hover()
+        wait("The way to a PDF") { self.isInOpenMenu("PDF…") }
+    }
+    /// macOS gives the first word of a line a capital, if the Mac is set to that.
+    private func assertText(_ words: String, line: UInt = #line) { XCTAssertEqual(text.lowercased(), words.lowercased(), line: line) }
+
     /// The line on the empty page, a scene from the first key to the last, and the page it becomes.
     func testAScreenplayFromAnEmptyPage() {
         launch("script")
@@ -27,7 +39,7 @@ final class ScriptTests: AppTestCase {
         // Ansgar spoke before Ilse, so the empty name offers him, and Tab takes that.
         app.typeKey(.tab, modifierFlags: [])
         app.typeText("\rSomebody did.")
-        XCTAssertEqual(text, "int. kitchen - night\nRain on the window.\nAnsgar\nWho left the lamp on?\nIlse\nquietly\nNobody.\nAnsgar\nSomebody did.\n")
+        assertText("int. kitchen - night\nRain on the window.\nAnsgar\nWho left the lamp on?\nIlse\nquietly\nNobody.\nAnsgar\nSomebody did.\n")
         keep("screenplay-page")
         app.typeKey("0", modifierFlags: [.command, .option])
         keep("screenplay-line-changed")
@@ -40,12 +52,14 @@ final class ScriptTests: AppTestCase {
         XCTAssertFalse(kind("Screenplay").exists, "Only an empty page asks")
         choose("File", "Kind of project", "Stage play")
         app.menuBars.menuBarItems["Format"].click()
-        wait("The styles of a play") { self.app.menuBars.menuItems["Setting"].exists }
+        wait("The styles of a play") { self.isInOpenMenu("Setting") }
+        XCTAssertFalse(isInOpenMenu("Quote"))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertEqual(text, words)
         app.typeKey("z", modifierFlags: .command)
         app.menuBars.menuBarItems["Format"].click()
-        wait("The styles of a novel") { self.app.menuBars.menuItems["Quote"].exists }
+        wait("The styles of a novel") { self.isInOpenMenu("Quote") }
+        XCTAssertFalse(isInOpenMenu("Setting"))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertEqual(text, words)
     }
@@ -53,10 +67,8 @@ final class ScriptTests: AppTestCase {
     func testAScreenplayHasNoEBook() {
         launch("no ebook")
         choose("File", "Kind of project", "Screenplay")
-        app.menuBars.menuBarItems["File"].click()
-        app.menuBars.menuItems["Export"].firstMatch.hover()
-        assertComes(app.menuBars.menuItems["PDF…"].firstMatch, "The way to a PDF")
-        XCTAssertFalse(app.menuBars.menuItems["EPUB…"].firstMatch.isHittable)
+        openExportMenu()
+        XCTAssertFalse(isInOpenMenu("EPUB…"))
         app.typeKey(.escape, modifierFlags: [])
         app.typeKey(.escape, modifierFlags: [])
     }
@@ -65,19 +77,40 @@ final class ScriptTests: AppTestCase {
     func testOnlyAScriptCanBecomeAFountainFile() {
         launch("fountain", ["RehearsalSample": "play"])
         choose("File", "Export", "Fountain…")
+        // The play has no holes, so nothing is asked before.
         let sheet = app.windows.firstMatch.sheets.firstMatch
-        if sheet.buttons["Export anyway"].firstMatch.waitForExistence(timeout: 2) { sheet.buttons["Export anyway"].firstMatch.click() }
         assertComes(sheet.buttons["Export"].firstMatch, "The window that saves")
         keep("fountain-export")
         sheet.buttons["Cancel"].firstMatch.click()
         assertGoes(sheet, "The window that saves")
         choose("File", "Kind of project", "Novel")
-        app.menuBars.menuBarItems["File"].click()
-        app.menuBars.menuItems["Export"].firstMatch.hover()
-        assertComes(app.menuBars.menuItems["PDF…"].firstMatch, "The way to a PDF")
-        XCTAssertFalse(app.menuBars.menuItems["Fountain…"].firstMatch.isHittable)
+        openExportMenu()
+        XCTAssertTrue(isInOpenMenu("EPUB…"))
+        XCTAssertFalse(isInOpenMenu("Fountain…"))
         app.typeKey(.escape, modifierFlags: [])
         app.typeKey(.escape, modifierFlags: [])
+    }
+
+    /// One row of the styles begins it, an empty line ends it, and only in between are there rows for everything else.
+    func testAPageOfScriptInANovel() {
+        launch("passage")
+        app.typeText("She wrote it down.\r")
+        choose("Format", "Script")
+        app.typeText("int. kitchen - night\rRain on the window.\r")
+        app.typeKey(.tab, modifierFlags: [])
+        app.typeText("Ansgar\rWho left the lamp on?\r")
+        app.menuBars.menuBarItems["Format"].click()
+        wait("The rows of a script") { self.isInOpenMenu("Aside") && self.isInOpenMenu("Quote") }
+        keepScreen("passage-styles")
+        app.typeKey(.escape, modifierFlags: [])
+        // An empty name, an empty action, and the text of the book again.
+        app.typeText("\r\rShe read it twice.")
+        assertText("She wrote it down.\nint. kitchen - night\nRain on the window.\nAnsgar\nWho left the lamp on?\nShe read it twice.\n")
+        app.menuBars.menuBarItems["Format"].click()
+        wait("The rows of a novel") { self.isInOpenMenu("Script") }
+        XCTAssertFalse(isInOpenMenu("Aside"))
+        app.typeKey(.escape, modifierFlags: [])
+        keep("passage-page")
     }
 
     func testPicturesOfAPlay() {
