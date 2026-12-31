@@ -1,18 +1,18 @@
 import Foundation
 
-/// One word of a paragraph, with its exact place.
-struct Word: Hashable, Sendable {
+/// One word of a paragraph, with its exact place. Every package that reads the text cuts it up this way.
+public struct Word: Hashable, Sendable {
     /// Composed characters and one kind of apostrophe, so words compare however they were typed.
-    var key: String
+    public var key: String
     /// UTF-16 range without a possessive or contracted ending.
-    var range: Range<Int>
+    public var range: Range<Int>
     /// Where the whole word ends, with that ending.
-    var end: Int
+    public var end: Int
     /// The characters since the word before.
-    var gap: String
+    public var gap: String
 
     var hasEnding: Bool { end != range.upperBound }
-    var isCapitalised: Bool { key.unicodeScalars.first.map(Word.isUpper) ?? false }
+    public var isCapitalised: Bool { key.unicodeScalars.first.map(Word.isUpper) ?? false }
     var isLowercase: Bool { key.unicodeScalars.first?.properties.isLowercase ?? false }
     var isShouted: Bool { key.count > 1 && key == key.uppercased() && key != key.lowercased() }
     var isNumber: Bool { key.unicodeScalars.allSatisfy { $0.properties.generalCategory == .decimalNumber } }
@@ -42,8 +42,8 @@ struct Word: Hashable, Sendable {
     }
 }
 
-enum Words {
-    static func read(_ text: String) -> [Word] {
+public enum Words {
+    public static func read(_ text: String) -> [Word] {
         let scalars = Array(text.unicodeScalars)
         var offsets = [0]
         offsets.reserveCapacity(scalars.count + 1)
@@ -102,7 +102,7 @@ enum Words {
 
 extension String {
     /// The words at a UTF-16 range.
-    func words(at range: Range<Int>) -> String {
+    public func words(at range: Range<Int>) -> String {
         let low = utf16.index(utf16.startIndex, offsetBy: min(range.lowerBound, utf16.count))
         let high = utf16.index(utf16.startIndex, offsetBy: min(range.upperBound, utf16.count))
         return String(self[low..<high])

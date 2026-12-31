@@ -55,4 +55,19 @@ class AppTestCase: XCTestCase {
         picture.lifetime = .keepAlways
         add(picture)
     }
+
+    /// For a check that fails: the windows, and what a sheet on them says.
+    var whatIsThere: String {
+        let windows = app.windows.allElementsBoundByIndex.map(\.title)
+        let sheets = app.sheets.staticTexts.allElementsBoundByIndex.prefix(6).map { $0.value as? String ?? "" }
+        return "There are windows \(windows) and sheets \(sheets)"
+    }
+
+    func assertComes(_ element: XCUIElement, _ what: String, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(what) didn't come. \(whatIsThere)", line: line)
+    }
+
+    func assertGoes(_ element: XCUIElement, _ what: String, line: UInt = #line) {
+        XCTAssertTrue(element.waitForNonExistence(timeout: 10), "\(what) didn't go. \(whatIsThere)", line: line)
+    }
 }

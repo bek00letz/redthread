@@ -9,25 +9,47 @@ final class LibraryTests: AppTestCase {
         library.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", text)).firstMatch
     }
 
+    /// Goes to a file in the system's panel by its address, with Shift, Command and G.
+    private func choose(_ name: String) {
+        library.buttons["Find it… The Salt Ferry"].firstMatch.click()
+        let panel = library.sheets.firstMatch
+        assertComes(panel, "The panel")
+        // The panel opens where the file was, but not inside the app's own container, where these are and nobody's books.
+        let files = NSPasteboard(name: NSPasteboard.Name("Rehearsal")).string(forType: .string)?.components(separatedBy: "\n") ?? []
+        guard let file = files.first(where: { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension == name })
+        else { return XCTFail("The app told of \(files.count) files, and not of \(name)") }
+        app.typeKey("g", modifierFlags: [.command, .shift])
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText(file.hasSuffix("/") ? String(file.dropLast()) : file)
+        Thread.sleep(forTimeInterval: 1)
+        app.typeKey(.return, modifierFlags: [])
+        let button = panel.buttons["OKButton"].firstMatch, end = Date().addingTimeInterval(8)
+        while !(button.exists && button.isEnabled), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertTrue(button.exists && button.isEnabled, "\(name) can't be chosen. \(panel.debugDescription)")
+        button.click()
+    }
+
     private func openLibrary() {
         app.typeKey("l", modifierFlags: [.command, .shift])
-        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        assertComes(library, "The library")
     }
 
     func testOpeningAProjectAndComingBackToTheList() {
         launch("library", ["RehearsalLibrary": "real", "RehearsalLook": "light"])
         // The app opens at the page. The library is one step away.
-        XCTAssertFalse(library.exists)
+        XCTAssertFalse(library.exists, "The app opens at the page. \(whatIsThere)")
         openLibrary()
-        XCTAssertTrue(label("The Salt Ferry").waitForExistence(timeout: 10) && label("The Long Tide").exists)
+        assertComes(label("The Salt Ferry"), "The first project")
+        assertComes(label("The Long Tide"), "The second project")
         XCTAssertFalse(label(beginning: "You were in").exists, "Neither was ever opened here")
         keep("library")
         label("The Salt Ferry").click()
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(app.windows["The Salt Ferry"].waitForExistence(timeout: 10))
-        XCTAssertTrue(library.waitForNonExistence(timeout: 5), "It has done its work")
+        assertComes(app.windows["The Salt Ferry"], "The project's window")
+        assertGoes(library, "The library, which has done its work,")
         let ferry = app.windows["The Salt Ferry"], words = ferry.textViews.firstMatch
-        XCTAssertTrue((words.value as? String ?? "").contains("flat-bottomed boat"))
+        let shown = words.value as? String ?? ""
+        XCTAssertTrue(shown.contains("flat-bottomed boat"), "The page says: \(shown.prefix(120))")
 
         // What is written and where the author was both show in the list.
         ferry.outlines.staticTexts["A letter under the chair"].firstMatch.click()
@@ -36,85 +58,75 @@ final class LibraryTests: AppTestCase {
         app.typeKey("s", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 2)
         openLibrary()
-        XCTAssertTrue(label("You were in “A letter under the chair”").waitForExistence(timeout: 10))
+        assertComes(label("You were in “A letter under the chair”"), "Where the author was")
         keep("library-with-a-place")
 
         // Already open, it comes to the front, and there is still one window of it.
         label("The Salt Ferry").doubleClick()
-        XCTAssertTrue(library.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title == 'The Salt Ferry'")).count, 1)
-        XCTAssertTrue((words.value as? String ?? "").hasPrefix("One two three four five. "))
+        assertGoes(library, "The library")
+        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title == 'The Salt Ferry'")).count, 1, whatIsThere)
+        let now = words.value as? String ?? ""
+        XCTAssertTrue(now.hasPrefix("One two three four five. "), "The page says: \(now.prefix(120))")
     }
 
     /// The system's own panel, as a person uses it.
     func testFindingAMissingFileAgain() {
         launch("library lost", ["RehearsalLibrary": "lost", "RehearsalLook": "light"])
         openLibrary()
-        XCTAssertTrue(label(beginning: "It isn’t where it was.").waitForExistence(timeout: 10))
+        assertComes(label(beginning: "It isn’t where it was."), "What became of the file")
         XCTAssertTrue(label("The Salt Ferry").exists, "It keeps its row")
         keep("library-missing")
-        func choose(_ name: String) {
-            library.buttons["Find it… The Salt Ferry"].firstMatch.click()
-            let panel = library.sheets.firstMatch
-            XCTAssertTrue(panel.waitForExistence(timeout: 10))
-            let file = panel.descendants(matching: .any).matching(
-                NSPredicate(format: "value BEGINSWITH %@ OR label BEGINSWITH %@ OR title BEGINSWITH %@", name, name, name)
-            ).firstMatch
-            XCTAssertTrue(file.waitForExistence(timeout: 10), panel.debugDescription)
-            file.click()
-            panel.buttons["Choose"].firstMatch.click()
-        }
         // Another project is not taken for it.
         choose("The Long Tide")
         let refusal = library.sheets.staticTexts["That’s another project"].firstMatch
-        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
+        assertComes(refusal, "The refusal")
         keep("library-another-project")
         library.sheets.buttons["OK"].firstMatch.click()
-        XCTAssertTrue(label(beginning: "It isn’t where it was.").exists)
+        XCTAssertTrue(label(beginning: "It isn’t where it was.").exists, "It is still missing. \(whatIsThere)")
 
         choose("The Salt Ferry again")
-        XCTAssertTrue(label(beginning: "It isn’t where it was.").waitForNonExistence(timeout: 10))
+        assertGoes(label(beginning: "It isn’t where it was."), "The trouble")
         label("The Salt Ferry").doubleClick()
-        XCTAssertTrue(app.windows["The Salt Ferry again"].waitForExistence(timeout: 10))
+        assertComes(app.windows["The Salt Ferry again"], "The window of the file that was found")
     }
 
     /// Nothing to bring back but a file that is gone: the list says so, instead of an alert.
     func testAFileThatWasOpenAndIsGoneShowsInTheLibrary() {
         launch("library lost open", ["RehearsalLibrary": "lost and open"])
-        XCTAssertTrue(library.waitForExistence(timeout: 10))
-        XCTAssertTrue(label(beginning: "It isn’t where it was.").waitForExistence(timeout: 10))
-        XCTAssertEqual(app.windows.count, 1)
-        XCTAssertFalse(app.dialogs.firstMatch.exists)
+        assertComes(library, "The library")
+        assertComes(label(beginning: "It isn’t where it was."), "What became of the file")
+        XCTAssertEqual(app.windows.count, 1, whatIsThere)
+        XCTAssertFalse(app.dialogs.firstMatch.exists, "An alert came as well. \(whatIsThere)")
     }
 
     func testTakingOffTheListAndTheTrash() {
         launch("library away", ["RehearsalLibrary": "real", "RehearsalLook": "light"])
         openLibrary()
         let tide = label("The Long Tide")
-        XCTAssertTrue(tide.waitForExistence(timeout: 10))
+        assertComes(tide, "The project")
         tide.rightClick()
         Thread.sleep(forTimeInterval: 0.6)
         keepScreen("library-menu")
         app.typeKey(.escape, modifierFlags: [])
         tide.click()
         app.typeKey(.delete, modifierFlags: [])
-        XCTAssertTrue(tide.waitForNonExistence(timeout: 5))
+        assertGoes(tide, "The row that was taken off")
         app.typeKey("z", modifierFlags: .command)
-        XCTAssertTrue(tide.waitForExistence(timeout: 5), "Undo puts the row back")
+        assertComes(tide, "The row, after Undo,")
 
         tide.click()
         app.typeKey(.delete, modifierFlags: .command)
         let sheet = library.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        assertComes(sheet, "The question")
         keep("library-trash")
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(tide.exists)
+        assertGoes(sheet, "The question")
+        XCTAssertTrue(tide.exists, "Cancel changes nothing. \(whatIsThere)")
         app.typeKey(.delete, modifierFlags: .command)
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        assertComes(sheet, "The question")
         sheet.buttons["Move to the Trash"].firstMatch.click()
-        XCTAssertTrue(tide.waitForNonExistence(timeout: 10))
-        XCTAssertTrue(label("The Salt Ferry").exists)
+        assertGoes(tide, "The row of the project in the Trash")
+        XCTAssertTrue(label("The Salt Ferry").exists, "The other project stays. \(whatIsThere)")
     }
 
     func testAccessibilityOfEveryState() throws {
