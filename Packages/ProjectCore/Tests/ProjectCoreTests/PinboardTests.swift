@@ -1,0 +1,157 @@
+import Foundation
+@testable import ProjectFile
+@testable import ProjectModel
+import Testing
+
+/// What the pinboard is and what can be done with it. `RandomPins` does the same at random.
+@Suite("Pinboard")
+struct PinboardTests {
+    var project: Project
+    var ids = IdentityMaker.repeatable(41)
+    let chapter: SectionID, mara: ItemID, tomas: ItemID
+
+    init() throws {
+        project = Project(id: ids.make(), title: "The Salt Ferry")
+        chapter = try project.addSection(role: .chapter, title: "The chart", ids: &ids)
+        try project.type("One. Two. Three.", replacing: 0..<0, in: chapter, ids: &ids)
+        mara = project.addItem("Mara", foundAs: .person, ids: &ids)
+        tomas = project.addItem("Tomas", foundAs: .person, ids: &ids)
+    }
+
+    @discardableResult
+    private mutating func note(_ words: ExactString, _ subjects: [Subject] = [], x: Double = 0) -> PinID {
+        project.addPin(.note(words), at: PinPlace(x: x, y: 0), belongingTo: subjects, ids: &ids)
+    }
+
+    private func owners(_ pin: PinID) throws -> [Subject] { project.belongings.owners(of: try #require(project.board?.pin(pin))) }
+
+    @Test("There is a board from the first pin on, and it stays when the last pin goes")
+    mutating func firstAndLast() throws {
+        #expect(project.board == nil && project.problems() == [])
+        let one = note("One"), two = note("Two", x: 300)
+        try project.tiePins(one, two, ids: &ids)
+        try project.removePins([one])
+        #expect(project.board?.pins.map(\.id) == [two] && project.board?.threads == [], "The thread goes with the pin")
+        try project.removePins([two])
+        #expect(project.board?.isEmpty == true && project.problems() == [])
+        #expect(throws: EditError.noSuchPin) { try project.removePins([two]) }
+    }
+
+    @Test("Undo takes back a pin with everything it had. Only the empty board stays")
+    mutating func undo() throws {
+        var history = ProjectHistory()
+        let before = project
+        history.record("Pin", before: project)
+        let pin = note("One", [.item(mara)])
+        history.record("Take off", before: project)
+        let pinned = project
+        try project.removePins([pin])
+        _ = history.undo(&project)
+        #expect(project == pinned)
+        _ = history.undo(&project)
+        #expect(project.board == Pinboard() && project.sections == before.sections && project.items == before.items)
+        #expect(history.future.last?.changesNothing(in: pinned) == true)
+        _ = history.redo(&project)
+        #expect(project == pinned)
+    }
+
+    @Test("Several move as one change, and one that isn't there moves none")
+    mutating func moves() throws {
+        let one = note("One"), two = note("Two"), before = project.board
+        #expect(throws: EditError.noSuchPin) { try project.movePins([one: PinPlace(x: 5, y: 5), ids.make(): PinPlace(x: 1, y: 1)]) }
+        #expect(project.board == before)
+        try project.movePins([one: PinPlace(x: 5.004, y: -7.126), two: PinPlace(x: .nan, y: .infinity)])
+        #expect(project.board?.pin(one)?.at == PinPlace(x: 5, y: -7.13) && project.board?.pin(two)?.at == PinPlace(x: 0, y: 0))
+        try project.bringPinsToFront([one])
+        #expect(project.board?.pins.map(\.id) == [two, one])
+    }
+
+    // MARK: Whom it belongs to
+
+    @Test("Joining two people brings their pins together, and separating them gives each their own again")
+    mutating func people() throws {
+        let hers = note("Hers", [.item(mara)]), his = note("His", [.item(tomas)]), both = note("Both", [.item(tomas), .item(mara)])
+        let apart = project.items
+        try project.joinItems(mara, tomas)
+        #expect(try owners(his) == [.item(mara)] && owners(hers) == [.item(mara)] && owners(both) == [.item(mara)])
+        #expect(project.belongings.pins(of: .item(tomas)).map(\.id) == [hers, his, both], "Whoever still knows the old identity is led there")
+        // To give it to either is to give it to both.
+        let given = project
+        try project.givePin(his, to: .item(mara))
+        #expect(project == given)
+        project.items = apart
+        #expect(try owners(his) == [.item(tomas)] && owners(hers) == [.item(mara)] && owners(both) == [.item(tomas), .item(mara)])
+        project = given
+        try project.takePin(both, from: .item(mara))
+        #expect(try owners(both) == [])
+        project.items = apart
+        #expect(try owners(both) == [], "They were one person when it was taken away")
+    }
+
+    @Test("Somebody who is gone leaves the pin, and it belongs to them again if they come back")
+    mutating func gone() throws {
+        let scene = try project.splitScene(at: 5, in: chapter, ids: &ids), place = project.addItem("The mill", foundAs: .place, ids: &ids)
+        let pin = note("Tide table", [.item(mara), .scene(scene), .item(place), .section(chapter)]), whole = project
+        project.items = whole.items.filter { $0.id == tomas }
+        #expect(try owners(pin) == [.scene(scene), .section(chapter)])
+        _ = try project.deleteScene(scene, ids: &ids)
+        #expect(try owners(pin) == [.section(chapter)])
+        try project.deleteSection(chapter)
+        #expect(try owners(pin) == [] && project.board == whole.board, "Nothing touched the board")
+        #expect(project.problems() == [])
+        #expect(throws: EditError.noSuchOwner) { try project.givePin(pin, to: .item(mara)) }
+        project.items = whole.items
+        try project.restoreSection(chapter, from: whole, ids: &ids)
+        #expect(try owners(pin) == [.item(mara), .scene(scene), .item(place), .section(chapter)])
+    }
+
+    @Test("A scene that is moved, joined or cut and pasted keeps its pins")
+    mutating func scenes() throws {
+        let first = try project.splitScene(at: 5, in: chapter, ids: &ids), second = try project.splitScene(at: 11, in: chapter, ids: &ids)
+        let pin = note("Tide table", [.scene(second)]), other = try project.addSection(role: .chapter, ids: &ids)
+        try project.moveScene(second, to: other, at: 0, ids: &ids)
+        #expect(try owners(pin) == [.scene(second)])
+        try project.moveScene(second, to: chapter, at: 2, ids: &ids)
+        let apart = project
+        try project.joinSceneToPrevious(second)
+        #expect(try owners(pin) == [.scene(first)])
+        try project.joinSceneToPrevious(first)
+        #expect(try owners(pin) == [.scene(try #require(project.sections[chapter]?.scenes.first).id)])
+        // Words before the first scene belong to the chapter, and so does a scene that is joined to them.
+        project = apart
+        let section = try #require(project.sections[chapter])
+        try project.setSection(ProjectSection(header: section.header, opening: section.scenes[0].blocks, scenes: Array(section.scenes.dropFirst(2))))
+        try project.joinSceneToPrevious(second)
+        #expect(try owners(pin) == [.section(chapter)])
+        project = apart
+        let length = try #require(project.sections[chapter]).length
+        let taken = try project.cut(0..<(length - 1), in: chapter, ids: &ids)
+        try project.paste(taken, replacing: 0..<0, in: other, ids: &ids)
+        #expect(try owners(pin) == [.scene(second)])
+    }
+
+    @Test("Nothing on the board is text of the book")
+    mutating func notTheStory() throws {
+        note("Mara Mara Mara", [.item(mara)])
+        project.addPin(.clipping("Mara", source: "Mara"), at: PinPlace(x: 0, y: 0), ids: &ids)
+        var without = project
+        without.board = nil
+        #expect(project.wordCount == without.wordCount && project.texts.map(\.text) == without.texts.map(\.text))
+        #expect(!project.isUntouched)
+    }
+
+    // MARK: Pictures
+
+    @Test("A picture that is removed for good goes off the board as well, with its threads")
+    mutating func removedPicture() throws {
+        let name = try #require(AssetName(data: smallPicture(1), fileExtension: "png")), note = note("Stays")
+        let pin = project.addPin(.picture(name, name: "The mill"), at: PinPlace(x: 0, y: 0), ids: &ids)
+        try project.tiePins(pin, note, ids: &ids)
+        #expect(project.count(of: name) == 1 && project.pictures == [name])
+        var history = ProjectHistory()
+        history.record("Remove", before: project)
+        try project.removePicture(name, ids: &ids)
+        #expect(project.board?.pins.map(\.id) == [note] && project.board?.threads == [] && project.pictures == [])
+        #expect(history.pictures == [name], "Undo could show it again")
+    }
+}
