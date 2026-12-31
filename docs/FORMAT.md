@@ -1,6 +1,6 @@
 # The project file
 
-Status: format 1.1. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
+Status: format 1.2. The code and its tests are in `Packages/ProjectCore`. Rules for the app itself are marked **App**: nothing here can enforce them yet.
 
 A project is a folder that the Finder shows as one document. Inside are plain text files (JSON) and the pictures exactly as they were added. The author's words can be read with any text editor, without this app.
 
@@ -12,7 +12,7 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 | `project.json` | Title, author, language, form, word targets, outline, story worlds, kinds, labels and their colours |
 | `sections/<identity>.json` | One chapter, story, essay, poem or act: its words and everything in them |
 | `story.json` | People, places, questions and other items: their identity and what the author said about them |
-| `decisions.json` | The author's decisions, including the kind they gave a card and what they told the memory |
+| `decisions.json` | The author's decisions, including the kind they gave a card and what they said about people, facts and dates |
 | `history/<year>.json` | How many words were written on which day, in which section |
 | `assets/<fingerprint>.<type>` | Pictures, never recompressed. The same picture is stored once. |
 | `versions/` | Named versions of the whole project. Chapters that did not change between versions share one copy. |
@@ -60,6 +60,8 @@ An item can also be added under an identity the caller already uses for it, such
 
 **Decisions about a passage** name a block, a range and the words as they were. The place follows its words through edits. If the words go, the decision stays, and the app can tell that the words changed. A passage can also be in a footnote or caption. It moves with its paragraph, but does not yet follow edits inside it.
 
+**Words that are cut take their passages along,** also a sentence from the middle of a paragraph, and pasting puts the passages back on them. A second paste is a copy and takes nothing.
+
 ## Kinds and colours
 
 - A project holds its own list of kinds. It starts with person, place and open question. These are ordinary entries: they can be renamed, recoloured and removed like any other.
@@ -96,13 +98,19 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 
 ## Writing history
 
-For the author only: a day, a section, and the words added and removed. No times, and nothing about the Mac.
+For the author only: a day, a section, the words added and removed, and the words brought in. No times, and nothing about the Mac.
 
-**What counts is typing, dictating and deleting in the text.** These don't count:
+**`added` and `removed` are typing, dictating and deleting in the text.** They are what the daily target goes by. These don't count:
 
-- Pasting, cutting, dragging, importing and duplicating. Words keep the day they were written, and the app can't know that day for words from elsewhere.
+- Pasting, cutting, dragging, importing and duplicating.
 - Moving, splitting, joining or deleting whole scenes and sections.
 - Going back to a version, find and replace, renaming, and wording the app or an assistant suggested.
+
+**`brought` is the words that came from outside the book that day:** pasted, dropped, or from a Word or Pages file. They were written some other day, which the app can't know, so they are never part of `added`.
+
+- What was in this book already is not brought in, whichever way it is pasted. The app's own clipboard type says which book its words are from.
+- What a paste replaces is not counted.
+- The field is only there if there were any. A day from before it existed has none, and nothing can be said about it. It came with 1.2. An older build carries it along like any field it does not know.
 
 **How it is counted:**
 
@@ -116,7 +124,7 @@ For the author only: a day, a section, and the words added and removed. No times
 
 One file a year, so a day's writing touches one small file: at most about 50 KB for writing in two sections every day of the year.
 
-**App:** after a change that is writing, call `ProjectHistory.countLatest(in:now:on:)` with `ProjectPackage.writing`, also when the change joined the last undo step. Use the `undo` and `redo` that take the history.
+**App:** after a change that is writing, call `ProjectHistory.countLatest(in:now:on:)` with `ProjectPackage.writing`, also when the change joined the last undo step. For words that were brought in, make `WrittenWords(…, broughtIn: true)` and call `countLatest(_:in:)`. Use the `undo` and `redo` that take the history.
 
 ## What the author told the memory
 
@@ -134,6 +142,48 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 - **Names are words in the text,** not links to a card. Renaming only the card changes no answer. Renaming everywhere goes through `Project.rename`, which changes both. [RENAMING.md](RENAMING.md) says how the places are found.
 - `Packages/StoryMemory` turns these into its own type and back, in one file. `ProjectCore` knows nothing about the memory.
 
+## What the author said about facts, dates and questions
+
+New in 1.2. The same rules hold: each is a decision, follows its words, is one undo, and is kept in versions. An older program carries them along.
+
+| Kind | Holds |
+|---|---|
+| `fact` | One passage that says something about the subject, a person or place, and what sort of fact in `answer`, such as `looks` |
+| `not-about` | One passage that is not about the subject. Also for "her father", who is not him |
+| `misread` | One passage that says nothing about anyone |
+| `still-fits` | The passages that don't match and are both right: two facts, or one or two passages with dates or ages |
+| `time-anchor` | One passage: the date the story hangs on |
+| `real-history` | One passage: a date that stays when the story moves |
+| `not-a-date` | One passage that is no date, age or distance in time |
+| `counted-from` | Two passages: a distance in time, then what it is counted from |
+| `same-time` | Two passages |
+| `born` | The person as subject and the date in `answer`: `1902`, `1902-05` or `1902-05-01`. `real` is true if it stays when the story moves |
+| `later` | A question put off, and in `comesBack` the first day it may be asked again |
+| `never-ask` | A question refused for good |
+
+- **`misread` and `still-fits` were names without a meaning in 1.1,** and nothing wrote them.
+- **Somebody the project has no item for** is known by identity and by name. `names` holds what they are called and `world` where, for `fact`, `not-about`, `born` and `mention`. The name counts when the identity is gone, for example after a rename or on another Mac.
+- **`later` and `never-ask` say what was asked:** `answer` is the kind of decision that would settle it, such as `same-thing` or `fact`. A question about names holds the names, one about words the passages. [READING.md](READING.md#never-asked-twice) says when it still counts.
+- **`comesBack` is a plain day** like those in the writing history (`2031-04-02`), on the author's calendar when they answered. Changing time zone moves nothing.
+- A day that can't be read stays in the file as it is, and the question stays away.
+- `Packages/StoryReading` turns these into its own types and back, in one file.
+
+## Going back to an older version
+
+**Everything is as it was, except what the author has said since.** They should not have to say it twice.
+
+| Answer | After going back |
+|---|---|
+| In the old version, and still given now | Stays, with its names and passages as they were then |
+| Given since, about words the old version has | Stays |
+| Given since, about words it doesn't have | Goes, with the words |
+| In the old version, but replaced or taken back since | Does not return |
+| The same, but its words are not in the book now | Returns with the words. It may only have been taken back because they were gone |
+
+- "Has the words" means: every passage is in the same paragraph, at its place or as the only one like it, and every name is written somewhere in the text or on a card.
+- What there was is saved as a version first, so nothing in this table is lost, and one undo takes it all back.
+- Cards, kinds and labels are those of the old version. Bringing back a single chapter changes no answer.
+
 ## Opening
 
 - **Unknown data** is kept and written back unchanged: extra fields, extra files, new kinds of element, exact numbers and their order.
@@ -142,15 +192,49 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 - **Any other unreadable file** is reported and its bytes are kept. The rest can be edited.
 - **A damaged picture** is reported and never stops the rest from being saved. Adding the same picture again mends it, and the damaged file is set aside. Opening checks only the size of pictures; a slower check reads them in full.
 - **Missing files** are reported each time, until they return or the author removes the entry.
+- **A picture that was removed for good** is not missing. The manifest says so (see [Pictures that leave the file](#pictures-that-leave-the-file)), and nothing is reported.
 - **Text the outline does not mention** appears under Not placed. It is never hidden.
 - **Repeated identities**, from files mixed by a sync service, are repaired the same way every time and reported.
 
 ## Saving
 
-1. Check that the file is still the one that was opened. If not, stop.
+1. Compare every part on disk with what it was when it was last read or written:
+
+   | On disk now | What the save does |
+   |---|---|
+   | As it was read | Replaces it, or removes it if the author deleted it |
+   | Not as it was read | Stops, because someone else changed it |
+   | Never read, and readable by now | Takes it into the project. It had only not arrived when the project was opened |
+   | Never read, and still not readable | Carries it along untouched |
+   | Announced in the list, and not there yet | Leaves its place as it is, empty or with the older one, and goes on announcing it |
+
 2. Write a complete new package in a replacement folder macOS provides on the same drive, waiting for each file to reach the disk.
 3. Open that package as if for the first time and compare it with the project.
 4. Check the old file once more, then exchange the two in one step.
+
+**A changed file whose parts arrive one by one.** Another Mac saved the project that is open here, and its files are not all there yet. Two things look alike and never are:
+
+   | The new file… | What is open here |
+   |---|---|
+   | mentions a part, in its list or in the order of the project, and can't give it yet | stays, marked as standing in (`keepOpenParts`) |
+   | has an older part than its list announces | gives way to the one in the file, which then stands in |
+   | doesn't mention a part | goes. It was deleted on the other Mac |
+   | has no readable list or order | stays altogether. Such a file can't say what was deleted |
+
+   What stands in is no unsaved writing, so it is no reason to save and asks nothing. The journal has it until the file does. When the part arrives, it takes that place, with the next look at the file or the next save.
+
+   **Whether something is still to come is one fact, read off the file:** the list announces a fingerprint, and what is there isn't that (`ProjectPackage.announced`). It makes no difference whether the part is missing, can't be read or is an older one, nor whether the project was opened, brought back after a crash, read again or saved meanwhile. The list and a part arrive in any order, so when they differ, either can be the later one. What this Mac last read of the part tells (`settle`):
+
+   | This Mac last read | So |
+   |---|---|
+   | the announced one | Nothing unseen is to come. What is there now came later, and it is an ordinary part |
+   | another one, or nobody knows | The announced one may still be to come. Neither of the two is written over |
+
+   **A save in between leaves such a part alone.** The words on their way are newer than those standing in, and nobody here has read them. If the older ones were written there, a sync service could take them for the latest and drop the newer. So the save writes everything else, the list goes on naming the part with the fingerprint it announced, and the bar stays. Only words that have exactly that fingerprint are written. If the author wrote in the part or deleted it, there are two of it, and the save is refused as for any changed file. Their writing is in the journal, and a copy saved elsewhere has all of it. The same goes for the order, the story and the decisions, also in a project that was opened before they arrived. A part that is there and broken, of which nothing stands in, is set aside as before when a new one takes its place.
+
+   The writing history is left out of this. It only counts words. If the file of a year is late and words are written here, this Mac's count of that year is saved in its place.
+
+**Saving at another place** needs nothing of the old file. It is the way out when that file is gone or was changed, so it takes along what is still there. If another state of the same project is at the new place, that state is kept as a version.
 
 In the same moment as the exchange, the file that was replaced is checked again. If another Mac or app saved it a moment earlier, it goes back and nothing is lost.
 
@@ -170,11 +254,112 @@ Before a change that touches much of the project, a named version is saved first
 - **The drive is away, full or locked, or the file changed elsewhere:** there is no version, so the large change is refused, with the reason. Ordinary writing goes on in the journal.
 - The journal holds no versions, so it never stands in for one.
 
-**The journal** is a separate folder on this Mac, outside the project. Its first record holds the whole project; every later one holds the full text of what changed. A record cut short by a crash is ignored, and the ones before it count. It can bring the project back even if the file is gone.
+**The journal** is a separate folder on this Mac, outside the project. Its first record holds the whole project and the fingerprints of the files that were read; every later one holds the full text of what changed. It can bring the project back even if the file is gone.
 
-After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. A file that matches an earlier state in the journal was saved from here, so it is not a conflict. If the file changed on another Mac meanwhile, the journal's side becomes a separate project with its pictures. The two are never mixed.
+- **`standIns`** in the first record names the parts that only stood in for one of the file, with their fingerprints. The file's own takes their place as soon as it can be read. A journal without that list has none.
+- **A chapter the journal says nothing about had not arrived.** Only one it says was deleted is taken out.
+- **A record cut short by a crash is ignored,** and the others count. Any other damage costs only the records it is in, and the whole journal is copied to `Set aside` before its place is used again, with the pictures beside it.
+- **A journal that can't be read is not an empty one.** It is left where it is and tried again next time. Until then it follows its file through every save and rename, so no copy of the project is taken for it.
+- **Each journal says which file it is for:** its address, and which file it is: the drive, the number the drive gave it, and when it was made. That stays when the file is moved. On drives that give the number of a deleted file to the next one, such as FAT32, it counts only while there still is something at the old address. A drive that got another name is still the same one, and the address goes along. Two copies of one project therefore keep their own writing. Journals from before the number and the fingerprints were written down are still read.
+- **A journal in use is locked,** also for another running copy of the app. The lock ends with the app.
+
+**What can still be other than expected.** Nothing here loses writing.
+
+- A book moved to another drive while the app was gone goes on with its unsaved writing if it is opened before the app looks for writing without a file, or by opening it to start the app. Later, that writing is a project of its own.
+- A copy opened from waiting writing has only the pictures that this Mac has. Those that are only in the file come with the file.
+- Something else can change a part and not the list, while the book is closed here. Then nobody can tell that from a part whose newer one is late. It is shown as it is, a bar says so, and it can't be written in until the list and the part agree. That is so after the other Mac saved the book once more, or in a copy.
+- If the changed file has no readable list or order, the open book stays as it is, and it can't be saved there until the file is whole.
+
+**What can still go wrong with two Macs.** The app can't prevent these alone, and nothing is done about them yet.
+
+- Both Macs change the same part before they hear of each other, and the sync service puts one over the other instead of keeping both. Words that were already saved and closed on this Mac are then gone with the file. iCloud Drive usually keeps both and says so.
+- The other Mac's list lands on top of a newer one from here. The parts saved here then differ from it, and look like ones whose newer state is still to come. Nothing is written over, but they can't be written in on this Mac until the other one has saved the book again, or in a copy. If this Mac remembered every state it once read, it could tell.
+
+After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. This happens only if every file the journal knows is as it was in one of the journal's own states: as it was read, or as it was saved from here later. If anything else changed one of them, the journal's side becomes a separate project with its pictures. The two are never mixed.
+
+### Whose unsaved writing it is
+
+One rule, in `JournalClaims.claim`, and everything that finds a journal asks it. Every case ends in one of three ways: the writing goes into its file, it becomes a project of its own, or it waits where the author sees it. Nothing waits silently.
+
+| The file it was written for | The file being opened | What becomes of the writing |
+|---|---|---|
+| is this one, or this one took its place | | Goes into it if it fits. Otherwise a project of its own |
+| is in the Trash | stands where it was | The same |
+| is certainly gone | is the only one of the project this Mac knows, so it was moved | The same |
+| is certainly gone | is one of several | A project of its own |
+| is certainly gone | none, at the next launch | A project of its own |
+| is on a drive that is away | any of the same project, or none | Waits. This window and the library say so |
+| is somewhere else, or nobody can say | stands where it was | Waits. This window and the library say so |
+| is somewhere else, or nobody can say | another one | Waits. The library says so |
+
+- **It fits** if every file the journal knows is as it was in one of the journal's own states, as above.
+- **Writing that waits can be opened as a copy.** It stays for its file as well and comes back there.
+- **A journal that has nothing new is no unsaved writing.** It counts only if its file is gone. If the file was gone when the project was closed, or another project stood in its place, the journal says so (`last copy`), and the next launch makes a project of it.
+- **Journals from before these things were written down:** a file known only by its address is looked for in the library and in its folder. Whether anything is new in them follows from the fingerprint of the file's list: a list made of the journal's parts has it only if the file had all of them.
 
 **App:** open the journal, recover, reset, then record as they write. `ProjectSession` does all of this, and the journal is written before every save.
+
+## What may be removed, and when
+
+Four rules, each in one place that everything goes through:
+
+1. **Nothing is removed or replaced that was not read and understood.** For projects this is `ProjectPackage.save`, for journals `RecoveryJournal`.
+2. **A save knows, part by part, what was on disk.** `ProjectPackage`, in the table above.
+3. **Unsaved writing has one owner.** `JournalClaims` finds it, `OpenedProject` settles it. It goes only when it is in a file, in a project of its own, or in the Trash.
+4. **Nothing counts as safe before it is.** `Departure` for quitting and closing, `ProjectSession.close` for what goes afterwards.
+
+| What happens | What it may remove | What makes that safe |
+|---|---|---|
+| Open | A journal, once its writing is in the project or a project of its own | The new journal, or the other project, is on disk first. With no room for either, the old journal stays |
+| Open, with a journal that can't be read or is damaged | Nothing | It stays, or is copied to `Set aside` first |
+| Open for reading only | Nothing in the file | What the journal still has becomes a project of its own |
+| Open a project without a name | An empty draft folder | Only if nothing was ever written |
+| Open one whose file is gone | Nothing | The app looks for such writing at every launch |
+| Open a copy of writing that waits | Nothing | The writing stays for its file |
+| Throw away writing that waits | Its journal | It went to the Trash as a project first |
+| Save, autosave | The file as it was read | Read back and compared before the exchange. Parts changed elsewhere stop it |
+| Save as, "Save a copy…" | What is at the new place, if the author agreed | Another state of the same project there is kept as a version |
+| Give a project a name | Its draft | The new file was read back and is the one in use. The draft says so first (`named`), so one that is left over is recognised |
+| The file changed while the project is open | What is in the window | Only if nothing is unsaved. Otherwise the author chooses. A part the file has and can't give yet stays as it is in the window |
+| Go back to the last save | What is in the window | It is kept as a version first. Without one nothing changes: until the author has the file in the window, no save from here goes over it |
+| Bring back a version, replace everywhere | Text | A version first. What the version lists and has no words for stays as it is |
+| Close a project with a name | Its journal | Everything is in the file, and the file is there. If it is gone, the project becomes one without a name first, also if everything had been saved |
+| Close one without a name | Draft, journal, notes about its origin | The author chose "Delete", and it went to the Trash with its newest words. Or it was blank |
+| Close without an answer, or if saving failed | Nothing | It is there again at the next launch |
+| Quit | Journals of what is in a file | First every project is made safe, then all are closed. If one can't be, none is closed and the app stays |
+| Throw one away in the library | As when closing one without a name | It asks first. A journal that can't be read goes to the Trash as it is |
+
+## Pictures that leave the file
+
+Deleting a picture from the text leaves its file alone: older versions, Undo and another Mac may still need it. Every other file a save finds is carried along. A picture is left out in only two cases, and one place decides both, while the new file is put together (`ProjectPackage.picturesToLeaveOut`). The save is an ordinary one, so whatever interrupts it leaves the old file or the new one, whole.
+
+| | When | If there is any doubt |
+|---|---|---|
+| **The author chose it:** "Remove from all versions…" or "Free up space…" | With that save | The save is refused and nothing changes |
+| **Nothing uses it any more** | After 30 days in which every save found it unused | It stays, and the 30 days begin again |
+
+**What the book shows never goes,** also inside footnotes and captions. The copy that was read back is checked for it once more.
+
+**What counts as a use:** the book; every version; any other file or element in the project that mentions its fingerprint, also one this version does not know; what was set aside; every journal of the project on this Mac, whichever copy it is for; the steps of Undo and Redo. An author who chooses to remove a picture is not held up by their own undo steps: Undo then brings back its place and caption.
+
+**What counts as doubt:** anything that is still to come, a part, a version or a stored part that can't be read, a newer format, two unsettled states of the file in iCloud, a journal that can't be read, or nobody to ask about Undo and journals.
+
+**Whether something is still to come** is the same fact as for a save (`ProjectPackage.isToCome`, see [Saving](#saving)): the list announces a fingerprint, and what is there isn't that. It goes for versions as well as for parts, because either can show a picture that nothing else does. So a save goes on announcing a version that isn't there. If it never comes, no picture leaves this file any more, and a copy saved elsewhere waits for nothing. What a stored part without its version mentions stays there too. A picture the author wants to remove is refused before anything is written.
+
+**Why 30 days:** another Mac can't be asked. It may have the book open with writing that shows the picture. A Mac that stays away longer finds the note in its place. The days are counted from save to save. A clock that went back begins them again, and no more than 7 days count between two saves, so a clock that jumped ahead takes nothing away.
+
+New in 1.2: `manifest.json` has two lists for this. They are written in one step with the list of files, so they never disagree with it:
+
+| Field | Each entry |
+|---|---|
+| `removedPictures` | `asset`, the name of the file, and `removed`, when. An older version of the book shows a note in its place. A picture with this fingerprint that is added again is a new one, and its entry goes. |
+| `unusedPictures` | `asset`; `since`, from when the days count; `seen`, the last save that counted. An entry goes when something uses the picture again. |
+
+- **A loss never looks like a decision.** Only `removedPictures` makes a picture that is not there quiet. Any other is reported as missing.
+- **A program that doesn't know the lists keeps them** and opens the file without a word about it. Only after going back to a version whose picture was removed does it say that a part can't be read. It can still edit and save.
+- **A copy saved somewhere else keeps every picture,** and begins to count anew.
+- **A place pasted from a book that removed the picture** brings the entry along, so "removed" means the same in every book. It is in the file only while the book or a version shows such a place, so undoing the paste leaves nothing behind. A book that has the picture shows it and gets no entry, and neither does one that lost it. The journal names these pictures too, in `removedPictures`.
+- **Writing that comes back from a journal with a picture in it** puts that picture back into the file.
 
 ## Rules for changing this format
 
@@ -184,6 +369,13 @@ After a crash, the writing in the journal is put back. The window says so and of
 - Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
 
+### What each version added
+
+| Version | New |
+|---|---|
+| 1.1 | Labels, word targets, and `names` and `world` in decisions |
+| 1.2 | `comesBack` and `real` in decisions, with the kinds that go with them; `removedPictures` and `unusedPictures` in the manifest; `brought` in the writing history |
+
 ## Checked on paper for later
 
 Nothing here is built. Each fits as a minor version, without changing what exists.
@@ -192,7 +384,6 @@ Nothing here is built. Each fits as a minor version, without changing what exist
 |---|---|---|
 | **Pinboard** with pictures, PDFs, notes, links and free positions | A new `board.json`: pins with an identity, a position, what they show, and the item or scene they belong to. Files go in `assets/` under their fingerprint. | An older program carries the file but leaves it out of the versions it makes. A version without a board must leave the current one alone. |
 | **Margin comments** on a passage | Decisions of a new kind, with the comment in `answer` and new fields for who made it, its sources and whether it was looked at. | A list of their own would not follow the words in an older program. |
-| **A question put off or refused** | Decisions of two new kinds, with what was asked, its passages, and the day it may come back. | |
 | **Suggested wording** beside a passage | A decision of a new kind, with its passage and a new field for the wording. | It is not text of the book: not counted, exported or read by the memory. |
 | **People and places shared in a series** | Each book keeps its own item, with a new field naming the shared identity, and the project names its series. Each book opens alone. Copying a person to another project gives a new item with the same shared identity. | The shared identity is a link, not the item's own. Facts kept once for all books need a file of their own beside them. |
 | **Scripts with page conventions** | The kinds of paragraph exist. Page layout belongs to the form and is worked out. Scene numbers go on the scene, dual dialogue on the paragraph. | Locked pages need marks that follow the words, so they are passages in decisions. |

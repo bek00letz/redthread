@@ -11,6 +11,7 @@
 		F10000000000000000000003 /* ProjectSession in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000004 /* ProjectSession */; };
 		F1000000000000000000002B /* WordFiles in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000002D /* WordFiles */; };
 		F1000000000000000000002C /* WordOpening in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000002E /* WordOpening */; };
+		F10000000000000000000050 /* PagesLink in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000051 /* PagesLink */; };
 		F10000000000000000000005 /* ProjectEditor in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000006 /* ProjectEditor */; };
 		F10000000000000000000007 /* InventedText in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000008 /* InventedText */; };
 /* End PBXBuildFile section */
@@ -64,6 +65,7 @@
 				F10000000000000000000003 /* ProjectSession in Frameworks */,
 				F1000000000000000000002B /* WordFiles in Frameworks */,
 				F1000000000000000000002C /* WordOpening in Frameworks */,
+				F10000000000000000000050 /* PagesLink in Frameworks */,
 				F10000000000000000000005 /* ProjectEditor in Frameworks */,
 				F10000000000000000000007 /* InventedText in Frameworks */,
 			);
@@ -135,6 +137,7 @@
 				F10000000000000000000004 /* ProjectSession */,
 				F1000000000000000000002D /* WordFiles */,
 				F1000000000000000000002E /* WordOpening */,
+				F10000000000000000000051 /* PagesLink */,
 				F10000000000000000000006 /* ProjectEditor */,
 				F10000000000000000000008 /* InventedText */,
 			);
@@ -400,6 +403,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F1000000000000000000002F /* XCLocalSwiftPackageReference "../Packages/WordFiles" */;
 			productName = WordOpening;
+		};
+		F10000000000000000000051 /* PagesLink */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1000000000000000000002F /* XCLocalSwiftPackageReference "../Packages/WordFiles" */;
+			productName = PagesLink;
 		};
 		F10000000000000000000004 /* ProjectSession */ = {
 			isa = XCSwiftPackageProductDependency;

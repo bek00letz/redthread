@@ -30,7 +30,8 @@ public struct BookReading: Sendable {
     public let timeline: Timeline
     /// What the book says about people and places.
     public let facts: FactReading
-    /// Everything only the author can settle, in reading order. `BookReader.questions` leaves out what was just answered.
+    /// Everything only the author can settle, in reading order, without what they never want to be asked.
+    /// `BookReader.questions` also leaves out what was just answered or put off.
     public let questions: [BookQuestion]
     /// People and places in an order that stays: who was there keeps their place, and new ones come in where the story has them.
     public let order: [ItemID]
@@ -42,6 +43,8 @@ public struct BookReading: Sendable {
     public let lostAnswers: [Decision]
     public internal(set) var model: ModelState
 
+    /// The decision that put a question off, whether or not its day has come.
+    let putOff: [BookQuestion.ID: DecisionID]
     /// Which identity those have now who were found to be somebody else.
     let successors: [ItemID: ItemID]
     /// The section of every paragraph, also of those in footnotes and captions.
@@ -96,13 +99,18 @@ extension BookReading {
             }
         }
         self.homes = homes
-        questions = BookQuestion.all(memory.record, facts, timeline).enumerated().sorted { one, two in
+        let settled = SettledQuestions(project, memory.record)
+        let all = settled.left(
+            of: BookQuestion.all(memory.record, facts.questions.compactMap(settled.withoutRefused), facts.pairs, timeline)
+        )
+        putOff = settled.putOff(among: all)
+        questions = all.enumerated().sorted { one, two in
             func place(_ question: BookQuestion) -> (Int, Int) {
                 question.passages.first.map { (position[$0.block] ?? .max, $0.range.lowerBound) } ?? (.max, 0)
             }
             return (place(one.element).0, place(one.element).1, one.offset) < (place(two.element).0, place(two.element).1, two.offset)
         }.map(\.element)
-        lostAnswers = project.lostDecisions(memory.report, facts.report, timeline)
+        lostAnswers = project.lostDecisions(memory.record, memory.report, facts.report, timeline)
 
         let known = Set(record.entities.map(\.id))
         var successors = previous?.successors ?? [:]

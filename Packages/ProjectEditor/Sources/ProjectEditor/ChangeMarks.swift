@@ -15,7 +15,7 @@ extension SectionEditor {
             let range = NSRange(stretch.range).intersection(whole) ?? NSRange()
             layout.addTemporaryAttribute(.foregroundColor, value: ChangeLook.cut, forCharacterRange: range)
         }
-        page.needsDisplay = true
+        if !isDrawnLater { page.needsDisplay = true }
     }
 
     /// Goes to the next change, or the one before, and says whether there was one.
@@ -141,13 +141,18 @@ extension NSAttributedString.Key {
 extension WritingView {
     /// Where a stretch is on the page, line by line, without what is no letter and has a mark of its own.
     func pieces(of stretch: MarkedSection.Stretch, _ look: PageLook, in visible: NSRange? = nil) -> [ChangeLook.Piece] {
+        pieces(of: NSRange(stretch.range), look, withNotes: stretch.mark == .added, in: visible)
+    }
+
+    /// - Parameter withNotes: whether the number of a footnote is marked like words.
+    func pieces(of range: NSRange, _ look: PageLook, withNotes: Bool, in visible: NSRange? = nil) -> [ChangeLook.Piece] {
         guard let layoutManager, let textContainer, let textStorage else { return [] }
         let whole = NSRange(location: 0, length: textStorage.length)
-        guard let range = NSRange(stretch.range).intersection(visible ?? whole), range.length > 0 else { return [] }
+        guard let range = range.intersection(visible ?? whole), range.length > 0 else { return [] }
         var words: [NSRange] = []
         textStorage.enumerateAttribute(.attachment, in: range) { value, part, _ in
             if let element = value as? PageElement {
-                guard case .note = element.content, stretch.mark == .added else { return }
+                guard case .note = element.content, withNotes else { return }
             }
             if let last = words.last, last.upperBound == part.location { words[words.count - 1].length += part.length } else { words.append(part) }
         }

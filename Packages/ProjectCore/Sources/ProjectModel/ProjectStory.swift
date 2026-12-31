@@ -13,6 +13,11 @@ extension Project {
         return worlds[0].id
     }
 
+    /// The story world of a paragraph, also of one in a footnote or caption.
+    public func world(ofBlock id: BlockID) -> WorldID {
+        sections.values.first { $0.blocks.contains { $0.paragraph(id) != nil } }.map { world(of: $0.id) } ?? worlds[0].id
+    }
+
     @discardableResult
     public mutating func addWorld(name: ExactString, ids: inout IdentityMaker) -> WorldID {
         let world = World(id: ids.make(), name: name)
@@ -105,11 +110,12 @@ extension Project {
     @discardableResult
     public mutating func addDecision(
         _ kind: Decision.Kind, about subjects: [Subject] = [], passages: [Passage] = [],
-        answer: ExactString = "", names: [ExactString] = [], in world: WorldID? = nil, ids: inout IdentityMaker
+        answer: ExactString = "", names: [ExactString] = [], in world: WorldID? = nil, comesBack: CalendarDay? = nil,
+        isReal: Bool = false, ids: inout IdentityMaker
     ) -> DecisionID {
         let decision = Decision(
             id: ids.make(), kind: kind, subjects: subjects, passages: passages, answer: answer,
-            names: names, world: world
+            names: names, world: world, comesBack: comesBack, isReal: isReal
         )
         decisions.append(decision)
         return decision.id
@@ -118,6 +124,11 @@ extension Project {
     /// Takes a decision back, because the author did or because a later one replaces it.
     public mutating func removeDecision(_ id: DecisionID) {
         decisions.removeAll { $0.id == id }
+    }
+
+    /// Changes what a decision says without making it another, for example when a birth moves along with the story.
+    public mutating func setAnswer(_ answer: ExactString, of id: DecisionID) {
+        for index in decisions.indices where decisions[index].id == id { decisions[index].answer = answer }
     }
 
     /// A passage for the words now at a range inside one paragraph, also one in a footnote or caption.
@@ -258,7 +269,9 @@ public struct ProjectHistory: Sendable {
         }
     }
 
-    public struct Step: Sendable {
+    public struct Step: Identifiable, Sendable {
+        /// Stays the same when the step is undone and redone, so it can be told whether it is still the latest.
+        public let id: UUID
         public let name: String
         /// Where the author was before the change.
         public let before: Place?
@@ -282,7 +295,7 @@ public struct ProjectHistory: Sendable {
 
     /// Call with the project as it was before a change. A change to many places is one step.
     public mutating func record(_ name: String, before project: Project, at place: Place? = nil, after: Place? = nil) {
-        past.append(Step(name: name, before: place, after: after, project: project))
+        past.append(Step(id: UUID(), name: name, before: place, after: after, project: project))
         if past.count > limit { past.removeFirst(past.count - limit) }
         future.removeAll()
     }
@@ -299,14 +312,32 @@ public struct ProjectHistory: Sendable {
         if !past.isEmpty { past.removeLast() }
     }
 
+    /// Something of the project that could not be read before is there now, such as a chapter that had not arrived.
+    /// It was part of the book all along, so every earlier and later state gets it too. Otherwise an undo would take
+    /// it out again, and the next save would delete it.
+    public mutating func takeIn(_ change: (inout Project) -> Void) {
+        func changed(_ step: Step) -> Step {
+            var project = step.project
+            change(&project)
+            return step.holding(project)
+        }
+        past = past.map(changed)
+        future = future.map(changed)
+    }
+
     /// Counts the latest step as writing. Call it after `record`, and again after every `extendLatest`:
     /// the whole step is counted afresh, so a slip corrected at once never shows.
     public mutating func countLatest(in writing: inout WritingHistory, now project: Project, on day: CalendarDay) {
         guard let step = past.last else { return }
+        countLatest(WrittenWords(from: step.project, to: project, on: step.written?.day ?? day), in: &writing)
+    }
+
+    /// Counts the latest step for words that are known already.
+    public mutating func countLatest(_ words: WrittenWords, in writing: inout WritingHistory) {
+        guard let step = past.last else { return }
         if let earlier = step.written { writing.takeBack(earlier) }
-        let written = WrittenWords(from: step.project, to: project, on: step.written?.day ?? day)
-        writing.count(written)
-        past[past.count - 1].written = written
+        writing.count(words)
+        past[past.count - 1].written = words
     }
 
     public mutating func undo(_ project: inout Project) -> Bool {
@@ -341,6 +372,6 @@ public struct ProjectHistory: Sendable {
 
 extension ProjectHistory.Step {
     fileprivate func holding(_ project: Project) -> ProjectHistory.Step {
-        ProjectHistory.Step(name: name, before: before, after: after, written: written, project: project)
+        ProjectHistory.Step(id: id, name: name, before: before, after: after, written: written, project: project)
     }
 }

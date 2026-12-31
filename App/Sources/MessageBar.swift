@@ -1,10 +1,13 @@
 import AppKit
+import ProjectEditor
 
 /// A slim bar above the page. It pushes nothing the author is reading under the toolbar, and never takes the focus.
 final class MessageBarController: NSSplitViewItemAccessoryViewController {
     var onAct: (Message) -> Void = { _ in }
     var onPutAway: (Message) -> Void = { _ in }
     private var message: Message?
+    /// On its way out.
+    var isLeaving = false
 
     private let icon = NSImageView()
     private let text = NSTextField(wrappingLabelWithString: "")
@@ -14,7 +17,7 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
     override func loadView() {
         icon.contentTintColor = .secondaryLabelColor
         icon.symbolConfiguration = .init(textStyle: .body)
-        icon.setAccessibilityElement(false)
+        icon.isSpoken = false
         text.font = .preferredFont(forTextStyle: .callout)
         text.isSelectable = false
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -29,13 +32,8 @@ final class MessageBarController: NSSplitViewItemAccessoryViewController {
         close.toolTip = "Dismiss"
         close.target = self
         close.action = #selector(putAway)
-        for view in [icon, button, close] as [NSView] {
-            view.setContentHuggingPriority(.required, for: .horizontal)
-            view.setContentCompressionResistancePriority(.required, for: .horizontal)
-        }
-        let row = NSStackView(views: [icon, text, button, close])
-        row.spacing = 10
-        row.alignment = .centerY
+        for view in [icon, button, close] as [NSView] { view.setContentHuggingPriority(.required, for: .horizontal) }
+        let row = FoldingRow([icon, text, button, close], roomy: [(text, 150)], folding: [button], spacing: 10)
         row.edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 12)
         close.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
         close.heightAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true

@@ -9,6 +9,8 @@ public struct LibraryProject: Hashable, Sendable, Identifiable {
         case file(UUID)
         /// Never given a name and place. It is among the app's own files.
         case unnamed(ProjectID)
+        /// Unsaved writing on this Mac whose file is in no row of the list, by the name of its journal.
+        case waiting(String)
     }
 
     public enum State: Hashable, Sendable {
@@ -70,13 +72,25 @@ public struct LibraryProject: Hashable, Sendable, Identifiable {
     public let state: State
     /// Another file in the list is the same project, so its place has to be shown to tell them apart.
     public internal(set) var hasTwin = false
+    /// Writing that this Mac holds for it and that is not in its file.
+    public internal(set) var unsaved: UnsavedWriting?
+
+    /// Only writing that waits, with no file to look for in the list.
+    public var isOnlyWriting: Bool { if case .waiting = id { true } else { false } }
+
+    /// Whether the way to that writing is a copy, because its file can't be opened from here.
+    public var opensCopy: Bool {
+        guard let unsaved, unsaved.isReadable else { return false }
+        return isOnlyWriting || isMissing
+    }
 
     /// What the list is sorted by, latest first. Opening a book only to look at it is not working on it.
     public var lastWorkedOn: Date? { changed ?? opened }
 
     package init(
         id: ID, project: ProjectID?, title: String, author: String, form: FormID?, words: Int?, changed: Date?,
-        lastSection: String?, opened: Date?, url: URL?, movedFrom: URL?, state: State, hasTwin: Bool = false
+        lastSection: String?, opened: Date?, url: URL?, movedFrom: URL?, state: State, hasTwin: Bool = false,
+        unsaved: UnsavedWriting? = nil
     ) {
         self.id = id
         self.project = project
@@ -91,6 +105,21 @@ public struct LibraryProject: Hashable, Sendable, Identifiable {
         self.movedFrom = movedFrom
         self.state = state
         self.hasTwin = hasTwin
+        self.unsaved = unsaved
+    }
+
+    /// A row for writing whose file is in no other.
+    init(_ unsaved: UnsavedWriting) {
+        let state: State, url: URL?
+        switch unsaved.place {
+        case .at(let place): (state, url) = LibraryLook.isInTrash(place) ? (.missing(.inTrash), place) : (.here, place)
+        case .away: (state, url) = (.missing(.driveIsAway), unsaved.address)
+        case .gone, .unsure: (state, url) = (.missing(.gone), unsaved.address)
+        }
+        self.init(
+            id: .waiting(unsaved.id), project: unsaved.project, title: unsaved.title, author: "", form: nil, words: unsaved.words,
+            changed: unsaved.changed, lastSection: nil, opened: nil, url: url, movedFrom: nil, state: state, unsaved: unsaved
+        )
     }
 }
 
@@ -109,6 +138,7 @@ public enum LibraryFailure: Error, Hashable, Sendable {
     /// The file the author showed holds another project, called this.
     case isAnother(String)
     case cannotDownload(String)
+    case cannotCopy(String)
 }
 
 /// What the library keeps about one file: how to find it again, and what it was when last seen.

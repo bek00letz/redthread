@@ -49,11 +49,22 @@ extension ProjectSection {
 public struct WordChange: Hashable, Sendable {
     public var added: Int
     public var removed: Int
+    /// Words that came from outside the book: pasted, dropped, or from a file. Never part of `added`, so what counts as
+    /// written can't grow by them. A day from before this was counted has none, which looks the same as nothing brought.
+    public var brought: Int
 
-    public init(added: Int = 0, removed: Int = 0) {
+    public init(added: Int = 0, removed: Int = 0, brought: Int = 0) {
         self.added = added
         self.removed = removed
+        self.brought = brought
     }
+
+    public static func + (left: WordChange, right: WordChange) -> WordChange {
+        WordChange(added: left.added + right.added, removed: left.removed + right.removed, brought: left.brought + right.brought)
+    }
+
+    /// Whether the author wrote or deleted anything themselves.
+    public var isWriting: Bool { added > 0 || removed > 0 }
 
     /// What it took to get from one text to the other, looking only at the part that differs.
     ///
@@ -69,6 +80,7 @@ public struct WordChange: Hashable, Sendable {
         removed = wordsBefore.count { $0 >= start && $0 < was.count - end }
         added = wordsAfter.count { $0 >= start && $0 < now.count - end }
         // A space typed inside a word makes two of it without any word beginning in what was typed.
+        brought = 0
         let missing = wordsAfter.count - wordsBefore.count - (added - removed)
         if missing > 0 { added += missing } else { removed -= missing }
     }

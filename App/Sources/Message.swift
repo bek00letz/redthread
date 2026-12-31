@@ -6,14 +6,17 @@ import ProjectSession
 struct Message: Equatable {
     /// Why a window opened that the author did not ask for.
     enum Note: Equatable {
-        /// Writing from this Mac, for a file that was changed elsewhere.
+        /// Writing from this Mac, for a file that was changed elsewhere or belongs to another copy.
         case keptApart(String)
         case fileMissing(String)
+        /// The author asked for a copy of writing whose file isn't here.
+        case copyOfUnsaved(String)
     }
 
     enum Action: Equatable {
-        case goBack, saveCopy, tryAgain, saveNow, lookOver
+        case goBack, saveCopy, tryAgain, saveNow, lookOver, whereWasI
         case showInFinder(URL)
+        case openCopy(UnsavedWriting)
 
         var title: String {
             switch self {
@@ -22,7 +25,9 @@ struct Message: Equatable {
             case .tryAgain: "Try again"
             case .saveNow: "Save…"
             case .lookOver: "Look it over"
+            case .whereWasI: MainMenu.lastPlaces
             case .showInFinder: "Show in Finder"
+            case .openCopy: "Open a copy"
             }
         }
     }
@@ -47,16 +52,57 @@ struct Message: Equatable {
         action: .saveNow, isDismissable: false, isProblem: true
     )
 
+    /// Neither the file nor this Mac's own copy can be written. This is the only moment in which quitting would lose something.
+    static func nothingWorks(_ problem: MessageError) -> Message {
+        Message(
+            symbol: "exclamationmark.triangle",
+            text: "\(problem.title), and your latest writing can’t be kept on this Mac either. Free some space, or save a copy on another drive.",
+            action: .saveCopy, isDismissable: false, isProblem: true
+        )
+    }
+
+    static func inTrash(_ name: String) -> Message {
+        Message(
+            symbol: "trash", text: "\(Quoted.name(name)) is in the Trash. If you empty the Trash, it’s gone. Save a copy to keep it.",
+            action: .saveCopy
+        )
+    }
+
+    /// Writing from before that isn't here. It is still on this Mac.
+    static func waiting(_ waiting: OpenedProject.Waiting) -> Message {
+        switch waiting {
+        case .unreadable:
+            Message(
+                symbol: "exclamationmark.triangle",
+                text: "This Mac has unsaved writing for this project that can’t be read right now. It’s kept, and comes back when you open the project again."
+            )
+        case .noRoom:
+            Message(
+                symbol: "exclamationmark.triangle",
+                text: "This Mac has unsaved writing for this project, and no room to open it. Free some space, then open the project again."
+            )
+        case .damaged(let place):
+            Message(
+                symbol: "exclamationmark.triangle",
+                text: "Part of your unsaved writing is damaged. What could be read is here, and the damaged file is kept.",
+                action: .showInFinder(place)
+            )
+        case .elsewhere(let writing):
+            Message(symbol: "clock.arrow.circlepath", text: writing.explanation, action: writing.isReadable ? .openCopy(writing) : nil)
+        }
+    }
+
     static func readOnly(_ reason: ProjectPackage.Access.Reason) -> Message {
         let text = switch reason {
         case .newerFormat:
             "This project was made with a newer version of \(Product.name). You can read it here. Update the app to write in it."
         case .unreadableManifest:
-            "Part of this file is damaged, so it’s open for reading only. Nothing in it has been changed."
+            "Part of this file is damaged, so it’s open for reading only. To write in it, save a copy. This file stays as it is."
         case .unreadableProject:
-            "The order of this project can’t be read. Its text is under Not placed. It’s open for reading only, and nothing has been changed."
+            "The order of this project can’t be read, so its text is under Not placed. To write in it, save a copy. This file stays as it is."
         }
-        return Message(symbol: "lock", text: text, isDismissable: false)
+        let canBeCopied = ProjectPackage.Access.readOnly(reason).canBeCopied
+        return Message(symbol: "lock", text: text, action: canBeCopied ? .saveCopy : nil, isDismissable: false)
     }
 
     static func note(_ note: Note) -> Message {
@@ -64,7 +110,7 @@ struct Message: Equatable {
         case .keptApart(let name):
             Message(
                 symbol: "doc.on.doc",
-                text: "“\(name)” was changed somewhere else, so your unsaved writing from this Mac is here, as a project of its own.",
+                text: "This is unsaved writing from this Mac that no longer fits \(name.isEmpty ? "its project" : Quoted.name(name)). It’s a project of its own now, so nothing is mixed up.",
                 action: .saveNow
             )
         case .fileMissing(let name):
@@ -72,7 +118,19 @@ struct Message: Equatable {
                 symbol: "questionmark.folder",
                 text: "“\(name)” isn’t where it was. This is your writing as this Mac last had it.", action: .saveNow
             )
+        case .copyOfUnsaved(let name):
+            Message(
+                symbol: "doc.on.doc",
+                text: "This is a copy of your unsaved writing for \(Quoted.name(name)). The writing itself is kept for that file.", action: .saveNow
+            )
         }
+    }
+
+    static func replaced(_ count: Int, isRemoved: Bool = false) -> Message {
+        Message(
+            symbol: "checkmark.circle",
+            text: "\(count == 1 ? "1 place was" : "\(count.formatted()) places were") \(isRemoved ? "removed" : "replaced"). What was there before is under Older versions."
+        )
     }
 
     static func versionSaved(_ name: String) -> Message {
@@ -84,6 +142,24 @@ struct Message: Equatable {
 
     /// Quiet, because nothing has to be done about it.
     static func arrived(_ words: String) -> Message { Message(symbol: "doc.text", text: words, action: .lookOver) }
+
+    /// After a while away. Only a date, because nobody needs to be told how long that is.
+    static func absence(since day: String) -> Message {
+        Message(symbol: "bookmark", text: "You last wrote here on \(day).", action: .whereWasI)
+    }
+
+    /// What was pasted is here, except for this.
+    static func leftBehind(_ words: String) -> Message { Message(symbol: "doc.on.clipboard", text: words) }
+
+    static func madeRoom(_ bytes: Int) -> Message {
+        Message(symbol: "checkmark.circle", text: "The project’s file is \(bytes.formatted(.byteCount(style: .file))) smaller.")
+    }
+
+    static let pictureRemoved = Message(symbol: "checkmark.circle", text: "The picture is gone from the project and all its versions.")
+
+    static let noRoomBeside = Message(
+        symbol: "rectangle.split.2x1", text: "A second page fits once the window is wider or the text is smaller."
+    )
 
     static let rearranged = Message(
         symbol: "checkmark.circle", text: "The chapters and scenes are changed. The book as it was before is under Older versions."
@@ -105,6 +181,19 @@ struct Message: Equatable {
             let parts = lost == 1 ? "One part of this project" : "\(lost) parts of this project"
             return Message(symbol: "exclamationmark.triangle", text: "\(parts) can’t be read. The rest is here, and what can’t be read is kept in the file.")
         }
+        let late = count([.stillOnItsWay])
+        if late > 0 {
+            return Message(symbol: "clock", text: late == 1
+                ? "One part of this project hasn’t arrived yet. Until it’s here, you see it as this Mac last had it."
+                : "\(late) parts of this project haven’t arrived yet. Until they’re here, you see them as this Mac last had them.")
+        }
+        let older = count([.notAsListed])
+        if older > 0 {
+            return Message(symbol: "clock", text: older == 1
+                ? "One part of this project may not be the latest. A newer one seems to be on its way. To write in that part now, save a copy."
+                : "\(older) parts of this project may not be the latest. Newer ones seem to be on their way. To write in those parts now, save a copy.",
+                action: .saveCopy)
+        }
         if count([.notInOutline]) > 0 {
             return Message(symbol: "tray", text: "Some text had lost its place in the project. It’s under Not placed.")
         }
@@ -123,6 +212,8 @@ nonisolated struct MessageError: LocalizedError, Equatable {
     var needsCopy = false
     /// The file is not at its address.
     var isMissing = false
+    /// Another running copy of the app has it.
+    var isOpenElsewhere = false
 
     var errorDescription: String? { title }
     var recoverySuggestion: String? { advice }
@@ -144,6 +235,19 @@ nonisolated struct MessageError: LocalizedError, Equatable {
         }
     }
 
+    /// For a project without a name.
+    init(openingUnnamed error: any Error) {
+        title = "This project can’t be opened"
+        switch error {
+        case OpeningFailure.isOpen:
+            advice = "It’s open in another copy of \(Product.name). Go on there, or close it there first."
+            isOpenElsewhere = true
+        case OpeningFailure.unreadable:
+            advice = "Its text is on this Mac but can’t be read right now. It stays in the library, so you can try again later."
+        default: advice = "Something went wrong while reading it. Nothing was changed, so you can try again."
+        }
+    }
+
     init(saving error: any Error, name: String) {
         title = "“\(name)” can’t be saved"
         switch error {
@@ -157,7 +261,7 @@ nonisolated struct MessageError: LocalizedError, Equatable {
         case CocoaError.fileWriteNoPermission, CocoaError.fileWriteVolumeReadOnly:
             advice = "You can’t write in that folder. Save a copy somewhere else."
             needsCopy = true
-        default: advice = "Your writing is safe on this Mac. Try again, or save a copy somewhere else."
+        default: advice = "Try again, or save a copy somewhere else."
         }
     }
 }

@@ -10,13 +10,16 @@ nonisolated enum Product {
     static let clipboardType = text("ProjectIdentifierPrefix") + ".fragment"
 
     static let folders: WorkFolders = {
-        var root = URL.applicationSupportDirectory.appending(path: "Work", directoryHint: .isDirectory)
         #if DEBUG
+        // A rehearsal keeps everything to itself, also what it throws away.
         if let name = Rehearsal.folderName {
-            root = .applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory)
+            return WorkFolders(
+                root: .applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory), fileExtension: fileExtension
+            )
         }
         #endif
-        return WorkFolders(root: root, fileExtension: fileExtension)
+        let root = URL.applicationSupportDirectory.appending(path: "Work", directoryHint: .isDirectory)
+        return WorkFolders(root: root, fileExtension: fileExtension, trash: .system)
     }()
 
     private static func text(_ key: String) -> String {

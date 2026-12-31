@@ -44,6 +44,8 @@ final class SidebarFooter: NSView {
         count.alphaValue = 0
         count.target = self
         count.action = #selector(openCount)
+        // It finds shorter words for a narrow sidebar, and must not make the window wider before it could.
+        count.setContentCompressionResistancePriority(.init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1), for: .horizontal)
         count.setAccessibilityIdentifier("WordCount")
         count.setAccessibilityHelp("Shows more counts, and targets")
         filter.imagePosition = .imageOnly
@@ -53,9 +55,8 @@ final class SidebarFooter: NSView {
         filter.target = self
         filter.action = #selector(openFilters)
         // The sign that the book is being read for the first time goes between the two (docs/DESIGN.md).
-        let space = NSView()
-        space.setContentHuggingPriority(.init(1), for: .horizontal)
-        let countLine = NSStackView(views: [count, space, filter])
+        count.fillsLine = true
+        let countLine = NSStackView(views: [count, filter])
         countLine.spacing = 4
 
         let all = NSStackView(views: [filterLine, countLine])
@@ -174,6 +175,14 @@ final class FooterButton: NSButton {
     required init?(coder: NSCoder) { nil }
 
     private var shown: (words: String, color: NSColor)?
+    /// As wide as there is room, whatever it says. The words change by themselves, and a button that shrinks to them slips out
+    /// from under the pointer in the middle of a click.
+    var fillsLine = false {
+        didSet {
+            alignment = fillsLine ? .left : .center
+            setContentHuggingPriority(fillsLine ? .init(1) : .defaultLow, for: .horizontal)
+        }
+    }
     private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
     override func mouseEntered(with event: NSEvent) { isPointedAt = true }
     override func mouseExited(with event: NSEvent) { isPointedAt = false }
@@ -190,13 +199,20 @@ final class FooterButton: NSButton {
         // The button adds to what it is given, so that can't be compared. This is also asked during layout.
         guard shown?.words != words || shown?.color != color else { return }
         shown = (words, color)
-        attributedTitle = Self.text(words, color)
+        let text = NSMutableAttributedString(attributedString: Self.text(words, color))
+        if fillsLine {
+            // Where they are in a button that is just as wide as its words.
+            let start = NSMutableParagraphStyle()
+            start.firstLineHeadIndent = Self.padding
+            text.addAttribute(.paragraphStyle, value: start, range: NSRange(location: 0, length: text.length))
+        }
+        attributedTitle = text
         invalidateIntrinsicContentSize()
     }
 
     override var intrinsicContentSize: NSSize {
         var size = super.intrinsicContentSize
-        if image == nil { size.width = attributedTitle.size().width.rounded(.up) + Self.padding * 2 }
+        if image == nil { size.width = Self.width(of: attributedTitle.string) }
         return size
     }
 

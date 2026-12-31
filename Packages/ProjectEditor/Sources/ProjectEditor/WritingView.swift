@@ -7,7 +7,8 @@ import ProjectSession
 protocol WritingViewOwner: AnyObject {
     /// The view changed its own text, for example because a letter was typed.
     func viewDidEdit()
-    func viewWillEdit()
+    /// - Parameter range: what is about to be replaced, if it is one piece.
+    func viewWillEdit(_ range: NSRange?)
     func insertParagraphBreak()
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool
     func pastePlain(from board: NSPasteboard)
@@ -24,6 +25,11 @@ protocol WritingViewOwner: AnyObject {
     func dragged(_ body: () -> Bool) -> Bool
     func leaveUpwards()
     func widthDidChange()
+    /// Every line is where it belongs, for someone who looks, points or measures.
+    func placeLines()
+    var areLinesWaiting: Bool { get }
+    /// The words are being exchanged, and whether that has to be drawn is found out right after.
+    var isDrawnLater: Bool { get }
     var clipboard: Clipboard { get }
     var sceneStarts: [Int] { get }
     var sceneGap: CGFloat { get }
@@ -32,17 +38,22 @@ protocol WritingViewOwner: AnyObject {
     var quoteMarks: [ShownText.QuoteMark] { get }
     /// What was cut and added since an older version.
     var shownMarks: MarkedSection? { get }
+    var foundMarks: FoundMarks { get }
+    /// Where words were found in the title, on the page.
+    var foundInTitle: [(frame: NSRect, isCurrent: Bool)] { get }
     var look: PageLook { get }
     var pictures: PictureShelf? { get }
     /// Shows the footnote whose number stands at a position.
     /// - Returns: false if there is none.
     @discardableResult
     func openNote(at position: Int) -> Bool
+    /// A click on its number, which also closes it.
+    func pressNote(at position: Int) -> Bool
 }
 
 /// The page. It lets AppKit do what it is good at, which is typing, input methods, dictation, selection and
 /// spelling, and hands every change of words to its owner.
-final class WritingView: NSTextView {
+class WritingView: NSTextView {
     weak var owner: (any WritingViewOwner)?
 
     /// The space above the text, where the title stands.
@@ -57,8 +68,47 @@ final class WritingView: NSTextView {
     /// AppKit moves the caret when the selection or the text changes, but not when the whole column moves.
     /// Without this it stays behind, and so does the window of an input method.
     func textDidMove() {
+        guard window?.firstResponder === self else { return }
         updateInsertionPointStateAndRestartTimer(true)
         inputContext?.invalidateCharacterCoordinates()
+    }
+
+    // MARK: Where the lines are
+
+    // A page beside the one being written on can have lines above its view that are not placed yet.
+    override func viewWillDraw() {
+        owner?.placeLines()
+        super.viewWillDraw()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        owner?.placeLines()
+        return super.hitTest(point)
+    }
+
+    override func characterIndexForInsertion(at point: NSPoint) -> Int {
+        owner?.placeLines()
+        return super.characterIndexForInsertion(at: point)
+    }
+
+    override func scrollRangeToVisible(_ range: NSRange) {
+        owner?.placeLines()
+        super.scrollRangeToVisible(range)
+    }
+
+    override func accessibilityFrame(for range: NSRange) -> NSRect {
+        owner?.placeLines()
+        return super.accessibilityFrame(for: range)
+    }
+
+    override func accessibilityRange(for point: NSPoint) -> NSRange {
+        owner?.placeLines()
+        return super.accessibilityRange(for: point)
+    }
+
+    override func accessibilityVisibleCharacterRange() -> NSRange {
+        owner?.placeLines()
+        return super.accessibilityVisibleCharacterRange()
     }
 
     // MARK: Selection
@@ -74,6 +124,14 @@ final class WritingView: NSTextView {
         super.setSelectedRanges(clamped, affinity: affinity, stillSelecting: stillSelecting)
     }
 
+    /// A selection that ends right before the last paragraph is not touched when that paragraph goes. Then it holds the last
+    /// line break, and nothing could be typed over it or deleted.
+    func keepSelectionInText() {
+        if selectedRanges.contains(where: { $0.rangeValue.upperBound > lastPosition }) {
+            setSelectedRanges(selectedRanges, affinity: selectionAffinity, stillSelecting: false)
+        }
+    }
+
     // MARK: Typing
 
     override func shouldChangeText(inRanges ranges: [NSValue], replacementStrings strings: [String]?) -> Bool {
@@ -81,7 +139,7 @@ final class WritingView: NSTextView {
             range.rangeValue.upperBound > lastPosition && (range.rangeValue.length > 0 || !string.isEmpty)
         }) { return false }
         guard super.shouldChangeText(inRanges: ranges, replacementStrings: strings) else { return false }
-        if strings != nil { owner?.viewWillEdit() }
+        if strings != nil { owner?.viewWillEdit(ranges.count == 1 ? ranges[0].rangeValue : nil) }
         return true
     }
 
@@ -193,7 +251,7 @@ final class WritingView: NSTextView {
         let point = convert(event.locationInWindow, from: nil)
         let isPlain = event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control])
         if isPlain, event.clickCount == 1, let (position, element) = element(at: point) {
-            if case .note = element.content, owner?.openNote(at: position) == true { return }
+            if case .note = element.content, owner?.pressNote(at: position) == true { return }
             // The first click selects it. From then on it can be dragged like selected words.
             let place = NSRange(location: position, length: 1)
             if selectedRange() != place {
@@ -205,7 +263,7 @@ final class WritingView: NSTextView {
     }
 
     /// The number of a note is small, so a click close to it counts too.
-    private func element(at point: NSPoint) -> (position: Int, element: PageElement)? {
+    func element(at point: NSPoint) -> (position: Int, element: PageElement)? {
         guard let layoutManager, let textContainer, let textStorage else { return nil }
         let glyph = layoutManager.glyphIndex(for: NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y), in: textContainer)
         let nearest = layoutManager.characterIndexForGlyph(at: glyph)
@@ -219,6 +277,7 @@ final class WritingView: NSTextView {
 
     /// Where a character is on the page, as high as its line.
     func frame(of position: Int) -> NSRect {
+        owner?.placeLines()
         guard let layoutManager, let textContainer else { return .zero }
         let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: position, length: 1), actualCharacterRange: nil)
         return layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer)
@@ -234,13 +293,30 @@ final class WritingView: NSTextView {
         var found: [SpokenElement.Place] = []
         textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, range, _ in
             guard let element = value as? PageElement else { return }
+            var label = element.label
+            if case .picture(let picture) = element.content, owner?.pictures?.isRemoved(picture.asset) == true {
+                label = "\(ElementCell.removed). \(label)"
+            }
             for position in range.location..<range.upperBound {
-                found.append(SpokenElement.Place(position: position, content: element.content, label: element.label))
+                found.append(SpokenElement.Place(position: position, content: element.content, label: label))
             }
         }
         // The same ones as long as nothing changed, or VoiceOver would lose its place.
         if found != spoken.map(\.place) { spoken = found.map { SpokenElement($0, in: self) } }
-        return others + spoken
+        return titles + others + spoken
+    }
+
+    /// The title stands on the page, and a text view says nothing about what stands on it.
+    private var titles: [Any] { NSAccessibility.unignoredChildren(from: subviews.filter { $0 is PageTitle }) }
+
+    override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+        // AppKit asks on the main thread, but its declaration doesn't say so.
+        nonisolated(unsafe) var title: Any?
+        MainActor.assumeIsolated {
+            owner?.placeLines()
+            title = titles.first { ($0 as? any NSAccessibilityElementProtocol)?.accessibilityFrame().contains(point) == true }
+        }
+        return title ?? super.accessibilityHitTest(point)
     }
 
     // MARK: Drawing
@@ -248,15 +324,16 @@ final class WritingView: NSTextView {
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         guard let owner, let layoutManager, let textContainer,
-              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || owner.shownMarks != nil
+              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty
         else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawChanges(.added, owner, visible)
+        drawFound(.behind, owner)
         drawSceneBreaks(owner, visible, layoutManager, textContainer)
         drawLetterEdges(owner, visible, layoutManager)
     }
 
-    private func characters(in rect: NSRect, _ layoutManager: NSLayoutManager, _ container: NSTextContainer) -> NSRange {
+    func characters(in rect: NSRect, _ layoutManager: NSLayoutManager, _ container: NSTextContainer) -> NSRange {
         let origin = textContainerOrigin
         let glyphs = layoutManager.glyphRange(
             forBoundingRect: rect.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: 0, dy: -(owner?.sceneGap ?? 0)),
@@ -265,12 +342,30 @@ final class WritingView: NSTextView {
         return layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
     }
 
+    /// Worked out once for each time the page is drawn, because they are drawn in two parts, behind the words and over them.
+    var foundFrames: [Bool: [NSRect]]?
+
+    /// A frame around found words reaches a little past the line that AppKit draws again.
+    override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
+        if owner?.isDrawnLater == true { return }
+        let isFramed = owner?.foundMarks.isEmpty == false && !rect.isInfinite
+        super.setNeedsDisplay(isFramed ? rect.insetBy(dx: -4, dy: -3) : rect, avoidAdditionalLayout: flag)
+    }
+
     override func draw(_ rect: NSRect) {
+        if let owner, let layoutManager, let textContainer, !owner.foundMarks.isEmpty {
+            foundFrames = findFrames(owner, characters(in: rect, layoutManager, textContainer))
+        }
+        defer { foundFrames = nil }
+        // AppKit leaves drawing cut off at the edges of the text, and a frame around the first word reaches past them.
+        NSGraphicsContext.saveGraphicsState()
         super.draw(rect)
+        NSGraphicsContext.restoreGraphicsState()
         // On top, because the colour of a selection may reach past the words.
-        guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil else { return }
+        guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawChanges(.cut, owner, visible)
+        drawFound(.over, owner)
         for mark in owner.quoteMarks where NSLocationInRange(mark.position, visible) {
             owner.look.quoteMark(mark.words, isRightToLeft: mark.isRightToLeft)
                 .draw(with: NSRect(origin: place(of: mark, owner.look, layoutManager, textContainer).baseline, size: .zero), options: [])
@@ -354,15 +449,17 @@ final class WritingView: NSTextView {
 
     // MARK: Reading aloud
 
-    /// What was cut and added since an older version is said in words.
+    /// What was cut and added since an older version, and what was found, is said in words.
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
         let text = super.accessibilityAttributedString(for: range)
-        guard let text, let stretches = owner?.shownMarks?.stretches, !stretches.isEmpty else { return text }
+        let marks = (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
+            + (owner?.foundMarks.words ?? []).map { ($0.range, $0.isCurrent ? "found, current" : "found") }
+        guard let text, !marks.isEmpty else { return text }
         let spoken = NSMutableAttributedString(attributedString: text)
-        for stretch in stretches {
-            guard let part = NSRange(stretch.range).intersection(range), part.length > 0, part.upperBound - range.location <= spoken.length else { continue }
+        for (place, word) in marks {
+            guard let part = NSRange(place).intersection(range), part.length > 0, part.upperBound - range.location <= spoken.length else { continue }
             spoken.addAttribute(.accessibilityAnnotationTextAttribute, value: [[
-                NSAccessibility.AnnotationAttributeKey.label: stretch.mark.word,
+                NSAccessibility.AnnotationAttributeKey.label: word,
                 NSAccessibility.AnnotationAttributeKey.location: NSAccessibilityAnnotationPosition.fullRange.rawValue,
             ] as [NSAccessibility.AnnotationAttributeKey: Any]], range: NSRange(location: part.location - range.location, length: part.length))
         }
@@ -371,6 +468,8 @@ final class WritingView: NSTextView {
 
     override func setFrameSize(_ size: NSSize) {
         let isNewWidth = size.width != frame.width
+        // With lines waiting to be placed, AppKit takes the page for a shorter one, and would scroll it back.
+        if !isNewWidth, owner?.areLinesWaiting == true { return }
         super.setFrameSize(size)
         if isNewWidth { owner?.widthDidChange() }
     }
@@ -419,6 +518,15 @@ final class SpokenElement: NSAccessibilityElement {
     override func accessibilityPerformPress() -> Bool {
         let page = page
         let position = place.position
-        return MainActor.assumeIsolated { page?.owner?.openNote(at: position) == true }
+        return MainActor.assumeIsolated { page?.owner?.pressNote(at: position) == true }
+    }
+}
+
+extension NSTextView {
+    /// Ends what the input method is doing. The letters stay as they are, and the next ones begin anew.
+    func finishComposing() {
+        guard hasMarkedText() else { return }
+        unmarkText()
+        inputContext?.discardMarkedText()
     }
 }

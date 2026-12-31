@@ -35,6 +35,37 @@ final class WindowTests: AppTestCase {
         wait("The page has the keyboard") { self.text.contains("Then ") }
     }
 
+    /// Hiding the sidebar is a choice, and kept. Nothing else that happened in an earlier window hides it.
+    func testTheSidebarIsThereUnlessItWasSentAway() {
+        func quit() {
+            app.typeKey("q", modifierFlags: .command)
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        }
+        launch("sidebar kept")
+        let list = app.outlines.firstMatch
+        assertComes(list, "The sidebar of a first launch")
+        app.typeText("One two.")
+        app.windows.firstMatch.toolbars.buttons["Sidebar"].firstMatch.click()
+        assertGoes(list, "The sidebar")
+        quit()
+        launch("sidebar kept", fresh: false)
+        XCTAssertFalse(list.waitForExistence(timeout: 2), "It is back although it was sent away")
+
+        launch("sidebar first", ["RehearsalSize": "380x640"])
+        app.typeText("One two.")
+        // Everything that takes its place in a narrow window, or gives it for a moment.
+        app.typeKey("i", modifierFlags: [.command, .option])
+        app.typeKey("f", modifierFlags: [.command, .shift])
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey("s", modifierFlags: [.command, .control])
+        assertComes(list, "The sidebar, asked for")
+        app.typeKey("s", modifierFlags: [.command, .control])
+        assertGoes(list, "The sidebar")
+        quit()
+        launch("sidebar first", fresh: false)
+        assertComes(list, "The sidebar, where there is room")
+    }
+
     /// The system's own panel, so the permission it gives is the one a person's choice gives.
     func testSavingWithTheRealPanelThenAgainInPlace() {
         launch("panel")
@@ -76,6 +107,46 @@ final class WindowTests: AppTestCase {
         keep("closing-without-a-name")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertEqual(text, "Not named yet.\n")
+    }
+
+    /// The app can't quit while a sheet is open. A project without a name still counts as unsaved after that.
+    func testAfterAQuitThatWasRefusedClosingStillAsks() {
+        launch("refused quit")
+        app.typeText("Not named yet.")
+        let sheet = app.windows.firstMatch.sheets.firstMatch
+        app.typeKey("s", modifierFlags: .command)
+        assertComes(sheet, "The save panel")
+        app.typeKey("q", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertNotEqual(app.state, .notRunning)
+        if sheet.exists { app.typeKey(.escape, modifierFlags: []) }
+        assertGoes(sheet, "The save panel")
+        XCTAssertEqual(text, "Not named yet.\n")
+        app.typeText(" And more.")
+        app.typeKey("w", modifierFlags: .command)
+        assertComes(sheet, "The question whether to keep it")
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(sheet, "The question")
+        XCTAssertEqual(text, "Not named yet. And more.\n")
+        // And quitting without a sheet asks nothing and loses nothing.
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 15))
+        launch("refused quit", fresh: false)
+        XCTAssertEqual(text, "Not named yet. And more.\n")
+    }
+
+    func testAProjectTheAuthorDeletesDoesNotComeBack() {
+        launch("deleting")
+        app.typeText("Not wanted.")
+        let window = app.windows.firstMatch, sheet = window.sheets.firstMatch
+        app.typeKey("w", modifierFlags: .command)
+        assertComes(sheet, "The question whether to keep it")
+        sheet.buttons["Delete"].firstMatch.click()
+        assertGoes(window, "The window")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 15))
+        launch("deleting", fresh: false)
+        XCTAssertFalse(text.contains("Not wanted."))
     }
 
     func testKeyboardAlone() {
@@ -167,11 +238,6 @@ final class WindowTests: AppTestCase {
 
     private func assertReadable(_ title: String, _ when: String, line: UInt = #line) {
         assertReadable(row(title), "\(title), \(when),", line: line)
-    }
-
-    private func choose(_ menu: String, _ item: String) {
-        app.menuBars.menuBarItems[menu].click()
-        app.menuBars.menuItems[item].firstMatch.click()
     }
 
     func testSectionMenuPutsThingsWhereTheyBelong() {
@@ -327,12 +393,9 @@ final class WindowTests: AppTestCase {
     func testStylesFromARightClick() {
         launch("right click", ["RehearsalSample": "novel", "RehearsalLook": "light"])
         page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).rightClick()
-        let item = app.menuItems.matching(NSPredicate(format: "title == 'Show text styles'")).allElementsBoundByIndex
-            .first { $0.frame.width > 0 && $0.isHittable }
-        XCTAssertNotNil(item)
         Thread.sleep(forTimeInterval: 0.6)
         keepScreen("right-click-menu")
-        item?.click()
+        choose(inOpenMenu: "Show text styles")
         wait("The styles are open") { self.newSceneRow.exists }
     }
 
@@ -393,6 +456,28 @@ final class WindowTests: AppTestCase {
         XCTAssertEqual(text, before)
     }
 
+    /// The number is the button of its note.
+    func testPressingANumberTwiceInQuickSuccession() {
+        openTheChart("footnote twice", "light")
+        let before = text, note = app.popovers.textViews.firstMatch
+        footnote(2).click()
+        assertComes(note, "The note")
+        footnote(2).click()
+        assertGoes(note, "The note")
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertFalse(note.exists, "The click that closed it opened it again")
+        footnote(2).click()
+        assertComes(note, "The note")
+        app.typeKey(.escape, modifierFlags: [])
+        footnote(2).click()
+        assertComes(note, "The note, right after Escape")
+        app.typeText(" Yet.")
+        wait("The keyboard is in the note") { note.value as? String == "By whom, nobody has ever said. Yet.\n" }
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(note, "The note")
+        XCTAssertEqual(text, before)
+    }
+
     func testPicturesOfFootnotesAndPictures() {
         for look in ["light", "dark"] {
             openTheChart("elements \(look)", look)
@@ -413,13 +498,6 @@ final class WindowTests: AppTestCase {
     }
 
     // MARK: Labels and word counts
-
-    /// Chooses from the menu that is open. The menu bar has items of the same name, without a size while it is closed.
-    private func choose(inOpenMenu title: String) {
-        let items = app.menuItems.matching(NSPredicate(format: "title == %@", title))
-        wait("\(title) is in the menu") { items.allElementsBoundByIndex.contains { $0.frame.width > 0 && $0.isHittable } }
-        items.allElementsBoundByIndex.first { $0.frame.width > 0 && $0.isHittable }?.click()
-    }
 
     private func isLabelled(_ title: String, _ label: String) -> Bool { row(title).exists && row(title).label.hasSuffix(", label \(label)") }
     private var wordCount: XCUIElement { app.windows.firstMatch.buttons["WordCount"].firstMatch }
@@ -466,13 +544,16 @@ final class WindowTests: AppTestCase {
         launch("counting")
         app.typeText("One two three.")
         wait("The words are counted") { self.wordCount.label == "3 words in this chapter" }
+        let line = wordCount.frame
         wordCount.click()
         let target = app.popovers.textFields["Target for this chapter"].firstMatch
         wait("The counts are open") { target.exists }
-        XCTAssertTrue(app.popovers.staticTexts["3 written"].exists)
+        XCTAssertTrue(app.popovers.buttons["Today, 3 written"].exists)
         target.click()
         target.typeText("2000\r")
         wait("The target is there") { self.wordCount.label == "3 of 2,000 words in this chapter" }
+        // The words are shorter now, by themselves. The button is not, or it would slip out from under the pointer.
+        XCTAssertEqual(wordCount.frame, line)
         Thread.sleep(forTimeInterval: 0.4)
         keepScreen("word-count-open")
         target.click()
@@ -485,6 +566,9 @@ final class WindowTests: AppTestCase {
         app.typeText(" Four.")
         wait("It goes on counting") { self.wordCount.label == "4 words in this chapter" }
         XCTAssertEqual(text, "One two three. Four.\n")
+        // The whole line opens it, also where there are no words.
+        wordCount.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).click()
+        assertComes(target, "The counts, from the end of the line")
     }
 
     func testEditingLabels() {
@@ -501,8 +585,7 @@ final class WindowTests: AppTestCase {
         keepScreen("editing-labels")
         sheet.buttons["Done"].firstMatch.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
-        row("A letter under the chair").rightClick()
-        choose(inOpenMenu: "Too long")
+        choose("Too long", fromMenuOf: row("A letter under the chair"))
         wait("The new label is there") { self.isLabelled("A letter under the chair", "Too long") }
     }
 
@@ -562,7 +645,7 @@ final class WindowTests: AppTestCase {
             launch("narrow buttons", ["RehearsalSample": "novel", "RehearsalLook": "light", "RehearsalSize": "380x640", "RehearsalName": name])
             let window = app.windows.firstMatch.frame
             var last = window.minX
-            for (label, button) in [("Text styles", button("Text styles")), ("New scene", button("New scene")), ("Add", addButton)] {
+            for (label, button) in [("Text styles", button("Text styles")), ("New scene", button("New scene")), ("Add", addButton), ("Inspector", button("Inspector"))] {
                 XCTAssertTrue(button.exists, "\(label) is not in the toolbar beside \(name)")
                 guard button.exists else { continue }
                 let frame = button.frame
@@ -736,8 +819,8 @@ final class WindowTests: AppTestCase {
         // Its heading appears one gap below the last row, as every heading does.
         let step = row("Epigraph").frame.minY - row("Dedication").frame.minY
         let below = point("Acknowledgements", 0.3, 0.5)
-        // Let go over the page, nothing happens, and the heading goes again.
-        drag(chapter, to: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), holding: 0.5)
+        // Let go over the left half of the page, nothing happens, and the heading goes again. The right half opens the chapter.
+        drag(chapter, to: page.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)), holding: 0.5)
         wait("The heading is gone") { !aside.exists }
         XCTAssertLessThan(row("The crossing").frame.minY, row(chapter).frame.minY)
         XCTAssertLessThan(row(chapter).frame.minY, row("Chapter 3").frame.minY)

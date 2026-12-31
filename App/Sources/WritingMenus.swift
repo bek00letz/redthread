@@ -99,8 +99,16 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             MainMenu.item("Rename", #selector(ProjectSplitController.renameRow(_:)), key("r"), [.command, .option]),
             MainMenu.item("Delete", #selector(ProjectSplitController.deleteRow(_:))),
         ]
-        for item in items { item.representedObject = row }
-        return items + [.separator(), .sectionHeader(title: "Label")] + rowLabels(for: row, labels)
+        // The page the author is at is open already, so only a row has this.
+        let beside = row == nil ? [] : [openBeside(), .separator()]
+        for item in beside + items { item.representedObject = row }
+        return beside + items + [.separator(), .sectionHeader(title: "Label")] + rowLabels(for: row, labels)
+    }
+
+    static let openBesideTitle = "Open beside"
+
+    private static func openBeside() -> NSMenuItem {
+        MainMenu.item(openBesideTitle, #selector(ProjectSplitController.openRowBeside(_:)))
     }
 
     /// Every label one step away, because they are set often.
@@ -135,6 +143,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             MainMenu.item("Previous chapter", #selector(ProjectSplitController.showPreviousChapter(_:)), "\u{F700}", [.command, .option]),
             MainMenu.item("Next chapter", #selector(ProjectSplitController.showNextChapter(_:)), "\u{F701}", [.command, .option]),
             MainMenu.item("Choose in the sidebar", #selector(ProjectSplitController.goToSidebar(_:)), "\u{F702}", [.command, .option]),
+            MainMenu.item("In my head", #selector(ProjectSplitController.writeInMyHead(_:)), "\u{F703}", [.command, .option]),
         ]
     }
 
@@ -170,6 +179,13 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         let item = showStyles()
         // Shortcuts belong in the menu bar.
         item.keyEquivalent = ""
+        return [item]
+    }
+
+    /// Below the others, for a right click on a picture. Deleting it from the text is what the Delete key does.
+    static func pictureItems(_ picture: AssetName) -> [NSMenuItem] {
+        let item = MainMenu.item("Remove from all versions…", #selector(ProjectWindowController.removeFromAllVersions(_:)))
+        item.representedObject = picture
         return [item]
     }
 

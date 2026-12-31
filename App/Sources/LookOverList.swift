@@ -379,7 +379,7 @@ final class LookOverCell: NSTableCellView, ListCell {
         words.setContentCompressionResistancePriority(.required, for: .horizontal)
         words.setContentHuggingPriority(.required, for: .horizontal)
         // The title says all of it.
-        for label in [reason, words] { label.setAccessibilityElement(false) }
+        for label in [reason, words] { label.isSpoken = false }
         let lines = NSStackView(views: [title, reason])
         lines.orientation = .vertical
         lines.alignment = .width

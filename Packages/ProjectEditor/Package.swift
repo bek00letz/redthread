@@ -7,15 +7,19 @@ let package = Package(
     products: [
         .library(name: "ProjectEditor", targets: ["ProjectEditor"]),
     ],
-    dependencies: [.package(path: "../ProjectCore"), .package(path: "../ProjectSession")],
+    dependencies: [.package(path: "../ProjectCore"), .package(path: "../ProjectSession"), .package(path: "../WordFiles")],
     targets: [
         // The page: one section at a time, shown and edited. It knows a session and nothing about windows.
         .target(name: "ProjectEditor", dependencies: [
             .product(name: "ProjectCore", package: "ProjectCore"),
             .product(name: "ProjectSession", package: "ProjectSession"),
+            // What other apps put on the clipboard is read by whoever reads their files.
+            .product(name: "WordFiles", package: "WordFiles"),
         ]),
+        // Keeps the tests off a person's screen and away from their clipboard, only by being linked.
+        .target(name: "OffScreen", path: "Tests/OffScreen", linkerSettings: [.linkedFramework("AppKit")]),
         .testTarget(name: "ProjectEditorTests", dependencies: [
-            "ProjectEditor", .product(name: "InventedText", package: "ProjectSession"),
+            "ProjectEditor", "OffScreen", .product(name: "InventedText", package: "ProjectSession"), .product(name: "WordFiles", package: "WordFiles"),
         ]),
     ],
     swiftLanguageModes: [.v6]

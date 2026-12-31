@@ -1,0 +1,20 @@
+{
+ "id": "238b551d-23fd-429a-8e31-b399fc0dfbd4",
+ "role": "loose",
+ "title": "Cut: the auction",
+ "scenes": [
+  {
+   "id": "df580710-7022-4f4f-b893-ca08e5f6105b",
+   "title": "Auction",
+   "blocks": [
+    {
+     "id": "032f077b-3d9e-4d23-b8a9-b74a0c1eb467",
+     "kind": "paragraph",
+     "content": [
+      {"text": "Lot nine was a door with no house."}
+     ]
+    }
+   ]
+  }
+ ]
+}

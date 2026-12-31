@@ -1,8 +1,10 @@
 import AppKit
+import ProjectFile
 import ProjectModel
-import ProjectText
+import WordFiles
 
-/// How words travel through the clipboard: whole, for this app; as rich and as plain text, for every other.
+/// How words travel through the clipboard and with the mouse: whole, for this app; as rich and as plain text, for every
+/// other. What other apps offer is read by `PastedText`, which also says what could not come along.
 @MainActor
 public struct Clipboard {
     /// The app's own type. It comes from the app's configuration, like everything that carries its name.
@@ -10,13 +12,37 @@ public struct Clipboard {
 
     public init(type: String) { self.type = NSPasteboard.PasteboardType(type) }
 
-    var written: [NSPasteboard.PasteboardType] { [type, .rtf, .string] }
-    /// The richest first. Web pages are taken as rich or plain text, so nothing is ever fetched for them.
-    var readable: [NSPasteboard.PasteboardType] { [type, .rtf, .string] }
+    private static let word = NSPasteboard.PasteboardType("org.openxmlformats.wordprocessingml.document")
+    private static let richTextWithPictures = NSPasteboard.PasteboardType("com.apple.flat-rtfd")
+    private static let pictures = ["public.png", "public.jpeg", "public.heic", "com.compuserve.gif", "public.tiff"].map { NSPasteboard.PasteboardType($0) }
 
-    func write(_ fragment: Fragment, as type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
+    var written: [NSPasteboard.PasteboardType] { [type, .rtf, .string] }
+    /// The richest first. Nothing is ever fetched for a web page: what is not in it stays where it is.
+    var readable: [NSPasteboard.PasteboardType] { [type, Self.word, Self.richTextWithPictures, .rtf, .html] + Self.pictures + [.string] }
+
+    /// - Parameters:
+    ///   - project: the book the words are from. `comesFrom` asks for it.
+    ///   - pictures: the file of a picture, so that it can go to another book, also after this one is closed. That one was
+    ///     removed for good goes along too, because only this book knows it.
+    func write(
+        _ fragment: Fragment, of project: ProjectID, as type: NSPasteboard.PasteboardType, to board: NSPasteboard,
+        pictures: (AssetName) throws -> Data
+    ) -> Bool {
         switch type {
-        case self.type: return board.setData(fragment.json.data, forType: type)
+        case self.type:
+            var files: [String: Data] = [:], removed: [String] = []
+            for name in fragment.assets {
+                do { files[name.description] = try pictures(name) } catch PackageError.pictureWasRemoved {
+                    removed.append(name.description)
+                } catch {
+                    // Whoever pastes it says that it is missing.
+                }
+            }
+            let parcel: [String: Any] = [
+                Parcel.text: fragment.json.data, Parcel.pictures: files, Parcel.removed: removed, Parcel.project: "\(project)",
+            ]
+            guard let data = try? PropertyListSerialization.data(fromPropertyList: parcel, format: .binary, options: 0) else { return false }
+            return board.setData(data, forType: type)
         case .string: return board.setString(Self.foreign(fragment).string, forType: type)
         case .rtf:
             let text = Self.foreign(fragment)
@@ -26,55 +52,82 @@ public struct Clipboard {
         }
     }
 
-    func read(_ type: NSPasteboard.PasteboardType, from board: NSPasteboard) -> Fragment? {
+    private enum Parcel { static let text = "text", pictures = "pictures", removed = "removed", project = "project" }
+
+    private func parcel(on board: NSPasteboard) -> [String: Any]? {
+        board.data(forType: type).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+    }
+
+    /// Whether the words were in this book already, so that pasting only moves or repeats them. That is so whichever way
+    /// they are taken, with their looks or without.
+    func comesFrom(_ project: ProjectID, _ board: NSPasteboard) -> Bool {
+        parcel(on: board)?[Parcel.project] as? String == "\(project)"
+    }
+
+    /// The best of what is offered. Which that is depends on what is in each of them, so it is not the first one that is
+    /// there: a copied web page can hold nothing but a link to the picture that is offered beside it.
+    func read(from board: NSPasteboard) -> PastedText? {
+        var nothing: PastedText?
+        for type in readable where board.availableType(from: [type]) != nil {
+            guard let text = read(type, from: board) else { continue }
+            if !text.isEmpty { return text }
+            if nothing?.report.leftBehind == nil { nothing = text }
+        }
+        return nothing
+    }
+
+    private func read(_ type: NSPasteboard.PasteboardType, from board: NSPasteboard) -> PastedText? {
+        if type == .string { return board.string(forType: type).map(PastedText.plain) }
+        if type == self.type {
+            guard let parcel = parcel(on: board), let text = parcel[Parcel.text] as? Data, let json = try? JSON(data: text),
+                  let fragment = try? Fragment(json: json, place: "clipboard") else { return nil }
+            let files = (parcel[Parcel.pictures] as? [String: Data] ?? [:]).compactMap { name, data in AssetName(name).map { ($0, data) } }
+            let removed = (parcel[Parcel.removed] as? [String] ?? []).compactMap { AssetName($0) }
+            return PastedText(fragment, pictures: Dictionary(files) { first, _ in first }, removed: Set(removed))
+        }
+        guard let data = board.data(forType: type) else { return nil }
         switch type {
-        case self.type:
-            guard let data = board.data(forType: type), let json = try? JSON(data: data) else { return nil }
-            return try? Fragment(json: json, place: "clipboard")
-        case .rtf:
-            guard let data = board.data(forType: type), let text = NSAttributedString(rtf: data, documentAttributes: nil)
-            else { return nil }
-            return Self.fragment(text)
-        case .string: return board.string(forType: type).map { Fragment(plain: $0) }
-        default: return nil
+        case Self.word: return PastedText.word(data)
+        case Self.richTextWithPictures: return PastedText.richTextWithPictures(data, beside: board.data(forType: .rtf))
+        case .rtf: return PastedText.richText(data)
+        case .html: return PastedText.webPage(data)
+        default: return PastedText.picture(data)
         }
     }
 
-    /// For other apps: ordinary fonts they have too, and an empty line where a new scene begins.
+    /// The words alone, for a place that takes nothing else, or because the author wants no more. What other apps offer as
+    /// plain text has their own way with lists and tables, so it is taken as it is, unless words are missing in it.
+    func plain(from board: NSPasteboard) -> (words: String, leftBehind: String?)? {
+        let string = board.string(forType: .string)
+        guard let whole = read(from: board)?.withoutScenes else { return string.map { ($0, nil) } }
+        let words = whole.fragment.lines.map(\.inlines.plainWords).joined(separator: "\n")
+        var report = whole.report
+        // Whoever asks for words alone does not wait for the files of pictures.
+        report.forget(.missingPictures)
+        report.forget(.removedPictures)
+        func pieces(_ text: String) -> Set<Substring> { Set(text.split { !$0.isLetter && !$0.isNumber }) }
+        if let string, pieces(words).isSubset(of: pieces(string)) { return (string, report.leftBehind) }
+        return words.isEmpty ? nil : (words, report.leftBehind)
+    }
+
+    /// For other apps: ordinary fonts they have too, and an empty line where a new scene begins. Notes and the captions of
+    /// pictures stand in brackets, because no kind of text that every app takes can hold them.
     static func foreign(_ fragment: Fragment) -> NSAttributedString {
         let result = NSMutableAttributedString()
         for (index, line) in fragment.lines.enumerated() {
             if index > 0 { result.append(NSAttributedString(string: line.start == nil ? "\n" : "\n\n")) }
-            for inline in line.inlines {
-                guard case .text(let text, let marks) = inline else { continue }
+            for inline in line.inlines.withNotesInBrackets {
+                var words = [inline].plainWords, marks = Marks.none
+                if case .text(let text, let own) = inline { (words, marks) = (text.string, own) }
+                if words.isEmpty { continue }
                 var traits: NSFontTraitMask = []
                 if marks.styles.contains(.strong) { traits.insert(.boldFontMask) }
                 if marks.styles.contains(.emphasis) { traits.insert(.italicFontMask) }
                 let plain = NSFont(name: "Times New Roman", size: 12) ?? .systemFont(ofSize: 12)
                 let font = NSFontManager.shared.convert(plain, toHaveTrait: traits)
-                result.append(NSAttributedString(string: text.string, attributes: [.font: font]))
+                result.append(NSAttributedString(string: words, attributes: [.font: font]))
             }
         }
         return result
-    }
-
-    /// Rich text from elsewhere. Italic and bold mean something in a manuscript; fonts, sizes and colours don't.
-    static func fragment(_ text: NSAttributedString) -> Fragment {
-        var lines: [Fragment.Line] = [Fragment.Line()]
-        text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, range, _ in
-            // Pictures and tables from other apps are not taken over yet.
-            if attributes[.attachment] != nil { return }
-            var marks = Marks()
-            if let traits = (attributes[.font] as? NSFont)?.fontDescriptor.symbolicTraits {
-                if traits.contains(.italic) { marks.styles.insert(.emphasis) }
-                if traits.contains(.bold) { marks.styles.insert(.strong) }
-            }
-            let piece = Fragment(plain: (text.string as NSString).substring(with: range), marks: marks)
-            for (index, line) in piece.lines.enumerated() {
-                if index > 0 { lines.append(Fragment.Line()) }
-                lines[lines.count - 1].inlines += line.inlines
-            }
-        }
-        return Fragment(lines: lines)
     }
 }

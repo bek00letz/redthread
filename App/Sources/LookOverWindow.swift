@@ -16,7 +16,7 @@ final class LookOverWindowController: NSWindowController, NSWindowDelegate {
         self.book = book
         self.url = url
         lookOver = LookOverController(
-            Arrangement(book.project, findings: book.findings, folders: Product.folders), report: book.report
+            Arrangement(book.project, findings: book.findings, folders: Product.folders), report: book.report, from: book.source
         )
         toolbar = LookOverToolbar(lookOver, finish: "Make the book", tip: "Make the book and start writing")
         let window = ProjectWindow(

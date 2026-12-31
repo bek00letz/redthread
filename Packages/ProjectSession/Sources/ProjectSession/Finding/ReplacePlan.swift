@@ -1,0 +1,154 @@
+import Foundation
+import ProjectModel
+
+/// What replacing would do, worked out before anything is done. The list shows exactly this, and exactly this is done.
+public struct ReplacePlan: Sendable {
+    public let result: FindResult
+    /// What to put there. Nothing means that the words are taken out.
+    public let words: String
+    /// What the author unticked.
+    public let leftOut: Set<FindMatch.ID>
+    /// The new words for each spelling that was found.
+    private let new: [ExactString]
+    /// How many places will change.
+    public let count: Int
+
+    public init(_ result: FindResult, with words: String, leftOut: Set<FindMatch.ID> = []) {
+        // A paragraph stays one, whatever was pasted. And what stands for a footnote can't be typed.
+        let words = String(String.UnicodeScalarView(words.unicodeScalars.filter { $0 != "\u{FFFC}" }.map {
+            $0.properties.generalCategory == .control || $0 == "\u{2028}" || $0 == "\u{2029}" ? " " : $0
+        }))
+        self.result = result
+        self.words = words
+        self.leftOut = leftOut
+        let new = result.spellings.map { found in
+            ExactString(result.query.matchesCase ? words : Self.keepingCapitals(of: found.words, in: words, found.language, wanted: result.query.words))
+        }
+        self.new = new
+        let changes = zip(result.spellings, new).map { ExactString($0.words) != $1 }
+        count = result.matches.count { changes[$0.spelling] && (leftOut.isEmpty || !leftOut.contains($0.id)) }
+    }
+
+    /// Some words already are what they would become.
+    public func isAlreadySo(_ match: FindMatch) -> Bool { ExactString(result.spellings[match.spelling].words) == new[match.spelling] }
+    public func changes(_ match: FindMatch) -> Bool { !isAlreadySo(match) && !leftOut.contains(match.id) }
+    public func newWords(for match: FindMatch) -> String { new[match.spelling].string }
+
+    /// Every spelling that will change, once each, and what it becomes. This says in one line what happens to all of them.
+    public var spellings: [(old: String, new: String)] {
+        var seen: Set<ExactString> = []
+        return zip(result.spellings, new).compactMap { found, new in
+            let old = ExactString(found.words)
+            return old != new && seen.insert(old).inserted ? (found.words, new.string) : nil
+        }
+    }
+
+    /// For `Project.rename`, which makes all of them or none.
+    public var changes: [Project.NameChange] {
+        var all: [Project.NameChange] = [], last: FoundText?
+        for match in result.matches where changes(match) {
+            let part = Project.NameChange.Part(match.range, new[match.spelling])
+            if last === match.text { all[all.count - 1].parts.append(part) } else {
+                all.append(.init(match.text.place, was: match.text.text, parts: [part]))
+                last = match.text
+            }
+        }
+        return all
+    }
+
+    /// A capital stays a capital: "Tide" becomes "Wave" and "TIDE" becomes "WAVE" when "tide" is replaced with "wave". A
+    /// capital the author typed is never taken away.
+    /// - Parameter wanted: what was typed to be found. If that is all capitals it is a word of its own, such as an
+    ///   abbreviation, and says nothing about what comes in its place.
+    static func keepingCapitals(of found: String, in new: String, _ language: LanguageTag, wanted: String) -> String {
+        func isAllCapitals(_ text: String) -> Bool {
+            let cased = text.filter(\.isCased)
+            return cased.count > 1 && cased.allSatisfy(\.isUppercase)
+        }
+        let locale = Locale(identifier: language.name.string)
+        if isAllCapitals(found) { return isAllCapitals(wanted) ? new : new.uppercased(with: locale) }
+        guard found.first(where: { $0.isLetter || $0.isNumber })?.isUppercase == true,
+              let first = new.firstIndex(where: { $0.isLetter || $0.isNumber }), new[first].isLowercase else { return new }
+        return new[..<first] + String(new[first]).capitalized(with: locale) + new[new.index(after: first)...]
+    }
+}
+
+/// The sentence something was found in, in three pieces so that the middle one can be marked.
+public struct FoundSentence: Hashable, Sendable {
+    public var before: String
+    public var words: String
+    public var after: String
+    public var state = State.found
+
+    public enum State: Hashable, Sendable {
+        /// As it is.
+        case found
+        /// The words are the new ones.
+        case new
+        /// The words are the old ones, which will be gone without anything in their place.
+        case takenOut
+    }
+
+    /// - Parameters:
+    ///   - lead: about how many characters may stand before the words, so that they are seen in a narrow list.
+    ///   - plan: shows the sentence as it will be. What is left out in it stays as it is.
+    public init(_ index: Int, in result: FindResult, _ plan: ReplacePlan? = nil, lead: Int = 28) {
+        let match = result.matches[index], text = match.text.text.string as NSString
+        let sentence = Self.sentence(around: match.range, in: text)
+        /// Others in the same sentence.
+        func others(_ step: Int) -> [FindMatch] {
+            guard plan != nil else { return [] }
+            var found: [FindMatch] = [], next = index + step
+            while result.matches.indices.contains(next), case let other = result.matches[next], other.text === match.text,
+                  other.range.lowerBound >= sentence.lowerBound, other.range.upperBound <= sentence.upperBound {
+                found.append(other)
+                next += step
+            }
+            return step < 0 ? found.reversed() : found
+        }
+        func words(_ range: Range<Int>, _ matches: [FindMatch]) -> String {
+            var words = "", position = range.lowerBound
+            for match in matches where plan?.changes(match) == true {
+                words += text.substring(with: NSRange(position..<match.range.lowerBound)) + (plan?.newWords(for: match) ?? "")
+                position = match.range.upperBound
+            }
+            return Self.line(words + text.substring(with: NSRange(position..<range.upperBound)))
+        }
+        before = Self.end(of: words(sentence.lowerBound..<match.range.lowerBound, others(-1)), lead)
+        let isNew = plan?.changes(match) == true
+        let new = isNew ? plan?.newWords(for: match) ?? "" : ""
+        state = !isNew ? .found : new.isEmpty ? .takenOut : .new
+        self.words = state == .new ? new : Self.line(text.substring(with: NSRange(match.range)))
+        after = words(match.range.upperBound..<sentence.upperBound, others(1))
+        while before.first?.isWhitespace == true { before.removeFirst() }
+        while after.last?.isWhitespace == true { after.removeLast() }
+    }
+
+    /// A whole chapter can be one paragraph, so only what is near is read.
+    private static func sentence(around range: Range<Int>, in text: NSString) -> Range<Int> {
+        let low = text.rangeOfComposedCharacterSequence(at: max(0, range.lowerBound - 300)).location
+        let far = min(text.length, range.upperBound + 300)
+        let high = far == text.length ? far : text.rangeOfComposedCharacterSequence(at: far).location
+        var found = range
+        text.enumerateSubstrings(in: NSRange(low..<high), options: [.bySentences, .substringNotRequired]) { _, sentence, _, stop in
+            let end = sentence.location + sentence.length
+            if end <= range.lowerBound { return }
+            if sentence.location >= range.upperBound { return stop.pointee = true }
+            found = min(found.lowerBound, sentence.location)..<max(found.upperBound, end)
+        }
+        return found
+    }
+
+    /// One line, without what stands for a footnote.
+    private static func line(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { $0 != "\u{FFFC}" }.map { $0 == "\u{2028}" || $0 == "\t" ? " " : $0 }))
+    }
+
+    private static func end(of text: String, _ count: Int) -> String {
+        guard text.count > count else { return text }
+        let end = text.suffix(count)
+        // From a whole word on, if there is one.
+        let start = end.firstIndex(of: " ").map { end.index(after: $0) }
+        return "…" + (start.map { $0 < end.endIndex ? end[$0...] : end } ?? end)
+    }
+}

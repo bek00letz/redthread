@@ -90,6 +90,25 @@ final class LibraryTests: AppTestCase {
         assertComes(app.windows["The Salt Ferry again"], "The window of the file that was found")
     }
 
+    /// Unsaved writing never waits unseen: the row of its file says so and opens a copy.
+    func testUnsavedWritingWhoseFileIsAwayOpensAsACopy() {
+        launch("library unsaved", ["RehearsalLibrary": "unsaved", "RehearsalLook": "light"])
+        openLibrary()
+        assertComes(label(beginning: "This Mac has unsaved writing for it."), "What waits")
+        keep("library-unsaved")
+        library.buttons["Open a copy The Salt Ferry"].firstMatch.click()
+        assertGoes(library, "The library, which has done its work,")
+        let bar = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'This is a copy of your unsaved writing'")).firstMatch
+        assertComes(bar, "What this window is")
+        wait("The words are on the page the copy opens on. \(whatIsThere)") {
+            app.textViews.allElementsBoundByIndex.contains { ($0.value as? String)?.contains("Only on this Mac. ") == true }
+        }
+        keep("library-unsaved-copy")
+        // The writing itself stays for its file.
+        openLibrary()
+        XCTAssertTrue(label(beginning: "This Mac has unsaved writing for it.").exists, whatIsThere)
+    }
+
     /// Nothing to bring back but a file that is gone: the list says so, instead of an alert.
     func testAFileThatWasOpenAndIsGoneShowsInTheLibrary() {
         launch("library lost open", ["RehearsalLibrary": "lost and open"])

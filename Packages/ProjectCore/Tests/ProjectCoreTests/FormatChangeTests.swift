@@ -5,9 +5,13 @@ import Testing
 
 @Suite("Files from older and newer programs")
 struct FormatChangeTests {
-    /// Written by the code of format 1.0 itself, from `Samples.novel`. It must never be written again.
-    static let oldFile = URL(filePath: #filePath).deletingLastPathComponent()
-        .appending(path: "Fixtures/format-1.0", directoryHint: .isDirectory)
+    /// What the code of each older version wrote itself, 1.0 from `Samples.novel` and 1.1 from `Samples.marked`.
+    /// They must never be written again.
+    static func oldFile(_ minor: Int) -> URL {
+        URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/format-1.\(minor)", directoryHint: .isDirectory)
+    }
+
+    private func sample(_ minor: Int) throws -> Project { try minor == 0 ? Samples.novel() : Samples.marked() }
 
     let folder: TemporaryFolder
     let file: URL
@@ -23,18 +27,18 @@ struct FormatChangeTests {
         }
     }
 
-    @Test("A 1.0 file opens as what it is, and opening changes nothing")
-    func opensOldFile() throws {
-        try FileManager.default.copyItem(at: Self.oldFile, to: file)
+    @Test("An older file opens as what it is, and opening changes nothing", arguments: [0, 1])
+    func opensOldFile(_ minor: Int) throws {
+        try FileManager.default.copyItem(at: Self.oldFile(minor), to: file)
         let before = try contents(file)
         let opened = try ProjectPackage.open(file), again = try ProjectPackage.open(file)
-        #expect(opened.format == FormatVersion(major: 1, minor: 0))
+        #expect(opened.format == FormatVersion(major: 1, minor: minor))
         // The sample's picture was never a real file.
         #expect(opened.access == .editable && opened.notices.map(\.kind) == [.missing])
-        let novel = try Samples.novel()
-        #expect(opened.project == novel)
-        #expect(opened.project.labels.map(\.name) == ["Needs work", "Done"])
-        #expect(opened.project.wordTarget == nil && opened.writing.isEmpty)
+        let sample = try sample(minor)
+        #expect(opened.project == sample)
+        #expect(opened.project.labels.map(\.name) == (minor == 0 ? ["Needs work", "Done"] : ["Needs work", "Check the tide", "Done"]))
+        #expect(opened.project.wordTarget == (minor == 0 ? nil : 90_000) && opened.writing.isEmpty == (minor == 0))
         // The app compares what is open with what was opened, so the two have to be the same every time.
         #expect(again.project == opened.project)
         var journal = try RecoveryJournal(folder: folder.file("Journal"))
@@ -46,27 +50,27 @@ struct FormatChangeTests {
         #expect(try contents(file) == before)
     }
 
-    @Test("A 1.0 file is edited and saved as 1.1 without losing anything")
-    func savesOldFile() throws {
-        try FileManager.default.copyItem(at: Self.oldFile, to: file)
+    @Test("An older file is edited and saved as the newest version without losing anything", arguments: [0, 1])
+    func savesOldFile(_ minor: Int) throws {
+        try FileManager.default.copyItem(at: Self.oldFile(minor), to: file)
         var package = try ProjectPackage.open(file)
         let old = package.project
         package.project.title = "Changed"
         try package.save()
         var read = try ProjectPackage.open(file)
-        #expect(read.format == FormatVersion(major: 1, minor: 1))
+        #expect(read.format == .current)
         #expect(read.notices.map(\.kind) == [.missing])
         read.project.title = old.title
         #expect(read.project == old)
-        // Files the new fields do not concern are written just as 1.0 wrote them.
-        let was = try contents(Self.oldFile), now = try contents(file)
+        // Files the new fields do not concern are written just as the older version wrote them.
+        let was = try contents(Self.oldFile(minor)), now = try contents(file)
         #expect(Set(was.keys) == Set(now.keys))
         for path in was.keys where path != "manifest.json" && path != "project.json" { #expect(was[path] == now[path], "\(path)") }
     }
 
     @Test("Everything new survives the file, and saving again writes the same bytes")
     func newFile() throws {
-        var package = ProjectPackage(project: try Samples.marked())
+        var package = ProjectPackage(project: try Samples.answered())
         let chapter = package.project.outline.all[2]
         package.writing.count(WrittenWords(day: "2030-12-31", sections: [chapter: .init(added: 512, removed: 40)]))
         package.writing.count(WrittenWords(day: "2031-01-01", sections: [chapter: .init(added: 7)]))
@@ -80,10 +84,19 @@ struct FormatChangeTests {
         #expect(try contents(file) == before)
     }
 
-    /// The same steps, once by this program and once by one that does not understand what 1.1 added.
+    @Test("A day or a mark that can't be read costs nothing else, and stays in the file")
+    func unreadableAnswer() throws {
+        let id = UUID().uuidString.lowercased()
+        let text = "{\"id\": \"\(id)\", \"kind\": \"later\", \"answer\": \"fact\", \"comesBack\": \"next spring\", \"real\": 1}"
+        let json = try JSON(data: Data(text.utf8)), decision = try Decision(json: json, place: "test")
+        #expect(decision.kind == .later && decision.comesBack == nil && !decision.isReal)
+        #expect(decision.json == json)
+    }
+
+    /// The same steps, once by this program and once by one that does not understand what was added since.
     /// The files must say the same afterwards.
-    @Test("A program that knows only 1.0 edits a 1.1 file like this one does, and keeps what is new", arguments: 0..<8 as Range<UInt64>)
-    func olderProgram(_ batch: UInt64) throws {
+    @Test("A program that knows only 1.0 or 1.1 edits a new file like this one does, and keeps what is new", arguments: [0, 1], 0..<4 as Range<UInt64>)
+    func olderProgram(_ minor: Int, _ batch: UInt64) throws {
         for seed in (batch * 40)..<(batch * 40 + 40) {
             var start = try RandomSession(seed: 900_000 + seed)
             for _ in 0..<40 { try start.advance() }
@@ -94,10 +107,11 @@ struct FormatChangeTests {
                 #expect(notices == [], "seed \(seed)")
                 return project
             }
-            let hidden = OlderProgram.hide(ProjectParts.encode(start.project))
-            var older = try RandomSession(seed: seed, olderWith: read(hidden))
-            var newer = try RandomSession(seed: seed, olderWith: start.project)
-            #expect(older.project.decisions.allSatisfy { $0.names.isEmpty && $0.world == nil })
+            let hidden = OlderProgram.hide(ProjectParts.encode(start.project), after: minor)
+            var older = try RandomSession(seed: seed, knowing: minor, with: read(hidden))
+            var newer = try RandomSession(seed: seed, knowing: minor, with: start.project)
+            #expect(older.project.decisions.allSatisfy { $0.comesBack == nil && !$0.isReal })
+            if minor == 0 { #expect(older.project.decisions.allSatisfy { $0.names.isEmpty && $0.world == nil }) }
             for _ in 0..<40 {
                 try older.advance()
                 try newer.advance()

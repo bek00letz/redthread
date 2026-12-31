@@ -77,6 +77,22 @@ enum Disk {
     static func copyAttributes(from source: URL, to target: URL) {
         _ = copyfile(source.path, target.path, nil, copyfile_flags_t(COPYFILE_XATTR | COPYFILE_ACL))
     }
+
+    /// Marks a folder as in use until the handle is closed, or the app is gone. Nil if it is in use already, or can't be.
+    static func lock(_ folder: URL) -> Int32? {
+        let handle = open(folder.path, O_RDONLY | O_CLOEXEC | O_DIRECTORY)
+        guard handle >= 0 else { return nil }
+        if flock(handle, LOCK_EX | LOCK_NB) == 0 { return handle }
+        close(handle)
+        return nil
+    }
+
+    static func isLocked(_ folder: URL) -> Bool {
+        let handle = open(folder.path, O_RDONLY | O_CLOEXEC | O_DIRECTORY)
+        guard handle >= 0 else { return false }
+        defer { close(handle) }
+        return flock(handle, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK
+    }
 }
 
 extension CocoaError {

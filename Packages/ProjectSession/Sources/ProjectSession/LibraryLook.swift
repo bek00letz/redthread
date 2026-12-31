@@ -149,19 +149,26 @@ enum LibraryLook {
     /// The projects without a name. The journal is written before the file, so if there is one it knows best.
     static func unnamed(in folders: WorkFolders) -> [LibraryProject] {
         folders.unnamedProjects().compactMap { id in
-            let journal = folders.journals.appending(path: "\(id)", directoryHint: .isDirectory)
-            let hasJournal = FileManager.default.fileExists(atPath: journal.path)
-            let written = hasJournal ? (try? RecoveryJournal(folder: journal))?.recoverWithoutFile()?.project : nil
+            let journals = JournalClaims.unnamed(id, in: folders).filter {
+                FileManager.default.fileExists(atPath: $0.appending(path: "journal").path)
+            }
+            let read = journals.lazy.compactMap { folder in
+                (try? RecoveryJournal(folder: folder))?.recoverWithoutFile(fallbackID: id).map { (folder, $0.project) }
+            }.first
+            let journal = read?.0 ?? journals.first ?? folders.journals.appending(path: "\(id)", directoryHint: .isDirectory)
+            let written = read?.1
             let file = folders.draftFile(id)
-            let read = Result { try ProjectGlance.look(at: file) }
-            let glance = try? read.get()
+            let look = Result { try ProjectGlance.look(at: file) }
+            let glance = try? look.get()
             var state = State.unnamed
             if written == nil {
-                switch read {
+                switch look {
                 case .success(let glance?): if Self.state(of: glance) != .here { state = Self.state(of: glance) }
                 case .success(nil): break
                 // An empty folder, left by a project nobody wrote in.
-                case .failure(ProjectGlance.Failure.nothingThere): return nil
+                case .failure(ProjectGlance.Failure.nothingThere) where journals.isEmpty: return nil
+                // There is something, and none of it can be read.
+                case .failure(ProjectGlance.Failure.nothingThere): state = .damaged(.everything)
                 case .failure(let error): state = Self.state(of: error, at: file)
                 }
             }
@@ -183,11 +190,14 @@ actor LibraryShelf {
 
     init(_ folder: URL) { self.folder = folder }
 
-    func load() -> [UUID: LibraryEntry] {
+    func load() -> [UUID: LibraryEntry] { Self.read(folder) }
+
+    /// The entries as they are on disk right now, also for those who can't wait for the shelf.
+    static func read(_ folder: URL) -> [UUID: LibraryEntry] {
         var entries: [UUID: LibraryEntry] = [:]
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasSuffix(".json") {
             guard let id = UUID(uuidString: String(name.dropLast(5))),
-                  let entry = RememberedFile.read(LibraryEntry.self, from: file(id)), !entry.bookmark.isEmpty
+                  let entry = RememberedFile.read(LibraryEntry.self, from: folder.appending(path: name)), !entry.bookmark.isEmpty
             else { continue }
             entries[id] = entry
         }

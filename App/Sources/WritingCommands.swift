@@ -59,6 +59,7 @@ extension ProjectSplitController {
 
     @objc func renameRow(_ sender: Any?) {
         guard let item = target(sender), session.canChange(item.id) else { return NSSound.beep() }
+        find.uncoverSidebar()
         if !isSidebarShown { toggleSidebar(sender) }
         if !sidebar.isListed(item.id) { show(only: nil) }
         sidebar.beginNaming(item.id)
@@ -69,6 +70,7 @@ extension ProjectSplitController {
     /// Moves the marked row one step. It works in the list and while writing, so the list has to be seen.
     func stepRow(_ step: RowStep) {
         if sidebar.naming != nil || sidebar.filter != nil { return NSSound.beep() }
+        find.uncoverSidebar()
         if !isSidebarShown { toggleSidebar(nil) }
         // Letters just typed can still be waiting to be listed.
         editor?.finishTyping()
@@ -141,7 +143,7 @@ extension ProjectSplitController {
 
     @objc func goToSidebar(_ sender: Any?) {
         if !isSidebarShown { toggleSidebar(sender) }
-        sidebar.focus()
+        if find.isListShown { find.focus() } else { sidebar.focus() }
     }
 
     @objc func showPreviousChapter(_ sender: Any?) { step(-1) }
@@ -163,7 +165,7 @@ extension ProjectSplitController {
     func isAvailable(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
         let menuItem = item as? NSMenuItem
         func title(_ verb: String, _ name: String?) -> Bool {
-            menuItem?.title = name.map { "\(verb) \($0.prefix(1).lowercased() + $0.dropFirst())" } ?? verb
+            menuItem?.title = UndoWords.title(verb, name)
             return name != nil && session.isEditable
         }
         /// In the menu bar the item names what it is about. A menu opened on a row is already about that row.
@@ -186,7 +188,14 @@ extension ProjectSplitController {
         case #selector(setRowLabel(_:)), #selector(showOnly(_:)), #selector(showEveryRow(_:)):
             return menuItem.map(isLabelAvailable)
         case #selector(editLabels(_:)): return session.isEditable
-        case #selector(showWordCount(_:)): return true
+        case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)), #selector(showLastPlaces(_:)): return true
+        case #selector(showOrHideSidebar(_:)):
+            menuItem?.title = isSidebarShown ? "Hide sidebar" : "Show sidebar"
+            return true
+        case #selector(toggleInspector(_:)):
+            menuItem?.title = isInspectorShown ? "Hide inspector" : "Show inspector"
+            return true
+        case #selector(writeInMyHead(_:)): return editor != nil
         case #selector(showPreviousChapter(_:)): return neighbour(-1) != nil
         case #selector(showNextChapter(_:)): return neighbour(1) != nil
         default: return nil
@@ -215,6 +224,13 @@ enum RowStep {
 /// The window of a project.
 final class ProjectWindow: NSWindow {
     var onStep: (RowStep) -> Void = { _ in }
+    var keyboard: KeyboardDesk?
+
+    override func sendEvent(_ event: NSEvent) {
+        // No letter is lost, whatever closed a moment ago.
+        if event.type == .keyDown { keyboard?.neverNobodys() }
+        super.sendEvent(event)
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if super.performKeyEquivalent(with: event) { return true }

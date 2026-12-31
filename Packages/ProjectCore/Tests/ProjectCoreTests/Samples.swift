@@ -120,7 +120,30 @@ enum Samples {
         return sample.project
     }
 
-    /// The novel with everything the format gained after 1.0.
+    /// The marked novel with every answer format 1.2 added.
+    static func answered() throws -> Project {
+        var ids = IdentityMaker.repeatable(130)
+        var project = try marked()
+        let world = project.worlds[0].id, ilse = Subject.item(project.items[0].id), stranger = Subject.item(ids.make())
+        let blocks = project.outline.all.compactMap { project.sections[$0] }.flatMap(\.blocks).filter { $0.length > 8 }
+        func words(_ number: Int, _ range: Range<Int>) -> Passage { project.passage(in: blocks[number].id, range)! }
+        project.addDecision(.fact, about: [ilse], passages: [words(0, 0..<3)], answer: "looks", names: ["Ilse"], in: world, ids: &ids)
+        project.addDecision(.notAbout, about: [stranger], passages: [words(1, 0..<6)], names: ["Marrow"], in: world, ids: &ids)
+        project.addDecision(.misread, passages: [words(1, 7..<11)], ids: &ids)
+        project.addDecision(.stillFits, passages: [words(0, 4..<8), words(2, 0..<5)], ids: &ids)
+        for kind in [.timeAnchor, .realHistory, .notADate] as [Decision.Kind] {
+            project.addDecision(kind, passages: [words(3, 0..<4)], ids: &ids)
+        }
+        project.addDecision(.countedFrom, passages: [words(3, 0..<4), words(4, 0..<3)], ids: &ids)
+        project.addDecision(.sameTime, passages: [words(3, 0..<4), words(4, 0..<3)], ids: &ids)
+        project.addDecision(.born, about: [ilse], answer: "1902-05", names: ["Ilse"], in: world, isReal: true, ids: &ids)
+        project.addDecision(.born, about: [stranger], answer: "1877", names: ["Marrow"], in: world, ids: &ids)
+        project.addDecision(.later, passages: [words(2, 0..<5)], answer: Decision.Kind.fact.name, comesBack: "2031-04-02", ids: &ids)
+        project.addDecision(.neverAsk, answer: Decision.Kind.sameThing.name, names: ["Ilse", "Marrow"], in: world, ids: &ids)
+        return project
+    }
+
+    /// The novel with everything format 1.1 added.
     static func marked() throws -> Project {
         var ids = IdentityMaker.repeatable(120)
         var project = try novel()

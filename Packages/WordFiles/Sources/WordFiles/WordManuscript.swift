@@ -29,7 +29,7 @@ public struct WordManuscript: Sendable {
     public var isExported: Bool { isOurs }
     /// The language most of it is written in.
     public let language: LanguageTag
-    public let report: WordReport
+    public internal(set) var report: WordReport
     /// Every picture in it, byte for byte.
     public let pictures: [AssetName: Data]
 
@@ -57,7 +57,11 @@ public struct WordManuscript: Sendable {
 
     public static func read(_ data: Data) throws -> WordManuscript { try read(data, limits: .standard) }
 
-    static func read(_ data: Data, limits: ReadingLimits) throws -> WordManuscript {
+    static func read(_ data: Data, limits: ReadingLimits, for purpose: BodyReader.Purpose = .book) throws -> WordManuscript {
+        try onThreadOfItsOwn { try readHere(data, limits, purpose) }
+    }
+
+    private static func readHere(_ data: Data, _ limits: ReadingLimits, _ purpose: BodyReader.Purpose) throws -> WordManuscript {
         let archive = try WordArchive(data, limits: limits)
         let main = archive.mainPart
         let links = try archive.links(of: main)
@@ -75,13 +79,14 @@ public struct WordManuscript: Sendable {
             archive: archive, styles: styles,
             notes: try xml("footnotes"), endnotes: try xml("endnotes"), comments: try xml("comments"),
             noteLinks: try part("footnotes").map { try archive.links(of: $0) } ?? [:],
-            endnoteLinks: try part("endnotes").map { try archive.links(of: $0) } ?? [:]
+            endnoteLinks: try part("endnotes").map { try archive.links(of: $0) } ?? [:],
+            purpose: purpose
         )
         if let language, !language.isEmpty { reader.setBookLanguage(LanguageTag(name: ExactString(language))) }
         let root = try archive.xml(main, streaming: "w:body") { node in
             // The author may have thought better of a very long file.
-            try Task.checkCancellation()
-            try reader.readBlock(node, into: reader.body, links: links)
+            try stopIfCancelled()
+            try reader.readTop(node, links: links)
         }
         guard let root, root.name == "w:document" else { throw WordFileError.damaged }
 
@@ -91,7 +96,10 @@ public struct WordManuscript: Sendable {
             if let node = try archive.xml(WordArchive.resolve(link.target, from: main)) { margins.append(node) }
         }
         reader.finish(margins: margins)
+        reader.settle(root)
         if archive.holdsMacros { reader.addMacros() }
+        if let about { reader.readDetails(about) }
+        reader.readOtherParts()
 
         return WordManuscript(reader: reader, styles: styles, about: about)
     }

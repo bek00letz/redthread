@@ -39,8 +39,7 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     @objc func showVersions(_ sender: Any?) {
         guard isWriting, let window else { return }
-        split.editor?.finishTyping()
-        split.rememberPlace()
+        split.putAway()
         let versions = VersionsController(session, at: split.editor?.place)
         self.versions = versions
         versions.onLeave = { [weak self] _ in self?.leaveVersions() }
@@ -69,7 +68,7 @@ extension ProjectWindowController: NSMenuItemValidation {
         exchange(split, writingToolbar, in: window)
         window.subtitle = ""
         split.applyTextSize()
-        split.focusText()
+        split.giveKeyboardBack()
     }
 
     func exchange(_ content: NSViewController, _ toolbar: NSToolbar?, in window: NSWindow) {
@@ -91,6 +90,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(saveVersion(_:)): session.isEditable
+        case #selector(freeUpSpace(_:)), #selector(removeFromAllVersions(_:)): isWriting && session.isEditable && !isRemovingPictures
         case #selector(showVersions(_:)): isWriting
         case #selector(lookOverChapters(_:)): isWriting && arrival != nil
         case #selector(exportWord(_:)): isWriting

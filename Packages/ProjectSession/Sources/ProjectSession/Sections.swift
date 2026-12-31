@@ -25,6 +25,20 @@ extension Project {
 // MARK: - Adding
 
 extension ProjectSession {
+    /// Where a project opens that has no place to go back to: the first chapter of the body, or whatever there is. A part
+    /// before it is only its heading.
+    public var firstToWrite: SectionID? {
+        let project = self.project
+        func first(_ nodes: [OutlineNode]) -> SectionID? {
+            for node in nodes {
+                if let section = project.sections[node.section], section.header.role != .part { return section.id }
+                if let inside = first(node.children) { return inside }
+            }
+            return nil
+        }
+        return first(project.outline[.body]) ?? project.outline.all.first { project.sections[$0] != nil }
+    }
+
     /// Adds a section where it belongs, seen from the one the author is in.
     ///
     /// - A chapter goes after the current one, inside the same part.

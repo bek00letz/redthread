@@ -65,6 +65,7 @@ With `isAsking: false` it asks nothing and lists in `open` what is left, for who
 | Reads it longer or shorter: "Kelpie rock" for Kelpie, "Munich" for "Left Munich" | The same card under the better name. Shorter only if the first word always begins a sentence, or the model said that it is no name |
 
 - **The card stays** through all of this, with its identity and its place in the list.
+- **The author's answer beats both,** whether they agree or not. What was said about one name of somebody holds for all their names, and the question doesn't come back.
 - **The model never sees the rules' list before it reads.** Its answer is its own, so that agreeing means something. Adding the rules' names to the second question, about words it left out, was tried on the texts seen before. It found nobody new and brought one slip, because that question already has every word with a capital inside a sentence. So it was left out.
 - **What only the rules have read still counts as unread,** in `report.unread` and in `gaps`.
 

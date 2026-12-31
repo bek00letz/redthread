@@ -53,6 +53,52 @@ struct RandomTypingTests {
         #expect(bench.session.project == final, "seed \(seed)")
     }
 
+    @Test("The same with two pages, in two chapters or in one, going from one to the other", arguments: besideSeeds)
+    func agreeBeside(_ seed: UInt64) throws {
+        let project = try InventedText.novel()
+        // In the order of the book. That of a dictionary is another one each time the tests start, and then a seed says nothing.
+        let chapters = project.outline.all.filter { project.sections[$0]?.header.role == .chapter }
+        let first = try #require(chapters.first { project.sections[$0]?.title == "The crossing" }), others = chapters.filter { $0 != first }
+        // Half of them with the same chapter twice.
+        let second = seed % 2 == 0 ? first : others[Int(seed / 2) % others.count]
+        try agreeBeside("seed \(seed)", 9_000 + seed, project, first, second)
+    }
+
+    /// `RANDOM_SEEDS=100..<400` tries others. 538 typed an accented letter in bold right before the same letter.
+    nonisolated static let besideSeeds: [UInt64] = {
+        let asked = (ProcessInfo.processInfo.environment["RANDOM_SEEDS"] ?? "").components(separatedBy: "..<").compactMap(UInt64.init)
+        return asked.count == 2 && asked[0] < asked[1] ? Array(asked[0]..<asked[1]) : Array(0..<16) + [538]
+    }()
+
+    private func agreeBeside(_ name: String, _ start: UInt64, _ project: Project, _ first: SectionID, _ second: SectionID) throws {
+        var dice = InventedText.Dice(start)
+        let bench = try Bench(project, section: first, size: NSSize(width: 1300, height: 700), beside: second)
+        for step in 0..<220 {
+            if dice.next() % 6 == 0, let other = bench.pages.other { bench.window.makeFirstResponder(other.page) }
+            bench.pages.keyboardMoved(to: bench.window.firstResponder as? NSView)
+            let action = act(on: bench, bench.board, &dice)
+            bench.check("\(name), step \(step), \(action)")
+        }
+        bench.page.unmarkText()
+        while bench.session.redo() {}
+        let final = bench.session.project
+        // One history for both pages.
+        while bench.session.history.past.count > 1, bench.session.undo() {}
+        bench.check("\(name), undone")
+        #expect(bench.session.project == project, "\(name)")
+        while bench.session.redo() {}
+        bench.check("\(name), redone")
+        #expect(bench.session.project == final, "\(name)")
+    }
+
+    @Test("A scene goes that begins right behind the selection of the other page (found by seed 11)")
+    func sceneBehindTheOtherSelection() throws {
+        let project = try InventedText.novel(), all = project.outline.all
+        let first = try #require(all.first { project.sections[$0]?.title == "The crossing" })
+        let second = try #require(all.first { project.sections[$0]?.title == "A letter under the chair" })
+        try agreeBeside("found by seed 11", 9_011, project, first, second)
+    }
+
     private func act(on bench: Bench, _ board: NSPasteboard, _ dice: inout InventedText.Dice) -> String {
         let page = bench.page, length = bench.editor.storage.length
         func place() -> Int { bench.safe(Int.random(in: 0..<length, using: &dice)) }

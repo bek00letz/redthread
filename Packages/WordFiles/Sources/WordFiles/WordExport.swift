@@ -92,7 +92,7 @@ private struct WordWriter {
     mutating func write(_ picture: (AssetName) throws -> Data) throws {
         // Every picture is prepared first, so writing the text cannot fail halfway.
         for name in project.pictures.union(project.nestedPictures).sorted(by: { $0.description < $1.description }) {
-            if let file = store(name, try? picture(name)) { stored[name] = file }
+            if let data = report.file(of: name, from: picture), let file = store(name, data) { stored[name] = file }
         }
         let hasTitlePage = project.outline[.front].contains { project.sections[$0.section]?.header.role == .titlePage }
         if !hasTitlePage { writeTitles() }
@@ -123,15 +123,15 @@ private struct WordWriter {
 
     /// False if there was nothing in it to write.
     private mutating func write(_ section: ProjectSection, _ zone: OutlineZone, depth: Int) -> Bool {
-        let header = section.header
+        let header = section.header, note = section.headNote
         let language = header.language ?? project.language
-        let written = section.scenes.filter { !$0.isUnwritten || (options.includesPrivateNotes && !$0.note.isEmpty) }
+        let written = section.scenes.filter { !$0.isUnwritten || (options.includesPrivateNotes && !$0.headNote.isEmpty) }
         report.add(.unwrittenScenes, count: section.scenes.count - written.count)
         // A single empty paragraph only holds the place of text to come.
         let opening = section.opening.count == 1 && section.opening[0].length == 0 ? [] : section.opening
-        let hasNote = options.includesPrivateNotes && !header.note.isEmpty
+        let hasNote = options.includesPrivateNotes && !note.isEmpty
         if !options.includesPrivateNotes {
-            report.add(.privateNotes, count: (header.note.isEmpty ? 0 : 1) + section.scenes.count { !$0.note.isEmpty })
+            report.add(.privateNotes, count: (note.isEmpty ? 0 : 1) + section.scenes.count { !$0.headNote.isEmpty })
         }
         guard !header.title.isEmpty || !opening.isEmpty || !written.isEmpty || hasNote else {
             report.add(.emptySections)
@@ -153,7 +153,7 @@ private struct WordWriter {
         }
         if hasNote {
             paragraph(
-                plain: header.note.string, style: StyleName.identifier(StyleName.privateNote), marks: marks,
+                plain: note.string, style: StyleName.identifier(StyleName.privateNote), marks: marks,
                 startsPage: startsPage, language: language
             )
             marks = []
@@ -184,9 +184,9 @@ private struct WordWriter {
                     report.add(.sceneTitles)
                 }
             }
-            if options.includesPrivateNotes, !scene.note.isEmpty {
+            if options.includesPrivateNotes, !scene.headNote.isEmpty {
                 paragraph(
-                    plain: scene.note.string, style: StyleName.identifier(StyleName.privateNote), marks: marks,
+                    plain: scene.headNote.string, style: StyleName.identifier(StyleName.privateNote), marks: marks,
                     startsPage: startsPage, language: language
                 )
                 marks = []
@@ -493,8 +493,8 @@ private struct WordWriter {
 
     // MARK: Pictures
 
-    private mutating func store(_ name: AssetName, _ data: Data?) -> StoredPicture? {
-        guard let data, let ready = PictureFile.prepared(data) else {
+    private mutating func store(_ name: AssetName, _ data: Data) -> StoredPicture? {
+        guard let ready = PictureFile.prepared(data) else {
             report.add(.missingPictures, text: name.description)
             return nil
         }

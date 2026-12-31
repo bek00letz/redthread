@@ -25,7 +25,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Picker("When opening a Word file:", selection: $choice) {
+            Picker("When opening a Word or Pages document:", selection: $choice) {
                 ForEach(OpeningChoice.allCases, id: \.self) { Text($0.name).tag($0) }
             }
             .pickerStyle(.radioGroup)
@@ -35,6 +35,6 @@ struct SettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(24)
-        .frame(width: 440)
+        .frame(width: 480)
     }
 }

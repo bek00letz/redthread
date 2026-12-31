@@ -67,6 +67,28 @@ struct ShownText {
     private(set) var drawn = Drawn()
     private(set) var length = 0
 
+    /// What is drawn in a part of the page besides its words, counted from where that part begins.
+    func drawn(in part: Range<Int>) -> Drawn {
+        // One letter further on both sides, because an edge that begins or ends right there is drawn otherwise.
+        let start = part.lowerBound, wide = (start - 1)..<(part.upperBound + 1)
+        return Drawn(
+            sceneStarts: drawn.sceneStarts.filter(wide.contains).map { $0 - start },
+            letters: drawn.letters.filter(wide.overlaps).map { let shared = $0.clamped(to: wide); return (shared.lowerBound - start)..<(shared.upperBound - start) },
+            quoteMarks: drawn.quoteMarks.filter { wide.contains($0.position) }.map { var mark = $0; mark.position -= start; return mark }
+        )
+    }
+
+    /// What the paragraphs were made from.
+    private struct Source: Equatable { var section: ProjectSection, language: LanguageTag, notesBefore: Int, changes: MarkedSection? }
+    private var source: Source?
+
+    /// Whether the page has exactly this already. Nearly every letter is typed in another chapter than the one on the second
+    /// page, and comparing two copies of the same text takes no time.
+    func shows(_ section: ProjectSection, _ language: LanguageTag, notesBefore: Int, changes: MarkedSection?, in storage: NSTextStorage) -> Bool {
+        unfinished.isEmpty && storage.length == length
+            && source == Source(section: section, language: language, notesBefore: notesBefore, changes: changes)
+    }
+
     private static func paragraphs(of section: ProjectSection, _ language: LanguageTag, _ notesBefore: Int, _ changes: MarkedSection?) -> [Paragraph] {
         var result: [Paragraph] = [], notes = notesBefore
         func add(_ blocks: [TextBlock], _ scene: SceneHeader?) {
@@ -159,6 +181,7 @@ struct ShownText {
         changes: MarkedSection? = nil
     ) {
         paragraphs = Self.paragraphs(of: section, language, notesBefore, changes)
+        source = Source(section: section, language: language, notesBefore: notesBefore, changes: changes)
         lengths = paragraphs.map { $0.block.length + 1 }
         unfinished = []
         storage.setAttributedString(Self.render(paragraphs, look))
@@ -203,6 +226,7 @@ struct ShownText {
         changes: MarkedSection? = nil, touched: Range<Int>?, composing: NSRange?
     ) {
         let new = Self.paragraphs(of: section, language, notesBefore, changes)
+        source = Source(section: section, language: language, notesBefore: notesBefore, changes: changes)
         let settled = composing == nil ? unfinished : []
         func isSame(_ old: Paragraph, _ new: Paragraph) -> Bool { old == new && !settled.contains(new.block.id) }
         let (firstTouched, lastTouched) = paragraphs(touching: touched)
@@ -225,18 +249,39 @@ struct ShownText {
         let fresh = Self.render(changed, look)
 
         storage.beginEditing()
-        if (storage.string as NSString).substring(with: range).utf16.elementsEqual(fresh.string.utf16) {
-            // The words are already there, usually because they were just typed. Only their looks may differ.
-            Self.dress(storage, range, as: fresh, sparing: composing)
-        } else {
-            storage.replaceCharacters(in: range, with: fresh)
+        // The words are mostly there already, usually because they were just typed. Only what differs is exchanged, so that a
+        // caret and the line being read stay where they are, whoever made the change.
+        if let (old, part) = Self.difference(storage.string as NSString, range, fresh.string as NSString) {
+            storage.replaceCharacters(in: old, with: fresh.attributedSubstring(from: part))
         }
+        Self.dress(storage, NSRange(location: low, length: fresh.length), as: fresh, sparing: composing)
         storage.endEditing()
 
         if composing != nil { unfinished.formUnion(changed.map(\.block.id)) } else { unfinished = [] }
         lengths.replaceSubrange(start..<(paragraphs.count - end), with: changed.map { $0.block.length + 1 })
         paragraphs = new
         measure()
+    }
+
+    /// The one stretch in which a range of a text differs from another text, in both of them. Nil if they are the same.
+    private static func difference(_ text: NSString, _ range: NSRange, _ fresh: NSString) -> (old: NSRange, new: NSRange)? {
+        func units(_ text: NSString, _ range: NSRange) -> [unichar] {
+            var units = [unichar](repeating: 0, count: range.length)
+            text.getCharacters(&units, range: range)
+            return units
+        }
+        let old = units(text, range), new = units(fresh, NSRange(location: 0, length: fresh.length))
+        if old == new { return nil }
+        let shared = min(old.count, new.count)
+        var head = 0, tail = 0
+        while head < shared, old[head] == new[head] { head += 1 }
+        if head > 0, UTF16.isLeadSurrogate(old[head - 1]) { head -= 1 }
+        while tail < shared - head, old[old.count - 1 - tail] == new[new.count - 1 - tail] { tail += 1 }
+        if tail > 0, UTF16.isTrailSurrogate(old[old.count - tail]) { tail -= 1 }
+        return (
+            NSRange(location: range.location + head, length: old.count - head - tail),
+            NSRange(location: head, length: new.count - head - tail)
+        )
     }
 
     /// The first and last paragraph a change reached. Without a change, nothing holds the comparison back.

@@ -147,15 +147,8 @@ For the author to review:
 - **App:** "Nothing found" about places is held back until the memory finds rooms better.
 - The narrator's "I" is one person for each chapter.
 
-## How the answers would be stored
+## How the answers are stored
 
-On paper only. Each is a decision in `decisions.json`, as a minor version, so it follows its words, is undone, and is kept in versions.
-
-| Kind | Holds |
-|---|---|
-| `fact` | One passage, the person or place as subject, the kind in `answer` |
-| `not-about` | One passage, the person or place as subject |
-| `misread` (exists) | One passage that says nothing about anyone |
-| `still-fits` (exists) | The two passages that are both right |
+As the decisions `fact`, `not-about`, `misread` and `still-fits` ([FORMAT.md](FORMAT.md)). [READING.md](READING.md#never-asked-twice) says how long they hold.
 
 An answer is found again at its place, or wherever its paragraph still has the words once. If the words are gone it is listed in `report.unplacedAnswers` and not dropped. **App:** ask about those. The facts themselves are never stored.
