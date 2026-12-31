@@ -302,6 +302,21 @@ The author's idea, for an evening when they feel they should write and have noth
 - **Closing it keeps what is half written.** Without a letter it leaves nothing behind.
 - **With nothing to ask it says so in one line,** and makes nothing up.
 
+## Reading as pages
+
+The author has seen pictures and may still change the name, the line below the pages and how they are turned. `View > Read as pages` shows the book as it would be printed, in the place of the writing page. No shortcut for now: ⇧⌘P is Page Setup in other apps.
+
+- **Only for looking.** A double click on a word leads to that word on the writing page, with the caret behind it. On a title it leads to the title, on a hole to the hole.
+- **It opens where they were writing,** with a thin line in the outer margin beside that paragraph. The line goes once they read on. Escape, "Back to writing" and the command itself lead back to the caret.
+- **As large as fits, two pages side by side,** the first one alone on the right. Where two would be much smaller than one, there is one. Nobody scrolls inside a page. So "Bigger text" is off here.
+- **Pages turn** with the arrows, space and ⇧space, Page Up and Down, a wheel, and two fingers, which can catch them on the way. Home and End go to the first and the last. At the end a page gives a little and comes back. With Reduce Motion they just change.
+- **The sidebar turns to a chapter's pages,** and marks the one being read. That differs from the pinboard, where it leads to writing. What is on no page, such as a chapter under Not placed, is opened for writing by a click, and passed over with the arrow keys.
+- **One line below the pages, only here:** the way back, where one is, and which pages these are. It is the same choice as for printing. Until the author chooses, it shows a book, and that isn't kept.
+- **The whole book in small** comes with two fingers pinched together, or with a click on where one is. Escape goes one step back.
+- **Holes stand in their brackets, as on paper.** Nobody is asked about them, because nothing leaves the app. Not placed, notes, labels and pinned things never appear.
+- **What changes the book leads back or is off:** a new chapter and a search lead back, a new scene and text styles are off.
+- **At night the pages are a light grey,** and the ground is dark.
+
 ## The board surface
 
 Decided by the author, for the pinboard and all three boards.

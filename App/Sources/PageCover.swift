@@ -1,8 +1,8 @@
 import AppKit
 import ProjectEditor
 
-/// What stands in the page's place for a while: the pinboard, or a question the author asked for. One at a time, and only
-/// because the author wants it there. The page is only hidden, so going back finds everything as it was.
+/// What stands in the page's place for a while: the pinboard, a question the author asked for, or the book as pages. One at a
+/// time, and only because the author wants it there. The page is only hidden, so going back finds everything as it was.
 ///
 /// This is the one way in and the one way out, so the keyboard is always where the author looks.
 extension ProjectSplitController {
@@ -38,9 +38,12 @@ extension ProjectSplitController {
     }
 
     private func coverChanged() {
-        sidebar.isElsewhere = isPageCovered
         pinboard.coverChanged()
         asking.coverChanged()
+        let isOther = reading.coverChanged()
+        // Whoever reads is in a chapter, and the sidebar says in which.
+        sidebar.isElsewhere = isPageCovered && !reading.isOpen
+        if isOther { followCaret() }
         session.attention.turned()
     }
 

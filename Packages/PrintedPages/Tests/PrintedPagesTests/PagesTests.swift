@@ -414,6 +414,25 @@ import Testing
         #expect(typed.pages.count == 8 && typed.pages.map(\.number) == [nil, 1, 2, 3, 4, 5, 6, 7])
     }
 
+    @Test func theSourceOfAMottoStandsApartWhereTheProjectKnowsIt() throws {
+        func lines(_ kind: BlockKind, _ role: SectionRole = .epigraph) throws -> [(x: Double, y: Double)] {
+            var book = Book()
+            try book.add("", role, in: .front, [[book.block("Nobody owns the tide.", kind), book.block("Saying from Marrow End"), book.block("Harbour wall")]])
+            return try PrintedPages(book.project, design: .book(.a5)).pages.last { !$0.lines.isEmpty }!.lines.map { ($0.x, $0.y) }
+        }
+        let leading = PageDesign.book(.a5).leading
+        for kind in [BlockKind.epigraph, .quote, .verse] {
+            let set = try lines(kind)
+            #expect(set[1].x > set[0].x + 40 && set[2].x > set[1].x, "At the other edge")
+            #expect(abs(set[1].y - set[0].y - leading * 1.5) < 0.01 && abs(set[2].y - set[1].y - leading) < 0.01)
+        }
+        // Nobody said which line it is, so all of them look alike.
+        let alike = try lines(.paragraph)
+        #expect(Set(alike.map(\.x)).count == 1 && abs(alike[1].y - alike[0].y - leading) < 0.01)
+        // Below a quote in a foreword the text goes on.
+        #expect(try lines(.quote, .foreword).suffix(2).allSatisfy { $0.x < 20 })
+    }
+
     // MARK: Languages
 
     @Test func wordsAreBrokenByTheirOwnLanguage() throws {

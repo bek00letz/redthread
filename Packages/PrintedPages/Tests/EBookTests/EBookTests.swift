@@ -230,6 +230,16 @@ extension XMLDocument {
         #expect(style.contains(".epigraph[dir=\"rtl\"] { margin-left: 0%; margin-right: 19%; text-align: right }"))
     }
 
+    @Test func theSourceOfAMottoStandsApart() throws {
+        var book = Book()
+        try book.add("", .epigraph, in: .front, [[book.block("Nobody owns the tide.", .epigraph), book.block("Saying from Marrow End")]])
+        let zip = try ZipReader(EBook(book.project) { _ in throw CocoaError(.fileNoSuchFile) }.data, parts: 1000)
+        let all = try zip.entries.values.map { String(decoding: try zip.read($0.name, limit: 1_000_000) ?? Data(), as: UTF8.self) }.joined()
+        // Whom a quotation is from is no part of the quotation.
+        #expect(all.contains("Nobody owns the tide.</p>\n</blockquote>\n<p class=\"source above5\">Saying from Marrow End</p>"), "\(all)")
+        #expect(all.contains(".source.above5 {"))
+    }
+
     // MARK: What it says about itself
 
     @Test func contentsFollowTheBook() throws {
@@ -349,7 +359,7 @@ extension XMLDocument {
             .picture(Picture(id: book.ids.make(), asset: name, placement: placement, alternativeText: "A buoy in the fog", caption: placement == .ornament ? [] : [book.block("The buoy off Saint Orrin.")]))
         }
         try book.add("", .dedication, in: .front, [[book.block("For the ferryman")]])
-        try book.add("", .epigraph, in: .front, [[book.block("Nobody owns the tide."), book.block("Saying from Marrow End")]])
+        try book.add("", .epigraph, in: .front, [[book.block("Nobody owns the tide.", .epigraph), book.block("Saying from Marrow End")]])
         for title in ["The crossing", "The ledger"] {
             let note = Footnote(id: book.ids.make(), content: [book.block("A flat boat. Ilse has never seen one float.")])
             let noted = TextBlock(header: BlockHeader(id: book.ids.make()), inlines: [
