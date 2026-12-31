@@ -27,9 +27,9 @@ struct Piece: Sendable {
     var key: String
 }
 
-enum Pieces {
+public enum Pieces {
     /// Front and back matter names real people, who do not belong to the story.
-    static let outsideTheStory: Set<SectionRole> = [
+    public static let outsideTheStory: Set<SectionRole> = [
         .titlePage, .dedication, .epigraph, .foreword, .acknowledgements, .notes,
     ]
 
