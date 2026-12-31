@@ -211,10 +211,13 @@ extension ProjectSession {
         var trial = project, ids = IdentityMaker()
         try body(&trial, &ids)
         if trial == project { return nil }
+        var before = trial
         let kept = try await largeChange(name, keeping: keeping, reason: .beforeRestore) { project, ids in
+            before = project
             try body(&project, &ids)
             return nil
         }
+        keepWhatIsHere(broughtBackIn: before)
         await flush()
         return kept
     }

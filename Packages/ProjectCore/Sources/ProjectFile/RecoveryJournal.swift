@@ -37,6 +37,8 @@ public struct RecoveryJournal: Sendable {
         var standIns: [String: String]?
         /// `ProjectPackage.removedElsewhere`. Without it a pasted place would look like a loss after a crash.
         var removed: Set<AssetName> = []
+        /// A save that writes something else than the journal has. Nil in every other record.
+        var planned: Planned?
 
         var json: JSON {
             var fields = FieldWriter()
@@ -50,6 +52,10 @@ public struct RecoveryJournal: Sendable {
             fields.set("read", read.map(Self.list))
             if let standIns, !standIns.isEmpty { fields.set("standIns", Self.list(standIns)) }
             if !removed.isEmpty { fields.set("removedPictures", .array(removed.map(\.description).sorted().map { .string(ExactString($0)) })) }
+            if let planned {
+                fields.set("planned", Self.list(planned.files))
+                fields.set("leaving", .array(planned.pictures.map(\.description).sorted().map { .string(ExactString($0)) }))
+            }
             return fields.finish(JSONObject())
         }
 
@@ -95,7 +101,20 @@ public struct RecoveryJournal: Sendable {
             read = try Self.files(fields.value("read"), "journal.read")
             standIns = try Self.files(fields.value("standIns"), "journal.standIns")
             for case .string(let name) in try fields.values("removedPictures") { if let name = AssetName(name.string) { removed.insert(name) } }
+            if let files = try Self.files(fields.value("planned"), "journal.planned") {
+                var pictures: Set<AssetName> = []
+                for case .string(let name) in try fields.values("leaving") { if let name = AssetName(name.string) { pictures.insert(name) } }
+                planned = Planned(files: files, pictures: pictures)
+            }
         }
+    }
+
+    /// Pictures are about to leave the file, and their places the book. The file comes first, so until the open book follows,
+    /// the journal has the text as it was before.
+    private struct Planned {
+        /// The fingerprints of the parts that will be other ones.
+        var files: [String: String]
+        var pictures: Set<AssetName>
     }
 
     public enum JournalError: Error, Hashable, Sendable {
@@ -157,7 +176,14 @@ public struct RecoveryJournal: Sendable {
         length = found.length
         isDamaged = found.isDamaged
         self.found = found.records
-        for record in found.records {
+        replay()
+        holdsEarlierWork = !merged.isEmpty
+    }
+
+    /// Puts together what the records say, one after the other.
+    private mutating func replay() {
+        (merged, base, read, standIns, removed) = ([:], nil, nil, [:], [])
+        for record in found {
             if record.base != base {
                 merged = [:]
                 read = nil
@@ -170,7 +196,41 @@ public struct RecoveryJournal: Sendable {
             read = record.read ?? read
             standIns = record.standIns ?? standIns
         }
-        holdsEarlierWork = !merged.isEmpty
+    }
+
+    /// Writes down that a save is about to take pictures out of the file, and what it will make of the text. If the app is
+    /// gone right after it, the file is known as one that was saved from here.
+    /// - Parameters:
+    ///   - package: the open book as it is. It is recorded first, so that whatever is typed from here on follows the plan.
+    ///   - before: the text the save began with.
+    ///   - after: the same without the pictures.
+    public mutating func plan(
+        removing pictures: Set<AssetName>, in package: ProjectPackage, from before: Project, to after: Project
+    ) throws {
+        try record(package)
+        let old = ProjectParts.encode(before), new = ProjectParts.encode(after), now = ProjectParts.encode(package.project)
+        let changed = new.filter { old[$0.key] != $0.value }
+        // Something typed in one of them since then isn't in that save, so the file could not speak for it.
+        if changed.isEmpty || changed.keys.contains(where: { now[$0] != old[$0] }) { return }
+        let files = changed.mapValues { sha256($0.data) }
+        var record = Record(base: base, parts: [:], removed: [])
+        record.planned = Planned(files: files, pictures: pictures)
+        try append(Self.encode(record))
+    }
+
+    /// This journal, if such a save was done, with the file's own parts where that save stands.
+    /// - Returns: the pictures that left with it as well.
+    private func following(_ package: ProjectPackage) -> (journal: RecoveryJournal, gone: Set<AssetName>) {
+        let there = package.readState
+        var journal = self, gone: Set<AssetName> = []
+        for (index, record) in found.enumerated() {
+            guard let planned = record.planned, planned.files.allSatisfy({ there[$0.key] == $0.value }) else { continue }
+            let parts = ProjectParts.encode(package.project)
+            for path in planned.files.keys { journal.found[index].parts.updateValue(parts[path], forKey: path) }
+            gone.formUnion(planned.pictures)
+        }
+        if !gone.isEmpty { journal.replay() }
+        return (journal, gone)
     }
 
     /// Starts afresh with a package that was just opened, recovered or saved. What the journal held before
@@ -363,7 +423,16 @@ public struct RecoveryJournal: Sendable {
     /// the journal, and files the journal never read come from the project.
     public func recover(for package: ProjectPackage) -> Recovery {
         guard holdsEarlierWork else { return .nothing }
-        if package.access == .editable, let recovered = putTogether(with: package) {
+        let (journal, gone) = following(package)
+        if !gone.isEmpty { return journal.recover(for: package, without: gone) }
+        return recover(for: package, without: [])
+    }
+
+    private func recover(for package: ProjectPackage, without gone: Set<AssetName>) -> Recovery {
+        if package.access == .editable, var recovered = putTogether(with: package) {
+            // What the author wrote on in has them again, as it was before the save.
+            var ids = IdentityMaker()
+            for name in gone where recovered.isRemoved(name) { try? recovered.project.removePicture(name, ids: &ids) }
             return recovered.project == package.project ? .nothing : .unsavedChanges(recovered)
         }
         // Of a damaged file the journal may hold a whole one, also without anything new in it.
@@ -384,7 +453,7 @@ public struct RecoveryJournal: Sendable {
 
     /// Whether a project's file has everything that is in the journal, so the journal can be used for something else.
     public func isContained(in package: ProjectPackage) -> Bool {
-        !holdsEarlierWork || putTogether(with: package)?.project == package.project && standIns.keys.allSatisfy { path in
+        !holdsEarlierWork || following(package).journal.putTogether(with: package)?.project == package.project && standIns.keys.allSatisfy { path in
             merged[path].flatMap { $0 } == ProjectPackage.part(path, of: package.project, package.writing)
         }
     }
@@ -559,6 +628,13 @@ public struct RecoveryJournal: Sendable {
     private static func encode(_ record: Record) -> Data {
         let content = record.json.data
         return Data("\(sha256(content)) \(content.count)\n".utf8) + content
+    }
+
+    /// Whether every byte of a journal can be read, so that nothing it says is unknown. Changes nothing.
+    public static func isWhole(in folder: URL) -> Bool {
+        guard let data = try? Data(contentsOf: folder.appending(path: "journal")) else { return false }
+        let found = records(in: data)
+        return !data.isEmpty && !found.isDamaged && found.length == data.count
     }
 
     /// Reads every record that is whole. A crash while writing can cut the last one short, which is nothing unusual.

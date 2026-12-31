@@ -250,10 +250,13 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so and offers "Keep what is here". The new one follows by itself. Until then a save leaves that chapter alone in the file. If the author writes in it, the file can't be saved, and the bar says why, with the same way out. It is the same after the book was closed or the app was gone |
 | The older chapter is still in the file, and the list already announces a newer one | The older one is shown, and a bar says that it may not be the latest. Everything else is as in the row above. If this Mac had read the announced one before, it is an ordinary chapter and nobody has to do anything |
 | The newer chapter comes after the author chose to keep what is here | It is shown, a bar says so, and what they kept is under Older versions |
+| A chapter's file is missing or empty for good | A bar that says a part can’t be read. The author brings the chapter back from an older version, and it is an ordinary one from then on |
+| Several of these at once, as in a backup copied during a save | One bar after the other, so none hides the one with something to do |
 | Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
 | Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |
-| A picture can't be removed for certain, because parts are on their way, can't be read or are needed by waiting writing | Nothing changes, and a sheet says which of these it is |
+| A picture can't be removed for certain, because something can't be read or waiting writing needs it, or the file can't be saved | Nothing changes, and a sheet says which of these it is |
+| The author removes a picture while another part of the project may still arrive | It is removed. The panel says before that such a part would show the note as well |
 | Saving fails | With the next pause, a bar that stays until it works, with one thing to do |
 
 ## Messages

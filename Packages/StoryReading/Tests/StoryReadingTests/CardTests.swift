@@ -56,6 +56,8 @@ struct CardTests {
     @Test func aCardHasFactsThenNamesEachWithItsChapter() async throws {
         let (session, reader) = try await open(), card = try #require(try card(id("Tobin", reader), session, reader))
         #expect(card.name == "Tobin" && card.line == "Person")
+        // "Her brother Tobin was a baker in Vell": the words before the name don't hide what he is.
+        #expect(facts(card).contains { $0.text.hasPrefix("a baker") && $0.sentence == "Her brother Tobin was a baker in Vell." })
         let hair = try #require(facts(card).first { $0.text == "black hair" })
         #expect(hair.line == "Chapter 2 · What the tide left" && hair.sentence == "Tobin had black hair, and salt in it." && !hair.isAuthors)
         #expect(hair.place.passage.map(session.project.stillReads) == true)

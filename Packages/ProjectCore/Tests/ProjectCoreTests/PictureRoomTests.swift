@@ -171,7 +171,7 @@ struct PictureRoomTests {
         #expect(!book.has(unused))
     }
 
-    @Test("Any part that has not arrived or can’t be read keeps every picture, and the time begins again")
+    @Test("Any part that has not arrived or can’t be read keeps every picture from going by itself, and the time begins again")
     func notAllHere() throws {
         func damage(_ path: String, _ book: Book) throws { try Data("{".utf8).write(to: book.file.appending(path: path)) }
         func remove(_ path: String, _ book: Book) throws { try FileManager.default.removeItem(at: book.file.appending(path: path)) }
@@ -199,11 +199,17 @@ struct PictureRoomTests {
             try book.save(day: 31)
             #expect([unused, book.shown, book.inNote, book.older].allSatisfy(book.has), "\(name)")
             #expect(!book.manifest.contains("unusedPictures"), "\(name): the time did not begin again")
-            // Nor when the author chooses.
+            // The author can choose to, unless something is there that can't be read.
             var copy = book.package
             copy.removePictures([book.older])
-            #expect(throws: PictureDoubt.self, "\(name)") { try copy.save(options: Book.options(day: 31)) }
-            #expect(book.has(book.older), "\(name)")
+            if name.hasSuffix("damaged") {
+                #expect(throws: PictureDoubt.unreadable, "\(name)") { try copy.save(options: Book.options(day: 31)) }
+                #expect(book.has(book.older), "\(name)")
+            } else {
+                #expect(try copy.sparePictures(needs: PictureNeeds()).contains { $0.name == book.older && $0.mayBeInLatePart }, "\(name)")
+                try copy.save(options: Book.options(day: 31))
+                #expect(!book.has(book.older) && book.has(unused), "\(name)")
+            }
         }
     }
 
@@ -245,6 +251,52 @@ struct PictureRoomTests {
         #expect(book.has(unused), "An element of a newer version")
     }
 
+    enum Damage: CaseIterable { case cutBefore, cutAfter, zeros, empty }
+
+    @Test("A chapter that was set aside damaged may have shown any picture, so none goes by itself. The author can still choose to", arguments: Damage.allCases)
+    func damagedChapter(_ damage: Damage) throws {
+        var book = try Book()
+        let unused = try book.addUnused(), file = book.file.appending(path: "sections/\(book.chapter).json")
+        var without = book.package.project
+        for name in without.pictures { try without.removePicture(name, ids: &book.ids) }
+        let whole = try Data(contentsOf: file), mark = try #require(whole.range(of: Data(book.shown.fingerprint.utf8)))
+        let data = switch damage {
+        case .cutBefore: whole.prefix(mark.lowerBound - 5)
+        case .cutAfter: whole.prefix(mark.upperBound + 30)
+        case .zeros: Data(count: whole.count)
+        case .empty: Data()
+        }
+        try data.write(to: file)
+        try book.reopen()
+        // It is brought back without its picture.
+        let before = book.package.project
+        try book.package.project.restoreSection(book.chapter, from: without, ids: &book.ids)
+        book.package.keepWhatIsHere(broughtBackIn: before)
+        for day in stride(from: 5.0, through: 80, by: 5) {
+            try book.save(day: day)
+            try book.reopen()
+        }
+        #expect(book.has(unused) && book.has(book.shown))
+        let spare = try book.package.sparePictures(needs: PictureNeeds())
+        #expect(spare.contains { $0.name == unused && $0.mayBeInDamaged && $0.daysLeft == nil })
+        book.package.removePictures([unused])
+        try book.save(day: 81)
+        #expect(!book.has(unused) && book.has(book.shown))
+    }
+
+    @Test("What was set aside whole still says what it shows, and keeps nothing else")
+    func wholeSetAside() throws {
+        var book = try Book()
+        let unused = try book.addUnused(), aside = book.file.appending(path: "damaged", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: aside, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(
+            at: book.file.appending(path: "sections/\(book.chapter).json"), to: aside.appending(path: "0123456789ab-sections-\(book.chapter).json")
+        )
+        try book.package.project.removePicture(book.inNote, ids: &book.ids)
+        for day in stride(from: 5.0, through: 60, by: 5) { try book.save(day: day) }
+        #expect(!book.has(unused) && book.has(book.inNote))
+    }
+
     // MARK: Because the author chose to
 
     @Test("The list has the pictures that only older versions show, with their sizes, largest first")
@@ -257,7 +309,7 @@ struct PictureRoomTests {
         #expect(spare.map(\.bytes) == [smallPicture(3).count + 100, smallPicture(1).count])
         #expect(spare.allSatisfy { $0.versions.map(\.name) == ["First draft"] })
         #expect(try book.package.sparePictures(needs: PictureNeeds(waiting: [book.older.fingerprint])).map(\.name) == [book.shown])
-        #expect(try book.package.versions(showing: book.older).count == 1)
+        #expect(try book.package.versions(showing: book.older).versions.count == 1)
     }
 
     @Test("A removed picture is gone at once, its versions stay whole, and going back keeps its place and caption")
@@ -350,13 +402,14 @@ struct PictureRoomTests {
             // This Mac had read the very chapter that the list announces, so nothing is to come and it is in the file again.
             #expect(try Data(contentsOf: path) == chapter)
             #expect(try book.package.sparePictures(needs: PictureNeeds()).map(\.name) == [book.older])
+            var copy = book.package
+            copy.removePictures([only])
+            #expect(throws: PictureDoubt.isShown) { try copy.save(options: Book.options(day: 90)) }
         } else {
-            #expect(throws: PictureDoubt.stillArriving, "Nothing is on offer while a chapter is away") {
-                try book.package.sparePictures(needs: PictureNeeds())
-            }
+            // On offer, because the author decides. None goes by itself.
+            let spare = try book.package.sparePictures(needs: PictureNeeds())
+            #expect(Set(spare.map(\.name)) == [only, book.older] && spare.allSatisfy { $0.mayBeInLatePart && $0.daysLeft == nil })
         }
-        book.package.removePictures([only])
-        #expect(throws: PictureDoubt.self) { try book.save(day: 90) }
         #expect(book.has(only))
         // It arrives.
         try chapter.write(to: path)
@@ -386,16 +439,14 @@ struct PictureRoomTests {
         #expect(!book.package.project.pictures.contains(only))
         for day in stride(from: 1.0, through: 90, by: 6) { try book.save(day: day) }
         #expect(book.has(only) && !book.manifest.contains("unusedPictures"))
-        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
-        #expect(throws: PictureDoubt.stillArriving) { try book.package.versions(showing: only) }
+        #expect(try book.package.sparePictures(needs: PictureNeeds()).allSatisfy { $0.mayBeInLatePart && $0.daysLeft == nil })
+        #expect(try book.package.versions(showing: only).mayBeInLatePart)
         let before = try files(book.file)
-        for name in [only, book.older, book.shown] {
-            // As the author does it: also out of the text, which writes in the chapter that is awaited.
-            var copy = book.package
-            copy.removePictures([name])
-            if name == book.shown { try copy.project.removePicture(name, ids: &book.ids) }
-            #expect(throws: PictureDoubt.stillArriving) { try copy.save(options: Book.options(day: 91)) }
-        }
+        // Out of the text as well, which writes in the chapter that is awaited.
+        var copy = book.package
+        copy.removePictures([book.shown])
+        try copy.project.removePicture(book.shown, ids: &book.ids)
+        #expect(throws: PictureDoubt.heldUp) { try copy.save(options: Book.options(day: 91)) }
         #expect(try files(book.file) == before, "A refused removal changes nothing")
         try newer.write(to: path)
         try book.reopen()
@@ -404,14 +455,16 @@ struct PictureRoomTests {
         #expect(try book.package.sparePictures(needs: PictureNeeds()).map(\.name) == [book.older])
     }
 
-    @Test("A chapter the author stopped waiting for can still come, so the picture only it shows stays until then")
-    func chapterPassedOver() throws {
+    enum Ending: CaseIterable { case none, chapterComes, fileComes, fileComesWhileOpen }
+
+    @Test("A chapter the author stopped waiting for can still come. No picture goes by itself until then, and one they removed says so in it", arguments: Ending.allCases)
+    func chapterPassedOver(_ removal: Ending) throws {
         var book = try Book()
         // The other Mac puts a picture in that nothing here uses, and only the chapter is late.
         let only = try book.addUnused(), path = book.file.appending(path: "sections/\(book.chapter).json"), older = try Data(contentsOf: path)
         try paste(only, removed: false, &book)
         try book.save()
-        let newer = try Data(contentsOf: path)
+        let newer = try Data(contentsOf: path), theirs = try files(book.file)
         try older.write(to: path)
         try book.reopen()
         #expect(book.package.isWaiting)
@@ -420,12 +473,32 @@ struct PictureRoomTests {
         #expect(!book.package.isWaiting && book.package.passedOver.count == 1)
         for day in stride(from: 1.0, through: 90, by: 6) { try book.save(day: day) }
         #expect(book.has(only) && !book.manifest.contains("unusedPictures"))
-        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
-        var refused = book.package
-        refused.removePictures([only])
-        #expect(throws: PictureDoubt.stillArriving) { try refused.save(options: Book.options(day: 91)) }
-        // It comes after all, and shows its picture.
+        #expect(try book.package.sparePictures(needs: PictureNeeds()).contains { $0.name == only && $0.mayBeInLatePart && $0.daysLeft == nil })
         let passed = book.package.passedOver
+        if removal != .none {
+            book.package.removePictures([only])
+            try book.save(day: 91)
+            #expect(!book.has(only) && book.package.passedOver == passed)
+            let open = book.package
+            if removal == .chapterComes { try newer.write(to: path) } else {
+                // The other Mac's own list, which knows nothing of the removal, and everything but the picture.
+                for (name, data) in theirs where name != "assets/\(only)" { try data.write(to: book.file.appending(path: name)) }
+            }
+            try book.reopen()
+            if removal == .fileComesWhileOpen {
+                book.package.keepOpenParts(of: open)
+            } else {
+                book.package.passOver(passed)
+                book.package.takeRemovals(open.removalsToRemember)
+            }
+            #expect(book.package.project.pictures.contains(only) && book.package.isRemoved(only))
+            #expect(book.package.missingPictures().isEmpty && book.package.notices == [], "\(book.package.notices)")
+            try book.save(day: 92)
+            try book.reopen()
+            #expect(book.package.project.pictures.contains(only) && book.package.isRemoved(only) && book.package.notices == [])
+            return
+        }
+        // It comes after all, and shows its picture.
         try newer.write(to: path)
         try book.reopen()
         book.package.passOver(passed)
@@ -443,7 +516,10 @@ struct PictureRoomTests {
         #expect(text.contains("First draft"))
         try Data(text.replacingOccurrences(of: "First draft", with: "Draft").utf8).write(to: file)
         try book.reopen()
-        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
+        func isCareful() throws -> Bool {
+            try book.package.sparePictures(needs: PictureNeeds()).contains { $0.name == book.older && $0.mayBeInLatePart && $0.daysLeft == nil }
+        }
+        #expect(try isCareful())
         // None of it, and not the chapter with the picture either.
         let mark = try #require(book.version.parts["sections/\(book.chapter).json"])
         let part = book.file.appending(path: "versions/parts/\(mark).json"), chapter = try Data(contentsOf: part)
@@ -454,25 +530,38 @@ struct PictureRoomTests {
         }
         #expect(book.has(book.older) && !book.manifest.contains("unusedPictures"))
         #expect(book.package.filesListed[path] == sha256(record), "The list goes on announcing it")
-        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
-        var refused = book.package
-        refused.removePictures([book.older])
-        #expect(throws: PictureDoubt.stillArriving) { try refused.save(options: Book.options(day: 91)) }
-        // A copy waits for nothing, so it is the way out if the version never comes.
+        #expect(try isCareful())
+        // A copy waits for nothing.
         var copy = book.package
         try copy.save(to: book.folder.file("Copy"), options: Book.options(day: 91))
         #expect(try copy.sparePictures(needs: PictureNeeds()).map(\.name) == [book.older])
         // It arrives.
         try record.write(to: file)
         try book.reopen()
-        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
+        #expect(try isCareful())
         try chapter.write(to: part)
         try book.reopen()
-        #expect(try book.package.versions(showing: book.older) == [book.version])
+        #expect(try book.package.versions(showing: book.older).versions == [book.version])
         try book.save(day: 92)
         book.package.removePictures([book.older])
         try book.save(day: 93)
         #expect(!book.has(book.older))
+    }
+
+    @Test("Removed while the version that shows it is still to come: once it comes, it says that the picture was removed")
+    func removedBeforeItsVersion() throws {
+        var book = try Book()
+        let file = book.file.appending(path: "versions/\(book.version.id).json"), record = try Data(contentsOf: file)
+        try FileManager.default.removeItem(at: file)
+        try book.reopen()
+        book.package.removePictures([book.older])
+        try book.save()
+        #expect(!book.has(book.older))
+        try record.write(to: file)
+        try book.reopen()
+        let version = try #require(book.package.versions().versions.first)
+        #expect(book.package.project(in: version).project.pictures.contains(book.older))
+        #expect(book.package.isRemoved(book.older) && book.package.notices == [])
     }
 
     // MARK: Removed in another book

@@ -171,7 +171,7 @@ final class ProjectWindowController: NSWindowController {
         // Going back undoes what came back. With anything written or changed since, it would undo that as well.
         if case .broughtBack = session.recovery, session.history.past.count == 1 { messages.append(.broughtBack) }
         if let came = session.cameAfterAll { messages.append(.cameAfterAll(came.count, isVersion: came.isVersion)) }
-        if let notice = Message.notices(session.package.notices) { messages.append(notice) }
+        messages += Message.notices(session.package.notices)
         let absence = session.absence
         isAbsenceKnown = absence != nil
         if let absence { messages.append(.absence(since: DayWords(today: session.clock.today).name(of: absence))) }
