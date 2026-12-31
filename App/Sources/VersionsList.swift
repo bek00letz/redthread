@@ -48,6 +48,8 @@ final class VersionsList: NSViewController {
         foot.spacing = 12
         foot.setHuggingPriority(.init(1), for: .horizontal)
         foot.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 16, right: 16)
+        // Words that wrap would take the right margin too.
+        note.widthAnchor.constraint(equalTo: foot.widthAnchor, constant: -32).isActive = true
         let stack = NSStackView(views: [scroll, foot])
         stack.orientation = .vertical
         stack.alignment = .width
@@ -56,6 +58,8 @@ final class VersionsList: NSViewController {
         view.clipsToBounds = true
         table.reloadData()
     }
+
+    private var isFilled = false
 
     func show(_ new: [SavedVersion], unreadable: Int) {
         loadViewIfNeeded()
@@ -69,12 +73,15 @@ final class VersionsList: NSViewController {
         }
         note.isHidden = !new.isEmpty && unreadable == 0
         isMarking = true
+        // The first time there is nothing to move from. AppKit would also leave rows below a long name too high.
+        let motion = isFilled ? Self.motion : []
+        isFilled = true
         table.beginUpdates()
         // Row 0 is "Now".
         for change in new.map(\.id).difference(from: old) {
             switch change {
-            case .remove(let index, _, _): table.removeRows(at: [index + 1], withAnimation: Self.motion)
-            case .insert(let index, _, _): table.insertRows(at: [index + 1], withAnimation: Self.motion)
+            case .remove(let index, _, _): table.removeRows(at: [index + 1], withAnimation: motion)
+            case .insert(let index, _, _): table.insertRows(at: [index + 1], withAnimation: motion)
             }
         }
         table.endUpdates()
