@@ -1,0 +1,222 @@
+import Foundation
+import ProjectModel
+import ProjectSession
+import StoryMemory
+
+/// Reads one open project in the background and holds what is known about it.
+///
+/// It listens to the session and needs no telling. The author's writing always comes first: every change stops the model
+/// at once, and the reading goes on when the hands rest.
+@MainActor
+public final class BookReader {
+    public enum Change: Hashable, Sendable {
+        /// `reading`, `questions` or where passages are.
+        case reading
+        case progress
+    }
+
+    /// The last finished reading, all from one state of the text. Nil until the first one is done.
+    public private(set) var reading: BookReading?
+    /// For the quiet line beside the word count. Nil when there is nothing worth showing.
+    public private(set) var progress: ReadingProgress?
+    /// The author pressed Pause. It holds for this project on this Mac until they go on.
+    public private(set) var isPaused = false
+
+    let session: ProjectSession
+    private let worker: ReadingWorker
+    private let file: ReadingFile
+    private let pace: ReadingPace
+    private var running: Task<Void, Never>?
+    /// Everything that can be known now is known, and nothing is being asked. For tests.
+    private(set) var isAtRest = false
+    private var isClosed = false
+    private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
+    private var follower: Follower?
+    /// Questions the author answered after the reading, with the decisions that say so.
+    private var settled: [BookQuestion.ID: [DecisionID]] = [:]
+    private var postponed: Set<BookQuestion.ID> = []
+
+    /// - Parameters:
+    ///   - session: a project that is open to be written in, not one that is only looked at.
+    ///   - model: nil to go without.
+    ///   - secondOpinion: another reader, such as the engine, that supports or questions what belongs together.
+    public init(
+        _ session: ProjectSession, model: ReadingModel?, secondOpinion: (any SecondOpinion)? = nil,
+        conditions: any ReadingConditions = MacConditions(), pace: ReadingPace = ReadingPace()
+    ) {
+        self.session = session
+        self.pace = pace
+        file = ReadingFile(session.folders.reading(session.project.id), project: session.project.id)
+        worker = ReadingWorker(model: model, secondOpinion: secondOpinion, conditions: conditions, pace: pace, file: file)
+        session.observe(self) { [weak self] in self?.projectChanged($0.previous) }
+        session.beforeClosing(self) { [weak self] in await self?.close() }
+        start()
+    }
+
+    /// Calls back after every change for as long as the owner lives.
+    public func observe(_ owner: AnyObject, _ tell: @escaping (Change) -> Void) {
+        observers.append(({ [weak owner] in owner }, tell))
+    }
+
+    private func tell(_ change: Change) {
+        observers.removeAll { $0.owner() == nil }
+        for observer in observers { observer.tell(change) }
+    }
+
+    // MARK: What a screen asks for
+
+    /// Whether the reading is about the text as it is now.
+    public var isCurrent: Bool { reading.map { session.project.readsTheSame(as: $0.project) && session.project.saysTheSame(as: $0.project) } ?? false }
+
+    /// What is left to ask, without what was just answered or put off.
+    public var questions: [BookQuestion] { (reading?.questions ?? []).filter(isOpen) }
+
+    /// The same for one card.
+    public func questions(about id: ItemID) -> [BookQuestion] { (reading?.questions(about: id) ?? []).filter(isOpen) }
+
+    private func isOpen(_ question: BookQuestion) -> Bool {
+        if postponed.contains(question.id) { return false }
+        guard let decisions = settled[question.id] else { return true }
+        // An undo takes the decision away, and the question is back.
+        return !session.project.decisions.contains { decisions.contains($0.id) }
+    }
+
+    /// Where words of the reading are in the text now. Cheap enough to ask for everything on the screen.
+    public func place(of passage: Passage) -> FollowedPassage {
+        guard let reading else { return FollowedPassage(passage: nil, section: nil, isBeingReadAgain: true) }
+        let follower = self.follower ?? Follower(from: reading, to: session.project)
+        self.follower = follower
+        return follower.follow(passage)
+    }
+
+    func postpone(_ question: BookQuestion) {
+        postponed.insert(question.id)
+        tell(.reading)
+    }
+
+    func settled(_ question: BookQuestion, by decisions: [DecisionID]) {
+        settled[question.id] = decisions
+        tell(.reading)
+    }
+
+    // MARK: When to read
+
+    /// Stops asking the model until `resume`. What plain rules can find is found all the same.
+    public func pause() { setPaused(true) }
+    public func resume() { setPaused(false) }
+
+    private func setPaused(_ isPaused: Bool) {
+        guard self.isPaused != isPaused else { return }
+        self.isPaused = isPaused
+        start(isPaused: isPaused)
+    }
+
+    private func projectChanged(_ previous: Project) {
+        follower = nil
+        let project = session.project
+        if !project.readsTheSame(as: previous) {
+            start(after: pace.pause)
+        } else if !project.saysTheSame(as: previous) {
+            // An answer. The author is looking at the card, so there is nothing to wait for.
+            start(isWaitedFor: true)
+        }
+        if reading != nil { tell(.reading) }
+    }
+
+    private func start(after pause: Duration = .zero, isWaitedFor: Bool = false, isPaused: Bool? = nil) {
+        if isClosed { return }
+        isAtRest = false
+        running?.cancel()
+        let earlier = running, file = self.file
+        running = Task(priority: isWaitedFor ? .userInitiated : .utility) {
+            // Never two at once.
+            await earlier?.value
+            if let isPaused { await Task.detached { file.change { $0.isPaused = isPaused } }.value }
+            if pause > .zero {
+                try? await Task.sleep(for: pause)
+                if !Task.isCancelled { try? await Task.sleep(for: worker.rest) }
+            }
+            if !Task.isCancelled { await read() }
+        }
+    }
+
+    private func read() async {
+        while !Task.isCancelled {
+            guard let new = await worker.workOut(session.project), !Task.isCancelled else { break }
+            show(new)
+            guard await ask() else { break }
+        }
+        // Stopped or done: what was answered is safe either way.
+        let file = self.file
+        await Task.detached(priority: .utility) { file.save() }.value
+        if !Task.isCancelled { isAtRest = true }
+    }
+
+    /// Asks the model until there is enough for another result.
+    /// - Returns: false when there is nothing more to do.
+    private func ask() async -> Bool {
+        while !Task.isCancelled {
+            let step = await worker.ask(near: session.memory.place.flatMap { SectionID($0.section) })
+            var waiting: Waiting?
+            if case .wait(let reason) = step { waiting = reason }
+            let progress = await worker.progress(waiting)
+            if Task.isCancelled { return false }
+            show(progress)
+            switch step {
+            case .answered, .passed: show(.ready)
+            case .workOut: return true
+            case .done, .stopped: return false
+            case .wait(.paused):
+                isPaused = true
+                return false
+            case .wait: try? await Task.sleep(for: pace.retry, tolerance: pace.retry / 4)
+            case .without(let state):
+                show(state)
+                // These don't change while the app is open.
+                if state == .none || state == .notOnThisMac { return false }
+                try? await Task.sleep(for: pace.retry, tolerance: pace.retry / 4)
+            }
+        }
+        return false
+    }
+
+    private func show(_ new: BookReading) {
+        reading = new
+        follower = nil
+        // The new reading knows the answers by itself. One that is still asked was not enough.
+        settled = [:]
+        tell(.reading)
+    }
+
+    private func show(_ new: ReadingProgress?) {
+        guard progress != new else { return }
+        progress = new
+        tell(.progress)
+    }
+
+    private func show(_ state: ModelState) {
+        guard let model = reading?.model, model != state else { return }
+        // It answers about a passage in another language, which says nothing about the book's own.
+        if state == .ready, case .unknownLanguage = model { return }
+        reading?.model = state
+        tell(.reading)
+    }
+
+    /// Stops for good without a last save, as when the power fails. For tests.
+    func stop() async {
+        isClosed = true
+        file.abandon()
+        running?.cancel()
+        await running?.value
+    }
+
+    /// The project closes. The session calls this by itself. It doesn't wait for a reading under way, only for what is
+    /// known to be written.
+    public func close() async {
+        if isClosed { return }
+        isClosed = true
+        running?.cancel()
+        let file = self.file
+        await Task.detached { file.save(isLast: true) }.value
+    }
+}

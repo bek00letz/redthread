@@ -1,0 +1,145 @@
+import ProjectModel
+import StoryFacts
+import StoryMemory
+import StoryTime
+
+/// Everything known about a book, all of it from one state of the text.
+///
+/// It never changes. The next reading is another value, so a screen that keeps to one never shows a mix of two.
+public struct BookReading: Sendable {
+    /// Paragraphs the model hasn't read as they are now.
+    public struct Gap: Hashable, Sendable {
+        public enum Reason: Hashable, Sendable {
+            /// It is still to come. `BookReading.model` says if there is something in the way.
+            case notYet
+            /// The model would not read it, or its answer made no sense. It is not asked again until the words change.
+            case refused
+            case unknownLanguage(LanguageTag)
+        }
+
+        public var section: SectionID
+        public var blocks: [BlockID]
+        public var reason: Reason
+    }
+
+    /// The project as it was read.
+    public let project: Project
+    /// People and places, what is inside what, and nothing the author hasn't confirmed as more than likely.
+    public let record: StoryRecord
+    /// Dates and ages, and where they are in time.
+    public let timeline: Timeline
+    /// What the book says about people and places.
+    public let facts: FactReading
+    /// Everything only the author can settle, in reading order. `BookReader.questions` leaves out what was just answered.
+    public let questions: [BookQuestion]
+    /// People and places in an order that stays: who was there keeps their place, and new ones come in where the story has them.
+    public let order: [ItemID]
+    /// What the model hasn't read.
+    public let gaps: [Gap]
+    /// Languages the rules for facts or dates don't know. Nothing was looked for in them.
+    public let unknownLanguages: Set<LanguageTag>
+    /// Answers whose words are gone from the text. They still stand in the project; ask the author.
+    public let lostAnswers: [Decision]
+    public internal(set) var model: ModelState
+
+    /// Which identity those have now who were found to be somebody else.
+    let successors: [ItemID: ItemID]
+    /// The section of every paragraph, also of those in footnotes and captions.
+    let homes: [BlockID: SectionID]
+
+    /// Whether a model has read all of it.
+    public var isComplete: Bool { gaps.isEmpty && facts.open.isEmpty }
+
+    /// Who an identity means in this reading. A card keeps the one it was opened with, also when two turned out to be one.
+    public func current(_ id: ItemID) -> ItemID {
+        var id = project.item(id)?.id ?? id
+        var steps = 0
+        while let next = successors[id], steps < successors.count {
+            id = next
+            steps += 1
+        }
+        return id
+    }
+
+    public func entity(_ id: ItemID) -> StoryEntity? { record.entity(current(id)) }
+    public func facts(about id: ItemID) -> [Fact] { facts.facts(about: .item(current(id))) }
+    /// Everything to ask on one card.
+    public func questions(about id: ItemID) -> [BookQuestion] { questions.filter { $0.about.contains(current(id)) } }
+}
+
+extension BookReading {
+    /// - Parameter previous: what is shown now. Identities and order go on from there.
+    init(
+        _ project: Project, memory: Reading, time: TimeReading, timeline: Timeline, facts: FactReading, setAside: [String: SuggesterProblem],
+        model: ModelState, after previous: BookReading?
+    ) {
+        self.project = project
+        self.record = memory.record
+        self.timeline = timeline
+        self.facts = facts
+        self.model = model
+        gaps = memory.open.map { open in
+            let reason: Gap.Reason = switch setAside[open.id] {
+            case nil: .notYet
+            case .unsupportedLanguage: .unknownLanguage(open.request.language)
+            default: .refused
+            }
+            return Gap(section: open.section, blocks: open.blocks, reason: reason)
+        }
+        unknownLanguages = facts.report.unknownLanguages.union(time.unknownLanguages)
+
+        var homes: [BlockID: SectionID] = [:], position: [BlockID: Int] = [:]
+        for id in project.outline.all {
+            for block in project.sections[id]?.everyBlock ?? [] {
+                position[block.id] = homes.count
+                homes[block.id] = id
+            }
+        }
+        self.homes = homes
+        questions = BookQuestion.all(memory.record, facts, timeline).enumerated().sorted { one, two in
+            func place(_ question: BookQuestion) -> (Int, Int) {
+                question.passages.first.map { (position[$0.block] ?? .max, $0.range.lowerBound) } ?? (.max, 0)
+            }
+            return (place(one.element).0, place(one.element).1, one.offset) < (place(two.element).0, place(two.element).1, two.offset)
+        }.map(\.element)
+        lostAnswers = project.lostDecisions(memory.report, facts.report, timeline)
+
+        let known = Set(record.entities.map(\.id))
+        var successors = previous?.successors ?? [:]
+        for old in previous?.record.entities ?? [] where !known.contains(old.id) {
+            // Whoever has the name now, if that is one and no more.
+            let heirs = record.entities(named: old.label, in: old.world)
+            if heirs.count == 1 { successors[old.id] = heirs[0].id }
+        }
+        // Somebody who is back is themselves again.
+        self.successors = successors.filter { !known.contains($0.key) }
+
+        var order = (previous?.order ?? []).filter(known.contains)
+        var placed = Set(order), before: ItemID?
+        for entity in record.entities {
+            if placed.insert(entity.id).inserted {
+                let index = before.flatMap(order.firstIndex).map { $0 + 1 } ?? 0
+                order.insert(entity.id, at: index)
+            }
+            before = entity.id
+        }
+        self.order = order
+    }
+}
+
+extension ProjectSection {
+    /// Every paragraph, with those in footnotes and captions after the one that holds them.
+    var everyBlock: [TextBlock] { blocks.flatMap(\.withInner) }
+}
+
+extension TextBlock {
+    fileprivate var withInner: [TextBlock] {
+        [self] + inlines.flatMap { inline in
+            switch inline {
+            case .footnote(let footnote): footnote.content.flatMap(\.withInner)
+            case .picture(let picture): picture.caption.flatMap(\.withInner)
+            case .text, .unknown: [TextBlock]()
+            }
+        }
+    }
+}
