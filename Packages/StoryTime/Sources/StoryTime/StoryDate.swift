@@ -171,6 +171,16 @@ public struct StoryDate: Hashable, Sendable, CustomStringConvertible {
     }
 }
 
+extension StoryDate {
+    /// Whether these words can stop being true when the story moves, wherever they are on the timeline. "On Monday"
+    /// can't, and "in May" only when the move isn't whole years.
+    func mayBreak(with shift: Shift) -> Bool {
+        if years != nil || decade != nil || weekday != nil && day != nil { return true }
+        guard let month else { return false }
+        return !shift.isWholeYears || month == 2 && day == 29
+    }
+}
+
 /// How far the anchor moved. Always worked out from the words in the text, never added up from earlier moves.
 struct Shift: Hashable, Sendable {
     var years = 0
@@ -190,6 +200,7 @@ struct Shift: Hashable, Sendable {
     }
 
     var isNothing: Bool { years == 0 && months == 0 && days == 0 }
+    var isWholeYears: Bool { months == 0 && days == 0 }
 
     func callAsFunction(_ range: ClosedRange<DayNumber>) -> ClosedRange<DayNumber> {
         func move(_ day: DayNumber) -> DayNumber { Days.adding(years: years, months: months, to: day) + days }
