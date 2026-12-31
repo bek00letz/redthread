@@ -15,10 +15,13 @@ public final class FileKeeper: Sendable {
     private let folders: WorkFolders
     /// The journal of the session that saves. What is in it is open here.
     private let journal: URL?
+    /// Which file it is that is saved. Nil for a copy that nobody goes on in.
+    private let book: BookFile?
 
-    init(_ folders: WorkFolders, journal: URL? = nil) {
+    init(_ folders: WorkFolders, journal: URL? = nil, book: BookFile? = nil) {
         self.folders = folders
         self.journal = journal
+        self.book = book
     }
 
     /// Saves a copy of the project and returns it with the state its file is now in.
@@ -44,7 +47,9 @@ public final class FileKeeper: Sendable {
             // more: then the bar doesn't say later that it was kept.
             let kept = isNewPlace ? nil : KeptParts(project, at: url, in: folders)
             try? kept?.write(package)
+            let before = FileIdentity(of: url)
             try package.save(to: url, options: options)
+            book?.saved(over: before, at: url, isNewPlace: isNewPlace)
             kept?.settle(package)
             latest = package
             return package

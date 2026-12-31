@@ -152,6 +152,18 @@ public enum SectionNames {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
+    /// "chapters", "acts".
+    public static func many(_ role: SectionRole) -> String {
+        let name = name(of: role).lowercased()
+        if name.hasSuffix("s") { return name }
+        return name.hasSuffix("y") ? name.dropLast() + "ies" : name + "s"
+    }
+
+    /// "1 chapter", "41 chapters".
+    public static func counted(_ count: Int, _ role: SectionRole) -> String {
+        count == 1 ? "1 \(name(of: role).lowercased())" : "\(count.formatted()) \(many(role))"
+    }
+
     /// Whether a project is a novel, a screenplay or a play, as a menu calls it.
     public static let kindOfProject = "Kind of project"
     public static func name(of form: FormID) -> String {

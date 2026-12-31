@@ -1,5 +1,6 @@
 import Foundation
 import ProjectModel
+import ProjectSession
 import StoryReading
 
 /// How far the reading is, and what is missing, in words. Never a warning: what the rules find is there either way.
@@ -23,10 +24,11 @@ public struct ReadingWords: Hashable, Sendable {
             return
         }
         if let progress {
-            let chapters = "\(progress.sectionsRead.formatted()) of \(progress.sections.formatted())"
+            let usual = ProjectForm.named(reading.project.form).usualSection.role
+            let chapters = "\(progress.sectionsRead.formatted()) of \(SectionNames.counted(progress.sections, usual))"
             line = switch progress.waiting {
-            case nil: "Reading, \(chapters) chapters"
-            case .paused: "Paused, \(chapters) chapters"
+            case nil: "Reading, \(chapters)"
+            case .paused: "Paused, \(chapters)"
             case .lowPowerMode: "Waiting, Low Power Mode is on"
             case .lowBattery: "Waiting until your Mac charges"
             case .hot: "Waiting until your Mac cools down"
