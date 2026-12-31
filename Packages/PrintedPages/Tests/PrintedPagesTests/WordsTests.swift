@@ -114,7 +114,7 @@ import Testing
 
     @Test func whatIsNotShownIsSaid() throws {
         var book = Book(), other = Book("Another")
-        let gull = AssetNames.name(of: Data("gull".utf8), type: "png")
+        let gull = try #require(AssetName(data: Data("gull".utf8), fileExtension: "png"))
         let picture = Picture(id: book.ids.make(), asset: gull, placement: .inText, alternativeText: "A gull", caption: [book.block("The gull")])
         let nested = Footnote(id: book.ids.make(), content: [book.block("Inside")])
         let note = Footnote(id: book.ids.make(), content: [TextBlock(header: BlockHeader(id: book.ids.make()), inlines: [.text("Outside", .none), .footnote(nested)])])

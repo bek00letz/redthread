@@ -27,7 +27,15 @@ import Testing
         try book.add("The crossing", .chapter, [blocks])
         let pages = try PrintedPages(book.project, design: .book(.a5))
         try #require(pages.font == "STIXTwoText Version 2.13 b171")
-        #expect(pages.lines(pages.pages[1]) == [])
+        #expect(pages.lines(pages.pages[1]) == [
+            "Chapter 1", "The crossing",
+            "Nobody in Marrow End could remember a tide going out so far. By", "seven the boats lay on their sides in the mud like tired animals, and be-",
+            "yond them, where there should have been water, the old road had come", "up: two lines of black posts, and between them stones laid by people",
+            "whose names were on no register in the parish.",
+            "Ilse Varga stood on the harbour wall with her shoes in her hand. She", "had been told about the road all her life. Her aunt used to say it went to",
+            "Saint Orrin and back in the time it takes to boil a ham, and that only a", "fool would try it without somebody waiting at the other end.",
+            "Nobody was waiting at the other end. That was rather the point.",
+        ])
     }
 
     @Test func manuscriptLinesAreAlwaysTheSame() throws {
@@ -36,14 +44,29 @@ import Testing
         try book.add("The crossing", .chapter, [blocks])
         let pages = try PrintedPages(book.project, design: .manuscript(.a4))
         try #require(pages.font == "TimesNewRomanPSMT Version 5.01.4x")
-        #expect(pages.lines(pages.pages[1]) == [])
+        #expect(pages.lines(pages.pages[1]) == [
+            "Chapter 1", "The crossing",
+            "Nobody in Marrow End could remember a tide going out so far. By seven the boats",
+            "lay on their sides in the mud like tired animals, and beyond them, where there should have",
+            "been water, the old road had come up: two lines of black posts, and between them stones laid",
+            "by people whose names were on no register in the parish.",
+            "Ilse Varga stood on the harbour wall with her shoes in her hand. She had been told",
+            "about the road all her life. Her aunt used to say it went to Saint Orrin and back in the time",
+            "it takes to boil a ham, and that only a fool would try it without somebody waiting at the", "other end.",
+            "Nobody was waiting at the other end. That was rather the point.",
+        ])
     }
 
     @Test func pagesEndWhereTheyAlwaysDid() throws {
-        let project = try long(120)
-        let book = try PrintedPages(project, design: .book(.a5)), manuscript = try PrintedPages(project, design: .manuscript(.letter))
-        #expect(book.pages.map(\.lines.count) == [])
-        #expect(manuscript.pages.map(\.lines.count) == [])
+        var novel = Book(), typed = Book()
+        // Five lines, and then four and one again and again. A page of a book has room for 32, the first of a chapter for 22.
+        let first = novel.block(Self.story[0]), rest = (0..<40).map { novel.block(Self.story[1 + $0 % 2]) }
+        try novel.add("The crossing", .chapter, [[first] + rest])
+        #expect(try PrintedPages(novel.project, design: .book(.a5)).pages.map(\.lines.count) == [2, 2 + 22, 32, 31, 20])
+        // Four, four and one. A sheet has room for 28, the first for 21, and no last line of a paragraph goes over alone.
+        let all = (0..<36).map { typed.block(Self.story[$0 % 3]) }
+        try typed.add("The crossing", .chapter, [all])
+        #expect(try PrintedPages(typed.project, design: .manuscript(.a4)).pages.map(\.lines.count) == [2, 2 + 20, 27, 27, 27, 7])
     }
 
     @Test func twoRunsGiveTheSamePages() async throws {
@@ -143,6 +166,7 @@ import Testing
             let place = try #require(pages.lines(page).firstIndex(of: "Later."))
             let isSigned = pages.pages.contains { pages.lines($0).contains("*") }
             if isSigned { signs += 1 } else {
+                try #require(place > 0, "\(count)")
                 #expect(abs(page.lines[place].y - page.lines[place - 1].y - 2 * pages.design.leading) < 0.01, "\(count)")
             }
         }
@@ -221,6 +245,16 @@ import Testing
             let pages = try PrintedPages(book.project, design: .book(.a5))
             #expect(pages.pages.flatMap(\.lines).contains(where: \.endsInHyphen) == breaks)
         }
+    }
+
+    /// The author's own places to break a word are seen only where one is used.
+    @Test func softHyphensStayHidden() throws {
+        var book = Book(language: "x-invented")
+        try book.add("One", "un\u{AD}usual", "unusual", Array(repeating: "remem\u{AD}bering", count: 80).joined(separator: " "))
+        let pages = try PrintedPages(book.project, design: .book(.a5)), lines = pages.pages[1].lines.dropFirst(2)
+        let ends = lines.prefix(2).map { pages.edges($0) }.map { $0.end - $0.start }
+        #expect(abs(ends[0] - ends[1]) < 0.01)
+        #expect(lines.contains(where: \.endsInHyphen))
     }
 
     @Test func rightToLeftStartsAtTheRight() throws {

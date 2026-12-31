@@ -10,7 +10,7 @@ struct RandomBook {
 
     init(seed: UInt64) { (dice, ids) = (Dice(seed), IdentityMaker(Dice(seed &+ 1_000_003))) }
 
-    private static let gull = AssetNames.name(of: Data("gull".utf8), type: "png")
+    private static let gull = AssetName(data: Data("gull".utf8), fileExtension: "png")!
     private static let words = [
         "the ", "salt ", "ferry ", "Ilse", "’s ", "lamp, ", "“No,” ", "said ", "— ", "word—word ", "e\u{301}t\u{E9} ", "un\u{AD}usual ", "\u{A0}", "  ", " ", "remembering ",
         "чайка ", "Ильза ", "înger ", "țară ", "שלום ", "הגשם ", "مرحبا ", "東京 ", "ひかり、", "서울 ", "🦦 ", "👩‍👩‍👧 ", "<b> ", "1984 ", "\u{200F}", "x\u{2060}y ", "\u{85}",
