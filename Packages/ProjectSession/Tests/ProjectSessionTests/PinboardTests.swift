@@ -135,4 +135,22 @@ struct PinboardTests {
         await session.close()
         #expect(desk.unnamedText() == "")
     }
+
+    @Test("A chapter that is deleted leaves its title on its card, in the same undo", arguments: [false, true])
+    func goneCard(isBoardLate: Bool) async throws {
+        let (session, url) = try open(), chapter = try #require(session.chapters.last)
+        try session.addPin(.card(.section(chapter)), at: origin)
+        try session.change("Rename") { project, _ in try project.updateSection(chapter) { $0.title = "The last crossing" }; return nil }
+        try await session.save(to: url)
+        if isBoardLate { _ = try lateBoard(session, url) }
+        let before = session.project
+        try session.change("Delete chapter") { project, _ in _ = try project.deleteSection(chapter); return nil }
+        let pin = try #require(session.project.board?.pins.first)
+        #expect(session.project.belongings.shown(by: pin) == nil)
+        // While another board is still to come, this one stays as it was. Deleting a chapter is no word about the board.
+        #expect((pin.shows == .card(.section(chapter), name: "The last crossing")) == !isBoardLate && !session.isHeldUp)
+        #expect(!isBoardLate || session.project.board == before.board)
+        session.undo()
+        #expect(session.project == before)
+    }
 }
