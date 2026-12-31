@@ -4,20 +4,19 @@ Status: finds people and places, without an interface. The code is in `Packages/
 
 ## How it reads
 
-1. The text is cut into pieces of a few paragraphs. A model is asked who and what is named in each. The question holds nothing but the piece, so an answer stays good until those words change.
+1. Plain rules go through the whole book and suggest names. That takes seconds and needs no model. See [Rules first](#rules-first).
+2. A model adds what they missed. The text is cut into pieces of a few paragraphs, and it is asked who and what is named in each. The question holds nothing but the piece, so an answer stays good until those words change.
    Apple's model is asked for plain lines ("person: Mr. Pell"), and once more about words that look like a name and were left out ("Winnie = Winifred"). See [How Apple's model is asked](#how-apples-model-is-asked).
-2. Every suggestion is looked for in the text. What is not there is set aside.
-3. Plain search finds every mention: paragraph, range and exact words.
-4. Plain rules decide which names belong together. All of this is worked out again from the whole text each time, so a small change gives the same result as a first reading.
-5. The author's answers are applied. They always win.
-
-Where no model will read a passage, plain rules suggest names in step 1 instead. Everything after that is the same. See [Without a model](#without-a-model).
+3. Every suggestion is looked for in the text. What is not there is set aside.
+4. Plain search finds every mention: paragraph, range and exact words.
+5. Plain rules decide which names belong together. All of this is worked out again from the whole text each time, so a small change gives the same result as a first reading.
+6. The author's answers are applied. They always win.
 
 `MemoryReader.read` takes a `Project`, the answers and the cache of the last reading. It returns a `StoryRecord`, a report and the next cache. It never fails: without a model it uses the project's own items, the answers, older suggestions and what plain rules find, and the report lists what was not read.
 
-With `isAsking: false` it asks nothing and lists in `open` what is left, for whoever asks at their own pace. `obstacle` tells it which passages no model is going to read. `Packages/StoryReading` does that for the app ([READING.md](READING.md)) and keeps the cache on this Mac.
+With `isAsking: false` it asks nothing and lists in `open` what is left, for whoever asks at their own pace. `Packages/StoryReading` does that for the app ([READING.md](READING.md)) and keeps the cache on this Mac.
 
-**App:** show `report.unread` in plain words. `wasSearched` says that plain rules looked there; it is still unread. Show `report.unplacedAnswers` as answers to look at again.
+**App:** show `report.unread` in plain words. It lists what no model has read, also where the rules found somebody. Show `report.unplacedAnswers` as answers to look at again.
 
 ## What the three states mean
 
@@ -50,34 +49,37 @@ With `isAsking: false` it asks nothing and lists in `open` what is left, for who
 
 **App:** put the best supported cases first and let the author settle many at once. When the author confirms someone, make a project item with the same identity, so it no longer depends on the cache.
 
-## Without a model
+## Rules first
 
-An older Mac, Apple Intelligence switched off or still downloading, a language the model doesn't know, a passage it refuses or fails at twice: there `NameFinder` looks for names by plain rules and with the Mac's own word tagger. No model, no network.
+`NameFinder` looks for names by plain rules and with the Mac's own word tagger, always and in the whole book. No model, no network. So there is a list after seconds, also on an older Mac, with Apple Intelligence switched off, or while a model is still downloading. The model then reads passage by passage and adds names used once, nicknames, places, and what an unknown name is.
 
-**It speaks only where no model will.** One that is still downloading is no model yet, because a download can hang for ever. While one is there and on its way through the book, busy, late, paused or waiting for power, the passages ahead of it show nothing from the rules, so no name appears only to go again.
+**What the rules found never goes because of a model.** It depends on the text alone.
 
-| A name the rules found | |
+| The model | What happens to a name the rules found |
 |---|---|
-| Stands in a passage a model will still read | Not shown, unless it was shown before |
-| Was shown before, and a model may still read it | Stays, with its identity, until the model has read every passage it is written in. Then the model's answer counts |
-| Was left out by a model wherever it read it | Not shown, also not in a refused passage |
-| Anything else | Shown |
+| Names it too | Stays, now with both reasons, `modelSuggests` and `plainRules` |
+| Says what an unknown one is | Gets that kind, and the question is gone |
+| Leaves it out, or never read the passage | Nothing. Silence is no answer, so it is no question either |
+| Takes a person for a place, or the other way round | The author is asked: person, place or neither? |
+| Was asked about this very word, said "neither", and names it nowhere | The author is asked the same |
+| Reads it longer or shorter: "Kelpie rock" for Kelpie, "Munich" for "Left Munich" | The same card under the better name. Shorter only if the first word always begins a sentence, or the model said that it is no name |
 
-What the author has answered never goes.
+- **The card stays** through all of this, with its identity and its place in the list.
+- **The author's answer beats both,** whether they agree or not. What was said about one name of somebody holds for all their names, and the question doesn't come back.
+- **The model never sees the rules' list before it reads.** Its answer is its own, so that agreeing means something. Adding the rules' names to the second question, about words it left out, was tried on the texts seen before. It found nobody new and brought one slip, because that question already has every word with a capital inside a sentence. So it was left out.
+- **What only the rules have read still counts as unread,** in `report.unread` and in `gaps`.
 
 **It looks, then it chooses.** Looking counts how each word with a capital is used in a passage: inside a sentence or at its start, after "the", after "said", after "Mrs.", before "Road", after "in", above lines in a script. That is kept in the cache, so an unchanged passage is not looked at again. Choosing weighs the counts of the whole book, afresh each time.
 
 | Kept | Left out |
 |---|---|
 | Used as a name more than once | The first word of a sentence, unless something else speaks for it |
-| Once, but as only a name is: "said Mara", "Dr. Thole", "Sallow Road" | Days, months, feasts, peoples, titles alone |
+| Once, but as only a name is: "said Mara", "Dr. Thole", "Sallow Road" | Days, months, feasts, peoples, titles alone, words with a number ("Room 12") |
 | Once inside a sentence, if the Mac's tagger calls it a name | Headings, signs in capitals, families ("the Fenns") |
 
 - **The rest goes to `report.passedOver`** and nowhere else: words seen once with nothing to speak for them. **App:** don't show them as found.
 - **Nothing it finds is certain.** The reason is `plainRules`.
 - **Where nothing shows if it is somebody or somewhere, it says so.** The kind is `.unknown` with the reason `kindUnknown`, and the author gets "person, place or neither?". The Mac's tagger often takes a person for a place, so its word never makes a place.
-- **The passage still counts as unread.** A model reads it as soon as there is one. Whoever both found keeps their identity.
-- **It adds nothing where a model has read.** That was measured on every marked text except the third set: beside Apple's answers it brought four names more, lost one, took two wrong ones away and added two. Too little for a second voice in every passage.
 
 ### How well
 
@@ -85,12 +87,18 @@ Counted is every way a name is written, once in each text. *Asked* means found, 
 
 | Texts and who read them | People: right | asked | wrong kind | missed | Places: right | asked | wrong kind | missed | No name: listed | asked |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| **Third set, plain rules** | **33** | **6** | **0** | **10** | **8** | **8** | **1** | **3** | **4** | **0** |
-| **Third set, Apple's model** | **40** | **6** | **0** | **3** | **18** | **0** | **0** | **2** | **12** | **1** |
-| Texts seen before, plain rules | 168 | 32 | 0 | 30 | 57 | 18 | 3 | 10 | 1 | 2 |
-| Texts seen before, Apple's model | 204 | 18 | 0 | 8 | 85 | 0 | 1 | 2 | 20 | 1 |
+| Seen texts, rules alone | 168 | 32 | 0 | 30 | 57 | 18 | 3 | 10 | 1 | 2 |
+| Seen texts, Apple's model alone | 204 | 18 | 0 | 8 | 85 | 0 | 1 | 2 | 20 | 1 |
+| **Seen texts, rules and then the model** | **205** | **19** | **0** | **6** | **83** | **5** | **0** | **0** | **18** | **2** |
+| Third set, rules alone | 33 | 6 | 0 | 10 | 8 | 8 | 1 | 3 | 4 | 0 |
+| Third set, Apple's model alone | 42 | 6 | 0 | 1 | 18 | 0 | 0 | 2 | 13 | 1 |
+| **Third set, rules and then the model** | **42** | **6** | **0** | **1** | **17** | **1** | **0** | **2** | **12** | **2** |
 
-The third set is a story and 13 passages, written and marked before the finder and scored once, after it was committed. The rules were not changed after that. Later the unknown kind became a type of its own, which joins fewer names whose kind nobody knows. It left the third set as it was and settled one more name in the others. The same agent wrote both, so it is a check, not proof. In the story alone the rules found 15 of 16 people and all ten places, one of them as a person. In the short passages, where most names stand once, they missed 9 of 33 people.
+**What the rules first bring is a list within seconds, not better accuracy.** In the end it is about as good as the model alone: a few names fewer are missed, and a few more places are asked about, because the two don't agree on them.
+
+**There is no unseen text left.** The third set is a story and 13 passages, written and marked before the finder. Its score for the rules alone was taken once, after the rules were committed. One rule came later, for "Room 12", and changed no figure. For rules and model together it counts as seen: that an extra word in front of a name goes when the model says it is no name ("the Beethoven Odile") was settled with this set in sight. The model alone has 42 people there instead of the 40 first published, because one passage, a script, was cut into parts that had never been recorded and so counted as refused. The same agent wrote the rules and the texts, so all of this is a check, not proof.
+
+In the story of that set the rules alone found 15 of 16 people and all ten places, one of them as a person. In the short passages, where most names stand once, they missed 9 of 33 people.
 
 The other texts are the second story, the 49 passages, three openings of novels in the public domain and a page in two alphabets. The rules were worked out on them, so those figures flatter the rules. `swift run -c release TryNames` prints every table and every slip.
 
@@ -115,7 +123,7 @@ In "Pride and Prejudice" (121,730 words) it finds the people and places a reader
 
 ## Scores
 
-"Same person" counts the links between names in the answers. The second story was written before the code and scored once the code was committed. The agent that wrote the code also wrote that story, its marks and its answers, so it is a check, not proof. Every run shows the full tables.
+"Same person" counts the links between names in the answers. The second story was written before the code and scored once the code was committed. The agent that wrote the code also wrote that story, its marks and its answers, so it is a check, not proof. Plain rules went first in all of them but the typed answers. Every run shows the full tables.
 
 There are no author answers in these, so nothing is certain. How many of the likely ones are right is what matters.
 
@@ -127,7 +135,7 @@ There are no author answers in these, so nothing is certain. How many of the lik
 | | Place inside place | 0 | 0 | 1 | 1 |
 | Second, Apple's model | Same person | 7 | 0 | 4 | 4 |
 | | Place inside place | 1 | 0 | 0 | 0 |
-| | Single mentions | 44 | 2 | 4 | 0 |
+| | Single mentions | 43 | 2 | 5 | 0 |
 | Second, Apple's model as first asked (typed answers) | Same person | 8 | 0 | 2 | 5 |
 | | Place inside place | 0 | 0 | 0 | 1 |
 | | Single mentions | 36 | 5 | 3 | 7 |
@@ -137,7 +145,7 @@ There are no author answers in these, so nothing is certain. How many of the lik
 
 The practice story scores the same both ways, 2, 0, 0, 3 and 0, 0, 0, 2.
 
-With Apple's model two of 46 likely mentions are wrong: the girl Petra taken for the doctor Petra, and "the woman" for somebody. With typed answers it was five of 41.
+With Apple's model two of 45 likely mentions are wrong: the girl Petra taken for the doctor Petra, and "the woman" for somebody. With typed answers it was five of 41.
 
 The rules were changed twice after the second story was first scored, so it is no longer unseen. First, a word without a capital ("girl", from "the Vance girl") was no longer taken for a surname. Then certainty was left to the author, after other sentences showed the old rules certain and wrong. That moved one right mention to a question and corrected none.
 

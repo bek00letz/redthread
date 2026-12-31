@@ -63,7 +63,7 @@ A date without a year, or a decade, that was understood but has no place on the 
 
 Words are named only if the move can make them wrong. A weekday alone never is. A month without a year is named only when the move isn't whole years. "Friday, 7 June" and "29 February" always are.
 
-Left out, each with its reason in `otherUse`: a house ("1911 Mill Lane"), an amount ("1900 people", "1850 metres", "1911%"), money ("paid 1850"), a label ("Room 1812", "Flight 2035"), and a number in a name the memory knows. After "in", "by", "before" and the like only money and measures are left out, because "by 2040 people had forgotten" can be read both ways.
+Left out, each with its reason in `otherUse`: a house ("1911 Mill Lane", also if the memory knows Mill Lane), an amount ("1900 people", "1850 metres", "1911%"), money ("paid 1850"), a label ("Room 1812", "Flight 2035"), and a number in a name the memory knows. After "in", "by", "before" and the like only money and measures are left out, because "by 2040 people had forgotten" can be read both ways.
 
 **Still listed though it may be no date:** things counted that aren't in the word list ("2040 cars"), a street or people after "in" or "by", and numbers beside words the rules don't know. Answering `.notADate` removes one for good. Answering `.realHistory` or `.anchor` makes it a date. Seasons are not listed: "in winter" is as true in one year as in another.
 
@@ -117,7 +117,7 @@ Nothing that only looks like a mistake was asked about (0 of 8).
 - **Reported words count as speech,** so what a passport or a gravestone "said" is never compared.
 - **A flashback without a sign** ("In the photo Ada was four") can put an age in the wrong year. It isn't asked about unless the date is in the same paragraph.
 - Hours and minutes as distances are not looked for, and "8.35 p.m." with a full stop between the numbers is missed.
-- Leaving and arriving count only with a place or nothing before the date. "She left the house on 3 April" is no journey, so an arrival before it is not asked about.
+- Leaving and arriving count only with a place, a name nobody knows more about, or nothing before the date. "She left the house on 3 April" is no journey, so an arrival before it is not asked about.
 - Dates in an invented calendar are not found. Distances and ages still work there. A year like 1200 in such a calendar is taken for ours until the author says it's no date. Decided for later: a switch for each story world that says its calendar is invented, so its years are never read as ours.
 - Two people the memory joined by mistake can lead to a wrong question about age.
 - English only. Another language is one more `TimeLanguage`: words and patterns, no code. Languages that don't put spaces between words would need more.

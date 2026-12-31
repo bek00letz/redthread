@@ -50,7 +50,7 @@ var isWhole = true
 for story in stories where isWanted(story.name) {
     let recorder = Recorder()
     let clock = ContinuousClock.now
-    let reading = await MemoryReader(suggester: recorder, finder: nil).read(story.project)
+    let reading = await MemoryReader(suggester: recorder).read(story.project)
     let problems = reading.report.unread.map(\.problem)
     print("\(story.name): \(reading.report.pieces) passages in \((ContinuousClock.now - clock).components.seconds) s, not read: \(problems.map(\.rawValue))")
     guard problems.allSatisfy({ [.refused, .unreadable, .unsupportedLanguage].contains($0) }) else {
@@ -65,6 +65,10 @@ for file in files where isWanted(file) {
     var score = PassageScore()
     for passage in try PracticePassage.passages(in: file) {
         do { score.add(passage, try await recorder.suggest(passage.request), nil) } catch { score.add(passage, nil, error as? SuggesterProblem ?? .failed) }
+        // Where the memory cuts a passage, it asks about the parts.
+        for part in await MemoryReader(suggester: nil, finder: nil).read(passage.story.project).open where part.request != passage.request {
+            _ = try? await recorder.suggest(part.request)
+        }
     }
     print(PassageScore.head + "\n" + score.line(file))
     if recorder.recording.entries.allSatisfy({ [nil, .refused, .unreadable].contains($0.problem) }) {

@@ -20,7 +20,7 @@ It listens to the session and closes with it. **App:** make one for a project th
 - **Every key stops the model at once.** The question under way is lost and asked again later. Plain code that is already running ends its step away from the main thread.
 - **An answer from the author is read at once,** because they are looking at the card.
 - **The chapter the author is in comes first,** then its neighbours. New answers go into a result after five seconds or more, so that working out never takes more than about a tenth of the time.
-- **The model waits** in Low Power Mode, below 20 percent of battery without a cable, and when the Mac is hot. What plain rules can find about names already known, facts and dates is still found, after a longer pause.
+- **The model waits** in Low Power Mode, below 20 percent of battery without a cable, and when the Mac is hot. What plain rules can find about names, facts and dates is still found, after a longer pause.
 - It goes on where it stopped after quitting. Closing waits for no reading.
 
 ## One result
@@ -35,13 +35,13 @@ It listens to the session and closes with it. **App:** make one for a project th
 
 `progress` is nil unless the whole takes half a minute or more, so a changed scene never shows it. It gives a share, chapters read, a guess at the time left, and the reason if it is waiting. The share never goes back. `pause` and `resume` hold for the project on this Mac.
 
-Plain rules without a model take seconds and show no progress.
+Plain rules take seconds and show no progress.
 
 ## Who reads
 
-`reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. With anything but "ready" the plain search goes on alone and the text not read is in `gaps`.
+**Plain rules come first, a model adds to them.** The first result has the names the rules find in the whole book ([MEMORY.md](MEMORY.md#rules-first)), the dates and the facts. A model then reads passage by passage and adds what they missed. Nobody who is shown goes because of what it says or leaves out, and everyone keeps their card and their place in the list.
 
-**Without a model plain rules look for names** and find fewer than a model does ([MEMORY.md](MEMORY.md#without-a-model)). That text stays in `gaps`, and a model reads it as soon as there is one. The rules speak only where no model will: none, not on this Mac, switched off, still downloading, a language it doesn't know, a passage it refused, or one it failed at twice, until the next launch. While one is ready, busy, late, paused or waiting for power, only the names it has read are shown. When a model arrives, names from the rules stay until it has read every passage they are in. Dates are found all the same.
+`reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. It changes nothing about what the rules find. `gaps` lists what no model has read as it is now, also where the rules found somebody.
 
 A model is a value of `ReadingModel`: something that names, something that sorts phrases, and its state. Another model is another value. `secondOpinion` is the place for the engine. Neither is built.
 

@@ -69,6 +69,16 @@ enum PlainLines {
         return result
     }
 
+    /// The words it was asked about and called neither. A title is no name either way, so that says nothing.
+    static func notNames(in answer: String, about words: [String], beside names: [Suggestion.Name]) -> [String] {
+        let lines = answer.split(whereSeparator: \.isNewline)
+        return words.filter { word in
+            form(of: word) == .name && !names.contains { $0.written == word } && lines.contains { line in
+                line.hasPrefix(word) && line.dropFirst(word.count).drop { ":= ".contains($0) } == "neither"
+            }
+        }
+    }
+
     static func names(in answer: String, of passage: String) throws -> [Suggestion.Name] {
         var names: [Suggestion.Name] = [], understood = 0
         for line in answer.split(whereSeparator: \.isNewline) {

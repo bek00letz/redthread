@@ -12,9 +12,13 @@ import Testing
 private struct Told: NameSuggester {
     var names: [Suggestion.Name]
     var inside: [Suggestion.Inside] = []
+    var notNames: [String] = []
     let fingerprint = "told"
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
-        Suggestion(names: names.filter { request.passage.contains($0.written) }, inside: inside.filter { request.passage.contains($0.quote) })
+        Suggestion(
+            names: names.filter { request.passage.contains($0.written) }, inside: inside.filter { request.passage.contains($0.quote) },
+            notNames: notNames.filter { request.passage.contains($0) }
+        )
     }
 }
 
@@ -24,13 +28,13 @@ struct AnswerTests {
     init() throws { desk = try Desk() }
 
     /// A project with one paragraph for each text, each in a chapter of its own.
-    private func open(_ chapters: [String], _ names: [Suggestion.Name], inside: [Suggestion.Inside] = []) async throws -> BookReader {
+    private func open(_ chapters: [String], _ names: [Suggestion.Name], inside: [Suggestion.Inside] = [], notNames: [String] = []) async throws -> BookReader {
         var ids = IdentityMaker(Dice(3)), project = Project(id: ids.make(), title: "Trial")
         for text in chapters {
             let id = try project.addSection(role: .chapter, ids: &ids)
             try project.type(text, replacing: 0..<0, in: id, ids: &ids)
         }
-        let model = ReadingModel(names: Told(names: names, inside: inside), phrases: PracticeSorter(PracticeSuggester()))
+        let model = ReadingModel(names: Told(names: names, inside: inside, notNames: notNames), phrases: PracticeSorter(PracticeSuggester()))
         let reader = BookReader(try desk.open(project), model: model, conditions: Weather(), pace: .hurried)
         try await wait { reader.isAtRest }
         return reader
@@ -103,6 +107,24 @@ struct AnswerTests {
             default: #expect(reading.record.entities.isEmpty)
             }
             await reader.close()
+        }
+    }
+
+    /// Plain rules say person. A model says place, or that it is no name. The author has the last word, also with "not this one".
+    @Test func whereRulesAndModelDisagreeTheAuthorIsAskedOnce() async throws {
+        for (names, notNames) in [([Suggestion.Name("Mara", .place)], []), ([], ["Mara"])] {
+            for reply in [Reply.kind(.person), .kind(.place), .notAName, .notThisOne] {
+                let reader = try await open(["“No,” said Mara. They all liked Mara."], names, notNames: notNames)
+                let reading = try await settle(reader, reply) { isWho($0) { if case .kind = $0 { true } else { false } } }
+                let mara = reading.record.entities.first { $0.label == "Mara" }
+                switch reply {
+                case .kind(let kind): #expect(mara?.kind == .known(kind) && mara?.kindJudgement == .author)
+                case .notAName: #expect(mara == nil)
+                default: #expect(mara != nil)
+                }
+                #expect(reader.questions.isEmpty)
+                await reader.close()
+            }
         }
     }
 

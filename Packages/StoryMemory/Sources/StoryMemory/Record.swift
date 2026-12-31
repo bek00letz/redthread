@@ -60,7 +60,7 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case onlyOneInChapter
     case otherAlphabet
     case modelSuggests
-    /// Plain rules found it, and no model has read these words.
+    /// Plain rules found it. Together with `modelSuggests` the two agree, and neither knew what the other said.
     case plainRules
     case secondOpinionAgrees
     case textSaysInside

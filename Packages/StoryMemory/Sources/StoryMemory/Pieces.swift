@@ -152,8 +152,6 @@ public struct ReadingCache: Codable, Hashable, Sendable {
         /// Which suggester gave it.
         var asker: String
         var suggestion: Suggestion
-        /// Words that look like a name there, and that it didn't name. Nil until somebody looked.
-        var leftOut: [String]?
     }
 
     /// What the plain rules saw in a passage.
@@ -167,8 +165,6 @@ public struct ReadingCache: Codable, Hashable, Sendable {
 
     var answers: [String: Answer] = [:]
     var seen: [String: Seen] = [:]
-    /// Names that only the plain rules found and that were shown. They stay until a model has read everything they are in.
-    var shown: [String] = []
     /// Which identity each name was given, so it stays when names are added or lost.
     var identities: [String: UUID] = [:]
     /// Which one each name was given first. Two that were taken for one and are two again get their own back.
@@ -181,15 +177,8 @@ public struct ReadingCache: Codable, Hashable, Sendable {
         answers = try container.decode([String: Answer].self, forKey: .answers)
         // A file from before there were rules has none of it, and its answers are as good as ever.
         seen = try container.decodeIfPresent([String: Seen].self, forKey: .seen) ?? [:]
-        shown = try container.decodeIfPresent([String].self, forKey: .shown) ?? []
         identities = try container.decode([String: UUID].self, forKey: .identities)
         firstIdentities = try container.decode([String: UUID].self, forKey: .firstIdentities)
-    }
-
-    /// Notes which words a model passed over, once both it and the rules have read the same words.
-    mutating func noteLeftOut(_ key: String) {
-        guard let answer = answers[key], let seen = seen[key], seen.passage == answer.passage else { return }
-        answers[key]!.leftOut = seen.names.keys.filter { !answer.suggestion.names($0) }.sorted()
     }
 
     static func fingerprint(_ parts: String...) -> String {

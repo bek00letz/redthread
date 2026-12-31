@@ -24,6 +24,8 @@ struct Resolver {
     private var firstIdentities: [String: UUID]
     private var taken: Set<ItemID> = []
     private var setAside: [String] = []
+    /// What plain rules read as a longer name and a model as a shorter one, by the longer: "Left Munich" and "Munich".
+    private var shortened: [String: String] = [:]
 
     init(project: Project, blocks: [ReadBlock], answers: [AuthorAnswer], cache: ReadingCache, classes: KnownClasses) {
         self.classes = classes
@@ -56,10 +58,13 @@ struct Resolver {
         let ids = identify(grouping.groups, forms, rules, world)
         var questions: [MemoryQuestion] = []
         var places: [Int: [(hit: Hit, id: ItemID)]] = [:]
-        for (group, id) in zip(grouping.groups, ids) {
+        for (var group, id) in zip(grouping.groups, ids) {
             guard let id, let main = group.links.first else { continue }
-            // The kind comes from the name that shows it: "Corrin" shows nothing where "Mrs. Corrin" does.
-            let shown = group.links.first { judged[$0.form].0 == group.kind } ?? main
+            // What the author said about one of the names holds for all of them, whatever the others look like.
+            let said = group.links.first { judged[$0.form].1 == .author }
+            if let said { group.kind = judged[said.form].0 }
+            // Otherwise the kind comes from the name that shows it: "Corrin" shows nothing where "Mrs. Corrin" does.
+            let shown = said ?? group.links.first { judged[$0.form].0 == group.kind } ?? main
             let entity = self.entity(id, group, kind: judged[shown.form].1, grouping, world)
             record.entities.append(entity)
             if entity.kind == .known(.place) {
@@ -106,8 +111,18 @@ struct Resolver {
     ) -> Forms {
         var forms = Forms(blocks: blocks, world: world)
         for claim in claims.filter({ !$0.isFromRules }) + claims.filter(\.isFromRules) { forms.take(claim) }
+        forms.note(notNames: claims.flatMap(\.suggestion.notNames))
         for name in rules.names { if let form = Form(written: name) { forms.add(form, vote: rules.kinds[form.key].map(FoundKind.known) ?? .unknown) } }
         forms.remove { rules.notNames.contains($0.key) }
+        // "Left Munich at noon." The rules can't know that the first word is none of the name. A model that lists Munich does,
+        // if that word only has its capital from the sentence, or if the model says that it is no name.
+        shortened = [:]
+        for form in forms.all where form.isFromRules && form.words.count > 1 && !rules.names.contains(form.key) {
+            guard let rest = forms[form.words.dropFirst().joined(separator: " ")].map({ forms.all[$0] }), !rest.isFromRules, !rest.votes.isEmpty,
+                  forms.denied.contains(form.words[0]) || forms.alwaysStartsSentences(form) else { continue }
+            shortened[form.key] = rest.key
+        }
+        forms.remove { shortened[$0.key] != nil }
         forms.deriveShorterNames { Self.kind(of: $0, rules) == .known(.person) }
         forms.remove { rules.notNames.contains($0.key) }
         forms.search()
@@ -141,13 +156,18 @@ struct Resolver {
         let kind = Self.kind(of: form, rules)
         if rules.kinds[form.key] != nil { return (kind, .author) }
         let people = form.votes[.person, default: 0], places = form.votes[.place, default: 0]
-        let source = form.isFromRules ? Reason.plainRules : .modelSuggests
-        // Nobody suggested a name that only the author uses.
-        if kind == .unknown { return (kind, Judgement(.question, form.isFromRules ? [source, .kindUnknown] : [.kindUnknown])) }
+        // None for a name that only the author uses.
+        var sources: [Reason] = form.isFromRules || form.votes.isEmpty ? [] : [.modelSuggests]
+        if form.isFromRules || form.kindByRules != nil { sources.append(.plainRules) }
+        // Asked about this very word, a model said that it is no name, and none says that it is. That it was only left out means nothing.
+        if form.isFromRules, forms.denied.contains(form.key) { sources.append(.modelDisagrees) }
+        if kind == .unknown { return (kind, Judgement(.question, sources + [.kindUnknown])) }
         // One slip among many readings is not worth a question.
         if min(people, places) * 3 > max(people, places) { return (kind, Judgement(.question, [.readAsPersonAndPlace])) }
-        if !rules.names.contains(form.key), forms.onlyStartsSentences(form) { return (kind, Judgement(.question, [source, .onlyStartsSentences])) }
-        return (kind, Judgement(.likely, [source]))
+        if case .known(let other)? = form.kindByRules, .known(other) != kind { return (kind, Judgement(.question, [.readAsPersonAndPlace])) }
+        if sources.last == .modelDisagrees { return (kind, Judgement(.question, sources)) }
+        if !rules.names.contains(form.key), forms.onlyStartsSentences(form) { return (kind, Judgement(.question, sources + [.onlyStartsSentences])) }
+        return (kind, Judgement(.likely, sources))
     }
 
     private func entity(
@@ -263,6 +283,16 @@ struct Resolver {
                     taken.insert(old)
                 }
             }
+        }
+        // A name that is now read longer or shorter: "Kelpie" is only written in "Kelpie Rock", or "Left Munich" is Munich.
+        // Its card goes on under the other name.
+        let read = forms.all.filter { $0.hits.isEmpty && $0.form == .name }.map { ($0.key, $0.key) } + shortened.sorted { $0.key < $1.key }
+        let renamed = read.compactMap { old, new in oldIdentities[Self.name(old, world)].map { (key: " \(new) ", id: ItemID($0)) } }
+        for (index, group) in groups.enumerated() where ids[index] == nil && !group.isUndecided && !group.links.isEmpty {
+            let names = keys(group).map { " \($0) " }
+            guard let old = renamed.first(where: { one in !taken.contains(one.id) && names.contains { $0.contains(one.key) } }) else { continue }
+            ids[index] = old.id
+            taken.insert(old.id)
         }
         var written: Set<String> = []
         for (index, group) in groups.enumerated() where !group.links.isEmpty {
