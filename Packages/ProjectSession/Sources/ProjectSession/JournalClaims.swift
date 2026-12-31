@@ -445,11 +445,14 @@ enum JournalClaims {
             return try FileManager.default.contentsOfDirectory(atPath: folder.path)
         }
         var needs = PictureNeeds()
+        for draft in folders.unnamedProjects() { needs.waiting.formUnion(try folders.missingPictures(of: draft).map(\.fingerprint)) }
         for place in [folders.journals, folders.setAside] {
             for name in try names(in: place) where name == "\(id)" || name.hasPrefix("\(id)-") {
                 let folder = place.appending(path: name, directoryHint: .isDirectory)
                 var found = Set(try names(in: folder.appending(path: "pictures")).compactMap { AssetName($0)?.fingerprint })
                 if !isEmpty(folder) { found.formUnion(PictureMentions.find(in: try Data(contentsOf: folder.appending(path: "journal")))) }
+                // Only damaged ones are set aside, and what can't be read in one may have named any picture.
+                if place == folders.setAside { needs.isUncertain = true }
                 if own.map({ key($0) == key(folder) }) == true { needs.own.formUnion(found) } else { needs.waiting.formUnion(found) }
             }
         }

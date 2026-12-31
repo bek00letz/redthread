@@ -1,6 +1,7 @@
 import Foundation
 import ProjectFile
 import ProjectModel
+import Synchronization
 
 /// Where a picture is shown.
 public struct PictureUse: Hashable, Sendable {
@@ -50,8 +51,15 @@ extension ProjectSession {
         var copy = await snapshot(), ids = IdentityMaker()
         let before = copy.project
         copy.removePictures(names)
+        // The book has to stay without them until the file does.
+        let watch = watchPictures(names)
+        defer { stopWatching(watch) }
+        if !fromBook { copy.isShownAgain = { watch.isShown } }
         do {
-            if fromBook { try remove(names, from: &copy.project, &ids) }
+            if fromBook {
+                try remove(names, from: &copy.project, &ids)
+                await plan(removing: names, from: before, to: copy.project)
+            }
             try await save(copy)
         } catch { throw VersionFailure(error, file: package.location) }
 
@@ -65,6 +73,18 @@ extension ProjectSession {
             return nil
         }
     }
+}
+
+/// Pictures that are leaving the file and that the book must not show by then. The book changes on the main thread, and the
+/// save looks from its own.
+final class PictureWatch: Sendable {
+    let names: Set<AssetName>
+    private let shown = Atomic(false)
+
+    init(_ names: Set<AssetName>) { self.names = names }
+
+    var isShown: Bool { shown.load(ordering: .sequentiallyConsistent) }
+    func look(at project: Project) { shown.store(!names.isDisjoint(with: project.pictures), ordering: .sequentiallyConsistent) }
 }
 
 // MARK: - Words
@@ -93,6 +113,7 @@ extension SparePicture {
         switch names.count {
         case 0:
             switch daysLeft {
+            case nil where isInDoubt: "In no version. It stays, because something damaged may have shown it"
             case nil: "In no version. Undo can still bring it back"
             case 0?: "In no version, goes by itself with the next save"
             case 1?: "In no version, goes by itself in 1 day"

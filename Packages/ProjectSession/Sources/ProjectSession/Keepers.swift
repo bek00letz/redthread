@@ -76,6 +76,12 @@ actor JournalKeeper {
         if let journal { JournalClaims.secure(journal.folder) }
     }
 
+    /// See `RecoveryJournal.plan`. If it can't be written, a crash in the next moment makes a project of its own of the text.
+    func plan(removing pictures: Set<AssetName>, in package: ProjectPackage, from before: Project, to after: Project, for url: URL?) {
+        guard !isClosed, (try? record(package, for: url)) != nil else { return }
+        try? journal?.plan(removing: pictures, in: package, from: before, to: after)
+    }
+
     /// Ends the journal. It is only removed when everything in it is safe elsewhere or no longer wanted.
     /// - Parameter isLastCopy: the project's file is gone, so nothing else has what is in here.
     func close(removing: Bool, isLastCopy: Bool = false) {

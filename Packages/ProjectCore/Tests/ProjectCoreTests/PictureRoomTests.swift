@@ -245,6 +245,52 @@ struct PictureRoomTests {
         #expect(book.has(unused), "An element of a newer version")
     }
 
+    enum Damage: CaseIterable { case cutBefore, cutAfter, zeros, empty }
+
+    @Test("A chapter that was set aside damaged may have shown any picture, so none goes by itself. The author can still choose to", arguments: Damage.allCases)
+    func damagedChapter(_ damage: Damage) throws {
+        var book = try Book()
+        let unused = try book.addUnused(), file = book.file.appending(path: "sections/\(book.chapter).json")
+        var without = book.package.project
+        for name in without.pictures { try without.removePicture(name, ids: &book.ids) }
+        let whole = try Data(contentsOf: file), mark = try #require(whole.range(of: Data(book.shown.fingerprint.utf8)))
+        let data = switch damage {
+        case .cutBefore: whole.prefix(mark.lowerBound - 5)
+        case .cutAfter: whole.prefix(mark.upperBound + 30)
+        case .zeros: Data(count: whole.count)
+        case .empty: Data()
+        }
+        try data.write(to: file)
+        try book.reopen()
+        // It is brought back without its picture.
+        let before = book.package.project
+        try book.package.project.restoreSection(book.chapter, from: without, ids: &book.ids)
+        book.package.keepWhatIsHere(broughtBackIn: before)
+        for day in stride(from: 5.0, through: 80, by: 5) {
+            try book.save(day: day)
+            try book.reopen()
+        }
+        #expect(book.has(unused) && book.has(book.shown))
+        let spare = try book.package.sparePictures(needs: PictureNeeds())
+        #expect(spare.contains { $0.name == unused && $0.isInDoubt && $0.daysLeft == nil })
+        book.package.removePictures([unused])
+        try book.save(day: 81)
+        #expect(!book.has(unused) && book.has(book.shown))
+    }
+
+    @Test("What was set aside whole still says what it shows, and keeps nothing else")
+    func wholeSetAside() throws {
+        var book = try Book()
+        let unused = try book.addUnused(), aside = book.file.appending(path: "damaged", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: aside, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(
+            at: book.file.appending(path: "sections/\(book.chapter).json"), to: aside.appending(path: "0123456789ab-sections-\(book.chapter).json")
+        )
+        try book.package.project.removePicture(book.inNote, ids: &book.ids)
+        for day in stride(from: 5.0, through: 60, by: 5) { try book.save(day: day) }
+        #expect(!book.has(unused) && book.has(book.inNote))
+    }
+
     // MARK: Because the author chose to
 
     @Test("The list has the pictures that only older versions show, with their sizes, largest first")

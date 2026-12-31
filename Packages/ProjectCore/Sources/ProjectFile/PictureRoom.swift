@@ -30,6 +30,8 @@ public struct SparePicture: Hashable, Sendable, Identifiable {
     public let versions: [ProjectVersion]
     /// The days until it goes by itself, if no version shows it. 0 if the next save takes it. Nil if Undo may still need it.
     public let daysLeft: Int?
+    /// Something damaged may have shown it, so it never goes by itself.
+    public var isInDoubt = false
 
     public var id: AssetName { name }
 }
@@ -40,6 +42,8 @@ public struct PictureNeeds: Sendable {
     public var waiting: Set<String>
     /// Of this project's own journal and its undo steps. The author can still choose to remove these.
     public var own: Set<String>
+    /// Something damaged was set aside on this Mac. It may have named any picture, so none goes by itself.
+    public var isUncertain = false
 
     public init(waiting: Set<String> = [], own: Set<String> = []) {
         self.waiting = waiting
@@ -198,6 +202,9 @@ private struct PictureUses {
     /// By fingerprint, newest first.
     var versions: [String: [ProjectVersion]] = [:]
     var elsewhere: Set<String> = []
+    /// Something in the file was set aside damaged, and what it showed can't be read any more. The author can still choose
+    /// to remove a picture, and none goes by itself.
+    var isUncertain = false
 }
 
 extension ProjectPackage {
@@ -258,9 +265,11 @@ extension ProjectPackage {
             let mark = name.fingerprint
             if shown.contains(mark) || uses.elsewhere.contains(mark) || needs.waiting.contains(mark) { return nil }
             let versions = uses.versions[mark] ?? []
-            let isWaiting = versions.isEmpty && !needs.own.contains(mark)
+            let isInDoubt = uses.isUncertain || needs.isUncertain
+            let isWaiting = versions.isEmpty && !needs.own.contains(mark) && !isInDoubt
             return SparePicture(
-                name: name, bytes: listing.size(path), versions: versions, daysLeft: isWaiting ? records.daysLeft(name, now: now) : nil
+                name: name, bytes: listing.size(path), versions: versions, daysLeft: isWaiting ? records.daysLeft(name, now: now) : nil,
+                isInDoubt: isInDoubt
             )
         }.sorted { ($1.bytes, $0.name.description) < ($0.bytes, $1.name.description) }
     }
@@ -319,10 +328,22 @@ extension ProjectPackage {
         read.formUnion(known.keys)
         // Whatever else is in there, such as files of a newer version or damaged ones that were set aside.
         for path in listing?.files ?? [] where !read.contains(path) && !ProjectParts.isPart(path) && PartPath.assetName(from: path) == nil {
-            uses.elsewhere.formUnion(PictureMentions.find(in: try data(path)))
+            let data = try data(path)
+            uses.elsewhere.formUnion(PictureMentions.find(in: data))
+            if path.hasPrefix(PartPath.setAside), !Self.saysAllItSaid(data, path) { uses.isUncertain = true }
         }
         uses.elsewhere.formUnion(PictureMentions.find(in: JSON.object(PictureRecords.rest(of: manifestExtras)).data))
         return uses
+    }
+
+    /// Whether what was set aside is still whole, so that every picture it showed can be found in it.
+    private static func saysAllItSaid(_ data: Data, _ path: String) -> Bool {
+        // The name says what it was, after the start of its fingerprint.
+        let was = path.dropFirst(PartPath.setAside.count).drop { $0 != "-" }.dropFirst()
+        // A picture shows no other.
+        if was.hasPrefix(PartPath.assets.replacing("/", with: "-")) { return true }
+        guard let json = try? JSON(data: data) else { return false }
+        return !was.hasPrefix(PartPath.sections.replacing("/", with: "-")) || (try? ProjectSection(json: json, place: path)) != nil
     }
 
     /// A copy somewhere else keeps every picture, and nothing is known yet about how long it does without one.
@@ -366,14 +387,14 @@ extension ProjectPackage {
         do {
             let uses = try pictureUses(listing)
             let unused = Set(candidates.filter { uses.versions[$0.fingerprint] == nil && !uses.elsewhere.contains($0.fingerprint) })
-            records.unused = records.unused.filter { unused.contains($0.key) }
-            for name in unused where records.noteUnused(name, now: options.now) { due.insert(name) }
+            records.unused = uses.isUncertain ? [:] : records.unused.filter { unused.contains($0.key) }
+            for name in unused where !uses.isUncertain && records.noteUnused(name, now: options.now) { due.insert(name) }
             due.subtract(leaving)
             if !due.isEmpty || !leaving.isEmpty {
                 if let listing, options.isInConflict(listing.root) { throw PictureDoubt.inConflict }
                 guard let ask = options.pictureNeeds else { throw PictureDoubt.notAsked }
                 let needs = try ask()
-                for name in due where needs.waiting.contains(name.fingerprint) || needs.own.contains(name.fingerprint) {
+                for name in due where needs.isUncertain || needs.waiting.contains(name.fingerprint) || needs.own.contains(name.fingerprint) {
                     due.remove(name)
                     records.unused[name] = nil
                 }

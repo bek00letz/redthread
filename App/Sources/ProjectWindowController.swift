@@ -156,7 +156,7 @@ final class ProjectWindowController: NSWindowController {
         for waiting in session.waiting { messages.append(.waiting(waiting)) }
         if case .broughtBack = session.recovery { messages.append(.broughtBack) }
         if let came = session.cameAfterAll { messages.append(.cameAfterAll(came.count, isVersion: came.isVersion)) }
-        if let notice = Message.notices(session.package.notices) { messages.append(notice) }
+        messages += Message.notices(session.package.notices)
         let absence = session.absence
         isAbsenceKnown = absence != nil
         if let absence { messages.append(.absence(since: DayWords(today: session.clock.today).name(of: absence))) }

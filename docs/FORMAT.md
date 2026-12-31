@@ -236,6 +236,10 @@ New in 1.2. The same rules hold: each is a decision, follows its words, is one u
 
    **The author can stop waiting** ("Keep what is here", `keepWhatIsHere`). What is here of every such part becomes the ordinary one, all in one save, which also keeps it as a version. If the save fails, nothing has changed. This Mac remembers which ones were passed over. If one of them comes after all, it is shown, and a bar says so. If the book is open then, what is on the page is kept as a version first, the same way as when going back to the last save. A part of which nothing is here goes on waiting. The passed-over one may show a picture that nothing here does, and nobody has read it, so no picture leaves the file until it has come.
 
+   **Bringing something back from a version is the same decision** (`keepWhatIsHere(broughtBackIn:)`). A chapter whose file is missing or empty, and that the author brings back, is an ordinary one with the next save, also after a crash in between. Undone before that save, the chapter is missing as before. If this Mac had read all of the file, nothing has to be decided, and no picture waits for anything.
+
+   **A copy made by an ordinary tool while the book was being saved** can hold the list of one save and parts of another. If this Mac knows that list, the parts are ordinary ones. If not, as for most backups, a bar offers to keep what is here, and one press settles all of them.
+
    The writing history is left out of this. It only counts words. If the file of a year is late and words are written here, this Mac's count of that year is saved in its place.
 
 **Saving at another place** needs nothing of the old file. It is the way out when that file is gone or was changed, so it takes along what is still there. If another state of the same project is at the new place, that state is kept as a version.
@@ -270,7 +274,7 @@ Before a change that touches much of the project, a named version is saved first
 **What can still be other than expected.** Nothing here loses writing.
 
 - A book moved to another drive while the app was gone goes on with its unsaved writing if it is opened before the app looks for writing without a file, or by opening it to start the app. Later, that writing is a project of its own.
-- A copy opened from waiting writing has only the pictures that this Mac has. Those that are only in the file come with the file.
+- A copy opened from waiting writing has only the pictures that this Mac has. Beside the copy a note names the others (`missing pictures`). When a file that has them is opened, they are put into the copy, or the next time if the copy is open just then. Until that is done, no book lets go of a picture the note names. A copy that is given a name before that takes no note along: its picture is then reported as missing, and the book no longer keeps it for that copy.
 - Something else can change a part and not the list, while the book is closed here. If this Mac had read all of that list, the part is an ordinary one, and a bar only says that the file was changed. If it had not, nobody can tell the part from one whose newer state is late. Then a bar offers to keep what is here.
 - An older state of the whole book can be put in the place of the open one, with everything saved. The window then shows the older one, and the newer is only where that file went. The file doesn’t say which state it came from, so an older one looks like a newer one from another Mac. To tell them apart, the list would have to name the state before it, or this Mac would have to remember every state it ever read or wrote. Then the newer one could be kept as a version, as when going back to the last save.
 - If the changed file has no readable list or order, the open book stays as it is, and it can't be saved there until the file is whole.
@@ -280,6 +284,8 @@ Before a change that touches much of the project, a named version is saved first
 - Both Macs change the same part before they hear of each other, and the sync service puts one over the other instead of keeping both. Words that were already saved and closed on this Mac are then gone with the file. iCloud Drive usually keeps both and says so.
 - The other Mac's list lands on top of a newer one from here. The parts saved here then differ from it, and look like ones whose newer state is still to come. Nothing is written over, and the author can keep what is here. If this Mac remembered every state it once read, it could tell.
 - The author keeps what is here of a part, writes on in it, saves and closes, and then the newer one lands on it. What it was when they decided is a version. What was written in it since is gone with the file, as in the first case.
+
+**When the author removes a picture from the book, the file comes first and the open book follows.** So before such a save the journal says which parts that save makes others, with their fingerprints, and which pictures leave (`planned` and `leaving` in a record without parts). If the app is gone in between, the file is recognised as one saved from here. Its parts count, what was typed since is put on top, and no second project is made. If that record can't be written, or something was typed in one of these parts before it was, the journal's side becomes a project of its own, as below.
 
 After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. This happens only if every file the journal knows is as it was in one of the journal's own states: as it was read, or as it was saved from here later. If anything else changed one of them, the journal's side becomes a separate project with its pictures. The two are never mixed.
 
@@ -346,9 +352,13 @@ Deleting a picture from the text leaves its file alone: older versions, Undo and
 
 **What the book shows never goes,** also inside footnotes and captions. The copy that was read back is checked for it once more.
 
-**What counts as a use:** the book; every version; any other file or element in the project that mentions its fingerprint, also one this version does not know; what was set aside; every journal of the project on this Mac, whichever copy it is for; the steps of Undo and Redo. An author who chooses to remove a picture is not held up by their own undo steps: Undo then brings back its place and caption.
+**What counts as a use:** the book; every version; any other file or element in the project that mentions its fingerprint, also one this version does not know; what was set aside; every journal of the project on this Mac, whichever copy it is for; a copy made from waiting writing that has not got its pictures yet; the steps of Undo and Redo. An author who chooses to remove a picture is not held up by their own undo steps: Undo then brings back its place and caption.
 
 **What counts as doubt:** anything that is still to come, a part, a version or a stored part that can't be read, a newer format, two unsettled states of the file in iCloud, a journal that can't be read, or nobody to ask about Undo and journals.
+
+**Something damaged that was set aside may have shown any picture,** because the part that named it can be the part that is lost. As long as it is there, in the file or on this Mac for this book, no picture goes by itself and no days are counted. What was set aside and can still be read whole only keeps the pictures it names. The author can still choose to remove one, unless what is left of it names that picture. "Free up space…" says why the others stay.
+
+**A picture that comes back into the book while the author's removal is under way,** with Undo or pasted again, stops it if they were only asked about older versions: none of the pictures goes. The save looks for that at the last moment before the exchange. An undo after that is one after the removal, and brings back the place and the caption.
 
 **Whether something is still to come** is the same fact as for a save (`ProjectPackage.isToCome`, see [Saving](#saving)): the list announces a fingerprint, and what is there isn't that. It goes for versions as well as for parts, because either can show a picture that nothing else does. So a save goes on announcing a version that isn't there. If it never comes, no picture leaves this file any more, and a copy saved elsewhere waits for nothing. What a stored part without its version mentions stays there too. A picture the author wants to remove is refused before anything is written.
 

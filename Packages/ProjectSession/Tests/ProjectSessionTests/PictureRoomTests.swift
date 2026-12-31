@@ -369,6 +369,120 @@ struct PictureRoomTests {
         #expect(read.isRemoved(gone) && read.notices == [])
     }
 
+    private func paste(_ name: AssetName, _ data: Data, _ session: ProjectSession) throws {
+        try session.change("Paste", bringing: [name: data]) { project, ids in
+            let section = try #require(project.sections[session.firstChapter])
+            let block = TextBlock(header: BlockHeader(id: ids.make()), inlines: [.picture(Picture(id: ids.make(), asset: name))])
+            try project.setSection(ProjectSection(header: section.header, opening: section.opening + [block], scenes: section.scenes))
+            return nil
+        }
+    }
+
+    @Test("Undone or pasted while the removal is under way, the picture is back in the book, so none goes", arguments: [false, true])
+    func backDuringRemoval(isPasted: Bool) async throws {
+        let session = try desk.open(url), url = url, shown = try #require(session.project.pictures.first)
+        let bytes = try session.package.picture(shown), others = try await session.sparePictures().map(\.name)
+        try delete(shown, session)
+        try await session.save(to: url)
+        session.saveFile = { copy in
+            if isPasted { try paste(shown, bytes, session) } else { session.undo() }
+            let file = session.file
+            session.saved(try await Task.detached { try file.write(copy, to: url, isNewPlace: false) }.value, isNamed: true)
+        }
+        await #expect(throws: VersionFailure.pictures(.isShown)) {
+            try await session.removePictures(Set(others + [shown]), fromBook: false)
+        }
+        session.saveFile = nil
+        #expect(session.project.pictures.contains(shown) && !session.package.isRemoved(shown))
+        #expect(others.allSatisfy { has($0) } && has(shown), "None of them goes")
+        try await session.save(to: url)
+        let read = try ProjectPackage.open(url)
+        #expect(try read.project.pictures.contains(shown) && read.picture(shown) == bytes && read.notices == [])
+    }
+
+    enum Typing: CaseIterable { case none, before, meanwhile, both }
+
+    @Test("The app is gone between the file and the open book: no second project, and no word is missing", arguments: [false, true], Typing.allCases)
+    func goneBetween(fromBook: Bool, typing: Typing) async throws {
+        let session = try desk.open(url), url = url, shown = try #require(session.project.pictures.first)
+        if !fromBook { try delete(shown, session) }
+        try await session.save(to: url)
+        if typing == .before || typing == .both { try session.type(" BEFORE", in: session.firstChapter) }
+        session.saveFile = { copy in
+            if typing == .meanwhile || typing == .both {
+                try session.type(" MEANWHILE", in: session.firstChapter)
+                await session.flush()
+            }
+            _ = try session.file.write(copy, to: url, isNewPlace: false)
+            throw CancellationError()
+        }
+        try? await session.removePictures([shown], fromBook: fromBook)
+        #expect(!has(shown))
+        await desk.crash(session)
+
+        let again = try desk.open(url)
+        #expect(desk.folders.unnamedProjects().isEmpty)
+        #expect(again.package.isRemoved(shown) && !again.project.pictures.contains(shown) && again.package.notices == [])
+        #expect(again.wholeText.contains("BEFORE") == (typing == .before || typing == .both))
+        #expect(again.wholeText.contains("MEANWHILE") == (typing == .meanwhile || typing == .both))
+        try await again.save(to: url)
+        #expect(try ProjectPackage.open(url).notices == [])
+    }
+
+    @Test("A copy made from waiting writing gets its pictures when the book's file is back, and until then the book keeps them", arguments: [false, true])
+    func copyOfWaitingWriting(isInUse: Bool) async throws {
+        let session = try desk.open(url), shown = try #require(session.project.pictures.first), bytes = try session.package.picture(shown)
+        try session.type(" WAITING")
+        await session.flush()
+        await desk.crash(session)
+        let away = desk.url.appending(path: "Away.project"), name = try #require(desk.journals.first)
+        try FileManager.default.moveItem(at: url, to: away)
+        let id = try OpenedProject.copy(name, folders: desk.folders)
+        #expect(try desk.folders.missingPictures(of: id) == [shown])
+        try FileManager.default.removeItem(at: desk.folders.journals.appending(path: name))
+        try FileManager.default.moveItem(at: away, to: url)
+
+        var copy = isInUse ? try #require(try OpenedProject.openUnnamed(id, folders: desk.folders)).package : nil
+        let book = try desk.open(url)
+        if isInUse {
+            // It can't be written now, so the book has to keep the picture.
+            #expect(try desk.folders.missingPictures(of: id) == [shown])
+            await #expect(throws: VersionFailure.pictures(.isWaitedFor)) { try await book.removePictures([shown], fromBook: true) }
+            await book.close()
+            desk.letGo()
+            await (try desk.open(url)).close()
+            desk.letGo()
+        }
+        #expect(try desk.folders.missingPictures(of: id).isEmpty)
+        copy = try #require(try OpenedProject.openUnnamed(id, folders: desk.folders)).package
+        #expect(try copy?.picture(shown) == bytes)
+        #expect(copy?.missingPictures().isEmpty == true)
+    }
+
+    @Test("Damaged writing that was set aside on this Mac may name any picture, so none goes by itself")
+    func damagedJournal() async throws {
+        let session = try desk.open(url), shown = try #require(session.project.pictures.first)
+        let aside = desk.folders.setAside.appending(path: "\(session.project.id)-0123456789ab", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: aside, withIntermediateDirectories: true)
+        try Data("cut sh".utf8).write(to: aside.appending(path: "journal"))
+        let bytes = Data("a drawing".utf8), name = try #require(AssetName(data: bytes, fileExtension: "png"))
+        try paste(name, bytes, session)
+        try await session.save(to: url)
+        try delete(name, session)
+        try await session.save(to: url)
+        await session.close()
+        let again = try desk.open(url)
+        for day in stride(from: 0.0, through: 60, by: 5) {
+            try again.type(" d")
+            try await save(again, day: day)
+        }
+        #expect(has(name) && has(shown))
+        let words = try await again.sparePictures().first { $0.name == name }?.versionWords
+        #expect(words == "In no version. It stays, because something damaged may have shown it")
+        try await again.removePictures([name], fromBook: false)
+        #expect(!has(name))
+    }
+
     @Test("What is asked and said is plain, and names the numbers")
     func words() {
         #expect(PictureUse(timesInBook: 1, versions: 0).question.advice == "No older version has it. This can’t be undone.")
