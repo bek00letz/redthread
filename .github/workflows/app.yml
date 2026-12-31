@@ -47,6 +47,10 @@ jobs:
       - name: Test the page
         if: ${{ !cancelled() }}
         run: swift test --package-path Packages/ProjectEditor
+      # Without that variable the tests take this for somebody's own Mac. Those that need a screen are skipped then.
+      - name: Nothing of it reaches a person's screen
+        if: ${{ !cancelled() }}
+        run: env -u GITHUB_ACTIONS swift test --package-path Packages/ProjectEditor --skip-build --filter 'OffScreenTests|SmallPanelTests'
       - name: Measure an optimised build
         if: ${{ !cancelled() }}
         env:

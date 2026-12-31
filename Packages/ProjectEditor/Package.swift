@@ -16,8 +16,10 @@ let package = Package(
             // What other apps put on the clipboard is read by whoever reads their files.
             .product(name: "WordFiles", package: "WordFiles"),
         ]),
+        // Keeps the tests off a person's screen and away from their clipboard, only by being linked.
+        .target(name: "OffScreen", path: "Tests/OffScreen", linkerSettings: [.linkedFramework("AppKit")]),
         .testTarget(name: "ProjectEditorTests", dependencies: [
-            "ProjectEditor", .product(name: "InventedText", package: "ProjectSession"), .product(name: "WordFiles", package: "WordFiles"),
+            "ProjectEditor", "OffScreen", .product(name: "InventedText", package: "ProjectSession"), .product(name: "WordFiles", package: "WordFiles"),
         ]),
     ],
     swiftLanguageModes: [.v6]

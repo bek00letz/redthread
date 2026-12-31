@@ -26,8 +26,7 @@ final class BesideTests: AppTestCase {
     private func makeWide() { app.typeKey("0", modifierFlags: [.command, .option, .control]) }
 
     private func openLetter() {
-        row("A letter under the chair").rightClick()
-        app.menuItems["Open beside"].firstMatch.click()
+        choose("Open beside", fromMenuOf: row("A letter under the chair"))
         assertComes(right, "The second page")
     }
 
@@ -68,7 +67,8 @@ final class BesideTests: AppTestCase {
     func testDroppingARowOnThePage() {
         launch("beside drop", room)
         func drag(to x: Double) {
-            row("A letter under the chair").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(
+            // `press` is a finger, and moves no pointer.
+            row("A letter under the chair").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click(
                 forDuration: 0.4, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)),
                 withVelocity: .slow, thenHoldForDuration: 0.3
             )
@@ -267,8 +267,7 @@ final class BesideTests: AppTestCase {
         app.typeText("The only words.")
         toggle()
         assertComes(right, "The second page")
-        row("Chapter 1").rightClick()
-        app.menuItems["Delete"].firstMatch.click()
+        choose("Delete", fromMenuOf: row("Chapter 1"))
         assertGoes(only, "The chapter")
         app.typeKey("z", modifierFlags: .command)
         assertComes(right, "The second page")

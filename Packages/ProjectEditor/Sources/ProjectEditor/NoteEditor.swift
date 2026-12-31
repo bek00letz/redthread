@@ -21,7 +21,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     private var isLeftByKey = false
 
     private let storage = NSTextStorage()
-    private let layout = NSLayoutManager()
+    private let layout: NSLayoutManager = PageLayout()
     let page: WritingView
     private let heading = NSTextField(labelWithString: "")
     private let scroll = NSScrollView()
@@ -300,7 +300,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
 
     // MARK: What the view asks
 
-    func viewWillEdit() { before = Range(page.selectedRange()) ?? 0..<0 }
+    func viewWillEdit(_ range: NSRange?) { before = Range(page.selectedRange()) ?? 0..<0 }
     func viewDidEdit() {
         if isShowing { return }
         guard storage.string != shown.reduce(into: "", { $0 += $1.plainText + "\n" }) else {

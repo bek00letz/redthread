@@ -213,6 +213,34 @@ struct PageTests {
         bench.check()
     }
 
+    @Test("Between two equal letters, the one that was typed is bold, and the one that was deleted goes", arguments: ["e", "e\u{301}", "ee"])
+    func equalLetters(_ typed: String) throws {
+        func shown(_ bold: String, _ rest: String) -> [Inline] {
+            [.text("an ", .none), .text(ExactString(bold), Marks(styles: [.strong])), .text(ExactString(rest), .none)]
+        }
+        for isComposed in [false, true] {
+            let bench = try Bench()
+            bench.type("an eel")
+            bench.select(3)
+            bench.page.toggleBold(nil)
+            if isComposed { bench.compose(typed) }
+            bench.type(typed)
+            bench.check()
+            #expect(bench.current.blocks[0].inlines == shown(typed, "eel"), "\(isComposed)")
+            let there = 3 + typed.utf16.count
+            bench.select(there)
+            bench.page.deleteForward(nil)
+            bench.check()
+            #expect(bench.current.blocks[0].inlines == shown(typed, "el"), "\(isComposed)")
+            bench.session.undo()
+            bench.select(there)
+            bench.page.deleteBackward(nil)
+            bench.check()
+            let left = String(typed.dropLast())
+            #expect(bench.current.blocks[0].inlines == (left.isEmpty ? [.text("an eel", .none)] : shown(left, "eel")), "\(isComposed)")
+        }
+    }
+
     @Test("Deleting across a scene break joins the scenes, and undo brings the second back as it was")
     func acrossScenes() throws {
         let project = try InventedText.novel()
@@ -262,16 +290,16 @@ struct PageTests {
         bench.check()
         #expect(bench.current.block(second.id) == nil)
         bench.select(0)
-        #expect(bench.page.readSelection(from: .general))
+        #expect(bench.page.readSelection(from: .ofTests))
         bench.check()
         #expect(bench.current.blocks[0] == second)
-        #expect(bench.page.readSelection(from: .general))
+        #expect(bench.page.readSelection(from: .ofTests))
         bench.check()
         #expect(bench.current.blocks[1].plainText == second.plainText)
         #expect(bench.current.blocks[1].id != second.id)
         // Other apps get the words too.
-        #expect(NSPasteboard.general.string(forType: .string) == second.plainText + "\n")
-        #expect(NSPasteboard.general.data(forType: .rtf) != nil)
+        #expect(NSPasteboard.ofTests.string(forType: .string) == second.plainText + "\n")
+        #expect(NSPasteboard.ofTests.data(forType: .rtf) != nil)
     }
 
     @Test("Rich text from another app brings its italics and bold, and none of its looks")

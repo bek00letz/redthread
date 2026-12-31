@@ -59,6 +59,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     /// The paragraphs in view, while others may wait to be placed, and whether a change reached them.
     private var seen: Range<Int>?, isSeenChanged = false
     private var selectionBefore: Range<Int>?
+    /// What AppKit said it would replace.
+    private var asked: Range<Int>?
     /// Where the last change left the caret. Anywhere else, the author moved it.
     private var expected: NSRange?
     /// Styles and a language chosen with no text selected. They apply to what is typed next.
@@ -754,8 +756,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     // MARK: Typing
 
-    func viewWillEdit() {
-        if pending == nil { selectionBefore = Range(page.selectedRange()) }
+    func viewWillEdit(_ range: NSRange?) {
+        guard pending == nil else { return }
+        selectionBefore = Range(page.selectedRange())
+        asked = range.flatMap { Range($0) }
     }
 
     /// Where the caret was before a letter that the project refused.
@@ -807,6 +811,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     func viewDidEdit() {
+        let asked = asked
+        self.asked = nil
         guard let edit = pending else {
             putCaretBack()
             // Composing can end without changing a letter. The looks left alone until now are put right.
@@ -829,7 +835,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         do {
             isUpToDate = false
             if edit.count == 1 {
-                try take(edit.old, newEnd: edit.newEnd, wasComposing: wasComposing, before: before)
+                try take(edit.old, asked, newEnd: edit.newEnd, wasComposing: wasComposing, before: before)
             } else {
                 try readBack(before: before)
             }
@@ -846,10 +852,20 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     /// Hands one replaced range to the project.
-    private func take(_ replaced: Range<Int>, newEnd: Int, wasComposing: Bool, before: Range<Int>) throws {
+    /// - Parameter asked: the part of it that AppKit meant to replace.
+    private func take(_ replaced: Range<Int>, _ asked: Range<Int>?, newEnd: Int, wasComposing: Bool, before: Range<Int>) throws {
         var old = replaced
         var new = units(replaced.lowerBound..<newEnd)
-        // The view may report more than it changed. Letters that stayed the same keep their marks.
+        // The view may report more than it changed, for example the letters an accent could belong to. Between two equal
+        // letters the words alone don't tell which one is new.
+        if let asked, replaced.lowerBound <= asked.lowerBound, asked.upperBound <= replaced.upperBound {
+            let was = shown.text(in: replaced), head = asked.lowerBound - replaced.lowerBound, tail = replaced.upperBound - asked.upperBound
+            if head + tail <= new.count, was.prefix(head) == new.prefix(head), was.suffix(tail) == new.suffix(tail) {
+                old = asked
+                new = Array(new[head..<(new.count - tail)])
+            }
+        }
+        // Letters that stayed the same keep their marks.
         if !old.isEmpty, !new.isEmpty {
             let was = shown.text(in: old)
             var head = zip(was, new).prefix { $0 == $1 }.count
