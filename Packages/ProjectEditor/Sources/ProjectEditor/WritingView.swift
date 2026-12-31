@@ -60,6 +60,7 @@ final class WritingView: NSTextView {
     /// AppKit moves the caret when the selection or the text changes, but not when the whole column moves.
     /// Without this it stays behind, and so does the window of an input method.
     func textDidMove() {
+        guard window?.firstResponder === self else { return }
         updateInsertionPointStateAndRestartTimer(true)
         inputContext?.invalidateCharacterCoordinates()
     }

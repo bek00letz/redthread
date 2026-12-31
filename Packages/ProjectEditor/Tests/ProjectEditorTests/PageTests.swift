@@ -396,6 +396,15 @@ struct PageTests {
         #expect(found.block == first.block)
         #expect((0..<80).contains(first.offset - found.offset))
         #expect(abs(later.editor.place.topDistance - place.topDistance) < 1)
+        // The caret is in view, so with larger letters its line is the one that stays.
+        let line = later.editor.placeByCaret
+        #expect(line.top == line.caret)
+        later.editor.textSize = 26
+        later.window.layoutIfNeeded()
+        #expect(abs(later.editor.placeByCaret.topDistance - line.topDistance) < 1)
+        // Out of view, it is the line at the top.
+        later.editor.textSize = 17
+        later.page.setSelectedRange(NSRange(location: 0, length: 0))
         let top = later.editor.place.top
         later.editor.textSize = 26
         later.window.layoutIfNeeded()

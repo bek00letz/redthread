@@ -40,8 +40,19 @@ struct SpeedTests {
     }
 
     @Test("From the key to the drawn letter, in a chapter of 20,000 words")
-    func typing() throws {
-        let bench = try Bench(try Self.book())
+    func typing() throws { try typing(on: try Bench(try Self.book()), "") }
+
+    @Test("The same with a second page beside it, in another chapter and in the same one", arguments: [false, true])
+    func typingBeside(_ isSame: Bool) throws {
+        let book = try Self.book(), all = book.outline.all
+        let bench = try Bench(book, section: all[0], size: NSSize(width: 1500, height: 900), beside: isSame ? all[0] : all[1])
+        let other = try #require(bench.pages.other)
+        // Read from its middle, which is the hard case: everything typed above has to leave that line where it is.
+        other.page.scrollRangeToVisible(NSRange(location: bench.safe(other.storage.length * 3 / 4), length: 0))
+        try typing(on: bench, isSame ? ", the same chapter beside it" : ", another chapter beside it")
+    }
+
+    private func typing(on bench: Bench, _ situation: String) throws {
         bench.window.orderFrontRegardless()
         DrawCounter.watch(bench)
         #expect(bench.text.split(whereSeparator: \.isWhitespace).count >= 20_000)
@@ -66,19 +77,19 @@ struct SpeedTests {
             // Otherwise this would have measured nothing.
             #expect(bench.current.length == before + 240)
             #expect(DrawCounter.count >= drawn + 240, "\(DrawCounter.count - drawn) of 240 letters were drawn")
-            try report("Typing one letter, at the \(name) of the chapter", times)
+            try report("Typing one letter, at the \(name) of the chapter\(situation)", times)
             #expect(times.sorted()[times.count * 95 / 100] < 16, "\(name): a letter must fit in a frame")
         }
         let returns = measure(40) { _ in
             bench.page.insertNewline(nil)
             bench.draw()
         }
-        try report("Return", returns)
+        try report("Return\(situation)", returns)
         let undos = measure(40) { _ in
             bench.session.undo()
             bench.draw()
         }
-        try report("Undo", undos)
+        try report("Undo\(situation)", undos)
     }
 
     @Test("Switching between chapters of 20,000 words")
@@ -247,10 +258,13 @@ extension Bench {
     /// Draws everything in view into a picture. A window outside an app draws nothing by itself. The real one
     /// draws only the lines that changed, so this measures more work than typing causes.
     fileprivate func draw() {
-        page.layoutSubtreeIfNeeded()
-        let area = page.visibleRect
-        if canvas?.size != area.size { canvas = page.bitmapImageRepForCachingDisplay(in: area) }
-        if let canvas { page.cacheDisplay(in: area, to: canvas) }
+        for editor in pages.pages {
+            let page = editor.page
+            page.layoutSubtreeIfNeeded()
+            let area = page.visibleRect
+            if canvas?.size != area.size { canvas = page.bitmapImageRepForCachingDisplay(in: area) }
+            if let canvas { page.cacheDisplay(in: area, to: canvas) }
+        }
     }
 }
 

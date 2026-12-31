@@ -191,4 +191,169 @@ struct SidebarRulesTests {
         #expect(fit.inspector.isHidden)
         #expect(fit.fitted(in: 1600, page: 460) == [.sidebar: 240])
     }
+
+    // MARK: Two pages
+
+    /// Two pages of 460 need 921.
+    private func two(inspector: Bool = true) -> WindowFit {
+        var fit = WindowFit(sidebar: SidebarFit(width: 240), inspector: SidebarFit(width: 270, isHidden: !inspector))
+        fit.showSecondPage()
+        return fit
+    }
+
+    private func look(_ fit: inout WindowFit, _ window: Double) -> (sides: [WindowFit.Side: Double], hasTwo: Bool) {
+        let sides = fit.fitted(in: window, page: 460)
+        return (sides, fit.showsSecondPage)
+    }
+
+    @Test("Two pages take the room of the panel on the right first, then that of the sidebar, and never that of each other")
+    func roomForTwo() {
+        var fit = two()
+        for window in stride(from: 1700.0, to: 380, by: -1) {
+            let (sides, hasTwo) = look(&fit, window)
+            #expect(hasTwo == (window >= 921), "\(window)")
+            if hasTwo {
+                #expect(window - sides.values.reduce(0, +) >= 921, "\(window)")
+                #expect(Set(sides.keys) == (window >= 1301 ? [.sidebar, .inspector] : window >= 1111 ? [.sidebar] : []), "\(window)")
+            } else {
+                #expect(sides.isEmpty || window - sides.values.reduce(0, +) >= 460, "\(window)")
+            }
+        }
+        // With room again, everything is as it was.
+        #expect(look(&fit, 1700).hasTwo)
+        #expect(look(&fit, 1700).sides == [.sidebar: 240, .inspector: 270])
+    }
+
+    @Test("Without a second page nothing is different", arguments: [380.0, 700, 921, 1111, 1400])
+    func closedAgain(window: Double) {
+        for last in WindowFit.Side.allCases {
+            var plain = both()
+            plain.show(last, in: window, page: 460)
+            let before = plain.fitted(in: window, page: 460)
+            var fit = plain
+            fit.showSecondPage()
+            _ = fit.fitted(in: window, page: 460)
+            fit.hideSecondPage()
+            #expect(fit.fitted(in: window, page: 460) == before)
+            #expect(!fit.showsSecondPage)
+        }
+    }
+
+    @Test("A side asked for makes the second page go, and it is back when the side goes")
+    func sideInsteadOfPage() {
+        for side in WindowFit.Side.allCases {
+            var fit = two()
+            #expect(look(&fit, 1000) == ([:], true))
+            let hidden = fit.isHidden(side)
+            fit.show(side, in: 1000, page: 460)
+            let during = look(&fit, 1000)
+            #expect(during.sides[side] != nil && !during.hasTwo)
+            fit.hide(side, in: 1000, page: 460)
+            #expect(look(&fit, 1000) == ([:], true))
+            #expect(fit.isHidden(side) == hidden, "It was only in the way, so it isn't closed for good")
+            #expect(look(&fit, 1700).sides.count == 2)
+        }
+    }
+
+    @Test("A side asked for beside two pages stays when the window gets narrower, and the second page goes")
+    func newestStays() {
+        var fit = two(inspector: false)
+        _ = look(&fit, 1400)
+        fit.show(.inspector, in: 1400, page: 460)
+        #expect(look(&fit, 1400).sides.count == 2)
+        #expect(look(&fit, 1200) == ([.inspector: 270], true), "The sidebar was there the longest")
+        #expect(!look(&fit, 1100).hasTwo)
+        #expect(look(&fit, 1100).sides.count == 2)
+        #expect(look(&fit, 1450) == ([.sidebar: 240, .inspector: 270], true))
+    }
+
+    @Test("Sent away for good, a side stays away, also when the window got smaller in the meantime")
+    func hiddenBesideTwo() {
+        var fit = two(inspector: false)
+        _ = look(&fit, 1400)
+        fit.hide(.sidebar, in: 1400, page: 460)
+        #expect(look(&fit, 1700) == ([:], true))
+        #expect(fit.isHidden(.sidebar))
+        var other = two(inspector: false)
+        _ = look(&other, 1000)
+        other.show(.sidebar, in: 1000, page: 460)
+        #expect(!look(&other, 800).hasTwo)
+        other.hide(.sidebar, in: 800, page: 460)
+        #expect(look(&other, 800) == ([:], false), "The button has to do something")
+    }
+
+    @Test("A search takes the second page's room only for as long as it lasts", arguments: [1000.0, 1700])
+    func searchBesideTwo(window: Double) {
+        for isHidden in [false, true] {
+            var fit = WindowFit(sidebar: SidebarFit(isHidden: isHidden), wantsSecondPage: true)
+            let before = look(&fit, window)
+            guard before.sides[.sidebar] == nil else { continue }
+            fit.lend(.sidebar, in: window, page: 460)
+            #expect(look(&fit, window).sides[.sidebar] != nil)
+            #expect(fit.showsSecondPage == (window >= 1111))
+            #expect(fit.isHidden(.sidebar) == isHidden)
+            fit.giveBack(.sidebar)
+            #expect(look(&fit, window) == before)
+        }
+    }
+
+    @Test("A second page opened during a search takes the room, and what the search borrowed is given back")
+    func openedDuringSearch() {
+        var fit = WindowFit(sidebar: SidebarFit(isHidden: true), inspector: SidebarFit(width: 270))
+        fit.lend(.sidebar, in: 1000, page: 460)
+        _ = look(&fit, 1000)
+        fit.showSecondPage()
+        #expect(look(&fit, 1000) == ([:], true))
+        fit.giveBack(.sidebar)
+        #expect(look(&fit, 1000) == ([:], true))
+        #expect(look(&fit, 1700) == ([.inspector: 270], true))
+    }
+
+    @Test("Whatever is done in whatever window, what is there has its room, and asking for something shows it")
+    func anyOrder() {
+        var dice = InventedText.Dice(31)
+        for _ in 0..<400 {
+            var fit = two(inspector: dice.next() % 2 == 0), window = Double(Int.random(in: 380...1800, using: &dice))
+            _ = look(&fit, window)
+            for _ in 0..<30 {
+                let side = dice.next() % 2 == 0 ? WindowFit.Side.sidebar : .inspector
+                let isShown = look(&fit, window).sides[side] != nil
+                switch dice.next() % 5 {
+                case 0: window = Double(Int.random(in: 380...1800, using: &dice))
+                case 1:
+                    if isShown {
+                        fit.hide(side, in: window, page: 460)
+                        #expect(look(&fit, window).sides[side] == nil)
+                    } else {
+                        fit.show(side, in: window, page: 460)
+                        #expect(look(&fit, window).sides[side] != nil)
+                    }
+                case 2:
+                    if !isShown {
+                        fit.lend(.sidebar, in: window, page: 460)
+                        #expect(look(&fit, window).sides[.sidebar] != nil)
+                        fit.giveBack(.sidebar)
+                    }
+                case 3:
+                    fit.showSecondPage()
+                    #expect(look(&fit, window).hasTwo == (window >= 921))
+                default: fit.hideSecondPage()
+                }
+                let (sides, hasTwo) = look(&fit, window), room = window - sides.values.reduce(0, +)
+                #expect(!hasTwo || room >= 921)
+                #expect(room >= 460 || sides.isEmpty || sides.values.map { $0 } == [190])
+                #expect(look(&fit, window) == (sides, hasTwo), "Looking twice is like looking once")
+            }
+        }
+    }
+
+    @Test("Neither of two pages gets less than it needs")
+    func shares() {
+        #expect(WindowFit.leftPage(in: 1201, share: 0.5, page: 460) == 600)
+        #expect(WindowFit.leftPage(in: 1201, share: 0.45, page: 460) == 540)
+        #expect(WindowFit.leftPage(in: 1201, share: 0.1, page: 460) == 460)
+        #expect(WindowFit.leftPage(in: 1201, share: 0.9, page: 460) == 740)
+        #expect(WindowFit.leftPage(in: 701, share: 0.9, page: 460) == 350)
+        #expect(WindowFit.leftPage(in: 0, share: 0.5, page: 460) == 0)
+    }
 }

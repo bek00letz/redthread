@@ -38,13 +38,14 @@ enum Rehearsal {
         case "dark": .darkAqua
         default: nil
         }
-        // Control, Option, Command and a digit make the window that many hundred points wide.
+        // Control, Option, Command and a digit make the window that many hundred points wide. 0 stands for 1300, which holds
+        // the sidebar and two pages.
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.isSuperset(of: [.control, .option, .command]),
                   let digit = event.charactersIgnoringModifiers.flatMap({ Double($0) }), let window = event.window
             else { return event }
             var frame = window.frame
-            frame.size.width = max(window.minSize.width, digit * 100)
+            frame.size.width = max(window.minSize.width, digit == 0 ? 1300 : digit * 100)
             window.setFrame(frame, display: true)
             return nil
         }

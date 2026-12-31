@@ -34,6 +34,17 @@
 - **`JottingEditor` hands every letter to the project,** also in the middle of composing a character. There is nothing that could be lost or land on another scene when the caret moves on. Letters typed in one go are one undo, and Undo leads to the scene the note belongs to. A note counts no words.
 - **What comes later about a scene goes on `ScenePage`,** below the note.
 
+## Two pages
+
+- **The second page is another `SectionEditor`.** `PagesController`, in the ProjectEditor package, holds the two and knows nothing of the window. `ProjectSplitController.editor` is always `writing`, the page with the keyboard or the one that had it last. Commands, the sidebar, find, the word count and the inspector ask only for that, and need to know nothing of a second one.
+- **The keyboard decides.** `KeyboardDesk` tells where it went. If that is on the other page, `turn(to:)` makes that one `writing`. Undo leads to the page that shows the chapter it happened in, and else takes the page with the keyboard there.
+- **`WindowFit` gives the room,** as it does for the sides. Both pages have `comfortableWidth` or there is only one. Opening a second page lets the inspector go first, then the sidebar. A side asked for after that stays, and the second page waits (`newer`). What waits keeps its editor, so it comes back as it was.
+- **What is read or written stays where it is on screen.** `SectionEditor.keepingLine` holds one line through all steps of a change: that of the caret on the page being written on, the top one on the other. It is chosen anew only once somebody scrolls or goes elsewhere, so a window made narrower and wider again ends where it began.
+- **A change is laid into the other page letter by letter.** `ShownText.update` exchanges only what differs, so the caret and the held line stay on their words. Where nothing differs it does nothing, which is why a letter in one chapter costs the page with another nothing but its drawing.
+- **The pages are laid out once, at their final width, and then slide.** So no line breaks anew along the way.
+- **What takes the writing's place** (older versions, looking over a Word file) replaces the whole split view, and both pages are there when it goes.
+- **Remembered per project** in `WindowMemory`: `place` is the page being written on, `second` the other one, also when it was closed, and `leftShare` where the line between them stands.
+
 ## Where was I?
 
 - **Seven days after the last writing,** `ProjectSession.absence` has the day, and the bar above the page says it. It is looked at when a project opens and when its window comes to the front. Writing ends it, and so do its button and the close button, for that absence. `DayWords` names the day, as in the writing history. A book never written in here has none.

@@ -59,6 +59,19 @@ The coordinator's brief; the arrangement is a proposal the author can overrule.
 - No summary, praise, counts or streaks.
 - **In a narrow window** the sidebar and the inspector take turns, and the page keeps its room for as long as it can. At 380 points the panel takes half. The find bar then has the field on a line of its own and smaller buttons below it, without the arrows: Return and the Edit menu go on to the next one.
 
+## Two pages side by side
+
+The coordinator's brief; the details are proposals the author can overrule.
+
+- **To read one chapter while writing another.** Both are real pages with one undo, and the same chapter can stand on both sides. Words written on one side show on the other at once, and the lines being read there stay where they are.
+- **Opening:** "Open beside" in the menu of a row, a click on a row with Option, a row dropped on the right half of the page, or ⌃⌘P in the View menu, which brings back the last second page. In the list, ⌥Return. There is no button for it in the toolbar.
+- **Dropping can't be taken for moving.** A chapter moves only inside the list, where a line shows its new place. Over the page, the half it would open in is tinted and says "Open beside". The left half does nothing.
+- **Opening leaves the cursor where it is.** A click on the other page, or ⌥⌘P, goes there.
+- **A thin line in the accent colour under the strip of a page says that it has the keyboard.** The strip names the chapter once its title is scrolled away. The other page has only a hairline there.
+- **The close button is on the page without the keyboard,** because that is the one that goes. So whichever page the author is in stays, and the button never closes what they are writing.
+- **Only where both have a comfortable width.** The sidebar and the inspector make room. If that isn't enough, one sentence says so, and the page is there as soon as the window is wide enough. In a narrower window ⌥⌘P changes from one to the other.
+- **The line between them** can be dragged as far as both keep their width. A double-click makes them equal.
+
 ## Labels and word count
 
 Decided by the author from drawings.

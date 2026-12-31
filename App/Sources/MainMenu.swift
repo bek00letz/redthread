@@ -39,6 +39,8 @@ enum MainMenu {
         [
             item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
             inspector(),
+            item("Open second page", #selector(ProjectSplitController.toggleSecondPage(_:)), "p", [.command, .control]),
+            item("Go to other page", #selector(ProjectSplitController.goToOtherPage(_:)), "p", [.command, .option]),
             item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
             item("Writing history", #selector(ProjectSplitController.showWritingHistory(_:))),
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),

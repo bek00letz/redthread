@@ -48,6 +48,7 @@ final class ProjectWindowController: NSWindowController {
             if versions == nil { split.stepRow(step) } else { NSSound.beep() }
         }
         window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
+        window.keyboard?.onMove = { [weak split] in split?.keyboardMoved(to: $0, from: $1) }
         window.minSize = NSSize(width: 380, height: 320)
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed

@@ -22,6 +22,8 @@ final class KeyboardDesk: NSObject {
     /// that needed its room. Only when the author does something on the page is that where they write.
     private var isMakeshift = false
     private var following: NSKeyValueObservation?
+    /// The keyboard went to a view of the window, from another one if there was one.
+    var onMove: (_ to: NSView, _ from: NSView?) -> Void = { _, _ in }
 
     /// - Parameter page: where the keyboard goes if the author wrote nowhere else, or that place is gone.
     init(_ window: NSWindow, writingIn area: NSView, page: @escaping () -> NSView?) {
@@ -38,7 +40,11 @@ final class KeyboardDesk: NSObject {
     // MARK: Following the author
 
     private func keyboardMoved() {
-        if let holder, holder.window === window { before = holder }
+        if let holder, holder.window === window {
+            let earlier = before
+            before = holder
+            onMove(holder, earlier)
+        }
         if let place = holder as? any PlaceToType, isThere(place) {
             if !isMakeshift { writes(in: place) }
         } else if isNobodys {
@@ -67,6 +73,9 @@ final class KeyboardDesk: NSObject {
         // From a list or a field of the window, it goes back there.
         if let before, before !== last, isThere(before) { window.makeFirstResponder(before) } else { giveBack() }
     }
+
+    /// The author no longer writes in there. What they do next is about somewhere else, so the keyboard goes there.
+    func forget(_ view: NSView) { if let last, last.isDescendant(of: view) { self.last = nil } }
 
     // MARK: Who has it
 
