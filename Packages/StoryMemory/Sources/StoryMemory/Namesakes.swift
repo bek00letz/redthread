@@ -1,10 +1,35 @@
 import ProjectModel
 
-/// Which of two with the same name a word beside it means: "Old Tom", "the younger Mara", "Tom Marsh Jr."
+/// Which of several with the same name a word beside it means.
 public enum Side: Hashable, Sendable {
+    /// "Old Tom", "the younger Mara"
     case elder, younger
+    /// "Tom Marsh Sr." is the first, "Tom Marsh Jr." the second, and there may be a third.
+    case numbered(Int)
+    /// "His son Tom"
+    case related(Relation)
 
-    var other: Side { self == .elder ? .younger : .elder }
+    public enum Relation: Hashable, Sendable {
+        case parent, grandparent, uncle, child, grandchild, nephew
+
+        /// A father and his son are the same two people from either end. Two pairs that are not equally far apart are three.
+        var distance: Int {
+            switch self {
+            case .parent, .child: 1
+            case .grandparent, .grandchild: 2
+            case .uncle, .nephew: 3
+            }
+        }
+    }
+
+    /// Older or younger, whatever else the word says.
+    var direction: Side {
+        switch self {
+        case .elder, .numbered(1), .related(.parent), .related(.grandparent), .related(.uncle): .elder
+        case .younger, .numbered, .related: .younger
+        }
+    }
+    var opposite: Side { direction == .elder ? .younger : .elder }
 }
 
 /// Several people or places with one name, and what the text and the author show of who is meant where.
@@ -14,14 +39,18 @@ public struct SharedName: Hashable, Sendable {
     public var bare: ItemID?
     /// Holds the places of which nobody knows whom they mean, if there is nobody with the bare name.
     public var rest: ItemID?
-    /// Who "old" and "young" are.
+    /// Whom words beside the name mean, such as "old".
     public var sides: [Side: ItemID] = [:]
+    /// The author told them apart, and not the text.
+    public var isAuthors = false
     /// Whom the name meant before a second one came into the story, and where that was.
     public var before: ItemID?
     public var opening: Mention.Spot?
     /// The words that brought somebody in: "his grandson Tom".
     public var introductions: [ItemID: Passage] = [:]
 
+    /// Whoever had the card before there were several, or what is left of it.
+    public var first: ItemID? { before ?? bare ?? rest }
     /// Everyone and everything this is about.
     public var all: [ItemID] { people + [rest].compactMap(\.self) }
 }
@@ -79,18 +108,34 @@ public struct Namesakes: Sendable {
         self.init(bare: number(name.bare), sides: name.sides.compactMapValues { number($0) }, before: number(name.before), opening: name.opening)
     }
 
-    /// Who "old" and "young" are, once the author has said it of one place and of no other.
-    func sides(_ places: [Place], people: Int) -> [Side: Int] {
-        var known = sides
-        for side in [Side.elder, .younger] {
-            let said = Set(places.filter { $0.side == side }.compactMap(\.settled))
-            if said.count == 1 { known[side] = said.first } else if said.count > 1 { known[side] = nil }
+    /// Whom the words beside the name mean.
+    struct Sides {
+        var known: [Side: Int]
+        /// The author said that the same word means now one and now the other.
+        var unsure: Set<Side> = []
+        var people: Int
+
+        /// "Old Tom" is the only one of them who is older. "His nephew Tom" may be somebody else again, unless they are two.
+        subscript(side: Side) -> Int? {
+            if let one = known[side] { return one }
+            guard !unsure.contains(side), side == side.direction || people == 2 else { return nil }
+            let found = Set(known.filter { $0.key.direction == side.direction }.values)
+            return found.count == 1 ? found.first : nil
+        }
+    }
+
+    /// With what the author said of places with such a word.
+    func sides(_ places: [Place], people: Int) -> Sides {
+        var found = Sides(known: sides, people: people)
+        for (side, places) in Dictionary(grouping: places.filter { $0.side != nil }, by: { $0.side! }) {
+            let said = Set(places.compactMap(\.settled))
+            if said.count == 1 { found.known[side] = said.first } else if said.count > 1 { (found.known[side], _) = (nil, found.unsure.insert(side)) }
         }
         // Of two, the other one is the other one.
-        for side in [Side.elder, .younger] where people == 2 && known[side] == nil && !places.contains(where: { $0.side == side && $0.settled != nil }) {
-            if let one = known[side.other] { known[side] = 1 - one }
+        for side in [Side.elder, .younger] where people == 2 && found[side] == nil && !found.unsure.contains(where: { $0.direction == side }) {
+            if let one = found[side.opposite] { found.known[side] = 1 - one }
         }
-        return known
+        return found
     }
 
     public func guesses(_ places: [Place], people: Int) -> [Guess] {
@@ -153,7 +198,7 @@ extension Forms {
         guard block.isEnglish else { return nil }
         func key(_ index: Int) -> String { words.indices.contains(index) ? words[index].key.lowercased() : "" }
         if first < last {
-            if let side = LanguageRules.sides[key(first)] ?? LanguageRules.relations[key(first)] { return Mark(side: side, strength: .weak, words: first...last) }
+            if let side = LanguageRules.sides[key(first)] ?? LanguageRules.relations[key(first)].map(Side.related) { return Mark(side: side, strength: .weak, words: first...last) }
             if let side = LanguageRules.sideEndings[key(last)] { return Mark(side: side, strength: .suffix, words: first...last) }
         }
         var next = last + 1
@@ -184,10 +229,10 @@ extension Forms {
         var at = hit.first - 1
         let saysAlso = LanguageRules.callingWords.contains(key(at)) && LanguageRules.alsoWords.contains(key(at - 1))
         if saysAlso { at -= 2 }
-        guard at > 0, let side = LanguageRules.relations[key(at)], words[at].isLowercase else { return nil }
+        guard at > 0, let relation = LanguageRules.relations[key(at)], words[at].isLowercase else { return nil }
         // "his little grandson", "Tom’s grandson"
         guard let owner = (max(0, at - 3)..<at).last(where: { LanguageRules.possessives.contains(key($0)) || words[$0].isPossessive }) else { return nil }
-        return Mark(side: side, strength: .relation, words: hit.first...hit.last, introduction: owner...hit.last, saysAlso: saysAlso)
+        return Mark(side: .related(relation), strength: .relation, words: hit.first...hit.last, introduction: owner...hit.last, saysAlso: saysAlso)
     }
 
     /// "The older Tom got, the less he said" compares him with himself.
@@ -202,7 +247,7 @@ extension Forms {
     func otherOne(_ hit: Hit) -> Hit? {
         let words = blocks[hit.block].words
         guard blocks[hit.block].isEnglish, hit.first > 0, words[hit.first].continues(words[hit.first - 1]),
-              LanguageRules.markersBefore.contains(words[hit.first - 1].key.lowercased()) else { return nil }
+              LanguageRules.markersBefore[words[hit.first - 1].key.lowercased()] != nil else { return nil }
         return Hit(block: hit.block, first: hit.first - 1, last: hit.last, isShouted: false)
     }
 
@@ -220,8 +265,14 @@ extension Forms {
         guard form.words.count == 1, let word = form.words.first, !form.hits.isEmpty,
               [1, 2].contains(where: { word.hasSuffix($0 == 1 ? "s" : "es") && self[String(word.dropLast($0))] != nil }) else { return false }
         return form.hits.allSatisfy { hit in
-            hit.first > 0 && LanguageRules.countWords.contains(blocks[hit.block].words[hit.first - 1].key.lowercased())
+            hit.first > 0 && LanguageRules.countWords[blocks[hit.block].words[hit.first - 1].key.lowercased()] != nil
         }
+    }
+
+    /// How many there are at least, by the word these begin with: "three Toms", "the other Tom".
+    func count(_ words: Hit) -> Int {
+        let word = blocks[words.block].words[words.first].key.lowercased()
+        return LanguageRules.countWords[word] ?? LanguageRules.markersBefore[word] ?? 1
     }
 
     /// "There were two Toms": where the text says outright that several have a name.
@@ -230,7 +281,7 @@ extension Forms {
         return indices.filter { blocks[$0].isEnglish }.flatMap { index in
             let words = blocks[index].words
             return words.indices.dropFirst().filter {
-                plurals.contains(words[$0].key) && words[$0].continues(words[$0 - 1]) && LanguageRules.countWords.contains(words[$0 - 1].key.lowercased())
+                plurals.contains(words[$0].key) && words[$0].continues(words[$0 - 1]) && LanguageRules.countWords[words[$0 - 1].key.lowercased()] != nil
             }.map { Hit(block: index, first: $0 - 1, last: $0, isShouted: false) }
         }
     }

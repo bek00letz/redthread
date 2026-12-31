@@ -22,24 +22,68 @@ struct SharedSigns: Sendable {
     /// Every way the name is written, the main one first.
     var keys: [String] = []
 
+    /// How many the text says there are, if it does.
+    var stated = 0
+
     enum Verdict { case several, maybe, one }
 
-    /// Whether the text itself says that there are several.
+    /// Whether the text itself says that there are several, and who they are.
     var verdict: Verdict {
         if isOne { return .one }
-        let sides = Set(signs.map(\.side))
-        if signs.contains(where: { $0.strength == .comparative || $0.strength == .relation }) { return .several }
-        if !statements.isEmpty, !sides.isEmpty { return .several }
-        // With "Sr." and "Jr." they are two wherever that stands.
-        if Set(signs.filter { $0.strength == .suffix }.map(\.side)).count == 2 { return .several }
-        // "Old Tom" and "young Tom" in one scene are two. Far apart they may be one, at two ages.
-        if Dictionary(grouping: signs, by: \.spot.scene).values.contains(where: { Set($0.map(\.side)).count == 2 }) { return .several }
-        return sides.count == 2 || !statements.isEmpty || !others.isEmpty ? .maybe : .one
+        let sides = Set(signs.map(\.side.direction))
+        let isSaid = signs.contains { $0.strength == .comparative || $0.strength == .relation } || !statements.isEmpty && !sides.isEmpty
+            // With "Sr." and "Jr." they are two wherever that stands.
+            || numbers.count > 1
+            // "Old Tom" and "young Tom" in one scene are two. Far apart they may be one, at two ages.
+            || Dictionary(grouping: signs, by: \.spot.scene).values.contains { Set($0.map(\.side.direction)).count == 2 }
+        // "There were three Toms" and only one of them is ever called something else: who the others are can't be known.
+        if isSaid, division.people.count >= stated { return .several }
+        return isSaid || sides.count == 2 || !statements.isEmpty || !others.isEmpty ? .maybe : .one
+    }
+
+    /// How many a question asks about.
+    var count: Int { max(stated, division.people.count, 2) }
+
+    private var numbers: [Side] { (1...4).map(Side.numbered).filter { number in signs.contains { $0.side == number } } }
+
+    /// Who they are, by what the text calls them.
+    struct Division {
+        enum Person { case first, new(Sign?, Side), unmarked }
+        /// Whoever is new comes after the one who was there first.
+        var people: [Person] = []
+        var sides: [Side: Int] = [:]
+        /// Who goes by the name alone. Nil if nobody does, so that a name alone may mean any of them.
+        var bare: Int?
+    }
+
+    var division: Division {
+        var found = Division(), seen: Set<Int> = []
+        // Somebody brought in as "his grandson Tom" is new, so all the earlier ones are the other. "His son Tom" is another one again.
+        var newcomers = signs.filter { if case .related(let one) = $0.side, $0.strength == .relation { seen.insert(one.distance).inserted } else { false } }
+        let sides = Set(signs.map(\.side.direction))
+        if newcomers.isEmpty, sides.count == 1, numbers.count < 2 { newcomers = Array(signs.prefix(1)) }
+        if !newcomers.isEmpty, newcomers.count + 1 >= numbers.count {
+            found.people = [.first] + newcomers.map { .new($0, $0.side) }
+            for (index, one) in newcomers.enumerated() { found.sides[newcomers.count == 1 ? one.side.direction : one.side] = index + 1 }
+            if Set(newcomers.map(\.side.direction)).count == 1 { found.sides[newcomers[0].side.opposite] = 0 }
+            let who = Namesakes.Sides(known: found.sides, people: found.people.count)
+            if !signs.contains(where: { who[$0.side] == 0 }) { found.bare = 0 }
+        } else {
+            let marks = numbers.count > 1 ? numbers : sides.count == 2 ? [.elder, .younger] : []
+            found.people = marks.map { .new(nil, $0) }
+            found.sides = Dictionary(uniqueKeysWithValues: marks.enumerated().map { ($0.element, $0.offset) })
+        }
+        // Old Tom, young Tom and one more.
+        if found.bare == nil, !found.people.isEmpty, stated == found.people.count + 1 {
+            found.bare = found.people.count
+            found.people.append(.unmarked)
+        }
+        return found
     }
 
     /// What a question shows: the words that say it, and the first ones of either side.
     var evidence: [Passage] {
-        let marked = [Side.elder, .younger].compactMap { side in signs.filter { $0.side == side }.min { $0.spot < $1.spot } }
+        let marked = [Side.elder, .younger].compactMap { side in signs.filter { $0.side.direction == side }.min { $0.spot < $1.spot } }
         return statements.prefix(1) + others.prefix(1) + marked.sorted { $0.spot < $1.spot }.map(\.words)
     }
 }
@@ -51,7 +95,10 @@ extension Resolver {
         found.keys = group.links.map { forms.all[$0.form].key }
         found.isOne = found.keys.contains(where: rules.onlyOne.contains)
         for (form, hit) in group.hits {
-            if others.contains(form), let words = forms.otherOne(hit) { found.others.append(forms.passage(words)) }
+            if others.contains(form), let words = forms.otherOne(hit) {
+                found.others.append(forms.passage(words))
+                found.stated = max(found.stated, forms.count(words))
+            }
             guard let mark = forms.mark(hit) else { continue }
             // "Her grandson Tom" is how anybody comes into a story. Beside another Tom he is a second one.
             if mark.strength == .relation, !mark.saysAlso, !group.hits.contains(where: { $0.hit != hit && forms.areInOneSentence($0.hit, hit) }) { continue }
@@ -64,7 +111,9 @@ extension Resolver {
             ))
         }
         found.signs.sort { $0.spot < $1.spot }
-        found.statements = forms.statements(about: Set(found.keys)).map(forms.passage)
+        let statements = forms.statements(about: Set(found.keys))
+        found.statements = statements.map(forms.passage)
+        found.stated = statements.map(forms.count).reduce(found.stated, max)
         return found
     }
 
@@ -82,15 +131,22 @@ extension Resolver {
             guard !isRest, let entity = record.entity(holder) else { continue }
             var name = SharedName(people: [holder])
             if found.verdict == .several { name = split(entity, found) }
-            let authors = Set(said.values).subtracting(name.all)
+            let known = Set(name.all)
+            var seen = known
+            let authors = said.sorted { $0.key.spot < $1.key.spot }.map(\.value).filter { seen.insert($0).inserted }
             if !authors.isEmpty {
-                // The author told them apart in their own way. Those are the people, and "old" means whom the author says it does.
-                name = SharedName(people: [holder] + authors.sorted { $0.description < $1.description }, bare: holder)
+                if said.values.contains(where: { $0 != holder && known.contains($0) }) {
+                    // Beside those the text speaks of, the author knows one more.
+                    name.people += authors
+                } else {
+                    // The author told them apart in their own way. Those are the people, and "old" means whom the author says it does.
+                    name = SharedName(people: [holder] + authors, bare: holder, isAuthors: true)
+                }
             }
             if name.people.count > 1 {
                 apply(name, entity, found, said)
             } else if found.verdict == .maybe {
-                record.questions.append(question(.shared(holder), entity.world, [.severalShareThisName], [], found.evidence))
+                record.questions.append(question(.shared(holder, found.count), entity.world, [.severalShareThisName], [], found.evidence))
             } else if !found.isOne, !found.signs.isEmpty, entity.mentions.contains(where: { $0.side == nil }) {
                 record.hints[holder] = found.evidence
             }
@@ -99,25 +155,30 @@ extension Resolver {
 
     /// The people the text speaks of. Whoever was there first keeps the card.
     private mutating func split(_ entity: StoryEntity, _ found: SharedSigns) -> SharedName {
-        let sides = Set(found.signs.map(\.side))
-        func key(_ which: String) -> [String] { found.keys.prefix(1).map { Self.name("\($0)\n\(which)", entity.world) } }
-        func key(_ side: Side) -> [String] { key(side == .elder ? "elder" : "younger") }
-        var name = SharedName(people: [entity.id])
-        // Somebody brought in as "his grandson Tom" is the new one, so all the earlier ones are the other.
-        let newcomer = found.signs.first { $0.strength == .relation }
-        if let first = newcomer ?? (sides.count == 1 ? found.signs.first : nil) {
-            let id = newIdentity(key(first.side), preferred: nil)
-            name.people.append(id)
-            name.sides = [first.side: id, first.side.other: entity.id]
-            (name.before, name.opening) = (entity.id, first.spot)
-            name.introductions[id] = first.introduction
-            if sides.count == 1 { name.bare = entity.id } else { name.rest = newIdentity(key("either"), preferred: nil) }
-        } else {
-            let elder = newIdentity(key(.elder), preferred: nil), younger = newIdentity(key(.younger), preferred: nil)
-            name.people = [elder, younger]
-            name.sides = [.elder: elder, .younger: younger]
-            name.rest = entity.id
+        func new(_ which: String) -> ItemID { newIdentity(found.keys.prefix(1).map { Self.name("\($0)\n\(which)", entity.world) }, preferred: nil) }
+        let division = found.division
+        var name = SharedName(people: []), used: Set<String> = []
+        // The first card goes to whoever was there first, or to the one with the bare name.
+        var isFirstFree = !division.people.contains { if case .first = $0 { true } else { false } }
+        for person in division.people {
+            switch person {
+            case .first: name.people.append(entity.id)
+            case .new(let sign, let side):
+                // The first younger one stays who that is when another one turns up.
+                let direction = side.direction == .elder ? "elder" : "younger"
+                let id = new(used.insert(direction).inserted ? direction : "\(side)")
+                name.people.append(id)
+                guard let sign else { continue }
+                name.introductions[id] = sign.introduction
+                if name.before == nil { (name.before, name.opening) = (entity.id, sign.spot) }
+            case .unmarked:
+                name.people.append(isFirstFree ? entity.id : new("bare"))
+                isFirstFree = false
+            }
         }
+        name.sides = division.sides.mapValues { name.people[$0] }
+        name.bare = division.bare.map { name.people[$0] }
+        if name.bare == nil { name.rest = isFirstFree ? entity.id : new("either") }
         return name
     }
 
@@ -136,7 +197,8 @@ extension Resolver {
         let all = places.map { Namesakes.Place(spot: $0.mention.spot, section: $0.mention.section, side: $0.mention.side, settled: $0.settled) }
         let rule = Namesakes(name), guesses = rule.guesses(all, people: name.people.count)
         var name = name
-        name.sides = rule.sides(all, people: name.people.count).mapValues { name.people[$0] }
+        let sides = rule.sides(all, people: name.people.count)
+        name.sides = sides.known.mapValues { name.people[$0] }
         let holder = name.bare ?? name.rest ?? entity.id, isAuthors = places.contains { $0.settled != nil }
         var mentions: [ItemID: [Mention]] = [:], asked: Set<Int> = []
         for (place, guess) in zip(places, guesses) {
@@ -165,31 +227,31 @@ extension Resolver {
             let elsewhere = isOther ? one.mentions.filter { !here.contains($0.passage) } : []
             one.mentions = (elsewhere + mine).sorted { $0.spot < $1.spot }
             // Somebody with a card of their own is called what they were.
-            if elsewhere.isEmpty { one.names = names(of: one, entity, name.sides.first { $0.value == id }?.key, name, found) }
+            if elsewhere.isEmpty { one.names = names(of: one, entity, name, found) { side in sides[side].map { name.people[$0] } == id } }
             if let known { record.entities[known] = one } else { record.entities.append(one) }
         }
         record.shared.append(name)
     }
 
     /// What one of them is called: first what tells them apart, then what they all are called.
-    private func names(of one: StoryEntity, _ entity: StoryEntity, _ side: Side?, _ name: SharedName, _ found: SharedSigns) -> [FoundName] {
+    private func names(of one: StoryEntity, _ entity: StoryEntity, _ name: SharedName, _ found: SharedSigns, isTheirs: (Side) -> Bool) -> [FoundName] {
         // So is an item of the project. Somebody new has only the names that are written where they are meant.
         if one.id != entity.id, project.item(one.id) != nil { return one.names }
         let written = Set(one.mentions.map(\.passage.quote.string))
         let own = entity.names.filter { other in
-            (one.id == entity.id || written.contains(other.text)) && Form(written: other.text)?.side.map { $0 == side } ?? true
+            (one.id == entity.id || written.contains(other.text)) && Form(written: other.text)?.side.map(isTheirs) ?? true
         }
         let names = own.isEmpty ? one.names : own
         if project.item(one.id) != nil { return names }
-        guard let side, one.id != name.bare else { return names }
-        let marked = found.signs.filter { $0.side == side && $0.strength != .relation }.map(\.words.quote.string)
+        guard one.id != name.bare else { return names }
+        let marked = found.signs.filter { isTheirs($0.side) && $0.strength != .relation }.map(\.words.quote.string)
         guard let called = marked.first(where: { $0.first?.isLowercase == true }) ?? marked.first else { return names }
         return [FoundName(called, Judgement(.likely, [.mainName]))] + names.filter { $0.text != called }
     }
 }
 
 extension Form {
-    /// Which of two the name itself says, as "Old Tom" and "Tom Marsh Jr." do.
+    /// Which of several the name itself says, as "Old Tom" and "Tom Marsh Jr." do.
     var side: Side? {
         guard words.count > 1, form == .name else { return nil }
         return LanguageRules.sides[words[0].lowercased()] ?? LanguageRules.sideEndings[words[words.count - 1].lowercased()]

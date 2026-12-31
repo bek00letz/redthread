@@ -202,8 +202,8 @@ public struct MemoryQuestion: Hashable, Sendable, Identifiable {
         case which(ItemID, [ItemID])
         /// Is this a person, a place, or neither?
         case kind(ItemID)
-        /// Do several people or places share this name?
-        case shared(ItemID)
+        /// Do several people or places share this name? With how many the text speaks of, or two.
+        case shared(ItemID, Int)
         /// Several do. Which of them is meant at this one place? The first one holds it until then.
         case meant(ItemID, [ItemID])
         /// Is the first place inside the second?
@@ -219,9 +219,9 @@ public struct MemoryQuestion: Hashable, Sendable, Identifiable {
 }
 
 extension MemoryQuestion {
-    /// Whether somebody is one or two, because of these words.
-    public init(isOne id: ItemID, in world: WorldID, evidence: [Passage]) {
-        self.init(id: "shared \(id)", world: world, subject: .shared(id), reasons: [.severalShareThisName], evidence: evidence)
+    /// Whether somebody is one or several, because of these words.
+    public init(isOne id: ItemID, or count: Int = 2, in world: WorldID, evidence: [Passage]) {
+        self.init(id: "shared \(id)", world: world, subject: .shared(id, count), reasons: [.severalShareThisName], evidence: evidence)
     }
 }
 
@@ -239,6 +239,12 @@ public struct StoryRecord: Hashable, Sendable {
     public init() {}
 
     public func sharedName(of id: ItemID) -> SharedName? { shared.first { $0.all.contains(id) } }
+
+    /// The words that show or may show that several are behind one card, and how many that would be.
+    public func signsOfSeveral(_ id: ItemID) -> (count: Int, words: [Passage]) {
+        for question in questions { if case .shared(id, let count) = question.subject { return (count, question.evidence) } }
+        return (2, hints[id] ?? [])
+    }
 
     /// Everyone who may be meant where only this one was found: all who share the name, if it isn't sure who that is.
     public func whoMayBeMeant(by id: ItemID) -> [ItemID] {

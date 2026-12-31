@@ -342,7 +342,7 @@ struct Resolver {
         case .same(let one, let two): "same \([one, two].map(\.description).sorted().joined(separator: " "))"
         case .which(let one, let options): "which \(one) \(options.map(\.description).sorted().joined(separator: " "))"
         case .kind(let one): "kind \(one)"
-        case .shared(let one): MemoryQuestion(isOne: one, in: world, evidence: []).id
+        case .shared(let one, _): MemoryQuestion(isOne: one, in: world, evidence: []).id
         // One for each scene, for which its first open place stands.
         case .meant: "meant \(evidence.first.map { "\($0.block) \($0.quote)" } ?? "")"
         case .inside(let inner, let outer): "inside \(inner) \(outer)"
@@ -380,7 +380,7 @@ struct Resolver {
             switch question.subject {
             case .same(let one, let two), .inside(let one, let two): !known.isSuperset(of: [one, two])
             case .which(let one, let options): !known.isSuperset(of: options + [one])
-            case .kind(let one), .shared(let one), .meant(let one, _): !known.contains(one)
+            case .kind(let one), .shared(let one, _), .meant(let one, _): !known.contains(one)
             }
         }
         // Names that are gone keep their identity, in case they come back.

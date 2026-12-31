@@ -53,6 +53,38 @@ struct SharedNameTests {
         #expect(record.shared.isEmpty && !isShared(record))
     }
 
+    @Test(arguments: [
+        ("Tom built the mill. Tom taught his son Tom. Years later Tom saw his grandson Tom.", 3),
+        ("Tom asked his father Tom, and Tom asked his grandfather Tom.", 3),
+        // The same two from either end.
+        ("Tom taught his grandson Tom. Later Tom asked his grandfather Tom.", 2),
+        ("Tom Marsh Sr. built the mill. Tom Marsh Jr. sold it. Tom Marsh III bought it back.", 3),
+        ("There were three Toms in the mill. Old Tom slept, and young Tom swept. Then Tom came in.", 3),
+        ("Tom taught his son Tom. Tom envied his uncle Tom. Later Tom saw his grandson Tom.", 4),
+    ]) func familiesUseANameAgainAndAgain(text: String, count: Int) async throws {
+        let record = await read(try .story(text), people: ["Tom", "Tom Marsh"]), name = try #require(record.shared.first)
+        #expect(record.shared.count == 1 && name.people.count == count && !isShared(record), "\(name)")
+        #expect(Set(name.people).count == count && name.people.allSatisfy { record.entity($0) != nil || $0 == name.bare })
+    }
+
+    @Test func whoCannotAllBeKnownIsAsked() async throws {
+        for (text, count) in [("There were three Toms in the mill. Old Tom slept.", 3), ("Nobody spoke of the third Tom. Tom slept.", 3), ("There were two Toms in the mill. Tom slept.", 2)] {
+            let record = await read(try .story(text)), tom = try #require(record.one("Tom"))
+            #expect(record.shared.isEmpty && record.questions.contains { $0.subject == .shared(tom.id, count) }, "\(text)")
+        }
+    }
+
+    @Test func ofThreeOnlyTheOldestIsOld() async throws {
+        let record = await read(try PracticeStory(name: "test", chapters: [
+            "Tom taught his son Tom. Years later Tom saw his grandson Tom.", "They saw old Tom asleep.", "They saw young Tom asleep.",
+        ]).project)
+        let name = try #require(record.shared.first)
+        #expect(name.sides[.elder] == name.people[0] && name.sides[.younger] == nil && name.rest != nil)
+        // "Young Tom" may be the son or the grandson.
+        #expect(record.entity(name.rest!)!.mentions.contains { $0.side == .younger && $0.isOpen })
+        #expect(record.entity(name.people[0])!.mentions.contains { $0.side == .elder && !$0.isOpen })
+    }
+
     @Test func twoTomsAreNobodyCalledToms() async throws {
         let project = try Project.story("There were two Toms in the mill. They saw old Tom asleep, and then Tom woke. Later they heard Tom sing.")
         let record = await MemoryReader(suggester: nil).read(project).record
