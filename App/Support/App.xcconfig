@@ -9,6 +9,14 @@ CURRENT_PROJECT_VERSION = 1
 PROJECT_FILE_EXTENSION = $(PRODUCT_DISPLAY_NAME:rfc1034identifier:lower)
 PROJECT_TYPE_IDENTIFIER = $(PRODUCT_IDENTIFIER_PREFIX).project
 
+// macOS keeps settings and unsaved work by the app's identifier. A build for
+// testing has its own, so it can never touch the author's, and it never offers
+// itself as the app that opens their books.
+APP_IDENTIFIER = $(PRODUCT_IDENTIFIER_PREFIX)
+APP_IDENTIFIER[config=Debug] = $(PRODUCT_IDENTIFIER_PREFIX).debug
+PROJECT_HANDLER_RANK = Owner
+PROJECT_HANDLER_RANK[config=Debug] = None
+
 SDKROOT = macosx
 SWIFT_VERSION = 6.0
 // An app of windows: code belongs to the main thread unless it says otherwise.
