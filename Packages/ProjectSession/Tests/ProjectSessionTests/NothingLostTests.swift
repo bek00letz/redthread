@@ -721,7 +721,8 @@ struct NothingLostTests {
             await session.close()
         }
         let text = try await reach(url)
-        for word in ["MINE", "FROMTHERE"] + (0..<min(count, times)).map({ "M\($0 + 1)M" }) { #expect(text.contains(word), "\(word)") }
+        let last = what == .killed || what == .killedWriting ? [] : ["LATER"]
+        for word in ["MINE", "FROMTHERE"] + last + (0..<min(count, times)).map({ "M\($0 + 1)M" }) { #expect(text.contains(word), "\(word)") }
         #expect(try ProjectPackage.open(url).project.sections.values.contains { $0.plainText.contains("FROMTHERE") })
     }
 

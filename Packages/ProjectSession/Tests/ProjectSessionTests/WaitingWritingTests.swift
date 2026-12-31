@@ -215,8 +215,8 @@ struct WaitingWritingTests {
     func sameNumber() async throws {
         let url = try desk.save(InventedText.novel(), as: "Novel"), identity = try #require(FileIdentity(of: url))
         let parts = identity.description.split(separator: " ")
-        let other = try #require(FileIdentity("\(parts[0]) \(parts[1]) 12.0"))
-        #expect(other != identity && other.find() == .gone && FileIdentity(identity.description) == identity)
+        let other = try #require(FileIdentity("\(parts[0]) \(parts[1]) 12.0 \(parts[3])"))
+        #expect(identity.isForGood && other != identity && other.find() == .gone && FileIdentity(identity.description) == identity)
         guard case .there(let found?) = identity.find() else { Issue.record("Not found"); return }
         #expect(URL(filePath: found).lastPathComponent == "Novel.project")
         #expect(FileIdentity("\(parts[0]) \(parts[1])") == nil, "The number alone doesn't decide")

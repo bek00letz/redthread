@@ -46,7 +46,10 @@ enum Drive {
     static func isAway(_ url: URL) -> Bool {
         let root = root(of: url.path)
         let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil) ?? []
-        return root != "/" && !mounted.contains { $0.path == root }
+        if root == "/" || mounted.contains(where: { $0.path == root }) { return false }
+        // The name can be written another way: some drives keep theirs in capitals. What is at the address decides.
+        var here = stat(), around = stat()
+        return stat(root, &here) != 0 || stat("/Volumes", &around) != 0 || here.st_dev == around.st_dev
     }
 
     static func isFull(_ error: any Error) -> Bool {

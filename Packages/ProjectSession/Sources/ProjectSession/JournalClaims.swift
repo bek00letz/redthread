@@ -14,7 +14,9 @@ enum JournalClaims {
     /// working folder too. Nil in place of a lock means that the folder is not there yet.
     private static let inUse = Mutex<[String: Int32?]>([:])
 
-    private static func key(_ folder: URL) -> String { folder.standardizedFileURL.path }
+    /// As it is written. The system can shorten an address differently once there is something at it, and then the same
+    /// folder would have two keys. Every one of them comes from the same `WorkFolders`, so nothing has to be put right.
+    private static func key(_ folder: URL) -> String { folder.path }
 
     // MARK: Claiming
 
@@ -122,7 +124,7 @@ enum JournalClaims {
         _ id: ProjectID, in folders: WorkFolders
     ) -> Claim {
         // Which file it is counts for more than what it is called. Two copies can have swapped their names.
-        if let identity, identity == file.identity { return .own }
+        if let identity, identity == file.identity, isTrue(identity, address) { return .own }
         let standsThere = address == file.path
         switch place(address, identity, of: folder, in: folders) {
         case .at(let path):
@@ -249,8 +251,12 @@ enum JournalClaims {
     private static func identityFile(_ folder: URL) -> URL { folder.appending(path: "file") }
     private static func noteFile(_ folder: URL) -> URL { folder.appending(path: "address") }
 
-    /// One way to write an address, wherever it came from.
-    private static func path(_ url: URL) -> String { url.resolvingSymlinksInPath().standardizedFileURL.path }
+    /// One way to write an address, wherever it came from, and whether or not there still is something at it.
+    private static func path(_ url: URL) -> String {
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        // The system leaves this out for some addresses and not for others.
+        return ["/private/var/", "/private/tmp/"].contains { path.hasPrefix($0) } ? String(path.dropFirst("/private".count)) : path
+    }
 
     private static func owner(of folder: URL) -> Owner? {
         var info = stat()
@@ -272,8 +278,16 @@ enum JournalClaims {
         case unsure
     }
 
+    /// Whether the number a drive gave a file still means that file. Some drives give the number of a deleted file to the
+    /// next one, and a copy keeps the day the original was made. So once nothing is at the old address, it proves nothing.
+    private static func isTrue(_ identity: FileIdentity, _ address: String) -> Bool {
+        var info = stat()
+        return identity.isForGood || lstat(address, &info) == 0
+    }
+
     private static func place(_ address: String, _ identity: FileIdentity?, of folder: URL, in folders: WorkFolders) -> Place {
         switch identity?.find() {
+        case .there? where identity.map({ isTrue($0, address) }) == false: break
         case .there(let found)?: return found.map { .at(path(URL(filePath: $0))) } ?? .unsure
         case .away?: return .away
         case .gone?, nil: break
@@ -426,12 +440,13 @@ enum JournalClaims {
 }
 
 /// Which file something is, whatever it is called: its drive, its number there and when it was made. It stays the same
-/// when the file is moved or renamed, and a copy has another one. The number alone is not enough, because some drives give
-/// the number of a deleted file to the next one.
+/// when the file is moved or renamed, and a copy has another one.
 struct FileIdentity: Equatable, CustomStringConvertible {
     private let drive: String
     private let number: UInt64
     private let made: String
+    /// The drive never gives the number to another file.
+    let isForGood: Bool
 
     /// Nil also on a drive that doesn't know when a file was made.
     init?(of url: URL) {
@@ -441,17 +456,19 @@ struct FileIdentity: Equatable, CustomStringConvertible {
         self.drive = drive
         self.made = made
         number = info.st_ino
+        isForGood = (try? url.resourceValues(forKeys: [.volumeSupportsPersistentIDsKey]).volumeSupportsPersistentIDs) == true
     }
 
     init?(_ text: String) {
         let parts = text.split(separator: " ")
-        guard parts.count == 3, let number = UInt64(parts[1]) else { return nil }
+        guard parts.count == 4, let number = UInt64(parts[1]) else { return nil }
         drive = String(parts[0])
         made = String(parts[2])
+        isForGood = parts[3] == "kept"
         self.number = number
     }
 
-    var description: String { "\(drive) \(number) \(made)" }
+    var description: String { "\(drive) \(number) \(made) \(isForGood ? "kept" : "reused")" }
 
     private static func made(_ info: stat) -> String? {
         info.st_birthtimespec.tv_sec > 0 ? "\(info.st_birthtimespec.tv_sec).\(info.st_birthtimespec.tv_nsec)" : nil
