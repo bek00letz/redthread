@@ -73,11 +73,12 @@ public struct Moves {
 
     // MARK: One step with the keyboard
 
-    /// The next place up or down that the list shows. Nil at the ends.
+    /// The next place up or down. Nil at the ends. Front and back matter count only while something is in them. Not placed
+    /// always does, as it does for a drag: past the end of the book, a row leaves it, and one step up brings it back.
     public func step(_ change: Int) -> Slot? {
         let steps = slots.filter { slot in
             guard case .section(let zone, _, _) = slot else { return true }
-            if zone != .body, project.outline[zone].isEmpty { return false }
+            if zone == .front || zone == .back, project.outline[zone].isEmpty { return false }
             return !movesScene || zone == .unplaced
         }
         guard let index = steps.firstIndex(of: current), steps.indices.contains(index + change) else { return nil }
