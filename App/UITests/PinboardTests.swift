@@ -44,7 +44,7 @@ final class PinboardTests: AppTestCase {
         let list = window.tables["PeopleAndPlaces"].firstMatch, tobin = thing("Tobin", in: list)
         assertComes(tobin, "Tobin in the list")
         let ground = board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
-        tobin.press(forDuration: 0.3, thenDragTo: ground)
+        tobin.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.3, thenDragTo: ground)
         assertComes(thing("Tobin", in: board), "His card on the board")
 
         // A note that is let go on his card is his, and lies where it lay.

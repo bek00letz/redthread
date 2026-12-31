@@ -124,9 +124,10 @@ extension PinboardController {
         }
     }
 
-    public override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { large.hasSomething }
-    public override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { large.begin(panel) }
-    public override func endPreviewPanelControl(_ panel: QLPreviewPanel!) { large.end(panel) }
+    // AppKit asks for this on the main thread, and only doesn't say so.
+    public override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { large.hasSomething } }
+    public override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { large.begin(panel) } }
+    public override func endPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { large.end(panel) } }
 
     // MARK: Small panels
 
