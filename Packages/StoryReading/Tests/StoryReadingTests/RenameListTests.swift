@@ -1,0 +1,166 @@
+import Foundation
+import InventedText
+import ProjectModel
+import ProjectSession
+import Renaming
+import StoryMemory
+import Testing
+@testable import StoryCards
+@testable import StoryReading
+
+/// Another name everywhere: what the list asks, what it says, and what the change does.
+@MainActor @Suite(.serialized)
+struct RenameListTests {
+    let desk: Desk
+    init() throws { desk = try Desk() }
+
+    /// The invented book, with paragraphs added to its last chapter.
+    private func open(_ more: [(kind: BlockKind, text: String)] = []) async throws -> (session: ProjectSession, reader: BookReader) {
+        var project = try InventedText.cast(), ids = IdentityMaker()
+        let last = try #require(project.outline.sections(in: .body).last), old = try #require(project.sections[last])
+        var scenes = old.scenes
+        scenes[scenes.count - 1].blocks += more.map { TextBlock(header: BlockHeader(id: ids.make(), kind: $0.kind), inlines: [.text(ExactString($0.text), Marks())]) }
+        try project.setSection(ProjectSection(header: old.header, scenes: scenes))
+        let session = try desk.open(project), reader = BookReader(session, nil)
+        try await wait { reader.isAtRest }
+        return (session, reader)
+    }
+
+    private func draft(_ old: String, _ new: String, _ reader: BookReader) throws -> RenameDraft {
+        var draft = RenameDraft(try #require(reader.reading?.record.entities.first { $0.names.contains { $0.text == old } }).id)
+        draft.name = new
+        return draft
+    }
+
+    private func list(_ draft: RenameDraft, _ session: ProjectSession, _ reader: BookReader) -> RenameList {
+        RenameList(draft, draft.plan(in: reader.reading!, project: session.project), in: reader.reading!, project: session.project) { session.project.sections[$0]?.title.string ?? "" }
+    }
+
+    private func text(_ project: Project) -> String { project.outline.all.compactMap { project.sections[$0] }.flatMap(\.blocks).map(\.plainText).joined(separator: "\n") }
+
+    private func places(_ list: RenameList, _ group: RenameDraft.Group) -> [RenameList.Place] {
+        list.rows.compactMap { if case .place(let one) = $0, one.group == group { one } else { nil } }
+    }
+
+    private func question(_ list: RenameList) -> RenameList.Everyone? { list.rows.lazy.compactMap { if case .everyone(let one) = $0 { one } else { nil } }.first }
+
+    @Test func oneQuestionStandsForAllItSettles() async throws {
+        let (session, reader) = try await open([("paragraph", "“Another Ilse,” said Tobin.")])
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader), list = list(draft, session, reader)
+        let asked = try #require(question(list))
+        #expect(asked.question == "Is “Ilse” always Ilse Brandt?" && asked.places == "5 places")
+        // The whole name is sure, and only what has a reason of its own is below the question.
+        #expect(list.count == 1 && list.canChange && list.button == "Change everywhere")
+        #expect(places(list, .look).map(\.reason) == ["Probably Ilse Brandt", "May be somebody else"])
+        #expect(list.remark == "7 places wait for you. Until then they stay as they are.")
+
+        draft.everyone["Ilse"] = true
+        list = self.list(draft, session, reader)
+        #expect(question(list) == nil && list.count == 6 && list.open == 2)
+        #expect(places(list, .look).map(\.reason) == ["Probably Ilse Brandt", "May be somebody else"])
+
+        draft.everyone["Ilse"] = false
+        list = self.list(draft, session, reader)
+        #expect(question(list) == nil && list.count == 1 && places(list, .look).count == 7)
+        await session.close()
+    }
+
+    @Test func aQuoteIsAskedAboutAndOlderVersionsAreAFootnote() async throws {
+        let (session, reader) = try await open([("quote", "Ilse, the lamp is yours now.")])
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        draft.everyone["Ilse"] = true
+        let list = list(draft, session, reader)
+        #expect(places(list, .look).map(\.reason).contains("In a quote"))
+        #expect(list.rows.last == .note("Older versions of the book keep the name they have."))
+        await session.close()
+    }
+
+    @Test func theChangeIsOneUndoAndKeepsWhatTheAuthorSaid() async throws {
+        let (session, reader) = try await open(), before = session.project
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        draft.everyone["Ilse"] = true
+        let first = list(draft, session, reader)
+        for place in places(first, .look) { draft.answers[place.id] = .change }
+        let list = list(draft, session, reader)
+        #expect(list.open == 0 && list.remark == nil)
+        #expect(try await session.rename(list, undoName: "Rename everywhere", keeping: "Before") == 7)
+        #expect(!text(session.project).contains("Ilse") && text(session.project).contains("In the morning Vera walked down to Vell."))
+        #expect(session.project.authorAnswers.contains { if case .onlyOne("Vera", _) = $0 { true } else { false } })
+        // The next reading finds them under the new name.
+        try await wait { reader.isCurrent && reader.isAtRest }
+        let reading = try #require(reader.reading)
+        #expect(list.names.lazy.compactMap { reading.found(draft.item, called: $0) }.first.flatMap(reading.entity)?.label == "Vera Lind")
+        #expect(session.undo() && session.project == before)
+        await session.close()
+    }
+
+    @Test func aProjectThatChangedIsLeftAlone() async throws {
+        let (session, reader) = try await open(), list = list(try draft("Ilse Brandt", "Vera Lind", reader), session, reader)
+        try session.type("Then. ", replacing: 0..<0, in: session.project.outline.all[0])
+        let before = session.project
+        await #expect(throws: RenamePlan.Failure.projectChanged) { try await session.rename(list, undoName: "Rename", keeping: "Before") }
+        #expect(session.project == before)
+        await session.close()
+    }
+
+    @Test func answersHoldWhereTheSentenceStillReadsTheSame() async throws {
+        let (session, reader) = try await open([("paragraph", "Rain fell. “Another Ilse,” said Tobin. Nobody laughed.")])
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        let place = try #require(places(list(draft, session, reader), .look).last), before = session.project
+        draft.answers[place.id] = .change
+        func typed(_ words: String, _ at: String) throws -> RenameDraft {
+            guard case .block(let block) = place.id.place else { throw TookTooLong() }
+            var project = before, ids = IdentityMaker(), copy = draft
+            let section = try #require(place.section.flatMap { project.sections[$0] }), start = try #require(section.position(of: block)), text = section.blocks.first { $0.id == block }!.plainText
+            let at = start + (text as NSString).range(of: at).location
+            try project.type(words, replacing: at..<at, in: section.id, ids: &ids)
+            copy.follow(from: before, to: project)
+            return copy
+        }
+        #expect(try typed("Cold ", "Rain").answers.map { $0.key.from - place.id.from } == [5])
+        #expect(try typed("They waited. ", "Nobody").answers == draft.answers)
+        #expect(try typed("old ", "Tobin").answers.isEmpty)
+        await session.close()
+    }
+
+    @Test func whatIsNewIsNoticed() async throws {
+        let (session, reader) = try await open()
+        let draft = try draft("Ilse Brandt", "Vera Lind", reader), old = list(draft, session, reader)
+        #expect(!list(draft, session, reader).hasNews(since: old))
+        try session.type("Ilse Brandt sang. ", replacing: 0..<0, in: session.project.outline.all[0])
+        try await wait { reader.isCurrent && reader.isAtRest }
+        #expect(list(draft, session, reader).hasNews(since: old))
+        await session.close()
+    }
+
+    @Test func aNameSomebodyHasIsAskedAboutFirst() async throws {
+        let (session, reader) = try await open()
+        var draft = try draft("Ilse Brandt", "Greta Holm", reader)
+        draft.everyone["Ilse"] = true
+        #expect(!list(draft, session, reader).canChange)
+        #expect(list(draft, session, reader).rows.contains { if case .taken(let one) = $0 { one.question == "Is Greta Holm the same person?" } else { false } })
+        draft.isSame["Greta Holm"] = true
+        #expect(list(draft, session, reader).canChange)
+        // Not the same: two with one name from now on, and the app still knows which is which.
+        draft.isSame["Greta Holm"] = false
+        try await session.rename(list(draft, session, reader), undoName: "Rename", keeping: "Before")
+        try await wait { reader.isCurrent && reader.isAtRest }
+        #expect(reader.reading!.record.entities.count { $0.names.contains { $0.text.hasPrefix("Greta") } } == 2)
+        await session.close()
+    }
+
+    @Test func aHoleChangesWithTheRest() async throws {
+        let (session, reader) = try await open([("paragraph", "[Ilse Brandt meets the keeper here]")])
+        let list = list(try draft("Ilse Brandt", "Vera Lind", reader), session, reader)
+        #expect(list.changes.count { $0.old == "Ilse Brandt" } == 2)
+        await session.close()
+    }
+
+    @Test func theWordsOnThePageSayWhoIsMeant() async throws {
+        let (session, reader) = try await open(), section = try #require(session.project.sections[session.project.outline.all[0]])
+        let text = section.blocks[0].plainText as NSString, ilse = text.range(of: "Ilse Brandt")
+        #expect(reader.name(at: .init(section: section.id, range: ilse.location..<ilse.upperBound)).flatMap { reader.reading?.entity($0) }?.label == "Ilse Brandt")
+        #expect(reader.name(at: .init(section: section.id, range: 14..<18)) == nil)
+        await session.close()
+    }
+}
