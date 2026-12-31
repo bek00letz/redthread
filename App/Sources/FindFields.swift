@@ -99,7 +99,8 @@ final class ReplaceSwitch: NSButton {
         setButtonType(.pushOnPushOff)
         bezelStyle = .accessoryBarAction
         toolTip = MainMenu.tip(command, "Replace")
-        setAccessibilityLabel("Replace")
+        // The button that replaces is called "Replace".
+        setAccessibilityLabel("Find and replace")
         setAccessibilityIdentifier("ReplaceSwitch")
         setContentHuggingPriority(.required, for: .horizontal)
     }

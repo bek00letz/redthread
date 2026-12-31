@@ -27,6 +27,9 @@ enum Rehearsal {
         if value("RehearsalStart") == "fresh", folderName != nil {
             try? FileManager.default.removeItem(at: Product.folders.root)
         }
+        // What the Mac's other apps look for is none of a rehearsal's business, and the other way round.
+        FindController.board = NSPasteboard(name: .init("Rehearsal"))
+        FindController.board.clearContents()
         let appearance: NSAppearance.Name? = switch value("RehearsalLook") {
         case "light": .aqua
         case "dark": .darkAqua

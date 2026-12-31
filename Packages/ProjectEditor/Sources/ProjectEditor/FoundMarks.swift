@@ -225,7 +225,7 @@ extension WritingView {
 final class PageLayout: NSLayoutManager {
     override func fillBackgroundRectArray(_ rects: UnsafePointer<NSRect>, count: Int, forCharacterRange range: NSRange, color: NSColor) {
         // AppKit draws on the main thread, without saying so.
-        nonisolated(unsafe) let view = firstTextView
+        let view = firstTextView
         let isFramed = MainActor.assumeIsolated {
             guard let page = view as? WritingView, page.window?.firstResponder !== page, page.selectedRange().length > 0 else { return false }
             let selection = page.selectedRange()
