@@ -12,22 +12,35 @@ public final class FileKeeper: Sendable {
     /// knows an older state, such as an autosave of what the author is leaving, must not go over the newer.
     private let isGoingBack = Mutex(false)
 
-    private let safeFolder: URL
+    private let folders: WorkFolders
+    /// The journal of the session that saves. What is in it is open here.
+    private let journal: URL?
 
-    init(safeFolder: URL) { self.safeFolder = safeFolder }
+    init(_ folders: WorkFolders, journal: URL? = nil) {
+        self.folders = folders
+        self.journal = journal
+    }
 
     /// Saves a copy of the project and returns it with the state its file is now in.
-    /// - Parameter isNewPlace: the author chose this address, and agreed to replace what was there.
-    public func write(_ snapshot: ProjectPackage, to url: URL, isNewPlace: Bool) throws -> ProjectPackage {
+    /// - Parameters:
+    ///   - isNewPlace: the author chose this address, and agreed to replace what was there.
+    ///   - now: only tests say another time.
+    public func write(_ snapshot: ProjectPackage, to url: URL, isNewPlace: Bool, now: Date = .now) throws -> ProjectPackage {
         try latest.withLock { latest in
             var package = snapshot
             // A save that finished after this copy was made changed the file under it.
             if let latest, !isGoingBack.withLock({ $0 }) { package.adoptFile(of: latest) }
             // The Finder may have moved or renamed the file. It is still the same one.
             if !isNewPlace { package.moved(to: url) }
-            try package.save(to: url, options: SaveOptions(
-                replacesSomethingElse: isNewPlace, safeFolder: safeFolder
-            ))
+            let undo = snapshot.picturesInUndo, project = snapshot.project.id
+            var options = SaveOptions(replacesSomethingElse: isNewPlace, safeFolder: folders.arriving) { [folders, journal] in
+                guard let undo else { throw PictureDoubt.notAsked }
+                var needs = try JournalClaims.pictures(of: project, besides: journal, in: folders)
+                needs.own.formUnion(undo().map(\.fingerprint))
+                return needs
+            }
+            options.now = now
+            try package.save(to: url, options: options)
             latest = package
             return package
         }

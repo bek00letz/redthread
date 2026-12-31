@@ -151,6 +151,12 @@ struct Message: Equatable {
     /// What was pasted is here, except for this.
     static func leftBehind(_ words: String) -> Message { Message(symbol: "doc.on.clipboard", text: words) }
 
+    static func madeRoom(_ bytes: Int) -> Message {
+        Message(symbol: "checkmark.circle", text: "The project’s file is \(bytes.formatted(.byteCount(style: .file))) smaller.")
+    }
+
+    static let pictureRemoved = Message(symbol: "checkmark.circle", text: "The picture is gone from the project and all its versions.")
+
     static let noRoomBeside = Message(
         symbol: "rectangle.split.2x1", text: "A second page fits once the window is wider or the text is smaller."
     )

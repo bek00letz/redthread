@@ -121,7 +121,12 @@ extension SectionEditor {
 
     /// Adds the app's own items to the menu a right click opens, below Cut, Copy and Paste.
     public func textView(_ view: NSTextView, menu: NSMenu, for event: NSEvent, at index: Int) -> NSMenu? {
-        let items = pageMenuItems()
+        var items = pageMenuItems()
+        if let element = page.element(at: page.convert(event.locationInWindow, from: nil))?.element,
+           case .picture(let picture) = element.content, session.isEditable, pictures?.isRemoved(picture.asset) != true {
+            let own = pictureMenuItems(picture.asset)
+            if !own.isEmpty { items += (items.isEmpty ? [] : [.separator()]) + own }
+        }
         guard !items.isEmpty else { return menu }
         let paste = menu.items.lastIndex { $0.action == #selector(NSText.paste(_:)) || $0.action == #selector(NSTextView.pasteAsPlainText(_:)) }
         let start = paste.map { $0 + 1 } ?? menu.items.count

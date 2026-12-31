@@ -94,6 +94,8 @@ enum MainMenu {
             item("Save a version…", #selector(ProjectWindowController.saveVersion(_:)), "s", [.command, .option]),
             item("Older versions", #selector(ProjectWindowController.showVersions(_:)), "v", [.command, .control]),
             item("Look over chapters and scenes", #selector(ProjectWindowController.lookOverChapters(_:))),
+            .separator(),
+            item("Free up space…", #selector(ProjectWindowController.freeUpSpace(_:))),
         ])
 
         let checker = #selector(NSText.checkSpelling(_:))

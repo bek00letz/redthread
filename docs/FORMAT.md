@@ -142,6 +142,7 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 - **Any other unreadable file** is reported and its bytes are kept. The rest can be edited.
 - **A damaged picture** is reported and never stops the rest from being saved. Adding the same picture again mends it, and the damaged file is set aside. Opening checks only the size of pictures; a slower check reads them in full.
 - **Missing files** are reported each time, until they return or the author removes the entry.
+- **A picture that was removed for good** is not missing. The manifest says so (see [Pictures that leave the file](#pictures-that-leave-the-file)), and nothing is reported.
 - **Text the outline does not mention** appears under Not placed. It is never hidden.
 - **Repeated identities**, from files mixed by a sync service, are repaired the same way every time and reported.
 
@@ -263,6 +264,35 @@ Four rules, each in one place that everything goes through:
 | Close without an answer, or if saving failed | Nothing | It is there again at the next launch |
 | Quit | Journals of what is in a file | First every project is made safe, then all are closed. If one can't be, none is closed and the app stays |
 | Throw one away in the library | As when closing one without a name | It asks first. A journal that can't be read goes to the Trash as it is |
+
+## Pictures that leave the file
+
+Deleting a picture from the text leaves its file alone: older versions, Undo and another Mac may still need it. Every other file a save finds is carried along. A picture is left out in only two cases, and one place decides both, while the new file is put together (`ProjectPackage.picturesToLeaveOut`). The save is an ordinary one, so whatever interrupts it leaves the old file or the new one, whole.
+
+| | When | If there is any doubt |
+|---|---|---|
+| **The author chose it:** "Remove from all versions…" or "Free up space…" | With that save | The save is refused and nothing changes |
+| **Nothing uses it any more** | After 30 days in which every save found it unused | It stays, and the 30 days begin again |
+
+**What the book shows never goes,** also inside footnotes and captions. The copy that was read back is checked for it once more.
+
+**What counts as a use:** the book; every version; any other file or element in the project that mentions its fingerprint, also one this version does not know; what was set aside; every journal of the project on this Mac, whichever copy it is for; the steps of Undo and Redo. An author who chooses to remove a picture is not held up by their own undo steps: Undo then brings back its place and caption.
+
+**What counts as doubt:** a listed file that is not there, a part that is still on its way or can't be read, a version or a stored part that can't be read, a newer format, two unsettled states of the file in iCloud, a journal that can't be read, or nobody to ask about Undo and journals.
+
+**Why 30 days:** another Mac can't be asked. It may have the book open with writing that shows the picture. A Mac that stays away longer finds the note in its place. The days are counted from save to save. A clock that went back begins them again, and no more than 7 days count between two saves, so a clock that jumped ahead takes nothing away.
+
+`manifest.json` has two lists for this. They are written in one step with the list of files, so they never disagree with it:
+
+| Field | Each entry |
+|---|---|
+| `removedPictures` | `asset`, the name of the file, and `removed`, when. An older version of the book shows a note in its place. A picture with this fingerprint that is added again is a new one, and its entry goes. |
+| `unusedPictures` | `asset`; `since`, from when the days count; `seen`, the last save that counted. An entry goes when something uses the picture again. |
+
+- **A loss never looks like a decision.** Only `removedPictures` makes a picture that is not there quiet. Any other is reported as missing.
+- **A program that doesn't know the lists keeps them** and opens the file without a word about it. Only after going back to a version whose picture was removed does it say that a part can't be read. It can still edit and save.
+- **A copy saved somewhere else keeps every picture,** and begins to count anew.
+- **Writing that comes back from a journal with a picture in it** puts that picture back into the file.
 
 ## Rules for changing this format
 

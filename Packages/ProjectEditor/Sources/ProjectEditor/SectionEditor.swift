@@ -22,6 +22,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public var onLeftBehind: (String) -> Void = { _ in }
     /// What the menu of a right click offers besides what every text has.
     public var pageMenuItems: () -> [NSMenuItem] = { [] }
+    /// The app's own items for a picture that is right-clicked. One that was removed has none.
+    public var pictureMenuItems: (AssetName) -> [NSMenuItem] = { _ in [] }
     /// Whether this is the page the author writes in. Two can stand side by side, and then only that one goes where Undo
     /// leads. On the other, nothing moves by itself: it shows every change, and the line being read stays where it is.
     public var isWritten: () -> Bool = { true }
@@ -106,6 +108,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             guard let package = session?.packageOfPictures else { return { _ in throw CocoaError(.fileNoSuchFile) } }
             return { try package.picture($0) }
         }
+        pictures?.isRemoved = { [weak session] in session?.packageOfPictures.isRemoved($0) == true }
         let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         container.widthTracksTextView = false

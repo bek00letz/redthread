@@ -12,6 +12,8 @@ final class PictureShelf {
         /// The picture, not larger than any page needs, and its size in points.
         case shown(NSImage, NSSize)
         case unreadable
+        /// Taken out of the file for good, which is no mistake.
+        case removed
     }
 
     /// Reads the bytes of a picture. Called away from the main thread.
@@ -19,6 +21,8 @@ final class PictureShelf {
 
     /// The files as they are now.
     var reader: () -> Reader
+    /// Whether a picture was taken out of every version. Asked each time, because Undo can bring back its place.
+    var isRemoved: (AssetName) -> Bool = { _ in false }
     /// A picture is there, or can't be read.
     var onArrival: (AssetName) -> Void = { _ in }
 
@@ -32,8 +36,15 @@ final class PictureShelf {
 
     func isUnreadable(_ name: AssetName) -> Bool { if case .unreadable? = states[name] { true } else { false } }
 
+    /// Whether there are only words to show in its place.
+    func hasNothingToShow(_ name: AssetName) -> Bool { isRemoved(name) || isUnreadable(name) }
+
     /// What to show now. Asking for the first time starts reading.
     func state(of name: AssetName) -> State {
+        if isRemoved(name) {
+            states[name] = nil
+            return .removed
+        }
         if let known = states[name] { return known }
         states[name] = .loading
         let read = reader()

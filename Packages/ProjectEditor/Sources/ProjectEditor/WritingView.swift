@@ -263,7 +263,7 @@ class WritingView: NSTextView {
     }
 
     /// The number of a note is small, so a click close to it counts too.
-    private func element(at point: NSPoint) -> (position: Int, element: PageElement)? {
+    func element(at point: NSPoint) -> (position: Int, element: PageElement)? {
         guard let layoutManager, let textContainer, let textStorage else { return nil }
         let glyph = layoutManager.glyphIndex(for: NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y), in: textContainer)
         let nearest = layoutManager.characterIndexForGlyph(at: glyph)
@@ -293,8 +293,12 @@ class WritingView: NSTextView {
         var found: [SpokenElement.Place] = []
         textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, range, _ in
             guard let element = value as? PageElement else { return }
+            var label = element.label
+            if case .picture(let picture) = element.content, owner?.pictures?.isRemoved(picture.asset) == true {
+                label = "\(ElementCell.removed). \(label)"
+            }
             for position in range.location..<range.upperBound {
-                found.append(SpokenElement.Place(position: position, content: element.content, label: element.label))
+                found.append(SpokenElement.Place(position: position, content: element.content, label: label))
             }
         }
         // The same ones as long as nothing changed, or VoiceOver would lose its place.

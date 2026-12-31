@@ -94,6 +94,10 @@
 - **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
 - **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
 - **VoiceOver finds each beside the text** as a `SpokenElement`.
+- **Deleting a picture never asks and never removes its file.** That happens only in `ProjectSession.removePictures`, for "Remove from all versions…" and File ▸ "Free up space…", or by itself after 30 days without any use. All three end in `ProjectPackage.picturesToLeaveOut`; [FORMAT.md](FORMAT.md) says what counts. Never delete a file from `assets/` anywhere else.
+- **A picture that is pasted stays in memory until a save that was begun after it is done,** also if the file has it already. A save under way could be taking it out just then (`settled` in `ProjectPackage`).
+- **Whoever saves a copy of the project says what Undo needs** (`picturesInUndo`, set by `snapshot`). Without it no picture goes.
+- **A removed picture says "This picture was removed"** where it was, with its caption, in versions and after going back or undoing. `PictureShelf.isRemoved` asks the file each time, so there is nothing to keep up to date. One that is only missing says that it can't be read.
 
 ## Letters being composed
 
@@ -223,6 +227,7 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
 | Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |
+| A picture can't be removed for certain, because parts are on their way, can't be read or are needed by waiting writing | Nothing changes, and a sheet says which of these it is |
 | Saving fails | A bar that stays until it works, with one thing to do |
 
 ## Checks

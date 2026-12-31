@@ -59,6 +59,34 @@ extension InventedText {
         return Illustrated(project: project, pictures: [harbour])
     }
 
+    /// The same book as a file. Its older versions have two pictures the book lost since, one of them in both.
+    public static func bookWithOlderPictures(now: Date = .now) throws -> ProjectPackage {
+        let book = try notesAndPictures()
+        var package = ProjectPackage(project: book.project), ids = IdentityMaker(Dice(61))
+        for picture in book.pictures { _ = try package.addPicture(picture, fileExtension: "png") }
+        guard let id = package.project.outline.all.last else { throw EditError.noSuchSection }
+        // The picture whose file is gone would only be in the way here.
+        for name in package.missingPictures() { try package.project.removePicture(name, ids: &ids) }
+        let start = package.project
+        let large = try package.addPicture(drawing(width: 1600, height: 1000), fileExtension: "png")
+        let small = try package.addPicture(drawing(width: 480, height: 320), fileExtension: "png")
+        func show(_ name: AssetName, _ caption: ExactString) throws {
+            guard let section = package.project.sections[id], let scene = section.scenes.last else { throw EditError.noSuchSection }
+            let picture = Inline.picture(Picture(id: ids.make(), asset: name, caption: [TextBlock(id: ids.make(), text: caption)]))
+            let block = TextBlock(header: BlockHeader(id: ids.make()), inlines: [picture])
+            try package.project.setSection(ProjectSection(
+                header: section.header, opening: section.opening,
+                scenes: section.scenes.dropLast() + [ProjectScene(header: scene.header, blocks: [block] + scene.blocks)]
+            ))
+        }
+        try show(large, "The lighthouse, a little to the left.")
+        _ = package.keepVersion(named: "First draft", at: now.addingTimeInterval(-9 * 86400), ids: &ids)
+        try show(small, "The second drawing.")
+        _ = package.keepVersion(named: "Before the trip to the coast", at: now.addingTimeInterval(-86400), ids: &ids)
+        package.project = start
+        return package
+    }
+
     /// A boat on the sea, drawn here so that no picture has to be kept in the repository.
     public static func drawing(width: Int, height: Int) -> Data {
         let result = NSMutableData(), space = CGColorSpaceCreateDeviceRGB()

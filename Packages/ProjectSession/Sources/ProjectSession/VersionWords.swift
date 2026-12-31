@@ -12,6 +12,8 @@ extension VersionFailure {
         case replacing, removing
         /// The chapters and scenes, as they were arranged on a copy.
         case arranging
+        /// Pictures that only the file still has.
+        case lookingAtPictures, removingPictures(Int)
     }
 
     /// Whatever was about to change did not change, and the words say so wherever the author could wonder.
@@ -24,13 +26,16 @@ extension VersionFailure {
         case .replacing: "The words weren’t replaced"
         case .removing: "The words weren’t removed"
         case .arranging: "The chapters and scenes weren’t changed"
+        case .lookingAtPictures: "The pictures in the file can’t be looked at"
+        case .removingPictures(1): "The picture wasn’t removed"
+        case .removingPictures: "The pictures weren’t removed"
         }
         // Bringing back starts with a version of what is there now. That is usually what failed.
         let calm = switch attempt {
         case .saving: "Your writing is safe in \(app)."
         case .looking: "Nothing is lost. Your writing is still here."
         case .bringingBack: "Nothing was changed."
-        case .replacing, .removing: "Nothing was changed."
+        case .replacing, .removing, .lookingAtPictures, .removingPictures: "Nothing was changed."
         case .arranging: "Your book is as it was."
         }
         let advice = switch self {
@@ -51,8 +56,23 @@ extension VersionFailure {
                     ? "Part of this version can’t be read, and it would be lost. You can bring back its chapters one by one."
                     : "\(parts.count) chapters of this version can’t be read, and they would be lost. You can bring back the others one by one."
         case .noSuchSection: "It isn’t in this version, or it can’t be read there."
+        case .pictures(let doubt): doubt.advice
         }
         return Explanation(title, "\(calm) \(advice)")
+    }
+}
+
+extension PictureDoubt {
+    fileprivate var advice: String {
+        switch self {
+        case .stillArriving: "Parts of the project are still on their way to this Mac, and they may use the picture. Try again when everything has arrived."
+        case .unreadable: "Something in the file can’t be read, and it may use the picture. So every picture stays."
+        case .inConflict: "iCloud has two versions of this file. Choose the one to keep in the Finder, then try again."
+        case .newerFormat: "A newer version of the app saved this file, and it may use the picture. Update the app on this Mac, then try again."
+        case .isShown: "The book still shows the picture."
+        case .isWaitedFor: "Unsaved writing that waits on this Mac still needs the picture. Open it from the library first."
+        case .notAsked: "It isn’t certain that nothing else needs the picture. Try again in a moment."
+        }
     }
 }
 

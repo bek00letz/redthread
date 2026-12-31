@@ -425,6 +425,28 @@ enum JournalClaims {
         )
     }
 
+    /// The pictures that journals of a project mention or hold, also the damaged ones that were set aside, whoever they
+    /// are for. A name in a record that can't be read counts too.
+    /// - Parameter own: the journal of whoever asks.
+    /// - Throws: if any of them can't be looked at. It could need any picture then.
+    static func pictures(of id: ProjectID, besides own: URL?, in folders: WorkFolders) throws -> PictureNeeds {
+        func names(in folder: URL) throws -> [String] {
+            var info = stat()
+            if lstat(folder.path, &info) != 0, errno == ENOENT { return [] }
+            return try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        }
+        var needs = PictureNeeds()
+        for place in [folders.journals, folders.setAside] {
+            for name in try names(in: place) where name == "\(id)" || name.hasPrefix("\(id)-") {
+                let folder = place.appending(path: name, directoryHint: .isDirectory)
+                var found = Set(try names(in: folder.appending(path: "pictures")).compactMap { AssetName($0)?.fingerprint })
+                if !isEmpty(folder) { found.formUnion(PictureMentions.find(in: try Data(contentsOf: folder.appending(path: "journal")))) }
+                if own.map({ key($0) == key(folder) }) == true { needs.own.formUnion(found) } else { needs.waiting.formUnion(found) }
+            }
+        }
+        return needs
+    }
+
     /// Whether a project's file, or one that has no file yet, is open right now, in this app or another copy of it.
     static func isOpen(_ url: URL, _ id: ProjectID?, in folders: WorkFolders) -> Bool {
         let address = path(url)

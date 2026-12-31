@@ -122,7 +122,7 @@ public final class ProjectSession {
     private var fileState = FileState.there
 
     private enum FileState { case there, gone, unsure }
-    private let journalFolder: URL?
+    let journalFolder: URL?
     private let unsettledJournals: [URL]
     private var recording: Task<Void, Never>?
     private var isMemoryUnsaved = false
@@ -157,7 +157,7 @@ public final class ProjectSession {
         isUnnamed = opened.isUnnamed
         memory = opened.memory
         folders = opened.folders
-        file = FileKeeper(safeFolder: opened.folders.arriving)
+        file = FileKeeper(opened.folders, journal: opened.journal.folder)
         journal = JournalKeeper(opened.journal)
         journalFolder = opened.journal.folder
         unsettledJournals = opened.unsettled
@@ -199,7 +199,7 @@ public final class ProjectSession {
         isUnnamed = true
         memory = WindowMemory()
         self.folders = folders
-        file = FileKeeper(safeFolder: folders.arriving)
+        file = FileKeeper(folders)
         journal = JournalKeeper(nil)
         journalFolder = nil
         unsettledJournals = []
@@ -437,6 +437,18 @@ public final class ProjectSession {
         return .some(history.past.last?.after)
     } }
 
+    /// Takes back a change that was only right together with something that then failed. Nothing of it stays, also no step
+    /// for Redo. If the author went on meanwhile, it stays an ordinary step.
+    func takeBack(to previous: Project, ifLatest step: UUID?) {
+        guard let step, history.past.last?.id == step else { return }
+        let changed = project
+        history.forgetLatest()
+        package.project = previous
+        run = nil
+        schedule()
+        tell(.edit, previous: changed)
+    }
+
     private func travel(_ move: (inout ProjectHistory, inout Project, inout WritingHistory) -> Place??) -> Bool {
         guard isEditable, !isHeld, group == nil else { return false }
         finishComposing()
@@ -483,6 +495,7 @@ public final class ProjectSession {
             await flush()
             let open = package
             var copy = next, ids = IdentityMaker()
+            copy.picturesInUndo = { [history] in history.pictures }
             copy.keepVersion(ofOpen: open, named: ExactString(name), at: .now, ids: &ids)
             goingBack = (copy.project, nil)
             do { try await save(copy) } catch { throw VersionFailure(error, file: package.location) }
@@ -569,7 +582,9 @@ public final class ProjectSession {
     /// A copy to save in the background, already in the journal, so that a crash during the save finds its way back.
     public func snapshot() async -> ProjectPackage {
         await flush()
-        return package
+        var copy = package
+        copy.picturesInUndo = { [history] in history.pictures }
+        return copy
     }
 
     /// Whether everything here would survive if the app were gone now: it is in the file or in the journal, also in the
@@ -583,7 +598,7 @@ public final class ProjectSession {
     public var isInTrash: Bool { !isUnnamed && package.location.map(LibraryLook.isInTrash) == true }
 
     /// Writes a copy that this project doesn't go on in.
-    public func fileForCopy() -> FileKeeper { FileKeeper(safeFolder: folders.arriving) }
+    public func fileForCopy() -> FileKeeper { FileKeeper(folders) }
 
     func hold(_ isHeld: Bool) {
         if isHeld, !self.isHeld { finishComposing() }

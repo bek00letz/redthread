@@ -182,6 +182,13 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         return [item]
     }
 
+    /// Below the others, for a right click on a picture. Deleting it from the text is what the Delete key does.
+    static func pictureItems(_ picture: AssetName) -> [NSMenuItem] {
+        let item = MainMenu.item("Remove from all versions…", #selector(ProjectWindowController.removeFromAllVersions(_:)))
+        item.representedObject = picture
+        return [item]
+    }
+
     private func looks(_ form: ProjectForm) -> [NSMenuItem] {
         let languages = NSMenuItem(title: "Language", action: nil, keyEquivalent: "")
         languages.submenu = language.menu

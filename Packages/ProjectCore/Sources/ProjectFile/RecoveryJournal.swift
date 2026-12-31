@@ -361,6 +361,7 @@ public struct RecoveryJournal: Sendable {
             copy.project.takeIn(section)
             copy.notices.removeAll { $0.path == PartPath.section(id) }
         }
+        copy.takeRemovals(from: package)
         for name in copy.missingPictures() {
             if let data = try? package.picture(name) { copy.restoreUnsavedPictures([name: data]) }
         }
