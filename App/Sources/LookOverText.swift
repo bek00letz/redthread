@@ -105,6 +105,7 @@ final class LookOverParagraph: NSTableCellView, ListCell {
 
     private let words = NSTextField(wrappingLabelWithString: ""), caption = NSTextField(labelWithString: "")
     private let scene = FooterButton(), chapter = FooterButton(), room = NSStackView()
+    private lazy var roomStart = room.leadingAnchor.constraint(equalTo: words.leadingAnchor)
     private var line: Arrangement.Line?, newChapter = ""
 
     init() {
@@ -133,7 +134,7 @@ final class LookOverParagraph: NSTableCellView, ListCell {
         trailing.priority = .defaultHigh
         NSLayoutConstraint.activate([
             room.topAnchor.constraint(equalTo: topAnchor, constant: 2), room.heightAnchor.constraint(equalToConstant: 24),
-            room.leadingAnchor.constraint(equalTo: words.leadingAnchor), room.trailingAnchor.constraint(lessThanOrEqualTo: words.trailingAnchor),
+            roomStart, room.trailingAnchor.constraint(lessThanOrEqualTo: words.trailingAnchor),
             words.topAnchor.constraint(equalTo: room.bottomAnchor, constant: 2),
             words.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24), trailing,
             words.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
@@ -185,6 +186,8 @@ final class LookOverParagraph: NSTableCellView, ListCell {
         scene.isHidden = !line.canBeginScene
         chapter.isHidden = !line.canBeginChapter
         caption.isHidden = caption.stringValue.isEmpty
+        // Whatever comes first, its letters stand above those of the text.
+        roomStart.constant = caption.isHidden ? -FooterButton.padding : 0
         for button in [scene, chapter] { button.isEnabled = isShown }
         NSAnimationContext.runAnimationGroup { context in
             Motion.settle(context, Motion.isReduced || window?.isVisible != true ? 0 : 0.2)
