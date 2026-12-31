@@ -339,8 +339,17 @@ struct CardTests {
 
     @Test func aContradictionShowsBothSentences() async throws {
         let (session, reader) = try await open(), tobin = try id("Tobin", reader)
+        var visit = CardVisit()
+        /// As the window shows it, with the author in the first chapter.
+        func ask() -> CardQuestion? {
+            guard let card = card(tobin, session, reader, visit: visit, at: session.project.outline.all[0]) else { return nil }
+            visit.show(card)
+            return card.question
+        }
+        visit.open()
         // His red hair is only a question at first. Once it is his, the two don't fit.
         let red = try #require(card(tobin, session, reader)?.question)
+        #expect(ask() == red)
         #expect(red.words == "Is this about Tobin?" && red.quotes[0].sentence.words == "red hair")
         try reader.answer(red.question, red.answers[0].reply)
         #expect(card(tobin, session, reader)?.question?.id != red.id)
@@ -348,6 +357,10 @@ struct CardTests {
         let now = try #require(card(tobin, session, reader))
         #expect(facts(now).first { $0.text == "red hair" }?.line == "You said so · Chapter 1 · The lamp")
         let pair = try #require(now.question)
+        #expect(ask() == nil, "Nothing new comes under the pointer")
+        visit.open()
+        // Also when the other one is only said in a later chapter.
+        #expect(ask() == pair)
         #expect(pair.quotes.map(\.sentence.words) == ["red hair", "black hair"] && pair.answers.map(\.title) == ["Both are right"])
         // Writing it right is an answer too.
         let passage = try #require(pair.quotes[1].place.passage), section = pair.quotes[1].place.section
