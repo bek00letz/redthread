@@ -210,6 +210,31 @@ struct PinboardPageTests {
         #expect(hidden.board.viewport.zoom == 1.5 && hidden.board.contents.things.count == 1)
     }
 
+    @Test("Whoever comes back to the board finds nothing picked, and one Escape leads out again")
+    func comingBack() throws {
+        let table = try Table()
+        var timesLeft = 0
+        table.page.onLeave = { timesLeft += 1 }
+        try table.desk.pin([.note("One")], at: .zero, isDropped: true)
+        func escape() throws {
+            table.board.keyDown(with: try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1B}",
+                charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
+            )))
+        }
+        table.page.reveal(table.pins[0].id)
+        try escape()
+        #expect(table.board.picked.isEmpty && timesLeft == 0, "One step at a time")
+        // They leave with a shortcut while it is picked.
+        table.page.reveal(table.pins[0].id)
+        table.page.disappear()
+        table.page.closed()
+        table.page.appear()
+        #expect(table.board.picked.isEmpty)
+        try escape()
+        #expect(timesLeft == 1 && table.pins.count == 1)
+    }
+
     @Test("A photo is made larger by hand and keeps its shape, in one undo, and is read again sharper")
     func sizes() async throws {
         let photo = try pin(try #require(.picture(InventedText.drawing(width: 1200, height: 860), name: "The boat"))), note = try pin(.note("One"))

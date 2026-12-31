@@ -502,6 +502,18 @@ struct PageTests {
         #expect(bench.page.accessibilityHitTest(middle) as? NSTextFieldCell === spoken.first)
     }
 
+    @Test("VoiceOver finds each kind of project under the pointer, and the page beside them")
+    func spokenKinds() throws {
+        var ids = IdentityMaker(), project = Project(id: ids.make(), form: .novel)
+        let id = try project.addSection(role: .chapter, ids: &ids), bench = try Bench(project, section: id), row = bench.editor.kinds
+        func found(at point: NSPoint) -> NSView? {
+            let thing = bench.page.accessibilityHitTest(bench.window.convertPoint(toScreen: row.convert(point, to: nil)))
+            return (thing as? NSCell)?.controlView ?? thing as? NSView
+        }
+        for button in row.buttons { #expect(found(at: NSPoint(x: button.frame.midX, y: button.frame.midY)) === button) }
+        #expect(found(at: NSPoint(x: row.bounds.maxX - 5, y: row.bounds.midY)) === bench.page)
+    }
+
     @Test("A long word in a title gets smaller before it breaks, and ordinary titles always have the same size")
     func longWordsInTitles() throws {
         func bench(_ title: String, _ width: CGFloat, _ size: CGFloat) throws -> (Bench, PageTitle) {

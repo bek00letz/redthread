@@ -17,7 +17,7 @@ final class Pinboard: PinboardGuide {
     private let row = PageRow(Pinboard.name, icon: "pin", identifier: "PinboardRow")
     /// Made when it is opened for the first time.
     private(set) lazy var page = makePage()
-    private var isMade = false
+    private var isMade = false, wasOpen = false
     var isOpen: Bool { isMade && split?.host.cover === page }
     private var session: ProjectSession { desk.session }
 
@@ -69,6 +69,8 @@ final class Pinboard: PinboardGuide {
     }
 
     func coverChanged() {
+        if wasOpen, !isOpen { page.closed() }
+        wasOpen = isOpen
         updateRow()
     }
 

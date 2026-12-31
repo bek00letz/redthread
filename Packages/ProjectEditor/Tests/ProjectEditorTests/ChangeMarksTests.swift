@@ -85,7 +85,9 @@ struct ChangeMarksTests {
             guard let notes = value as? [[NSAccessibility.AnnotationAttributeKey: Any]], let word = notes.first?[.label] as? String else { return }
             said.append("\(word): \((spoken.string as NSString).substring(with: range))")
         }
-        #expect(said == ["cut: wet to the knee", "added: soaked"])
+        #expect(said.prefix(2) == ["cut: wet to the knee", "added: soaked"])
+        // Beside them only the dots before the two other scenes, which are drawn like the marks.
+        #expect(said.count == 4 && said.dropFirst(2).allSatisfy { $0.hasPrefix("new scene: ") })
         #expect(editor.showChange(after: true))
         #expect(!editor.showChange(after: true) || editor.page.selectedRange().location > range.location)
     }

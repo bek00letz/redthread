@@ -109,6 +109,10 @@ public final class PinboardController: NSViewController, InPlaceOfPage, BoardOwn
         pictures.keep([])
     }
 
+    /// The author left the board. Whatever was picked is let go of, so that a day later one Escape leads back to the page, and
+    /// Delete doesn't take away something they no longer think of.
+    public func closed() { board.picked = [] }
+
     /// Where the author looks, for the next time.
     public func rememberPlace() {
         guard isShown, !desk.pins.isEmpty else { return }

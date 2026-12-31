@@ -298,7 +298,7 @@ Decided by the author. Their reason leads every later choice: "This is more like
 - **A thread is a thread.** It may carry a few words. Tying never makes anything belong to anyone.
 - **Belonging comes only from dropping on a card or from "Belongs to…".** A person's card on the pinboard takes a pin the same way as their card in the panel. Lying close or overlapping never counts: the card answers visibly first, as a folder does in the Finder, and the pin then goes back to where it lay.
 - **It has its own entry in the sidebar, "Pinboard".** It is not a fourth board behind the switch in Board. The entry comes with the first pin. Until then the board is only in the View menu.
-- **It opens in place of the page, and going back puts the cursor where it was.** Escape goes back once nothing is picked, and so does anything that leads to the page, such as a chapter in the sidebar.
+- **It opens in place of the page, and going back puts the cursor where it was.** Escape goes back once nothing is picked, and so does anything that leads to the page, such as a chapter in the sidebar. Leaving lets go of what was picked.
 - **The strip that shows whom a pin belongs to is always there,** in the colour of that kind, not only while the pin is picked. A pin that belongs to nobody has none.
 - **All notes are yellow, like post-its.** There is no colour to choose.
 - **Photos and PDFs can be made larger and smaller,** by a corner or with + and -. Their proportions always stay, and nothing snaps.

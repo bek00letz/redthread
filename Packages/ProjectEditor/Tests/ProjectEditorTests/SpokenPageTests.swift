@@ -1,0 +1,111 @@
+import AppKit
+import InventedText
+import ProjectFile
+import ProjectModel
+import ProjectSession
+import Testing
+@testable import ProjectEditor
+
+/// What VoiceOver finds on the page beside the words. Read from the tree it goes through, and without a window.
+@MainActor
+@Suite("What stands on the page is there for VoiceOver")
+struct SpokenPageTests {
+    @MainActor private final class Page {
+        let session: ProjectSession, editor: SectionEditor, pages: PagesController, folder: URL
+        var page: WritingView { editor.page }
+
+        init(_ project: Project? = nil) throws {
+            folder = FileManager.default.temporaryDirectory.appending(path: "spoken-\(UUID().uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var fresh = IdentityMaker()
+            session = ProjectSession(try OpenedProject.new(folders: WorkFolders(root: folder, fileExtension: "project"), language: "en", ids: &fresh))
+            if let project { try session.change("Sample") { current, _ in current = project; return nil } }
+            editor = SectionEditor(session: session, section: session.project.outline.all[0], clipboard: Clipboard(type: "test.fragment"))
+            pages = PagesController(editor)
+            pages.view.frame = NSRect(x: 0, y: 0, width: 760, height: 700)
+            pages.view.layoutSubtreeIfNeeded()
+        }
+
+        deinit { try? FileManager.default.removeItem(at: folder) }
+
+        func type(_ text: String) { page.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    }
+
+    /// The view behind a thing in the tree. AppKit hands out the cells of controls.
+    private func view(_ thing: Any) -> NSView? { (thing as? NSCell)?.controlView ?? thing as? NSView }
+
+    /// Everything on the page, one inside the other, in the order VoiceOver goes through it.
+    private func things(on page: WritingView) -> [NSView] {
+        func inside(_ things: [Any]) -> [NSView] {
+            things.flatMap { thing in [view(thing)].compactMap(\.self) + inside((thing as? any NSAccessibilityProtocol)?.accessibilityChildren() ?? []) }
+        }
+        return inside(page.accessibilityChildren() ?? [])
+    }
+
+    @Test("The kinds of project are found below the text of an empty page, with the chosen one, and pressed there")
+    func kinds() throws {
+        let bench = try Page(), editor = bench.editor, row = editor.kinds
+        #expect(things(on: bench.page) == [editor.titleView, row] + row.buttons, "The title, then the row and what is in it, and nothing that is only for the eye")
+        #expect(row.accessibilityRole() == .radioGroup && row.accessibilityLabel() == "Kind of project")
+        #expect(row.buttons.map { $0.accessibilityRole() } == [.radioButton, .radioButton, .radioButton])
+        #expect(row.buttons.map { $0.accessibilityLabel() } == ["Novel", "Screenplay", "Stage play"])
+        func chosen() -> [Int?] { row.buttons.map { $0.accessibilityValue() as? Int } }
+        #expect(chosen() == [1, 0, 0])
+        #expect(bench.page.accessibilityPlaceholderValue() == "Start writing")
+        #expect(bench.page.accessibilityHelp() == "Below the text: Novel, Screenplay, Stage play")
+        // Out again, from a button to the page.
+        #expect(row.accessibilityParent() as? NSView === bench.page && row.buttons.allSatisfy { $0.cell?.accessibilityParent() as? NSView === row })
+
+        // AppKit's answer to this is false without a window, also when it was pressed.
+        _ = row.buttons[1].cell?.accessibilityPerformPress()
+        #expect(bench.session.project.form == .screenplay && chosen() == [0, 1, 0])
+        #expect(bench.page.accessibilityPlaceholderValue() == "INT. KITCHEN - NIGHT")
+
+        bench.type("F")
+        #expect(things(on: bench.page) == [editor.titleView], "Gone with the first letter, and not when it has faded")
+        #expect(bench.page.accessibilityPlaceholderValue() == nil && bench.page.accessibilityHelp() == nil)
+    }
+
+    @Test("Whatever is put on the page is found, unless it says that it is only for the eye")
+    func everything() throws {
+        let bench = try Page(), known = Set(things(on: bench.page).map(ObjectIdentifier.init))
+        for view in bench.page.subviews where !view.isHidden {
+            let isForTheEye = (view as? NSControl)?.isSpoken == false
+            // The caret is AppKit's own.
+            if !(view is NSControl || view is KindRow) { continue }
+            #expect(known.contains(ObjectIdentifier(view)) != isForTheEye, "\(type(of: view))")
+        }
+        let button = QuietButton("Something new")
+        bench.page.put(button, above: false)
+        #expect(things(on: bench.page).last === button)
+        button.isHidden = true
+        #expect(things(on: bench.page).last !== button)
+    }
+
+    @Test("The name in grey is there for whoever asks again")
+    func offer() throws {
+        var ids = IdentityMaker(InventedText.Dice(5)), project = Project(id: ids.make(), form: .screenplay)
+        let id = try project.addSection(role: .script, ids: &ids), lines: [(BlockKind, ExactString)] = [(.cue, "Ansgar"), (.dialogue, "No."), (.cue, "Ilse"), (.dialogue, "Yes.")]
+        try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [ProjectScene(id: ids.make(), blocks: lines.map { TextBlock(id: ids.make(), kind: $0.0, text: $0.1) })]))
+        let bench = try Page(project)
+        bench.page.setSelectedRange(NSRange(location: bench.editor.storage.length - 1, length: 0))
+        bench.page.insertNewline(nil)
+        #expect(bench.editor.offered != nil && bench.page.accessibilityHelp() == "Ansgar, Tab to take")
+        bench.type("M")
+        #expect(bench.page.accessibilityHelp() == nil)
+    }
+
+    @Test("The dots between two scenes are said with the paragraph after them")
+    func scenes() throws {
+        var ids = IdentityMaker(InventedText.Dice(5)), project = Project(id: ids.make(), form: .novel)
+        let id = try project.addSection(role: .chapter, ids: &ids)
+        func scene(_ lines: (BlockKind, ExactString)...) -> ProjectScene { ProjectScene(id: ids.make(), blocks: lines.map { TextBlock(id: ids.make(), kind: $0.0, text: $0.1) }) }
+        let scenes = [scene((.paragraph, "Fog.")), scene((.paragraph, "Salt."), (.paragraph, "Rain.")), scene((.sceneHeading, "int. ferry"), (.cue, "Ansgar"))]
+        try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: scenes))
+        let bench = try Page(project), all = NSRange(location: 0, length: bench.editor.storage.length)
+        #expect(bench.editor.spokenLines(in: all).map(\.1) == ["new scene", "new scene, scene heading", "name"])
+        let text = try #require(bench.page.accessibilityAttributedString(for: all)), place = (text.string as NSString).range(of: "Salt.").location
+        let notes = text.attribute(.accessibilityAnnotationTextAttribute, at: place, effectiveRange: nil) as? [[NSAccessibility.AnnotationAttributeKey: Any]]
+        #expect(notes?.first?[.label] as? String == "new scene")
+    }
+}
