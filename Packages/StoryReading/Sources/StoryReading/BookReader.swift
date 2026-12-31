@@ -16,7 +16,8 @@ public final class BookReader {
         case progress
     }
 
-    /// The last finished reading, all from one state of the text. Nil until the first one is done.
+    /// The last finished reading, all from one state of the text. Only a new name everywhere shows in it before the next one.
+    /// Nil until the first one is done.
     public private(set) var reading: BookReading?
     /// For the quiet line beside the word count. Nil when there is nothing worth showing.
     public private(set) var progress: ReadingProgress?
@@ -33,6 +34,8 @@ public final class BookReader {
     private var isClosed = false
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var follower: Follower?
+    /// The reading as it was read, and the names that were changed everywhere.
+    private var read: BookReading?, names = NameKeeper()
     /// Questions the author answered or put off after the reading, with the decisions that say so.
     private var settled: [BookQuestion.ID: [DecisionID]] = [:]
 
@@ -90,6 +93,10 @@ public final class BookReader {
         return follower.follow(passage)
     }
 
+    /// Call it before somebody or somewhere gets other names everywhere, so that everything known about them has these at once.
+    /// If the change isn't made after all, nothing happens.
+    public func expect(_ names: NewNames) { self.names.expect(names) }
+
     func settled(_ question: BookQuestion, by decisions: [DecisionID]) {
         settled[question.id] = decisions
         tell(.reading)
@@ -110,6 +117,7 @@ public final class BookReader {
     private func projectChanged(_ previous: Project) {
         follower = nil
         let project = session.project
+        if names.follow(project) { reading = read.map(names.naming) }
         if !project.readsTheSame(as: previous) {
             start(after: pace.pause)
         } else if !project.saysTheSame(as: previous) {
@@ -177,7 +185,8 @@ public final class BookReader {
     }
 
     private func show(_ new: BookReading) {
-        reading = new
+        names.wasRead()
+        (read, reading) = (new, new)
         follower = nil
         // The new reading knows the answers by itself. One that is still asked was not enough.
         settled = [:]
@@ -195,6 +204,7 @@ public final class BookReader {
         guard let model = reading?.model, model != state else { return }
         // It answers about a passage in another language, which says nothing about the book's own.
         if state == .ready, case .unknownLanguage = model { return }
+        read?.model = state
         reading?.model = state
         tell(.reading)
     }

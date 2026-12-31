@@ -5,7 +5,8 @@ import StoryTime
 
 /// Everything known about a book, all of it from one state of the text.
 ///
-/// It never changes. The next reading is another value, so a screen that keeps to one never shows a mix of two.
+/// It never changes. The next reading is another value, so a screen that keeps to one never shows a mix of two. So is the
+/// same reading once somebody got a new name (`NewNames`).
 public struct BookReading: Sendable {
     /// Paragraphs the model hasn't read as they are now.
     public struct Gap: Hashable, Sendable {
@@ -25,7 +26,7 @@ public struct BookReading: Sendable {
     /// The project as it was read.
     public let project: Project
     /// People and places, what is inside what, and nothing the author hasn't confirmed as more than likely.
-    public let record: StoryRecord
+    public internal(set) var record: StoryRecord
     /// Dates and ages, and where they are in time.
     public let timeline: Timeline
     /// What the book says about people and places.

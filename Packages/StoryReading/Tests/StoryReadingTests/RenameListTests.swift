@@ -96,6 +96,48 @@ struct RenameListTests {
         await session.close()
     }
 
+    /// Nobody waits for the next reading to see the new name, and an undo or a redo doesn't bring a wrong one back.
+    @Test func theCardHasTheNewNameAtOnce() async throws {
+        let (session, reader) = try await open()
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        draft.everyone["Ilse"] = true
+        for place in places(list(draft, session, reader), .look) { draft.answers[place.id] = .change }
+        let list = list(draft, session, reader)
+        func rename() async throws {
+            try reader.expect(#require(list.newNames))
+            try await session.rename(list, undoName: "Rename", keeping: "Before")
+        }
+        /// The heading, the names and the rows of everybody.
+        func names() throws -> [String] {
+            let reading = try #require(reader.reading), id = try #require(list.names.lazy.compactMap { reading.found(draft.item, called: $0) }.first)
+            let card = try #require(StoryCard(id, in: reading, questions: reader.questions(about: id), follow: reader.place) { _ in "" })
+            let rows = card.rows.compactMap { if case .words(let words) = $0, case .name(let name) = words.id { name } else { nil } }
+            let cast = CastList(reading, ReadingWords(reading, nil, isPaused: false) { _ in "" }) { _ in "" }
+            return [card.name] + rows + cast.rows.compactMap(\.entry).filter { $0.name.hasPrefix("Ilse") || $0.name.hasPrefix("Vera") }.map(\.name)
+        }
+        let old = ["Ilse Brandt", "Ilse Brandt", "Ilse", "Brandt", "Ilse Brandt"], new = ["Vera Lind", "Vera Lind", "Vera", "Lind", "Vera Lind"]
+        #expect(try names() == old)
+        try await rename()
+        #expect(try !reader.isCurrent && names() == new)
+        // Writing on in the same paragraph is no undo.
+        let section = try #require(session.project.outline.sections(in: .body).first { session.project.sections[$0]?.plainText.contains("Vera Lind kept") ?? false })
+        let start = try #require(session.project.sections[section]?.plainText.onlyPlace(of: "Vera Lind kept")).lowerBound
+        try session.type("Then ", replacing: start..<start, in: section)
+        #expect(try names() == new)
+        #expect(session.undo() && session.undo())
+        #expect(try names() == old)
+        #expect(session.redo())
+        #expect(try !reader.isCurrent && names() == new)
+        try await wait { reader.isCurrent && reader.isAtRest }
+        #expect(try names() == new)
+        // The same after the reading knows the new name.
+        #expect(session.undo())
+        #expect(try !reader.isCurrent && names() == old)
+        try await wait { reader.isCurrent && reader.isAtRest }
+        #expect(try names() == old)
+        await session.close()
+    }
+
     /// Without a card of their own, somebody is known by their names. One that is left behind must not take the rest along.
     @Test func whoKeepsAPartOfTheOldNameIsSomebodyElse() async throws {
         let (session, reader) = try await open()
