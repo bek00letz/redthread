@@ -1,5 +1,7 @@
 import CoreText
 import Foundation
+import ImageIO
+import ProjectFile
 import ProjectModel
 import Testing
 @testable import PrintedPages
@@ -27,7 +29,7 @@ import Testing
         try book.add("The crossing", .chapter, [blocks])
         let pages = try PrintedPages(book.project, design: .book(.a5))
         try #require(pages.font == "STIXTwoText Version 2.13 b171")
-        #expect(pages.lines(pages.pages[1]) == [
+        #expect(pages.lines(pages.first) == [
             "Chapter 1", "The crossing",
             "Nobody in Marrow End could remember a tide going out so far. By", "seven the boats lay on their sides in the mud like tired animals, and be-",
             "yond them, where there should have been water, the old road had come", "up: two lines of black posts, and between them stones laid by people",
@@ -44,7 +46,7 @@ import Testing
         try book.add("The crossing", .chapter, [blocks])
         let pages = try PrintedPages(book.project, design: .manuscript(.a4))
         try #require(pages.font == "TimesNewRomanPSMT Version 5.01.4x")
-        #expect(pages.lines(pages.pages[1]) == [
+        #expect(pages.lines(pages.first) == [
             "Chapter 1", "The crossing",
             "Nobody in Marrow End could remember a tide going out so far. By seven the boats",
             "lay on their sides in the mud like tired animals, and beyond them, where there should have",
@@ -62,7 +64,7 @@ import Testing
         // Five lines, and then four and one again and again. A page of a book has room for 32, the first of a chapter for 22.
         let first = novel.block(Self.story[0]), rest = (0..<40).map { novel.block(Self.story[1 + $0 % 2]) }
         try novel.add("The crossing", .chapter, [[first] + rest])
-        #expect(try PrintedPages(novel.project, design: .book(.a5)).pages.map(\.lines.count) == [2, 2 + 22, 32, 31, 20])
+        #expect(try PrintedPages(novel.project, design: .book(.a5)).pages.map(\.lines.count) == [2, 0, 2 + 22, 32, 31, 20])
         // Four, four and one. A sheet has room for 28, the first for 21, and no last line of a paragraph goes over alone.
         let all = (0..<36).map { typed.block(Self.story[$0 % 3]) }
         try typed.add("The crossing", .chapter, [all])
@@ -71,8 +73,8 @@ import Testing
 
     @Test func twoRunsGiveTheSamePages() async throws {
         let project = try long(200)
-        async let one = PageMaker.shared.pages(of: project, design: .book(.a5))
-        async let two = PageMaker.shared.pages(of: project, design: .book(.a5))
+        async let one = PageMaker.shared.pages(of: project, design: .book(.a5)) { _ in throw CocoaError(.fileNoSuchFile) }
+        async let two = PageMaker.shared.pages(of: project, design: .book(.a5)) { _ in throw CocoaError(.fileNoSuchFile) }
         let (first, second) = try await (one, two)
         #expect(first.pages == second.pages && first.texts == second.texts)
     }
@@ -94,7 +96,7 @@ import Testing
         let scenes = [["One.", "Two.", "Three."], ["Four.", "Five."]].map { $0.map { book.block($0) } }
         try book.add("Low water", .chapter, scenes)
         func starts(_ design: PageDesign) throws -> [String: Double] {
-            let pages = try PrintedPages(book.project, design: design), page = pages.pages[1]
+            let pages = try PrintedPages(book.project, design: design), page = pages.first
             return Dictionary(uniqueKeysWithValues: zip(pages.lines(page), page.lines.map(\.x))).filter { $0.key.hasSuffix(".") }
         }
         #expect(try starts(.book(.a5)) == ["One.": 0, "Two.": 15, "Three.": 15, "Four.": 0, "Five.": 15])
@@ -105,7 +107,7 @@ import Testing
         var book = Book(), design = PageDesign.book(.a5)
         design.paragraphs = .gap(0.5)
         try book.add("Low water", "One.", "Two.", "Three.")
-        let page = try PrintedPages(book.project, design: design).pages[1], lines = page.lines.suffix(3).map { $0 }
+        let page = try PrintedPages(book.project, design: design).first, lines = page.lines.suffix(3).map { $0 }
         #expect(lines.allSatisfy { $0.x == 0 })
         #expect(abs(lines[1].y - lines[0].y - 1.5 * design.leading) < 0.01 && abs(lines[2].y - lines[1].y - 1.5 * design.leading) < 0.01)
     }
@@ -175,7 +177,7 @@ import Testing
         let scenes = [[book.block("One.")], [book.block("Two.")]]
         try book.add("Low water", .chapter, scenes)
         let pages = try PrintedPages(book.project, design: .manuscript(.a4))
-        #expect(pages.lines(pages.pages[1]).suffix(3) == ["One.", "* * *", "Two."])
+        #expect(pages.lines(pages.first).suffix(3) == ["One.", "* * *", "Two."])
     }
 
     @Test func numbersAndTitlePage() throws {
@@ -188,8 +190,9 @@ import Testing
         #expect(manuscript.lines(manuscript.pages[0]) == ["The salt road", "A. Writer"])
         #expect(manuscript.pages.dropFirst().map { manuscript.lines($0).dropLast() } == [["Chapter 1", "Low water"], ["Chapter 2"], ["Chapter 3"]])
         let printed = try PrintedPages(book.project, design: .book(.a5))
-        #expect(printed.pages.map(\.number) == [nil, 2, 3, 4])
-        #expect(printed.pages.map(\.isRight) == [true, false, true, false])
+        #expect(printed.pages.map(\.number) == [nil, nil, 3, 4, 5])
+        #expect(printed.pages.map(\.isRight) == [true, false, true, false, true])
+        #expect(printed.pages.map(\.kind) == [.display, .blank, .opening, .opening, .opening])
 
         book.project.language = "ro"
         let romanian = try PrintedPages(book.project, design: .manuscript(.a4))
@@ -251,7 +254,160 @@ import Testing
             try book.add("Night", .chapter, [[block]])
         }
         let pages = try PrintedPages(book.project, design: .manuscript(.a4)), last = try #require(pages.pages.last)
-        #expect(pages.lines(last).suffix(5) == ["Look34", "The gull*", "3\u{2002}First of 2", "4\u{2002}Then", "*\u{2002}Drawn from life"])
+        #expect(pages.lines(last).suffix(6) == ["Look3", "The gull*", "4", "3\u{2002}First of 2", "*\u{2002}Drawn from life", "4\u{2002}Then"])
+    }
+
+    // MARK: Pictures
+
+    private func picture(_ book: inout Book, _ name: AssetName, _ placement: PicturePlacement = .inText, _ words: ExactString = "", caption: String? = nil) -> TextBlock {
+        let caption = caption.map { [book.block($0)] } ?? []
+        let picture = Picture(id: book.ids.make(), asset: name, placement: placement, alternativeText: words, caption: caption)
+        return TextBlock(header: BlockHeader(id: book.ids.make()), inlines: [.picture(picture)])
+    }
+
+    @Test func aPictureStandsBetweenItsParagraphs() throws {
+        var book = Book()
+        let data = Drawn.png(1200, 600), name = try #require(AssetName(data: data, fileExtension: "png"))
+        let blocks = [book.block("Before."), picture(&book, name, caption: "The harbour"), book.block("After."), book.block("Later.")]
+        try book.add("Low water", .chapter, [blocks])
+        let pages = try PrintedPages(book.project, design: .book(.a5)) { _ in data }, page = pages.first, width = pages.design.textWidth
+        #expect(pages.lines(page).suffix(4) == ["Before.", "The harbour", "After.", "Later."])
+        let set = try #require(page.pictures.first)
+        #expect(page.pictures.count == 1 && abs(set.width - width) < 0.01 && abs(set.height - width / 2) < 0.01 && abs(set.x) < 0.01)
+        let lines = page.lines.suffix(4).map { $0 }
+        #expect(lines[0].y < set.y && set.y + set.height < lines[1].y && pages.report == PageReport())
+        // Text goes on as text does, and on the lines of the page beside it.
+        #expect(lines[2].x == 15 && lines[3].x == 15)
+        let steps = (lines[2].y - lines[0].y) / pages.design.leading
+        #expect(abs(steps - steps.rounded()) < 0.001)
+        // A small one stays small: 144 dots are an inch.
+        var other = Book()
+        let tiny = Drawn.png(144, 288), blocksOfTiny = [picture(&other, name)]
+        try other.add("Low water", .chapter, [blocksOfTiny])
+        let others = try PrintedPages(other.project, design: .manuscript(.a4)) { _ in tiny }, small = try #require(others.first.pictures.first)
+        #expect(abs(small.width - 72) < 0.01 && abs(small.height - 144) < 0.01)
+    }
+
+    /// The caption is never on another page than its picture, wherever the two fall.
+    @Test func captionsStayWithTheirPictures() throws {
+        let data = Drawn.png(1000, 800), name = try #require(AssetName(data: data, fileExtension: "png"))
+        for count in 0...40 {
+            var book = Book()
+            let blocks = (0..<count).map { book.block("Line \($0).") } + [picture(&book, name, caption: "The harbour"), book.block("After.")]
+            try book.add("Low water", .chapter, [blocks])
+            let pages = try PrintedPages(book.project, design: .book(.a5)) { _ in data }
+            let shown = pages.pages.filter { !$0.pictures.isEmpty }
+            #expect(shown.count == 1 && shown.allSatisfy { pages.lines($0).contains("The harbour") }, "\(count)")
+            // Under a title it is made to fit, so the title is not alone.
+            if count == 0 { #expect(shown.first?.kind == .opening) }
+        }
+    }
+
+    /// The text goes on without a gap, and the picture comes on the next page.
+    @Test func aPictureWithAPageToItself() throws {
+        let data = Drawn.png(100, 100), name = try #require(AssetName(data: data, fileExtension: "png"))
+        for design in [PageDesign.book(.a5), .manuscript(.a4)] {
+            var book = Book(), dice = Dice(4)
+            var blocks = (0..<30).map { _ in book.block(Filler.sentence(&dice, 40)) }
+            let plain = book.project, plainBlocks = blocks
+            blocks.insert(picture(&book, name, .fullPage, caption: "The harbour"), at: 3)
+            try book.add("Low water", .chapter, [blocks])
+            var without = Book()
+            without.project = plain
+            try without.add("Low water", .chapter, [plainBlocks])
+            let pages = try PrintedPages(book.project, design: design) { _ in data }, others = try PrintedPages(without.project, design: design)
+            let place = try #require(pages.pages.firstIndex { $0.kind == .picture }), page = pages.pages[place]
+            #expect(pages.pages[place - 1].kind == .opening && pages.lines(page) == ["The harbour"])
+            #expect(page.number == (design.isBound ? nil : 2))
+            #expect(pages.pages.filter { $0.kind != .picture }.map { pages.lines($0) } == others.pages.map { others.lines($0) })
+            let set = try #require(page.pictures.first)
+            #expect(abs(set.width - design.textWidth) < 0.01, "As large as the page allows")
+        }
+    }
+
+    @Test func aPictureThatIsGoneIsSaid() throws {
+        let name = try #require(AssetName(data: Data("gone".utf8), fileExtension: "png"))
+        func report(_ read: @escaping PictureReader) throws -> PageReport {
+            var book = Book()
+            let blocks = [book.block("Before."), picture(&book, name, caption: "The harbour")]
+            try book.add("Low water", .chapter, [blocks])
+            let pages = try PrintedPages(book.project, design: .book(.a5), pictures: read)
+            #expect(pages.lines(pages.first).suffix(2) == ["Before.", "The harbour"] && pages.first.pictures.isEmpty)
+            return pages.report
+        }
+        #expect(try report { _ in throw PackageError.noSuchPicture }.lines.map(\.subject) == [.unreadablePictures])
+        #expect(try report { _ in Data("no picture".utf8) }.lines.map(\.subject) == [.unreadablePictures])
+        #expect(try report { _ in throw PackageError.pictureWasRemoved }.lines.map(\.subject) == [.removedPictures])
+    }
+
+    /// A PDF travels. It shows a photo, upright, and doesn't say where it was taken.
+    @Test func aPhotoKeepsNoSecrets() throws {
+        var book = Book()
+        let photo = Drawn.photo(3000, 2000, turned: true), name = try #require(AssetName(data: photo, fileExtension: "jpg"))
+        #expect(photo.range(of: Data("SECRETPLACE".utf8)) != nil)
+        let blocks = [picture(&book, name, "in-text", "A boat on a calm sea")]
+        try book.add("Low water", .chapter, [blocks])
+        let pages = try PrintedPages(book.project, design: .book(.a5)) { _ in photo }, url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
+        let set = try #require(pages.first.pictures.first)
+        #expect(set.height > set.width)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try pages.writePDF(to: url)
+        let made = try Data(contentsOf: url)
+        #expect(made.range(of: Data("SECRETPLACE".utf8)) == nil)
+        #expect(made.range(of: Data("DCTDecode".utf8)) != nil, "It is packed as a photo")
+        // The photo as somebody would take it out of the file again.
+        let start = try #require(made.range(of: Data([0xFF, 0xD8, 0xFF]))), inside = CGImageSourceCreateWithData(made[start.lowerBound...] as CFData, nil)
+        let facts = try #require(inside.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any])
+        #expect(facts[kCGImagePropertyPixelWidth] != nil && facts[kCGImagePropertyGPSDictionary] == nil)
+        #expect(made.count < 1_000_000)
+        #expect(String(decoding: made, as: Unicode.ASCII.self).contains("/Figure"))
+    }
+
+    /// What was there before stays until the new one is complete, and also if there never is one.
+    @Test func aFileIsReplacedOnlyByAWholeOne() throws {
+        final class Shelf: @unchecked Sendable { var data: Data? }
+        var book = Book()
+        let shelf = Shelf(), url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
+        shelf.data = Drawn.png(100, 100)
+        let name = try #require(AssetName(data: Data("one".utf8), fileExtension: "png")), blocks = [picture(&book, name)]
+        try book.add("Low water", .chapter, [blocks])
+        let pages = try PrintedPages(book.project, design: .book(.a5)) { _ in
+            guard let data = shelf.data else { throw CocoaError(.fileNoSuchFile) }
+            return data
+        }
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("before".utf8).write(to: url)
+        shelf.data = nil
+        #expect(throws: CocoaError.self) { try pages.writePDF(to: url) }
+        #expect(try Data(contentsOf: url) == Data("before".utf8))
+        shelf.data = Drawn.png(100, 100)
+        try pages.writePDF(to: url)
+        #expect(CGPDFDocument(url as CFURL)?.numberOfPages == pages.pages.count)
+    }
+
+    // MARK: Front and back matter
+
+    @Test func aBookBeginsLikeABook() throws {
+        var book = Book()
+        try book.add("", .dedication, in: .front, [[book.block("For the ones who waited.")]])
+        try book.add("", .epigraph, in: .front, [[book.block("Nobody owns the tide.")]])
+        try book.add("", .foreword, in: .front, [[book.block("A word before.")]])
+        let part = try book.add("The harbour", .part, [])
+        try book.add("Low water", .chapter, inside: part, [[book.block("One.")]])
+        try book.add("High water", .chapter, inside: part, [[book.block("Two.")]])
+        try book.add("", .acknowledgements, in: .back, [[book.block("Thank you.")]])
+        let pages = try PrintedPages(book.project, design: .book(.a5))
+        #expect(pages.pages.map(\.kind) == [
+            .display, .blank, .display, .blank, .display, .blank, .opening, .blank, .display, .blank, .opening, .opening, .opening,
+        ])
+        #expect(pages.pages.filter { $0.kind == .display }.allSatisfy { $0.isRight && $0.number == nil })
+        #expect(pages.pages.map(\.number) == [nil, nil, nil, nil, nil, nil, 7, nil, nil, nil, 11, 12, 13])
+        #expect(pages.pages[2].lines.map { pages.lines(pages.pages[2]).count == 1 && $0.x > 40 } == [true], "A dedication has no title, and is in the middle")
+        #expect(pages.lines(pages.pages[8]) == ["Part 1", "The harbour"] && pages.lines(pages.pages[12]).first == "Acknowledgements")
+        #expect(pages.chapters.map(\.page) == [2, 4, 6, 8, 10, 11, 12])
+        // Sheets of a manuscript are loose, so none is left empty.
+        let typed = try PrintedPages(book.project, design: .manuscript(.a4))
+        #expect(typed.pages.count == 8 && typed.pages.map(\.number) == [nil, 1, 2, 3, 4, 5, 6, 7])
     }
 
     // MARK: Languages
@@ -270,7 +426,7 @@ import Testing
     @Test func softHyphensStayHidden() throws {
         var book = Book(language: "x-invented")
         try book.add("Salt", "un\u{AD}usual", "unusual", Array(repeating: "remem\u{AD}bering", count: 80).joined(separator: " "))
-        let pages = try PrintedPages(book.project, design: .book(.a5)), lines = pages.pages[1].lines.dropFirst(2)
+        let pages = try PrintedPages(book.project, design: .book(.a5)), lines = pages.first.lines.dropFirst(2)
         let ends = lines.prefix(2).map { pages.edges($0) }.map { $0.end - $0.start }
         #expect(abs(ends[0] - ends[1]) < 0.01)
         #expect(lines.contains { $0.endsInHyphen })
@@ -280,7 +436,7 @@ import Testing
         var book = Book(language: "he")
         try book.add("לילה", "הגשם ירד על הנמל.", "איש לא חיכה שם.")
         let pages = try PrintedPages(book.project, design: .manuscript(.a4)), width = pages.design.textWidth
-        let ends = pages.pages[1].lines.suffix(2).map { pages.edges($0).end }
+        let ends = pages.first.lines.suffix(2).map { pages.edges($0).end }
         #expect(ends.allSatisfy { abs($0 - (width - 36)) < 0.01 }, "\(ends)")
     }
 
@@ -295,7 +451,7 @@ import Testing
         let project = book.project, all = try PrintedPages(project, design: .book(.a5))
         let laying = Task.detached {
             withUnsafeCurrentTask { $0?.cancel() }
-            return try await PageMaker.shared.pages(of: project, design: .book(.a5))
+            return try await PageMaker.shared.pages(of: project, design: .book(.a5)) { _ in throw CocoaError(.fileNoSuchFile) }
         }
         await #expect(throws: CancellationError.self) { try await laying.value }
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")

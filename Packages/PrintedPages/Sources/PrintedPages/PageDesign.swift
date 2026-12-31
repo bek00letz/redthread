@@ -92,8 +92,10 @@ public struct PageDesign: Hashable, Sendable {
     public var openingDrop: Double, openingGap: Double
     public var openingName: Look, openingTitle: Look
     public var isNameInSmallCapitals: Bool
-    /// Times the size of the text.
+    /// Times the size of the text. Captions are as large.
     public var noteScale: Double
+    /// How much of the height of the text a picture in it may take, and how many lines an ornament may.
+    public var tallestPicture = 0.75, tallestOrnament = 3.0
     public var furniture: Furniture
     public var looks: [BlockKind: Look]
 
@@ -105,6 +107,9 @@ public struct PageDesign: Hashable, Sendable {
         if kind == .heading, level ?? 1 > 1 { look.scale = 1 + (look.scale - 1) / 2 }
         return look
     }
+
+    /// Empty lines above the few words of a title page, a dedication or a motto.
+    var displayDrop: Double { (textHeight / leading / 3).rounded(.down) }
 
     public var textWidth: Double { size.width - margins.inner - margins.outer }
     public var textHeight: Double { size.height - margins.top - margins.bottom }

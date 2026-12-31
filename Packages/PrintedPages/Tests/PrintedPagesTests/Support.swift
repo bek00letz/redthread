@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import PDFKit
 import ProjectModel
 import Testing
@@ -58,6 +59,12 @@ struct Book {
 }
 
 extension PrintedPages {
+    /// For books without pictures.
+    init(_ project: Project, design: PageDesign) throws { try self.init(project, design: design) { _ in throw CocoaError(.fileNoSuchFile) } }
+
+    /// The first page with text in it.
+    var first: PrintedPage { pages.first { $0.kind == .opening }! }
+
     /// What a page says, line by line, as somebody would copy it out.
     func lines(_ page: PrintedPage) -> [String] {
         page.lines.map { texts[$0.text].words($0.range) + ($0.endsInHyphen ? "-" : "") }
@@ -66,6 +73,35 @@ extension PrintedPages {
     func edges(_ line: SetLine) -> (start: Double, end: Double) {
         let fonts = Fonts(design), made = fonts.line(fonts.attributed(texts[line.text]), line)
         return (line.x, line.x + Fonts.width(made))
+    }
+}
+
+/// Pictures of nothing much.
+enum Drawn {
+    static func png(_ width: Int, _ height: Int) -> Data { data(width, height, "public.png", [:]) }
+
+    /// A photo that says where it was taken.
+    static func photo(_ width: Int, _ height: Int, turned: Bool = false) -> Data {
+        data(width, height, "public.jpeg", [
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 12.5, kCGImagePropertyGPSLatitudeRef: "N"] as CFDictionary,
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifUserComment: "SECRETPLACE"] as CFDictionary,
+            kCGImagePropertyOrientation: turned ? 6 : 1,
+        ])
+    }
+
+    private static func data(_ width: Int, _ height: Int, _ type: String, _ about: [CFString: Any]) -> Data {
+        let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        )!
+        context.setFillColor(CGColor(gray: 0.6, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(CGColor(gray: 0.2, alpha: 1))
+        context.fillEllipse(in: CGRect(x: width / 4, y: height / 4, width: width / 2, height: height / 2))
+        let result = NSMutableData(), target = CGImageDestinationCreateWithData(result, type as CFString, 1, nil)!
+        CGImageDestinationAddImage(target, context.makeImage()!, about as CFDictionary)
+        CGImageDestinationFinalize(target)
+        return result as Data
     }
 }
 

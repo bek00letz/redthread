@@ -70,14 +70,27 @@ guard CommandLine.arguments.count > 1 else { fatalError("Say which folder the pi
 let folder = URL(filePath: CommandLine.arguments[1])
 let chapter = try Sample.chapter()
 for (name, design) in [("manuscript", PageDesign.manuscript(.a4)), ("book", .book(.a5))] {
-    let book = try PrintedPages(chapter, design: design), pages = book.pages
+    let book = try PrintedPages(chapter, design: design) { _ in throw CocoaError(.fileNoSuchFile) }, pages = book.pages
     print("\(name): \(pages.count) pages in \(book.font)", book.report.lines.map(\.sentence))
     try book.writePDF(to: folder.appending(path: "\(name).pdf"))
     let start = pages.lastIndex { $0.kind == .opening }!
     picture(pages[start...].prefix(design.isBound ? 1 : 2), of: book, to: folder.appending(path: "\(name)-1.png"), scale: 2)
     picture(design.isBound ? pages[(start + 1)...].prefix(2) : pages[..<1], of: book, to: folder.appending(path: "\(name)-2.png"), scale: 2)
 }
-let lost = "One picture isn’t shown. Its caption is there."
+let illustrated = try Illustrated(chapter)
+for (name, design) in [("illustrated-manuscript", PageDesign.manuscript(.a4)), ("illustrated-book", .book(.a5))] {
+    let book = try PrintedPages(illustrated.project, design: design, pictures: illustrated.picture), pages = book.pages
+    print("\(name): \(pages.count) pages", book.report.lines.map(\.sentence))
+    try book.writePDF(to: folder.appending(path: "\(name).pdf"))
+    // As a reader sees them: the first page alone, and then two at a time.
+    var first = 0
+    while first < pages.count {
+        let count = design.isBound ? (first == 0 ? 1 : 2) : 3
+        picture(pages[first...].prefix(count), of: book, to: folder.appending(path: "\(name)-\(String(format: "%02d", first + 1)).png"), scale: design.isBound ? 1.6 : 1)
+        first += count
+    }
+}
+let lost = "One picture isn’t on the pages, because its file is missing or damaged."
 for isDark in [false, true] {
     let end = isDark ? "-dark.png" : ".png"
     pictureOfChoice(PageChoice(.manuscript, .a4), .saving, isDark: isDark, to: folder.appending(path: "choice-1-pdf-manuscript\(end)"))
@@ -89,7 +102,7 @@ if CommandLine.arguments.count > 2 {
     let novel = try Sample.novel(URL(filePath: CommandLine.arguments[2])), clock = ContinuousClock(), before = memory()
     for design in [PageDesign.manuscript(.a4), .book(.a5)] {
         var book: PrintedPages?
-        let took = try clock.measure { book = try PrintedPages(novel, design: design) }
+        let took = try clock.measure { book = try PrintedPages(novel, design: design) { _ in throw CocoaError(.fileNoSuchFile) } }
         let file = folder.appending(path: "novel.pdf"), wrote = try clock.measure { try book?.writePDF(to: file) }
         try FileManager.default.removeItem(at: file)
         print("novel: \(book!.pages.count) pages, laid out in \(took), written in \(wrote), at most \(memory()) MB, \(before) before")

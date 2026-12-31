@@ -4,14 +4,14 @@ import Foundation
 extension PrintedPages {
     /// Writes the pages as a PDF. The file is there only when it is complete. Stops when its task is cancelled.
     package func writePDF(to url: URL) throws {
-        let files = FileManager.default
-        let folder = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
-        defer { try? files.removeItem(at: folder) }
-        let draft = folder.appending(path: "pages.pdf")
+        let draft = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
+        defer { try? FileManager.default.removeItem(at: draft) }
         try write(to: draft)
         // Core Graphics doesn't say when a disk is full.
         guard let made = CGPDFDocument(draft as CFURL), made.numberOfPages == max(1, pages.count) else { throw CocoaError(.fileWriteOutOfSpace) }
-        if files.fileExists(atPath: url.path) { _ = try files.replaceItemAt(url, withItemAt: draft) } else { try files.moveItem(at: draft, to: url) }
+        try Task.checkCancellation()
+        // The same way as a Word file: all of it, or what was there before.
+        try Data(contentsOf: draft, options: .alwaysMapped).write(to: url, options: .atomic)
     }
 
     private func write(to url: URL) throws {
@@ -25,9 +25,11 @@ extension PrintedPages {
             try Task.checkCancellation()
             autoreleasepool {
                 context.beginPDFPage(nil)
-                drawing.draw(page, in: context)
+                drawing.draw(page, in: context, isRead: true)
                 context.endPDFPage()
             }
+            // It was there when the pages were laid out. Nobody should find out later that it is missing.
+            if drawing.hasLostPicture { throw CocoaError(.fileReadUnknown) }
         }
         if pages.isEmpty {
             // A project without a word is one empty sheet.

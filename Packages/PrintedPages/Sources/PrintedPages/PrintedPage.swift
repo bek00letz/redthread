@@ -15,11 +15,15 @@ public struct SetLine: Hashable, Sendable {
 
 public struct PrintedPage: Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
-        /// The book's own title page, which says nothing else.
-        case titles
+        /// Only a few words, a third of the way down: the title page, a dedication, a motto, the name of a part.
+        case display
         /// Where a chapter begins.
         case opening
         case running
+        /// One picture and what it says below, and nothing else.
+        case picture
+        /// Nothing, so that what follows is on the right of an open book.
+        case blank
     }
 
     public var kind: Kind
@@ -29,6 +33,7 @@ public struct PrintedPage: Hashable, Sendable {
     /// On the right of an open book.
     public var isRight: Bool
     public var lines: [SetLine] = []
+    public var pictures: [SetPicture] = []
     /// The first of `lines` that is in a footnote.
     public var notesStart: Int?
     /// How far down the short line above the footnotes is.
@@ -48,9 +53,18 @@ struct Paginator {
         var signAtEdge: SetLine?
         /// Footnotes whose numbers are in it.
         var notes: [Int] = []
+        /// In the middle of its height.
+        var picture: SetPicture?
+        /// A page of its own, which comes after the one this row would be on. The text goes on without a gap.
+        var plate: Plate?
+
+        fileprivate var isVisible: Bool { !isSpace && plate == nil }
     }
 
-    struct Page { var lines: [SetLine] = [], notes: [SetLine] = [], rule: Double? }
+    /// A picture that has a page to itself, with its caption.
+    struct Plate { var picture: SetPicture, lines: [SetLine] = [] }
+
+    struct Page { var lines: [SetLine] = [], notes: [SetLine] = [], pictures: [SetPicture] = [], rule: Double?, isPlate = false }
 
     /// Of the text, without margins.
     var height: Double
@@ -67,8 +81,12 @@ struct Paginator {
         while true {
             while start < rows.count, rows[start].isSpace { start += 1 }
             if start == rows.count, waiting.isEmpty { return pages }
-            let end = end(of: rows, from: start, notes, waiting: waiting.count)
-            pages.append(page(rows, start..<end, notes, &waiting))
+            var end = end(of: rows, from: start, notes, waiting: waiting.count)
+            // One that stands exactly between two pages comes right after the first.
+            while end < rows.count, rows[end].plate != nil, rows[end].notes.isEmpty { end += 1 }
+            let page = page(rows, start..<end, notes, &waiting)
+            if !page.lines.isEmpty || !page.notes.isEmpty || !page.pictures.isEmpty { pages.append(page) }
+            pages += rows[start..<end].compactMap(\.plate).map { Page(lines: $0.lines, pictures: [$0.picture], isPlate: true) }
             start = end
         }
     }
@@ -108,10 +126,15 @@ struct Paginator {
 
     private func page(_ rows: [Row], _ range: Range<Int>, _ notes: [[SetLine]], _ waiting: inout [SetLine]) -> Page {
         var page = Page(), y = 0.0
-        let last = range.last { !rows[$0].isSpace }
+        let first = range.first { rows[$0].isVisible }, last = range.last { rows[$0].isVisible }
         for index in range {
-            let row = rows[index], isAtEdge = index == range.lowerBound || index == last
+            let row = rows[index], isAtEdge = index == first || index == last
             y += row.height
+            if var picture = row.picture {
+                picture.y = y - (row.height + picture.height) / 2
+                picture.linesBefore = page.lines.count
+                page.pictures.append(picture)
+            }
             if var line = (isAtEdge ? row.signAtEdge : nil) ?? row.line {
                 line.y = y - Self.foot * leading
                 page.lines.append(line)

@@ -17,6 +17,8 @@ import Testing
         return project
     }
 
+    private let none: PictureReader = { _ in throw CocoaError(.fileNoSuchFile) }
+
     private func settings(_ url: URL) -> NSPrintInfo {
         let info = NSPrintInfo(dictionary: [.jobDisposition: NSPrintInfo.JobDisposition.save, .jobSavingURL: url])
         info.paperSize = NSSize(width: 595.28, height: 841.89)
@@ -25,7 +27,7 @@ import Testing
 
     private func printed(_ printing: BookPrinting, _ url: URL) throws -> PDFDocument {
         let operation = printing.operation()
-        (operation.showsPrintPanel, operation.showsProgressPanel) = (false, false)
+        (operation.showsPrintPanel, operation.showsProgressPanel, operation.canSpawnSeparateThread) = (false, false, false)
         #expect(operation.run())
         return try #require(PDFDocument(url: url))
     }
@@ -52,7 +54,7 @@ import Testing
         let form = PageChoiceView(PageChoice(.manuscript, .letter), .saving)
         var told: [PageChoice] = []
         form.onChange = { told.append($0) }
-        #expect(form.shown == ["Manuscript", "US Letter", "Double spaced, with author, title and number on every page."])
+        #expect(form.shown == ["Manuscript", "Double spaced, with author, title and number on every page.", "US Letter"])
         let size = form.fittingSize
         form.pick("Book pages")
         form.pick("5.5 × 8.5 in")
@@ -64,9 +66,12 @@ import Testing
         #expect(form.fittingSize == size, "Nothing moves in the window around it")
 
         let printing = PageChoiceView(PageChoice(.manuscript, .a4), .printing)
-        #expect(printing.shown[1] == "As the paper")
+        #expect(printing.shown.count == 2, "The paper is chosen above")
+        let room = printing.fittingSize
+        printing.pick("Book pages")
+        #expect(printing.shown.count == 3 && printing.fittingSize == room)
         printing.missing = "One picture isn’t shown."
-        #expect(printing.shown[2].hasSuffix("\nOne picture isn’t shown."))
+        #expect(printing.shown[1].hasSuffix("\nOne picture isn’t shown."))
         #expect(printing.frame.size == printing.fittingSize && printing.frame.height > form.frame.height)
     }
 
@@ -75,8 +80,8 @@ import Testing
     @Test func aManuscriptFillsThePaper() async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
         defer { try? FileManager.default.removeItem(at: url) }
-        let project = try book(), printing = try await BookPrinting(project, settings: settings(url), in: Locale(identifier: "de_DE"))
-        let file = try printed(printing, url), pages = try await PageMaker.shared.pages(of: project, design: PageChoice(.manuscript, .a4).design)
+        let project = try book(), printing = try await BookPrinting(project, pictures: none, settings: settings(url), in: Locale(identifier: "de_DE"))
+        let file = try printed(printing, url), pages = try await PageMaker.shared.pages(of: project, design: PageChoice(.manuscript, .a4).design, pictures: none)
         #expect(file.pageCount == pages.pages.count && file.pageCount > 4)
         for (index, page) in pages.pages.enumerated() {
             let sheet = try #require(file.page(at: index)), box = sheet.bounds(for: .mediaBox)
@@ -91,8 +96,8 @@ import Testing
         defer { try? FileManager.default.removeItem(at: url) }
         var project = try book()
         PageChoice(.book, .a5).save(in: &project)
-        let file = try printed(try await BookPrinting(project, settings: settings(url)), url)
-        let sheet = try #require(file.page(at: 1)), words = try #require(sheet.selection(for: sheet.bounds(for: .mediaBox))).bounds(for: sheet)
+        let file = try printed(try await BookPrinting(project, pictures: none, settings: settings(url)), url)
+        let sheet = try #require(file.page(at: 3)), words = try #require(sheet.selection(for: sheet.bounds(for: .mediaBox))).bounds(for: sheet)
         #expect(abs(sheet.bounds(for: .mediaBox).width - 595.28) < 1)
         // An A5 page is 88 points in from each side of A4, and has margins of its own.
         #expect(words.minX > 88 + 40 && words.maxX < 595 - 88 - 40)
@@ -102,27 +107,61 @@ import Testing
     @Test func whatIsPrintedIsWhatWasChosen() async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
         defer { try? FileManager.default.removeItem(at: url) }
-        let project = try book(), printing = try await BookPrinting(project, settings: settings(url), in: Locale(identifier: "de_DE"))
+        let project = try book(), printing = try await BookPrinting(project, pictures: none, settings: settings(url), in: Locale(identifier: "de_DE"))
         #expect(printing.choices.localizedSummaryItems().count == 1)
         printing.choices.form.pick("Book pages")
-        let file = try printed(printing, url), pages = try await PageMaker.shared.pages(of: project, design: PageChoice(.book, .a5).design)
+        let file = try printed(printing, url), pages = try await PageMaker.shared.pages(of: project, design: PageChoice(.book, .a5).design, pictures: none)
         #expect(file.pageCount == pages.pages.count && printing.choice == PageChoice(.book, .a5))
         #expect(printing.choices.localizedSummaryItems().count == 2)
     }
 
     @Test func thePreviewFollowsTheChoice() async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
-        let printing = try await BookPrinting(book(), settings: settings(url), in: Locale(identifier: "de_DE"))
+        let printing = try await BookPrinting(book(), pictures: none, settings: settings(url), in: Locale(identifier: "de_DE"))
         #expect(printing.choices.keyPathsForValuesAffectingPreview() == ["preview"] && printing.choices.preview == 0)
         printing.choices.form.pick("Book pages")
         for _ in 0..<500 where printing.choices.preview == 0 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(printing.choices.preview == 1)
     }
 
+    /// Nothing is left behind that looks like a whole book.
+    @Test func printingCanBeStopped() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
+        let printing = try await BookPrinting(book(), pictures: none, settings: settings(url)), operation = printing.operation()
+        (operation.showsPrintPanel, operation.canSpawnSeparateThread) = (false, false)
+        printing.stop()
+        #expect(!operation.run())
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    /// Without a window, because that is all these tests may do: AppKit draws on a thread of its own only for one.
+    @Test func pagesCanBeDrawnAwayFromTheMainThread() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let printing = try await BookPrinting(book(), pictures: none, settings: settings(url)), operation = printing.operation()
+        operation.showsPrintPanel = false
+        nonisolated(unsafe) let view = operation.view!, sheet = view.rectForPage(1)
+        let hasInk = await Task.detached {
+            var pixels = [UInt8](repeating: 255, count: 595 * 842 * 4)
+            pixels.withUnsafeMutableBytes { bytes in
+                let context = CGContext(
+                    data: bytes.baseAddress, width: 595, height: 842, bitsPerComponent: 8, bytesPerRow: 595 * 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                )!
+                context.translateBy(x: 0, y: -sheet.minY)
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+                (view as? SheetsView)?.draw(sheet)
+                NSGraphicsContext.current = nil
+            }
+            return pixels.contains { $0 < 100 }
+        }.value
+        #expect(hasInk)
+    }
+
     @Test func theAuthorsOwnSettingsStayAsTheyAre() async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).pdf"), mine = settings(url)
         mine.leftMargin = 30
-        _ = try await BookPrinting(book(), settings: mine)
+        _ = try await BookPrinting(book(), pictures: none, settings: mine)
         #expect(mine.leftMargin == 30)
     }
 }

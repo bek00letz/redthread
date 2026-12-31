@@ -3,7 +3,7 @@ import Foundation
 /// What the pages don't show, or show in another way. Nothing is left out without a line here.
 public struct PageReport: Hashable, Sendable {
     public enum Subject: Hashable, Sendable, CaseIterable {
-        case missingSections, pictures, unknownElements
+        case missingSections, unreadablePictures, removedPictures, picturesInNotes, unknownElements
         case scripts, unknownKinds, unknownStyles, missingFont, links, nestedNotes, invisibleCharacters
         case unplacedSections, sceneTitles, emptySections
 
@@ -11,7 +11,9 @@ public struct PageReport: Hashable, Sendable {
         var words: (one: String, many: String) {
             switch self {
             case .missingSections: ("One chapter hasn’t arrived on this Mac yet, so it isn’t on the pages.", "# chapters haven’t arrived on this Mac yet, so they aren’t on the pages.")
-            case .pictures: ("One picture isn’t shown. Its caption is there.", "# pictures aren’t shown. Their captions are there.")
+            case .unreadablePictures: ("One picture isn’t on the pages, because its file is missing or damaged.", "# pictures aren’t on the pages, because their files are missing or damaged.")
+            case .removedPictures: ("One picture was removed from the project earlier. Only its caption is on the pages.", "# pictures were removed from the project earlier. Only their captions are on the pages.")
+            case .picturesInNotes: ("One picture inside a footnote isn’t shown.", "# pictures inside footnotes aren’t shown.")
             case .unknownElements: ("Something from a newer version of the app isn’t shown.", "# things from a newer version of the app aren’t shown.")
             case .scripts: ("The script has plain pages, not yet those of its trade.", "The script has plain pages, not yet those of its trade.")
             case .unknownKinds: ("One paragraph of a kind this version doesn’t know looks like ordinary text.", "# paragraphs of a kind this version doesn’t know look like ordinary text.")
@@ -27,7 +29,7 @@ public struct PageReport: Hashable, Sendable {
         }
 
         /// Something of the book is missing, and whoever hands it to somebody should know first.
-        public var isLoss: Bool { [.missingSections, .pictures, .unknownElements].contains(self) }
+        public var isLoss: Bool { [.missingSections, .unreadablePictures, .removedPictures, .picturesInNotes, .unknownElements].contains(self) }
     }
 
     public struct Line: Hashable, Sendable, Identifiable {

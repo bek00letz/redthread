@@ -10,7 +10,14 @@ struct RandomBook {
 
     init(seed: UInt64) { (dice, ids) = (Dice(seed), IdentityMaker(Dice(seed &+ 1_000_003))) }
 
-    private static let gull = AssetName(data: Data("gull".utf8), fileExtension: "png")!
+    /// Wide, tall, tiny, and one whose file is gone.
+    private static let pictures: [(name: AssetName, data: Data?)] = [(900, 400), (300, 2000), (20, 16), nil].enumerated().map { number, size in
+        (AssetName(data: Data("\(number)".utf8), fileExtension: "png")!, size.map { Drawn.png($0.0, $0.1) })
+    }
+    static let picture: PictureReader = { name in
+        guard let data = pictures.first(where: { $0.name == name })?.data else { throw CocoaError(.fileNoSuchFile) }
+        return data
+    }
     private static let words = [
         "the ", "salt ", "ferry ", "Ilse", "’s ", "lamp, ", "“No,” ", "said ", "— ", "word—word ", "e\u{301}t\u{E9} ", "un\u{AD}usual ", "\u{A0}", "  ", " ", "remembering ",
         "чайка ", "Ильза ", "înger ", "țară ", "שלום ", "הגשם ", "مرحبا ", "東京 ", "ひかり、", "서울 ", "🦦 ", "👩‍👩‍👧 ", "<b> ", "1984 ", "\u{200F}", "x\u{2060}y ", "\u{85}",
@@ -62,7 +69,7 @@ struct RandomBook {
                 inlines.append(.footnote(Footnote(id: ids.make(), content: (0..<dice.roll(4)).map { _ in block(depth: depth + 1) })))
             } else if dice.chance(5) {
                 let caption = depth < 2 && dice.chance(50) ? [block(depth: depth + 1)] : []
-                inlines.append(.picture(Picture(id: ids.make(), asset: Self.gull, placement: .inText, alternativeText: "A gull", caption: caption)))
+                inlines.append(.picture(Picture(id: ids.make(), asset: dice.pick(Self.pictures).name, placement: dice.pick([.inText, .inText, .ornament, .fullPage, "sideways"]), alternativeText: "A gull", caption: caption)))
             } else {
                 var marks = Marks()
                 if dice.chance(35) { marks.styles = Set(Self.styles.filter { _ in dice.chance(30) }) }

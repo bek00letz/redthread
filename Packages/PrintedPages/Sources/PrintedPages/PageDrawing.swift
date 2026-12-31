@@ -6,15 +6,21 @@ import ProjectModel
 /// Draws pages, for paper, a PDF or the screen. Use one for many pages: it keeps the fonts.
 public final class PageDrawing {
     private let book: PrintedPages, fonts: Fonts
+    private let ink: PictureInk
     private var last: (text: Int, attributed: NSAttributedString)?
+    /// A picture that was there when the pages were laid out can't be read any more. Its place is empty.
+    public private(set) var hasLostPicture = false
 
     public init(_ book: PrintedPages) {
         self.book = book
         fonts = Fonts(book.design)
+        ink = PictureInk(book.pictures)
     }
 
-    /// - Parameter context: with its origin at the lower left corner of the page, as in a PDF.
-    public func draw(_ page: PrintedPage, in context: CGContext) {
+    /// - Parameters:
+    ///   - context: with its origin at the lower left corner of the page, as in a PDF.
+    ///   - isRead: also says what is a title, a paragraph or a picture, and what the picture shows. Only a PDF can hold that.
+    public func draw(_ page: PrintedPage, in context: CGContext, isRead: Bool = false) {
         let design = book.design, left = page.isRight ? design.margins.inner : design.margins.outer
         context.saveGState()
         defer { context.restoreGState() }
@@ -22,10 +28,42 @@ public final class PageDrawing {
         context.textMatrix = .identity
         // Whoever copies the text of a PDF or has it read aloud gets it in the order it is drawn.
         drawFurniture(page, left, in: context)
-        for line in page.lines where !line.range.isEmpty { put(fonts.line(attributed(line.text), line), left + line.x, line.y, in: context) }
+        var pictures = page.pictures[...], open: Int?
+        func close() {
+            if isRead, open != nil { CGPDFContextEndTag(context) }
+            open = nil
+        }
+        for (index, line) in page.lines.enumerated() {
+            while let next = pictures.first, next.linesBefore <= index {
+                close()
+                draw(pictures.removeFirst(), left, in: context, isRead: isRead)
+            }
+            if line.range.isEmpty { continue }
+            if open != line.text {
+                close()
+                let text = book.texts[line.text], isTitle = text.block == nil && text.section != nil
+                if isRead { CGPDFContextBeginTag(context, isTitle ? .header1 : index >= page.notesStart ?? .max ? .note : .paragraph, [:] as CFDictionary) }
+                open = line.text
+            }
+            put(fonts.line(attributed(line.text), line), left + line.x, line.y, in: context)
+        }
+        close()
+        for picture in pictures { draw(picture, left, in: context, isRead: isRead) }
         if let rule = page.noteRule {
             context.fill(CGRect(x: left, y: design.size.height - rule, width: design.textWidth * 0.15, height: 0.4))
         }
+    }
+
+    private func draw(_ picture: SetPicture, _ left: Double, in context: CGContext, isRead: Bool) {
+        guard let image = ink.image(picture) else { return hasLostPicture = true }
+        if isRead {
+            CGPDFContextBeginTag(context, .figure, (picture.words.isEmpty ? [CFString: String]() : [CGPDFTagProperty.alternativeText.rawValue: picture.words]) as CFDictionary)
+        }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(
+            x: left + picture.x, y: book.design.size.height - picture.y - picture.height, width: picture.width, height: picture.height
+        ))
+        if isRead { CGPDFContextEndTag(context) }
     }
 
     private func attributed(_ text: Int) -> NSAttributedString {

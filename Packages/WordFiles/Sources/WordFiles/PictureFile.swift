@@ -48,7 +48,7 @@ enum PictureFile {
             return shownByWord[type] == nil ? nil : Prepared(data: original, type: type, size: CGSize(width: 216, height: 216))
         }
         let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
-        var result = Prepared(data: original, type: type, size: size(facts))
+        var result = Prepared(data: original, type: type, size: PictureSize.onPaper(facts) ?? CGSize(width: 216, height: 216))
         if shownByWord[type] == nil || (type == "tiff" && holdsDetails(facts)) {
             guard let png = asPNG(source) else { return nil }
             result.data = png
@@ -62,17 +62,6 @@ enum PictureFile {
             result.lostDetails = true
         }
         return result
-    }
-
-    private static func size(_ facts: [CFString: Any]) -> CGSize {
-        var width = facts[kCGImagePropertyPixelWidth] as? Double ?? 0
-        var height = facts[kCGImagePropertyPixelHeight] as? Double ?? 0
-        guard width > 0, height > 0 else { return CGSize(width: 216, height: 216) }
-        // Values from 5 on mean the camera was held upright.
-        if (facts[kCGImagePropertyOrientation] as? Int ?? 1) >= 5 { swap(&width, &height) }
-        let stated = facts[kCGImagePropertyDPIWidth] as? Double ?? 0
-        let density = (36...2400).contains(stated) ? stated : 144
-        return CGSize(width: width * 72 / density, height: height * 72 / density)
     }
 
     private static func holdsDetails(_ facts: [CFString: Any]) -> Bool {

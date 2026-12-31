@@ -33,7 +33,7 @@ import Testing
         for seed in 0..<40 {
             var maker = RandomBook(seed: UInt64(seed))
             let project = try maker.make(form), design = seed.isMultiple(of: 2) ? PageDesign.manuscript(.letter) : .book(.a5)
-            let book = try PrintedPages(project, design: design)
+            let book = try PrintedPages(project, design: design, pictures: RandomBook.picture)
             var found: [BlockID: String] = [:], titles: [SectionID: String] = [:]
             for line in book.pages.flatMap(\.lines) {
                 let text = book.texts[line.text], words = text.authorsWords(line.range)
@@ -55,7 +55,7 @@ import Testing
     @Test func everyLetterKnowsWhereItCameFrom() throws {
         for seed in 100..<160 {
             var maker = RandomBook(seed: UInt64(seed))
-            let project = try maker.make(.novel), book = try PrintedPages(project, design: .book(.a5))
+            let project = try maker.make(.novel), book = try PrintedPages(project, design: .book(.a5), pictures: RandomBook.picture)
             let written = Dictionary(uniqueKeysWithValues: blocks(project).map { ($0.id, Array($0.plainText.utf16)) })
             for text in book.texts {
                 guard let block = text.block, let own = written[block] else { continue }
@@ -73,9 +73,16 @@ import Testing
         for seed in 200..<260 {
             var maker = RandomBook(seed: UInt64(seed))
             let project = try maker.make(.novel), design = seed.isMultiple(of: 2) ? PageDesign.manuscript(.a4) : .book(.digest)
-            let book = try PrintedPages(project, design: design)
+            let book = try PrintedPages(project, design: design, pictures: RandomBook.picture)
             for page in book.pages {
-                #expect(!page.lines.isEmpty)
+                #expect((page.lines.isEmpty && page.pictures.isEmpty) == (page.kind == .blank), "seed \(seed)")
+                for picture in page.pictures {
+                    #expect(picture.x > -0.01 && picture.x + picture.width < design.textWidth + 0.01, "seed \(seed)")
+                    #expect(picture.y > design.margins.top - 0.01 && picture.y + picture.height < design.size.height - design.margins.bottom + 0.01, "seed \(seed)")
+                    // No line runs through it.
+                    if picture.linesBefore > 0 { #expect(page.lines[picture.linesBefore - 1].y < picture.y, "seed \(seed)") }
+                    if picture.linesBefore < page.lines.count { #expect(page.lines[picture.linesBefore].y > picture.y + picture.height, "seed \(seed)") }
+                }
                 for (index, line) in page.lines.enumerated() {
                     #expect(line.y <= design.size.height - design.margins.bottom + 0.01, "seed \(seed)")
                     if index > 0 { #expect(line.y > page.lines[index - 1].y, "seed \(seed)") }
@@ -128,11 +135,11 @@ import Testing
         let later = book.block("Stays home")
         try book.add("Later", .loose, in: .unplaced, [[later]])
         let report = try PrintedPages(book.project, design: .book(.a5)).report
-        for subject in [PageReport.Subject.pictures, .links, .unknownStyles, .invisibleCharacters, .nestedNotes, .unknownKinds, .emptySections, .unplacedSections] {
+        for subject in [PageReport.Subject.unreadablePictures, .links, .unknownStyles, .invisibleCharacters, .nestedNotes, .unknownKinds, .emptySections, .unplacedSections] {
             #expect(report.count(subject) == 1, "\(subject)")
         }
         #expect(report.hasLosses)
-        #expect(report.lines.first?.sentence == "One picture isn’t shown. Its caption is there.")
+        #expect(report.lines.first?.sentence == "One picture isn’t on the pages, because its file is missing or damaged.")
         #expect(report.lines.first?.texts == ["A gull"])
         try other.add("One", "Plain words.")
         #expect(try PrintedPages(other.project, design: .book(.a5)).report == PageReport())

@@ -43,7 +43,7 @@ public final class PageChoiceView: NSView {
         words.isSelectable = false
         words.preferredMaxLayoutWidth = Self.width
 
-        let grid = NSGridView(views: [[kindName, kinds], [sizeName, sizes], [NSGridCell.emptyContentView, words]])
+        let grid = NSGridView(views: [[kindName, kinds], [NSGridCell.emptyContentView, words], [sizeName, sizes]])
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 1).xPlacement = .leading
         grid.rowAlignment = .firstBaseline
@@ -75,15 +75,15 @@ public final class PageChoiceView: NSView {
         onChange(new)
     }
 
-    /// The row stays where it is when it has nothing to ask, so nothing around it moves.
+    /// The size comes last, and its room stays when it has nothing to ask. So nothing moves, and no gap is left either.
     private var asksForSize: Bool { place == .saving || choice.kind == .book }
 
     private func update() {
         kinds.selectItem(withTitle: PageChoice.name(of: choice.kind))
         sizes.removeAllItems()
-        sizes.addItems(withTitles: asksForSize ? PageChoice.sizes(for: choice.kind).map(PageChoice.name(of:)) : [Self.asPaper])
-        sizes.selectItem(withTitle: asksForSize ? PageChoice.name(of: choice.size) : Self.asPaper)
-        sizes.isEnabled = asksForSize
+        sizes.addItems(withTitles: PageChoice.sizes(for: choice.kind).map(PageChoice.name(of:)))
+        sizes.selectItem(withTitle: PageChoice.name(of: choice.size))
+        for part in [sizeName, sizes] { part.isHidden = !asksForSize }
         updateWords()
     }
 
@@ -101,21 +101,20 @@ public final class PageChoiceView: NSView {
         setFrameSize(fittingSize)
     }
 
-    private static let asPaper = "As the paper"
     private static var menuWidth: Double {
         let menu = NSPopUpButton()
-        menu.addItems(withTitles: PageChoice.kinds.map(PageChoice.name(of:)) + PageChoice.kinds.flatMap(PageChoice.sizes(for:)).map(PageChoice.name(of:)) + [asPaper])
+        menu.addItems(withTitles: PageChoice.kinds.map(PageChoice.name(of:)) + PageChoice.kinds.flatMap(PageChoice.sizes(for:)).map(PageChoice.name(of:)))
         menu.sizeToFit()
         return ceil(menu.frame.width)
     }
 
     /// For tests: what somebody would do with the mouse.
     package func pick(_ title: String) {
-        for button in [kinds, sizes] where button.isEnabled && button.itemTitles.contains(title) {
+        for button in [kinds, sizes] where !button.isHidden && button.itemTitles.contains(title) {
             button.selectItem(withTitle: title)
             choose(button)
             return
         }
     }
-    package var shown: [String] { [kinds.titleOfSelectedItem, sizes.titleOfSelectedItem, words.stringValue].map { $0 ?? "" } }
+    package var shown: [String] { [kinds.titleOfSelectedItem, words.stringValue, sizes.isHidden ? nil : sizes.titleOfSelectedItem].compactMap(\.self) }
 }

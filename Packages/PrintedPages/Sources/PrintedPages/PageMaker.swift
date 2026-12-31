@@ -13,8 +13,10 @@ public actor PageMaker {
 
     private init() {}
 
-    public func pages(of project: Project, design: PageDesign) throws -> PrintedPages { try PrintedPages(project, design: design) }
+    public func pages(of project: Project, design: PageDesign, pictures: @escaping PictureReader) throws -> PrintedPages {
+        try PrintedPages(project, design: design, pictures: pictures)
+    }
 
-    /// The file is there only when it is complete.
+    /// The file is there only when it is complete, and one that was there before stays until then.
     public func write(_ pages: PrintedPages, to url: URL) throws { try pages.writePDF(to: url) }
 }
