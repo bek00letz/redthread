@@ -454,9 +454,31 @@ struct CardTests {
         let rows = try #require(card(house, session, reader, at: all[0])).rows
         let later = try #require(rows.firstIndex(of: .heading("Later"))), names = try #require(rows.firstIndex(of: .heading("Name")))
         #expect(later < names && Set(rows.map(\.id)).count == rows.count && first.later.allSatisfy { $0.line.contains(" · ") })
-        // People are shown as before.
-        #expect(try facts(card(id("Tobin", reader), session, reader, at: all[0])).allSatisfy { !$0.isLater })
         await session.close()
+    }
+
+    /// People change as places do. Whose child somebody is and where they come from was so all along.
+    @Test func whatSomebodyBecomesIsLaterAndWhereTheyComeFromIsNot() async throws {
+        var project = try InventedText.cast(), ids = IdentityMaker(Dice(6))
+        let last = try project.addSection(role: .chapter, ids: &ids)
+        try project.type(
+            "Ilse had long white hair. Ilse worked as a harbour pilot. Ilse had a daughter. Ilse was born in Vell.",
+            replacing: 0..<0, in: last, ids: &ids
+        )
+        let session = try desk.open(project), reader = BookReader(session, nil), first = project.outline.all[0]
+        try await wait { reader.isAtRest }
+        let ilse = try id("Ilse Brandt", reader)
+        let all = facts(card(ilse, session, reader, at: first)), told = all.filter { $0.place.section == last }
+        func kinds(_ isLater: Bool) -> Set<FactKind> { Set(told.filter { $0.isLater == isLater }.compactMap { $0.kinds.first(where: \.isChosen)?.kind }) }
+        #expect(kinds(true) == [.looks, .work] && kinds(false) == [.ties, .origin], "\(told.map { ($0.text, $0.line) })")
+        // She was a nurse before the story began.
+        #expect(all.contains { $0.place.section == project.outline.all[2] && $0.line.hasPrefix("Earlier") && !$0.isLater })
+        #expect(facts(card(ilse, session, reader, at: last)).allSatisfy { !$0.isLater })
+        await session.close()
+    }
+
+    @Test func onlyFamilyAndOriginWereSoAllAlong() {
+        #expect(KindRow.standard.filter { !$0.canChange }.map(\.kind) == [.ties, .origin])
     }
 
     @Test func selectedWordsLoseTheirSpaces() {

@@ -115,7 +115,7 @@ extension StoryCard {
     ///   - id: any identity whoever it is ever had.
     ///   - questions: what may be asked about them now. The first one that can be is on the card.
     ///   - lost: what the author said about words that are gone. Only what is about this one is shown.
-    ///   - point: the section the author is at. What a place turns into after it is shown apart.
+    ///   - point: the section the author is at. What changes after it is shown apart.
     ///   - follow: where words of the reading are now.
     ///   - chapter: what a section is called in the sidebar.
     /// - Returns: nil if nobody in the reading is this one.
@@ -161,8 +161,9 @@ extension StoryCard {
 
         var rows: [Row] = []
         let order = StoryOrder(reading.project.outline), all = reading.facts(about: entity.id)
-        // A place changes as the story goes on. What is told as already past was so before.
-        let later = known != .place ? [] : all.filter { !$0.isEarlier && order.isAfter($0.section, point) }
+        // People and places change as the story goes on. What is told as already past was so before.
+        let changing = Set(table.filter(\.canChange).map(\.kind))
+        let later = all.filter { changing.contains($0.kind) && !$0.isEarlier && order.isAfter($0.section, point) }
         let facts = all.filter { !later.contains($0) }
         /// The order of the table, and after it whatever a newer version knows.
         let kinds = table.map(\.kind) + facts.map(\.kind).filter { kind in !table.contains { $0.kind == kind } }.uniqued()

@@ -174,7 +174,7 @@ Decided by the author from mockups.
 - **A contradiction shows both sentences.** Clicking the wrong one goes there to change it. "Both are right" and the × are the only buttons.
 - **A wrong fact goes with its own "…",** as "not about" somebody or "misread". That ends every question built on it. The words in the book are never touched.
 - A place card adds look, sound, smell and what has not been described, and shows what it is inside of and what it holds.
-- **A place can change during the story.** The card shows it as it is at the point being worked on. What the chapters after that say is below, paler, under "Later". The order is that of the text. Something told as earlier stays above, wherever it is written.
+- **People and places change during the story.** The card shows them as they are at the point being worked on. What the chapters after that say is below, paler, under "Later". The order is that of the text. Something told as earlier stays above, wherever it is written. So do family and where somebody comes from: they were true all along.
 - Later, with pictures: the author can put their own sketch, floor plan or photo on a place card.
 
 What is there now. The notes in the author's head, rename and the boards are not.

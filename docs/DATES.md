@@ -120,6 +120,7 @@ Nothing that only looks like a mistake was asked about (0 of 8).
 - Leaving and arriving count only with a place, a name nobody knows more about, or nothing before the date. "She left the house on 3 April" is no journey, so an arrival before it is not asked about.
 - Dates in an invented calendar are not found. Distances and ages still work there. A year like 1200 in such a calendar is taken for ours until the author says it's no date. Decided for later: a switch for each story world that says its calendar is invented, so its years are never read as ours.
 - Two people the memory joined by mistake can lead to a wrong question about age.
+- **A card can't say that an age is somebody else's or was misread.** An age has no line on the card, so there is no "…" for it. The × on the question covers it, and the format and the timeline already know both answers.
 - English only. Another language is one more `TimeLanguage`: words and patterns, no code. Languages that don't put spaces between words would need more.
 
 ## How the answers are stored
