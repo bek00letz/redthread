@@ -17,6 +17,8 @@ final class ProjectSplitController: NSSplitViewController {
     private let host = PageHost()
     var editor: SectionEditor?
     let bar = MessageBarController()
+    /// Find and replace, in the bar above the page and in the sidebar's place.
+    private(set) lazy var find = FindController(self)
     private var sidebarItem: NSSplitViewItem?
     var pageItem: NSSplitViewItem?
     private var fit = SidebarFit(
@@ -208,6 +210,7 @@ final class ProjectSplitController: NSSplitViewController {
             return [section.title] + section.scenes.map(\.title)
         }
         updating?.cancel()
+        if project.sections.isEmpty { find.close() }
         if change.cause != .edit || project.outline != previous.outline || shape(project) != shape(previous) {
             updateSidebar()
         } else {
@@ -238,6 +241,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     private func authorMoved() {
         followCaret()
+        find.pageMoved()
         guard remembering == nil else { return }
         let work = DispatchWorkItem { [weak self] in self?.rememberPlace() }
         remembering = work
@@ -272,7 +276,7 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        isAvailable(item) ?? super.validateUserInterfaceItem(item)
+        isAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
 }
 

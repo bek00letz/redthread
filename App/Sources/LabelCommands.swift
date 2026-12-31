@@ -29,6 +29,7 @@ extension ProjectSplitController {
     @objc func showEveryRow(_ sender: Any?) { show(only: nil) }
 
     func show(only id: LabelID?) {
+        find.uncoverSidebar()
         // Letters just typed can still be waiting to be listed.
         contents.update(session.project)
         sidebar.show(contents, only: session.project.labels.first { $0.id == id })

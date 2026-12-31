@@ -94,6 +94,7 @@ enum MainMenu {
             item("Delete", #selector(NSText.delete(_:))),
             item("Select all", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
+            menu("Find", FindController.menuItems()),
             menu("Spelling and grammar", [
                 item("Show spelling and grammar", #selector(NSText.showGuessPanel(_:)), ":"),
                 item("Check document now", checker, ";"),

@@ -72,6 +72,13 @@ struct Message: Equatable {
         }
     }
 
+    static func replaced(_ count: Int) -> Message {
+        Message(
+            symbol: "checkmark.circle",
+            text: "\(count == 1 ? "1 place was" : "\(count.formatted()) places were") replaced. What was there before is under Older versions."
+        )
+    }
+
     static func versionSaved(_ name: String) -> Message {
         Message(
             symbol: "checkmark.circle",
