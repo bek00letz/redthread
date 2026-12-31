@@ -4,7 +4,7 @@ import ProjectModel
 /// How a manuscript could be divided into chapters and scenes. A proposal: every place has its reasons, and the
 /// author can change any of them before a project is made.
 public struct WordStructure: Hashable, Sendable {
-    public enum Reason: Hashable, Sendable {
+    public enum Reason: Hashable, Sendable, Codable {
         /// The paragraph has a heading style. The name is the one the author sees in Word.
         case heading(style: String, level: Int)
         /// The words themselves say so, such as "Chapter 4" or "Prologue".
@@ -117,6 +117,14 @@ public struct WordStructure: Hashable, Sendable {
     public var sectionCount: Int { places.count { $0.choice.isSection } }
     /// Breaks between scenes. A chapter with one of them has two scenes.
     public var sceneBreakCount: Int { places.count { $0.choice == .scene } }
+}
+
+extension WordStructure {
+    /// What a line would begin if it is a title by its words alone, such as "Chapter 4" or "Prologue".
+    public static func role(ofLine line: String) -> SectionRole? { Wording.role(of: line) }
+
+    /// A line that only separates scenes, such as `***`. It has no words to keep.
+    public static func isSign(_ line: String) -> Bool { Ornament.isOne(line.trimmingCharacters(in: .whitespaces)) }
 }
 
 // MARK: - Finding it

@@ -25,6 +25,13 @@ public struct WorkFolders: Sendable, Hashable {
     /// Finished files on their way to a drive that cannot exchange two folders in one step.
     var arriving: URL { root.appending(path: "Arriving", directoryHint: .isDirectory) }
 
+    /// What is remembered about the files projects were made from, one folder for each project.
+    var arrivals: URL { root.appending(path: "Arrivals", directoryHint: .isDirectory) }
+
+    /// Notes about where a project came from, such as what did not come across. They belong to this Mac, and go
+    /// when the author throws an unnamed project away.
+    public func arrival(_ id: ProjectID) -> URL { arrivals.appending(path: "\(id)", directoryHint: .isDirectory) }
+
     func draftFolder(_ id: ProjectID) -> URL { drafts.appending(path: "\(id)", directoryHint: .isDirectory) }
 
     func draftFile(_ id: ProjectID) -> URL {
