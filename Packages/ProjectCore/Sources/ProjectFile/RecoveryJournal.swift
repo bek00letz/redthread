@@ -316,9 +316,9 @@ public struct RecoveryJournal: Sendable {
         for id in last.sections.keys where project.sections[id] == nil {
             changed.updateValue(nil, forKey: PartPath.section(id))
         }
-        let others: [(String, (Project) -> JSON)] = [
+        let others: [(String, (Project) -> JSON?)] = [
             (PartPath.project, ProjectParts.projectPart), (PartPath.story, ProjectParts.storyPart),
-            (PartPath.decisions, ProjectParts.decisionsPart),
+            (PartPath.decisions, ProjectParts.decisionsPart), (PartPath.board, { $0.board?.json }),
         ]
         for (path, part) in others {
             let new = part(project)

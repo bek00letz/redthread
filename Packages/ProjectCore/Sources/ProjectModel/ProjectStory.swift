@@ -282,7 +282,11 @@ public struct ProjectHistory: Sendable {
         package let project: Project
 
         /// Whether undoing this step from that project changes nothing.
-        public func changesNothing(in other: Project) -> Bool { project == other }
+        public func changesNothing(in other: Project) -> Bool {
+            var project = project
+            project.keepBoardPlace(of: other)
+            return project == other
+        }
     }
 
     public private(set) var past: [Step] = []
@@ -356,7 +360,9 @@ public struct ProjectHistory: Sendable {
         guard let step = past.popLast() else { return false }
         if let written = step.written { writing.takeBack(written) }
         future.append(step.holding(project))
+        let current = project
         project = step.project
+        project.keepBoardPlace(of: current)
         return true
     }
 
@@ -365,7 +371,9 @@ public struct ProjectHistory: Sendable {
         guard let step = future.popLast() else { return false }
         if let written = step.written { writing.count(written) }
         past.append(step.holding(project))
+        let current = project
         project = step.project
+        project.keepBoardPlace(of: current)
         return true
     }
 }
