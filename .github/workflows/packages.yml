@@ -51,6 +51,11 @@ jobs:
         run: |
           python3 Tools/PackageChecks/test_off_screen.py
           python3 Tools/PackageChecks/off_screen.py
+      - name: The Xcode project holds together
+        if: ${{ !cancelled() }}
+        run: |
+          python3 Tools/PackageChecks/test_xcode_project.py
+          python3 Tools/PackageChecks/xcode_project.py
       - name: Choose
         id: choose
         run: |

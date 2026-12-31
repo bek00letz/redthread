@@ -14,6 +14,12 @@ on:
       - "Packages/WordFiles/Sources/**"
       - "Packages/PrintedPages/Package.swift"
       - "Packages/PrintedPages/Sources/**"
+      - "Packages/PinboardPage/Package.swift"
+      - "Packages/PinboardPage/Sources/**"
+      - "Packages/AskMe/Package.swift"
+      - "Packages/AskMe/Sources/**"
+      - "Packages/Renaming/Package.swift"
+      - "Packages/Renaming/Sources/**"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
