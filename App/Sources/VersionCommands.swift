@@ -68,7 +68,7 @@ extension ProjectWindowController: NSMenuItemValidation {
         exchange(split, writingToolbar, in: window)
         window.subtitle = ""
         split.applyTextSize()
-        split.focusText()
+        split.giveKeyboardBack()
     }
 
     func exchange(_ content: NSViewController, _ toolbar: NSToolbar?, in window: NSWindow) {

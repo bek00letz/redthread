@@ -64,7 +64,7 @@ final class FindController {
         search.close()
         arrivedAt = nil
         guard hadKeyboard, let editor = split.editor else { return }
-        if let match { editor.enter(match) } else { editor.focus() }
+        if let match { editor.enter(match) } else { split.giveKeyboardBack() }
     }
 
     /// The rows of the sidebar are needed.

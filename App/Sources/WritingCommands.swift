@@ -221,6 +221,13 @@ enum RowStep {
 /// The window of a project.
 final class ProjectWindow: NSWindow {
     var onStep: (RowStep) -> Void = { _ in }
+    var keyboard: KeyboardDesk?
+
+    override func sendEvent(_ event: NSEvent) {
+        // No letter is lost, whatever closed a moment ago.
+        if event.type == .keyDown { keyboard?.neverNobodys() }
+        super.sendEvent(event)
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if super.performKeyEquivalent(with: event) { return true }

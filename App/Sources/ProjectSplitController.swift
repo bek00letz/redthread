@@ -147,9 +147,7 @@ final class ProjectSplitController: NSSplitViewController {
     private func moveSides(to widths: [WindowFit.Side: Double]) {
         let new = Set(widths.keys), leaving = shownSides.subtracting(new), coming = new.subtracting(shownSides)
         shownSides = new
-        if let focused = view.window?.firstResponder as? NSView, leaving.contains(where: { focused.isDescendant(of: panel($0)) }) {
-            editor?.focus()
-        }
+        for side in leaving { keyboard?.leave(panel(side)) }
         if coming.contains(.inspector) { followInInspector() }
         guard view.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             // Those that leave go first, so that the window never has to hold all of them.
@@ -290,6 +288,11 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     func focusText() { editor?.focus() }
+
+    private var keyboard: KeyboardDesk? { (view.window as? ProjectWindow)?.keyboard }
+    /// The author is done with something. They write on where they were.
+    func giveKeyboardBack(from view: NSView? = nil) { keyboard?.giveBack(from: view) }
+
     func applyTextSize() {
         if let size = AppDelegate.shared?.textSize {
             editor?.textSize = size

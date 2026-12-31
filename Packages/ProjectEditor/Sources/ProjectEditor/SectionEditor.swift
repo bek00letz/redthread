@@ -425,6 +425,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     public func focus() { view.window?.makeFirstResponder(page) }
+    /// The text itself, not its title.
+    public var placeToType: NSView { page }
     public func focusTitle() {
         view.window?.makeFirstResponder(titleField)
         page.scrollToVisible(titleField.frame)

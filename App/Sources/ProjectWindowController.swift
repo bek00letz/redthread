@@ -47,6 +47,7 @@ final class ProjectWindowController: NSWindowController {
             // While looking back the rows are out of sight, so nothing may move them.
             if versions == nil { split.stepRow(step) } else { NSSound.beep() }
         }
+        window.keyboard = KeyboardDesk(window, writingIn: split.view) { [weak split] in split?.editor?.placeToType }
         window.minSize = NSSize(width: 380, height: 320)
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed

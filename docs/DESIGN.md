@@ -170,3 +170,7 @@ Decided by the author. One Board entry in the sidebar, with a switch at the top.
 ## App icon
 
 Chosen by the author. The master is `Design/icon.svg`: a page, three notes hanging over its edges, and red thread that dips only slightly between them. Every other version is made from it. Keep the positions of the notes and the tension of the thread.
+
+## Open points
+
+- **Should Find look in the notes too?** It doesn't, because there was no place where a note could be shown. Now there is, in "In my head". Still to decide: whether what was found there is listed apart from the book, and whether replacing may touch notes at all.

@@ -41,6 +41,23 @@ final class WordTests: AppTestCase {
         wait("One undo brings the scenes back, and the words stay") { self.words.contains("Once, ") }
     }
 
+    /// Leaving the look at the chapters puts the author back where they wrote. See also `KeyboardTests`.
+    func testWritingGoesOnAfterLookingOver() {
+        open("word keyboard", "start-writing")
+        app.buttons["Start writing"].firstMatch.click()
+        wait("The text is there") { self.words.contains("Orla carried the lamp") }
+        window.textViews.firstMatch.click()
+        app.typeKey(.upArrow, modifierFlags: .command)
+        app.typeText("Once ")
+        for (letter, leave) in [("a", { self.app.typeKey(.escape, modifierFlags: []) }), ("b", { self.window.toolbars.buttons["Cancel"].firstMatch.click() })] {
+            choose("File", "Look over chapters and scenes")
+            assertComes(rows, "The chapters and scenes")
+            leave()
+            app.typeText(letter)
+            wait("The letter is there") { self.words.contains("Once \(letter == "a" ? "a" : "ab")") }
+        }
+    }
+
     func testLookingItOverFirstWithTheKeyboard() {
         open("word look")
         assertComes(app.buttons["Look it over first"].firstMatch, "The question")

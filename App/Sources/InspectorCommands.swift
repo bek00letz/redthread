@@ -8,7 +8,8 @@ extension ProjectSplitController {
         inspector.jotting.place = { [weak self] in self?.editor?.selection }
         // Letters just typed on the page can have begun a new scene.
         inspector.jotting.onFocus = { [weak self] in self?.followInInspector() }
-        inspector.jotting.onLeave = { [weak self] in self?.editor?.focus() }
+        // The panel stays. Going to the page is what the author wants.
+        inspector.jotting.onLeave = { [weak self] in self?.focusText() }
         inspector.lastPlaces.onBack = { [weak self] in self?.leaveLastPlaces() }
         inspector.lastPlaces.onGo = { [weak self] place, isDone in self?.go(to: place, isDone: isDone) }
     }
@@ -47,7 +48,7 @@ extension ProjectSplitController {
 
     private func leaveLastPlaces() {
         inspector.showLastPlaces(false)
-        editor?.focus()
+        giveKeyboardBack(from: inspector.lastPlaces.view)
     }
 
     private func go(to last: LastPlace, isDone: Bool) {

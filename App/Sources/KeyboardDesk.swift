@@ -1,0 +1,108 @@
+import AppKit
+import ProjectEditor
+
+/// Gives the keyboard back to where the author was writing. Everything that can be closed ends here: popovers, panels,
+/// bars, and what stands in the page's place for a while.
+///
+/// AppKit does only a part of it. A popover uses the keyboard of the window below it, and hands it back only if something
+/// in the popover still has it. A field that is done with typing has let go of it by then, and a view that is taken out
+/// of the window just drops it. Then nobody has the keyboard, and letters are lost. And a title that gets it back that
+/// way has all its words selected, so the next letter would replace them.
+final class KeyboardDesk: NSObject {
+    private weak var window: NSWindow?
+    /// Holds everything the author writes in. An older version has a page too, but nobody writes there.
+    private let area: NSView
+    private let page: () -> NSView?
+    private weak var last: (any PlaceToType)?
+    /// Whoever had the keyboard last in the window itself, not in a popover. It can also be a list or a field.
+    private weak var before: NSView?
+    /// The caret in a title. Its field selects everything when it gets the keyboard, and the others remember for themselves.
+    private var selection: NSRange?
+    /// The keyboard goes to the page only because nothing better is there. A note can be back in a moment, after a search
+    /// that needed its room. Only when the author does something on the page is that where they write.
+    private var isMakeshift = false
+    private var following: NSKeyValueObservation?
+
+    /// - Parameter page: where the keyboard goes if the author wrote nowhere else, or that place is gone.
+    init(_ window: NSWindow, writingIn area: NSView, page: @escaping () -> NSView?) {
+        self.window = window
+        self.area = area
+        self.page = page
+        super.init()
+        following = window.observe(\.firstResponder) { [weak self] _, _ in MainActor.assumeIsolated { self?.keyboardMoved() } }
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(popoverCloses), name: NSPopover.willCloseNotification, object: nil)
+        center.addObserver(self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification, object: nil)
+    }
+
+    // MARK: Following the author
+
+    private func keyboardMoved() {
+        if let holder, holder.window === window { before = holder }
+        if let place = holder as? any PlaceToType, isThere(place) {
+            if !isMakeshift { writes(in: place) }
+        } else if isNobodys {
+            // Once whoever let go of it is done. Mostly it is on its way to somebody else.
+            DispatchQueue.main.async { [weak self] in self?.neverNobodys() }
+        }
+    }
+
+    private func writes(in place: any PlaceToType) {
+        if place !== last { selection = nil }
+        last = place
+    }
+
+    @objc private func selectionChanged(_ notification: Notification) {
+        guard let text = notification.object as? NSTextView, text === window?.firstResponder,
+              let place = holder as? any PlaceToType, isThere(place) else { return }
+        writes(in: place)
+        if text.isFieldEditor { selection = text.selectedRange() }
+    }
+
+    /// Before the popover is gone, so that the first letter after it already has somewhere to go.
+    @objc private func popoverCloses(_ notification: Notification) {
+        guard let popover = notification.object as? NSPopover, let window,
+              let content = popover.contentViewController?.viewIfLoaded?.window, content.parent === window,
+              isNobodys || holder?.window === content else { return }
+        // From a list or a field of the window, it goes back there.
+        if let before, before !== last, isThere(before) { window.makeFirstResponder(before) } else { giveBack() }
+    }
+
+    // MARK: Who has it
+
+    /// The view with the keyboard. For a field that is the field, not the editor all fields share.
+    private var holder: NSView? {
+        guard let view = window?.firstResponder as? NSView else { return nil }
+        if let editor = view as? NSTextView, editor.isFieldEditor { return editor.delegate as? NSView ?? view }
+        return view
+    }
+
+    private var isNobodys: Bool { holder.map { $0.window == nil } ?? true }
+
+    private func isThere(_ view: NSView) -> Bool {
+        view.window != nil && view.window === window && view.isDescendant(of: area) && !view.isHiddenOrHasHiddenAncestor
+    }
+
+    /// An open popover answers Escape and the arrows, so it keeps the keyboard until it closes.
+    private var hasPopover: Bool { window?.childWindows?.contains { $0.isVisible } == true }
+
+    // MARK: Giving it back
+
+    func neverNobodys() { if isNobodys, !hasPopover { giveBack() } }
+
+    /// Something is about to go. If the author was in it, they write on where they were before.
+    func leave(_ view: NSView) { if isNobodys || holder?.isDescendant(of: view) == true { giveBack(from: view) } }
+
+    /// - Parameter view: what is being left, which can't be where the keyboard goes.
+    func giveBack(from view: NSView? = nil) {
+        let place = last.flatMap { place in isThere(place) && !(view.map(place.isDescendant) ?? false) ? place : nil }
+        guard let window, let target = place ?? page(), isThere(target), holder !== target || isNobodys else { return }
+        let selection = selection
+        isMakeshift = place == nil
+        window.makeFirstResponder(target)
+        isMakeshift = false
+        guard place != nil, let selection, let field = target as? NSTextField, let editor = field.currentEditor() else { return }
+        let length = (editor.string as NSString).length, start = min(selection.location, length)
+        editor.selectedRange = NSRange(location: start, length: min(selection.length, length - start))
+    }
+}
