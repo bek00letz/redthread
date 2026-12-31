@@ -546,10 +546,7 @@ struct Search {
     /// Whether the tagger knows this language. Without that a place is taken for a person and nothing says so.
     private mutating func hasWordData(_ language: RenameLanguage) -> Bool {
         if let known = wordData[language.code] { return known }
-        let result = !language.knownAnswers.isEmpty && language.knownAnswers.allSatisfy { answer in
-            let scheme: NLTagScheme = [.personalName, .placeName, .organizationName].contains(answer.tag) ? .nameType : .lexicalClass
-            return Words.read(answer.sentence).first { $0.key == answer.word }.map { tagged($0, answer.sentence, scheme, language.code) } == answer.tag
-        }
+        let result = tagger.hasWordData(language.code, asking: language.knownAnswers)
         wordData[language.code] = result
         return result
     }

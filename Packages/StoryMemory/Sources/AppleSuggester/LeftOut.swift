@@ -14,10 +14,8 @@ enum LeftOut {
 
     static func words(in passage: String, after names: [Suggestion.Name], language: String) -> [String] {
         let named = names.flatMap { ranges(of: $0.written, in: passage) }
-        let tagger = NLTagger(tagSchemes: [.nameTypeOrLexicalClass])
-        tagger.string = passage
-        tagger.setLanguage(NLLanguage(String(language.prefix(2))), range: passage.startIndex..<passage.endIndex)
-        let needsTag = capitalNouns.contains(String(language.prefix(2)))
+        let tagger = MacTagger(), language = String(language.prefix(2))
+        let needsTag = capitalNouns.contains(language)
 
         var found: [String] = [], run: Range<String.Index>?
         func close() {
@@ -28,7 +26,7 @@ enum LeftOut {
         }
         passage.enumerateSubstrings(in: passage.startIndex..<passage.endIndex, options: .byWords) { word, range, _, _ in
             guard let word, let range = nameLike(word, range, in: passage), !named.contains(where: { $0.overlaps(range) }) else { return close() }
-            let tag = tagger.tag(at: range.lowerBound, unit: .word, scheme: .nameTypeOrLexicalClass).0
+            let tag = tagger.tag(at: range.lowerBound.utf16Offset(in: passage), in: passage, .nameType, language: language)
             let isName = [.personalName, .placeName, .organizationName].contains(tag)
             // A capital at the beginning of a sentence says nothing by itself.
             guard isName || (!needsTag && !opensSentence(range.lowerBound, in: passage)) else { return close() }

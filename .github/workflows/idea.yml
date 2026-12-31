@@ -4,6 +4,10 @@ on:
   pull_request:
     paths: &paths
       - "Packages/IdeaReader/**"
+      - "Packages/StoryMemory/Package.swift"
+      - "Packages/StoryMemory/Sources/**"
+      - "Packages/ProjectCore/Package.swift"
+      - "Packages/ProjectCore/Sources/**"
       - ".github/workflows/idea.yml"
   push:
     branches: [main]
