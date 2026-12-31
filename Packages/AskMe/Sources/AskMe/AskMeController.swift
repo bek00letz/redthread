@@ -9,7 +9,7 @@ import ProjectSession
 ///
 /// It is only here because the author asked. It counts nothing, reminds of nothing, and says neither why it asks nor what
 /// could be answered.
-public final class AskMeController: NSViewController {
+public final class AskMeController: NSViewController, InPlaceOfPage {
     /// The author is done and goes back to the page.
     public var onLeave: () -> Void = {}
     /// They want to see the words a question comes from.
@@ -90,9 +90,9 @@ public final class AskMeController: NSViewController {
         note.end()
     }
 
-    public func focus() {
-        if question == nil { view.window?.makeFirstResponder(column) } else { note.focus() }
-    }
+    /// The note, or with nothing to ask the page itself, so that Escape leaves it.
+    public var placeForKeyboard: NSView? { question == nil ? column : note.placeToType }
+    public func focus() { view.window?.makeFirstResponder(placeForKeyboard) }
 
     /// The book was read. That only matters if there was nothing to ask: a question never changes under the author's eyes.
     public func readingChanged() {

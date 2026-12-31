@@ -1,5 +1,6 @@
 import AppKit
 import InventedText
+import ProjectEditor
 import ProjectFile
 import ProjectModel
 import ProjectSession
@@ -176,6 +177,18 @@ struct AskMeTests {
         #expect(evening.pins == [note] && evening.page.note.words.isEmpty)
         try evening.jot("Rope")
         #expect(evening.pins.map(\.shows) == [note.shows, .note("Rope")])
+    }
+
+    @Test("The keyboard belongs in the note, and with nothing to ask on the page, never anywhere behind it")
+    func keyboard() throws {
+        let evening = try Evening(holes: [Self.holes[0]])
+        evening.page.appear()
+        #expect(evening.page.placeForKeyboard is any PlaceToType)
+        #expect(evening.page.placeForKeyboard?.isDescendant(of: evening.page.note) == true)
+        let nothing = try Evening()
+        nothing.page.appear()
+        #expect(nothing.page.question == nil && nothing.page.placeForKeyboard === nothing.page.column)
+        #expect(nothing.page.column.acceptsFirstResponder)
     }
 
     @Test("Closed without a letter, or with nothing left of it, there is nothing behind")

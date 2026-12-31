@@ -157,6 +157,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     }
 
     /// The keyboard goes here, after the last word.
+    public var placeToType: NSView { page }
     public func focus() { view.window?.makeFirstResponder(page) }
 
     private var note: ExactString? { jotting.flatMap(session.words) }

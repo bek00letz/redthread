@@ -75,6 +75,7 @@ public final class NewNoteView: NSView {
         (subject, pin, undone) = (nil, nil, nil)
     }
 
+    public var placeToType: NSView { paper.editor.placeToType }
     public func focus() { paper.editor.focus() }
 
     /// What is written in it.
