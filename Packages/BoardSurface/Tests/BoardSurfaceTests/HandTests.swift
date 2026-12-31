@@ -4,6 +4,39 @@ import Testing
 
 @Suite("The hand on the board") @MainActor
 struct HandTests {
+    @Test("The keyboard alone starts a thread, chooses where it goes, and ties it or lets go")
+    func threadByKeys() {
+        let desk = Desk(), board = desk.board
+        board.picked = ["ada"]
+        #expect(!board.take(desk.key(17, "t")), "Where no thread may start, the key does nothing")
+        desk.owner.ties = true
+        board.picked = ["ada", "bo"]
+        #expect(!board.take(desk.key(17, "t")), "Nor with several picked")
+        board.picked = ["ada"]
+        #expect(board.take(desk.key(17, "t")))
+        #expect(board.tying?.goal == "di", "The nearest")
+        #expect(board.take(desk.key(48, "\t")) && board.tying?.goal == "bo")
+        #expect(board.take(desk.arrow(.right)) && board.tying?.goal == "cy")
+        #expect(board.take(desk.arrow(.right)) && board.tying?.goal == "cy", "Nothing further that way")
+        #expect(board.take(desk.key(48, "\t", .shift)) && board.tying?.goal == "bo")
+        #expect(board.take(desk.arrow(.left)) && board.tying?.goal == "bo", "Never to itself")
+        // Nothing else happens meanwhile.
+        #expect(board.take(desk.key(51, "\u{7F}")) && desk.owner.removed.isEmpty && board.picked == ["ada"])
+        #expect(board.take(desk.key(36, "\r")))
+        #expect(desk.owner.tied == [["ada", "bo"]] && desk.owner.opened.isEmpty && desk.owner.moves.isEmpty && board.tying == nil)
+        // From a keyboard without Latin letters.
+        #expect(board.take(desk.key(17, "\u{0442}")) && board.tying != nil)
+        #expect(board.take(desk.key(53, "\u{1B}")) && board.tying == nil && board.picked == ["ada"] && desk.owner.tied.count == 1)
+        // What it would go to is taken away, or the keyboard goes elsewhere.
+        #expect(board.take(desk.key(17, "t")) && board.tying?.goal == "di")
+        desk.owner.contents.things.removeAll { $0.id == "di" }
+        board.show(desk.owner.contents)
+        #expect(board.tying == nil && board.hand.isFree)
+        #expect(board.take(desk.key(17, "t")))
+        _ = board.resignFirstResponder()
+        #expect(board.tying == nil && board.hand.isFree)
+    }
+
     @Test("A click picks one, Shift adds and takes away, and a click on the ground lets go")
     func picks() {
         let desk = Desk(), board = desk.board

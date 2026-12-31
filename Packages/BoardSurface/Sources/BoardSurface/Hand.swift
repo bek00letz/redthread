@@ -9,6 +9,8 @@ enum Hand {
     /// Drawing a frame around things.
     case framing(from: CGPoint, before: Set<BoardID>)
     case tying(from: BoardID, to: BoardID?)
+    /// The same from the keyboard, where there is always something it would go to.
+    case aiming(from: BoardID, to: BoardID)
     case panning(last: CGPoint)
 
     struct Press {
@@ -36,7 +38,7 @@ enum Hand {
     var pullsAtEdges: Bool {
         switch self {
         case .moving, .framing, .tying: true
-        case .free, .pressed, .panning: false
+        case .free, .pressed, .panning, .aiming: false
         }
     }
 
@@ -47,6 +49,7 @@ enum Hand {
             move.ids.formIntersection(known)
             self = move.ids.isEmpty ? .free : .moving(move)
         case .tying(let from, let to): self = known.contains(from) ? .tying(from: from, to: to.flatMap { known.contains($0) ? $0 : nil }) : .free
+        case .aiming(let from, let to): if !known.contains(from) || !known.contains(to) { self = .free }
         case .pressed(let press):
             switch press.hit {
             case .thing(let id), .thread(let id): if !known.contains(id) { self = .free }
@@ -72,7 +75,13 @@ extension BoardView {
 
     /// The thread being drawn, and the thing it would go to.
     var tying: (path: CGPath, goal: BoardID?)? {
-        guard case .tying(let from, let to) = hand, let start = plan.frame(of: from) else { return nil }
+        let from: BoardID, to: BoardID?
+        switch hand {
+        case .tying(let start, let goal): (from, to) = (start, goal)
+        case .aiming(let start, let goal): (from, to) = (start, goal)
+        default: return nil
+        }
+        guard let start = plan.frame(of: from) else { return nil }
         let end = to.flatMap(plan.frame) ?? CGRect(origin: camera.toBoard(pointer), size: .zero)
         return (Route(from: Route.End(rect: start), to: Route.End(rect: end), .curved).path, to)
     }
@@ -123,7 +132,7 @@ extension BoardView {
     func drag(to place: CGPoint, at time: TimeInterval, isFree: Bool = false) {
         pointer = place
         switch hand {
-        case .free: return
+        case .free, .aiming: return
         case .panning(let last):
             var viewport = camera.viewport
             viewport.center.x -= (place.x - last.x) / camera.zoom
@@ -204,7 +213,7 @@ extension BoardView {
             if case .thing(let id) = plan.hit(pointer, camera), id != from, owner?.board(self, mayTie: from, to: id) == true { goal = id }
             hand = .tying(from: from, to: goal)
             canvas.needsDisplay = true
-        case .free, .pressed, .panning: break
+        case .free, .pressed, .panning, .aiming: break
         }
     }
 
@@ -225,6 +234,7 @@ extension BoardView {
             self.hand = .free
             if let to { owner?.board(self, didTie: from, to: to) }
         case .framing, .panning, .free: self.hand = .free
+        case .aiming: return
         }
         guides = []
         canvas.needsDisplay = true
