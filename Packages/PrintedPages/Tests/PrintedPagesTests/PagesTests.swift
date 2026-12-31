@@ -112,7 +112,7 @@ import Testing
 
     /// Both edges are straight, and no space is torn wide or squeezed shut.
     @Test func evenLinesReachBothEdges() throws {
-        let pages = try PrintedPages(long(150, seed: 9), design: .book(.a5)), fonts = Fonts(pages.design)
+        let pages = try PrintedPages(long(300, seed: 9), design: .book(.a5)), fonts = Fonts(pages.design)
         let look = SetText.Look(size: pages.design.textSize), space = CTFontGetSize(fonts.font(look)) * 0.25
         var count = 0
         for page in pages.pages {
@@ -127,7 +127,7 @@ import Testing
 
     /// A last line of one short word is avoided where the paragraph can end otherwise.
     @Test func aLastLineIsRarelyOneShortWord() throws {
-        let pages = try PrintedPages(long(400, seed: 5, words: 90), design: .manuscript(.a4))
+        let pages = try PrintedPages(long(600, seed: 5, words: 90), design: .manuscript(.a4))
         let ends = Dictionary(grouping: pages.pages.flatMap(\.lines), by: \.text).values.filter { $0.count > 2 }.compactMap(\.last)
         let lonely = ends.filter { !pages.texts[$0.text].words($0.range).contains(" ") && $0.range.count < 10 }
         #expect(ends.count > 300)
@@ -269,7 +269,7 @@ import Testing
     /// The author's own places to break a word are seen only where one is used.
     @Test func softHyphensStayHidden() throws {
         var book = Book(language: "x-invented")
-        try book.add("One", "un\u{AD}usual", "unusual", Array(repeating: "remem\u{AD}bering", count: 80).joined(separator: " "))
+        try book.add("Salt", "un\u{AD}usual", "unusual", Array(repeating: "remem\u{AD}bering", count: 80).joined(separator: " "))
         let pages = try PrintedPages(book.project, design: .book(.a5)), lines = pages.pages[1].lines.dropFirst(2)
         let ends = lines.prefix(2).map { pages.edges($0) }.map { $0.end - $0.start }
         #expect(abs(ends[0] - ends[1]) < 0.01)

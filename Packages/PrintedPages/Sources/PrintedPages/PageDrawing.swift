@@ -20,11 +20,12 @@ public final class PageDrawing {
         defer { context.restoreGState() }
         context.setFillColor(CGColor(gray: 0, alpha: 1))
         context.textMatrix = .identity
+        // Whoever copies the text of a PDF or has it read aloud gets it in the order it is drawn.
+        drawFurniture(page, left, in: context)
         for line in page.lines where !line.range.isEmpty { put(fonts.line(attributed(line.text), line), left + line.x, line.y, in: context) }
         if let rule = page.noteRule {
             context.fill(CGRect(x: left, y: design.size.height - rule, width: design.textWidth * 0.15, height: 0.4))
         }
-        drawFurniture(page, left, in: context)
     }
 
     private func attributed(_ text: Int) -> NSAttributedString {
@@ -63,8 +64,16 @@ public final class PageDrawing {
     }
 
     /// A long title ends in an ellipsis.
-    private func cut(_ made: CTLine, to room: Double) -> CTLine {
-        Fonts.width(made) <= room ? made : CTLineCreateTruncatedLine(made, room, .end, line("…")) ?? made
+    private func cut(_ words: String, to room: Double, _ line: (String) -> CTLine) -> CTLine {
+        let whole = line(words)
+        if Fonts.width(whole) <= room { return whole }
+        var kept = words
+        while !kept.isEmpty {
+            kept.removeLast()
+            let shorter = line(kept.trimmingCharacters(in: .whitespaces) + "…")
+            if Fonts.width(shorter) <= room { return shorter }
+        }
+        return line("…")
     }
 
     private func drawFurniture(_ page: PrintedPage, _ left: Double, in context: CGContext) {
@@ -73,12 +82,9 @@ public final class PageDrawing {
         switch design.furniture {
         case .manuscript:
             let head = design.margins.top - design.leading * 1.2, names = [book.author, book.title.uppercased(with: locale)].filter { !$0.isEmpty }
-            // The number is never cut off, however long the title is.
-            let last = line((names.isEmpty ? "" : " / ") + "\(number)"), start = right - Fonts.width(last)
-            put(last, start, head, in: context)
-            if names.isEmpty { return }
-            let before = cut(line(names.joined(separator: " / ")), to: design.textWidth * 0.8)
-            put(before, start - Fonts.width(before), head, in: context)
+            // All of it is one line, so that it is read as one. The number is never cut off, however long the title is.
+            let whole = cut(names.joined(separator: " / "), to: design.textWidth) { line($0 + (names.isEmpty ? "" : " / ") + "\(number)") }
+            put(whole, right - Fonts.width(whole), head, in: context)
         case .book:
             let folio = line("\(number)", scale: 0.95), width = Fonts.width(folio)
             if page.kind == .opening {
@@ -89,7 +95,7 @@ public final class PageDrawing {
             let chapter = page.isRight ? book.chapters.last { $0.section == page.section }?.name ?? "" : ""
             let words = chapter.isEmpty ? book.title : chapter
             if words.isEmpty { return }
-            let title = cut(line(words.lowercased(with: locale), scale: 0.9, smallCapitals: true), to: design.textWidth * 0.75)
+            let title = cut(words.lowercased(with: locale), to: design.textWidth * 0.75) { line($0, scale: 0.9, smallCapitals: true) }
             put(title, middle - Fonts.width(title) / 2, head, in: context)
         }
     }
