@@ -17,6 +17,8 @@ public enum EditError: Error, Equatable, Sendable {
     case wouldContainItself
     case replacementNeeded
     case identityInUse
+    /// The words are no longer the ones the change was made for.
+    case textChanged
 }
 
 /// What an edit inside one section has to know about the project around it.

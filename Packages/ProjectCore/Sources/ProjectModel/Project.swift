@@ -248,42 +248,6 @@ extension Project {
         }
         self = copy
     }
-
-    /// Gives a person, place or thing another name as one change: in the text, and in what the author decided
-    /// about those words. A decision about a renamed passage goes on being about it, with the new words.
-    /// - Parameters:
-    ///   - names: every spelling that changes, such as a full name and a nickname, and what it becomes.
-    ///   - replacements: the places in the text, as the author agreed to them.
-    public mutating func rename(
-        _ names: [ExactString: ExactString], in world: WorldID, replacing replacements: [TextReplacement],
-        ids: inout IdentityMaker
-    ) throws {
-        var copy = self
-        for index in copy.decisions.indices where copy.decisions[index].world == world {
-            copy.decisions[index].names = copy.decisions[index].names.map { names[$0] ?? $0 }
-        }
-        for replacement in replacements.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
-            guard let section = copy.sections[replacement.section] else { throw EditError.noSuchSection }
-            let low = section.location(at: replacement.range.lowerBound)
-            let high = section.location(at: replacement.range.upperBound)
-            let growth = replacement.text.utf16.count - (high.offset - low.offset)
-            let before = copy
-            try copy.type(replacement.text, replacing: replacement.range, in: replacement.section, ids: &ids)
-            guard low.block == high.block, low.offset < high.offset else { continue }
-            for index in copy.decisions.indices {
-                for (number, passage) in before.decisions[index].passages.enumerated()
-                where passage.block == low.block && passage.range.lowerBound <= low.offset
-                    && passage.range.upperBound >= high.offset && before.stillReads(passage) {
-                    let range = passage.range.lowerBound..<(passage.range.upperBound + growth)
-                    guard let renamed = copy.passage(in: passage.block, range) else { continue }
-                    copy.decisions[index].passages[number].block = passage.block
-                    copy.decisions[index].passages[number].range = renamed.range
-                    copy.decisions[index].passages[number].quote = renamed.quote
-                }
-            }
-        }
-        self = copy
-    }
 }
 
 // MARK: - Scenes across sections
