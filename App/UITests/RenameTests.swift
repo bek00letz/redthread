@@ -33,6 +33,7 @@ final class RenameTests: AppTestCase {
         change.click()
         assertGoes(list, "The list")
         wait("The page has the new name") { self.text.contains("Vera Lind kept the lamp") && self.text.contains("Vera walked down") }
+        assertComes(window.staticTexts.matching(NSPredicate(format: "value == 'Vera Lind' OR label == 'Vera Lind'")).firstMatch, "The card goes along")
         app.typeKey("z", modifierFlags: .command)
         wait("One undo for everything") { self.text == before }
     }

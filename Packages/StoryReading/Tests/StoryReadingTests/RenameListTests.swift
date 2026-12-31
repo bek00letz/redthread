@@ -95,6 +95,26 @@ struct RenameListTests {
         await session.close()
     }
 
+    /// Without a card of their own, somebody is known by their names. One that is left behind must not take the rest along.
+    @Test func whoKeepsAPartOfTheOldNameIsSomebodyElse() async throws {
+        let (session, reader) = try await open()
+        var draft = try draft("Ilse Brandt", "Signe Vos", reader)
+        draft.everyone["Ilse"] = true
+        for place in places(list(draft, session, reader), .look) { draft.answers[place.id] = .keep }
+        let list = list(draft, session, reader)
+        try await session.rename(list, undoName: "Rename", keeping: "Before")
+        #expect(text(session.project).contains("Brandt was the name"))
+        func now() async throws -> String? {
+            try await wait { reader.isCurrent && reader.isAtRest }
+            let reading = try #require(reader.reading)
+            return list.names.lazy.compactMap { reading.found(draft.item, called: $0) }.first.flatMap(reading.entity)?.label
+        }
+        #expect(try await now() == "Signe Vos")
+        #expect(session.undo())
+        #expect(try await now() == "Ilse Brandt")
+        await session.close()
+    }
+
     @Test func aProjectThatChangedIsLeftAlone() async throws {
         let (session, reader) = try await open(), list = list(try draft("Ilse Brandt", "Vera Lind", reader), session, reader)
         try session.type("Then. ", replacing: 0..<0, in: session.project.outline.all[0])

@@ -449,7 +449,8 @@ extension RenameList {
     }
 
     /// What they are called afterwards and what they were called, so that their card is found again.
-    public var names: [String] { [newName, oldName] }
+    /// If the new name is somebody else's too, only the old one says who is meant.
+    public var names: [String] { taken != nil && draft.isSame[newName] == false ? [oldName] : [newName, oldName] }
 }
 
 extension ProjectSession {

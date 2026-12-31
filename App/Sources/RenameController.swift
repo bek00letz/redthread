@@ -157,14 +157,16 @@ final class RenameController {
         // Their place on the page goes along with the words around it.
         split.editor?.comeBack()
         let new = shown.list, item = shown.draft.item
+        // Before the change: the next reading may be there before the file is saved, and the card has to know the new name by then.
+        people.follow(item, names: new.names)
         Task {
             var problem: (any Error)?
             do { try await session.rename(new, undoName: "Rename everywhere", keeping: "Before renaming \(Quoted.name(new.oldName))") } catch { problem = error }
             isChanging = false
+            if problem != nil { people.follow(item, names: []) }
             switch problem {
             case nil:
                 close()
-                people.renamed(item, names: new.names)
                 UndoDesk.shared.offer(session)
                 (split.view.window?.windowController as? ProjectWindowController)?.say(.renamed(new.oldName, new.newName, new.count))
             case _? where !isCurrent:

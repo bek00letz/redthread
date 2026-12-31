@@ -165,7 +165,7 @@ final class PeopleController: NSViewController {
     private func showCard(isAnother: Bool = false) {
         guard let reader, let reading = reader.reading else { return }
         // The reading knows somebody by their name, and gives another identity to another name.
-        if let id = open, reading.entity(id) == nil, let now = names.lazy.compactMap({ reading.found(id, called: $0) }).first { open = now }
+        if let id = open, let now = names.lazy.compactMap({ reading.found(id, called: $0) }).first { open = now }
         guard let open, let card = StoryCard(
             open, in: reading, questions: visit.questions(of: reader.questions(about: open)), lost: reader.lostAnswers, at: point, follow: reader.place, chapter: chapter
         ) else {
@@ -190,9 +190,9 @@ final class PeopleController: NSViewController {
         listPage.list.choose(reader?.reading.map { .entry($0.current(id)) })
     }
 
-    /// Whoever has the card may have another name now. The card stays with them.
+    /// Whoever has the card may get another name, or the old one back. The card stays with them.
     /// - Parameter names: the new one and the old one.
-    func renamed(_ id: ItemID, names: [String]) {
+    func follow(_ id: ItemID, names: [String]) {
         if let open, reader?.reading?.current(open) == id { self.names = names }
     }
 

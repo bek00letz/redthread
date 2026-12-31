@@ -61,17 +61,21 @@ extension StoryRecord {
     /// - Returns: the same identity if nobody is found.
     public func whoIsNow(_ id: ItemID, called name: ExactString?, in world: WorldID?, _ project: Project) -> ItemID {
         if let item = project.item(id) { return item.id }
-        guard entity(id) == nil, let name, let world else { return id }
+        guard let name, let world else { return id }
+        let own = entity(id)
+        if let own, own.names.contains(where: { $0.text == name.string }) { return id }
         // Whoever was told apart from somebody with the same name is never taken for that one.
         let apart = project.toldApart
         guard !apart.contains(id) else { return id }
-        let called = entities(named: name.string, in: world).filter { !apart.contains($0.id) }
+        let called = entities(named: name.string, in: world).filter { !apart.contains($0.id) }, exact = called.filter { $0.label == name.string }
+        // After a new name, whoever is left with a part of the old one may have the identity: a "Brandt" the author kept, once Ilse
+        // Brandt is Signe Vos. Only the full name says who is meant then.
+        if own != nil { return exact.count == 1 ? exact[0].id : id }
         if called.isEmpty, let plain = project.joinedName(name.string, in: world) {
             // "Old Tom" and Tom were two for a while.
             let joined = entities(named: plain, in: world)
             return joined.count == 1 ? joined[0].id : id
         }
-        let exact = called.filter { $0.label == name.string }
         return called.count == 1 ? called[0].id : exact.count == 1 ? exact[0].id : id
     }
 }
