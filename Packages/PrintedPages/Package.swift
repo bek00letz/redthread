@@ -9,7 +9,11 @@ let package = Package(
     name: "PrintedPages",
     platforms: [.macOS(.v26)],
     products: [.library(name: "PrintedPages", targets: ["PrintedPages", "PagePrinting", "EBook"])],
-    dependencies: [.package(path: "../ProjectCore")],
+    dependencies: [
+        .package(path: "../ProjectCore"),
+        // For a test only: what stays in the project stays there in every kind of file.
+        .package(path: "../WordFiles"),
+    ],
     targets: [
         // A project as pages, for paper, PDF and the screen. No interface, no network, nothing beyond what macOS brings.
         .target(name: "PrintedPages", dependencies: [core]),
@@ -24,6 +28,9 @@ let package = Package(
         .testTarget(name: "PrintedPagesTests", dependencies: ["PrintedPages", "BookSamples", core]),
         .testTarget(name: "PagePrintingTests", dependencies: ["PagePrinting", "PrintedPages", core]),
         .testTarget(name: "EBookTests", dependencies: ["EBook", "PrintedPages", "BookSamples", core, packing]),
+        .testTarget(name: "OnlyTheBookTests", dependencies: [
+            "PagePrinting", "PrintedPages", "EBook", "BookSamples", core, packing, .product(name: "WordFiles", package: "WordFiles"),
+        ]),
     ],
     swiftLanguageModes: [.v6]
 )

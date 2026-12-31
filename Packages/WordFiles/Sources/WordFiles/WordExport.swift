@@ -92,10 +92,13 @@ private struct WordWriter {
 
     mutating func write(_ picture: (AssetName) throws -> Data) throws {
         // Every picture is prepared first, so writing the text cannot fail halfway.
-        for name in project.pictures.union(project.nestedPictures).sorted(by: { $0.description < $1.description }) {
+        for name in project.picturesInBook.sorted(by: { $0.description < $1.description }) {
             if let data = report.file(of: name, from: picture), let file = store(name, data) { stored[name] = file }
         }
-        let hasTitlePage = project.outline[.front].contains { project.sections[$0.section]?.header.role == .titlePage }
+        // One of the author's own that says nothing yet is none.
+        let hasTitlePage = project.outline[.front].contains { node in
+            project.sections[node.section].map { $0.header.role == .titlePage && (!$0.title.isEmpty || $0.blocks.contains { $0.length > 0 }) } ?? false
+        }
         if !hasTitlePage { writeTitles() }
         for zone in [OutlineZone.front, .body, .back] {
             for node in project.outline[zone] { write(node, zone, depth: 0) }
@@ -668,8 +671,8 @@ extension TextBlock {
 }
 
 extension Project {
-    /// Pictures inside notes and captions as well.
-    fileprivate var nestedPictures: Set<AssetName> {
+    /// Those a reader gets to see, inside notes and captions as well. What isn't placed or only pinned stays in the project.
+    fileprivate var picturesInBook: Set<AssetName> {
         var found: Set<AssetName> = []
         func look(_ blocks: [TextBlock]) {
             for inline in blocks.flatMap(\.inlines) {
@@ -682,7 +685,9 @@ extension Project {
                 }
             }
         }
-        for section in sections.values { look(section.blocks) }
+        for zone in [OutlineZone.front, .body, .back] {
+            for id in outline.sections(in: zone) { if let section = sections[id] { look(section.blocks) } }
+        }
         return found
     }
 }

@@ -7,16 +7,14 @@ import ProjectModel
 package struct BookContents {
     /// In one line each.
     package let title: String, author: String
-    /// The author made no title page, but there is something to put on one.
-    package let needsTitlePage: Bool
+    /// The author has written no title page, but there is something to put on one.
+    package var needsTitlePage: Bool { !sections.contains { $0.zone == .front && $0.isTitlePage } && !(title.isEmpty && author.isEmpty) }
     /// Those that have their place in the book, as they are read.
     package private(set) var sections: [BookSection] = []
 
     package init(_ project: Project, report: inout PageReport) {
         title = Self.line(project.title.string)
         author = Self.line(project.author.string)
-        let hasOwn = project.outline[.front].contains { project.sections[$0.section]?.header.role == .titlePage }
-        needsTitlePage = !hasOwn && !(title.isEmpty && author.isEmpty)
         let numbers = project.sectionNumbers
         func add(_ node: OutlineNode, _ zone: OutlineZone, _ depth: Int, _ result: inout [BookSection]) {
             if let section = project.sections[node.section] {

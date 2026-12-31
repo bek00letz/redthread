@@ -198,8 +198,11 @@ import Testing
         book.project.language = "ro"
         let romanian = try PrintedPages(book.project, design: .manuscript(.a4))
         #expect(romanian.lines(romanian.pages[1]) == ["1", "Low water", "One."])
-        // The author's own title page is the only one.
-        try book.add("Mine", .titlePage, in: .front, [])
+        // One of the author's own that says nothing yet changes nothing.
+        let mine = try book.add("", .titlePage, in: .front, [])
+        #expect(try PrintedPages(book.project, design: .manuscript(.a4)).pages.map(romanian.lines) == romanian.pages.map(romanian.lines))
+        // Once it does, it is the only one.
+        try book.project.updateSection(mine) { $0.title = "Mine" }
         let own = try PrintedPages(book.project, design: .manuscript(.a4))
         #expect(own.lines(own.pages[0]) == ["Mine"] && own.pages.map(\.number) == [nil, 1, 2, 3])
     }

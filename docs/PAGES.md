@@ -7,7 +7,7 @@ How a project becomes pages for paper, a PDF and later the Pages view, and how i
 `PageMaker.shared` makes the pages of a project and writes them as a PDF, `PageDrawing` draws one, and `BookPrinting` prints them. Paper, PDF and screen draw the same pages, so what is seen is what is printed.
 
 - **A design is data:** size, margins, font, first lines set in or gaps, even or ragged edges, signs between scenes. `PageDesign.manuscript` and `.book` are the two there are.
-- **What goes on a page follows Word files:** the same order, the same scenes left out because nothing is written in them, the same marks around quotes. Nothing from Not placed, no notes, labels or scene titles.
+- **What goes on a page follows Word files:** the same order, the same scenes left out because nothing is written in them, the same marks around quotes. Nothing from Not placed or the pinboard, no notes, labels or scene titles (`OnlyTheBookTests`, see [WORD.md](WORD.md#making-one)).
 - **Every line knows its paragraph and the place in it,** so a click on a page can lead to the text.
 - **`PageMaker` works on a thread of its own, one book after the other.** Asking for a font can wait for another program of macOS. With several books at once on the threads Swift shares between tasks, all of them waited and nothing went on, which the first tests ran into. Both kinds of work stop when their task is cancelled. A PDF is only there once it is complete.
 - **App:** `report` has a sentence for everything the pages don't show. `losses` has only what is missing; the print window says it above the button, before any paper is used.
