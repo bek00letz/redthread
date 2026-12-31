@@ -96,6 +96,11 @@ extension ProjectSession {
 
     var wholeText: String { project.outline.all.map(text).joined() }
 
+    /// The text, and what is written on the pinboard.
+    var everyWord: String {
+        wholeText + (project.board?.pins ?? []).map { if case .note(let words) = $0.shows { " \(words)" } else { "" } }.joined()
+    }
+
     /// The sections with something in them, in order.
     var chapters: [SectionID] { project.outline.all.filter { (project.sections[$0]?.length ?? 0) > 20 } }
 

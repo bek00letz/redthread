@@ -5,7 +5,7 @@ import ProjectModel
 import Testing
 @testable import ProjectSession
 
-/// Months in the life of a book, at random: writing, saving, saves that are killed at any step, full disks, renames,
+/// Months in the life of a book, at random: writing, pinning, saving, saves that are killed at any step, full disks, renames,
 /// another Mac whose files arrive one by one and in any order, files that can't be read for a while, copies made in
 /// the Finder, refused quits and closed windows.
 ///
@@ -80,6 +80,11 @@ private final class BookLife {
         case 0..<6:
             guard let session = open[book], session.isEditable, let chapter = session.chapters.randomElement(using: &dice) else { return }
             let new = word(book)
+            if Int.random(in: 0..<3, using: &dice) == 0 {
+                try pin(new, session)
+                loose[book, default: []].insert(new)
+                return wrote(book, "pin \(new)")
+            }
             try session.type(" " + new, in: chapter)
             loose[book, default: []].insert(new)
             wrote(book, "type \(new) in \(chapter)")
@@ -117,7 +122,7 @@ private final class BookLife {
             wrote(book, "renamed to \(new.lastPathComponent)")
         case 18:
             // Something keeps a file from being read for a while.
-            guard let path = (FileManager.default.subpaths(atPath: url.path) ?? []).filter({ $0.hasPrefix("sections/") }).randomElement(using: &dice)
+            guard let path = (FileManager.default.subpaths(atPath: url.path) ?? []).filter({ $0.hasPrefix("sections/") || $0 == PartPath.board }).randomElement(using: &dice)
             else { return }
             hide(url.appending(path: path))
             wrote(book, "can't read \(path)")
@@ -144,6 +149,22 @@ private final class BookLife {
             wrote(book, "read again \(isShown), \(session.package.notices.count { $0.kind == .stillOnItsWay }) on their way")
         default:
             if open[book] == nil { openBook(book) }
+        }
+    }
+
+    /// One more on the board, and something else is done with those that are there. No word on them goes.
+    private func pin(_ word: String, _ session: ProjectSession) throws {
+        let place = PinPlace(x: Double.random(in: -900..<900, using: &dice), y: Double.random(in: -900..<900, using: &dice))
+        let subject = session.chapters.randomElement(using: &dice).map(Subject.section)
+        let new = try session.addPin(.note(ExactString(word)), at: place, belongingTo: subject.map { [$0] } ?? [])
+        guard let new, let old = session.project.board?.pins.randomElement(using: &dice)?.id, old != new else { return }
+        switch Int.random(in: 0..<4, using: &dice) {
+        case 0: try session.movePins([old: place, new: PinPlace(x: 0, y: 0)])
+        case 1: try session.tiePins(new, old)
+        case 2: try session.bringPinsToFront([old])
+        default:
+            try session.takeOffBoard([old])
+            session.undo()
         }
     }
 
@@ -219,6 +240,11 @@ private final class BookLife {
         if Bool.random(using: &dice) {
             let added = try other.project.addSection(role: .chapter, ids: &ids), also = word(book)
             try other.project.type("A new chapter there, with \(also).", replacing: 0..<0, in: added, ids: &ids)
+        }
+        if Bool.random(using: &dice) {
+            let pinned = word(book)
+            other.project.addPin(.note(ExactString(pinned)), at: PinPlace(x: 40, y: 40), ids: &ids)
+            wrote(book, "pinned elsewhere \(pinned)")
         }
         do { try other.save() } catch {
             // That Mac waits for a part as well, and wrote in it.
@@ -321,7 +347,7 @@ private final class BookLife {
         var texts: [Int: String] = [:], apart = ""
         for (book, url) in files.enumerated() {
             let session = try #require(try? desk.open(url), "\(url.lastPathComponent) can't be opened, seed \(seed)")
-            texts[book] = session.wholeText
+            texts[book] = session.everyWord
             // Going on writes over whatever is written over.
             if session.isEditable {
                 try session.type(" on")
@@ -339,12 +365,12 @@ private final class BookLife {
                 }
                 await session.close()
                 desk.letGo()
-                #expect(try tokens(ProjectSession(OpenedProject.open(place, folders: folders)).wholeText) == tokens(texts[book]!), "Seed \(seed)\n\(log.joined(separator: "\n"))")
+                #expect(try tokens(ProjectSession(OpenedProject.open(place, folders: folders)).everyWord) == tokens(texts[book]!), "Seed \(seed)\n\(log.joined(separator: "\n"))")
             }
         }
         for id in folders.unnamedProjects() {
             do {
-                if let opened = try OpenedProject.openUnnamed(id, folders: folders) { apart += ProjectSession(opened).wholeText }
+                if let opened = try OpenedProject.openUnnamed(id, folders: folders) { apart += ProjectSession(opened).everyWord }
             } catch { Issue.record("\(id) can't be opened: \(error), seed \(seed)") }
         }
         let away = tokens(apart)
