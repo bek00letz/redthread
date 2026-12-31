@@ -29,6 +29,11 @@ struct PageElementTests {
         try #require(elements().first { $0.element.content.label.hasPrefix(prefix) }).position
     }
 
+    /// What VoiceOver finds beside the text, without the title.
+    private var spokenLabels: [String] {
+        OwnThing.all(on: bench.page).compactMap { $0.says(.description) as? String }
+    }
+
     /// Waits for a picture that is read away from the main thread.
     private func until(_ isReady: () -> Bool) async throws {
         try await wait(for: "the picture", until: isReady)
@@ -45,8 +50,7 @@ struct PageElementTests {
             "Picture, The second drawing",
             "Made with a newer version. It is kept as it is.",
         ])
-        let spoken = (bench.page.accessibilityChildren() ?? []).compactMap { $0 as? SpokenElement }
-        #expect(spoken.map { $0.accessibilityLabel() } == labels)
+        #expect(spokenLabels == labels, "Each once, in the order of the text")
         for (position, element) in elements() {
             let frame = bench.page.frame(of: position)
             #expect(frame.width > 4 && frame.height > 4, "\(element.content.label)")
@@ -261,7 +265,7 @@ struct PageElementTests {
         _ = shelf.state(of: missing.asset)
         try await until { shelf.isUnreadable(missing.asset) }
         #expect(shelf.hasNothingToShow(removed.asset) && !shelf.isUnreadable(removed.asset))
-        let spoken = (bench.page.accessibilityChildren() ?? []).compactMap { ($0 as? SpokenElement)?.accessibilityLabel() }
+        let spoken = spokenLabels
         #expect(spoken.filter { $0.hasPrefix("This picture was removed. Picture, A small boat") }.count == 1)
         #expect(spoken.contains("Picture, The second drawing"))
         #expect(bench.current == before)

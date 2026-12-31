@@ -84,6 +84,13 @@ final class ScriptTests: AppTestCase {
                 if kinds, kind(name).exists { XCTAssertEqual(isMarked(kind(name)), name == "Novel", "\(what): \(name) is chosen", line: line) }
             }
             for (name, element) in others { XCTAssertTrue(element.exists, "\(what): no \(name)", line: line) }
+            // Two things in one place are one thing said twice.
+            var places: [String: String] = [:]
+            for thing in page.children(matching: .any).allElementsBoundByIndex {
+                let place = "\(thing.frame)"
+                if let other = places[place] { XCTFail("\(what): \(thing.label) stands where \(other) stands", line: line) }
+                places[place] = thing.label
+            }
         }
 
         // The title, the placeholder and the kinds.
@@ -99,12 +106,13 @@ final class ScriptTests: AppTestCase {
         read("an empty chapter", title: "Title of Chapter 2", placeholder: "Start writing")
         app.terminate()
 
-        // Footnotes and pictures are things of their own, and not views.
+        // Footnotes and pictures are things of their own, and not views. The numbers count through the book, and the first is in the
+        // chapter before.
         launch("found notes", ["RehearsalSample": "notes and pictures", "RehearsalSize": "1080x1000"])
         window.outlines.staticTexts["The chart"].firstMatch.click()
         wait("The chapter is open") { self.text.hasPrefix("The chart had been drawn") }
         read("notes and pictures", title: "Title of ", others: [
-            ("first footnote", begins(window.buttons, "Footnote 1")), ("second footnote", begins(window.buttons, "Footnote 2")), ("picture", begins(window.images, "Picture")),
+            ("first footnote", begins(window.buttons, "Footnote 2")), ("second footnote", begins(window.buttons, "Footnote 3")), ("picture", begins(window.images, "Picture")),
         ])
         app.terminate()
 
