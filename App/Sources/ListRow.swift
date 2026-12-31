@@ -29,11 +29,16 @@ final class RowWords: NSTextField {
 /// A list that Return opens and Escape leaves.
 final class KeyTable: NSTableView {
     var onReturn: () -> Void = {}, onEscape: () -> Void = {}
+    /// Whether a digit did something with the chosen row.
+    var onDigit: (Int) -> Bool = { _ in false }
 
     override func keyDown(with event: NSEvent) {
         switch event.specialKey {
         case .carriageReturn, .enter, .newline: onReturn()
-        default: super.keyDown(with: event)
+        default:
+            let isPlain = event.modifierFlags.isDisjoint(with: [.command, .option, .control])
+            if isPlain, let digit = event.charactersIgnoringModifiers.flatMap({ Int($0) }), onDigit(digit) { return }
+            super.keyDown(with: event)
         }
     }
 

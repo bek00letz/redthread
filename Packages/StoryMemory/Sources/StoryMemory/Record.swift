@@ -52,6 +52,8 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case mainName
     /// Only the spelling links this to the chapter where the name first appears.
     case sameSpelling
+    /// Several have this name, and the author said of whom it speaks in the same scene or chapter.
+    case saidNearby
     case firstName
     case surname
     case fullerName
@@ -126,11 +128,24 @@ extension Judgement.Found {
 
 /// One place in the text where a person or place is named.
 public struct Mention: Hashable, Sendable {
+    /// Where that is in the book, to say what comes first and what is in one scene.
+    public struct Spot: Hashable, Sendable, Comparable {
+        public var scene = 0, paragraph = 0, start = 0
+
+        public init(scene: Int = 0, paragraph: Int = 0, start: Int = 0) { (self.scene, self.paragraph, self.start) = (scene, paragraph, start) }
+        public static func < (one: Spot, two: Spot) -> Bool { (one.paragraph, one.start) < (two.paragraph, two.start) }
+    }
+
     public var section: SectionID
     /// Paragraph, UTF-16 range and the exact words, without a possessive ending.
     public var passage: Passage
     /// Whether these words mean this person or place.
     public var judgement: Judgement
+    public var spot = Spot()
+    /// What the words beside the name say, where several may have it.
+    public var side: Side?
+    /// Nobody knows which of several with this name is meant.
+    public var isOpen: Bool { judgement.certainty == .question && judgement.reasons.contains(.severalShareThisName) }
 
     public init(section: SectionID, passage: Passage, judgement: Judgement) {
         self.section = section
@@ -187,8 +202,10 @@ public struct MemoryQuestion: Hashable, Sendable, Identifiable {
         case which(ItemID, [ItemID])
         /// Is this a person, a place, or neither?
         case kind(ItemID)
-        /// Do several people or places share this name?
-        case shared(ItemID)
+        /// Do several people or places share this name? With how many the text speaks of, or two.
+        case shared(ItemID, Int)
+        /// Several do. Which of them is meant at this one place? The first one holds it until then.
+        case meant(ItemID, [ItemID])
         /// Is the first place inside the second?
         case inside(ItemID, ItemID)
     }
@@ -201,14 +218,42 @@ public struct MemoryQuestion: Hashable, Sendable, Identifiable {
     public var evidence: [Passage]
 }
 
+extension MemoryQuestion {
+    /// Whether somebody is one or several, because of these words.
+    public init(isOne id: ItemID, or count: Int = 2, in world: WorldID, evidence: [Passage]) {
+        self.init(id: "shared \(id)", world: world, subject: .shared(id, count), reasons: [.severalShareThisName], evidence: evidence)
+    }
+}
+
 /// Everything known about who and where. A cache: it can always be worked out again from the text and the
 /// author's answers, so it never goes into the project file.
 public struct StoryRecord: Hashable, Sendable {
     public var entities: [StoryEntity] = []
     public var containments: [Containment] = []
     public var questions: [MemoryQuestion] = []
+    /// Names that several have.
+    public var shared: [SharedName] = []
+    /// Words that several may be behind one card, though nothing says so outright: "Old Tom" beside "Tom".
+    public var hints: [ItemID: [Passage]] = [:]
 
     public init() {}
+
+    public func sharedName(of id: ItemID) -> SharedName? { shared.first { $0.all.contains(id) } }
+
+    /// The words that show or may show that several are behind one card, and how many that would be.
+    public func signsOfSeveral(_ id: ItemID) -> (count: Int, words: [Passage]) {
+        for question in questions { if case .shared(id, let count) = question.subject { return (count, question.evidence) } }
+        return (2, hints[id] ?? [])
+    }
+
+    /// Everyone who may be meant where only this one was found: all who share the name, if it isn't sure who that is.
+    public func whoMayBeMeant(by id: ItemID) -> [ItemID] {
+        if let shared = sharedName(of: id) { return shared.people }
+        for question in questions where question.reasons.contains(.severalShareThisName) {
+            if case .which(id, let options) = question.subject { return options }
+        }
+        return [id]
+    }
 
     public func entity(_ id: ItemID) -> StoryEntity? { entities.first { $0.id == id } }
 

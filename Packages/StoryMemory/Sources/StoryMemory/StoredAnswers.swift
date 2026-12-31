@@ -34,16 +34,45 @@ extension Project {
     }
 }
 
+extension Project {
+    /// Those whom only the author's own word sets apart from somebody with the same name. Nothing says what they are called,
+    /// because the name is the other one's too.
+    fileprivate var toldApart: Set<ItemID> {
+        Set(decisions.filter { $0.kind == .mention && $0.names.isEmpty && $0.subjects.count == 1 }.map { ItemID($0.subjects[0].uuid) })
+    }
+
+    /// The name of whom the author said that there is only one, if these words only add "old" or "young" to it.
+    fileprivate func joinedName(_ written: String, in world: WorldID) -> String? {
+        guard let form = Form(written: written), form.side != nil else { return nil }
+        return decisions.lazy.filter { $0.kind == .onlyOne && $0.world == world }.compactMap(\.names.first?.string).first { Form(written: $0)?.core == form.core }
+    }
+}
+
 extension StoryRecord {
     /// Whom an answer means who may be known by name only: the item of the project, whoever has the identity in this
     /// reading, or whoever alone is called what the answer says. An identity may change with a rename or on another Mac.
     public func meant(by decision: Decision, in project: Project) -> ItemID? {
         guard decision.subjects.count == 1, decision.subjects[0].form == .item else { return nil }
-        let id = ItemID(decision.subjects[0].uuid)
+        return whoIsNow(ItemID(decision.subjects[0].uuid), called: decision.names.first, in: decision.world, project)
+    }
+
+    /// Who somebody kept in the project is in this reading. Everything that belongs to a person or a place goes by this one rule.
+    /// - Parameter name: what they are called, if they can be found by it.
+    /// - Returns: the same identity if nobody is found.
+    public func whoIsNow(_ id: ItemID, called name: ExactString?, in world: WorldID?, _ project: Project) -> ItemID {
         if let item = project.item(id) { return item.id }
-        guard entity(id) == nil, let name = decision.names.first, let world = decision.world else { return id }
-        let called = entities(named: name.string, in: world)
-        return called.count == 1 ? called[0].id : id
+        guard entity(id) == nil, let name, let world else { return id }
+        // Whoever was told apart from somebody with the same name is never taken for that one.
+        let apart = project.toldApart
+        guard !apart.contains(id) else { return id }
+        let called = entities(named: name.string, in: world).filter { !apart.contains($0.id) }
+        if called.isEmpty, let plain = project.joinedName(name.string, in: world) {
+            // "Old Tom" and Tom were two for a while.
+            let joined = entities(named: plain, in: world)
+            return joined.count == 1 ? joined[0].id : id
+        }
+        let exact = called.filter { $0.label == name.string }
+        return called.count == 1 ? called[0].id : exact.count == 1 ? exact[0].id : id
     }
 }
 

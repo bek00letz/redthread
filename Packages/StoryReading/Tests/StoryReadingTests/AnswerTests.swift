@@ -495,7 +495,9 @@ struct AnswerTests {
     @Test func twoPeopleWithOneName() async throws {
         let reader = try await open(["Anna sang.", "Anna slept."], [.init("Anna", .person)])
         let anna = try #require(reader.reading?.record.entities.first)
-        let other = try reader.separate([anna.mentions[1].passage])
+        var both = try #require(reader.separation(of: anna.id))
+        both.say(1, at: [1])
+        let other = try reader.keep(both)[1]
         try await wait { reader.isAtRest }
         #expect(reader.reading!.record.entities.count == 2 && reader.reading!.entity(other)?.mentions.map(\.section) == [chapter(1, of: reader)])
         #expect(reader.reading!.entity(anna.id)?.mentions.count == 1)

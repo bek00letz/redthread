@@ -88,7 +88,13 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
 
     /// Something the author can say without being asked.
     public struct Correction: Hashable, Sendable {
-        public enum Answer: Hashable, Sendable { case facts([FactAnswer]), who(AuthorAnswer) }
+        public enum Answer: Hashable, Sendable {
+            case facts([FactAnswer]), who(AuthorAnswer)
+            /// Show the places where the name stands: `BookReader.separation(of:)`.
+            case tellApart(ItemID)
+            /// These two are one, or everybody with this name is if there is no second: `BookReader.join(_:with:)`.
+            case join(ItemID, with: ItemID?)
+        }
         public let title: String
         public let answer: Answer
     }
@@ -127,9 +133,9 @@ extension StoryCard {
     ) {
         guard let entity = reading.entity(id) else { return nil }
         self.id = entity.id
-        name = entity.title
+        name = reading.title(entity)
         kind = entity.kind
-        line = CardWords.title(entity.kind)
+        line = [CardWords.title(entity.kind), reading.difference(entity)].compactMap(\.self).joined(separator: " · ")
         var first: CardQuestion?
         for question in questions where first == nil {
             first = CardQuestion(question, on: entity, in: reading, follow: follow, chapter: chapter)
@@ -150,7 +156,7 @@ extension StoryCard {
             let isAuthors = fact.judgement.certainty == .certain
             let alsoAt = fact.alsoAt.map { place($0, reading.section(of: $0) ?? fact.section) }, now = ([first] + alsoAt).compactMap(\.passage)
             let corrections = first.passage == nil ? [] : [
-                Correction(title: "Not about \(entity.called)", answer: .facts(now.map { .notAbout($0, entity.id, fact.conclusion) })),
+                Correction(title: "Not about \(reading.called(entity, chapter))", answer: .facts(now.map { .notAbout($0, entity.id, fact.conclusion) })),
                 Correction(title: "This was misread", answer: .facts(now.map { .notAFact($0, fact.conclusion) })),
             ]
             let words = fact.words.quote.string, line = Self.line(fact, reading, first.chapter, isAuthors: isAuthors, isLater: isLater)
@@ -176,7 +182,7 @@ extension StoryCard {
             let ties = reading.record.containments
             let others = kind == .inside ? ties.filter { $0.inner == entity.id }.map(\.outer) : kind == .holds ? ties.filter { $0.outer == entity.id }.map(\.inner) : []
             let title = CardWords.title(kind)
-            part = others.uniqued().compactMap { reading.entity($0) }.map { .card($0.id, name: $0.title, heading: title) } + part
+            part = others.uniqued().compactMap { reading.entity($0) }.map { .card($0.id, name: reading.title($0), heading: title) } + part
             if !part.isEmpty { rows += [.heading(title)] + part }
         }
         if rows.isEmpty, later.isEmpty { rows.append(.note(entity.kind == .unknown ? "Facts come once it’s clear what this is." : "No facts found yet.")) }
@@ -185,8 +191,11 @@ extension StoryCard {
 
         if !later.isEmpty { rows += [.heading(CardWords.later)] + later.sorted { order.isAfter($1.section, $0.section) }.map { row($0, isLater: true) } }
 
-        rows.append(.heading(entity.names.count == 1 ? "Name" : "Names"))
-        rows += entity.names.enumerated().map { index, name in
+        let shared = reading.record.sharedName(of: entity.id)
+        // "Old Tom" is over the card already. Of the names it is only "Tom".
+        let names = shared == nil ? entity.names : entity.names.filter { name in entity.mentions.contains { $0.passage.quote.string == name.text } }
+        if !names.isEmpty { rows.append(.heading(names.count == 1 ? "Name" : "Names")) }
+        rows += names.enumerated().map { index, name in
             // Of all mentions only this name's, or the first one if it is written differently everywhere.
             let mention = entity.mentions.first { $0.passage.quote.string == name.text }
             guard let mention else { return .note(name.text) }
@@ -195,7 +204,7 @@ extension StoryCard {
                 id: .name(name.text), text: name.text, line: "First in \(there.chapter)", conclusion: nil,
                 sentence: reading.sentence(around: mention.passage).map { $0.before + $0.words + $0.after } ?? name.text, place: there, alsoAt: [],
                 isLater: false, isAuthors: false,
-                corrections: index == 0 || !entity.isNamed ? [] : [
+                corrections: index == 0 || !entity.isNamed || shared != nil ? [] : [
                     Correction(title: "\(CardWords.quoted(name.text)) is somebody else", answer: .who(.different(name.text, entity.label, in: entity.world))),
                 ], kinds: []
             ))
@@ -204,12 +213,26 @@ extension StoryCard {
         self.rows = rows + (gone.isEmpty ? [] : [.heading(CardWords.gone)] + gone)
 
         // Who is only known by words such as "her father" is not known by a name that could be settled everywhere.
+        // Of several with one name, only that can be said of the name: which one is which.
+        if let shared {
+            let others = shared.rest == entity.id ? [] : shared.people.filter { $0 != entity.id }.compactMap(reading.entity), thing = known == .place ? "place" : "person"
+            corrections = [Correction(title: "Say which one is meant where…", answer: .tellApart(entity.id))]
+                + others.map { Correction(title: "This is the same \(thing) as \(reading.called($0, chapter))", answer: .join(entity.id, with: $0.id)) }
+                + (others.count == 1 ? [] : [Correction(title: "They are all one \(thing)", answer: .join(entity.id, with: nil))])
+            return
+        }
         corrections = !entity.isNamed ? [] : [
+            known == nil || entity.mentions.count < 2 ? nil : Correction(
+                title: "This is \(CardWords.several(reading.record.signsOfSeveral(entity.id).count, isPlace: known == .place).lowercased())…", answer: .tellApart(entity.id)
+            ),
             entity.kind == .known(.person) ? nil : Correction(title: "This is a person", answer: .who(.kind(entity.label, .person, in: entity.world))),
             entity.kind == .known(.place) ? nil : Correction(title: "This is a place", answer: .who(.kind(entity.label, .place, in: entity.world))),
             Correction(title: "This is no person and no place", answer: .who(.notAName(entity.label, in: entity.world))),
         ].compactMap { $0 }
     }
+
+    /// That this is more than one, for where two things said of them don't match.
+    public var tellApart: Correction? { corrections.first { if case .tellApart = $0.answer { true } else { false } } }
 
     /// Where it is, and who says so if it isn't the story itself.
     private static func line(_ fact: Fact, _ reading: BookReading, _ chapter: String, isAuthors: Bool, isLater: Bool) -> String {
@@ -218,7 +241,7 @@ extension StoryCard {
         if isAuthors { parts.append("You said so") }
         if fact.isEarlier { parts.append("Earlier") }
         if case .said(let who) = fact.saying {
-            parts.append("\(who.flatMap(reading.entity(who:))?.title ?? "Somebody") says so")
+            parts.append("\(who.flatMap(reading.entity(who:)).map(reading.title) ?? "Somebody") says so")
         }
         return (parts + [chapter]).joined(separator: " · ")
     }

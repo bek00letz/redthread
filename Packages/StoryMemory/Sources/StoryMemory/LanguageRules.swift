@@ -39,9 +39,29 @@ public enum LanguageRules {
     /// "The Marta" and "a Paul" are rarely the person called that.
     public static let articles: Set<String> = ["the", "a", "an"]
 
-    /// Signs that a name belongs to more than one person.
-    static let markersBefore: Set<String> = ["another", "other", "different", "second", "younger", "elder", "older"]
-    static let markersAfter: Set<String> = ["elder", "younger", "senior", "junior", "sr", "jr", "ii", "iii"]
+    /// Signs that a name belongs to more than one person, and to how many at least.
+    static let markersBefore = ["another": 2, "other": 2, "different": 2, "second": 2, "third": 3, "fourth": 4]
+
+    /// Words before a name that tell one from others with the same name, and which of them they mean.
+    static let sides: [String: Side] = ["old": .elder, "older": .elder, "elder": .elder, "big": .elder, "young": .younger, "younger": .younger, "little": .younger]
+    static let sideEndings: [String: Side] = [
+        "senior": .numbered(1), "sr": .numbered(1), "elder": .elder, "junior": .numbered(2), "jr": .numbered(2), "younger": .younger,
+        "ii": .numbered(2), "iii": .numbered(3), "iv": .numbered(4),
+    ]
+    /// "The younger Mara" has an elder one beside her. "Old Tom" may be the only Tom.
+    static let comparatives: Set<String> = ["older", "elder", "younger"]
+    /// "The less", "the sadder"
+    static func isMeasure(_ word: String) -> Bool { ["more", "less", "worse"].contains(word) || word.count > 4 && word.hasSuffix("er") }
+    static let demonstratives: Set<String> = ["this", "that"]
+    static let countWords = ["two": 2, "both": 2, "several": 2, "three": 3, "four": 4, "five": 5, "six": 6]
+    static let callingWords: Set<String> = ["called", "named", "christened"]
+    static let alsoWords: Set<String> = ["also", "likewise"]
+    static let relations: [String: Side.Relation] = [
+        "father": .parent, "mother": .parent, "grandfather": .grandparent, "grandmother": .grandparent, "grandpa": .grandparent,
+        "grandma": .grandparent, "granny": .grandparent, "uncle": .uncle, "aunt": .uncle, "auntie": .uncle,
+        "son": .child, "daughter": .child, "child": .child, "baby": .child, "boy": .child, "girl": .child,
+        "grandson": .grandchild, "granddaughter": .grandchild, "grandchild": .grandchild, "nephew": .nephew, "niece": .nephew,
+    ]
 
     /// Words before a month or weekday that make it a date.
     static let beforeDates: Set<String> = [
