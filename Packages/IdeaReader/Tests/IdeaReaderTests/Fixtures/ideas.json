@@ -1182,5 +1182,156 @@
    "a vet's",
    "one room"
   ]
+ },
+ {
+  "id": "mood-forgiveness",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Something about forgiveness. Quiet, funny in places, short chapters. Maybe letters.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-rain",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Rain, mostly. Grey mornings, the smell of wet wool, a feeling that something was decided a long time ago and nobody wrote it down.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-dictated",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "um so its more of a feeling really like when the party is over and the music is still going tender but a bit cruel and i want it to be short",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-jealousy",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Jealousy. Heat. Long silences at dinner. Everything polite and nothing true. Past tense, I think.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-letter",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "It should read like a letter you were never meant to find. Loneliness, but warm. Maybe a little magic, the kind nobody remarks on.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-grief",
+  "language": "en",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "What if grief was loud? Not sad, loud. I don't have a story yet, only that. Big chapters, no quotation marks.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-french",
+  "language": "fr",
+  "heldBack": true,
+  "note": "Only a mood. Nothing concrete was told.",
+  "text": "Quelque chose de doux et de triste, comme un dimanche soir. Beaucoup de silence, un peu d'humour. Pas encore d'histoire.",
+  "people": [],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-beekeeper",
+  "language": "en",
+  "heldBack": true,
+  "note": "A mood with one person in it.",
+  "text": "Something tender and slow, lots of weather. All I know is there's a beekeeper, and she has stopped sleeping.",
+  "people": [
+   [
+    "beekeeper"
+   ]
+  ],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-cinema",
+  "language": "en",
+  "heldBack": true,
+  "note": "A mood with a place in it.",
+  "text": "Dusty, golden, a bit mean. It has to be an old cinema at the edge of a desert. No plot yet, just the light in there.",
+  "people": [],
+  "places": [
+   [
+    "old cinema",
+    "cinema"
+   ],
+   [
+    "desert",
+    "edge of a desert"
+   ]
+  ],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": []
+ },
+ {
+  "id": "mood-horse",
+  "language": "en",
+  "heldBack": true,
+  "note": "A mood with one creature in it.",
+  "text": "Quiet and odd. Mostly about loyalty, I think, and there's an old horse who won't leave the gate.",
+  "people": [
+   [
+    "old horse",
+    "horse"
+   ]
+  ],
+  "places": [],
+  "scenes": [],
+  "order": [],
+  "unsure": [],
+  "optional": [
+   "gate",
+   "the gate"
+  ]
  }
 ]
