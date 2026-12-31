@@ -87,7 +87,7 @@ final class VersionsController: NSViewController {
         bringBack.target = self
         bringBack.action = #selector(bringBackChapter)
         status.font = .preferredFont(forTextStyle: .callout)
-        status.textColor = quiet
+        status.textColor = RowLook.quiet
         status.isSelectable = false
         status.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         status.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -220,7 +220,7 @@ final class VersionsController: NSViewController {
                 await show(compared)
             } catch {
                 guard chosen == row, !Task.isCancelled else { return }
-                explain((error as? VersionFailure ?? .notSaved("")).words(.looking, app: Product.name))
+                explain(VersionFailure(error).words(.looking, app: Product.name))
                 chosen = .now
                 list.mark(.now)
                 fillVersionMenu()
@@ -443,7 +443,7 @@ final class VersionsController: NSViewController {
             } catch {
                 isBusy = false
                 refreshHeader()
-                explain((error as? VersionFailure ?? .notSaved(String(describing: error))).words(attempt, app: Product.name))
+                explain(VersionFailure(error).words(attempt, app: Product.name))
             }
         }
     }

@@ -235,7 +235,7 @@ final class WritingView: NSTextView {
         textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, range, _ in
             guard let element = value as? PageElement else { return }
             for position in range.location..<range.upperBound {
-                found.append(SpokenElement.Place(position: position, content: element.content))
+                found.append(SpokenElement.Place(position: position, content: element.content, label: element.label))
             }
         }
         // The same ones as long as nothing changed, or VoiceOver would lose its place.
@@ -247,9 +247,11 @@ final class WritingView: NSTextView {
 
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
-        guard let owner, let layoutManager, let textContainer, !owner.sceneStarts.isEmpty || !owner.letters.isEmpty
+        guard let owner, let layoutManager, let textContainer,
+              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || owner.shownMarks != nil
         else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
+        drawChanges(.added, owner, visible)
         drawSceneBreaks(owner, visible, layoutManager, textContainer)
         drawLetterEdges(owner, visible, layoutManager)
     }
@@ -266,8 +268,9 @@ final class WritingView: NSTextView {
     override func draw(_ rect: NSRect) {
         super.draw(rect)
         // On top, because the colour of a selection may reach past the words.
-        guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty else { return }
+        guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
+        drawChanges(.cut, owner, visible)
         for mark in owner.quoteMarks where NSLocationInRange(mark.position, visible) {
             owner.look.quoteMark(mark.words, isRightToLeft: mark.isRightToLeft)
                 .draw(with: NSRect(origin: place(of: mark, owner.look, layoutManager, textContainer).baseline, size: .zero), options: [])
@@ -380,6 +383,7 @@ final class SpokenElement: NSAccessibilityElement {
     struct Place: Equatable {
         var position: Int
         var content: PageElement.Content
+        var label: String
     }
 
     let place: Place
@@ -397,8 +401,8 @@ final class SpokenElement: NSAccessibilityElement {
         case .unknown: .staticText
         }
         setAccessibilityRole(role)
-        setAccessibilityLabel(content.label)
-        if case .unknown = content { setAccessibilityValue(content.label) }
+        setAccessibilityLabel(place.label)
+        if case .unknown = content { setAccessibilityValue(place.label) }
         setAccessibilityParent(page)
     }
 

@@ -1,4 +1,5 @@
 import AppKit
+import ProjectEditor
 import ProjectModel
 import ProjectSession
 
@@ -19,7 +20,8 @@ final class VersionsList: NSViewController {
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
         table.headerView = nil
-        table.style = .inset
+        table.style = .fullWidth
+        table.intercellSpacing = .zero
         table.rowHeight = 44
         table.usesAutomaticRowHeights = true
         table.backgroundColor = .textBackgroundColor
@@ -30,9 +32,12 @@ final class VersionsList: NSViewController {
         scroll.documentView = table
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
+        // The first row begins level with the menu of chapters.
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets.top = 10
         scroll.backgroundColor = .textBackgroundColor
         note.font = .preferredFont(forTextStyle: .callout)
-        note.textColor = quiet
+        note.textColor = RowLook.quiet
         note.isSelectable = false
         note.isHidden = true
         save.target = self
@@ -108,6 +113,8 @@ final class VersionsList: NSViewController {
 extension VersionsList: NSTableViewDataSource, NSTableViewDelegate {
     func numberOfRows(in tableView: NSTableView) -> Int { versions.count + 1 }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { ListRowView(air: 1) }
+
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         let id = NSUserInterfaceItemIdentifier("Version")
         let cell = tableView.makeView(withIdentifier: id, owner: nil) as? VersionCell ?? VersionCell(id)
@@ -129,7 +136,7 @@ extension VersionsList: NSTableViewDataSource, NSTableViewDelegate {
     }
 }
 
-private final class VersionCell: NSTableCellView {
+private final class VersionCell: NSTableCellView, ListCell {
     private let name = NSTextField(wrappingLabelWithString: ""), facts = NSTextField(wrappingLabelWithString: "")
 
     init(_ id: NSUserInterfaceItemIdentifier) {
@@ -153,14 +160,21 @@ private final class VersionCell: NSTableCellView {
         addSubview(stack)
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor, constant: 6), stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4), stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14), stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override var backgroundStyle: NSView.BackgroundStyle { didSet { dress() } }
+    private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
+
+    func dress(_ place: RowLook.Place, isInHand: Bool) { self.place = place }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        dress()
+    }
 
     func show(_ title: String, _ line: String) {
         name.stringValue = title
@@ -170,7 +184,7 @@ private final class VersionCell: NSTableCellView {
     }
 
     private func dress() {
-        name.textColor = backgroundStyle == .emphasized ? .alternateSelectedControlTextColor : .labelColor
-        facts.textColor = backgroundStyle == .emphasized ? .alternateSelectedControlTextColor : quiet
+        name.textColor = RowLook(.title, place, in: effectiveAppearance).words
+        facts.textColor = RowLook(.scene, place, in: effectiveAppearance).words
     }
 }

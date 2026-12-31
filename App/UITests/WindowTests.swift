@@ -94,6 +94,7 @@ final class WindowTests: AppTestCase {
         // Into the sidebar, down to another row, and back to the text there.
         app.typeKey(.leftArrow, modifierFlags: [.command, .option])
         keep("sidebar-with-the-keyboard")
+        assertReadable("The crossing", "with the keyboard")
         for _ in 1...4 { app.typeKey(.downArrow, modifierFlags: []) }
         XCTAssertFalse(text.contains("Typed. "))
         app.typeKey(.return, modifierFlags: [])
@@ -163,6 +164,10 @@ final class WindowTests: AppTestCase {
     // MARK: Sections and styles
 
     private func row(_ title: String) -> XCUIElement { sidebar.staticTexts[title].firstMatch }
+
+    private func assertReadable(_ title: String, _ when: String, line: UInt = #line) {
+        assertReadable(row(title), "\(title), \(when),", line: line)
+    }
 
     private func choose(_ menu: String, _ item: String) {
         app.menuBars.menuBarItems[menu].click()
@@ -288,6 +293,7 @@ final class WindowTests: AppTestCase {
         // Bold stays open, because italic may be wanted as well.
         app.typeKey("b", modifierFlags: .command)
         wait("Bold is marked") { self.isMarked(self.styles.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bold'")).firstMatch) }
+        keepScreen("text-styles-bold")
         callStyles()
         wait("The shortcut closes them") { !self.styles.exists }
         app.typeText(" Three.")
@@ -381,6 +387,10 @@ final class WindowTests: AppTestCase {
         app.typeKey(.return, modifierFlags: [])
         wait("The note is open again") { note.exists }
         XCTAssertEqual(text, before)
+        // A click anywhere else closes it too.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.95)).click()
+        wait("A click closes the note") { !note.exists }
+        XCTAssertEqual(text, before)
     }
 
     func testPicturesOfFootnotesAndPictures() {
@@ -391,10 +401,13 @@ final class WindowTests: AppTestCase {
             }
             Thread.sleep(forTimeInterval: 1)
             keepScreen("notes-and-pictures-\(look)")
+            assertReadable("The chart", "after a click, \(look)")
             footnote(2).click()
             wait("The note is open") { self.app.popovers.textViews.firstMatch.exists }
             Thread.sleep(forTimeInterval: 0.6)
             keepScreen("footnote-open-\(look)")
+            assertReadable("The chart", "while a footnote is open, \(look)")
+            assertReadable("The ledger", "beside the chosen row, \(look)")
             app.terminate()
         }
     }

@@ -57,6 +57,32 @@ class AppTestCase: XCTestCase {
         add(picture)
     }
 
+    /// Measures words against what is behind them, as they are on the screen. AppKit has colours of its
+    /// own for a chosen row, and only the screen shows who won.
+    func assertReadable(_ element: XCUIElement, _ what: String, line: UInt = #line) {
+        // Drawn into a picture whose colours are sRGB. The colours a bitmap hands out are in a space of its own.
+        guard let picture = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let space = CGColorSpace(name: CGColorSpace.sRGB), let canvas = CGContext(
+                  data: nil, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: picture.width * 4,
+                  space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ), let data = canvas.data
+        else { return XCTFail("There is no picture of \(what)", line: line) }
+        canvas.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        let parts = data.assumingMemoryBound(to: UInt8.self)
+        var counts: [[Int]: Int] = [:]
+        for start in stride(from: 0, to: picture.width * picture.height * 4, by: 4) {
+            counts[(0..<3).map { Int(parts[start + $0]) }, default: 0] += 1
+        }
+        func luminance(_ parts: [Int]) -> Double {
+            let light = parts.map { Double($0) / 255 }.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * light[0] + 0.7152 * light[1] + 0.0722 * light[2]
+        }
+        // Most of it is the background. The insides of the letters are the colour furthest from it.
+        let behind = luminance(counts.max { $0.value < $1.value }?.key ?? [0, 0, 0])
+        let best = counts.keys.map(luminance).map { (max($0, behind) + 0.05) / (min($0, behind) + 0.05) }.max() ?? 0
+        XCTAssertGreaterThanOrEqual(best, 4.5, "\(what) can't be read", line: line)
+    }
+
     /// For a check that fails: the windows, and what a sheet on them says.
     var whatIsThere: String {
         let windows = app.windows.allElementsBoundByIndex.map(\.title)

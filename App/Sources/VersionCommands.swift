@@ -47,7 +47,7 @@ extension ProjectWindowController: NSMenuItemValidation {
         let toolbar = NSToolbar(identifier: "Versions")
         versionsToolbar.versions = versions
         toolbar.delegate = versionsToolbar
-        toolbar.displayMode = .iconAndLabel
+        toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         exchange(versions, toolbar, in: window)
         window.subtitle = "Older versions"
@@ -110,22 +110,21 @@ final class VersionsToolbar: NSObject, NSToolbarDelegate {
     func toolbar(
         _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar isInserted: Bool
     ) -> NSToolbarItem? {
-        let item = NSToolbarItem(itemIdentifier: identifier)
-        item.target = versions
-        item.isBordered = true
         switch identifier {
         case Self.everything:
-            item.title = "Bring back everything"
-            item.toolTip = "Bring back the whole project as it was in this version"
-            item.action = #selector(VersionsController.bringBackEverything(_:))
+            let item = ToolbarButton.make(
+                identifier, "Bring back everything", tip: "Bring back the whole project as it was in this version",
+                target: versions, #selector(VersionsController.bringBackEverything(_:))
+            )
+            // Where there isn't room for both, this one goes into the toolbar's menu.
+            item.visibilityPriority = .standard
+            return item
         case Self.done:
-            item.title = "Done"
-            item.toolTip = "Go back to writing"
-            item.action = #selector(VersionsController.leaveVersions(_:))
-            item.style = .prominent
-            item.visibilityPriority = .high
+            return ToolbarButton.make(
+                identifier, "Done", tip: "Go back to writing", isMain: true,
+                target: versions, #selector(VersionsController.leaveVersions(_:))
+            )
         default: return nil
         }
-        return item
     }
 }

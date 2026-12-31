@@ -20,7 +20,13 @@ public enum VersionFailure: Error, Hashable, Sendable {
     /// The section is not in this version, or cannot be read there.
     case noSuchSection
 
-    init(_ error: any Error, file: URL?) {
+    /// The one way from any error to what the author is told.
+    ///
+    /// It stays a function of its own. Swift 6.4.2 crashes in an optimised build when this cast is written into the
+    /// `catch` of an async closure that calls something with `throws(VersionFailure)`.
+    /// - Parameter file: the project's file, if its drive could be away.
+    @inline(never)
+    public init(_ error: any Error, file: URL? = nil) {
         if let failure = error as? VersionFailure {
             self = failure
             return

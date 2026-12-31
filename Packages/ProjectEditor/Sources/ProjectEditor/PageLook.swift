@@ -1,5 +1,6 @@
 import AppKit
 import ProjectModel
+import ProjectSession
 
 /// The app's own colours, from docs/DESIGN.md.
 public enum PageColor {
@@ -111,10 +112,10 @@ public final class PageLook {
     }
 
     /// Something on the page that is not a letter, with everything it needs to be drawn and spoken.
-    func element(_ inline: Inline, number: Int, in header: BlockHeader) -> [NSAttributedString.Key: Any] {
+    func element(_ inline: Inline, number: Int, mark: MarkedSection.Mark? = nil, in header: BlockHeader) -> [NSAttributedString.Key: Any] {
         let style = attributes(header, .none, startsScene: false)[.paragraphStyle] as? NSParagraphStyle
         let inset = max(style?.headIndent ?? 0, style?.firstLineHeadIndent ?? 0) + abs(min(style?.tailIndent ?? 0, 0))
-        let looks = PageElement.Looks(size: size, inset: inset)
+        let looks = PageElement.Looks(size: size, inset: inset, mark: mark)
         switch inline {
         case .text: return [:]
         case .footnote(let note):

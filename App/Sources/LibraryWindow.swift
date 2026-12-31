@@ -74,18 +74,14 @@ extension LibraryWindowController: NSToolbarDelegate {
         _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar isInserted: Bool
     ) -> NSToolbarItem? {
         guard identifier == Self.add else { return nil }
-        let item = NSMenuToolbarItem(itemIdentifier: identifier)
-        item.label = "Add"
-        item.toolTip = "Start or add a project"
-        item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Start or add a project")
         let menu = NSMenu()
         menu.addItem(withTitle: "New project", action: #selector(AppDelegate.newProject(_:)), keyEquivalent: "")
         let add = NSMenuItem(title: "Add a project…", action: #selector(LibraryListController.addProject(_:)), keyEquivalent: "")
         add.subtitle = "Its file stays where it is"
         add.target = list
         menu.addItem(add)
-        item.menu = menu
-        item.showsIndicator = false
-        return item
+        return ToolbarButton.make(
+            identifier, "Add", .symbol("plus", spoken: "Start or add a project"), tip: "Start or add a project", menu: menu
+        )
     }
 }

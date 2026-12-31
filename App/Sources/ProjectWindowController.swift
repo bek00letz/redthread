@@ -210,28 +210,13 @@ extension ProjectWindowController: NSToolbarDelegate, NSUserInterfaceValidations
         case Self.add: break
         default: return nil
         }
-        let item = NSMenuToolbarItem(itemIdentifier: identifier)
-        item.label = "Add"
-        item.toolTip = "Add a section"
-        item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add a section")
-        item.menu = adding.menu
-        item.showsIndicator = false
-        // In a narrow window the title gives way, not the buttons.
-        item.visibilityPriority = .high
-        return item
+        return ToolbarButton.make(identifier, "Add", .symbol("plus", spoken: "Add a section"), tip: "Add a section", menu: adding.menu)
     }
 
     private func button(
         _ identifier: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ tip: String, _ action: Selector?
     ) -> NSToolbarItem {
-        let item = NSToolbarItem(itemIdentifier: identifier)
-        item.label = label
-        item.toolTip = tip
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-        item.action = action
-        item.isBordered = true
-        item.visibilityPriority = .high
-        return item
+        ToolbarButton.make(identifier, label, .symbol(symbol), tip: tip, action)
     }
 
     private var usesScenes: Bool { ProjectForm.named(session.project.form).usesScenes }

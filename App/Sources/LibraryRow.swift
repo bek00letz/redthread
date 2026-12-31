@@ -4,10 +4,10 @@ import ProjectModel
 import ProjectSession
 
 /// One project: its cover, and what `LibraryProject.words` says about it.
-final class LibraryCell: NSTableCellView {
+final class LibraryCell: NSTableCellView, ListCell {
     private let cover = CoverView()
     private let title = SpokenLabel(labelWithString: "")
-    private let place = NSTextField(labelWithString: "")
+    private let folder = NSTextField(labelWithString: "")
     private let facts = NSTextField(labelWithString: "")
     /// A project can have been moved, be one of two and be in trouble, all at once.
     private let notes = (0..<3).map { _ in NoteView() }
@@ -34,7 +34,7 @@ final class LibraryCell: NSTableCellView {
         identifier = id
         let factsLine = NSStackView(views: [busySign, facts]), buttonLine = NSStackView(views: [button, NSView()])
         self.buttonLine = buttonLine
-        var lines: [NSView] = [title, place, factsLine]
+        var lines: [NSView] = [title, folder, factsLine]
         lines += notes
         lines.append(buttonLine)
         for line in lines { texts.addArrangedSubview(line) }
@@ -44,14 +44,14 @@ final class LibraryCell: NSTableCellView {
         title.cell?.truncatesLastVisibleLine = true
         title.lineBreakMode = .byWordWrapping
         let edge: NSTextAlignment = userInterfaceLayoutDirection == .rightToLeft ? .right : .left
-        for label in [title, place, facts] {
+        for label in [title, folder, facts] {
             label.alignment = edge
             label.baseWritingDirection = .natural
             label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
             label.setContentHuggingPriority(.init(1), for: .horizontal)
         }
-        place.lineBreakMode = .byTruncatingTail
-        place.allowsExpansionToolTips = true
+        folder.lineBreakMode = .byTruncatingTail
+        folder.allowsExpansionToolTips = true
         // In a narrow window the day goes to a second line, because half a date says nothing.
         facts.maximumNumberOfLines = 2
         facts.cell?.wraps = true
@@ -108,8 +108,8 @@ final class LibraryCell: NSTableCellView {
         dressFonts()
         title.stringValue = words.title
         title.toolTip = project.url.map { "\(words.title)\n\(Self.address($0))" } ?? words.title
-        place.stringValue = words.place ?? ""
-        place.isHidden = words.place == nil
+        folder.stringValue = words.place ?? ""
+        folder.isHidden = words.place == nil
         // In the place of what is there already, so the row keeps its height.
         facts.stringValue = Self.breakingBetween(busy ?? words.facts)
         busySign.isHidden = busy == nil
@@ -143,15 +143,20 @@ final class LibraryCell: NSTableCellView {
         let scale = max(0.9, (AppDelegate.shared?.textSize ?? PageLook.usualSize) / PageLook.usualSize)
         func size(_ style: NSFont.TextStyle) -> CGFloat { (NSFont.preferredFont(forTextStyle: style).pointSize * scale).rounded() }
         title.font = .systemFont(ofSize: size(.title3), weight: .semibold)
-        place.font = .systemFont(ofSize: size(.body))
+        folder.font = .systemFont(ofSize: size(.body))
         facts.font = .monospacedDigitSystemFont(ofSize: size(.callout), weight: .regular)
         for note in notes { note.font = .systemFont(ofSize: size(.callout)) }
     }
 
-    /// The row is chosen and the keyboard is in the list.
-    var isOnAccent = false { didSet { if isOnAccent != oldValue { dressColors() } } }
+    private var place = RowLook.Place.list { didSet { if place != oldValue { dressColors() } } }
+
+    func dress(_ place: RowLook.Place, isInHand: Bool) {
+        self.place = place
+        self.isInHand = isInHand
+    }
+
     /// The row is pointed at or chosen, so what can be done with it shows.
-    var isInHand = false {
+    private var isInHand = false {
         didSet {
             guard isInHand != oldValue else { return }
             if Motion.isReduced { return more.alphaValue = isInHand ? 1 : 0 }
@@ -168,13 +173,11 @@ final class LibraryCell: NSTableCellView {
     }
 
     private func dressColors() {
-        let strong: NSColor = !isOnAccent ? .labelColor
-            : SelectionView.usesOwnAccent(effectiveAppearance) ? SelectionView.onAccent : .alternateSelectedControlTextColor
-        let soft = isOnAccent ? strong : quiet
+        let strong = RowLook(.title, place, in: effectiveAppearance).words, soft = RowLook(.scene, place, in: effectiveAppearance).words
         title.textColor = strong
-        for label in [place, facts] { label.textColor = soft }
+        for label in [folder, facts] { label.textColor = soft }
         more.contentTintColor = soft
-        for note in notes { note.dress(strong: strong, soft: soft, isOnAccent: isOnAccent) }
+        for note in notes { note.dress(strong: strong, soft: soft, isOnList: place == .list) }
     }
 
     @objc private func press() { if canStop { onStop() } else { onHelp() } }
@@ -232,9 +235,9 @@ private final class NoteView: NSStackView {
         sign.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
     }
 
-    func dress(strong: NSColor, soft: NSColor, isOnAccent: Bool) {
+    func dress(strong: NSColor, soft: NSColor, isOnList: Bool) {
         text.textColor = isProblem ? strong : soft
-        sign.contentTintColor = isProblem && !isOnAccent ? .systemOrange : soft
+        sign.contentTintColor = isProblem && isOnList ? .systemOrange : soft
     }
 }
 
@@ -277,69 +280,4 @@ private final class CoverView: NSView {
         NSColor(white: 0, alpha: 0.10).setFill()
         NSRect(x: x, y: 1, width: 1, height: bounds.height - 2).fill()
     }
-}
-
-/// Shows which project is chosen, in the same way as the sidebar, and which one is pointed at.
-final class LibraryRowView: NSTableRowView {
-    private let selection = SelectionView()
-    private var tracking: NSTrackingArea?
-    private var isPointedAt = false { didSet { if isPointedAt != oldValue { update() } } }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        selection.isHidden = true
-        addSubview(selection)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
-
-    override func setFrameSize(_ size: NSSize) {
-        super.setFrameSize(size)
-        // Air above and below, so that the first one does not touch the title of the window.
-        selection.frame = NSRect(
-            x: SidebarRowView.inset, y: 3, width: max(0, size.width - SidebarRowView.inset * 2), height: max(0, size.height - 6)
-        )
-    }
-
-    override var selectionHighlightStyle: NSTableView.SelectionHighlightStyle { get { .none } set {} }
-    override var isSelected: Bool { didSet { update() } }
-    override var isEmphasized: Bool { didSet { update() } }
-    override var interiorBackgroundStyle: NSView.BackgroundStyle {
-        isSelected && isEmphasized && !SelectionView.usesOwnAccent(effectiveAppearance) ? .emphasized : .normal
-    }
-
-    override func didAddSubview(_ view: NSView) {
-        super.didAddSubview(view)
-        update()
-    }
-
-    private func update() {
-        selection.isHidden = !isSelected
-        selection.isEmphasized = isEmphasized
-        for case let cell as LibraryCell in subviews {
-            cell.isOnAccent = isSelected && isEmphasized
-            cell.isInHand = isSelected || isPointedAt
-        }
-        needsDisplay = true
-    }
-
-    override func drawBackground(in rect: NSRect) {
-        guard isPointedAt, !isSelected else { return }
-        NSColor.labelColor.withAlphaComponent(0.05).setFill()
-        NSBezierPath(roundedRect: selection.frame, xRadius: SidebarRowView.radius, yRadius: SidebarRowView.radius).fill()
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
-        addTrackingArea(area)
-        tracking = area
-        // The list may have moved under a pointer that did not.
-        if let window, window.isKeyWindow { isPointedAt = visibleRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) }
-    }
-
-    override func mouseEntered(with event: NSEvent) { isPointedAt = true }
-    override func mouseExited(with event: NSEvent) { isPointedAt = false }
 }

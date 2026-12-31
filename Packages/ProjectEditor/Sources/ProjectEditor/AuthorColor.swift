@@ -55,7 +55,7 @@ extension KindColor.CustomColor {
 }
 
 extension NSColor {
-    fileprivate convenience init(hex: UInt32) {
+    convenience init(hex: UInt32) {
         func part(_ shift: UInt32) -> CGFloat { CGFloat((hex >> shift) & 0xFF) / 255 }
         self.init(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
     }

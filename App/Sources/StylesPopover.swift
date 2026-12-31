@@ -29,7 +29,8 @@ final class StylesController: NSObject, NSPopoverDelegate {
         popover.delegate = self
         list.onChoose = { [weak self] item, isLast in self?.choose(item, closes: isLast) }
         list.onCancel = { [weak self] in self?.popover.performClose(nil) }
-        // A shortcut works while this is open, and undo does too.
+        // A shortcut works while this is open, and undo does too: whatever would take it on the page takes it now.
+        list.findTaker = { [weak self] in self?.editor?.taker(of: $0) }
         session.observe(self) { [weak self] _ in self?.update() }
     }
 
@@ -85,6 +86,8 @@ private final class StylesList: NSView {
     /// The item, and whether that was all the author came for. Bold and italic are often wanted together.
     var onChoose: (NSMenuItem, Bool) -> Void = { _, _ in }
     var onCancel: () -> Void = {}
+    /// Who takes a command of the menus.
+    var findTaker: (Selector) -> NSResponder? = { _ in nil }
 
     private var letters: [LetterButton] = []
     private var styles: [StyleRow] = []
@@ -152,6 +155,12 @@ private final class StylesList: NSView {
 
     override func cancelOperation(_ sender: Any?) { onCancel() }
 
+    /// A popover has the keyboard to itself. AppKit looks for the taker of a command in the popover and in the window
+    /// below, but not on the page, so a shortcut would find nobody.
+    override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+        findTaker(action) ?? super.supplementalTarget(forAction: action, sender: sender)
+    }
+
     /// The arrows go through everything, from top to bottom and side to side.
     override func keyDown(with event: NSEvent) {
         let focused = window?.firstResponder
@@ -197,6 +206,8 @@ private class StyleButton: NSButton {
 
     func show(isEnabled: Bool) {
         self.isEnabled = isEnabled
+        allowsMixedState = true
+        state = item.state
         setAccessibilityValue(item.state == .on ? 1 : item.state == .mixed ? 2 : 0)
         needsDisplay = true
     }

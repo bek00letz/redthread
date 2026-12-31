@@ -5,6 +5,9 @@ import ProjectSession
 
 /// The bottom of the sidebar: how many words there are, and which rows are shown. Small and grey, because it is there
 /// to be looked for, not to be noticed.
+///
+/// It takes no part in drags. AppKit passes over a view that is registered for none and gives them to the list, which goes
+/// on behind it, so the list scrolls at the edge of the window as every list does. Registering this view would end that.
 final class SidebarFooter: NSView {
     var onCount: () -> Void = {}
     var onShowAll: () -> Void = {}
@@ -25,7 +28,7 @@ final class SidebarFooter: NSView {
         line.boxType = .separator
 
         filterText.font = Self.font
-        filterText.textColor = quiet
+        filterText.textColor = RowLook.quiet
         filterText.lineBreakMode = .byTruncatingMiddle
         filterText.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         filterText.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -81,6 +84,10 @@ final class SidebarFooter: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    /// The rows of a long list pass behind it.
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = RowLook.tint.cgColor }
+
     private static let inset: CGFloat = 8
     /// Digits of one width, so that the line stands still while the author writes.
     static var font: NSFont {
@@ -124,7 +131,7 @@ final class SidebarFooter: NSView {
             systemSymbolName: label == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill",
             accessibilityDescription: nil
         )?.withSymbolConfiguration(.init(textStyle: .body))
-        filter.contentTintColor = label == nil ? quiet : PageColor.line
+        filter.contentTintColor = label == nil ? RowLook.quiet : PageColor.line
         if let label {
             filterMark.label = label
             filterText.stringValue = "Only “\(label.name.string)”"
@@ -172,7 +179,7 @@ final class FooterButton: NSButton {
 
     private static func text(_ words: String, isStrong: Bool = false) -> NSAttributedString {
         NSAttributedString(string: words, attributes: [
-            .font: SidebarFooter.font, .foregroundColor: isStrong ? NSColor.labelColor : quiet,
+            .font: SidebarFooter.font, .foregroundColor: isStrong ? NSColor.labelColor : RowLook.quiet,
         ])
     }
 
