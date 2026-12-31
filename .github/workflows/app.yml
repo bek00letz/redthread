@@ -8,10 +8,9 @@ on:
       - "Packages/ProjectCore/**"
       - "Packages/ProjectSession/**"
       - "Packages/ProjectEditor/**"
-      - "Packages/Story*/Package.swift"
-      - "Packages/Story*/Sources/**"
-      - "Packages/WordFiles/Package.swift"
-      - "Packages/WordFiles/Sources/**"
+      # Every other one as well, so that a new package is never forgotten. Its own tests run in packages.yml.
+      - "Packages/*/Package.swift"
+      - "Packages/*/Sources/**"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
