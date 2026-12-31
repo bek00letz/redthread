@@ -64,19 +64,17 @@ public struct Told: Hashable, Sendable {
         }
     }
 
-    private static let longestTitle = 8
-    private static let negations: Set<String> = ["not", "t", "never", "no", "ne", "nicht", "kein", "keine", "non", "nunca"]
+    private static let longestPhrase = 8
 
-    /// The author's own phrase that comes closest to a title the model wrote. It is always one unbroken run of
-    /// their words, so nothing can be turned around or left out in the middle. Nil if too little of it was said.
+    /// Where the author said something close to this, in one unbroken run of words. Nil if too little of it was said.
     func phrase(like title: String, in allowed: Set<Int>, atLeast least: Int = 2) -> Range<String.Index>? {
-        let wanted = Self.words(in: title).map(\.plain).filter { $0.count > 2 }.prefix(Self.longestTitle)
+        let wanted = Self.words(in: title).map(\.plain).filter { $0.count > 2 }.prefix(Self.longestPhrase)
         var best: (count: Int, run: ClosedRange<Int>)?
         for start in words.indices where allowed.contains(words[start].piece) {
             guard var next = wanted.firstIndex(where: { Self.isNearly($0, words[start].plain) }) else { continue }
             var count = 1, end = start
             next += 1
-            for index in words.indices[(start + 1)...].prefix(Self.longestTitle - 1) {
+            for index in words.indices[(start + 1)...].prefix(Self.longestPhrase - 1) {
                 guard allowed.contains(words[index].piece) else { break }
                 guard let found = wanted[next...].firstIndex(where: { Self.isNearly($0, words[index].plain) }) else { continue }
                 (count, end, next) = (count + 1, index, found + 1)
@@ -84,20 +82,10 @@ public struct Told: Hashable, Sendable {
             if count > best?.count ?? 0 || (count == best!.count && end - start < best!.run.count - 1) { best = (count, start...end) }
         }
         guard let best, best.count >= least, best.count * 2 >= wanted.count else { return nil }
-        var start = best.run.lowerBound
-        // "Opens the letter" must not stand for "never opens the letter".
-        while start > 0, Self.negations.contains(words[start - 1].plain) { start -= words[start - 1].plain == "t" && start > 1 ? 2 : 1 }
-        return words[start].range.lowerBound..<words[best.run.upperBound].range.upperBound
+        return words[best.run.lowerBound].range.lowerBound..<words[best.run.upperBound].range.upperBound
     }
 
     func piece(at range: Range<String.Index>) -> Int { pieces.firstIndex { $0.contains(range.lowerBound) }! }
-
-    /// The first words of a piece, for a title when there is nothing better.
-    func opening(of piece: Int, words count: Int = 6) -> Range<String.Index> {
-        let own = words.filter { $0.piece == piece }.prefix(count)
-        guard let first = own.first, let last = own.last else { return pieces[piece] }
-        return first.range.lowerBound..<last.range.upperBound
-    }
 
     static func plain(_ text: some StringProtocol) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)

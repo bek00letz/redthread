@@ -25,6 +25,7 @@ struct Sorter {
             let shorter = Told.words(in: thing.words).dropFirst().map(\.plain).joined(separator: " ")
             var spots = told.places(of: thing.words, in: Set(part))
             if spots.isEmpty, shorter.count >= 3 { spots = told.places(of: shorter, in: Set(part)) }
+            if kind == .person { spots = spots.filter(told.isSomebody).map(told.withHonorific) }
             guard let title = spots.first(where: { own.contains(told.piece(at: $0)) }) ?? spots.first else {
                 dropped.append("\(kind.rawValue): \(thing.words)")
                 continue
@@ -50,17 +51,62 @@ struct Sorter {
             if told.phrase(like: event.words, in: own) == nil, let found = told.phrase(like: event.words, in: Set(part), atLeast: 3) {
                 own = Set(part.filter { told.pieces[$0].overlaps(found) })
             }
-            own.subtract(taken)
-            guard let first = own.min() else {
+            own = own.subtracting(taken).filter { !told.isAboutTheForm($0) }
+            guard !own.isEmpty else {
                 dropped.append("event: \(event.words)")
                 continue
             }
             taken.formUnion(own)
-            let title = told.phrase(like: event.words, in: own)
-            if title == nil { dropped.append("title: \(event.words)") }
-            events.append(.init(title: title ?? told.opening(of: first), hasOpeningWordsAsTitle: title == nil, pieces: own, order: .asTold))
+            let title = told.title(like: event.words, in: own)
+            if title.isOpening { dropped.append("title: \(event.words)") }
+            events.append(.init(title: title.range, titleGoesOn: title.goesOn, hasOpeningWordsAsTitle: title.isOpening, pieces: own, order: .asTold))
         }
         events.sort { $0.pieces.min()! < $1.pieces.min()! }
+    }
+
+    /// Puts "Her granddaughter" and "Pim" on one card where the author said "Her granddaughter Pim", and asks where
+    /// there was a comma, or where the same words stand beside two names.
+    mutating func joinDescriptions(_ kind: KnownCard.Kind) -> [(Int, Int)] {
+        var cards = things[kind] ?? [], questions: [(Int, Int)] = []
+        let told = told
+        func beside(_ one: IdeaReading.Card, _ other: IdeaReading.Card) -> Told.Beside? {
+            let others = told.places(of: told.said(other.title))
+            for spot in told.places(of: told.said(one.title)) {
+                for other in others { if let beside = told.beside(spot, other) { return beside } }
+            }
+            return nil
+        }
+        for one in cards.indices.reversed() where !told.isName(cards[one].title) {
+            var beside = cards.indices.filter { told.isName(cards[$0].title) }.compactMap { other in beside(cards[one], cards[other]).map { (other, $0) } }
+            // A workshop and the street it is in are often said side by side too.
+            if kind == .place { beside.removeAll { $0.1 == .comma } }
+            // Beside "Bastian Orr" is also beside "Bastian". The longer name is the one that was said there.
+            if let longest = beside.max(by: { told.said(cards[$0.0].title).count < told.said(cards[$1.0].title).count }) {
+                let name = told.said(cards[longest.0].title)
+                beside.removeAll { $0.0 != longest.0 && Told.plain(name).hasPrefix(Told.plain(told.said(cards[$0.0].title)) + " ") }
+            }
+            if beside.count == 1, beside[0].1 == .together {
+                let other = beside[0].0
+                cards[other].named.formUnion(cards[one].named)
+                cards[other].thought = cards[other].thought.union(cards[one].thought).subtracting(cards[other].named)
+                cards.remove(at: one)
+                questions = questions.map { ($0.0 > one ? $0.0 - 1 : $0.0, $0.1 > one ? $0.1 - 1 : $0.1) }
+            } else { questions += beside.map { (min(one, $0.0), max(one, $0.0)) } }
+        }
+        things[kind] = cards
+        return questions
+    }
+
+    /// The model sometimes lists a hotel among the people too.
+    mutating func dropPlacesAmongPeople() {
+        let places = Set(cards(.place).map { Told.plain(told.said($0.title)) })
+        things[.person]?.removeAll { places.contains(Told.plain(told.said($0.title))) }
+    }
+
+    /// With nobody and no place in it, an idea is a mood. Then nothing in it is a scene.
+    mutating func dropMoods() {
+        guard cards(.person).isEmpty, cards(.place).isEmpty else { return }
+        scenes.removeAll { !told.hasSomebodyIn($0.pieces) }
     }
 
     /// Only events told one after the other are joined.
@@ -71,7 +117,9 @@ struct Sorter {
             if index > 0, let mine = home[index], mine == home[index - 1] {
                 joined[joined.count - 1].pieces.formUnion(event.pieces)
                 if joined.last!.hasOpeningWordsAsTitle, !event.hasOpeningWordsAsTitle {
-                    (joined[joined.count - 1].title, joined[joined.count - 1].hasOpeningWordsAsTitle) = (event.title, false)
+                    let pieces = joined.last!.pieces
+                    joined[joined.count - 1] = event
+                    joined[joined.count - 1].pieces = pieces
                 }
             } else { joined.append(event) }
         }

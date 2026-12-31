@@ -46,7 +46,6 @@ public struct AppleIdeaModel: IdeaModel {
         case .events(let pieces): IdeaAnswer(things: Ask.things(try await ask(Ask.events, pieces)))
         case .together(let events): IdeaAnswer(runs: Ask.runs(try await ask(Ask.together, events)))
         case .open(let pieces): IdeaAnswer(things: Ask.things(try await ask(Ask.open, pieces)))
-        case .chapters(let scenes): IdeaAnswer(starts: Ask.numbers(try await ask(Ask.chapters, scenes)))
         }
     }
 

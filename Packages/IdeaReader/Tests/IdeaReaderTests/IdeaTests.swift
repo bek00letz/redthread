@@ -13,7 +13,7 @@ struct FakeModel: IdeaModel {
 
     static func sorting(
         people: [IdeaAnswer.Thing] = [], more: [IdeaAnswer.Thing] = [], places: [IdeaAnswer.Thing] = [],
-        events: [IdeaAnswer.Thing] = [], open: [IdeaAnswer.Thing] = [], runs: [[Int]] = [], starts: [Int] = []
+        events: [IdeaAnswer.Thing] = [], open: [IdeaAnswer.Thing] = [], runs: [[Int]] = []
     ) -> FakeModel {
         FakeModel { question in
             switch question {
@@ -23,7 +23,6 @@ struct FakeModel: IdeaModel {
             case .events: IdeaAnswer(things: events)
             case .open: IdeaAnswer(things: open)
             case .together: IdeaAnswer(runs: runs)
-            case .chapters: IdeaAnswer(starts: starts)
             }
         }
     }
@@ -72,24 +71,73 @@ struct IdeaTests {
         #expect(reading.isWhole)
     }
 
-    @Test func titlesAreOneUnbrokenRunOfTheAuthorsWords() async {
+    @Test func titlesAreTheAuthorsWordsBetweenNaturalBreaks() async {
+        /// The house is there because a telling with nobody and no place in it has no scenes.
         func title(_ said: String, _ written: String) async -> String? {
-            await IdeaReader(model: FakeModel.sorting(events: [.init(written, [1])])).read(said).sceneTitles.first
+            await IdeaReader(model: FakeModel.sorting(places: [.init("house", [2])], events: [.init(written, [1])])).read(said + (said.hasSuffix(".") ? "" : ".") + " There is a house.")
+                .sceneTitles.first
         }
-        #expect(await title("Then she finds his dauhgter instead", "Finds his daughter") == "finds his dauhgter")
-        #expect(await title("Solène répare les montres", "Solene repare") == "Solène répare")
-        #expect(await title("So this old woman rents out umbrellas", "Old woman rents umbrellas") == "old woman rents out umbrellas")
+        #expect(await title("Then she finds his dauhgter instead", "Finds his daughter") == "she finds his dauhgter instead")
+        #expect(await title("Solène répare les montres", "Solene repare") == "Solène répare les montres")
+        #expect(await title("So this old woman rents out umbrellas", "Old woman rents umbrellas") == "this old woman rents out umbrellas")
+        // Never inside a contraction, after a title, or on a small word.
+        #expect(await title("Her granddaughter Pim doesn't.", "Pim doesn") == "Her granddaughter Pim doesn't")
+        #expect(await title("Mr Okafor has an empty carrier.", "Okafor has an empty carrier") == "Mr Okafor has an empty carrier")
+        #expect(await title("Mr. Okafor has an empty carrier.", "Okafor has an empty carrier") == "Mr. Okafor has an empty carrier")
+        #expect(await title("It ends in the lock museum in Harrow Lane where the real killer has to open a safe", "the lock museum in Harrow Lane where the")
+            == "It ends in the lock museum in Harrow Lane…")
+        // The ellipsis is the only thing that is added, and only where the sentence goes on.
+        #expect(await title("He buys the seventeen slightly rusted copper kettles his mother always wanted", "A shopping trip") == "He buys the seventeen slightly rusted…")
         // Turned around or without its "never", a title would say something else.
         #expect(await title("Tom leaves Marta there", "Marta leaves Tom") == "Tom leaves Marta there")
-        #expect(await title("She never opens the letter", "opens the letter") == "never opens the letter")
-        #expect(await title("She doesn't open the letter", "open the letter") == "doesn't open the letter")
+        #expect(await title("She never opens the letter", "opens the letter") == "She never opens the letter")
+    }
+
+    @Test func nobodyIsNoPersonAndAMoodIsNoScene() async {
+        let mood = await IdeaReader(model: FakeModel.sorting(
+            people: [.init("nobody", [3]), .init("they", [3])],
+            events: [.init("nobody saying what they mean", [3]), .init("I want it to feel like summer", [1])]
+        )).read("I want it to feel like the last week of summer, everything a bit too bright, nobody saying what they mean.")
+        #expect(mood.isOnlyWords)
+        #expect(mood.leftOver == Array(mood.told.pieces.indices))
+
+        let kid = FakeModel.sorting(people: [.init("kid", [1])])
+        #expect(await IdeaReader(model: kid).read("Like Sundays when you were a kid.").people.isEmpty)
+        #expect(await IdeaReader(model: kid).read("There's a kid who steals boats.").peopleTitles == ["kid"])
+
+        // Nobody has a name or a description here, but something does happen.
+        let she = await IdeaReader(model: FakeModel.sorting(people: [.init("she", [1])], events: [.init("the sea is gone", [1])])).read("She wakes up and the sea is gone.")
+        #expect(she.people.isEmpty && she.scenes.count == 1 && !she.isOnlyWords)
+    }
+
+    @Test func aDescriptionBesideItsNameIsOnePerson() async {
+        func read(_ text: String, _ people: String...) async -> IdeaReading {
+            await IdeaReader(model: FakeModel.sorting(people: people.map { .init($0, [1]) })).read(text)
+        }
+        #expect(await read("Her granddaughter Pim doesn't. Pim leaves.", "Pim", "Her granddaughter").peopleTitles == ["Pim"])
+        #expect(await read("The father is called Bastian Orr.", "The father", "Bastian Orr", "Bastian").peopleTitles == ["Bastian Orr", "Bastian"])
+        // A comma may also be a list, so it is asked.
+        let boy = await read("There's a boy, Jory, who hangs around.", "a boy", "Jory")
+        #expect(boy.peopleTitles == ["a boy", "Jory"] && boy.doubles.count == 1)
+        let two = await read("His daughter Ann sings and his daughter Beth doesn't.", "his daughter", "Ann", "Beth")
+        #expect(two.people.count == 3 && two.doubles.count == 2)
+        #expect(await read("Two sisters, Imke and Dorrit, inherit a pool.", "sisters", "Imke", "Dorrit").doubles.isEmpty)
+        #expect(await read("They all fear Mr. Pell. Then Pell dies.", "Pell").peopleTitles == ["Mr. Pell"])
+    }
+
+    @Test func howThePieceIsBuiltIsNoScene() async {
+        let reading = await IdeaReader(model: FakeModel.sorting(
+            people: [.init("Bettina", [2])], events: [.init("Two acts", [1]), .init("a waiting room", [2]), .init("the vet comes out", [4])]
+        )).read("Two acts, one room, a waiting room at a vet's. Bettina has a parrot. In act two the vet comes out.")
+        #expect(reading.sceneTitles == ["In act two the vet comes out"])
+        #expect(reading.isWhole)
     }
 
     @Test func rightWordsWinOverAWrongNumber() async {
-        let reading = await IdeaReader(model: FakeModel.sorting(events: [.init("drives up to the harbour", [1]), .init("drives a boat", [1])]))
+        let reading = await IdeaReader(model: FakeModel.sorting(people: [.init("Oren", [1])], events: [.init("drives up to the harbour", [1]), .init("drives a boat", [1])]))
             .read("Oren fixes church organs. Then he drives up to the harbour.")
         #expect(reading.scenes.map(\.pieces) == [[0], [1]])
-        #expect(reading.sceneTitles == ["Oren fixes church organs", "drives up to the harbour"])
+        #expect(reading.sceneTitles == ["Oren fixes church organs", "he drives up to the harbour"])
     }
 
     @Test func whatIsOnNoCardIsLeftOver() async {
@@ -104,17 +152,17 @@ struct IdeaTests {
             await IdeaReader(model: FakeModel.sorting(events: [.init("wins the contest", [1]), .init("steals the soup", [2]), .init("burns the book", [3])])).read(text)
         }
         let moved = await read("It ends when she wins the contest. Before that she steals the soup. Later she burns the book.")
-        #expect(moved.sceneTitles == ["steals the soup", "wins the contest", "burns the book"])
+        #expect(moved.sceneTitles == ["Before that she steals the soup", "It ends when she wins the contest", "Later she burns the book"])
         guard case .said(let words) = moved.scenes[0].order else { Issue.record("Should give the words"); return }
         #expect(moved.told.said(words) == "Before that")
         // Whether this one goes on from the scene that jumped back is not said.
         #expect(moved.scenes[2].order == .unsure)
 
         let last = await read("It ends with how she wins the contest. She steals the soup. Then she burns the book.")
-        #expect(last.sceneTitles == ["steals the soup", "burns the book", "wins the contest"])
+        #expect(last.sceneTitles == ["She steals the soup", "she burns the book", "It ends with how she wins the contest"])
 
         let hinted = await read("She wins the contest. The week before, she steals the soup. Then she burns the book.")
-        #expect(hinted.sceneTitles == ["wins the contest", "steals the soup", "burns the book"])
+        #expect(hinted.sceneTitles == ["She wins the contest", "she steals the soup", "she burns the book"])
         #expect(hinted.scenes.map(\.order) == [.asTold, .unsure, .asTold])
         #expect(hinted.gaps.map(\.kind) == [.order])
     }
@@ -130,16 +178,11 @@ struct IdeaTests {
         #expect(two.doubles == [.init(one: .person(0), other: .person(1))])
     }
 
-    @Test func manyEventsAreJoinedAndGetChaptersOnlyIfEachHasTwoScenes() async {
+    @Test func manyEventsAreJoinedOnlyWhenToldTogether() async {
         let text = (1...16).map { "Oren opens door number \($0)." }.joined(separator: " ")
-        func read(_ runs: [[Int]], _ starts: [Int]) async -> IdeaReading {
-            await IdeaReader(model: FakeModel.sorting(events: (1...16).map { .init("opens door", [$0]) }, runs: runs, starts: starts)).read(text)
-        }
-        let joined = await read([[1, 2, 9], [3, 4]], [1, 5, 99])
+        let reading = await IdeaReader(model: FakeModel.sorting(people: [.init("Oren", [1])], events: (1...16).map { .init("opens door", [$0]) }, runs: [[1, 2, 9], [3, 4]])).read(text)
         // Nine was not told next to one and two, so it stays apart.
-        #expect(joined.scenes.map(\.pieces.count) == [2, 2] + Array(repeating: 1, count: 12))
-        #expect(joined.chapters == [0..<4, 4..<14])
-        #expect(await read([], [2]).chapters == [])
+        #expect(reading.scenes.map(\.pieces.count) == [2, 2] + Array(repeating: 1, count: 12))
     }
 
     @Test(arguments: [IdeaProblem.switchedOff, .downloading, .notThisMac, .unsupportedLanguage])
@@ -161,7 +204,7 @@ struct IdeaTests {
             answer.things = [.init("Oren", [1])]
             return answer
         }).read(text)
-        #expect(text.split(separator: " ").count > 1900)
+        #expect(text.split(separator: " ").count > 1900 && reading.isLong)
         #expect(reading.peopleTitles == ["Oren"])
         #expect(reading.unread.map(\.problem) == [.refused])
         #expect(reading.isWhole && !reading.leftOver.isEmpty)

@@ -90,11 +90,6 @@ enum Ask {
         No idea what he wants yet | 7
         """
 
-    static let chapters = """
-        These are the scenes of a story in order. Write the numbers of the scenes where a new chapter should begin, on one line. \
-        A chapter holds several scenes that belong together. Write only numbers.
-        """
-
     // MARK: Reading the lines
 
     private static func fields(_ text: String) -> [[String]] {

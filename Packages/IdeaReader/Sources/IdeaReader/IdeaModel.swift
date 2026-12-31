@@ -21,8 +21,6 @@ public enum IdeaQuestion: Codable, Hashable, Sendable {
     case together([String])
     /// Where the author says they don't know something yet.
     case open([String])
-    /// Where a new chapter begins, given the scenes in story order.
-    case chapters([String])
 }
 
 /// One answer, exactly as the model gave it. Numbers are counted from 1. Unused parts are empty.
@@ -37,10 +35,8 @@ public struct IdeaAnswer: Codable, Hashable, Sendable {
     public var things: [Thing] = []
     /// Events that are one scene.
     public var runs: [[Int]] = []
-    /// Scenes that begin a chapter.
-    public var starts: [Int] = []
-    public init(things: [Thing] = [], runs: [[Int]] = [], starts: [Int] = []) {
-        (self.things, self.runs, self.starts) = (things, runs, starts)
+    public init(things: [Thing] = [], runs: [[Int]] = []) {
+        (self.things, self.runs) = (things, runs)
     }
 }
 

@@ -14,6 +14,8 @@ public struct IdeaReading: Sendable {
 
     public struct Scene: Hashable, Sendable {
         public var title: Range<String.Index>
+        /// The author's sentence goes on after the title. The app then shows an ellipsis, the only thing it adds.
+        public var titleGoesOn: Bool
         /// The model gave no title in the author's words, so these are the first words of the scene.
         public var hasOpeningWordsAsTitle: Bool
         public var pieces: Set<Int>
@@ -48,7 +50,8 @@ public struct IdeaReading: Sendable {
         public var known: Int
     }
 
-    /// Two cards of one telling that share a name, such as Bastian and Bastian Orr. Also never joined unasked.
+    /// Two cards of one telling that may be the same: they share a name, such as Bastian and Bastian Orr, or were
+    /// said side by side, as in "a baker, Pim".
     public struct Double: Hashable, Sendable {
         public var one: Subject
         public var other: Subject
@@ -66,8 +69,6 @@ public struct IdeaReading: Sendable {
     public var places: [Card] = []
     /// In story order, as far as that is known.
     public var scenes: [Scene] = []
-    /// Runs of scenes. Empty unless there is enough for at least two.
-    public var chapters: [Range<Int>] = []
     public var gaps: [Gap] = []
     public var matches: [Match] = []
     public var doubles: [Double] = []
@@ -82,8 +83,13 @@ public struct IdeaReading: Sendable {
         return told.pieces.indices.filter { !all.contains($0) }
     }
 
+    /// Everything was read and there was nobody, no place and no event in it, as in an idea that is only a mood.
+    public var isOnlyWords: Bool { people.isEmpty && places.isEmpty && scenes.isEmpty && unread.isEmpty }
+    /// Long tellings come out poorly, and the app should say so.
+    public var isLong: Bool { told.words.count > IdeaReader.comfortable }
+
     public func title(_ card: Card) -> String { told.said(card.title) }
-    public func title(_ scene: Scene) -> String { told.said(scene.title) }
+    public func title(_ scene: Scene) -> String { told.said(scene.title) + (scene.titleGoesOn ? "…" : "") }
 }
 
 /// A person, place or scene that is already in the project.

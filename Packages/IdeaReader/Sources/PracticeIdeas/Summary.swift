@@ -26,10 +26,10 @@ extension IdeaReading {
             }
             lines.append("Scene \(index + 1): \(title(scene)) [\(order)]\(scene.hasOpeningWordsAsTitle ? " [opening words]" : "")\n    \(words(scene.pieces))")
         }
-        for chapter in chapters { lines.append("Chapter: scenes \(chapter.lowerBound + 1) to \(chapter.upperBound)") }
         for gap in gaps { lines.append("Gap: \(gap.kind) in “\(told.said(gap.piece))”") }
         for double in doubles { lines.append("Question: is \(known[index(double.one)].title) the same as \(known[index(double.other)].title)?") }
         for part in unread { lines.append("Not read: pieces \(part.pieces.lowerBound + 1) to \(part.pieces.upperBound), \(part.problem.rawValue)") }
+        if isOnlyWords { lines.append("Nothing concrete was told.") }
         lines.append("Left over: \(words(Set(leftOver)))")
         return lines.joined(separator: "\n")
     }

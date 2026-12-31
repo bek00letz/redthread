@@ -2,11 +2,13 @@ import Foundation
 
 /// Sorts what an author said. It never fails: what could not be sorted is left over, with the reason.
 public struct IdeaReader: Sendable {
+    /// About as many words as Apple's model sorts well. More is read a part at a time, with poorer scenes.
+    public static let comfortable = 300
+
     private let model: (any IdeaModel)?
-    /// About as many words as Apple's model sorts well at once.
     private let most: Int
 
-    public init(model: (any IdeaModel)?, most: Int = 300) {
+    public init(model: (any IdeaModel)?, most: Int = comfortable) {
         (self.model, self.most) = (model, most)
     }
 
@@ -24,16 +26,16 @@ public struct IdeaReader: Sendable {
         }
         var sorter = Sorter(told: reading.told)
         for part in parts(of: reading.told) { await sort(part, into: &sorter, &reading) }
+        sorter.dropPlacesAmongPeople()
+        let people = sorter.joinDescriptions(.person), sites = sorter.joinDescriptions(.place)
+        sorter.dropMoods()
         reading.places = sorter.cards(.place)
-        // The model sometimes lists a hotel among the people too.
-        let places = Set(reading.places.map { Told.plain(reading.title($0)) })
-        reading.people = sorter.cards(.person).filter { !places.contains(Told.plain(reading.title($0))) }
+        reading.people = sorter.cards(.person)
         reading.scenes = sorter.ordered()
-        reading.chapters = await chapters(of: reading)
         reading.gaps += sorter.gaps + reading.scenes.filter { $0.order == .unsure }.map { .init(piece: $0.pieces.min()!, kind: .order) }
         reading.matches = matches(of: reading, known)
-        reading.doubles = doubles(of: reading.people.map(reading.title), IdeaReading.Subject.person)
-            + doubles(of: reading.places.map(reading.title), IdeaReading.Subject.place)
+        reading.doubles = doubles(of: reading.people.map(reading.title), people, IdeaReading.Subject.person)
+            + doubles(of: reading.places.map(reading.title), sites, IdeaReading.Subject.place)
         reading.dropped = sorter.dropped
         return reading
     }
@@ -81,16 +83,6 @@ public struct IdeaReader: Sendable {
         }
     }
 
-    /// Only with enough scenes, and only if every chapter gets at least two.
-    private func chapters(of reading: IdeaReading) async -> [Range<Int>] {
-        guard reading.scenes.count >= 8,
-              let answer = try? await ask(.chapters(reading.scenes.map(reading.title))) else { return [] }
-        let count = reading.scenes.count
-        let starts = [0] + Set(answer.starts.map { $0 - 1 }).filter { (1..<count).contains($0) }.sorted()
-        let runs = zip(starts, starts.dropFirst() + [count]).map { $0..<$1 }
-        return runs.count > 1 && runs.allSatisfy { $0.count > 1 } ? runs : []
-    }
-
     /// A new card that shares a name with one already there, or whose title is among the words of its card.
     private func matches(of reading: IdeaReading, _ known: [KnownCard]) -> [IdeaReading.Match] {
         func matches(_ card: IdeaReading.Card, _ kind: KnownCard.Kind, _ subject: IdeaReading.Subject) -> [IdeaReading.Match] {
@@ -104,9 +96,11 @@ public struct IdeaReader: Sendable {
             + reading.places.enumerated().flatMap { matches($1, .place, .place($0)) }
     }
 
-    private func doubles(of titles: [String], _ subject: (Int) -> IdeaReading.Subject) -> [IdeaReading.Double] {
+    private func doubles(of titles: [String], _ found: [(Int, Int)], _ subject: (Int) -> IdeaReading.Subject) -> [IdeaReading.Double] {
         titles.indices.flatMap { one in
-            titles.indices.filter { $0 > one && Told.shareAName(titles[one], titles[$0]) }.map { .init(one: subject(one), other: subject($0)) }
+            titles.indices.filter { other in
+                other > one && (Told.shareAName(titles[one], titles[other]) || found.contains { $0 == (one, other) })
+            }.map { .init(one: subject(one), other: subject($0)) }
         }
     }
 
