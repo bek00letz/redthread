@@ -47,10 +47,19 @@ public final class HoleQuestions: QuestionSource {
             // business in what this Mac remembers, so they only leave a number behind.
             let mark = hole.words.utf8.reduce(UInt64(0xCBF2_9CE4_8422_2325)) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
             return OwnQuestion(
-                id: "hole \(hole.block) \(String(mark, radix: 36))", hole.words, raisedBy: words, in: hole.section,
+                id: "hole \(hole.block) \(String(mark, radix: 36))", Self.withCapital(hole.words), raisedBy: words, in: hole.section,
                 about: contents.subject(of: section.owner(of: hole.block), in: project)
             )
         }
+    }
+}
+
+extension HoleQuestions {
+    /// As the author wrote it, and never rephrased. It only begins with a capital, because it stands by itself here. What isn't
+    /// a question gets no question mark.
+    static func withCapital(_ words: String) -> String {
+        guard let first = words.firstIndex(where: { $0.isLetter || $0.isNumber }) else { return words }
+        return words[..<first] + words[first].uppercased() + words[words.index(after: first)...]
     }
 }
 

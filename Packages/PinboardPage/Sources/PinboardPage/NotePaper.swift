@@ -10,6 +10,8 @@ final class NotePaper: NSView {
     let editor: JottingEditor
     var strip: PinFace.Strip? { didSet { needsLayout = true; needsDisplay = true } }
     var isFramed = true
+    /// The accent around it says which one is being written, among others. Where there is only this one, nobody needs that.
+    var isAlone = false { didSet { needsDisplay = true } }
 
     init(_ session: ProjectSession, _ clipboard: Clipboard) {
         editor = JottingEditor(session, clipboard: clipboard, margin: PinFace.noteMargin, ink: (PinFace.noteFont, PinColor.noteInk))
@@ -36,6 +38,7 @@ final class NotePaper: NSView {
         if let strip { PinFace.draw(strip, CGRect(x: 0, y: bounds.height - PinFace.Strip.height, width: bounds.width, height: PinFace.Strip.height)) }
         NSGraphicsContext.restoreGraphicsState()
         guard isFramed else { return }
+        if isAlone { return PinFace.drawEdge(bounds) }
         PageColor.line.setStroke()
         let line = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.25, dy: 1.25), xRadius: 11, yRadius: 11)
         line.lineWidth = 2.5

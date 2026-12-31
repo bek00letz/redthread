@@ -115,9 +115,8 @@ public final class AskMeController: NSViewController {
         question = new
         guard let new else { return column.show(nil, place: "", mayAskAnother: false) }
         let project = session.project
-        let sentence = project.sections[new.section]?.passage(in: new.raisedBy.block, 0..<Int.max).map { FoundSentence(around: new.raisedBy.range, in: $0.quote) }
         column.show(
-            (new.words, sentence, new.who), place: Contents(project).fullName(of: new.section, in: project),
+            (new.words, QuotedSentence(for: new, in: project), new.who), place: Contents(project).fullName(of: new.section, in: project),
             mayAskAnother: all.joined().contains { $0.id != new.id }
         )
         note.begin(for: new.about, spoken: "Your note. \(new.words)", goingOnIn: pin)

@@ -22,6 +22,7 @@ public final class NewNoteView: NSView {
         self.desk = desk
         paper = NotePaper(desk.session, desk.clipboard)
         super.init(frame: .zero)
+        paper.isAlone = true
         paper.editor.hint = hint
         paper.editor.onLeave = { [weak self] in self?.onLeave() }
         paper.editor.onLeftBehind = { [weak self] in self?.onProblem($0) }

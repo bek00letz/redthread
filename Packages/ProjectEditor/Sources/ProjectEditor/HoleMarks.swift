@@ -5,7 +5,13 @@ import ProjectSession
 /// How a hole looks on the page: its words on a pale ground, its brackets paler than the words. All of its characters are
 /// there and can be reached, because they are the author's own.
 @MainActor
-enum HoleLook {
+public enum HoleLook {
+    /// The ground of a hole, wherever one is shown.
+    public static let tint = NSColor(name: "PageHole") { appearance in
+        var tint = PageColor.line
+        appearance.performAsCurrentDrawingAppearance { tint = tint.withAlphaComponent(appearance.isDark ? 0.2 : 0.16) }
+        return tint
+    }
     static let bracket = NSColor(name: "PageBracket") { $0.isHighContrast ? .labelColor : .tertiaryLabelColor }
 
     /// Only the colour, so nothing on the line moves when the closing bracket makes a hole of it.
@@ -17,10 +23,10 @@ enum HoleLook {
         }
     }
 
-    static func ground(_ frames: [NSRect], _ look: PageLook, in appearance: NSAppearance) {
+    static func ground(_ frames: [NSRect], _ look: PageLook) {
         let radius = max(3, (look.size / 5).rounded()), path = NSBezierPath()
         for frame in frames { path.appendRoundedRect(frame.insetBy(dx: -1, dy: -1), xRadius: radius, yRadius: radius) }
-        PageColor.line.withAlphaComponent(appearance.isDark ? 0.2 : 0.16).setFill()
+        tint.setFill()
         path.fill()
     }
 }
@@ -34,7 +40,7 @@ extension WritingView {
 
     func drawHoles(_ owner: any WritingViewOwner, _ visible: NSRange) {
         let seen = owner.holes.filter { NSRange($0).intersection(visible) != nil }
-        if !seen.isEmpty { HoleLook.ground(seen.flatMap { frames(of: $0, owner.look) }, owner.look, in: effectiveAppearance) }
+        if !seen.isEmpty { HoleLook.ground(seen.flatMap { frames(of: $0, owner.look) }, owner.look) }
     }
 
     /// The hole a click means that offers it for replacing.

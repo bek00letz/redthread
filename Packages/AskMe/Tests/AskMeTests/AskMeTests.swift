@@ -122,17 +122,42 @@ struct AskMeTests {
     @Test("A hole asks in the author's own words, with its exact place, and belongs to its scene")
     func holes() throws {
         let evening = try Evening(holes: Self.holes), source = HoleQuestions(evening.session), all = source.questions()
-        #expect(all.map(\.words) == ["what does the yard smell like?", "Who taught her to swim", "name of the village"])
+        #expect(all.map(\.words) == ["What does the yard smell like?", "Who taught her to swim", "Name of the village"], "With a capital, and otherwise as it was written")
         #expect(all[0].raisedBy.quote == "[what does the yard smell like?]" && all.allSatisfy { $0.who == nil && evening.session.project.stillReads($0.raisedBy) })
         let chapters = evening.session.project.outline.all.map { evening.session.project.sections[$0]! }
         #expect(all.map(\.about) == [.scene(chapters[0].scenes[0].id), .scene(chapters[0].scenes[0].id), .scene(chapters[1].scenes[0].id)])
+    }
+
+    @Test("A question begins with a capital and is never rephrased", arguments: [
+        ("the ferryman’s name", "The ferryman’s name"), ("they argue, she leaves without the letter", "They argue, she leaves without the letter"),
+        ("“who” says that?", "“Who” says that?"), ("élan?", "Élan?"), ("3 boats or 4", "3 boats or 4"), ("…", "…"),
+    ])
+    func capital(_ words: String, _ shown: String) { #expect(HoleQuestions.withCapital(words) == shown) }
+
+    @Test("In the sentence the hole is an empty gap, and one that is nothing else gives way to the sentence before it", arguments: [
+        (["It smelled of [what?], and of the rain that was coming."], 0, "It smelled of a hole, and of the rain that was coming."),
+        // Another sentence, and another hole in the same one.
+        (["Rain. She met [who? where?] in [the town]. He left."], 0, "She met a hole in a hole."), (["She met [who] in [the town]."], 1, "She met a hole in a hole."),
+        (["The boat was late. [They argue, she leaves without the letter]"], 0, "The boat was late."),
+        (["He slept. The boat was late.", "[They argue]"], 0, "The boat was late."), (["The [colour] boat was late.", "“[They argue]”"], 1, "The a hole boat was late."),
+        (["[They argue]", "[She leaves]"], 1, nil), (["[They argue]"], 0, nil),
+    ] as [([String], Int, String?)])
+    func sentence(_ lines: [String], _ number: Int, _ spoken: String?) throws {
+        var project = Project(id: ProjectID(UUID()), title: "Boats"), ids = IdentityMaker()
+        let id = try project.addSection(role: .chapter, title: "One", ids: &ids), header = project.sections[id]!.header
+        func scene(_ lines: [String]) -> ProjectScene { ProjectScene(id: ids.make(), blocks: lines.map { TextBlock(id: ids.make(), text: ExactString($0)) }) }
+        try project.setSection(ProjectSection(header: header, scenes: [scene(["Another scene."]), scene(lines)]))
+        let hole = project.holes[number], words = project.sections[id]!.passage(in: hole.block, hole.range)!
+        let sentence = QuotedSentence(for: OwnQuestion(id: "a", hole.words, raisedBy: words, in: id, about: .section(id)), in: project)
+        #expect(sentence?.spoken == spoken)
+        #expect(sentence?.pieces.contains { if case .raised = $0 { true } else { false } } != true)
     }
 
     @Test("What is jotted down is a yellow note that belongs to the scene, in one undo, and the hole stays open")
     func jotting() throws {
         let evening = try Evening(holes: [Self.holes[0]])
         evening.page.appear()
-        #expect(evening.page.question?.words == "what does the yard smell like?" && evening.pins.isEmpty && evening.page.column.another.isHidden && evening.page.column.never.isHidden)
+        #expect(evening.page.question?.words == "What does the yard smell like?" && evening.pins.isEmpty && evening.page.column.another.isHidden && evening.page.column.never.isHidden)
         let before = evening.session.project.sections
         for letter in "Tar, and wet dog" { try evening.jot(String(letter)) }
         let note = try #require(evening.pins.first)
@@ -271,6 +296,10 @@ struct Pictures {
         person.session.memory.wasAsked(HoleQuestions(person.session).questions()[0].id)
         person.page.appear()
         try write(person, "person-\(name)")
+        let alone = try Evening(holes: [(0, "The boat was late, and nobody said why."), (0, "[they argue, she leaves without the letter]")], tobin: true, appearance: appearance)
+        alone.session.memory.wasAsked("more \(alone.tobin)")
+        alone.page.appear()
+        try write(alone, "alone-\(name)")
         let new = try Evening(appearance: appearance)
         new.page.appear()
         try write(new, "nothing-\(name)")

@@ -44,7 +44,7 @@ final class AskMeColumn: NSView {
     /// - Parameters:
     ///   - asked: nil when there is nothing to ask.
     ///   - place: what the chapter is called.
-    func show(_ asked: (words: String, sentence: FoundSentence?, who: String?)?, place name: String, mayAskAnother: Bool) {
+    func show(_ asked: (words: String, sentence: QuotedSentence?, who: String?)?, place name: String, mayAskAnother: Bool) {
         isAsking = asked != nil
         nothing.isHidden = isAsking
         for part in [question, place, note].compactMap(\.self) as [NSView] { part.isHidden = !isAsking }
@@ -122,7 +122,7 @@ final class PlaceButton: NSButton {
     static let edge: CGFloat = 12
     var onPress: () -> Void = {}
     var scale: CGFloat = 1 { didSet { if scale != oldValue { needsDisplay = true } } }
-    private var sentence: FoundSentence?, name = ""
+    private var sentence: QuotedSentence?, name = ""
     private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
     private static let lines = 4
 
@@ -142,11 +142,9 @@ final class PlaceButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func show(_ new: FoundSentence?, _ name: String) {
-        // A question that stands by itself would only be there twice.
-        sentence = new.flatMap { one in (one.before + one.after).contains { $0.isLetter || $0.isNumber } ? one : nil }
-        self.name = name
-        setAccessibilityLabel([sentence.map { $0.before + $0.words + $0.after }, name].compactMap(\.self).joined(separator: ", "))
+    func show(_ new: QuotedSentence?, _ name: String) {
+        (sentence, self.name) = (new, name)
+        setAccessibilityLabel([sentence?.spoken, name].compactMap(\.self).joined(separator: ", "))
         needsDisplay = true
     }
 
@@ -159,11 +157,37 @@ final class PlaceButton: NSButton {
         guard let sentence else { return nil }
         let style = NSMutableParagraphStyle(), font = PageLook.font((16 * scale).rounded())
         style.lineSpacing = 4
-        let all = NSMutableAttributedString(string: sentence.before, attributes: [.foregroundColor: RowLook.quiet])
-        all.append(NSAttributedString(string: sentence.words, attributes: [.foregroundColor: NSColor.labelColor]))
-        all.append(NSAttributedString(string: sentence.after, attributes: [.foregroundColor: RowLook.quiet]))
+        let all = NSMutableAttributedString()
+        for (index, piece) in sentence.pieces.enumerated() {
+            switch piece {
+            case .words(let words): all.append(NSAttributedString(string: words, attributes: [.foregroundColor: RowLook.quiet]))
+            case .raised(let words): all.append(NSAttributedString(string: words, attributes: [.foregroundColor: NSColor.labelColor]))
+            case .gap:
+                // A full stop or a bracket beside it stays on its line.
+                func joins(_ piece: Int, _ side: (String) -> Character?) -> Bool {
+                    guard sentence.pieces.indices.contains(piece), case .words(let words) = sentence.pieces[piece] else { return false }
+                    return side(words).map { !$0.isWhitespace } ?? false
+                }
+                if joins(index - 1, \.last) { all.append(NSAttributedString(string: "\u{2060}")) }
+                all.append(NSAttributedString(attachment: Self.gap(font)))
+                if joins(index + 1, \.first) { all.append(NSAttributedString(string: "\u{2060}")) }
+            }
+        }
         all.addAttributes([.font: font, .paragraphStyle: style], range: NSRange(location: 0, length: all.length))
         return all
+    }
+
+    /// As a hole looks on the page, and empty: a word or two are missing.
+    private static func gap(_ font: NSFont) -> NSTextAttachment {
+        let size = NSSize(width: (font.pointSize * 3).rounded(), height: (font.ascender - font.descender).rounded(.up)), gap = NSTextAttachment()
+        gap.image = NSImage(size: size, flipped: false) { room in
+            let radius = max(3, (font.pointSize / 5).rounded())
+            HoleLook.tint.setFill()
+            NSBezierPath(roundedRect: room, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        gap.bounds = NSRect(origin: NSPoint(x: 0, y: font.descender.rounded(.down)), size: size)
+        return gap
     }
 
     private var line: NSAttributedString {
