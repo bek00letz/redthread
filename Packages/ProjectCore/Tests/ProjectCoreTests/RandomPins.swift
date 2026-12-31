@@ -87,6 +87,14 @@ extension RandomSession {
         }
     }
 
+    /// Two pins with a thread that has this name on it, so that a new name finds one.
+    mutating func nameThread(_ name: String) throws {
+        while project.board?.pins.count ?? 0 < 2 { try pin() }
+        let two = (project.board?.pins ?? []).suffix(2).map(\.id)
+        let thread = try project.tiePins(two[0], two[1], ids: &ids)
+        try project.labelThread(thread, ExactString("\(name), \(words())"))
+    }
+
     private mutating func pin() throws {
         note("pin")
         let content = try anyContent(), owner = chance(40) ? anyOwner() : nil
@@ -104,10 +112,9 @@ extension RandomSession {
         guard let now = project.board else { throw failure("the pinboard is gone") }
         guard let kind = log.last else { return }
         func isStep(_ names: [String]) -> Bool { names.contains { kind.hasPrefix("\($0) ") } }
-        if !isStep(["pin", "move pins", "change pin", "unpin", "tie pins", "untie pins", "give pin", "take pin", "pins to the front", "undo", "redo"]) {
-            // A new name also goes into the author's own notes, and only there: a clipping is somebody else's words.
-            let isRename = isStep(["rename"]), old = was.withoutNames, new = now.withoutNames
-            if isRename ? old.withoutNoteWords != new.withoutNoteWords : old != new { throw failure("something else changed the pinboard") }
+        // `rename` sees to it that nothing but the name is new.
+        if !isStep(["pin", "move pins", "change pin", "unpin", "tie pins", "untie pins", "give pin", "take pin", "pins to the front", "undo", "redo", "rename"]) {
+            if was.withoutNames != now.withoutNames { throw failure("something else changed the pinboard") }
         }
         if !isStep(["undo", "redo"]) {
             let old = before.belongings, new = project.belongings
@@ -133,15 +140,19 @@ extension RandomSession {
 }
 
 extension Pinboard {
-    fileprivate var withoutNames: Pinboard {
+    /// Without the names on cards, which go along with whoever they show.
+    var withoutNames: Pinboard {
         var board = self
         for index in board.pins.indices { if case .card(let subject, _) = board.pins[index].shows { board.pins[index].shows = .card(subject) } }
         return board
     }
 
-    fileprivate var withoutNoteWords: Pinboard {
+    /// What a new name makes of the board. It goes into the author's own words and only there: a clipping is somebody else's.
+    func renamed(_ old: String, to new: String) -> Pinboard {
+        func words(_ text: ExactString) -> ExactString { ExactString(text.string.replacingOccurrences(of: old, with: new, options: .literal)) }
         var board = self
-        for index in board.pins.indices { if case .note = board.pins[index].shows { board.pins[index].shows = .note("") } }
+        for index in board.pins.indices { if case .note(let text) = board.pins[index].shows { board.pins[index].shows = .note(words(text)) } }
+        for index in board.ties.indices where board.ties[index].kind == nil { board.ties[index].label = words(board.ties[index].label) }
         return board
     }
 }
