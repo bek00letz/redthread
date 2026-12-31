@@ -9,11 +9,14 @@ struct Message: Equatable {
         /// Writing from this Mac, for a file that was changed elsewhere or belongs to another copy.
         case keptApart(String)
         case fileMissing(String)
+        /// The author asked for a copy of writing whose file isn't here.
+        case copyOfUnsaved(String)
     }
 
     enum Action: Equatable {
         case goBack, saveCopy, tryAgain, saveNow, lookOver, whereWasI
         case showInFinder(URL)
+        case openCopy(UnsavedWriting)
 
         var title: String {
             switch self {
@@ -24,6 +27,7 @@ struct Message: Equatable {
             case .lookOver: "Look it over"
             case .whereWasI: MainMenu.lastPlaces
             case .showInFinder: "Show in Finder"
+            case .openCopy: "Open a copy"
             }
         }
     }
@@ -83,6 +87,8 @@ struct Message: Equatable {
                 text: "Part of your unsaved writing is damaged. What could be read is here, and the damaged file is kept.",
                 action: .showInFinder(place)
             )
+        case .elsewhere(let writing):
+            Message(symbol: "clock.arrow.circlepath", text: writing.explanation, action: writing.isReadable ? .openCopy(writing) : nil)
         }
     }
 
@@ -111,6 +117,11 @@ struct Message: Equatable {
             Message(
                 symbol: "questionmark.folder",
                 text: "“\(name)” isn’t where it was. This is your writing as this Mac last had it.", action: .saveNow
+            )
+        case .copyOfUnsaved(let name):
+            Message(
+                symbol: "doc.on.doc",
+                text: "This is a copy of your unsaved writing for \(Quoted.name(name)). The writing itself is kept for that file.", action: .saveNow
             )
         }
     }

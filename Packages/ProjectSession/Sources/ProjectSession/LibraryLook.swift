@@ -190,11 +190,14 @@ actor LibraryShelf {
 
     init(_ folder: URL) { self.folder = folder }
 
-    func load() -> [UUID: LibraryEntry] {
+    func load() -> [UUID: LibraryEntry] { Self.read(folder) }
+
+    /// The entries as they are on disk right now, also for those who can't wait for the shelf.
+    static func read(_ folder: URL) -> [UUID: LibraryEntry] {
         var entries: [UUID: LibraryEntry] = [:]
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasSuffix(".json") {
             guard let id = UUID(uuidString: String(name.dropLast(5))),
-                  let entry = RememberedFile.read(LibraryEntry.self, from: file(id)), !entry.bookmark.isEmpty
+                  let entry = RememberedFile.read(LibraryEntry.self, from: folder.appending(path: name)), !entry.bookmark.isEmpty
             else { continue }
             entries[id] = entry
         }

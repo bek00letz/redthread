@@ -145,7 +145,7 @@ final class ProjectWindowController: NSWindowController {
         if case .readOnly(let reason) = session.package.access { messages.append(.readOnly(reason)) }
         if let passing { messages.append(passing) }
         if let note { messages.append(.note(note)) }
-        if let waiting = session.waiting { messages.append(.waiting(waiting)) }
+        for waiting in session.waiting { messages.append(.waiting(waiting)) }
         if case .broughtBack = session.recovery { messages.append(.broughtBack) }
         if let notice = Message.notices(session.package.notices) { messages.append(notice) }
         let absence = session.absence
@@ -182,6 +182,17 @@ final class ProjectWindowController: NSWindowController {
             // The panel says the same from here on.
             dismiss(message)
             split.showLastPlaces(nil)
+        case .openCopy(let writing):
+            Task {
+                do {
+                    guard let app = AppDelegate.shared else { return }
+                    try app.openUnnamed(try await app.library.copyUnsaved(writing), note: .copyOfUnsaved(writing.name))
+                    dismiss(message)
+                } catch {
+                    guard let window, let failure = error as? LibraryFailure else { return AppDelegate.shared?.present(error) ?? () }
+                    failure.words(about: writing.name, app: Product.name).show(on: window)
+                }
+            }
         case .showInFinder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case nil: break
         }

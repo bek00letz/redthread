@@ -194,12 +194,32 @@ Before a change that touches much of the project, a named version is saved first
 
 - **`standIns`** in the first record names the parts that only stood in for one of the file, with their fingerprints. The file's own takes their place as soon as it can be read. A journal without that list has none.
 - **A chapter the journal says nothing about had not arrived.** Only one it says was deleted is taken out.
-- **A record cut short by a crash is ignored,** and the others count. Any other damage costs only the records it is in, and the whole journal is copied to `Set aside` before its place is used again.
+- **A record cut short by a crash is ignored,** and the others count. Any other damage costs only the records it is in, and the whole journal is copied to `Set aside` before its place is used again, with the pictures beside it.
 - **A journal that can't be read is not an empty one.** It is left where it is and tried again next time.
-- **Each journal says which file it is for:** its address, and the number the drive gave it, which stays when the file is moved. Two copies of one project therefore keep their own writing. Journals from before the number and the fingerprints were written down are still read.
+- **Each journal says which file it is for:** its address, and which file it is: the drive, the number the drive gave it, and when it was made. That stays when the file is moved. The number alone doesn't count, because some drives give the number of a deleted file to the next one. Two copies of one project therefore keep their own writing. Journals from before the number and the fingerprints were written down are still read.
 - **A journal in use is locked,** also for another running copy of the app. The lock ends with the app.
 
 After a crash, the writing in the journal is put back. The window says so and offers the last save, which is an undo. This happens only if every file the journal knows is as it was in one of the journal's own states: as it was read, or as it was saved from here later. If anything else changed one of them, the journal's side becomes a separate project with its pictures. The two are never mixed.
+
+### Whose unsaved writing it is
+
+One rule, in `JournalClaims.claim`, and everything that finds a journal asks it. Every case ends in one of three ways: the writing goes into its file, it becomes a project of its own, or it waits where the author sees it. Nothing waits silently.
+
+| The file it was written for | The file being opened | What becomes of the writing |
+|---|---|---|
+| is this one, or this one took its place | | Goes into it if it fits. Otherwise a project of its own |
+| is in the Trash | stands where it was | The same |
+| is certainly gone | is the only one of the project this Mac knows, so it was moved | The same |
+| is certainly gone | is one of several | A project of its own |
+| is certainly gone | none, at the next launch | A project of its own |
+| is on a drive that is away | any of the same project, or none | Waits. This window and the library say so |
+| is somewhere else, or nobody can say | stands where it was | Waits. This window and the library say so |
+| is somewhere else, or nobody can say | another one | Waits. The library says so |
+
+- **It fits** if every file the journal knows is as it was in one of the journal's own states, as above.
+- **Writing that waits can be opened as a copy.** It stays for its file as well and comes back there.
+- **A journal that has nothing new is no unsaved writing.** It counts only if its file is gone. If the file was gone when the project was closed, the journal says so (`last copy`), and the next launch makes a project of it.
+- **Journals from before these things were written down:** a file known only by its address is looked for in the library and in its folder. Whether anything is new in them follows from the fingerprint of the file's list: a list made of the journal's parts has it only if the file had all of them.
 
 **App:** open the journal, recover, reset, then record as they write. `ProjectSession` does all of this, and the journal is written before every save.
 
@@ -219,13 +239,15 @@ Four rules, each in one place that everything goes through:
 | Open for reading only | Nothing in the file | What the journal still has becomes a project of its own |
 | Open a project without a name | An empty draft folder | Only if nothing was ever written |
 | Open one whose file is gone | Nothing | The app looks for such writing at every launch |
+| Open a copy of writing that waits | Nothing | The writing stays for its file |
+| Throw away writing that waits | Its journal | It went to the Trash as a project first |
 | Save, autosave | The file as it was read | Read back and compared before the exchange. Parts changed elsewhere stop it |
 | Save as, "Save a copy…" | What is at the new place, if the author agreed | Another state of the same project there is kept as a version |
-| Give a project a name | Its draft | The new file was read back and is the one in use |
+| Give a project a name | Its draft | The new file was read back and is the one in use. The draft says so first (`named`), so one that is left over is recognised |
 | The file changed while the project is open | What is in the window | Only if nothing is unsaved. Otherwise the author chooses. A part the file has and can't give yet stays as it is in the window |
-| Go back to the last save | What is in the window | It is kept as a version first. Without one nothing changes |
-| Bring back a version, replace everywhere | Text | A version first |
-| Close a project with a name | Its journal | Everything is in the file. If the file is gone, the unsaved project becomes one without a name first |
+| Go back to the last save | What is in the window | It is kept as a version first. Without one nothing changes: until the author has the file in the window, no save from here goes over it |
+| Bring back a version, replace everywhere | Text | A version first. What the version lists and has no words for stays as it is |
+| Close a project with a name | Its journal | Everything is in the file, and the file is there. If it is gone, the project becomes one without a name first, also if everything had been saved |
 | Close one without a name | Draft, journal, notes about its origin | The author chose "Delete", and it went to the Trash with its newest words. Or it was blank |
 | Close without an answer, or if saving failed | Nothing | It is there again at the next launch |
 | Quit | Journals of what is in a file | First every project is made safe, then all are closed. If one can't be, none is closed and the app stays |

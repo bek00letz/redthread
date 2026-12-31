@@ -183,7 +183,7 @@ extension ProjectSession {
     @discardableResult
     public func restore(_ old: VersionContents, undoName: String, keeping: String) async throws -> ProjectVersion? {
         guard old.isWhole else { throw VersionFailure.damaged(old.damaged) }
-        return try await goBack(undoName, keeping) { project, _ in project.goBack(to: old.project) }
+        return try await goBack(undoName, keeping) { project, _ in project.goBack(to: old.project, asIn: old.version) }
     }
 
     /// Brings one section back and leaves everything else as it is. `Project.restoreSection` says how.

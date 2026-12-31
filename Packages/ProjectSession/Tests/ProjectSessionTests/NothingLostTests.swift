@@ -216,7 +216,7 @@ struct NothingLostTests {
         let journal = desk.folders.journals.appending(path: "\(id)/journal")
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: journal.path)
         let opened = try OpenedProject.open(url, folders: desk.folders), again = ProjectSession(opened)
-        #expect(opened.waiting == .unreadable)
+        #expect(opened.waiting == [.unreadable])
         try again.type(" LATER")
         try await again.save(to: url)
         await again.close()
@@ -243,7 +243,8 @@ struct NothingLostTests {
         let opened = try #require(try OpenedProject.openUnnamed(id, folders: desk.folders)), again = ProjectSession(opened)
         #expect(again.text(chapter).contains("FIRSTPAGE") && again.project.id == id)
         #expect(again.text(chapter).contains("SECONDPAGE") == (place != "last"))
-        guard case .damaged(let aside)? = opened.waiting else { Issue.record("Nothing was set aside"); return }
+        guard case .damaged(let place)? = opened.waiting.first else { Issue.record("Nothing was set aside"); return }
+        let aside = place.appending(path: "journal")
         #expect(try Data(contentsOf: aside) == bytes)
         await again.close(discarding: true)
         #expect(try Data(contentsOf: aside) == bytes)
@@ -302,7 +303,7 @@ struct NothingLostTests {
         for length in [whole + 1, whole + 64, whole + 66, whole + 90, bytes.count - 1] {
             try bytes.prefix(length).write(to: journal)
             let opened = try #require(try OpenedProject.openUnnamed(id, folders: desk.folders))
-            #expect(opened.waiting == nil && opened.package.project.sections.values.first?.plainText == "FIRSTPAGE\n")
+            #expect(opened.waiting.isEmpty && opened.package.project.sections.values.first?.plainText == "FIRSTPAGE\n")
             desk.letGo()
         }
     }
@@ -468,7 +469,8 @@ struct NothingLostTests {
         for _ in 0..<2 {
             try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: journal.path)
             let again = try desk.open(url)
-            #expect(again.wholeText.contains("UNSAVED") && again.trouble == [.journalStopped] && !again.isSafe)
+            #expect(again.wholeText.contains("UNSAVED") && again.trouble == [.journalStopped])
+            #expect(again.isSafe, "The journal from before has all of it")
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: journal.path)
             desk.letGo()
         }
@@ -492,7 +494,7 @@ struct NothingLostTests {
         try FileManager.default.createDirectory(at: drafts, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: drafts.path)
         let opened = try OpenedProject.open(url, folders: desk.folders), again = ProjectSession(opened)
-        #expect(opened.waiting == .noRoom && again.wholeText.contains("FROMTHERE"))
+        #expect(opened.waiting == [.noRoom] && again.wholeText.contains("FROMTHERE"))
         try again.type(" More.")
         try await again.save(to: url)
         await again.close()

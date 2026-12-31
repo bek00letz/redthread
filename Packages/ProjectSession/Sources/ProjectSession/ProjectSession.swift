@@ -76,7 +76,7 @@ public final class ProjectSession {
     public private(set) var history = ProjectHistory()
     public let recovery: OpenedProject.Recovery
     /// Writing from before that could not be brought back this time.
-    public let waiting: OpenedProject.Waiting?
+    public let waiting: [OpenedProject.Waiting]
     /// Only shows something, such as an older version. It has no file and no journal, and nothing can be written in it.
     public let isOnlyLooking: Bool
     /// A copy to try things on, with an undo of its own. Nothing of it is kept until it is adopted.
@@ -114,6 +114,12 @@ public final class ProjectSession {
     /// What the journal holds. Nil if it could not be written yet.
     private var recordedProject: Project?
     private var recordedState: String?
+    /// What the journal from before still has, whole, as long as there was no room to begin it again. Nil once there was.
+    private var heldFromBefore: Project?
+    /// Whether the file is there, as far as was seen when it last mattered.
+    private var fileState = FileState.there
+
+    private enum FileState { case there, gone, unsure }
     private let journalFolder: URL?
     private var recording: Task<Void, Never>?
     private var isMemoryUnsaved = false
@@ -150,6 +156,7 @@ public final class ProjectSession {
         journal = JournalKeeper(opened.journal)
         journalFolder = opened.journal.folder
         recordedProject = opened.isJournalBehind ? nil : opened.package.project
+        heldFromBefore = opened.isJournalBehind ? opened.package.project : nil
         recordedState = opened.package.savedState
         self.ids = ids
         savedProject = opened.isNew || opened.package.savedState != nil ? opened.package.project : nil
@@ -182,7 +189,7 @@ public final class ProjectSession {
         isOnlyLooking = !isTrial
         self.isTrial = isTrial
         recovery = .nothing
-        waiting = nil
+        waiting = []
         isUnnamed = true
         memory = WindowMemory()
         self.folders = folders
@@ -230,7 +237,17 @@ public final class ProjectSession {
     /// Whether the file has everything that is here. Parts can be missing in it that the author did not change: they
     /// stand in for some that are still on their way (`ProjectPackage.keepOpenParts`). The journal has those, so they are
     /// no reason to save, which could get in the way of what is coming.
-    private var isAllInFile: Bool { !hasUnsavedChanges && !package.holdsPartsNotInFile }
+    ///
+    /// Something can also have deleted the file since. Then nothing is in it (`lookForFile`).
+    private var isAllInFile: Bool { !hasUnsavedChanges && !package.holdsPartsNotInFile && fileState == .there }
+
+    /// Looks whether the file is still there, before anything depends on it that can't be undone. A drive that doesn't
+    /// answer doesn't hold up closing. The journal then stays, as if the file was gone.
+    func lookForFile() async {
+        guard !isUnnamed, isEditable, let url = package.location else { return }
+        let isGone = await Background.run(for: .seconds(2)) { JournalClaims.isGone(url.path) }
+        fileState = isGone.map { $0 ? .gone : .there } ?? .unsure
+    }
 
     /// Whether to save before this is closed. If the journal can't be written, only the file is left for everything.
     public var needsSaving: Bool { hasUnsavedChanges || !isAllInFile && trouble.contains(.journalStopped) }
@@ -467,6 +484,7 @@ public final class ProjectSession {
             try await journal.record(package, for: isUnnamed ? nil : package.location)
             recordedProject = package.project
             recordedState = package.savedState
+            heldFromBefore = nil
             settle(.journalStopped, isGone: true)
         } catch {
             settle(.journalStopped, isGone: false)
@@ -484,10 +502,11 @@ public final class ProjectSession {
         return package
     }
 
-    /// Whether everything here would survive if the app were gone now: it is in the file or in the journal.
+    /// Whether everything here would survive if the app were gone now: it is in the file or in the journal, also in the
+    /// one from before.
     public var isSafe: Bool {
         !isEditable || isAllInFile || recordedProject == project && !trouble.contains(.journalStopped)
-            || isUnnamed && isBlank
+            || heldFromBefore == project || isUnnamed && isBlank
     }
 
     /// The project's file is in the Trash, where it would go with everything else.
@@ -506,14 +525,16 @@ public final class ProjectSession {
             goingBack?.saved = saved
             return
         }
-        let previous = project, known = package.lateParts
+        let previous = project, known = package.lateParts, earlierState = package.savedState
         package.adoptFile(of: saved)
         // Chapters that arrived while the project was open. An undo must not take them out again.
         let late = package.lateParts.subtracting(known)
         if !late.isEmpty { history.takeIn { [package] in package.addLateParts(late, to: &$0) } }
         savedProject = saved.project
+        fileState = .there
         // The journal now has to start from the new file, even if nothing is typed again.
         schedule()
+        if isNamed, isUnnamed, let url = saved.location { folders.noteNamed(project.id, at: url, state: earlierState) }
         if isNamed, let url = saved.location { note(url) }
         if isNamed, isUnnamed {
             isUnnamed = false
@@ -578,14 +599,16 @@ public final class ProjectSession {
         await flush()
         isClosed = true
         if isUnnamed { return await closeUnnamed(discarding) }
-        if !isAllInFile, !isQuitting, let url = package.location, JournalClaims.isGone(url.path) {
+        await lookForFile()
+        // Also with everything saved: the file that had it is gone, so this is the last there is of it.
+        if fileState == .gone, !isQuitting, !isBlank {
             let apart = await Task.detached { [package, folders] in try? OpenedProject.setApart(package, folders: folders) }.value
             await finishClosers()
-            await journal.close(removing: apart != nil)
+            await journal.close(removing: apart != nil, isLastCopy: true)
             return apart
         }
         await finishClosers()
-        await journal.close(removing: isAllInFile)
+        await journal.close(removing: isAllInFile, isLastCopy: fileState == .gone && !isBlank)
         return nil
     }
 

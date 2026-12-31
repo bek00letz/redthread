@@ -187,6 +187,44 @@ struct VersionAndJournalTests {
         #expect(try ProjectPackage.open(file).notices == [])
     }
 
+    @Test("A damaged journal is set aside with the pictures that exist only beside it")
+    mutating func damagedWithPictures() throws {
+        var journal = try RecoveryJournal(folder: journalFolder)
+        try journal.reset(to: package)
+        let name = try insertPicture(8)
+        try journal.record(package)
+        // The record that names the picture is the damaged one, so nothing else knows of it.
+        let place = journalFolder.appending(path: "journal")
+        var bytes = try Data(contentsOf: place)
+        bytes[bytes.count - 20] ^= 0x41
+        try bytes.write(to: place)
+
+        var second = try RecoveryJournal(folder: journalFolder, setAside: folder.file("Set aside"))
+        try second.reset(to: try ProjectPackage.open(file))
+        let aside = try #require(second.setAside)
+        #expect(try Data(contentsOf: aside.appending(path: "journal")) == bytes)
+        #expect(try Data(contentsOf: aside.appending(path: "pictures/\(name)")) == smallPicture(8))
+    }
+
+    @Test("The finished file of a save that still runs is nobody's leftover")
+    mutating func saveStillRunning() throws {
+        let arriving = folder.file("Arriving"), id = package.project.id
+        try FileManager.default.createDirectory(at: arriving, withIntermediateDirectories: true)
+        // One from an earlier build, and one that another running copy of the app is saving right now.
+        let old = arriving.appending(path: "\(id)"), running = arriving.appending(path: "\(id)-\(UUID().uuidString)")
+        for place in [old, running] { try FileManager.default.copyItem(at: file, to: place) }
+        let handle = open(running.path, O_RDONLY)
+        #expect(flock(handle, LOCK_EX | LOCK_NB) == 0)
+        #expect(ProjectPackage.interruptedSave(of: id, in: arriving)?.lastPathComponent == old.lastPathComponent)
+        ProjectPackage.forgetInterruptedSave(of: id, in: arriving)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: arriving.path) == [running.lastPathComponent])
+        // That app is gone. Now it is one.
+        close(handle)
+        #expect(ProjectPackage.interruptedSave(of: id, in: arriving)?.lastPathComponent == running.lastPathComponent)
+        ProjectPackage.forgetInterruptedSave(of: id, in: arriving)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: arriving.path).isEmpty)
+    }
+
     @Test("A crash between saving and clearing the journal offers nothing old")
     mutating func savedAlready() throws {
         var journal = try RecoveryJournal(folder: journalFolder)

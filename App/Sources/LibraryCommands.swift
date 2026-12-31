@@ -8,6 +8,9 @@ extension LibraryListController {
     // MARK: Opening
 
     func open(_ project: LibraryProject) {
+        if project.opensCopy { return openCopy(project) }
+        // It can't be read right now, so there is nothing to open. Perhaps it can by now.
+        if project.isOnlyWriting { return refresh() }
         if project.isMissing { return find(project) }
         // Pressed twice, it still opens once.
         guard opening[project.id] == nil else { return }
@@ -20,6 +23,7 @@ extension LibraryListController {
                 explain(error, project.shownTitle)
                 refresh()
             }
+        case .waiting: break
         case .file:
             let library = self.library, id = project.id
             opening[id] = Task { [weak self] in
@@ -46,6 +50,20 @@ extension LibraryListController {
         }
     }
 
+    /// The author goes on with writing whose file isn't here. That stays where it is and comes back in its own file later.
+    func openCopy(_ project: LibraryProject) {
+        guard let writing = project.unsaved else { return }
+        Task {
+            do {
+                try AppDelegate.shared?.openUnnamed(try await library.copyUnsaved(writing), note: .copyOfUnsaved(project.shownTitle))
+                view.window?.close()
+            } catch {
+                explain(error, project.shownTitle)
+                refresh()
+            }
+        }
+    }
+
     private static func openDocument(_ url: URL) async throws {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
             NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
@@ -56,7 +74,7 @@ extension LibraryListController {
 
     /// The button in a row that needs something.
     func help(_ project: LibraryProject) {
-        if project.isMissing { find(project) } else { refresh() }
+        if project.opensCopy { openCopy(project) } else if project.isMissing, !project.isOnlyWriting { find(project) } else { refresh() }
     }
 
     // MARK: Adding and finding
@@ -137,10 +155,12 @@ extension LibraryListController {
     @objc func redo(_ sender: Any?) { undoer.redo() }
 
     func moveToTrash(_ project: LibraryProject) {
-        guard !project.isMissing, let window = view.window else { return NSSound.beep() }
+        guard !project.isMissing || project.isOnlyWriting, let window = view.window else { return NSSound.beep() }
         let alert = NSAlert(), title = Quoted.name(project.shownTitle)
         alert.messageText = "Move \(title) to the Trash?"
-        if let url = project.url {
+        if project.isOnlyWriting {
+            alert.informativeText = "This is writing that is only on this Mac. Until you empty the Trash you can get it back. Its file, if there still is one, isn’t touched."
+        } else if let url = project.url {
             let folder = Quoted.name(url.deletingLastPathComponent().lastPathComponent)
             alert.informativeText = "This moves its file, \(Quoted.name(url.deletingPathExtension().lastPathComponent)) in \(folder). Until you empty the Trash you can put it back."
         } else {
@@ -181,10 +201,15 @@ extension LibraryListController {
 
     /// The one list of what can be done with a project, for the menu of its row and for VoiceOver.
     private func offers(_ project: LibraryProject) -> [[Offer]] {
-        let hasFile = project.url != nil
+        let hasFile = project.url != nil && !project.isOnlyWriting
         var first: [Offer] = [], second: [Offer] = []
+        if project.opensCopy { first.append(Offer(title: "Open a copy", note: "The writing stays kept for its file", key: "\r") { $0.openCopy($1) }) }
+        if project.isOnlyWriting {
+            second.append(Offer(title: "Move to the Trash…", note: "Only the writing on this Mac") { $0.moveToTrash($1) })
+            return [first, second].filter { !$0.isEmpty }
+        }
         if project.isMissing {
-            first.append(Offer(title: "Find it…", key: "\r") { $0.find($1) })
+            first.append(Offer(title: "Find it…", key: project.opensCopy ? "" : "\r") { $0.find($1) })
         } else {
             first.append(Offer(title: "Open", key: "\r") { $0.open($1) })
             if hasFile { first.append(Offer(title: "Show in Finder") { $0.showInFinder($1) }) }

@@ -24,6 +24,7 @@ public enum Departure {
         for book in books {
             // The journal first, because it is quick and enough.
             await book.session.flush()
+            await book.session.lookForFile()
             if book.session.needsSaving, !(book.session.isUnnamed && book.session.isBlank) { try? await book.save() }
             await book.session.flush()
         }
@@ -47,6 +48,7 @@ public enum Departure {
     public static func mayClose(_ session: ProjectSession, isUnwanted: Bool) async -> Bool {
         if isUnwanted { return true }
         await session.flush()
+        await session.lookForFile()
         return session.isSafe
     }
 }

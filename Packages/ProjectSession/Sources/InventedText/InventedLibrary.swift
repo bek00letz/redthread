@@ -8,14 +8,17 @@ import ProjectSession
 extension InventedText {
     private static func entry(
         _ title: String, _ state: LibraryProject.State, words: Int? = 48_210, daysAgo: Double = 0, last: String? = "The crossing",
-        url: URL? = nil, movedFrom: URL? = nil, hasTwin: Bool = false
+        url: URL? = nil, movedFrom: URL? = nil, hasTwin: Bool = false, hasUnsaved: Bool = false
     ) -> LibraryProject {
         var ids = IdentityMaker(Dice(UInt64(title.unicodeScalars.reduce(7) { $0 &* 31 &+ $1.value })))
         let project: ProjectID = ids.make(), day = Date.now.addingTimeInterval(-daysAgo * 86_400)
         return LibraryProject(
             id: state == .unnamed ? .unnamed(project) : .file(UUID()), project: project, title: title, author: "", form: .novel, words: words,
             changed: day, lastSection: last, opened: day,
-            url: state == .unnamed ? nil : url ?? URL(filePath: "/Books/\(title).project"), movedFrom: movedFrom, state: state, hasTwin: hasTwin
+            url: state == .unnamed ? nil : url ?? URL(filePath: "/Books/\(title).project"), movedFrom: movedFrom, state: state, hasTwin: hasTwin,
+            unsaved: hasUnsaved ? UnsavedWriting(
+                id: "\(project)", project: project, address: url, place: .away, isNews: true, isReadable: true, title: title, words: words, changed: day
+            ) : nil
         )
     }
 
@@ -29,6 +32,7 @@ extension InventedText {
         ]
         var list = kinds.enumerated().map { entry($1.0, $1.1, words: 1_240 * ($0 + 1), daysAgo: Double($0)) }
         list.append(entry("The Net Shed", .missing(.driveIsAway), daysAgo: 20, url: URL(filePath: "/Volumes/Harbour/The Net Shed.project")))
+        list.append(entry("The Breakwater", .missing(.driveIsAway), daysAgo: 20, url: URL(filePath: "/Volumes/Harbour/The Breakwater.project"), hasUnsaved: true))
         list.append(entry("Ledger", .here, daysAgo: 21, url: URL(filePath: "/Books/Ledger.project"), movedFrom: URL(filePath: "/Desk/Ledger.project")))
         list.append(entry("Tide Tables", .here, daysAgo: 22, url: URL(filePath: "/Books/Tide Tables 2.project"), movedFrom: URL(filePath: "/Books/Tide Tables.project")))
         list.append(entry("The Auction", .here, daysAgo: 23, url: URL(filePath: "/Books/The Auction copy.project"), hasTwin: true))

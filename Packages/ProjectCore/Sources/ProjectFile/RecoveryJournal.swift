@@ -104,7 +104,7 @@ public struct RecoveryJournal: Sendable {
     /// Some of what was in the journal cannot be read. The rest counts, and the whole of it is set aside before
     /// anything is written over it.
     public private(set) var isDamaged = false
-    /// Where the damaged journal was put.
+    /// The folder the damaged journal was put in, with its pictures.
     public private(set) var setAside: URL?
     /// Above this many bytes the records are folded into one.
     package var foldingSize = 4 << 20
@@ -207,7 +207,8 @@ public struct RecoveryJournal: Sendable {
         )
     }
 
-    /// Copies a damaged journal to where it stays, before its place is used again.
+    /// Copies a damaged journal to where it stays, before its place is used again. Its pictures go along, because they
+    /// may be nowhere else, and a damaged record can't say which it needs.
     private mutating func keepDamaged() throws {
         guard isDamaged else { return }
         let files = FileManager.default
@@ -217,7 +218,11 @@ public struct RecoveryJournal: Sendable {
         if !files.fileExists(atPath: copy.path) {
             let partial = asideFolder.appending(path: "\(name).new")
             try? files.removeItem(at: partial)
-            try files.copyItem(at: file, to: partial)
+            try files.createDirectory(at: partial, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try files.copyItem(at: file, to: partial.appending(path: file.lastPathComponent))
+            if files.fileExists(atPath: pictures.path) {
+                try files.copyItem(at: pictures, to: partial.appending(path: pictures.lastPathComponent))
+            }
             try Disk.move(partial, to: copy)
         }
         setAside = copy
@@ -349,7 +354,7 @@ public struct RecoveryJournal: Sendable {
         }
         // Of a damaged file the journal may hold a whole one, also without anything new in it.
         let isRescue = package.access != .editable && package.access.canBeCopied
-        guard hasNews(besides: package.openGaps) || isRescue, var copy = recoverWithoutFile(fallbackID: package.project.id) else { return .nothing }
+        guard hasNews(besides: package.openGaps) && !isAsSaved(package) || isRescue, var copy = recoverWithoutFile(fallbackID: package.project.id) else { return .nothing }
         if copy.project == package.project { return .nothing }
         for id in copy.project.outline.all where copy.project.sections[id] == nil && merged[PartPath.section(id)] == nil {
             guard let section = package.project.sections[id] else { continue }
@@ -476,6 +481,14 @@ public struct RecoveryJournal: Sendable {
             if PartPath.historyYear(from: path) != nil || part.map({ sha256($0.data) }) == read[path] { return false }
             return !isStandIn(path, part) || gaps.contains(path)
         }
+    }
+
+    /// Whether a journal from before it was written down what was read is exactly what its file was then. That file was
+    /// replaced since. But the journal knows the fingerprint of its list of files, and a list made of the journal's own
+    /// parts, and otherwise of what this file lists, has that fingerprint only if nothing else was in it.
+    private func isAsSaved(_ package: ProjectPackage) -> Bool {
+        guard read == nil, let base else { return false }
+        return package.savedState(with: merged.compactMapValues { $0 }) == base
     }
 
     /// The writing history of the journal, with what only the file knows.

@@ -17,6 +17,7 @@ public final class ProjectLibrary {
     private var entries: [UUID: LibraryEntry] = [:]
     private var states: [UUID: LibraryProject.State] = [:]
     private var unnamed: [LibraryProject] = []
+    private var unsaved: [UnsavedWriting] = []
     private var unwritten: Set<UUID> = []
     private var loading: Task<Void, Never>?
     private var looks: [UUID: (number: Int, task: Task<Void, Never>)] = [:]
@@ -66,8 +67,9 @@ public final class ProjectLibrary {
         await loading?.value
     }
 
+    /// What only the app's own folders have: projects without a name, and writing that is in no file.
     private func lookAtUnnamed() async {
-        unnamed = await Background.run { [folders] in LibraryLook.unnamed(in: folders) }
+        (unnamed, unsaved) = await Background.run { [folders] in (LibraryLook.unnamed(in: folders), JournalClaims.unsaved(in: folders)) }
         publish()
     }
 
@@ -291,6 +293,7 @@ public final class ProjectLibrary {
     public func moveToTrash(_ id: LibraryProject.ID, at url: URL?) async throws(LibraryFailure) {
         await load()
         if case .unnamed(let project) = id { return try await trashUnnamed(project) }
+        if case .waiting(let writing) = id { return try await trashUnsaved(writing) }
         let (file, entry) = try entry(id)
         guard let url else { throw .notInTheList }
         let result = await Background.run { [folders, trash] () -> Result<Void, LibraryFailure> in
@@ -311,6 +314,25 @@ public final class ProjectLibrary {
         if let project = ProjectID(entry.project), !entries.values.contains(where: { $0.project == entry.project }) {
             Readings.forget(project, in: folders)
         }
+    }
+
+    /// Opens a way to writing whose file isn't here: a copy of it, as a project without a name. The writing itself stays, and
+    /// comes back in its own file when that does.
+    /// - Returns: the project to open.
+    public func copyUnsaved(_ writing: UnsavedWriting) async throws(LibraryFailure) -> ProjectID {
+        let result = await Background.run { [folders] in
+            Result { try OpenedProject.copy(writing.id, folders: folders) }.mapError { LibraryFailure($0) { .cannotCopy($0) } }
+        }
+        await lookAtUnnamed()
+        return try result.get()
+    }
+
+    private func trashUnsaved(_ writing: String) async throws(LibraryFailure) {
+        let result = await Background.run { [folders, trash] in
+            Result { try OpenedProject.throwAway(writing, folders: folders, trash: trash) }.mapError { LibraryFailure($0) { .cannotTrash($0) } }
+        }
+        await lookAtUnnamed()
+        try result.get()
     }
 
     /// The newest writing may be only in the journal, so it goes into the file before the file goes to the Trash.
@@ -368,7 +390,7 @@ public final class ProjectLibrary {
     }
 
     private func publish() {
-        var found = unnamed + entries.map { id, entry in
+        var apart: [LibraryProject] = [], found = unnamed + entries.map { id, entry in
             let details = entry.details
             return LibraryProject(
                 id: .file(id), project: ProjectID(entry.project), title: details?.title ?? "", author: details?.author ?? "",
@@ -377,8 +399,17 @@ public final class ProjectLibrary {
                 state: states[id] ?? .notCheckedYet
             )
         }
+        for writing in unsaved {
+            // Its row is the one of its file. Where there is none, it has one of its own, so it never waits unseen.
+            if let row = found.firstIndex(where: { $0.unsaved == nil && Self.isFile($0, of: writing) }) {
+                found[row].unsaved = writing
+            } else {
+                apart.append(LibraryProject(writing))
+            }
+        }
         let counts = Dictionary(grouping: found.compactMap(\.project)) { $0 }.mapValues(\.count)
         for index in found.indices { found[index].hasTwin = found[index].project.map { counts[$0, default: 0] > 1 } ?? false }
+        found += apart
         func latest(_ item: LibraryProject) -> Date { item.lastWorkedOn ?? .distantPast }
         found.sort { (latest($0), "\($0.id)") > (latest($1), "\($1.id)") }
         if found == projects { return }
@@ -386,8 +417,24 @@ public final class ProjectLibrary {
         tell()
     }
 
+    private static func isFile(_ row: LibraryProject, of writing: UnsavedWriting) -> Bool {
+        guard case .file = row.id, let url = row.url.map(LibraryLook.path) else { return false }
+        if case .at(let place) = writing.place, !LibraryLook.isInTrash(place) { return url == LibraryLook.path(place) }
+        return url == writing.address.map(LibraryLook.path) && row.state != .here
+    }
+
     private func tell() {
         observers.removeAll { $0.owner() == nil }
         for observer in observers { observer.tell() }
+    }
+}
+
+extension LibraryFailure {
+    fileprivate init(_ error: any Error, _ other: (String) -> LibraryFailure) {
+        switch error {
+        case OpeningFailure.isOpen: self = .isOpen
+        case OpeningFailure.unreadable: self = .notReadable
+        default: self = other(String(describing: error))
+        }
     }
 }

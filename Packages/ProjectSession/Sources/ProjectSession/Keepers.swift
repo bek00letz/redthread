@@ -64,11 +64,12 @@ actor JournalKeeper {
     }
 
     /// Ends the journal. It is only removed when everything in it is safe elsewhere or no longer wanted.
-    func close(removing: Bool) {
+    /// - Parameter isLastCopy: the project's file is gone, so nothing else has what is in here.
+    func close(removing: Bool, isLastCopy: Bool = false) {
         if isClosed { return }
         isClosed = true
         guard let journal else { return }
-        if removing { try? self.journal?.remove() }
+        if removing { try? self.journal?.remove() } else if isLastCopy { JournalClaims.noteLastCopy(in: journal.folder) }
         JournalClaims.release(journal.folder)
     }
 }

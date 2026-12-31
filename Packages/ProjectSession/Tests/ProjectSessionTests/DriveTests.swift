@@ -63,6 +63,61 @@ struct DriveTests {
         await session.close()
     }
 
+    @Test("A stick is lost: the writing is in the library, a copy can be opened, and the stick still gets its own")
+    func lostStick() async throws {
+        let drive = try TestDrive(in: desk.url, system: "ExFAT"), url = drive.url.appending(path: "Novel.project")
+        var first = ProjectPackage(project: try InventedText.novel())
+        try first.save(to: url)
+        let session = try desk.open(url), library = ProjectLibrary(folders: desk.folders)
+        await library.note(url, project: session.project.id, opened: .now)
+        try drive.disconnect()
+        try session.type(" ANHOURSWORK", in: session.chapters[0])
+        await session.flush()
+        #expect(session.isSafe)
+        await session.close(isQuitting: true)
+        desk.letGo()
+        await library.refresh()
+        let row = try #require(library.projects.first), writing = try #require(row.unsaved)
+        #expect(library.projects.count == 1 && row.state == .missing(.driveIsAway) && row.opensCopy, "One row, the one of its file")
+        // Off the list it still doesn't wait unseen.
+        try await library.remove(row.id)
+        #expect(library.projects.map(\.unsaved) == [writing])
+        let copy = try await library.copyUnsaved(writing)
+        #expect(desk.unnamedText().contains("ANHOURSWORK"))
+        desk.letGo()
+        try drive.connect()
+        #expect(try desk.open(url).wholeText.contains("ANHOURSWORK"))
+        #expect(desk.folders.unnamedProjects() == [copy], "The copy is the author's")
+    }
+
+    @Test("The number of a deleted file is given to the next one", arguments: ["ExFAT", "MS-DOS FAT32", "HFS+"])
+    func numbers(_ system: String) async throws {
+        let drive = try TestDrive(in: desk.url, system: system)
+        let one = drive.url.appending(path: "Novel.project"), two = drive.url.appending(path: "Novel copy.project")
+        var first = ProjectPackage(project: try InventedText.novel())
+        try first.save(to: one)
+        try FileManager.default.copyItem(at: one, to: two)
+        let a = try desk.open(one), b = try desk.open(two), chapter = a.chapters[0]
+        try a.type(" ONLYINONE", in: chapter)
+        try b.type(" ONLYINTWO", in: chapter)
+        await a.flush()
+        await b.flush()
+        desk.letGo()
+        try drive.disconnect()
+        try drive.connect()
+        let twoAgain = try desk.open(two), oneAgain = try desk.open(one)
+        #expect(oneAgain.text(chapter).contains("ONLYINONE") && !oneAgain.text(chapter).contains("ONLYINTWO"))
+        #expect(twoAgain.text(chapter).contains("ONLYINTWO") && !twoAgain.text(chapter).contains("ONLYINONE"))
+        await twoAgain.close(isQuitting: true)
+        await oneAgain.close(isQuitting: true)
+        desk.letGo()
+        try FileManager.default.removeItem(at: one)
+        let three = drive.url.appending(path: "Novel third.project")
+        try FileManager.default.copyItem(at: two, to: three)
+        let third = try desk.open(three)
+        #expect(!third.text(chapter).contains("ONLYINONE") && desk.unnamedText().contains("ONLYINONE"))
+    }
+
     @Test("With the Mac's own disk full a book opens with its unsaved writing, and nothing of it goes")
     func ownDiskFull() async throws {
         let drive = try TestDrive(in: desk.url, system: "APFS")

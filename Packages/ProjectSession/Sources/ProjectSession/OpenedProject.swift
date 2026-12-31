@@ -24,6 +24,8 @@ public struct OpenedProject: Sendable {
         case noRoom
         /// Part of it is damaged. What can be read was brought back, and the whole of it was set aside here.
         case damaged(URL)
+        /// It is for another file, which isn't here: that one was moved aside, or its drive isn't connected.
+        case elsewhere(UnsavedWriting)
     }
 
     let package: ProjectPackage
@@ -31,7 +33,8 @@ public struct OpenedProject: Sendable {
     public let recovery: Recovery
     /// Writing that did not fit to the file, each now a project without a name.
     public private(set) var setApart: [ProjectID] = []
-    public private(set) var waiting: Waiting?
+    /// Nothing waits without the author being told, so all of it is in here.
+    public private(set) var waiting: [Waiting] = []
     let memory: WindowMemory
     let folders: WorkFolders
     /// True until the author gives the project a name and place.
@@ -52,9 +55,10 @@ public struct OpenedProject: Sendable {
     ) throws -> OpenedProject {
         var package = try ProjectPackage.open(url)
         let id = package.project.id
+        if !isUnnamed { folders.forgetNamedDraft(id, nowAt: url) }
         let found = JournalClaims.journals(for: id, at: isUnnamed ? nil : url, takesOrphans: takesOrphans, in: folders)
         var recovery = Recovery.nothing, spent: [RecoveryJournal] = [], apart: [ProjectID] = []
-        var waiting: Waiting? = found.isUnreadable ? .unreadable : nil
+        var waiting: [Waiting] = found.isUnreadable ? [.unreadable] : []
 
         func setApart(_ copy: ProjectPackage, from journal: RecoveryJournal) {
             do {
@@ -62,22 +66,29 @@ public struct OpenedProject: Sendable {
                 spent.append(journal)
             } catch {
                 // It stays where it is, and is offered again.
-                waiting = .noRoom
+                if !waiting.contains(.noRoom) { waiting.append(.noRoom) }
                 JournalClaims.release(journal.folder)
             }
         }
         for item in found.journals {
             let journal = item.journal
-            if item.isOwn { journal.fillGaps(in: &package) }
-            switch journal.recover(for: package) {
+            var file = package
+            if item.claim != .beside { journal.fillGaps(in: &file) }
+            if item.claim == .own { package = file }
+            switch journal.recover(for: file) {
             case .nothing:
-                // Otherwise it is all this Mac has of a file that is gone.
-                if item.isOwn || journal.isContained(in: package) { spent.append(journal) } else { JournalClaims.release(journal.folder) }
+                if item.claim == .own || journal.isContained(in: file) {
+                    package = file
+                    spent.append(journal)
+                } else {
+                    // It is all this Mac has of a file that is gone. The library shows it.
+                    JournalClaims.release(journal.folder)
+                }
             case .unsavedChanges(let recovered):
                 var isFirst = true
                 if case .broughtBack = recovery { isFirst = false }
                 // Without a file there is no other copy it could belong to: it goes on from what was found.
-                guard item.isOwn || isUnnamed, isFirst else {
+                guard item.claim != .beside || isUnnamed, isFirst else {
                     // From another copy, or a second one for this file. It can only stand beside it.
                     if let copy = journal.recoverWithoutFile(fallbackID: id) { setApart(copy, from: journal) }
                     continue
@@ -88,6 +99,7 @@ public struct OpenedProject: Sendable {
             case .separateCopy(let copy): setApart(copy, from: journal)
             }
         }
+        waiting += found.waiting.map { .elsewhere($0) }
         if let first = apart.first, case .nothing = recovery { recovery = .keptApart(first) }
 
         // Everything in these journals is in the project or a project of its own. One of them goes on, and the others
@@ -105,11 +117,11 @@ public struct OpenedProject: Sendable {
                 isBehind = true
             }
         }
-        if let place = journal.setAside { waiting = .damaged(place) }
+        if let place = journal.setAside { waiting.append(.damaged(place)) }
         for var old in spent {
             // One that can't be removed is found again, and then it is known to be in the file.
             if !isBehind { try? old.remove() }
-            if let place = old.setAside { waiting = .damaged(place) }
+            if let place = old.setAside { waiting.append(.damaged(place)) }
             JournalClaims.release(old.folder)
         }
         if !isUnnamed {
@@ -163,7 +175,7 @@ public struct OpenedProject: Sendable {
         }
         // Says that this journal belongs to a project without a file.
         try? FileManager.default.createDirectory(at: folders.draftFolder(id), withIntermediateDirectories: true)
-        var apart: [ProjectID] = [], waiting: Waiting? = found.isUnreadable ? .unreadable : nil
+        var apart: [ProjectID] = [], waiting: [Waiting] = found.isUnreadable ? [.unreadable] : []
         for var other in others {
             defer { JournalClaims.release(other.folder) }
             guard let copy = other.recoverWithoutFile(fallbackID: id), copy.project != package.project else { continue }
@@ -171,7 +183,7 @@ public struct OpenedProject: Sendable {
                 apart.append(try setApart(copy, folders: folders))
                 try other.remove()
             } catch {
-                waiting = .noRoom
+                if !waiting.contains(.noRoom) { waiting.append(.noRoom) }
             }
         }
         var isBehind = false
@@ -182,7 +194,7 @@ public struct OpenedProject: Sendable {
             journal.takeUp()
             isBehind = true
         }
-        if let place = journal.setAside { waiting = .damaged(place) }
+        if let place = journal.setAside { waiting.append(.damaged(place)) }
         var opened = OpenedProject(
             package: package, journal: journal, recovery: .nothing,
             memory: WindowMemory.read(folders.place(id)) ?? WindowMemory(), folders: folders, isUnnamed: true
@@ -226,6 +238,41 @@ public struct OpenedProject: Sendable {
         }
         try keepNew(copy, folders: folders)
         return copy.project.id
+    }
+
+    /// Makes a project of its own from writing that waits for a file which isn't here, so the author can go on with it now.
+    /// The writing stays where it is as well: when the file is back, it is brought back there. Asked for again, it is the
+    /// same copy, with whatever was written in it since.
+    static func copy(_ writing: String, folders: WorkFolders) throws -> ProjectID {
+        let folder = folders.journals.appending(path: writing, directoryHint: .isDirectory)
+        guard JournalClaims.claim(folder) else { throw OpeningFailure.isOpen }
+        defer { JournalClaims.release(folder) }
+        guard let id = ProjectID(String(writing.prefix(36))),
+              var copy = try? RecoveryJournal(folder: folder, setAside: folders.setAside).recoverWithoutFile(fallbackID: id)
+        else { throw OpeningFailure.unreadable }
+        var ids = IdentityMaker(SameEveryTime(copy))
+        copy.project = copy.project.duplicated(ids: &ids)
+        if !FileManager.default.fileExists(atPath: folders.draftFile(copy.project.id).path) { try keepNew(copy, folders: folders) }
+        return copy.project.id
+    }
+
+    /// Puts writing that waits for a file in the Trash, as a project that can be opened. What can't be read goes there as
+    /// it is.
+    static func throwAway(_ writing: String, folders: WorkFolders, trash: (URL) throws -> Void) throws {
+        let folder = folders.journals.appending(path: writing, directoryHint: .isDirectory)
+        guard JournalClaims.claim(folder) else { throw OpeningFailure.isOpen }
+        defer { JournalClaims.release(folder) }
+        guard let id = ProjectID(String(writing.prefix(36))),
+              var journal = try? RecoveryJournal(folder: folder, setAside: folders.setAside), !journal.isDamaged,
+              var package = journal.recoverWithoutFile(fallbackID: id)
+        else { return try trash(folder) }
+        let aside = folders.root.appending(path: "Leaving \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: aside) }
+        try FileManager.default.createDirectory(at: aside, withIntermediateDirectories: true)
+        let file = aside.appending(path: "Unsaved writing.\(folders.fileExtension)", directoryHint: .isDirectory)
+        try package.save(to: file)
+        try trash(file)
+        try journal.remove()
     }
 
     /// Saves a project that has no file yet among the app's own. If that fails, only what was made for it goes.

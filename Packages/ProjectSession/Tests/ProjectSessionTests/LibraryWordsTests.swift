@@ -13,13 +13,22 @@ struct LibraryWordsTests {
         let all = InventedText.everyLibraryState().filter { $0.movedFrom == nil && !$0.hasTwin }
         let silent = all.filter { words($0).notes.isEmpty }.map(\.state)
         #expect(silent == [.here, .notCheckedYet])
-        let said = all.flatMap { words($0).notes.map(\.text) }
+        let said = all.filter { $0.unsaved == nil }.flatMap { words($0).notes.map(\.text) }
         #expect(Set(said).count == said.count)
         for item in all {
-            #expect((words(item).remedy == .find) == item.isMissing, "\(item.state)")
+            #expect((words(item).remedy == .find) == (item.isMissing && !item.opensCopy), "\(item.state)")
             #expect(!words(item).title.isEmpty && !words(item).facts.isEmpty)
         }
         #expect(words(all.first { $0.state == .missing(.driveIsAway) }!).notes[0].text.contains("“Harbour”"))
+    }
+
+    @Test("Writing that waits says so beside what became of its file, and offers a copy")
+    func unsaved() throws {
+        let row = try #require(InventedText.everyLibraryState().first { $0.unsaved != nil }), words = words(row)
+        #expect(words.notes.map(\.text) == [
+            "It’s on “Harbour”, which isn’t connected.", "This Mac has unsaved writing for it. You can open that as a copy.",
+        ])
+        #expect(words.remedy == .openCopy)
     }
 
     @Test("A moved file, a renamed one and a second copy say where they are")

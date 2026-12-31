@@ -140,6 +140,16 @@ public struct ProjectPackage: Sendable {
         owned.reduce(into: [:]) { $0[$1] = entries[$1]?.fingerprint }
     }
 
+    /// What `savedState` would be if the file had these parts in place of its own.
+    package func savedState(with parts: [String: JSON]) -> String {
+        var files = listed.filter { !ProjectParts.isPart($0.key) }
+        for (path, part) in parts {
+            let data = part.data
+            files[path] = Manifest.Entry(bytes: data.count, fingerprint: sha256(data))
+        }
+        return sha256(Manifest(format: format, project: project.id, files: files, extras: manifestExtras).json.data)
+    }
+
     /// How every file was when the project was opened or last saved.
     package var filesOnDisk: [String: String] { entries.mapValues(\.fingerprint) }
     package var filesListed: [String: String] { listed.mapValues(\.fingerprint) }
@@ -319,6 +329,23 @@ extension ProjectPackage {
     /// Tells the package its file was moved or renamed while open.
     public mutating func moved(to url: URL) {
         if location != nil { location = url }
+    }
+}
+
+extension Project {
+    /// Makes this project what it was in a version. A version made while a chapter could not be read lists it and has no
+    /// words for it, and one made without the story says nothing of it. Such a part stays as it is now. What the
+    /// version doesn't mention at all wasn't in the project then, and goes.
+    public mutating func goBack(to old: Project, asIn version: ProjectVersion) {
+        let mine = ProjectParts.encode(self), id = self.id
+        let gaps = old.outline.all.filter { old.sections[$0] == nil }.map(PartPath.section)
+            + [PartPath.story, PartPath.decisions].filter { version.parts[$0] == nil }
+        let kept = mine.filter { gaps.contains($0.key) }
+        guard !kept.isEmpty else { return goBack(to: old) }
+        self = ProjectParts.decode(
+            ProjectParts.encode(old).merging(kept) { _, now in now }.mapValues { .success($0) }, fallbackID: id
+        ).project
+        self.id = id
     }
 }
 
@@ -892,11 +919,19 @@ extension ProjectPackage {
         checkOld: (URL) throws -> Void
     ) throws {
         let files = FileManager.default
+        // A name of its own for every save, because another file of the same project can be on its way as well.
+        let copy = copy.deletingLastPathComponent().appending(path: "\(copy.lastPathComponent)-\(UUID().uuidString)", directoryHint: .isDirectory)
         let partial = copy.appendingPathExtension("partial")
-        try files.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
-        for leftover in [partial, copy] { try? files.removeItem(at: leftover) }
-        defer { for leftover in [partial, copy] { try? files.removeItem(at: leftover) } }
-        try files.copyItem(at: staging, to: partial)
+        try files.createDirectory(at: partial, withIntermediateDirectories: true)
+        // As long as this save runs nobody takes the copy for a leftover, in this app or in another copy of it.
+        let lock = Disk.lock(partial)
+        defer {
+            for leftover in [partial, copy] { try? files.removeItem(at: leftover) }
+            if let lock { close(lock) }
+        }
+        for name in try files.contentsOfDirectory(atPath: staging.path) {
+            try files.copyItem(at: staging.appending(path: name), to: partial.appending(path: name))
+        }
         let listing = try Listing(partial)
         for path in listing.files + listing.folders { try Disk.flush(partial.appending(path: path)) }
         // Only a finished copy ever has the name that is looked for.
@@ -920,15 +955,25 @@ extension ProjectPackage {
         folder.appending(path: "\(project)", directoryHint: .isDirectory)
     }
 
-    /// The finished file of a save that was stopped before it arrived. Only of interest when there is no file
-    /// at the project's own address; otherwise that one is complete, and `forgetInterruptedSave` tidies up.
+    /// The finished file of a save that was stopped before it arrived, the newest if there are several. Only of interest
+    /// when there is no file at the project's own address; otherwise that one is complete, and `forgetInterruptedSave`
+    /// tidies up.
     public static func interruptedSave(of project: ProjectID, in safeFolder: URL) -> URL? {
-        let copy = safeCopy(of: project, in: safeFolder)
-        return (try? read(copy))?.access == .editable ? copy : nil
+        leftovers(of: project, in: safeFolder)
+            .filter { $0.pathExtension != "partial" && !Disk.isLocked($0) && (try? read($0))?.access == .editable }
+            .max { modified($0) < modified($1) }
     }
 
+    /// Those of saves that are still running stay.
     public static func forgetInterruptedSave(of project: ProjectID, in safeFolder: URL) {
-        try? FileManager.default.removeItem(at: safeCopy(of: project, in: safeFolder))
+        for copy in leftovers(of: project, in: safeFolder) where !Disk.isLocked(copy) { try? FileManager.default.removeItem(at: copy) }
+    }
+
+    /// Earlier builds gave them no more than the project's own name.
+    private static func leftovers(of project: ProjectID, in safeFolder: URL) -> [URL] {
+        let first = safeCopy(of: project, in: safeFolder).lastPathComponent
+        return ((try? FileManager.default.contentsOfDirectory(atPath: safeFolder.path)) ?? [])
+            .filter { $0.hasPrefix(first) }.map { safeFolder.appending(path: $0, directoryHint: .isDirectory) }
     }
 
     private static func previousPrefix(for target: URL) -> String { ".\(target.lastPathComponent).previous-" }
@@ -1206,7 +1251,7 @@ extension ProjectPackage {
     ) throws -> [Notice] {
         let (old, notices) = project(in: version)
         try makeLargeChange(named: name, reason: .beforeRestore, at: date, ids: &ids) { project, _ in
-            project = old
+            project.goBack(to: old, asIn: version)
         }
         return notices
     }

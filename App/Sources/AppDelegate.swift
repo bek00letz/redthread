@@ -70,14 +70,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Brings one to the front that has no name, opening it first if it isn't.
-    func openUnnamed(_ id: ProjectID) throws {
+    func openUnnamed(_ id: ProjectID, note: Message.Note? = nil) throws {
         let open = NSDocumentController.shared.documents.first {
             ($0 as? ProjectDocument)?.session.map { $0.isUnnamed && $0.project.id == id } == true
         }
         if let open { return open.showWindows() }
         do {
             guard let opened = try OpenedProject.openUnnamed(id, folders: Product.folders) else { return }
-            show(opened)
+            show(opened, note: note)
             showApart(opened.setApart, from: "")
         } catch {
             throw MessageError(openingUnnamed: error)
