@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import InventedText
+import ProjectFile
 import ProjectModel
 import ProjectSession
 
@@ -28,7 +29,7 @@ extension Rehearsal {
         let shelf = Product.folders.root.appending(path: "Books", directoryHint: .isDirectory)
         var urls: [URL] = []
         for project in [try InventedText.long(chapters: 1, wordsPerChapter: 300), try InventedText.novel()] {
-            let url = try file(project, in: shelf)
+            let url = try file(ProjectPackage(project: project), named: project.title.string, in: shelf)
             try await app.library.add(url)
             if kind == "lost and open" { app.openFiles.note(url, project: "\(project.id)") }
             urls.append(url)
