@@ -57,15 +57,19 @@ let result = timeline.consequences(of: .anchor(in: world, to: StoryDate(1924)))
 Rules miss things, so the reading also keeps what looks like a date and wasn't understood, in `TimeReading.unread`. It is on no timeline and raises no question. Only when the anchor moves is it listed, as undecided, with the reason `mayBeADate`. In a memoir it is listed under what stays. That covers
 
 - any number with four digits, or written in words, up to 100 years before or after anything on the timeline of that story world
-- "'42", "April had been cold", "Monday's bread", "the roaring twenties".
+- "'42", "the roaring twenties", and months such as "April had been cold".
 
-A month, a weekday or a decade that was understood but has no place on the timeline is undecided too, with the reason `noYear`, or `said` in speech.
+A date without a year, or a decade, that was understood but has no place on the timeline is undecided too, with the reason `noYear`, or `said` in speech.
+
+Words are named only if the move can make them wrong. A weekday alone never is. A month without a year is named only when the move isn't whole years. "Friday, 7 June" and "29 February" always are.
 
 Left out, each with its reason in `otherUse`: a house ("1911 Mill Lane"), an amount ("1900 people", "1850 metres", "1911%"), money ("paid 1850"), a label ("Room 1812", "Flight 2035"), and a number in a name the memory knows. After "in", "by", "before" and the like only money and measures are left out, because "by 2040 people had forgotten" can be read both ways.
 
-**Still listed though it may be no date:** things counted that aren't in the word list ("2040 cars"), a street or people after "in" or "by", numbers beside words the rules don't know, and every weekday without a date. Answering `.notADate` removes one for good. Answering `.realHistory` or `.anchor` makes it a date. Seasons are not listed: "in winter" is as true in one year as in another.
+**Still listed though it may be no date:** things counted that aren't in the word list ("2040 cars"), a street or people after "in" or "by", and numbers beside words the rules don't know. Answering `.notADate` removes one for good. Answering `.realHistory` or `.anchor` makes it a date. Seasons are not listed: "in winter" is as true in one year as in another.
 
-**App:** fold `noYear` and `mayBeADate` together under one line with a count. *Pride and Prejudice* has 77 months, weekdays and decades without a year, so the list can be long.
+**App:** when the move isn't whole years, fold `noYear` and `mayBeADate` together under one line with a count. *Pride and Prejudice* has 77 months, weekdays and decades without a year, so the list can be long.
+
+**An answer is missing:** "this is a date, and it moves with the story". For a number that was not understood, the author can only say that it is real history, the anchor or no date. It waits for the screens, which decide where it is asked.
 
 **App:** the lists are a look ahead. Once the author begins rewriting, the text is half old and half new, so keep the list of passages from before the first edit and tick them off.
 

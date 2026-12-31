@@ -12,9 +12,9 @@ struct UnreadTests {
     }
 
     /// What is undecided once a story of 2035 is moved to 2044.
-    private func undecided(_ text: String, form: FormID = .novel) async throws -> [String] {
-        let story = try Story(["It was 2035. They liked Ada and Bo.\n\n" + text], form: form), found = await Self.timeline(story).timeline
-        let result = try #require(found.consequences(of: .anchor(in: story.project.worlds[0].id, to: StoryDate(2044))))
+    private func undecided(_ text: String, form: FormID = .novel, from: String = "2035", to: StoryDate = StoryDate(2044)) async throws -> [String] {
+        let story = try Story(["It was \(from). They liked Ada and Bo.\n\n" + text], form: form), found = await Self.timeline(story).timeline
+        let result = try #require(found.consequences(of: .anchor(in: story.project.worlds[0].id, to: to)))
         #expect(found.mismatches.isEmpty)
         return result.undecided.map { $0.passage!.quote.string }
     }
@@ -23,11 +23,21 @@ struct UnreadTests {
         ("They had 2040 in mind.", ["2040"]), ("Berlin, 2036: nobody came.", ["2036"]), ("Her 2031 diary was gone.", ["2031"]),
         ("They planned it for twenty forty and forgot.", ["twenty forty"]), ("In 2040 Mill Lane was flooded.", ["2040"]),
         ("“2040, perhaps,” said Bo.", ["2040"]), ("It closed on 12.04.2036 at last.", ["2036"]), ("It was as cold as in '32.", ["32"]),
-        ("April had been cold.", ["April"]), ("Monday’s bread was hard.", ["Monday"]), ("They liked the roaring twenties.", ["twenties"]),
-        ("On Monday it rained.", ["Monday"]), ("“In May,” said Bo.", ["May"]), ("They came by 2036 roads and tracks.", ["2036"]),
+        ("Back in the nineties it rained.", ["nineties"]), ("They liked the roaring twenties.", ["twenties"]),
+        ("They came by 2036 roads and tracks.", ["2036"]),
     ])
     func isListedWhenTheStoryMoves(_ text: String, _ words: [String]) async throws {
         #expect(try await undecided(text) == words)
+    }
+
+    /// A weekday never stops being true, and a month only when the move isn't whole years.
+    @Test func monthsAndWeekdaysOnlyWhenTheyCanBreak() async throws {
+        let text = "On Monday it rained. April had been cold. Monday’s bread was hard. “In May,” said Bo. “On Friday, 7 June,” said Ada. “On 29 February,” said Bo."
+        #expect(try await undecided(text) == ["Friday, 7 June", "29 February"])
+        #expect(try await undecided(text, from: "3 May 2035", to: StoryDate(2044, 5, 3)) == ["Friday, 7 June", "29 February"])
+        for to in [StoryDate(2044, 6, 3), StoryDate(2035, 5, 9)] {
+            #expect(try await undecided(text, from: "3 May 2035", to: to) == ["April", "May", "Friday, 7 June", "29 February"])
+        }
     }
 
     /// Once a rule understands the year, the words need the author, and the age beside it is known.
