@@ -96,7 +96,120 @@ struct KeptPartsTests {
         #expect(session.cameAfterAll == nil && session.text(book.late).contains("AFTER"))
         #expect(try versions(with: "ONE TWO", book).count == 1)
         await session.close()
-        #expect(desk.journals.isEmpty && desk.folders.unnamedProjects().isEmpty && kept.isEmpty)
+        #expect(desk.journals.isEmpty && desk.folders.unnamedProjects().isEmpty)
+
+        // The very same file once more, on what was written after it.
+        try land(book, isWholeFile: false)
+        session = try desk.open(book.here)
+        #expect(session.cameAfterAll?.isVersion == true && !session.text(book.late).contains("AFTER"))
+        #expect(try versions(with: "AFTER", book).count == 1)
+        await session.close()
+        #expect(kept.isEmpty)
+    }
+
+    enum Landing: CaseIterable { case newerChapter, newerList, newerFile, deletedFile }
+
+    @Test("Whatever lands, also something nobody announced: what was written is a version", arguments: Landing.allCases, [false, true])
+    func anything(_ landing: Landing, isOpen: Bool) async throws {
+        let book = try await book()
+        var session = try desk.open(book.here)
+        try await decide(.press, book, session)
+        try await write("ONE", book, session)
+        var other = try ProjectPackage.open(book.there), ids = IdentityMaker()
+        if landing == .deletedFile {
+            try other.project.deleteSection(book.late)
+        } else {
+            try other.project.type("NEWEST ", replacing: 0..<0, in: book.late, ids: &ids)
+        }
+        try other.save()
+        if !isOpen { await session.close() }
+        func notice() async throws {
+            if !isOpen { return session = try desk.open(book.here) }
+            let fresh = try ProjectPackage.open(book.here)
+            if session.hasToBeKept(before: fresh) { try await session.goBack(to: fresh, keeping: "Before") } else { #expect(session.reload(fresh)) }
+        }
+        if landing == .newerList {
+            // The list first, and the chapter is still the one from here.
+            let mine = try Data(contentsOf: book.here.appending(path: book.path))
+            try land(book, isWholeFile: true)
+            try mine.write(to: book.here.appending(path: book.path))
+            try await notice()
+            #expect(session.package.isWaiting && session.text(book.late).contains("ONE"))
+            if !isOpen { await session.close() }
+        }
+        try land(book, isWholeFile: landing == .newerFile || landing == .deletedFile)
+        try await notice()
+        #expect(try versions(with: "ONE", book).count == 1)
+        if landing == .deletedFile {
+            #expect(session.project.sections[book.late] == nil)
+        } else {
+            #expect(session.text(book.late).hasPrefix("NEWEST") && session.cameAfterAll?.isVersion == true)
+        }
+        #expect(!session.isHeldUp && !session.hasUnsavedChanges)
+        await session.close()
+        #expect(kept.isEmpty)
+        session = try desk.open(book.here)
+        #expect(session.cameAfterAll == nil && kept.isEmpty)
+        #expect(try versions(with: "ONE", book).count == 1, "Once is enough")
+        await session.close()
+    }
+
+    @Test("The app is gone before the save is done: the file is still this Mac's own, so there is nothing to say")
+    func killedSave() async throws {
+        let book = try await book(), session = try desk.open(book.here)
+        try await decide(.press, book, session)
+        try await write("ONE", book, session)
+        try session.type(" UNSAVED", in: book.late)
+        let copy = await session.snapshot()
+        try KeptParts(copy.project.id, at: book.here, in: desk.folders).write(copy)
+        await desk.crash(session)
+        let again = try desk.open(book.here)
+        #expect(again.cameAfterAll == nil && again.text(book.late).contains("UNSAVED"))
+        #expect(try versions(with: "UNSAVED", book).isEmpty && versions(with: "ONE", book).isEmpty)
+        await again.close(isQuitting: true)
+        // And if it lands now, all of it is there.
+        try land(book, isWholeFile: false)
+        let last = try desk.open(book.here)
+        #expect(try versions(with: "UNSAVED", book).count == 1)
+        await last.close()
+    }
+
+    @Test("A chapter the author deletes here doesn't come back", arguments: [false, true])
+    func deletedHere(isReopened: Bool) async throws {
+        let book = try await book()
+        var session = try desk.open(book.here)
+        try await decide(.press, book, session)
+        try await write("ONE", book, session)
+        if isReopened {
+            await session.close()
+            session = try desk.open(book.here)
+        }
+        try session.change("Delete") { project, _ in try project.deleteSection(book.late); return nil }
+        try await session.save(to: book.here)
+        await session.close()
+        #expect(kept.isEmpty)
+        let again = try desk.open(book.here)
+        #expect(again.cameAfterAll == nil && again.project.sections[book.late] == nil)
+        #expect(try versions(with: "ONE", book).isEmpty)
+        await again.close()
+    }
+
+    @Test("This Mac's copy couldn't be written: nobody says that everything is a version", arguments: [false, true])
+    func copyFails(isWholeFile: Bool) async throws {
+        let book = try await book(), session = try desk.open(book.here)
+        try await decide(.press, book, session)
+        try await write("ONE", book, session)
+        let list = try #require(kept.first { $0.hasSuffix("parts.json") })
+        let folder = desk.folders.root.appending(path: "Kept").appending(path: list).deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        try await write("TWO", book, session)
+        await session.close()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+        try land(book, isWholeFile: isWholeFile)
+        let again = try desk.open(book.here)
+        #expect(again.cameAfterAll?.count == 1 && again.cameAfterAll?.isVersion == false)
+        #expect(try versions(with: "ONE", book).count == 1, "What there is of it is brought back")
+        await again.close()
     }
 
     @Test("A picture that was added since comes back with it")
