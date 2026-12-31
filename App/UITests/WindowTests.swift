@@ -273,7 +273,8 @@ final class WindowTests: AppTestCase {
         Thread.sleep(forTimeInterval: 0.4)
         choose("Section", "New part")
         app.typeText("Slack water\r")
-        XCTAssertTrue(row("Slack water").waitForExistence(timeout: 5))
+        // The names in the sidebar wait until the hands rest.
+        wait("The new part has its name") { self.row("Slack water").exists }
         XCTAssertLessThan(row("Slack water").frame.minY, row("A letter under the chair").frame.minY)
         XCTAssertGreaterThan(row("Slack water").frame.minY, row("The crossing").frame.minY)
     }

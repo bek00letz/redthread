@@ -54,7 +54,6 @@ final class SidebarFooter: NSView {
         filter.setAccessibilityIdentifier("LabelFilter")
         filter.target = self
         filter.action = #selector(openFilters)
-        // The sign that the book is being read for the first time goes between the two (docs/DESIGN.md).
         count.fillsLine = true
         let countLine = NSStackView(views: [count, filter])
         countLine.spacing = 4

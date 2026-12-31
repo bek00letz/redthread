@@ -37,6 +37,8 @@ final class ProjectSplitController: NSSplitViewController {
     private var areSidesMoving = false
     private var waitingForSides: [() -> Void] = []
     private var updating: DispatchWorkItem?
+    /// The rows or the count are not yet what the project is.
+    private var isBehind = false
     private var remembering: DispatchWorkItem?
 
     var onMessage: (Message) -> Void = { _ in }
@@ -112,6 +114,7 @@ final class ProjectSplitController: NSSplitViewController {
         host.canAdd = session.isEditable
         // Before the page hears of a change, because the page asks what its chapter is called.
         session.observe(self) { [weak self] change in self?.projectDidChange(change) }
+        session.attention.observe(self) { [weak self] in self?.attentionChanged($0) }
         UndoDesk.shared.follow(session) { [weak self] in self?.viewIfLoaded?.window }
     }
 
@@ -367,16 +370,19 @@ final class ProjectSplitController: NSSplitViewController {
 
     private func projectDidChange(_ change: ProjectSession.Change) {
         let project = session.project, previous = change.previous
-        func shape(_ project: Project) -> [ExactString]? {
+        func shape(_ project: Project, _ isWriting: Bool) -> [ExactString]? {
             guard let id = editor?.section, let section = project.sections[id] else { return nil }
-            return [section.title] + section.scenes.map(\.title)
+            return isWriting ? section.scenes.map { ExactString("\($0.id)") } : [section.title] + section.scenes.map(\.title)
         }
         updating?.cancel()
         if project.sections.isEmpty { find.close() }
-        if change.cause != .edit || project.outline != previous.outline || shape(project) != shape(previous) {
+        // The rows, their names and the count stay as they are until the author rests or turns to the app. Only a row that
+        // comes, goes or moves is there at once, because they did that on purpose.
+        let isWriting = session.attention.state == .writing
+        isBehind = true
+        if change.cause != .edit || project.outline != previous.outline || shape(project, isWriting) != shape(previous, isWriting) {
             updateSidebar()
-        } else {
-            // Letters only change the first words of a scene. The list can wait until the hands rest.
+        } else if !isWriting {
             let work = DispatchWorkItem { [weak self] in self?.updateSidebar() }
             updating = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
@@ -401,7 +407,14 @@ final class ProjectSplitController: NSSplitViewController {
             sidebar.show(contents)
         }
         followCaret()
+        if session.attention.state == .writing { return }
+        isBehind = false
         countWords()
+    }
+
+    private func attentionChanged(_ event: WritingAttention.Event) {
+        if event == .rested || event == .turned, isBehind { updateSidebar() }
+        if event == .turned { closeEmptyBar() }
     }
 
     func authorMoved() {
@@ -466,7 +479,7 @@ final class ProjectSplitController: NSSplitViewController {
         guard let editor else { return }
         let isElsewhere = sidebar.marked?.section != editor.section || sidebar.marked?.scene != editor.scene
         sidebar.mark(editor.section, scene: editor.scene)
-        if isElsewhere { showWords() }
+        if isElsewhere { if session.attention.state == .writing { isBehind = true } else { showWords() } }
         followInInspector()
     }
 

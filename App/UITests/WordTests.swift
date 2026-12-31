@@ -29,7 +29,9 @@ final class WordTests: AppTestCase {
         window.textViews.firstMatch.click()
         app.typeKey(.upArrow, modifierFlags: .command)
         app.typeText("Once, ")
-        window.buttons["Look it over"].firstMatch.click()
+        // The bar was there to be read once. Whoever writes on finds the way back in the menu.
+        assertGoes(text("2 things didn’t come across"), "The bar above the page")
+        choose("File", "Look over chapters and scenes")
         assertComes(rows, "The chapters and scenes")
         rows.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Scene 2, By morning")).firstMatch.click()
         app.typeKey("j", modifierFlags: .command)

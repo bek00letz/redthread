@@ -17,6 +17,8 @@
 - **The editor's boundary is `SectionEditor`:** `show`, `place`, `reveal`, a few commands, and `onMove`. Everything behind it can be replaced.
 - **`WritingAttention` is the one place that knows whether the author is writing or has turned to the app.** Each session has one (`ProjectSession.attention`), and `ProjectSession.change` tells it every letter, wherever it was typed. It says when they `began`, `settled` after four seconds of steady typing, `rested` after five seconds without a letter, and `turned` to the app. `WritingWatch` hears the pointer, clicks, menus, panels, sheets and the window. What else is about the app calls `turned` itself. Whatever would show itself, move or change around the words asks `allows` first, or waits for `rested` and `turned`. Never start a timer of your own for that (`WritingAttentionTests`).
 - **Every text view is a `CheckedView`.** It holds back a mark of spelling or grammar while the author writes, and shows it with the pause. A mark that was there stays. Names of the book are never marked: whoever knows them sets `session.names.words`, with possessives and both apostrophes, and that is all it takes. What the author switches in the Edit menu under Spelling and Substitutions is one set for the whole app (`TypingChoices`), for every view, now and after the next start. Until they switch something, System Settings has the say (`SpellingTests`).
+- **The sidebar and the count are behind while the author writes** (`ProjectSplitController.projectDidChange`), and catch up when they rest or turn. Rows that come, go or move are there at once.
+- **AppKit has no window to tell that a document was edited** (`ProjectDocument.windowControllers`), so it can't write "Edited" under the title. The document itself knows all of it, and saves and asks as always.
 - **What is on the page equals the project** after every keystroke, also in the middle of composing a character. `RandomTypingTests` checks this through the real text view.
 - **Nothing on the main thread waits for the disk** while someone writes.
 - The name, the file type and identifiers come from `Config/Product.xcconfig`, through `App/Support/App.xcconfig` and Info.plist. Swift reads them in `Product`.
@@ -217,7 +219,7 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 
 | What happens | What the author sees |
 |---|---|
-| Crash or power cut | The same line, with everything up to about a second before. A bar offers the last save. |
+| Crash or power cut | The same line, with everything up to about a second before. A bar offers the last save, until something is written. |
 | File changed on another Mac while there is unsaved writing here | Two projects: the file, and the writing from here |
 | File moved or renamed | Nothing. It is followed. |
 | File gone | What this Mac still has, as a project without a name. If that is nothing, its row in the library, with "Find it…" |
@@ -233,7 +235,39 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |
 | A picture can't be removed for certain, because parts are on their way, can't be read or are needed by waiting writing | Nothing changes, and a sheet says which of these it is |
-| Saving fails | A bar that stays until it works, with one thing to do |
+| Saving fails | With the next pause, a bar that stays until it works, with one thing to do |
+
+## Messages
+
+One bar above the page, one message at a time (`MessageQueue`, tested without a window). `Message` has to say its kind, or it doesn't compile. The most important comes first, in the order of `ProjectWindowController.refreshMessages`.
+
+| Kind | When it comes | When it goes |
+|---|---|---|
+| `losing` | At once, in the middle of a word | With the first pause after it is solved |
+| `risk` | At opening, or with the next pause | With the first pause after it is solved, or when the author closes it |
+| `news` | At opening, or once the author turns to the app | At the first letter, for good |
+
+| Message | Kind |
+|---|---|
+| The journal can't be written | `losing` |
+| Neither the file nor this Mac can take the writing | `losing` |
+| A save failed, and this Mac still has the words | `risk` |
+| Can't be saved yet, because a newer one of a part the author wrote in may be on its way | `risk` |
+| In the Trash | `risk` |
+| For reading only | `risk` |
+| Unsaved writing that can't be read now, has no room or is damaged | `risk` |
+| A part that is missing or damaged | `risk` |
+| A part that hasn't arrived, or may not be the latest: without "Keep what is here" nobody can write in it | `risk` |
+| Unsaved writing for another file, which waits in the library too | `news` |
+| Why this window opened: kept apart, the file is missing, a copy of unsaved writing | `news` |
+| The latest writing is back after a crash | `news`. Any change to the book ends it too, because "Go back to last save" would undo that as well |
+| A newer part has arrived after all | `news` |
+| Text is under Not placed, or something else changed the file | `news` |
+| You last wrote here on this day | `news` |
+| What a Word or Pages document brought along | `news`, and only the first time the book is opened |
+| Replaced or removed, a version is saved, chapters and scenes are changed, a file is smaller, a picture is gone, exported, something wasn't pasted, no room for a second page | `news`, for six seconds from when it is seen |
+
+A bar that leaves at the first letter leaves its room behind until the author turns to the app (`MessageBarController.isEmpty`). At the top of a chapter the page would move up otherwise, with the line being written.
 
 ## Checks
 

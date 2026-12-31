@@ -141,6 +141,7 @@ enum Rehearsal {
         for data in pictures { _ = try package.addPicture(data, fileExtension: "png") }
         let url = try file(package, named: value("RehearsalName") ?? "The Salt Ferry", in: Product.folders.root)
         if sample == "away" { return leave(url) }
+        if sample == "newer to come" { try announce(url) }
         show(url)
     }
 
@@ -155,6 +156,16 @@ enum Rehearsal {
             } catch { fatalError("The sample can't be made: \(error)") }
             show(url)
         }
+    }
+
+    /// Another Mac wrote in a chapter and saved. Its list is here, and the chapter itself isn't yet.
+    private static func announce(_ url: URL) throws {
+        var package = try ProjectPackage.open(url), ids = IdentityMaker()
+        guard let id = section("The crossing", in: package.project) else { return }
+        let part = url.appending(path: "sections/\(id).json"), older = try Data(contentsOf: part)
+        try package.project.type("Later: ", replacing: 0..<0, in: id, ids: &ids)
+        try package.save()
+        try older.write(to: part)
     }
 
     private static func show(_ url: URL) {
