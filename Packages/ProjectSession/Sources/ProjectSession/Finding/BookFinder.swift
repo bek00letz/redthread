@@ -50,6 +50,14 @@ public actor BookFinder {
         return result
     }
 
+    /// Reads the sections before anything is typed, so that the first letter is answered as fast as the others.
+    public func prepare(_ project: Project, _ scope: Scope) {
+        let sections = if case .page(let id) = scope { [id] } else { project.outline.all }
+        for id in sections {
+            if let section = project.sections[id] { _ = texts(of: section, project.language(of: id)) }
+        }
+    }
+
     /// Nothing is looked for any more, so nothing has to be kept ready.
     public func rest() { known = [:] }
 
