@@ -404,6 +404,36 @@ struct PictureRoomTests {
         #expect(try book.package.sparePictures(needs: PictureNeeds()).map(\.name) == [book.older])
     }
 
+    @Test("A chapter the author stopped waiting for can still come, so the picture only it shows stays until then")
+    func chapterPassedOver() throws {
+        var book = try Book()
+        // The other Mac puts a picture in that nothing here uses, and only the chapter is late.
+        let only = try book.addUnused(), path = book.file.appending(path: "sections/\(book.chapter).json"), older = try Data(contentsOf: path)
+        try paste(only, removed: false, &book)
+        try book.save()
+        let newer = try Data(contentsOf: path)
+        try older.write(to: path)
+        try book.reopen()
+        #expect(book.package.isWaiting)
+        book.package.keepWhatIsHere()
+        try book.save()
+        #expect(!book.package.isWaiting && book.package.passedOver.count == 1)
+        for day in stride(from: 1.0, through: 90, by: 6) { try book.save(day: day) }
+        #expect(book.has(only) && !book.manifest.contains("unusedPictures"))
+        #expect(throws: PictureDoubt.stillArriving) { try book.package.sparePictures(needs: PictureNeeds()) }
+        var refused = book.package
+        refused.removePictures([only])
+        #expect(throws: PictureDoubt.stillArriving) { try refused.save(options: Book.options(day: 91)) }
+        // It comes after all, and shows its picture.
+        let passed = book.package.passedOver
+        try newer.write(to: path)
+        try book.reopen()
+        book.package.passOver(passed)
+        try book.save(day: 92)
+        #expect(book.package.project.pictures.contains(only) && book.has(only) && book.package.passedOver.isEmpty)
+        #expect(try book.package.sparePictures(needs: PictureNeeds()).contains { $0.name == book.older })
+    }
+
     @Test("A version that is still to come is waited for, however often the book is saved meanwhile")
     func versionToCome() throws {
         var book = try Book()

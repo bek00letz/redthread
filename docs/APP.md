@@ -225,8 +225,9 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 | Unsaved writing for a file that was moved aside | A bar in the window of the file that stands there now, and a row in the library. Both open a copy |
 | File in the Trash while it is open | A bar that says so and offers a copy |
 | A chapter had not arrived from iCloud Drive | A bar that says a part can’t be read. It is taken in with the next save after it arrives |
-| A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so. The new one follows by itself. Until then a save leaves that chapter alone in the file. If the author writes in it, the file can't be saved, the bar says that it was changed somewhere else, and offers a copy. It is the same after the book was closed or the app was gone |
-| The older chapter is still in the file, and the list already announces a newer one | The older one is shown, and a bar says that a newer one seems to be on its way and offers a copy to write in now. Everything else is as in the row above |
+| A chapter of a book that is open was changed on another Mac and has not arrived | It stays on the page as this Mac last had it, and a bar says so and offers "Keep what is here". The new one follows by itself. Until then a save leaves that chapter alone in the file. If the author writes in it, the file can't be saved, and the bar says why, with the same way out. It is the same after the book was closed or the app was gone |
+| The older chapter is still in the file, and the list already announces a newer one | The older one is shown, and a bar says that it may not be the latest. Everything else is as in the row above. If this Mac had read the announced one before, it is an ordinary chapter and nobody has to do anything |
+| The newer chapter comes after the author chose to keep what is here | It is shown, a bar says so, and what they kept is under Older versions |
 | Unsaved writing that can't be read, or has no room | The project opens without it, and a bar says that it is kept |
 | Neither the file nor this Mac can take the writing | A bar that stays, and quitting is refused |
 | Newer format, or a damaged file | Opened for reading, with the reason |
