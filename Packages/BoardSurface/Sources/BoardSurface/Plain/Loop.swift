@@ -126,10 +126,11 @@ struct Way {
     }
 
     /// Places from the one nearest to the middle towards both ends.
-    func places(from middle: CGPoint, every step: CGFloat) -> [CGFloat] {
+    func places(from middle: CGPoint, every step: CGFloat) -> some Sequence<CGFloat> {
         // However long a thread is, this many are near enough to each other.
         let from = nearest(to: middle), step = max(step, length / 400)
-        return [from] + (1...max(Int(length / step), 1)).flatMap { [from + CGFloat($0) * step, from - CGFloat($0) * step] }.filter { (0...length).contains($0) }
+        // One after the other, because the first ones usually do.
+        return (0...2 * max(Int(length / step), 1)).lazy.map { from + CGFloat(($0 + 1) / 2) * ($0.isMultiple(of: 2) ? -step : step) }.filter { [length] in (0...length).contains($0) }
     }
 
     /// The corners strictly between two places.

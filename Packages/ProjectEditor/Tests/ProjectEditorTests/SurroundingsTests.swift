@@ -61,6 +61,34 @@ struct SurroundingsTests {
         #expect(strip.alphaValue == 1 && sidebar.alphaValue == 1)
     }
 
+    @Test("A click is held back only where something else than the page is, and only while nobody can see it")
+    func whatNobodySees() {
+        let window = NSWindow.forTest(root.frame.size), other = NSWindow.forTest(root.frame.size)
+        window.contentView?.addSubview(root)
+        let onButton = NSPoint(x: 20, y: 20), onPage = NSPoint(x: 300, y: 100), onStrip = NSPoint(x: 300, y: 385)
+        #expect(!surroundings.hides(onButton, in: window))
+        fade()
+        #expect(surroundings.hides(onButton, in: window) && surroundings.hides(onStrip, in: window))
+        #expect(!surroundings.hides(onPage, in: window))
+        #expect(!surroundings.hides(onButton, in: other) && !surroundings.hides(onButton, in: nil))
+        surroundings.comeBack()
+        #expect(!surroundings.hides(onButton, in: window))
+    }
+
+    @Test("What nobody can see doesn’t say what it is under a resting pointer")
+    func tips() {
+        button.toolTip = "Add"
+        page.toolTip = "Page"
+        fade()
+        #expect(button.toolTip == nil && page.toolTip == "Page")
+        // The count goes on in a rest, and its words with it.
+        button.toolTip = "Add more"
+        surroundings.hush()
+        #expect(button.toolTip == nil)
+        surroundings.comeBack()
+        #expect(button.toolTip == "Add more")
+    }
+
     @Test("Without a page nothing fades")
     func noPage() {
         surroundings.fade(around: [], in: [root], on: root)

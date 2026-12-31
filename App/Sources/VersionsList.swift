@@ -10,7 +10,7 @@ final class VersionsList: NSViewController {
 
     private var versions: [SavedVersion] = []
     private var isMarking = false
-    private let table = NSTableView()
+    private let table = LeavableTable()
     private let scroll = MarginScroll()
     private let note = NSTextField(wrappingLabelWithString: "")
     private let save = NSButton(title: "Save a version…", target: nil, action: nil)

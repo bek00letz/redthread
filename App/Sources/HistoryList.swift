@@ -258,6 +258,7 @@ final class HistoryTable: NSOutlineView {
     }
 
     override func keyDown(with event: NSEvent) {
+        if passesOnEscape(event) { return }
         let isPlain = event.modifierFlags.isDisjoint(with: [.command, .control, .option])
         if isPlain, ["\r", "\u{3}", " "].contains(event.charactersIgnoringModifiers), onKey() { return }
         super.keyDown(with: event)

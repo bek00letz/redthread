@@ -131,14 +131,14 @@ final class Picture {
     /// cutting out a plain rectangle is far quicker than cutting out several at once.
     static func joined(_ parts: [CGRect], in all: CGRect) -> [CGRect] {
         func size(_ rect: CGRect) -> CGFloat { rect.width * rect.height }
-        guard parts.count <= 60 else { return [all] }
+        guard parts.count <= 200 else { return [all] }
         var result: [CGRect] = []
         for part in parts {
             var part = part
             while let index = result.firstIndex(where: { size($0.union(part)) <= (size($0) + size(part)) * 1.1 }) { part = part.union(result.remove(at: index)) }
             result.append(part)
         }
-        return result.reduce(0) { $0 + size($1) } > size(all) ? [all] : result
+        return result.count > 60 || result.reduce(0) { $0 + size($1) } > size(all) ? [all] : result
     }
 
     // MARK: Putting pictures together

@@ -5,8 +5,8 @@ import Foundation
 /// While they write, nothing around the words may appear, move or change (docs/DESIGN.md, "While someone writes"). So
 /// whatever would do that asks here first, or waits to hear that they rest or turned to the app.
 ///
-/// It knows nothing of windows. The session says when something was typed. The window says when the pointer moved, when
-/// something was clicked or opened, and what has to stay in sight (`WritingWatch` in the app).
+/// It knows nothing of windows. The session says when something was typed. The window says when
+/// something was clicked or opened, and what has to stay in sight (`WritingWatch`). A pointer that moves says nothing.
 @MainActor
 public final class WritingAttention {
     public enum State: Hashable, Sendable {
@@ -41,8 +41,6 @@ public final class WritingAttention {
     public static let rest: TimeInterval = 5
     /// Typing for this long is steady, with no gap longer than `gap`.
     public static let steady: TimeInterval = 4, gap: TimeInterval = 2
-    /// A pointer that moves less than this was only shaken, for example by a hand on the desk.
-    public static let reach: CGFloat = 8
 
     public private(set) var state = State.onApp
     public private(set) var isSettled = false
@@ -56,8 +54,6 @@ public final class WritingAttention {
     private var start: TimeInterval = 0
     /// One look at the clock is on its way. There is never more than one, and none while nobody types.
     private var isWaiting = false
-    /// Where the movement began that goes on now, where the pointer was seen last, and when.
-    private var pointer: (from: CGPoint, at: CGPoint, last: TimeInterval)?
     private var observers: [(owner: () -> AnyObject?, tell: (Event) -> Void)] = []
 
     /// - Parameters:
@@ -106,26 +102,11 @@ public final class WritingAttention {
 
     /// The author does something with the app, or the app has something to say that can't wait.
     public func turned() {
-        pointer = nil
         last = nil
         guard state != .onApp || isSettled else { return }
         state = .onApp
         isSettled = false
         tell(.turned)
-    }
-
-    /// The pointer lies here while the author writes, so that already its first movement can be told from a shake.
-    /// In any coordinates that stay the same.
-    public func pointerRests(at point: CGPoint) { pointer = (point, point, time()) }
-
-    public func pointerMoved(to point: CGPoint) {
-        guard state != .onApp || isSettled else { return }
-        let now = time()
-        guard let last = pointer else { return pointerRests(at: point) }
-        // After a while it is another movement, from where the last one ended.
-        let from = now - last.last < 1 ? last.from : last.at
-        pointer = (from, point, now)
-        if hypot(point.x - from.x, point.y - from.y) >= Self.reach { turned() }
     }
 
     private func lookAgain(in seconds: TimeInterval) {

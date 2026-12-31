@@ -107,6 +107,64 @@ struct PictureTests {
         try same("All but one let go")
     }
 
+    @Test("With words on every thread, what is drawn again in places is the same as all of it drawn anew", arguments: [1, 0.7, 0.5, 0.25] as [CGFloat])
+    func wordyIsTrue(_ zoom: CGFloat) throws {
+        let contents = PracticeBoard.large(things: 80, threads: 120, .own, wordsOnEvery: 1), desk = Desk(contents, size: CGSize(width: 700, height: 500)), board = desk.board
+        board.viewport = BoardViewport(center: CGPoint(x: 900, y: 600), zoom: zoom)
+        func same(_ what: String) throws {
+            while !board.canvas.isFinished { draw(board) }
+            let map = try picture(of: board)
+            board.canvas.renew()
+            #expect(try differences(map, picture(of: board)) == 0, "\(what)")
+        }
+        draw(board)
+        let id = try #require(board.plan.nearest(to: CGPoint(x: 900, y: 600))), start = desk.middle(id)
+        board.press(start)
+        for step in 1...12 {
+            board.drag(to: CGPoint(x: start.x + CGFloat(step) * 11, y: start.y + CGFloat(step % 5) * 9), at: Double(step) / 60)
+            // Not started anew every time, so that what one step leaves behind is seen in the next.
+            if step % 4 == 0 { try same("Step \(step)") } else { draw(board) }
+        }
+        board.release()
+        try same("Let go")
+        board.picked = Set(board.plan.threads(at: id))
+        draw(board)
+        try same("Threads picked")
+        var without = board.contents
+        without.things.removeAll { $0.id != id && board.plan.frame(of: $0.id)!.insetBy(dx: -200, dy: -120).contains(board.plan.frame(of: id)!.origin) }
+        without.threads.removeAll { thread in [thread.from.thing, thread.to.thing].contains { end in end.map { end in !without.things.contains { $0.id == end } } ?? false } }
+        board.show(without)
+        draw(board)
+        try same("Things gone")
+        board.show(contents)
+        draw(board)
+        try same("Back again")
+    }
+
+    @Test("While threads curl up and straighten, nothing of the moment before is left behind")
+    func curlingIsTrue() throws {
+        let contents = PracticeBoard.large(things: 80, threads: 120, .own, wordsOnEvery: 1), desk = Desk(contents, size: CGSize(width: 700, height: 500)), board = desk.board
+        board.viewport = BoardViewport(center: CGPoint(x: 900, y: 600), zoom: 1)
+        draw(board)
+        board.movesInTests = true
+        let start = desk.middle(try #require(board.plan.nearest(to: CGPoint(x: 900, y: 600))))
+        board.press(start)
+        var most = 0
+        for step in 1...24 {
+            if step <= 12 { board.drag(to: CGPoint(x: start.x + CGFloat(step) * 11, y: start.y + CGFloat(step % 5) * 9), at: Double(step) / 60) }
+            board.advance(by: 1.0 / 60)
+            most = max(most, board.plan.curls.count)
+            draw(board)
+            guard step % 6 == 0 else { continue }
+            let map = try picture(of: board)
+            board.canvas.renew()
+            #expect(try differences(map, picture(of: board)) == 0, "Step \(step)")
+        }
+        #expect(most > 0)
+        board.movesInTests = false
+        board.release()
+    }
+
     @Test("With larger text everything at actual size is larger, and what was seen at actual size still is")
     func textSize() {
         let desk = Desk(), board = desk.board, middle = board.camera.viewport.center

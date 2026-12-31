@@ -2,8 +2,8 @@ import AppKit
 
 /// Everything in a window except the page, to fade it away and bring it back.
 ///
-/// Only how strongly it is drawn changes. Nothing gets another size or place, nothing is hidden, and a click still arrives
-/// where it always does. When to do it is for others to say.
+/// Only how strongly it is drawn changes. Nothing gets another size or place and nothing is hidden, so AppKit would still
+/// send a click there: `hides` says if it would. When to do it is for others to say.
 @MainActor
 public final class Surroundings {
     /// How long each way takes, as the eye sees it.
@@ -12,6 +12,9 @@ public final class Surroundings {
     public private(set) var isFaded = false
     /// What was faded, and how strongly each was drawn before.
     private var faded: [(view: NSView, alpha: CGFloat)] = []
+    /// What they say when the pointer rests on them.
+    private var tips: [NSView: String] = [:]
+    private var pages: [NSView] = [], roots: [NSView] = []
     private var paper: ColorView?
     private var token = 0
 
@@ -24,6 +27,7 @@ public final class Surroundings {
     public func fade(around pages: [NSView], in roots: [NSView], on ground: NSView) {
         guard !isFaded, !pages.isEmpty else { return }
         isFaded = true
+        (self.pages, self.roots) = (pages, roots)
         token += 1
         let paper = paper ?? ColorView()
         if paper.superview !== ground {
@@ -39,6 +43,19 @@ public final class Surroundings {
         }
         for (view, _) in faded { Motion.fade(view, to: 0, Self.leaving) }
         Motion.fade(paper, to: 1, Self.leaving)
+        hush()
+    }
+
+    /// Nothing that can't be seen says what it is under a resting pointer. Once more, if something in there has changed.
+    public func hush() {
+        func look(at view: NSView) {
+            if let tip = view.toolTip {
+                tips[view] = tip
+                view.toolTip = nil
+            }
+            view.subviews.forEach(look)
+        }
+        for (view, _) in faded { look(at: view) }
     }
 
     /// At any moment, also halfway.
@@ -48,6 +65,9 @@ public final class Surroundings {
         token += 1
         let mine = token, faded = faded
         self.faded = []
+        (pages, roots) = ([], [])
+        for (view, tip) in tips where view.toolTip == nil { view.toolTip = tip }
+        tips = [:]
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             MainActor.assumeIsolated {
@@ -60,6 +80,15 @@ public final class Surroundings {
         for (view, alpha) in faded where view.alphaValue == 0 { Motion.fade(view, to: alpha, Self.coming) }
         if let paper { Motion.fade(paper, to: 0, Self.coming) }
         CATransaction.commit()
+    }
+
+    /// Whether something else than a page is at this place, and nobody can see it now.
+    /// - Parameter point: in the window's own coordinates.
+    public func hides(_ point: NSPoint, in window: NSWindow?) -> Bool {
+        guard isFaded, let window, roots.contains(where: { $0.window === window }),
+              // The frame of the window itself can be seen, and be taken to make it larger.
+              let frame = window.contentView?.superview ?? window.contentView, let hit = frame.hitTest(point), hit !== frame else { return false }
+        return !pages.contains(where: hit.isDescendant)
     }
 
     /// The largest views that have none of the pages in them.
