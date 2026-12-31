@@ -1,0 +1,58 @@
+import Foundation
+
+/// What the pages don't show, or show in another way. Nothing is left out without a line here.
+public struct PageReport: Hashable, Sendable {
+    public enum Subject: Hashable, Sendable, CaseIterable {
+        case missingSections, pictures, unknownElements
+        case scripts, unknownKinds, unknownStyles, missingFont, links, nestedNotes, invisibleCharacters
+        case unplacedSections, sceneTitles, emptySections
+
+        /// For one, and for many. "#" is the number.
+        var words: (one: String, many: String) {
+            switch self {
+            case .missingSections: ("One chapter hasn’t arrived on this Mac yet, so it isn’t on the pages.", "# chapters haven’t arrived on this Mac yet, so they aren’t on the pages.")
+            case .pictures: ("One picture isn’t shown. Its caption is there.", "# pictures aren’t shown. Their captions are there.")
+            case .unknownElements: ("Something from a newer version of the app isn’t shown.", "# things from a newer version of the app aren’t shown.")
+            case .scripts: ("The script has plain pages, not yet those of its trade.", "The script has plain pages, not yet those of its trade.")
+            case .unknownKinds: ("One paragraph of a kind this version doesn’t know looks like ordinary text.", "# paragraphs of a kind this version doesn’t know look like ordinary text.")
+            case .unknownStyles: ("One text style this version doesn’t know isn’t shown. The words are there.", "# text styles this version doesn’t know aren’t shown. The words are there.")
+            case .missingFont: ("The font of the pages isn’t on this Mac, so another one stands in and pages may end elsewhere.", "Fonts of the pages aren’t on this Mac, so others stand in and pages may end elsewhere.")
+            case .links: ("The address of one link isn’t printed. Its words are there.", "The addresses of # links aren’t printed. Their words are there.")
+            case .nestedNotes: ("One footnote inside another follows it.", "# footnotes inside others follow them.")
+            case .invisibleCharacters: ("One invisible character is left out.", "# invisible characters are left out.")
+            case .unplacedSections: ("What is under Not placed stays home.", "What is under Not placed stays home.")
+            case .sceneTitles: ("One scene title isn’t printed.", "# scene titles aren’t printed.")
+            case .emptySections: ("One empty chapter has no page.", "# empty chapters have no page.")
+            }
+        }
+
+        /// Something of the book is missing, and whoever hands it to somebody should know first.
+        public var isLoss: Bool { [.missingSections, .pictures, .unknownElements].contains(self) }
+    }
+
+    public struct Line: Hashable, Sendable, Identifiable {
+        public let subject: Subject
+        public fileprivate(set) var count: Int
+        /// What it is about, where there are words for it.
+        public fileprivate(set) var texts: [String]
+        public var id: Subject { subject }
+
+        /// Can be shown as it is.
+        public var sentence: String {
+            count == 1 ? subject.words.one : subject.words.many.replacingOccurrences(of: "#", with: count.formatted(.number))
+        }
+    }
+
+    private var found: [Subject: Line] = [:]
+
+    /// Losses first.
+    public var lines: [Line] { Subject.allCases.compactMap { found[$0] } }
+    public var hasLosses: Bool { found.keys.contains(where: \.isLoss) }
+    public func count(_ subject: Subject) -> Int { found[subject]?.count ?? 0 }
+
+    mutating func add(_ subject: Subject, count: Int = 1, _ text: String = "") {
+        guard count > 0 else { return }
+        found[subject, default: Line(subject: subject, count: 0, texts: [])].count += count
+        if !text.isEmpty { found[subject]?.texts.append(text) }
+    }
+}

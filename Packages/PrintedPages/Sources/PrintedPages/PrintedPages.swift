@@ -1,0 +1,128 @@
+import CoreText
+import Foundation
+import ProjectModel
+
+/// A project as pages. Paper, PDF and the screen all draw these, so what is seen is what is printed.
+///
+/// The same project and design give the same pages every time, on every Mac that has the font.
+public struct PrintedPages: Sendable {
+    public let design: PageDesign
+    public let title: String, author: String
+    let language: LanguageTag
+    /// Every paragraph, title and sign on the pages.
+    public private(set) var texts: [SetText] = []
+    public private(set) var pages: [PrintedPage] = []
+    /// What the pages don't show.
+    public private(set) var report = PageReport()
+    /// What the right pages of a chapter say at their top, and where the chapters begin.
+    public private(set) var chapters: [Chapter] = []
+    /// The font the pages were set in, with its version.
+    public let font: String
+
+    public struct Chapter: Hashable, Sendable {
+        public let section: SectionID
+        public let name: String
+        /// Which of `pages`.
+        public let page: Int
+        /// 0 for a part and for a chapter outside of one.
+        public let depth: Int
+    }
+
+    /// Lays out everything that has its place in the book. Runs on any thread, and stops when its task is cancelled.
+    public init(_ project: Project, design: PageDesign) throws {
+        let fonts = Fonts(design)
+        self.design = design
+        title = Self.line(project.title.string)
+        author = Self.line(project.author.string)
+        language = project.language
+        font = fonts.used
+        if fonts.isMissing { report.add(.missingFont, design.font) }
+        if [.screenplayPages, .stagePlayPages].contains(ProjectForm.named(project.form).pageLayout) { report.add(.scripts) }
+
+        if !project.outline[.front].contains(where: { project.sections[$0.section]?.header.role == .titlePage }) { addTitles(fonts) }
+        let numbers = project.sectionNumbers
+        for zone in [OutlineZone.front, .body, .back] {
+            for node in project.outline[zone] { try add(node, 0, project, numbers, fonts) }
+        }
+        report.add(.unplacedSections, count: project.outline.sections(in: .unplaced).count)
+    }
+
+    /// Everything the author wrote that stands on a page, in the order it is read.
+    public func words(on page: PrintedPage) -> String {
+        page.lines.map { texts[$0.text].authorsWords($0.range) }.joined(separator: "\n")
+    }
+
+    private static func line(_ words: String) -> String { words.split(whereSeparator: \.isNewline).joined(separator: " ") }
+
+    // MARK: Pages
+
+    private mutating func addPages(_ rows: [Paginator.Row], notes: [[SetLine]], _ first: PrintedPage.Kind, _ section: SectionID?, isNumbered: Bool) {
+        let paginator = Paginator(
+            height: design.textHeight, leading: design.leading, noteLeading: design.leading * design.noteScale, noteGap: design.leading
+        )
+        for (index, made) in paginator.pages(rows, notes: notes).enumerated() {
+            let kind: PrintedPage.Kind = index == 0 || first == .titles ? first : .running
+            var page = PrintedPage(kind: kind, section: section, isRight: !design.isBound || pages.count.isMultiple(of: 2))
+            page.number = isNumbered ? numbered + 1 : nil
+            // The pages of a book are counted from its first one, the sheets of a manuscript from the first one with text.
+            if isNumbered || design.isBound { numbered += 1 }
+            page.lines = made.lines + made.notes
+            page.notesStart = made.notes.isEmpty ? nil : made.lines.count
+            page.noteRule = made.rule.map { $0 + design.margins.top }
+            for line in page.lines.indices { page.lines[line].y += design.margins.top }
+            pages.append(page)
+        }
+    }
+    private var numbered = 0
+
+    private mutating func addTitles(_ fonts: Fonts) {
+        if title.isEmpty, author.isEmpty { return }
+        var composer = Composer(design, language, fonts, texts, report)
+        composer.drop((design.textHeight / design.leading / 3).rounded(.down))
+        composer.add(plain: title, design.openingTitle, language, nil)
+        composer.drop(1)
+        var name = design.openingTitle
+        name.scale = 1
+        composer.add(plain: author, name, language, nil)
+        (texts, report) = (composer.texts, composer.report)
+        addPages(composer.rows, notes: [], .titles, nil, isNumbered: false)
+    }
+
+    private mutating func add(_ node: OutlineNode, _ depth: Int, _ project: Project, _ numbers: [SectionID: Int], _ fonts: Fonts) throws {
+        try Task.checkCancellation()
+        if let section = project.sections[node.section] {
+            // Core Text leaves a lot behind, and a book has many chapters.
+            try autoreleasepool { try add(section, project, numbers[node.section], depth, fonts) }
+        } else {
+            report.add(.missingSections)
+        }
+        for child in node.children { try add(child, depth + 1, project, numbers, fonts) }
+    }
+
+    private mutating func add(_ section: ProjectSection, _ project: Project, _ number: Int?, _ depth: Int, _ fonts: Fonts) throws {
+        let header = section.header, language = header.language ?? project.language, written = section.scenes.filter { !$0.isUnwritten }
+        // A single empty paragraph only holds the place of text to come.
+        let opening = section.opening.count == 1 && section.opening[0].length == 0 ? [] : section.opening
+        let title = header.title.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty || !opening.isEmpty || !written.isEmpty else { return report.add(.emptySections) }
+        report.add(.sceneTitles, count: written.count { !$0.title.isEmpty })
+
+        let isTitlePage = header.role == .titlePage, name = SectionLabel.words(for: header.role, number, title: title, language: language)
+        // Handed over and back, not copied: a book has many paragraphs.
+        var composer = Composer(design, language, fonts, texts, report)
+        texts = []
+        composer.isCentred = isTitlePage || header.role == .dedication
+        composer.section = section.id
+        if let name { composer.add(name: name, language) }
+        composer.add(title: title, language)
+        composer.endOpening()
+        try composer.add(opening, language)
+        for (index, scene) in written.enumerated() {
+            if index > 0 { composer.addSceneBreak() }
+            try composer.add(scene.blocks, language)
+        }
+        (texts, report) = (composer.texts, composer.report)
+        chapters.append(Chapter(section: section.id, name: title.isEmpty ? name ?? "" : Self.line(title), page: pages.count, depth: depth))
+        addPages(composer.rows, notes: composer.notes, isTitlePage ? .titles : .opening, section.id, isNumbered: !isTitlePage)
+    }
+}

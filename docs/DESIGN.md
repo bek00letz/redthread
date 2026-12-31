@@ -47,7 +47,21 @@ Chosen by the author from mockups.
 Decided by the author from pictures of the first window.
 
 - **The book-style serif lettering stays.**
-- **Paragraphs have a small gap between them while writing,** not a first-line indent. The printed page is a separate choice, made with the Pages view.
+- **Paragraphs have a small gap between them while writing,** not a first-line indent. Paper is different, see below.
+
+## Pages on paper
+
+The author has seen pictures of the first pages and is happy with them. First lines were their decision.
+
+- **First lines are set in, and there is no gap between paragraphs.** This is the rule for prose on every page, as a manuscript and as a book, and there is no setting for it. In a book the first paragraph of a chapter or scene starts at the edge. In a manuscript every one is set in, as editors expect.
+
+The rest is a proposal the author can overrule:
+
+- **Two kinds of pages.** Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
+- **The letters of a book are STIX Two Text,** those of a manuscript Times New Roman.
+- **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet.
+- **A title page is made from title and author** if there is none. It has no number.
+- **Between two scenes** a book has an empty line, and a sign only where that would fall on the edge of a page. A manuscript always has "* * *".
 
 ## Styles, moving and deleting
 
