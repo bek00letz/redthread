@@ -38,6 +38,8 @@ struct RandomSession {
     var isOlder: Bool { minor < 1 }
     var clipboard = Fragment.nothing
     var pictures: [Data] = []
+    /// PDFs, which only the pinboard shows.
+    var pages: [Data] = []
     var step = 0
     var log: [String] = []
     /// How often each kind of step ran, so a test can prove none was forgotten.
@@ -56,6 +58,12 @@ struct RandomSession {
         // A session is too short to gather people and places of its own to join and nest.
         for finding in [.person, .person, .place, .place] as [Finding] {
             project.addItem(ExactString(words()), foundAs: finding, in: project.worlds[0].id, ids: &ids)
+        }
+        // The others begin without a pinboard.
+        if seed % 2 == 0 {
+            for _ in 0..<4 { project.addPin(.note(ExactString(words())), at: anyPlace(), belongingTo: [.item(pick(project.items).id)], ids: &ids) }
+            let pins = project.board?.pins.map(\.id) ?? []
+            for (one, other) in zip(pins, pins.dropFirst()) { try project.tiePins(one, other, ids: &ids) }
         }
     }
 
@@ -163,6 +171,7 @@ extension RandomSession {
         // Redo is only possible right after undo, so it needs a push to happen at all.
         let roll = !history.future.isEmpty && chance(35) ? 99 : number(0..<100)
         switch roll {
+        case 22..<26 where minor >= 3, 94..<96 where minor >= 3: try changeBoard()
         case 0..<26: try replaceText()
         case 26..<34: try deleteText()
         case 34..<40: try cutText()
@@ -176,9 +185,12 @@ extension RandomSession {
         case 83..<92: try changeStory()
         default: try travel()
         }
+        // As ProjectSession does after every change.
+        if minor >= 3, log.last?.hasPrefix("undo") != true, log.last?.hasPrefix("redo") != true { project.keepNamesOfGone(since: before) }
         if project != before, log.last?.hasPrefix("undo") != true, log.last?.hasPrefix("redo") != true {
             try record(before: before)
         }
+        try checkBoard(before: before)
         let problems = project.problems()
         if !problems.isEmpty { throw failure(problems.joined(separator: "; ")) }
         try checkViews()
@@ -587,9 +599,9 @@ extension RandomSession {
             if let scene = section.scenes.first { try project.updateScene(scene.id) { $0.wordTarget = target } }
             project.wordTarget = pick([nil, 80_000])
             project.dayTarget = pick([nil, 500])
-            // An older program doesn't know this one.
             let plan: PagePlan? = pick([nil, PagePlan(kind: .book, size: .a5), PagePlan(kind: "scroll", size: nil)])
-            if minor == FormatVersion.current.minor { project.pages = plan }
+            // Everything format 1.3 added here. The pinboard has steps of its own.
+            if minor >= 3 { project.pages = plan }
         case 6, 7:
             note("answer")
             let names = (0..<number(1..<3)).map { _ in ExactString(pick(["Marrow", "ferry", words()])) }
@@ -615,6 +627,8 @@ extension RandomSession {
     /// Every place these words are written, in the text, titles, notes, items and answers.
     private func places(of old: String) -> [Project.NameChange] {
         project.texts.compactMap { text in
+            // An older program sees no pinboard.
+            if minor < 3, case .pinnedNote = text.place { return nil }
             let words = text.text.string as NSString
             var parts: [Project.NameChange.Part] = [], from = 0
             while true {
@@ -674,7 +688,9 @@ extension RandomSession {
     mutating func travel() throws {
         let current = project, currentWriting = writing
         if history.future.isEmpty || chance(40) {
-            guard let expected = history.past.last?.project else { return }
+            guard var expected = history.past.last?.project else { return }
+            // Undo takes the pins away and not the place for them.
+            expected.keepBoardPlace(of: current)
             note("undo", history.past.last?.name ?? "")
             _ = history.undo(&project, writing: &writing)
             if project != expected { throw failure("undo did not bring back the project") }

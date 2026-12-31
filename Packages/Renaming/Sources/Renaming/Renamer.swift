@@ -25,13 +25,14 @@ public struct Renamer: Sendable {
         for text in project.texts {
             for (group, entry) in search.entries(in: text) {
                 switch group {
+                case .sure where entry.place.isNote: plan.ownNotes.append(entry)
                 case .sure: plan.sure.append(entry)
                 case .look: plan.look.append(entry)
                 case .leftAlone: plan.leftAlone.append(entry)
                 }
             }
         }
-        plan.nearby = search.nearby(plan.sure + plan.look)
+        plan.nearby = search.nearby(plan.sure + plan.ownNotes + plan.look)
         return plan
     }
 }
@@ -354,6 +355,8 @@ struct Search {
         case .decisionName:
             let isWhole = range == 0..<plain.utf16.count
             return isWhole && !notNames.contains(plain) && sharing(hit.pattern.form).isEmpty ? result(.sure, [.itsOwnName]) : result(.look, [.notRead] + doubts)
+        // Nobody reads the notes, so nothing is known against them. What the words themselves leave open is still asked.
+        case .sectionNote, .sceneNote, .itemNote, .pinnedNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
         default:
             let isSettled = onlyOne.contains(hit.pattern.form.old) && !notNames.contains(hit.pattern.form.old)
             return isSettled && doubts.isEmpty ? result(.sure, [.author]) : result(.look, [.notRead] + doubts)

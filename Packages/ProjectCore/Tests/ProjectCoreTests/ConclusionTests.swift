@@ -44,14 +44,15 @@ struct ConclusionTests {
                 #expect(notices == [], "seed \(seed)")
                 return project
             }
-            var older = try RandomSession(seed: seed, knowing: 2, with: read(OlderProgram.hide(ProjectParts.encode(project), after: 2)))
+            let hidden = OlderProgram.hide(ProjectParts.encode(project), after: 2)
+            var older = try RandomSession(seed: seed, knowing: 2, with: read(hidden))
             var newer = try RandomSession(seed: seed, knowing: 2, with: project)
             #expect(older.project.decisions.allSatisfy { $0.conclusions.isEmpty })
             for _ in 0..<40 {
                 try older.advance()
                 try newer.advance()
             }
-            let kept = try read(OlderProgram.reveal(ProjectParts.encode(older.project)))
+            let kept = try read(OlderProgram.reveal(ProjectParts.encode(older.project).merging(OlderProgram.unknownFiles(in: hidden)) { mine, _ in mine }))
             #expect(older.log == newer.log && kept == newer.project, "seed \(seed)")
         }
     }

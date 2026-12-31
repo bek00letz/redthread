@@ -222,7 +222,7 @@ struct PageElementTests {
         let shelf = try #require(bench.editor.pictures), data = sample.pictures[0]
         let place = try position("Picture, A small")
         guard case .picture(let picture) = elements()[1].element.content else { return #expect(Bool(false)) }
-        shelf.reader = { { name in
+        shelf.read { { name in
             guard name == picture.asset else { throw CocoaError(.fileNoSuchFile) }
             return data
         } }

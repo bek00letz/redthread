@@ -294,8 +294,8 @@ struct NothingLostTests {
         if old == .late { try FileManager.default.moveItem(at: url.appending(path: late), to: waiting) }
         let session = old == .unnamed ? try desk.new() : try desk.open(url)
         try session.type(" FROMBEFORE")
-        await desk.crash(session)
         await session.flush()
+        await desk.crash(session)
         try desk.makeJournalsOld()
         switch old {
         case .ordinary, .unnamed: break

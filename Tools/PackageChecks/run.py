@@ -32,6 +32,9 @@ def test(folder, *arguments):
 
 # What a package needs beyond plain tests. One that isn't here just runs its tests.
 SPECIAL = {
+    "Packages/BoardSurface": lambda folder: [test(folder), swift("run", folder, *OPTIMISED, "MeasureBoard")],
+    # The builds people have must be able to go on with the books this one writes.
+    "Packages/ProjectCore": lambda folder: [test(folder), ["Tools/OlderBuild/run.py"]],
     "Packages/WordFiles": lambda folder: [
         test(folder, "--skip", "RoundTripTests", "--skip", "LongBookTests"),
         # Optimised, because that is what the measured times are about.
@@ -44,6 +47,7 @@ SPECIAL = {
 
 # Where each package writes its scores, if it has any.
 SCORES = {
+    "Packages/BoardSurface": "BOARD_NUMBERS",
     "Packages/IdeaReader": "IDEA_SCORES",
     "Packages/Renaming": "RENAME_SCORES",
     "Packages/StoryFacts": "FACT_SCORES",

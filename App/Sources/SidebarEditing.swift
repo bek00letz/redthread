@@ -108,6 +108,7 @@ extension SidebarController {
         guard naming == nil, filter == nil, let row = item as? Row, moves(row.item.id) != nil else { return nil }
         let writer = NSPasteboardItem()
         writer.setString("", forType: .sidebarRow)
+        onCarry(row.item.id, writer)
         return writer
     }
 

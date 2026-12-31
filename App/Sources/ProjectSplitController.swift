@@ -15,7 +15,9 @@ final class ProjectSplitController: NSSplitViewController {
     let words: WordsPanel
     let sidebar: SidebarController
     let inspector: InspectorController
-    private let host = PageHost()
+    /// Stands in the page's place for a while.
+    let pinboard: Pinboard
+    let host = PageHost()
     /// Nil in a project without any chapter.
     private(set) var pages: PagesController?
     /// The page with the keyboard, or the one that had it last. There can be a second one beside it (`SecondPage`).
@@ -49,7 +51,8 @@ final class ProjectSplitController: NSSplitViewController {
         contents = Contents(session.project)
         words = WordsPanel(session)
         sidebar = SidebarController(folding: session.memory.folding)
-        inspector = InspectorController(session, model: Product.readingModel)
+        pinboard = Pinboard(session)
+        inspector = InspectorController(session, model: Product.readingModel, desk: pinboard.desk)
         let known = UserDefaults.standard
         fit = WindowFit(
             sidebar: SidebarFit(
@@ -88,6 +91,7 @@ final class ProjectSplitController: NSSplitViewController {
         addSplitViewItem(inspectorItem)
         self.inspectorItem = inspectorItem
         prepareInspector()
+        pinboard.prepare(self)
 
         sidebar.onOpen = { [weak self] item, isClick in self?.open(item, isClick: isClick) }
         sidebar.onFold = { [weak self] folding in self?.session.memory.folding = folding }
@@ -105,7 +109,7 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.spokenMoves = { [weak self] id in self?.spokenActions(id) ?? [] }
         sidebar.onOpenBeside = { [weak self] item in self?.openBeside(item) }
         sidebar.outline.onLeaveBeside = { [weak self] in self?.openChosenBeside() }
-        sidebar.onLeave = { [weak self] in self?.editor?.focus() }
+        sidebar.onLeave = { [weak self] in self?.focusText() }
         sidebar.labels = { [weak self] in self?.session.project.labels ?? [] }
         sidebar.usesLabels = { [weak self] in self?.usesLabels ?? false }
         sidebar.footer.filters = { WritingMenu.filters(session.project.labels) }
@@ -362,7 +366,8 @@ final class ProjectSplitController: NSSplitViewController {
     /// The page these words are dragged from. Nil if they come from anywhere else.
     private func source(of drag: any NSDraggingInfo) -> SectionEditor? { pages?.pages.first { $0.isSource(of: drag) } }
 
-    func focusText() { editor?.focus() }
+    /// Where the author is working: the page, or what stands in its place.
+    func focusText() { if let cover = host.cover { cover.focus() } else { editor?.focus() } }
     /// Now, so that the letter after a key isn't lost. And once more, because a list takes the keyboard for itself while it
     /// handles a click, also after it has said what was clicked.
     func focusTextFromList() {
@@ -380,6 +385,7 @@ final class ProjectSplitController: NSSplitViewController {
             inspector.jotting.textSize = size
             inspector.lastPlaces.textSize = size
             inspector.people.textSize = size
+            pinboard.textSize = size
             inspector.holes.textSize = size
         }
         fitSidebar()
@@ -395,6 +401,8 @@ final class ProjectSplitController: NSSplitViewController {
         }
         updating?.cancel()
         if project.sections.isEmpty { find.close() }
+        // Undo shows what it changes.
+        if case .travel(_?) = change.cause, project.sections != previous.sections { showPage() }
         // The rows, their names and the count stay as they are until the author rests or turns to the app. Only a row that
         // comes, goes or moves is there at once, because they did that on purpose.
         let isWriting = session.attention.state == .writing
@@ -456,7 +464,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     /// In the text or the title of a chapter, on either page.
     func isOnPage(_ view: NSView?) -> Bool {
-        guard let view, let pages = pages?.viewIfLoaded else { return false }
+        guard let view, !pinboard.isOpen, let pages = pages?.viewIfLoaded else { return false }
         return view.isDescendant(of: pages)
     }
 
@@ -478,6 +486,7 @@ final class ProjectSplitController: NSSplitViewController {
     ///   - isOnlyLooking: they come back to where they wrote.
     func show(_ place: ProjectSession.Place, isInTheMiddle: Bool = false, isOnlyLooking: Bool = false) {
         guard let editor, let section = session.project.sections[place.section] else { return }
+        showPage()
         let caret = section.spot(at: min(place.range.lowerBound, section.length))
         let there = WritingPlace(
             section: place.section, caret: caret, selected: place.range.count, top: isInTheMiddle ? caret : nil,
@@ -497,6 +506,7 @@ final class ProjectSplitController: NSSplitViewController {
     func rememberPlace() {
         remembering?.cancel()
         remembering = nil
+        pinboard.rememberPlace()
         guard let pages else { return }
         session.memory.place = pages.writing.place
         if let other = pages.other { session.memory.second = SecondPage(place: other.place, isOnTheLeft: pages.isOtherOnTheLeft) }
@@ -512,6 +522,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     func open(_ item: ContentsItem.ID, isClick: Bool) {
         guard let editor, let section = item.section, session.project.sections[section] != nil else { return }
+        showPage()
         switch item {
         case .zone: return
         case .section: editor.show(section)
@@ -524,7 +535,7 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
+        isPinboardCommandAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
 }
 
@@ -538,14 +549,36 @@ final class PageHost: NSViewController {
         view.frame = NSRect(x: 0, y: 0, width: 760, height: 700)
     }
 
+    /// What stands in the page's place for a while. The page is only hidden, so everything on it stays as it was.
+    private(set) var cover: (any InPlaceOfPage)?
+
     func show(_ page: NSViewController?) {
         loadViewIfNeeded()
-        for child in children {
+        for child in children where child !== cover {
             child.view.removeFromSuperview()
             child.removeFromParent()
         }
-        view.subviews.forEach { $0.removeFromSuperview() }
-        guard let page else { return showEmpty() }
+        view.subviews.forEach { if $0 !== cover?.view { $0.removeFromSuperview() } }
+        if let page { place(page) } else { showEmpty() }
+        hidePage()
+    }
+
+    /// It has the keyboard at once, so the next letter isn't written into the page behind it.
+    func cover(with other: (any InPlaceOfPage)?) {
+        guard other !== cover else { return }
+        let old = cover
+        cover = other
+        if let other { place(other) }
+        hidePage()
+        old?.view.removeFromSuperview()
+        old?.removeFromParent()
+        for shown in view.subviews where !shown.isHidden { shown.fadeIn() }
+        other?.focus()
+    }
+
+    private func hidePage() { for part in view.subviews where part !== cover?.view { part.isHidden = cover != nil } }
+
+    private func place(_ page: NSViewController) {
         addChild(page)
         page.view.frame = view.bounds
         page.view.autoresizingMask = [.width, .height]

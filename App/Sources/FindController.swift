@@ -39,6 +39,7 @@ final class FindController {
 
     func open(inProject: Bool, isReplacing: Bool? = nil, words: String? = nil) {
         guard let editor = split.editor else { return }
+        split.showPage()
         editor.finishTyping()
         let place = editor.selection
         if let words { look(words) } else if search.query.words.isEmpty, let shared = Self.shared { look(shared) }

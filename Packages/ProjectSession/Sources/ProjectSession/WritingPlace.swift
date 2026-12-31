@@ -81,6 +81,15 @@ public struct SecondPage: Codable, Hashable, Sendable {
     }
 }
 
+/// The middle of what was in sight on the pinboard, in points of the board, and how close.
+public struct PinboardPlace: Codable, Hashable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var zoom: Double
+
+    public init(x: Double, y: Double, zoom: Double) { (self.x, self.y, self.zoom) = (x, y, zoom) }
+}
+
 /// What the window remembers about a project between launches.
 public struct WindowMemory: Codable, Hashable, Sendable {
     /// On the page the author writes in.
@@ -93,6 +102,8 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     public var folding = Folding()
     /// The author opened their note in the panel on the right. It is closed at first.
     public var isInspectorOpen = false
+    /// Where the author last looked on the pinboard. Nil until they have moved.
+    public var pinboard: PinboardPlace?
     /// The scenes worked on lately, newest first.
     public internal(set) var recent: [WorkedOn] = []
     /// The author sent away the line about a long absence, which began on this day.
@@ -172,6 +183,6 @@ extension WindowMemory: Remembered {
     static var usualParts: [String: any Encodable] {
         let nowhere = WritingPlace.Spot(block: BlockID(UUID()), offset: 0)
         let place = WritingPlace(section: SectionID(UUID()), caret: nowhere)
-        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere]
+        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere, "pinboard": PinboardPlace(x: 0, y: 0, zoom: 1)]
     }
 }

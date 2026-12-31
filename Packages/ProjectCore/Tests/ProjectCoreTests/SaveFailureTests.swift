@@ -33,6 +33,8 @@ struct SaveFailureTests {
             changed.title = "A Year of Better Bread"
             for section in old.outline.all { try changed.type("New words. ", replacing: 0..<0, in: section, ids: &ids) }
             try changed.addSection(role: .chapter, title: "February", ids: &ids)
+            // The first pin of a book, so the new file has a part that the old one doesn't.
+            changed.addPin(.note("Ask about the oven"), at: PinPlace(x: 20, y: 20), belongingTo: [.section(old.outline.all[0])], ids: &ids)
             new = changed
         }
 

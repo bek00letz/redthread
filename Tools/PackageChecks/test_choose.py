@@ -53,6 +53,10 @@ class Choosing(unittest.TestCase):
         self.check(["App/Sources/A.swift", "docs/APP.md", "README.md", "Config/Other.xcconfig", ".github/workflows/app.yml", "Tools/Other/main.swift"], [])
         self.check([], [])
 
+    def test_older_builds_take_turns_with_one_package(self):
+        uses = {"Packages/ProjectCore": set(), "Packages/Other": {"Packages/ProjectCore"}}
+        self.assertEqual(choose.affected(uses, ["Tools/OlderBuild/builds.txt"]), (["Packages/ProjectCore"], False))
+
     def test_used_ones_come_first(self):
         order = choose.in_order(USES)
         for folder, uses in USES.items():

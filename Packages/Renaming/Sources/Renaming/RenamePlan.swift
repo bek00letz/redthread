@@ -114,6 +114,9 @@ public struct RenamePlan: Sendable {
     public let name: NewName
     /// In reading order, as the others. The app may tick these from the start.
     public internal(set) var sure: [Entry] = []
+    /// In the author's own notes: about a scene, a person or a place, and on the pinboard. The app may tick these from the start
+    /// as well, and shows them apart, because they are no text of the book.
+    public internal(set) var ownNotes: [Entry] = []
     /// Only the author can say.
     public internal(set) var look: [Entry] = []
     /// Seen and not touched, with the reason. The author can still tick one.

@@ -2,10 +2,12 @@ import Foundation
 
 extension Project {
     /// Makes this project what it was. It stays the same project, whatever identity the old one carries, and what the
-    /// author has said about words that are there again stays said.
+    /// author has said about words that are there again stays said. If the old one has no board, it says nothing about it:
+    /// it is from before the first pin, or an older program made it. The board then stays as it is.
     public mutating func goBack(to old: Project) {
-        let id = self.id, decisions = decisions(goingBackTo: old)
+        let id = self.id, decisions = decisions(goingBackTo: old), board = old.board ?? self.board
         self = old
+        self.board = board
         self.id = id
         self.decisions = decisions
     }

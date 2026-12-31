@@ -1,0 +1,129 @@
+{
+ "pins": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "at": {
+    "x": 1,
+    "y": 2,
+    "turned": 3.5
+   },
+   "size": {
+    "width": 200,
+    "height": 100,
+    "deep": 4
+   },
+   "shows": {
+    "type": "note",
+    "text": "A note",
+    "ink": "green",
+    "paper": [
+     1,
+     {
+      "of": null
+     }
+    ]
+   },
+   "belongsTo": [
+    "item:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a5a",
+    "mood:6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a5b",
+    {
+     "line": "red"
+    },
+    "nobody",
+    7
+   ],
+   "glow": 1.5,
+   "since": {
+    "day": "2031-02-03"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "at": {
+    "x": 20,
+    "y": 20
+   },
+   "shows": {
+    "type": "recording",
+    "asset": "abababababababababababababababababababababababababababababababab.m4a",
+    "length": 12.25
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a03",
+   "at": {
+    "x": 30,
+    "y": 20
+   },
+   "shows": {
+    "type": "picture",
+    "asset": "abababababababababababababababababababababababababababababababab.photograph"
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a04",
+   "at": {
+    "x": 40,
+    "y": 20
+   },
+   "shows": "a plain word"
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a05",
+   "at": {
+    "x": 50,
+    "y": 20
+   },
+   "shows": null
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a06",
+   "at": {
+    "x": 60,
+    "y": 20
+   },
+   "shows": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a07",
+   "at": {
+    "x": 1,
+    "y": 2
+   }
+  },
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a08",
+   "at": {
+    "x": 80,
+    "y": 20
+   },
+   "shows": {
+    "type": [
+     "note"
+    ],
+    "text": "odd"
+   }
+  }
+ ],
+ "threads": [
+  {
+   "id": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a14",
+   "from": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+   "to": "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02",
+   "label": "why?",
+   "slack": 0.3
+  }
+ ],
+ "groups": [
+  {
+   "of": [
+    "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a01",
+    "6f1f0a52-3f0e-4f7e-9a53-0d6f0d1c7a02"
+   ]
+  }
+ ],
+ "ground": "cork"
+}

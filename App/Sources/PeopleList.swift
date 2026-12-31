@@ -6,6 +6,8 @@ import StoryCards
 final class PeopleListPage: NSViewController {
     var onOpen: (CastList.Entry) -> Void = { _ in }
     var onLeave: () -> Void = {}
+    /// What a row is while it is dragged, or nil if it can't be.
+    var carried: (CastList.Entry) -> NSPasteboardItem? = { _ in nil }
     var onButton: (ReadingWords.Button) -> Void = { _ in }
     /// What can be done about an answer whose words are gone.
     var lostMenu: (LostWords) -> [NSMenuItem] = { _ in [] }
@@ -18,6 +20,7 @@ final class PeopleListPage: NSViewController {
     override func loadView() {
         list.canChoose = { $0.entry != nil }
         list.name = { $0.entry?.name }
+        list.carried = { [weak self] row in row.entry.flatMap { self?.carried($0) } }
         list.onGo = { [weak self] row, isDone in if isDone, let entry = row.entry { self?.onOpen(entry) } }
         list.menuItems = { [weak self] row in if case .lost(let words) = row { self?.lostMenu(words) ?? [] } else { [] } }
         list.cell = { [weak self] row, old in self?.cell(row, old) ?? NSView() }

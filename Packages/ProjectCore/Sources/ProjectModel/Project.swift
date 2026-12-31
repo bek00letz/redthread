@@ -24,6 +24,8 @@ public struct Project: Hashable, Sendable, Identifiable {
     public package(set) var items: [StoryItem]
     public package(set) var decisions: [Decision]
     public package(set) var kindAssignments: [KindAssignment]
+    /// Nil until the author pins something for the first time. From then on there is one, also if it is empty.
+    public package(set) var board: Pinboard?
     public var extras: JSONObject
     package var storyExtras: JSONObject
     package var decisionsExtras: JSONObject
@@ -60,6 +62,7 @@ public struct Project: Hashable, Sendable, Identifiable {
         found += kinds.flatMap { [$0.id.uuid] + $0.replaces.map(\.uuid) }
         found += labels.map(\.id.uuid)
         found += worlds.map(\.id.uuid) + items.flatMap(\.allIDs).map(\.uuid) + decisions.map(\.id.uuid)
+        found += board?.identities ?? []
         return found
     }
 
@@ -108,6 +111,7 @@ public struct Project: Hashable, Sendable, Identifiable {
         else { return false }
         var new = Project(id: id, language: language, form: form)
         new.outline = outline
+        if board?.isEmpty == true { new.board = board }
         for (key, section) in sections {
             let header = SectionHeader(id: key, role: section.header.role)
             new.sections[key] = ProjectSection(

@@ -37,7 +37,7 @@ extension Project {
 extension Project {
     /// Those whom only the author's own word sets apart from somebody with the same name. Nothing says what they are called,
     /// because the name is the other one's too.
-    fileprivate var toldApart: Set<ItemID> {
+    var toldApart: Set<ItemID> {
         Set(decisions.filter { $0.kind == .mention && $0.names.isEmpty && $0.subjects.count == 1 }.map { ItemID($0.subjects[0].uuid) })
     }
 
@@ -77,7 +77,7 @@ extension StoryRecord {
 }
 
 extension EntityKind {
-    fileprivate var finding: Finding {
+    public var finding: Finding {
         switch self {
         case .person: .person
         case .place: .place

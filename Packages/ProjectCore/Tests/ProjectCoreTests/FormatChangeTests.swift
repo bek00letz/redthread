@@ -58,7 +58,7 @@ struct FormatChangeTests {
         package.project.title = "Changed"
         try package.save()
         var read = try ProjectPackage.open(file)
-        #expect(read.format == .current)
+        #expect(read.format == FormatVersion(major: 1, minor: 2), "Nothing of 1.3 is in it, so nothing needs that number")
         #expect(read.notices.map(\.kind) == [.missing])
         read.project.title = old.title
         #expect(read.project == old)
@@ -99,8 +99,18 @@ struct FormatChangeTests {
         #expect(package.project.pages == nil)
         try package.save(to: file)
         #expect(try !String(decoding: Data(contentsOf: file.appending(path: "project.json")), as: UTF8.self).contains("\"pages\""))
+        #expect(package.format == FormatVersion(major: 1, minor: 2))
+        // In a version alone it already needs the number.
+        var other = package, ids = IdentityMaker.repeatable(5)
+        other.project.pages = PagePlan(kind: .book, size: .a5)
+        other.keepVersion(named: "With pages", at: Date(timeIntervalSince1970: 1_900_000_000), ids: &ids)
+        other.project.pages = nil
+        try other.save(to: folder.file("Other"))
+        #expect(try ProjectPackage.open(folder.file("Other")).format == FormatVersion(major: 1, minor: 3))
+
         package.project.pages = PagePlan(kind: .book, size: .a5)
         try package.save()
+        #expect(package.format == FormatVersion(major: 1, minor: 3))
         let read = try ProjectPackage.open(file).project
         #expect(read == package.project && read.pages?.kind == .book && read.pages?.size == .a5)
 
@@ -140,12 +150,13 @@ struct FormatChangeTests {
             var newer = try RandomSession(seed: seed, knowing: minor, with: start.project)
             #expect(older.project.decisions.allSatisfy { $0.comesBack == nil && !$0.isReal })
             if minor == 0 { #expect(older.project.decisions.allSatisfy { $0.names.isEmpty && $0.world == nil }) }
+            #expect(older.project.board == nil)
             for _ in 0..<40 {
                 try older.advance()
                 try newer.advance()
             }
             #expect(older.log == newer.log, "seed \(seed)")
-            let kept = try read(OlderProgram.reveal(ProjectParts.encode(older.project)))
+            let kept = try read(OlderProgram.reveal(ProjectParts.encode(older.project).merging(OlderProgram.unknownFiles(in: hidden)) { mine, _ in mine }))
             #expect(kept == newer.project, "seed \(seed)")
         }
     }

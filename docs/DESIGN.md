@@ -267,6 +267,34 @@ Decided by the author. One Board entry in the sidebar, with a switch at the top.
 - **Plot: what is going on, and when?** Like a subway map. Chapters run left to right, the main plot is the red thread, and subplots are lines that join it, leave it and cross. An end that ties into nothing is something to finish. A line that goes quiet for a long time is marked.
 - **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
 
+## The pinboard
+
+Decided by the author. Their reason leads every later choice: "This is more like the research place, where stuff comes in from the outside. The people, plot and map are more like where stuff goes out from the inside."
+
+- **The app does neither by itself:** it puts nothing on the pinboard, and takes nothing there for the story. By hand both are easy, such as bringing a character onto the pinboard to work on their backstory, or giving a photo of a lighthouse to the Lighthouse.
+- **A person, place or scene on the pinboard is the same one, never a copy.** A new name, kind or colour shows there too. If they are deleted, a plain card with the last name stays.
+- **A note that belongs to a person or place is the "In your head" note on their card.** It is written once and shown in both places, and it is known as the author's idea, never as something the book says.
+- **A thread is a thread.** It may carry a few words. Tying never makes anything belong to anyone.
+- **Belonging comes only from dropping on a card or from "Belongs to…".** A person's card on the pinboard takes a pin the same way as their card in the panel. Lying close or overlapping never counts: the card answers visibly first, as a folder does in the Finder, and the pin then goes back to where it lay.
+- **It has its own entry in the sidebar, "Pinboard".** It is not a fourth board behind the switch in Board. The entry comes with the first pin. Until then the board is only in the View menu.
+- **It opens in place of the page, and going back puts the cursor where it was.** Escape goes back once nothing is picked, and so does anything that leads to the page, such as a chapter in the sidebar.
+- **The strip that shows whom a pin belongs to is always there,** in the colour of that kind, not only while the pin is picked. A pin that belongs to nobody has none.
+- **All notes are yellow, like post-its.** There is no colour to choose.
+- **Photos and PDFs can be made larger and smaller,** by a corner or with + and -. Their proportions always stay, and nothing snaps.
+
+## The board surface
+
+Decided by the author, for the pinboard and all three boards.
+
+- **The ground is plain.** No dots and no grid, so only what the author put there is to be seen.
+- **Cards have the colour of their kind.** In dark mode they are a deep shade of it with light words, not the pastel itself.
+- **Threads on the pinboard hang a little,** like thread between two pins.
+- **Where a thread's words have no room, the thread makes a small loop,** like a real string with a curl in it. It is no symbol: one line of the same thickness and colour that crosses itself once. The words are never gone without a trace, and "the…" is never shown for them. Resting the pointer on the loop or picking the thread shows them all. When there is room again, the thread straightens and they come back.
+- **Zoomed far out, a card shows the first name before a name is cut off,** if the book uses it.
+- **What is picked has a ring** in the accent colour, with a narrow gap around the card.
+- **One line shows where a card falls into line** with another while it is dragged. Between cards of one size there is only one each way, along the edge, so it doesn't run through the words.
+- **The red X on someone who has died is softened** and lies behind the words, so the name can still be read.
+
 ## App icon
 
 Chosen by the author. The master is `Design/icon.svg`: a page, three notes hanging over its edges, and red thread that dips only slightly between them. Every other version is made from it. Keep the positions of the notes and the tension of the thread.

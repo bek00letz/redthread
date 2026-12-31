@@ -16,6 +16,8 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
     var onGo: (Row, _ isDone: Bool) -> Void = { _, _ in }
     var menuItems: (Row) -> [NSMenuItem] = { _ in [] }
     var name: (Row) -> String? = { _ in nil }
+    /// What a row is while it is dragged to another part of the window. Nil if it stays where it is.
+    var carried: (Row) -> NSPasteboardItem? = { _ in nil }
 
     /// - Parameter height: about how high a row is. What it really needs is found out when it is seen.
     init(_ spoken: String, height: CGFloat) {
@@ -35,6 +37,8 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         table.action = #selector(click)
         table.onReturn = { [weak self] in self?.go(isDone: true) }
         table.setAccessibilityLabel(spoken)
+        table.setDraggingSourceOperationMask(.copy, forLocal: true)
+        table.setDraggingSourceOperationMask([], forLocal: false)
         let menu = NSMenu()
         menu.delegate = self
         table.menu = menu
@@ -157,6 +161,8 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { canChoose(rows[row]) }
     func tableView(_ tableView: NSTableView, typeSelectStringFor column: NSTableColumn?, row: Int) -> String? { name(rows[row]) }
 
+    func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? { carried(rows[row]) }
+
     func tableViewSelectionDidChange(_ notification: Notification) {
         // A click is looked at when the button is let go. The arrow keys only look around.
         if !isMarking, NSApp.currentEvent?.type == .keyDown { go(isDone: false) }
@@ -174,23 +180,5 @@ extension NSEvent {
     static var isSecondClick: Bool {
         guard let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseUp].contains(event.type) else { return false }
         return event.clickCount > 1
-    }
-}
-
-extension NSMenuItem {
-    /// An item that knows by itself what to do.
-    static func doing(_ title: String, isChosen: Bool = false, _ act: @escaping () -> Void) -> NSMenuItem {
-        let act = Act(act), item = NSMenuItem(title: title, action: #selector(Act.run), keyEquivalent: "")
-        item.target = act
-        // A menu item doesn't keep its target.
-        item.representedObject = act
-        item.state = isChosen ? .on : .off
-        return item
-    }
-
-    private final class Act: NSObject {
-        private let act: () -> Void
-        init(_ act: @escaping () -> Void) { self.act = act }
-        @objc func run() { act() }
     }
 }
