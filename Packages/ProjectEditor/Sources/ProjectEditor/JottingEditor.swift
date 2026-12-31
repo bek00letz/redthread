@@ -1,0 +1,264 @@
+import AppKit
+import ProjectModel
+import ProjectSession
+
+/// What the author has in their head about a scene, as one plain text. It fills the panel it is in, so a click anywhere
+/// there begins to write.
+///
+/// Every letter is handed to the project at once, also while a character is still being composed. So there is nothing that
+/// could be lost, or land on another scene, when the caret on the page moves on.
+@MainActor
+public final class JottingEditor: NSViewController, NSTextViewDelegate {
+    private let session: ProjectSession
+    /// Whose note this is. Nil if there is nothing a note could belong to.
+    public private(set) var owner: NoteOwner?
+    /// Where the author is on the page, which is where Undo leads back to.
+    public var place: () -> ProjectSession.Place? = { nil }
+    /// The author is about to write here.
+    public var onFocus: () -> Void = {}
+    /// The author is done, and said so with the keyboard.
+    public var onLeave: () -> Void = {}
+
+    let page: JottingView
+    private let scroll = NSScrollView()
+    private let margin: CGFloat
+    /// What the view shows.
+    private var shown: ExactString = ""
+    private var isShowing = false
+    private var isComposing = false
+    private var isChanging = false
+    private var before = 0..<0
+    private var typed = ""
+
+
+    /// - Parameter margin: at the left and right of the words.
+    public init(_ session: ProjectSession, margin: CGFloat = 20) {
+        self.session = session
+        self.margin = margin
+        page = JottingView(usingTextLayoutManager: false)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    public override func loadView() {
+        page.delegate = self
+        page.minSize = .zero
+        page.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        page.isVerticallyResizable = true
+        page.isHorizontallyResizable = false
+        page.autoresizingMask = .width
+        page.textContainer?.widthTracksTextView = true
+        page.textContainer?.lineFragmentPadding = 0
+        page.textContainerInset = NSSize(width: margin, height: 4)
+        page.drawsBackground = false
+        page.insertionPointColor = PageColor.line
+        page.textColor = .labelColor
+        page.isRichText = false
+        page.importsGraphics = false
+        page.usesFontPanel = false
+        page.usesRuler = false
+        // The project has the undo, for this as for everything else.
+        page.allowsUndo = false
+        page.isAutomaticLinkDetectionEnabled = false
+        page.isAutomaticDataDetectionEnabled = false
+        page.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
+        page.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
+        page.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
+        page.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
+        page.isContinuousSpellCheckingEnabled = true
+        page.writingToolsBehavior = .none
+        page.inlinePredictionType = .no
+        page.onFocus = { [weak self] in self?.onFocus() }
+        page.onCompose = { [weak self] in self?.take() }
+        page.onDrag = { [weak self] body in
+            guard let self else { return body() }
+            return session.together("Move text", at: place(), body)
+        }
+        scroll.documentView = page
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.automaticallyAdjustsContentInsets = false
+        view = scroll
+        textSizeChanged()
+        refresh()
+        session.observe(self) { [weak self] _ in self?.refresh() }
+    }
+
+    /// The size of the letters on the page. These are smaller, and grow along with it.
+    public var textSize: CGFloat = PageLook.usualSize {
+        didSet { if textSize != oldValue, isViewLoaded { textSizeChanged() } }
+    }
+
+    /// The letters of what is about the book, and not in it.
+    public static func font(for textSize: CGFloat) -> NSFont { .systemFont(ofSize: max(13, (textSize * 0.8).rounded())) }
+
+    private func textSizeChanged() {
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 3
+        page.defaultParagraphStyle = style
+        page.font = Self.font(for: textSize)
+        page.typingAttributes = [.font: Self.font(for: textSize), .paragraphStyle: style, .foregroundColor: NSColor.labelColor]
+        fill(shown)
+    }
+
+    // MARK: Whose note
+
+    /// - Parameter name: the scene, for someone who can't see the heading.
+    public func show(_ new: NoteOwner?, named name: String) {
+        loadViewIfNeeded()
+        page.setAccessibilityLabel(name.isEmpty ? "In my head" : "In my head, \(name)")
+        if new == owner { return refresh() }
+        finishComposing()
+        owner = new
+        fill(note ?? "")
+        page.setSelectedRange(NSRange(location: page.string.utf16.count, length: 0))
+        page.scroll(.zero)
+        refresh()
+    }
+
+    /// The keyboard goes here, after the last word.
+    public func focus() { view.window?.makeFirstResponder(page) }
+
+    private var note: ExactString? { owner.flatMap(session.project.note) }
+
+    /// Shows what the project has, if that is something else, for example after Undo.
+    private func refresh() {
+        let note = self.note
+        let canWrite = session.isEditable && note != nil
+        if page.isEditable != canWrite { page.isEditable = canWrite }
+        page.isSelectable = note != nil
+        page.hint = note == nil ? "What you picture for each scene goes here." : session.isEditable ? "What you picture here. It stays out of the book." : "Nothing noted here."
+        guard let note, note != shown else { return }
+        finishComposing()
+        let old = Array(shown.string.utf16), new = Array(note.string.utf16)
+        // The caret goes to the end of what is different, where the author looks for it.
+        let same = zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count
+        fill(note)
+        page.setSelectedRange(NSRange(location: max(new.count - same, 0), length: 0))
+        page.scrollRangeToVisible(page.selectedRange())
+    }
+
+    private func fill(_ note: ExactString) {
+        isShowing = true
+        shown = note
+        page.string = note.string
+        page.textStorage?.setAttributes(page.typingAttributes, range: NSRange(location: 0, length: page.textStorage?.length ?? 0))
+        isShowing = false
+        page.needsDisplay = true
+    }
+
+    private func finishComposing() {
+        isComposing = false
+        guard page.hasMarkedText() else { return }
+        isShowing = true
+        page.unmarkText()
+        page.inputContext?.discardMarkedText()
+        isShowing = false
+    }
+
+    // MARK: Writing
+
+    public func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?) -> Bool {
+        // Other programs end their lines in other ways.
+        if let text, text.utf16.contains(13) {
+            let clean = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            view.insertText(clean, replacementRange: range)
+            return false
+        }
+        before = Range(view.selectedRange()) ?? 0..<0
+        typed = text ?? ""
+        isChanging = true
+        return true
+    }
+
+    /// The author went somewhere else in the note, so the next letter is another undo.
+    public func textViewDidChangeSelection(_ notification: Notification) {
+        if !isChanging, !isShowing, !page.hasMarkedText() { session.endRun() }
+    }
+
+    public func textDidChange(_ notification: Notification) { take() }
+
+    private func take() {
+        isChanging = false
+        guard !isShowing, let owner else { return }
+        let note = ExactString(page.string), caret = page.selectedRange().upperBound, wasComposing = isComposing
+        isComposing = page.hasMarkedText()
+        guard note != shown else { return }
+        shown = note
+        do {
+            try session.setNote(
+                note.string, of: owner, page.command ?? "Note", typed: page.command == nil ? (before.upperBound, caret) : nil,
+                continues: wasComposing, isWordEnd: typed.allSatisfy(\.isWhitespace), at: place()
+            )
+        } catch {
+            // It can't be kept, so it must not look as if it were.
+            NSSound.beep()
+            fill(self.note ?? "")
+        }
+        page.needsDisplay = true
+    }
+
+    public func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
+        switch command {
+        case #selector(NSResponder.cancelOperation(_:)): onLeave()
+        // There is only one text here, so Tab goes on to the next thing in the window.
+        case #selector(NSResponder.insertTab(_:)): view.window?.selectNextKeyView(view)
+        case #selector(NSResponder.insertBacktab(_:)): view.window?.selectPreviousKeyView(view)
+        default: return false
+        }
+        return true
+    }
+}
+
+/// A plain text view that says what it does with the clipboard, and shows a line while it is empty.
+final class JottingView: NSTextView {
+    var onFocus: () -> Void = {}
+    /// AppKit doesn't tell the delegate about a character that is still being composed.
+    var onCompose: () -> Void = {}
+    var onDrag: (() -> Bool) -> Bool = { $0() }
+    /// What Undo calls the change that is being made. Nil for typing.
+    private(set) var command: String?
+    var hint = "" {
+        didSet {
+            guard hint != oldValue else { return }
+            setAccessibilityPlaceholderValue(hint)
+            needsDisplay = true
+        }
+    }
+
+    private func run<Result>(_ name: String, _ body: () -> Result) -> Result {
+        command = name
+        defer { command = nil }
+        return body()
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        onFocus()
+        return super.becomeFirstResponder()
+    }
+
+    override func setMarkedText(_ text: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(text, selectedRange: selectedRange, replacementRange: replacementRange)
+        onCompose()
+    }
+
+    override func paste(_ sender: Any?) { run("Paste") { super.pasteAsPlainText(sender) } }
+    override func pasteAsPlainText(_ sender: Any?) { run("Paste") { super.pasteAsPlainText(sender) } }
+    override func cut(_ sender: Any?) { run("Cut") { super.cut(sender) } }
+    override func performDragOperation(_ info: any NSDraggingInfo) -> Bool {
+        onDrag { run("Move text") { super.performDragOperation(info) } }
+    }
+
+    override func draw(_ rect: NSRect) {
+        super.draw(rect)
+        guard string.isEmpty, !hint.isEmpty else { return }
+        var attributes = typingAttributes
+        attributes[.foregroundColor] = RowLook.quiet
+        let room = NSRect(origin: textContainerOrigin, size: NSSize(width: bounds.width - textContainerInset.width * 2, height: bounds.height))
+        (hint as NSString).draw(with: room, options: [.usesLineFragmentOrigin], attributes: attributes)
+    }
+}

@@ -252,6 +252,21 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public override func viewDidLayout() {
         super.viewDidLayout()
         widthDidChange()
+        coverDidChange()
+    }
+
+    /// How much of the page the toolbar and a bar below it cover.
+    private var covered: CGFloat?
+
+    /// A bar over the page came or went. AppKit moves the words along with it. The author may be typing, so they stay
+    /// where they are, except at the very top, which would otherwise be covered or leave a gap.
+    private func coverDidChange() {
+        let clip = scroll.contentView, new = clip.contentInsets.top
+        defer { covered = new }
+        guard let covered, covered != new, clip.bounds.minY > 0.5 - new else { return }
+        let target = NSRect(origin: NSPoint(x: 0, y: clip.bounds.minY + new - covered), size: clip.bounds.size)
+        clip.scroll(to: clip.constrainBoundsRect(target).origin)
+        scroll.reflectScrolledClipView(clip)
     }
 
     /// Changes the layout while the line at the top stays where it is.
