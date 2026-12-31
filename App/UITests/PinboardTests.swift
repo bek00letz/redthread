@@ -142,6 +142,46 @@ final class PinboardTests: AppTestCase {
         return expected == after ? String(before.prefix(start)) : nil
     }
 
+    /// The question about holes, which comes before a book is printed or exported.
+    private func answer(_ title: String) {
+        let button = window.sheets.firstMatch.buttons[title].firstMatch
+        assertComes(button, "The question")
+        button.click()
+    }
+
+    /// As far as the window that saves. Nothing is saved from here.
+    private func exportAndCancel(_ title: String) {
+        choose("File", "Export", title)
+        answer("Export anyway")
+        let sheet = window.sheets.firstMatch
+        assertComes(sheet.buttons["Export"].firstMatch, "The window that saves")
+        sheet.buttons["Cancel"].firstMatch.click()
+        assertGoes(sheet, "The window that saves")
+    }
+
+    func testATitlePageComesWhileTheBoardStays() {
+        launch("pinboard title page", whole)
+        app.typeText("Begun. ")
+        wait("The author wrote") { self.book.contains("Begun. ") }
+        openBoard()
+        choose("Section", "Add title page")
+        assertComes(window.outlines.firstMatch.staticTexts["Title page"].firstMatch, "Its row in the sidebar")
+        XCTAssertTrue(board.exists, "The board stays")
+        let before = book
+        app.typeText("#")
+        XCTAssertEqual(book, before, "Nobody writes on a page they don't see")
+        toggleBoard()
+        assertGoes(board, "The board")
+        app.typeText("Then. ")
+        wait("They write on where they were") { self.text.contains("Begun. Then. ") }
+        // To write on it, they go there.
+        openBoard()
+        choose("Section", "Go to title page")
+        assertGoes(board, "The board")
+        app.typeText("Mine")
+        wait("The words are on it") { self.text == "Mine\n" }
+    }
+
     func testWordsFollowedFromACardWithTheBoardOpen() {
         launch("pinboard words", whole)
         app.typeText("Begun. ")
@@ -243,7 +283,18 @@ final class PinboardTests: AppTestCase {
                 self.choose(inOpenMenu: "New note")
             }),
             ("done with that one", .nowhere, escape),
+            // What is about the book leaves the board where it is.
+            ("the book printed, from the board", .nowhere, {
+                self.app.typeKey("p", modifierFlags: .command)
+                self.answer("Print anyway")
+                self.assertComes(self.window.staticTexts.matching(NSPredicate(format: "value CONTAINS 'Printed '")).firstMatch, "The pages")
+                self.assertComes(self.board, "The board")
+            }),
+            ("a Word file and then not, from the board", .nowhere, { self.exportAndCancel("Word…"); self.assertComes(self.board, "The board") }),
+            ("an e-book and then not, from the board", .nowhere, { self.exportAndCancel("EPUB…"); self.assertComes(self.board, "The board") }),
             ("back, with Escape", .whereTheyWrote, escape),
+            ("a PDF and then not", .whereTheyWrote, { self.exportAndCancel("PDF…") }),
+            ("not even past the question", .whereTheyWrote, { self.app.typeKey("p", modifierFlags: .command); self.answer("Cancel") }),
             ("the board, from the sidebar", .nowhere, { self.entry.click() }),
             ("back, with a chapter", .onThePage, { sidebar.staticTexts["The lamp"].firstMatch.click() }),
             ("the next chapter, from the board", .onThePage, { self.openBoard(); self.app.typeKey(.downArrow, modifierFlags: [.command, .option]) }),
