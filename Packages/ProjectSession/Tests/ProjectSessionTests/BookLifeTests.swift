@@ -218,6 +218,7 @@ private final class BookLife {
     }
 
     private func kill(_ how: String) {
+        for session in open.values { session.vanish() }
         desk.letGo()
         open = [:]
         loose = [:]

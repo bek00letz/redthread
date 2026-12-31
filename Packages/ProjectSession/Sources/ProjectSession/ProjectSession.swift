@@ -632,6 +632,12 @@ public final class ProjectSession {
 
     // MARK: Safety
 
+    /// For tests: the app is gone, so what was still waiting for its turn never happens.
+    func vanish() {
+        isClosed = true
+        pending?.cancel()
+    }
+
     private func schedule() {
         guard pending == nil, !isClosed else { return }
         pending = Task { [weak self] in

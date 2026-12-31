@@ -36,7 +36,10 @@ final class Desk {
     }
 
     /// Acts as if the app was gone: nothing is saved or tidied, and a new launch may use every journal.
-    @MainActor func crash(_ session: ProjectSession) async { letGo() }
+    @MainActor func crash(_ session: ProjectSession) async {
+        session.vanish()
+        letGo()
+    }
 
     /// Ends every claim on a journal, as the end of the app does.
     func letGo() {
