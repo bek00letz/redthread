@@ -58,7 +58,7 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
     }
 
     private static func empty(_ isEditable: Bool) -> NSView {
-        let title = NSTextField(labelWithString: "Nothing pinned yet"), line = NSTextField(wrappingLabelWithString: isEditable ? "Drop a picture, a PDF or a link here, or double-click to write a note." : "")
+        let title = NSTextField(labelWithString: "Nothing pinned yet"), line = NSTextField(wrappingLabelWithString: isEditable ? "Drop a picture, a PDF or a link here, or double\u{2011}click to write a note." : "")
         title.font = .systemFont(ofSize: 17, weight: .semibold)
         line.font = .preferredFont(forTextStyle: .body)
         line.textColor = RowLook.quiet
@@ -227,17 +227,13 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
         paper.editor.focus()
     }
 
-    /// A note without words goes away, as an empty post-it would.
     func endWriting() {
         guard let writing else { return }
         self.writing = nil
         board.endWork()
         session.endRun()
-        if let pin = pin(writing.id), case .note(let words) = pin.shows, words.string.allSatisfy(\.isWhitespace) {
-            attempt { try session.takeOffBoard([pin.id]) }
-        } else {
-            refresh()
-        }
+        if let pin = pin(writing.id) { attempt { try desk.takeOffIfEmpty(pin.id) } }
+        refresh()
     }
 
     private func keyboardMoved(to responder: NSResponder?) {
@@ -343,7 +339,7 @@ public final class PinboardController: NSViewController, BoardOwner, NSMenuItemV
     @discardableResult
     func pin(_ incoming: [Incoming], at place: CGPoint?, isDropped: Bool = false, belongingTo subject: Subject? = nil) -> Bool {
         guard !incoming.isEmpty else {
-            onProblem("Only pictures, PDFs, links and words can be pinned.")
+            onProblem(PinboardDesk.canOnlyPin)
             return false
         }
         guard let new = try? desk.pin(incoming, at: place, isDropped: isDropped, belongingTo: subject) else {

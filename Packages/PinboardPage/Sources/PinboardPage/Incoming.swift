@@ -112,7 +112,7 @@ public struct IncomingReader {
         if !files.isEmpty { return files.compactMap(Self.read) }
         let notes = (board.pasteboardItems ?? []).compactMap { $0.string(forType: noteType) }
         if !notes.isEmpty { return notes.map(Incoming.note) }
-        let links = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingContentsConformToTypes: []]) as? [URL] ?? [])
+        let links = (board.readObjects(forClasses: [NSURL.self]) as? [URL] ?? []).filter { !$0.isFileURL }
         let title = board.string(forType: Self.site) ?? ""
         if let words = board.string(forType: .string), let found = Incoming.words(words, source: board.string(forType: Self.chromiumSource).map(PinFace.site) ?? "") {
             // An address in words says less than the link it is offered with.

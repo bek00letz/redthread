@@ -193,7 +193,7 @@ struct PinFace {
         set(words, font, color, wraps: false).draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
-    private static func symbol(_ name: String, _ rect: CGRect, _ color: NSColor) {
+    static func symbol(_ name: String, _ rect: CGRect, _ color: NSColor) {
         let look = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium).applying(.init(paletteColors: [color]))
         let known = NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage(systemSymbolName: "square.dashed", accessibilityDescription: nil)
         guard let image = known?.withSymbolConfiguration(look) else { return }

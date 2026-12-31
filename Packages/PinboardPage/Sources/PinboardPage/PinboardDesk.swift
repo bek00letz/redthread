@@ -130,6 +130,14 @@ public final class PinboardDesk {
         }?.id
     }
 
+    static let canOnlyPin = "Only pictures, PDFs, links and words can be pinned."
+
+    /// A note without words goes away, as an empty post-it would.
+    func takeOffIfEmpty(_ id: PinID) throws {
+        guard case .note(let words) = pins.first(where: { $0.id == id })?.shows, words.string.allSatisfy(\.isWhitespace) else { return }
+        try session.takeOffBoard([id])
+    }
+
     // MARK: Belonging
 
     /// Whether these can belong to somebody. A card is somebody, and belongs to nobody.
