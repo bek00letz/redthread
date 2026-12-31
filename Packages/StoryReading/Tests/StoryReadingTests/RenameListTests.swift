@@ -180,6 +180,25 @@ struct RenameListTests {
         await session.close()
     }
 
+    /// A label is offered like a note. What the author unticks keeps its name, and one undo brings the others back.
+    @Test func labelsAreAmongTheNotes() async throws {
+        let (session, reader) = try await open()
+        let week = try #require(try session.addLabel(named: "Ilse’s week", .palette("sky"))), night = try #require(try session.addLabel(named: "Night of Ilse Brandt", .palette("sky")))
+        try session.setLabel(week, of: .section(session.project.outline.all[0]))
+        try await wait { reader.isCurrent && reader.isAtRest }
+        var draft = try draft("Ilse Brandt", "Vera Lind", reader)
+        draft.turned.insert(.notes)
+        func labels() -> [String] { session.project.labels.filter { [week, night].contains($0.id) }.map(\.name.string) }
+        let offered = places(list(draft, session, reader), .notes), before = session.project
+        #expect(offered.map(\.spot) == ["Label", "Label"] && offered.map(\.answer) == [.change, .change] && offered.map(\.id.place) == [.labelName(week), .labelName(night)])
+        draft.answers[offered[1].id] = .keep
+        try await session.rename(list(draft, session, reader), undoName: "Rename", keeping: "Before")
+        #expect(labels() == ["Vera’s week", "Night of Ilse Brandt"])
+        #expect(session.project.label(of: .section(session.project.outline.all[0]))?.id == week)
+        #expect(session.undo() && session.project == before)
+        await session.close()
+    }
+
     /// Everything a book can have by now: pins, a card, a thread, a note jotted down for a question, a hole, a title page and chosen pages.
     @Test func oneUndoBringsTheSavedFileBackByteForByte() async throws {
         let (session, reader) = try await open([("paragraph", "The coat smelled of [what does the coat of Ilse Brandt smell of?].")])

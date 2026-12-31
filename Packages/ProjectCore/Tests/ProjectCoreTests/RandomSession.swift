@@ -620,7 +620,10 @@ extension RandomSession {
             }
         default:
             let old = pick(["Marrow", "ferry"])
-            if minor >= 3, chance(50) { try nameThread(old) }
+            if minor >= 3, chance(50) {
+                try nameThread(old)
+                project.addLabel(name: ExactString("\(old)’s week"), color: .palette("sky"), ids: &ids)
+            }
             note("rename")
             try rename(old, to: pick(["Korv", "a longer boat"]))
         }
@@ -629,12 +632,10 @@ extension RandomSession {
     /// Every place these words are written, in the text, titles, notes, items and answers.
     private func places(of old: String) -> [Project.NameChange] {
         project.texts.compactMap { text in
-            // An older program sees no pinboard.
-            if minor < 3 {
-                switch text.place {
-                case .pinnedNote, .pinnedThread: return nil
-                default: break
-                }
+            // An older program sees no pinboard, and one before that no labels.
+            switch text.place {
+            case .pinnedNote where minor < 3, .pinnedThread where minor < 3, .labelName where isOlder: return nil
+            default: break
             }
             let words = text.text.string as NSString
             var parts: [Project.NameChange.Part] = [], from = 0
@@ -678,6 +679,13 @@ extension RandomSession {
         let board = minor < 3 ? before.board : before.board?.renamed(old, to: new)
         if project.board?.withoutNames != board?.withoutNames { throw failure("a rename did something else to the pinboard") }
         if project.board?.threads != before.board?.threads { counts["rename thread", default: 0] += 1 }
+        let labels = before.labels.map { label in
+            var label = label
+            if !isOlder { label.name = ExactString(label.name.string.replacingOccurrences(of: old, with: new, options: .literal)) }
+            return label
+        }
+        if project.labels != labels { throw failure("a rename did something else to the labels") }
+        if labels != before.labels { counts["rename label", default: 0] += 1 }
         for (was, now) in zip(before.decisions, project.decisions) {
             if now.id != was.id || now.names.map(\.string) != was.names.map({ $0.string.replacingOccurrences(of: old, with: new, options: .literal) }) {
                 throw failure("a rename did not reach the author's answers")
