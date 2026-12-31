@@ -61,6 +61,18 @@ public struct Separation: Hashable, Sendable {
         work()
     }
 
+    /// The same in a newer reading, with what the author said so far. Nil if there is nothing to tell apart any more, or they
+    /// were told apart in another way since.
+    public func goingOn(in reading: BookReading, follow: (Passage) -> FollowedPassage) -> Separation? {
+        guard var new = Separation(id, in: reading), new.isNew == isNew, new.people.map(\.id) == people.map(\.id) else { return nil }
+        for (index, person) in said {
+            guard let now = follow(places[index].passage).passage else { continue }
+            if let place = new.places.firstIndex(where: { $0.passage.block == now.block && $0.passage.range.overlaps(now.range) }) { new.said[place] = person }
+        }
+        new.work()
+        return new
+    }
+
     private var settled: [Int: Int] { before.merging(said) { $1 } }
     private mutating func work() { guesses = rule.guesses(places, seeds.merging(settled) { $1 }, people.count) }
 
