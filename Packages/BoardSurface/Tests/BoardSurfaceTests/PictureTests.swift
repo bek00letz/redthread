@@ -53,6 +53,22 @@ struct PictureTests {
         }
     }
 
+    @Test("The system may let go of a picture on any thread, also after the board gave its memory back")
+    func letGoAnywhere() async throws {
+        final class Held: @unchecked Sendable {
+            var image: CGImage?
+            init(_ image: CGImage?) { self.image = image }
+            func letGo() { autoreleasepool { image = nil } }
+        }
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB)), picture = BoardSurface.Picture()
+        picture.prepare(Camera(size: CGSize(width: 40, height: 30)), Sheet(screen: 2, space: space))
+        let held = autoreleasepool { Held(picture.image) }
+        #expect(held.image?.width == 80)
+        picture.giveBack()
+        await Task.detached { held.letGo() }.value
+        #expect(held.image == nil)
+    }
+
     @Test("A picture that was moved, changed in places or zoomed is the same as one drawn anew")
     func keptIsTrue() throws {
         let contents = PracticeBoard.large(things: 80, threads: 120, .own), desk = Desk(contents, size: CGSize(width: 700, height: 500)), board = desk.board
