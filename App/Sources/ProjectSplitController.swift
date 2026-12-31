@@ -182,6 +182,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     private func moveSides(to widths: [WindowFit.Side: Double]) {
         let new = Set(widths.keys), leaving = shownSides.subtracting(new), coming = new.subtracting(shownSides)
+        session.attention.turned()
         shownSides = new
         for side in leaving { keyboard?.leave(panel(side)) }
         if leaving.contains(.sidebar) { words.close() }
@@ -381,6 +382,7 @@ final class ProjectSplitController: NSSplitViewController {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
         }
         if project.sections.isEmpty {
+            session.attention.turned()
             pages = nil
             fit.hideSecondPage()
             host.show(nil)
@@ -411,7 +413,14 @@ final class ProjectSplitController: NSSplitViewController {
     /// The keyboard went to another view of the window.
     func keyboardMoved(to view: NSView, from before: NSView?) {
         if view === sidebar.outline, before !== view { placeBeforeList = editor?.place }
+        if !isOnPage(view) { session.attention.turned() }
         pages?.keyboardMoved(to: view)
+    }
+
+    /// In the text or the title of a chapter, on either page.
+    func isOnPage(_ view: NSView?) -> Bool {
+        guard let view, let pages = pages?.viewIfLoaded else { return false }
+        return view.isDescendant(of: pages)
     }
 
     func rememberSoon() {
@@ -439,6 +448,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     /// Something else takes the writing's place in the window. A search stays behind with nobody to close it, so it ends.
     func putAway() {
+        session.attention.turned()
         editor?.finishTyping()
         find.close()
         rememberPlace()

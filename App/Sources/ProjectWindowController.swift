@@ -27,6 +27,7 @@ final class ProjectWindowController: NSWindowController {
     private(set) var titleRoom: TitleRoom?
     private var saveProblem: MessageError?
     private var putAway: [Message] = []
+    private let watch: WritingWatch
     /// The author has been away for a while and hasn't written since.
     private var isAbsenceKnown = false
     private let note: Message.Note?
@@ -41,10 +42,12 @@ final class ProjectWindowController: NSWindowController {
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: true
         )
+        watch = WritingWatch(window, session.attention)
         super.init(window: window)
         window.contentViewController = split
         window.onStep = { [weak self] step in
             guard let self else { return }
+            session.attention.turned()
             if let lookOver { return lookOver.step(step) }
             // While looking back the rows are out of sight, so nothing may move them.
             if versions == nil { split.stepRow(step) } else { NSSound.beep() }

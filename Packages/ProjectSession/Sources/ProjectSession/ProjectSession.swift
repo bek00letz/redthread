@@ -28,6 +28,14 @@ public final class ProjectSession {
             case jotting(NoteOwner)
             /// One row of the sidebar goes up or down step by step.
             case moving(Moved)
+
+            /// Letters, in the text, a title or a note.
+            var isTyping: Bool {
+                switch self {
+                case .typing, .deleting, .titling, .noting, .jotting: true
+                case .coloring, .moving: false
+                }
+            }
         }
 
         /// A row by what it holds. The section around a scene changes on the way.
@@ -102,6 +110,9 @@ public final class ProjectSession {
     /// Which day it is where the author is. Tests bring their own.
     public var clock = WritingClock()
 
+    /// Whether the author is writing right now. Every letter is told to it here, wherever it was typed.
+    public let attention: WritingAttention
+
     private var ids: IdentityMaker
     private let journal: JournalKeeper
     private var finishers: [(owner: () -> AnyObject?, finish: () -> Void)] = []
@@ -146,8 +157,10 @@ public final class ProjectSession {
 
     /// - Parameter recoveredName: what Undo calls going back to the last save after a crash.
     public init(
-        _ opened: OpenedProject, recoveredName: String = "Recovered writing", ids: IdentityMaker = IdentityMaker()
+        _ opened: OpenedProject, recoveredName: String = "Recovered writing", ids: IdentityMaker = IdentityMaker(),
+        attention: WritingAttention = WritingAttention()
     ) {
+        self.attention = attention
         package = opened.package
         isOnlyLooking = false
         isTrial = false
@@ -190,6 +203,7 @@ public final class ProjectSession {
 
     private init(outOfFile project: Project, folders: WorkFolders, besides owner: ProjectSession?, isTrial: Bool) {
         self.owner = owner
+        attention = WritingAttention()
         looked = project
         package = ProjectPackage(project: project)
         isOnlyLooking = !isTrial
@@ -378,6 +392,7 @@ public final class ProjectSession {
             self.run = nil
         }
         schedule()
+        if isWriting || run?.kind.isTyping == true { attention.wrote() }
         tell(.edit, previous: previous)
         return after
     }
