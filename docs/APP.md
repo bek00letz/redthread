@@ -50,6 +50,20 @@
 - **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
 - **VoiceOver finds each beside the text** as a `SpokenElement`.
 
+## Labels
+
+- **A row's label comes with it in `ContentsItem`.** The mark stands in room no title uses, so names line up.
+- **`KindColor.mark` in ProjectEditor makes every colour a mark that can be seen,** on whatever it stands on. The pastels, the author's own colours and one from a newer version all go through it. `Pastel` is the one list of colours to choose from, for board kinds too.
+- **One level of menu:** each label is an item of a row's menu and of the Section menu. The names and colours are edited in `LabelEditor`.
+- **Showing only one label is a way of looking,** so it is never saved. Every row in it is open, and what the author opened or closed before comes back afterwards. Nothing can be moved meanwhile, because a place between two rows would not say what is hidden there.
+
+## Counting words
+
+- **`WordCounter` counts away from the main thread,** once the hands rest, and reads only the paragraphs that changed.
+- **`WordLine` has the words** at the bottom of the sidebar. What the author is in is called by its own name, in every form: this chapter, this act, the prologue.
+- **A change has to say that it is writing** (`isWriting`), or it isn't counted for the day. FORMAT.md says what counts: typing, dictating and deleting. `WhatCountsTests` and `WritingDayTests` pin it.
+- **The day comes from `ProjectSession.clock`,** so tests can cross midnight and time zones.
+
 ## Quotes
 
 - **`QuotationMarks` in ProjectCore is the one answer to which marks go where.** The page and Word files use it, and printing will. The marks of each language come from the system; how they go over several paragraphs is in `QuotationStyle`.

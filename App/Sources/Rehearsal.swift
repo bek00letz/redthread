@@ -72,6 +72,7 @@ enum Rehearsal {
         case "notes and pictures":
             let illustrated = try InventedText.notesAndPictures()
             (project, pictures) = (illustrated.project, illustrated.pictures)
+        case "labels": project = try InventedText.labelled()
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()
         default:

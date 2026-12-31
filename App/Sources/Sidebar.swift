@@ -30,6 +30,8 @@ final class SidebarController: NSViewController {
     /// The author gave a row another title.
     var onName: (ContentsItem, String) -> Void = { _, _ in }
     var onDelete: (ContentsItem) -> Void = { _ in }
+    /// The labels of the project, for the menu of a row.
+    var labels: () -> [SceneLabel] = { [] }
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }
@@ -68,6 +70,14 @@ final class SidebarController: NSViewController {
     let landing = LandingMark()
     private let scroll = NSScrollView()
     private var isQuiet = false
+    /// The word count, and what is shown.
+    let footer = SidebarFooter()
+    /// Only rows with this label are listed, and what they are inside of. All of them are open then, and none can be
+    /// moved: a place between two rows would not say what lies hidden there.
+    private(set) var filter: SceneLabel?
+    /// What the author closed in such a list. It is not remembered.
+    private var closedInFilter: Set<ContentsItem.ID> = []
+    private let nothing = NSTextField(wrappingLabelWithString: "")
 
     init(folding: Folding) {
         self.folding = folding
@@ -112,12 +122,26 @@ final class SidebarController: NSViewController {
         let back = TintView()
         back.onExit = { [weak self] in self?.tidy() }
         back.frame = NSRect(x: 0, y: 0, width: 240, height: 700)
-        scroll.frame = back.bounds
-        scroll.autoresizingMask = [.width, .height]
-        back.addSubview(scroll)
-        landing.frame = back.bounds
-        landing.autoresizingMask = [.width, .height]
-        back.addSubview(landing)
+        nothing.font = .preferredFont(forTextStyle: .callout)
+        nothing.textColor = quiet
+        nothing.alignment = .center
+        nothing.isHidden = true
+        for view in [scroll, landing, nothing, footer] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            back.addSubview(view)
+        }
+        var rules = [scroll, landing].flatMap { view in [
+            view.topAnchor.constraint(equalTo: back.topAnchor), view.bottomAnchor.constraint(equalTo: footer.topAnchor),
+            view.leadingAnchor.constraint(equalTo: back.leadingAnchor), view.trailingAnchor.constraint(equalTo: back.trailingAnchor),
+        ] }
+        rules += [
+            footer.leadingAnchor.constraint(equalTo: back.leadingAnchor), footer.trailingAnchor.constraint(equalTo: back.trailingAnchor),
+            footer.bottomAnchor.constraint(equalTo: back.bottomAnchor),
+            nothing.topAnchor.constraint(equalTo: back.safeAreaLayoutGuide.topAnchor, constant: 32),
+            nothing.leadingAnchor.constraint(equalTo: back.leadingAnchor, constant: 24),
+            nothing.trailingAnchor.constraint(equalTo: back.trailingAnchor, constant: -24),
+        ]
+        NSLayoutConstraint.activate(rules)
         view = back
     }
 
@@ -142,12 +166,14 @@ final class SidebarController: NSViewController {
         // The field being typed in stays where it is.
         if naming != nil { return waitingContents = contents }
         shownContents = contents
-        var zones = contents.zones
+        var zones = filter.map { contents.only($0.id) } ?? contents.zones
+        nothing.isHidden = filter == nil || !zones.isEmpty
+        nothing.stringValue = "Nothing has the label “\(filter?.name.string ?? "")”."
         // Something can always be set aside, also when nothing is yet. It comes last, so no row moves.
         if dragging?.aside != nil, !zones.contains(where: { $0.id == .zone(.unplaced) }) { zones.append(.emptyUnplaced) }
         isQuiet = true
         defer { isQuiet = false }
-        if rows.isEmpty {
+        if rows.isEmpty, filter == nil, working == nil {
             working = section
             rows = zones.map { Row($0) }
             outline.reloadData()
@@ -161,6 +187,22 @@ final class SidebarController: NSViewController {
             outline.endUpdates()
         }
     }
+
+    /// Lists only what has a label, or everything again.
+    func show(_ contents: Contents, only label: SceneLabel?) {
+        let old = filter
+        filter = label
+        show(contents)
+        footer.showFilter(label, isAnimated: animates)
+        guard old?.id != label?.id else { return }
+        closedInFilter = []
+        isQuiet = true
+        arrange(rows, isAnimated: animates, mayClose: true)
+        isQuiet = false
+    }
+
+    /// Whether the author may want a row of its own for this.
+    func isListed(_ id: ContentsItem.ID) -> Bool { find(rows, id) != nil }
 
     /// The same contents again, when what is listed beside them is another matter now.
     func showAgain() { if let shownContents { show(shownContents) } }
@@ -208,7 +250,7 @@ final class SidebarController: NSViewController {
     /// Opens and closes rows as `Folding` says.
     private func arrange(_ rows: [Row], isAnimated: Bool, mayClose: Bool) {
         for row in rows where !row.children.isEmpty {
-            let isOpen = folding.isOpen(row.item, workingIn: working)
+            let isOpen = filter == nil ? folding.isOpen(row.item, workingIn: working) : !closedInFilter.contains(row.item.id)
             if isOpen != outline.isItemExpanded(row), isOpen || mayClose {
                 told[row.item.id] = isOpen
                 let list = isAnimated ? outline.animator() : outline
@@ -275,6 +317,12 @@ final class SidebarController: NSViewController {
         // Inside something folded, the row that can be seen stands for it.
         while let row = target, outline.row(forItem: row) < 0 { target = row.parent }
         let index = target.map { outline.row(forItem: $0) } ?? -1
+        if index < 0, filter != nil {
+            // Where the author is has another label. No other row may stand for it.
+            isQuiet = true
+            outline.deselectAll(nil)
+            isQuiet = false
+        }
         guard index >= 0, index != outline.selectedRow else { return }
         isQuiet = true
         outline.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
@@ -346,6 +394,11 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
         told[row.item.id] = isOpen
         // A chapter that opens because something is held over it was not opened by the author.
         if dragging != nil { return }
+        if filter != nil {
+            if isOpen { closedInFilter.remove(row.item.id) } else { closedInFilter.insert(row.item.id) }
+            if isOpen { arrange(row.children, isAnimated: false, mayClose: true) }
+            return
+        }
         folding.choose(row.item.id, isOpen: isOpen)
         onFold(folding)
         // What is inside could not be arranged while it was closed.
@@ -388,14 +441,16 @@ final class SidebarOutline: NSOutlineView {
         var frame = super.frameOfCell(atColumn: column, row: row)
         let level = level(forRow: row)
         guard level > 0 else { return frame }
-        let start = start(ofLevel: level)
+        // The mark of a label stands in front of the title, in room no title uses.
+        let start = start(ofLevel: level) - LabelMark.room
         frame.size.width += frame.minX - start
         frame.origin.x = start
         return frame
     }
 
-    /// Where titles begin. AppKit has them here too once a list was loaded with arrows, at every sidebar size.
-    func start(ofLevel level: Int) -> CGFloat { 25 + CGFloat(max(0, level - 1)) * indentationPerLevel }
+    /// Where titles begin. AppKit has them at 25 once a list was loaded with arrows, at every sidebar size. A little
+    /// further in, there is room for the mark of a label beside the arrow.
+    func start(ofLevel level: Int) -> CGFloat { 33 + CGFloat(max(0, level - 1)) * indentationPerLevel }
 
     override func resignFirstResponder() -> Bool {
         let isResigning = super.resignFirstResponder()
@@ -412,10 +467,13 @@ final class SidebarOutline: NSOutlineView {
     }
 }
 
-/// One line: the title, and a quiet hollow mark for a scene that is planned but not written.
+/// One line: the mark of its label, the title, and a quiet hollow mark for a scene that is planned but not written.
 final class SidebarCell: NSTableCellView {
     private let label = SidebarLabel(labelWithString: "")
     private let mark = NSImageView()
+    private let labelMark = LabelMark()
+    /// Where the title begins.
+    private let start: CGFloat
     private var item: ContentsItem?
     private var field: NamingField?
     /// What VoiceOver offers for this row.
@@ -427,6 +485,7 @@ final class SidebarCell: NSTableCellView {
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { label.accessibilityCustomActions() }
 
     init(_ id: NSUserInterfaceItemIdentifier, isHeading: Bool) {
+        start = isHeading ? 0 : LabelMark.room
         super.init(frame: .zero)
         identifier = id
         label.lineBreakMode = .byTruncatingTail
@@ -440,6 +499,7 @@ final class SidebarCell: NSTableCellView {
         row.spacing = 4
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
+        addSubview(labelMark)
         if isHeading {
             // AppKit paints the text of a heading it knows about in a grey that is hard to read here.
             label.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold)
@@ -447,7 +507,9 @@ final class SidebarCell: NSTableCellView {
             textField = label
         }
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            labelMark.leadingAnchor.constraint(equalTo: leadingAnchor), labelMark.widthAnchor.constraint(equalToConstant: LabelMark.room),
+            labelMark.topAnchor.constraint(equalTo: topAnchor), labelMark.bottomAnchor.constraint(equalTo: bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: start),
             row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
             row.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -461,9 +523,11 @@ final class SidebarCell: NSTableCellView {
         label.stringValue = item.title
         mark.isHidden = !item.isUnwritten
         mark.toolTip = "Not written yet"
+        labelMark.label = item.label
         var spoken = item.hasOwnTitle ? "\(item.name), \(item.title)" : item.title
         if case .scene = item.id, !item.hasOwnTitle { spoken = "\(item.name), \(item.title)" }
         if item.isUnwritten { spoken += ", not written yet" }
+        if let label = item.label { spoken += ", label \(label.name.string)" }
         label.setAccessibilityLabel(spoken)
         dress()
     }
@@ -483,13 +547,14 @@ final class SidebarCell: NSTableCellView {
         // As high and as wide as the row, with room for the focus ring around it.
         let end = row.bounds.width - SidebarRowView.inset - NamingField.ring - frame.maxX
         NSLayoutConstraint.activate([
-            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -NamingField.inset),
+            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: start - NamingField.inset),
             field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: end),
             field.centerYAnchor.constraint(equalTo: centerYAnchor),
             field.heightAnchor.constraint(equalToConstant: row.bounds.height - NamingField.ring * 2),
         ])
         label.isHidden = true
         mark.isHidden = true
+        labelMark.isHidden = true
         arrow?.alphaValue = 0
         layoutSubtreeIfNeeded()
         window?.makeFirstResponder(field)
@@ -512,6 +577,7 @@ final class SidebarCell: NSTableCellView {
         // It is still giving up the keyboard.
         DispatchQueue.main.async { field.removeFromSuperview() }
         label.isHidden = false
+        labelMark.isHidden = labelMark.label == nil
         arrow?.alphaValue = 1
         if let item { show(item) }
         return title
@@ -534,6 +600,13 @@ final class SidebarCell: NSTableCellView {
             label.textColor = isScene ? quiet : .labelColor
         }
         mark.contentTintColor = isOnAccent ? label.textColor : quiet
+        labelMark.isOnAccent = isOnAccent
+    }
+
+    /// The arrow of a chapter reaches into the room for the mark.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if start > 0, labelMark.label == nil, field == nil, convert(point, from: superview).x < start { return nil }
+        return super.hitTest(point)
     }
 }
 
@@ -649,11 +722,23 @@ final class SidebarRowView: NSTableRowView {
     }
 }
 
-private final class SelectionView: NSView {
+final class SelectionView: NSView {
     static let accent = NSColor(srgbRed: 0xCD / 255, green: 0xC2 / 255, blue: 0xF2 / 255, alpha: 1)
     static let onAccent = NSColor(srgbRed: 0x33 / 255, green: 0x26 / 255, blue: 0x5F / 255, alpha: 1)
 
     static func usesOwnAccent(_ appearance: NSAppearance) -> Bool { PageColor.chosenAccent(in: appearance) == nil }
+
+    /// How much of the accent is left while the keyboard is elsewhere.
+    private static func resting(_ appearance: NSAppearance) -> CGFloat { appearance.isDark ? 0.26 : 0.55 }
+
+    /// What the mark of a label has to stand out from. Without the keyboard that is the chosen row, which is a little
+    /// harder to see on than the others, so a mark looks the same on both.
+    static func behindMark(_ isOnAccent: Bool, _ appearance: NSAppearance) -> NSColor {
+        let accent = usesOwnAccent(appearance) ? accent : .selectedContentBackgroundColor
+        if isOnAccent { return accent }
+        let tint = NSColor(named: "SidebarTint") ?? .windowBackgroundColor
+        return tint.blended(withFraction: resting(appearance), of: Self.accent) ?? tint
+    }
 
     var isEmphasized = false { didSet { if isEmphasized != oldValue { needsDisplay = true } } }
 
@@ -662,7 +747,7 @@ private final class SelectionView: NSView {
         let isHighContrast = effectiveAppearance.isHighContrast
         let color: NSColor = if Self.usesOwnAccent(effectiveAppearance) {
             // While the author writes, the row only says where they are, so it steps back.
-            Self.accent.withAlphaComponent(isEmphasized ? 1 : effectiveAppearance.isDark ? 0.26 : 0.55)
+            Self.accent.withAlphaComponent(isEmphasized ? 1 : Self.resting(effectiveAppearance))
         } else {
             isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
         }
@@ -678,7 +763,7 @@ private final class SelectionView: NSView {
 }
 
 /// Quieter than a chapter, and still easy to read on the sidebar's tint. The system's secondary colour is not.
-private let quiet = NSColor(name: "SidebarQuiet") { appearance in
+let quiet = NSColor(name: "SidebarQuiet") { appearance in
     if appearance.isHighContrast { return .labelColor }
     return appearance.isDark
         ? NSColor(srgbRed: 0xB4 / 255, green: 0xB0 / 255, blue: 0xC0 / 255, alpha: 1)

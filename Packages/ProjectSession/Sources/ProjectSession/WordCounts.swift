@@ -114,6 +114,12 @@ extension SectionNames {
         return (isCounted(role) ? "this " : "the ") + name(of: role).lowercased()
     }
 
+    /// The same for the beginning of a line: "This chapter".
+    public static func pointing(at section: ProjectSection) -> String {
+        let name = inSentence(section) ?? "this text"
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
+
     /// What the whole is called in this form.
     public static func whole(_ form: FormID) -> String {
         switch form {

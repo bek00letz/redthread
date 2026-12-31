@@ -188,6 +188,9 @@ final class WindowTests: XCTestCase {
         app.terminate()
         launch("styles contrast", ["RehearsalSample": "styles", "RehearsalLook": "light", "RehearsalSize": "1000x1000"])
         keep("contrast-styles")
+        app.terminate()
+        launch("labels contrast", ["RehearsalSample": "labels", "RehearsalLook": "light"])
+        keep("contrast-labels")
     }
 
     // MARK: Sections and styles
@@ -433,6 +436,121 @@ final class WindowTests: XCTestCase {
             wait("The note is open") { self.app.popovers.textViews.firstMatch.exists }
             Thread.sleep(forTimeInterval: 0.6)
             keepScreen("footnote-open-\(look)")
+            app.terminate()
+        }
+    }
+
+    // MARK: Labels and word counts
+
+    /// Chooses from the menu that is open. The menu bar has items of the same name, without a size while it is closed.
+    private func choose(inOpenMenu title: String) {
+        let items = app.menuItems.matching(NSPredicate(format: "title == %@", title))
+        wait("\(title) is in the menu") { items.allElementsBoundByIndex.contains { $0.frame.width > 0 && $0.isHittable } }
+        items.allElementsBoundByIndex.first { $0.frame.width > 0 && $0.isHittable }?.click()
+    }
+
+    private func isLabelled(_ title: String, _ label: String) -> Bool { row(title).exists && row(title).label.hasSuffix(", label \(label)") }
+    private var wordCount: XCUIElement { app.windows.firstMatch.buttons["WordCount"].firstMatch }
+    private var labelFilter: XCUIElement { app.windows.firstMatch.buttons["LabelFilter"].firstMatch }
+    private var endFilter: XCUIElement { app.windows.firstMatch.buttons["EndFilter"].firstMatch }
+
+    func testLabelsFromTheMenus() {
+        launch("labels", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        row("A letter under the chair").rightClick()
+        Thread.sleep(forTimeInterval: 0.5)
+        keepScreen("labels-in-the-menu-of-a-row")
+        choose(inOpenMenu: "Needs work")
+        wait("The row has it") { self.isLabelled("A letter under the chair", "Needs work") }
+        // The menu bar is about the row the author is at.
+        row("Three bells for the door").click()
+        Thread.sleep(forTimeInterval: 0.4)
+        choose("Section", "Done")
+        wait("This one too") { self.isLabelled("Three bells for the door", "Done") }
+        app.typeKey("z", modifierFlags: .command)
+        wait("Undone") { self.row("Three bells for the door").label.hasSuffix("Three bells for the door") }
+        XCTAssertTrue(isLabelled("A letter under the chair", "Needs work"))
+    }
+
+    func testShowingOnlyOneLabel() {
+        launch("filter", ["RehearsalSample": "labels", "RehearsalLook": "light"])
+        XCTAssertTrue(row("High water").exists)
+        XCTAssertFalse(endFilter.exists)
+        labelFilter.click()
+        choose(inOpenMenu: "Only “Needs work”")
+        wait("The others are gone") { !self.row("High water").exists && !self.row("A letter under the chair").exists }
+        XCTAssertTrue(row("The lamp house, before").exists && row("Cut: the auction").exists)
+        // Nothing can be moved to a place that can't be seen.
+        let before = row("Cut: the auction").frame.minY
+        drag("Cut: the auction", below: "Low water", holding: 0.5)
+        app.typeKey(.upArrow, modifierFlags: [.command, .control])
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertEqual(row("Cut: the auction").frame.minY, before, accuracy: 1)
+        keep("only-one-label")
+        endFilter.click()
+        wait("Everything is back") { self.row("High water").exists && self.row("Dedication").exists && !self.endFilter.exists }
+    }
+
+    func testTheWordCountFollowsAndTakesATarget() {
+        launch("counting")
+        app.typeText("One two three.")
+        wait("The words are counted") { self.wordCount.label == "3 words in this chapter" }
+        wordCount.click()
+        let target = app.popovers.textFields["Target for this chapter"].firstMatch
+        wait("The counts are open") { target.exists }
+        XCTAssertTrue(app.popovers.staticTexts["3 written"].exists)
+        target.click()
+        target.typeText("2000\r")
+        wait("The target is there") { self.wordCount.label == "3 of 2,000 words in this chapter" }
+        Thread.sleep(forTimeInterval: 0.4)
+        keepScreen("word-count-open")
+        target.click()
+        target.typeKey("a", modifierFlags: .command)
+        target.typeKey(.delete, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        wait("It is gone") { self.wordCount.label == "3 words in this chapter" }
+        app.typeKey(.escape, modifierFlags: [])
+        wait("The counts are closed") { !target.exists }
+        app.typeText(" Four.")
+        wait("It goes on counting") { self.wordCount.label == "4 words in this chapter" }
+        XCTAssertEqual(text, "One two three. Four.\n")
+    }
+
+    func testEditingLabels() {
+        launch("label editor", ["RehearsalSample": "labels", "RehearsalLook": "light"])
+        choose("Section", "Edit labels…")
+        let sheet = app.windows.firstMatch.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.buttons["New label"].firstMatch.click()
+        Thread.sleep(forTimeInterval: 0.5)
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("Too long")
+        sheet.buttons["Rose"].firstMatch.click()
+        Thread.sleep(forTimeInterval: 0.4)
+        keepScreen("editing-labels")
+        sheet.buttons["Done"].firstMatch.click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        row("A letter under the chair").rightClick()
+        choose(inOpenMenu: "Too long")
+        wait("The new label is there") { self.isLabelled("A letter under the chair", "Too long") }
+    }
+
+    func testPicturesOfLabels() {
+        for look in ["light", "dark"] {
+            launch("labels \(look)", ["RehearsalSample": "labels", "RehearsalLook": look])
+            wait("The words are counted") { self.wordCount.label.hasSuffix("in this chapter") }
+            keep("labels-\(look)")
+            wordCount.click()
+            wait("The counts are open") { self.app.popovers.textFields.firstMatch.exists }
+            Thread.sleep(forTimeInterval: 0.6)
+            keepScreen("word-count-\(look)")
+            app.typeKey(.escape, modifierFlags: [])
+            labelFilter.click()
+            Thread.sleep(forTimeInterval: 0.4)
+            keepScreen("label-filter-\(look)")
+            app.typeKey(.escape, modifierFlags: [])
+            choose("Section", "Edit labels…")
+            Thread.sleep(forTimeInterval: 0.8)
+            keepScreen("label-editor-\(look)")
             app.terminate()
         }
     }

@@ -30,8 +30,24 @@ enum MainMenu {
         return holder
     }
 
+    /// - Parameter rows: the choices of what the sidebar lists.
+    static func view(rows: [NSMenuItem]) -> [NSMenuItem] {
+        [
+            item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+            item("Word count", #selector(ProjectSplitController.showWordCount(_:))),
+        ] + [.separator()] + rows + [
+            .separator(),
+            item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
+            item("Smaller text", #selector(AppDelegate.makeTextSmaller(_:)), "-"),
+            item("Actual size", #selector(AppDelegate.makeTextUsual(_:)), "0"),
+            .separator(),
+            item("Enter full screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ]
+    }
+
     private static let recent = RecentMenu()
     private static let format = WritingMenu(.format, title: "Format"), section = WritingMenu(.section, title: "Section")
+    private static let view = WritingMenu(.view, title: "View")
 
     static func make() -> NSMenu {
         let bar = NSMenu()
@@ -97,15 +113,8 @@ enum MainMenu {
         format.submenu = Self.format.menu
         section.submenu = Self.section.menu
 
-        let view = menu("View", [
-            item("Show sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
-            .separator(),
-            item("Bigger text", #selector(AppDelegate.makeTextBigger(_:)), "+"),
-            item("Smaller text", #selector(AppDelegate.makeTextSmaller(_:)), "-"),
-            item("Actual size", #selector(AppDelegate.makeTextUsual(_:)), "0"),
-            .separator(),
-            item("Enter full screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
-        ])
+        let view = menu("View", [])
+        view.submenu = Self.view.menu
 
         let window = menu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),

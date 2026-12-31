@@ -44,15 +44,6 @@ extension KindColor {
         tone.chroma = min(tone.chroma * (isLight ? 2.4 : 1.4), max(tone.chroma, 0.14))
         return tone.standingOut(from: behind, by: isHighContrast ? 4.5 : 3, darker: isLight).color
     }
-
-    /// What it is called, for someone who can't see it.
-    public var name: String {
-        switch self {
-        case .palette(let name): Pastel(rawValue: name.string)?.name ?? "Another color"
-        case .custom: "Your own color"
-        case .unknown: "Another color"
-        }
-    }
 }
 
 extension KindColor.CustomColor {

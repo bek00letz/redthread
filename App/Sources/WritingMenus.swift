@@ -9,12 +9,13 @@ import ProjectSession
 ///
 /// Whoever shows the menu keeps this, because a menu does not hold on to its delegate.
 final class WritingMenu: NSObject, NSMenuDelegate {
-    enum Kind { case adding, section, format }
+    enum Kind { case adding, section, format, view }
 
     /// What the items were made from. They are made again only when this differs.
     private struct Source: Equatable {
         var form: FormID
         var existing: Set<SectionRole> = []
+        var labels: [SceneLabel] = []
     }
 
     private let kind: Kind
@@ -34,15 +35,17 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         let project = ProjectSplitController.inFront?.session.project, form = ProjectForm.named(project?.form ?? .novel)
         var new = Source(form: form.id)
-        if kind != .format, let project { new.existing = Set(form.offers.filter { project.existing($0) != nil }.map(\.role)) }
+        if kind == .section || kind == .view, let project { new.labels = project.labels }
+        if kind == .adding || kind == .section, let project { new.existing = Set(form.offers.filter { project.existing($0) != nil }.map(\.role)) }
         if new == source { return }
         source = new
         // The languages move into the new item, and a menu can only be in one.
         for item in menu.items where item.submenu === language.menu { item.submenu = nil }
         menu.items = switch kind {
         case .adding: adding(form, new.existing)
-        case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil) + [.separator()] + moving
+        case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels) + [.separator()] + moving
         case .format: looks(form)
+        case .view: MainMenu.view(rows: Self.shownRows(new.labels))
         }
         // A button that opens a menu takes the first item put into it for its own title, and hides it.
         menu.items.first?.isHidden = false
@@ -89,7 +92,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
 
     /// Moving is not among them: rows are dragged, or go step by step with the keyboard (`RowStep`).
     /// - Parameter row: what the commands are about, or nil for the row the author is at.
-    static func rowCommands(for row: ContentsItem.ID?) -> [NSMenuItem] {
+    static func rowCommands(for row: ContentsItem.ID?, _ labels: [SceneLabel]) -> [NSMenuItem] {
         // Shortcuts belong in the menu bar, not in a menu opened with the mouse.
         func key(_ key: String) -> String { row == nil ? key : "" }
         let items = [
@@ -97,8 +100,35 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             MainMenu.item("Delete", #selector(ProjectSplitController.deleteRow(_:))),
         ]
         for item in items { item.representedObject = row }
-        return items
+        return items + [.separator(), .sectionHeader(title: "Label")] + rowLabels(for: row, labels)
     }
+
+    /// Every label one step away, because they are set often.
+    private static func rowLabels(for row: ContentsItem.ID?, _ labels: [SceneLabel]) -> [NSMenuItem] {
+        let choices = ([nil] + labels).map { label in
+            let item = MainMenu.item(label?.name.string ?? "None", #selector(ProjectSplitController.setRowLabel(_:)))
+            item.representedObject = RowLabel(row: row, label: label?.id)
+            item.image = label.map { LabelMark.image($0.color) }
+            return item
+        }
+        return choices + [editLabels()]
+    }
+
+    private static func editLabels() -> NSMenuItem { MainMenu.item("Edit labels…", #selector(ProjectSplitController.editLabels(_:))) }
+
+    /// What the sidebar lists. The View menu and the button at the bottom of the sidebar both show these.
+    static func shownRows(_ labels: [SceneLabel]) -> [NSMenuItem] {
+        let all = MainMenu.item("All rows", #selector(ProjectSplitController.showEveryRow(_:)))
+        return [.sectionHeader(title: "Show in the sidebar"), all] + labels.map { label in
+            let item = MainMenu.item("Only “\(label.name.string)”", #selector(ProjectSplitController.showOnly(_:)))
+            item.representedObject = label.id
+            item.image = LabelMark.image(label.color)
+            return item
+        }
+    }
+
+    /// The same behind the button, with the way to change the labels.
+    static func filters(_ labels: [SceneLabel]) -> [NSMenuItem] { shownRows(labels) + [.separator(), editLabels()] }
 
     private var moving: [NSMenuItem] {
         [
