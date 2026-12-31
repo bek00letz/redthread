@@ -3,7 +3,7 @@
 # It starts Pages and shows windows, so run it only when nobody is working on this Mac. Pages has to be closed.
 #
 # Usage: pages-trial.sh path/to/The.app [document.pages]
-#   The.app        a Debug build. The one people get can't be told to keep to a folder of its own.
+#   The.app        a plain Debug build, not one for the window tests. The one people get can't be told to keep to a folder of its own.
 #   document.pages one made by hand, with invented words, a comment, a tracked change and a text box. No script can put
 #                  comments and changes into a document.
 #
@@ -17,6 +17,10 @@ app="$(cd "$1" && pwd -P)"; given="${2:-}"
 [[ -z "$given" || -e "$given" ]] || stop "There is no document at “$given”."
 about() { /usr/libexec/PlistBuddy -c "Print $1" "$app/Contents/Info.plist"; }
 [[ "$(about CFBundleIdentifier)" == *.debug ]] || stop "This is not a Debug build, so it would work with the real books. Nothing was started."
+# Xcode lets an app read the whole disk when it builds it for the window tests. That would hide what the sandbox refuses.
+if codesign --display --entitlements - --xml "$app" 2>/dev/null | grep -q "temporary-exception.files"; then
+  stop "This build was made for the window tests and may read every file, so it would prove nothing. Use a plain Debug build. Nothing was started."
+fi
 binary="$app/Contents/MacOS/$(about CFBundleExecutable)"
 folder="pages-trial"; work=$(mktemp -d); failures=0; process=""; watcher=""; box=""
 
