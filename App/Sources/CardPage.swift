@@ -147,10 +147,10 @@ final class CardPage: NSViewController {
     private func menu(for row: StoryCard.Row) -> [NSMenuItem] {
         switch row {
         case .heading, .note: return []
-        case .card: return [ActionItem("Open the card") { [weak self] in self?.go(row, true) }]
+        case .card: return [.doing("Open the card") { [weak self] in self?.go(row, true) }]
         case .words(let words):
-            var items: [NSMenuItem] = [ActionItem("Go to these words") { [weak self] in self?.go(row, true) }]
-            items += words.alsoAt.map { place in ActionItem("Also in \(place.chapter)") { [weak self] in self?.onGo(place, true) } }
+            var items: [NSMenuItem] = [.doing("Go to these words") { [weak self] in self?.go(row, true) }]
+            items += words.alsoAt.map { place in NSMenuItem.doing("Also in \(place.chapter)") { [weak self] in self?.onGo(place, true) } }
             if words.corrections.isEmpty, words.kinds.isEmpty { return items }
             items.append(.separator())
             if !words.kinds.isEmpty, let passage = words.place.passage {
@@ -159,14 +159,14 @@ final class CardPage: NSViewController {
                 about.submenu?.items = kinds(words.kinds, passage)
                 items.append(about)
             }
-            return items + words.corrections.map { correction in ActionItem(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
+            return items + words.corrections.map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
         }
     }
 
     private func kinds(_ kinds: [StoryCard.Choice], _ passage: Passage) -> [NSMenuItem] {
         guard let id = card?.id else { return [] }
         return kinds.map { choice in
-            ActionItem(choice.title, isChosen: choice.isChosen) { [weak self] in self?.onCorrect(.fact(.fact(passage, of: id, choice.kind))) }
+            NSMenuItem.doing(choice.title, isChosen: choice.isChosen) { [weak self] in self?.onCorrect(.fact(.fact(passage, of: id, choice.kind))) }
         }
     }
 
@@ -188,7 +188,7 @@ final class CardPage: NSViewController {
 
     @objc private func showAdding() { open(addingItems, from: add) }
     @objc private func showMore() {
-        open((card?.corrections ?? []).map { correction in ActionItem(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }, from: more)
+        open((card?.corrections ?? []).map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }, from: more)
     }
 
     @objc private func goBack() { onBack() }

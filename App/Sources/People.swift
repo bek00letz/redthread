@@ -111,29 +111,29 @@ final class PeopleController: NSViewController {
     // MARK: The list and the card
 
     func openCard(_ id: ItemID) {
-        let hadKeyboard = hasKeyboard
         open = id
         asked = nil
         session.memory.openCard = "\(id)"
         showCard(isAnother: true)
         listPage.list.choose(reader?.reading.map { .entry($0.current(id)) })
-        if hadKeyboard { cardPage.focus() }
     }
 
     private func closeCard() {
-        let hadKeyboard = hasKeyboard
         open = nil
         session.memory.openCard = ""
         turn(to: listPage)
-        if hadKeyboard { listPage.focus() }
     }
 
     private var hasKeyboard: Bool { (view.window?.firstResponder as? NSView)?.isDescendant(of: view) == true }
 
+    /// The keyboard goes along. A card that was open the last time comes only once the book is read, and they may be here
+    /// by then.
     private func turn(to page: NSViewController) {
         guard page.view.isHidden else { return }
+        let hadKeyboard = hasKeyboard
         for other in [listPage, cardPage] as [NSViewController] where other !== page { other.view.isHidden = true }
         page.view.isHidden = false
+        if hadKeyboard { focus() }
         page.view.fadeIn()
     }
 

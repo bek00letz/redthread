@@ -34,7 +34,10 @@ final class QuestionView: NSView {
         remark.font = .preferredFont(forTextStyle: .subheadline)
         remark.textColor = RowLook.quiet
         remark.isSelectable = false
-        for label in [words, remark] { label.setContentCompressionResistancePriority(.init(1), for: .horizontal) }
+        for label in [words, remark] {
+            label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+            label.setContentHuggingPriority(.init(1), for: .horizontal)
+        }
         stack.orientation = .vertical
         stack.alignment = .width
         stack.spacing = 8
@@ -218,6 +221,7 @@ final class QuoteView: NSView {
             part.isSelectable = false
             part.isSpoken = false
             part.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+            part.setContentHuggingPriority(.init(1), for: .horizontal)
             part.translatesAutoresizingMaskIntoConstraints = false
             addSubview(part)
         }

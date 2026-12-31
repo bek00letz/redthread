@@ -55,8 +55,13 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         let old = rows
         rows = new
         isMarking = true
-        defer { isMarking = false }
+        defer {
+            isMarking = false
+            // The keyboard was here before there was anything to choose.
+            if chosen == nil, table.window?.firstResponder === table { focus() }
+        }
         guard !old.isEmpty, !isAnother else {
+            table.deselectAll(nil)
             table.reloadData()
             return table.scroll(.zero)
         }
@@ -169,19 +174,20 @@ extension NSEvent {
     }
 }
 
-/// A menu item that knows by itself what to do.
-final class ActionItem: NSMenuItem {
-    private let act: () -> Void
-
-    init(_ title: String, isChosen: Bool = false, _ act: @escaping () -> Void) {
-        self.act = act
-        super.init(title: title, action: #selector(run), keyEquivalent: "")
-        target = self
-        state = isChosen ? .on : .off
+extension NSMenuItem {
+    /// An item that knows by itself what to do.
+    static func doing(_ title: String, isChosen: Bool = false, _ act: @escaping () -> Void) -> NSMenuItem {
+        let act = Act(act), item = NSMenuItem(title: title, action: #selector(Act.run), keyEquivalent: "")
+        item.target = act
+        // A menu item doesn't keep its target.
+        item.representedObject = act
+        item.state = isChosen ? .on : .off
+        return item
     }
 
-    @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError() }
-
-    @objc private func run() { act() }
+    private final class Act: NSObject {
+        private let act: () -> Void
+        init(_ act: @escaping () -> Void) { self.act = act }
+        @objc func run() { act() }
+    }
 }
