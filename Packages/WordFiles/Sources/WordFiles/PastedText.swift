@@ -13,32 +13,47 @@ public struct PastedText: Sendable {
     public var report: WordReport
     /// Pictures that come without a file because it was removed for good where the text is from.
     public private(set) var removed: Set<AssetName> = []
+    /// What a picture is called without its hidden details. That is how it arrives, unless a book has it as it was.
+    private var clean: [AssetName: AssetName] = [:]
 
     /// - Parameters:
     ///   - pictures: the files of its pictures. One that is not there is named as missing.
+    ///   - clean: the files of pictures that left their hidden details behind, by what they were called with them.
     ///   - removed: those that were removed for good where the text comes from. They are named as that.
-    public init(_ fragment: Fragment, pictures: [AssetName: Data] = [:], removed: Set<AssetName> = []) {
+    public init(_ fragment: Fragment, pictures: [AssetName: Data] = [:], clean: [AssetName: Data] = [:], removed: Set<AssetName> = []) {
         self.fragment = fragment
         // Whoever put it on the clipboard says what each file is. Only the file itself can prove it.
         let files = pictures.filter { AssetName(data: $0.value, fileExtension: $0.key.fileExtension) == $0.key }
         self.pictures = files
+        for (name, data) in clean where files[name] == nil {
+            guard let new = PictureFile.name(of: data) else { continue }
+            self.clean[name] = new
+            self.pictures[new] = data
+        }
+        let known = Set(files.keys).union(self.clean.keys)
         report = WordReport()
         for name in fragment.assets.sorted(by: { $0.description < $1.description }) {
             _ = report.file(of: name) { name in
-                if let data = files[name] { return data }
+                if let data = files[name] ?? clean[name], known.contains(name) { return data }
                 throw removed.contains(name) ? PackageError.pictureWasRemoved : .noSuchPicture
             }
         }
-        self.removed = removed.intersection(fragment.assets).subtracting(files.keys)
+        self.removed = removed.intersection(fragment.assets).subtracting(known)
     }
 
-    /// The same for a book that has some of these pictures itself. It shows them, so nothing is said about them.
+    /// The same for a book that has some of these pictures itself. It shows them as it has them, so nothing is said about
+    /// them.
     public func arriving(where hasPicture: (AssetName) -> Bool) -> PastedText {
         var result = self
         for name in fragment.assets where hasPicture(name) {
             result.report.found(name)
             result.removed.remove(name)
+            result.clean[name] = nil
         }
+        result.fragment = result.fragment.showing(result.clean)
+        // Several pictures can be the same one without their details, so only now is it certain which files nobody needs.
+        for name in clean.values where !result.fragment.assets.contains(name) { result.pictures[name] = nil }
+        result.clean = [:]
         return result
     }
 
@@ -89,7 +104,7 @@ public struct PastedText: Sendable {
     /// A picture by itself.
     public static func picture(_ data: Data) -> PastedText? {
         // The Mac's own exchange type is not compressed at all. This one holds the same picture in far less room.
-        let file = PictureFile.kind(of: data) == "tiff" ? PictureFile.smaller(data) ?? data : data
+        let file = PictureKind.of(data) == "tiff" ? PictureFile.smaller(data) ?? data : data
         guard let name = PictureFile.name(of: file) else { return nil }
         var ids = IdentityMaker()
         return PastedText(Fragment(lines: [.init(inlines: [.picture(Picture(id: ids.make(), asset: name))])]), pictures: [name: file])

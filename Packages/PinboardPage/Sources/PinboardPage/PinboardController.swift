@@ -369,6 +369,7 @@ public final class PinboardController: NSViewController, InPlaceOfPage, BoardOwn
 
     /// What is picked, for another app or to pin it once more.
     @objc public func copy(_ sender: Any?) {
+        CopiedPictures.shared.forget()
         let items = desk.pins.filter { board.picked.contains(name($0.id)) }.compactMap { pin in
             desk.reader.item(pin.shows, picture: { try? self.session.packageOfPictures.picture($0) })
         }

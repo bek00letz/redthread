@@ -143,11 +143,11 @@ public struct IncomingReader {
     }
 
     private func picture(on board: NSPasteboard) -> Incoming? {
-        for type in Self.pictures { if let found = board.data(forType: type).flatMap({ Incoming.picture($0) }) { return found } }
+        for type in Self.pictures { if let found = board.data(forType: type).flatMap({ Incoming.picture(CopiedPictures.shared.original(of: $0) ?? $0) }) { return found } }
         return nil
     }
 
-    /// What a pin gives to other apps. Nil for a card, which is somebody of this book.
+    /// What a pin gives to other apps, a picture without its hidden details. Nil for a card, which is somebody of this book.
     func item(_ content: Pin.Content, picture: (AssetName) -> Data?) -> NSPasteboardItem? {
         let item = NSPasteboardItem()
         switch content {
@@ -159,7 +159,10 @@ public struct IncomingReader {
             item.setString(address.string, forType: .URL)
             item.setString(title.isEmpty ? address.string : title.string, forType: Self.site)
             item.setString(address.string, forType: .string)
-        case .picture(let asset, _), .pdf(let asset, _, _):
+        case .picture(let asset, _):
+            guard let picture = picture(asset).flatMap(CopiedPictures.shared.leaving), let type = UTType(filenameExtension: picture.type) else { return nil }
+            item.setData(picture.data, forType: NSPasteboard.PasteboardType(type.identifier))
+        case .pdf(let asset, _, _):
             guard let data = picture(asset), let type = UTType(filenameExtension: asset.fileExtension) else { return nil }
             item.setData(data, forType: NSPasteboard.PasteboardType(type.identifier))
         case .card, .unknown: return nil

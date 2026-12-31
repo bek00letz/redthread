@@ -8,6 +8,8 @@ let package = Package(
     dependencies: [
         .package(path: "../BoardSurface"), .package(path: "../ProjectCore"), .package(path: "../ProjectEditor"),
         .package(path: "../ProjectSession"), .package(path: "../WordFiles"),
+        // For a test only: no picture leaves the app with its hidden details, whichever way it goes.
+        .package(path: "../PrintedPages"),
     ],
     targets: [
         // The pinboard of a book: what a pin looks like, how things get there, and what belongs to whom. It knows a session
@@ -19,6 +21,7 @@ let package = Package(
         ]),
         .testTarget(name: "PinboardPageTests", dependencies: [
             "PinboardPage", .product(name: "OffScreen", package: "ProjectEditor"), .product(name: "InventedText", package: "ProjectSession"),
+            .product(name: "Packing", package: "ProjectCore"), .product(name: "PrintedPages", package: "PrintedPages"),
         ]),
     ],
     swiftLanguageModes: [.v6]

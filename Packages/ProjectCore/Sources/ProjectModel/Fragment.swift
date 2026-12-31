@@ -69,6 +69,14 @@ public struct Fragment: Hashable, Sendable {
         return found
     }
 
+    /// The same words with other files for some of the pictures, also for those in notes and captions.
+    public func showing(_ others: [AssetName: AssetName]) -> Fragment {
+        if others.isEmpty { return self }
+        var result = self
+        for index in lines.indices { result.lines[index].inlines = lines[index].inlines.showing(others) }
+        return result
+    }
+
     /// Plain text brings no identity, so nothing has to be checked for repeats.
     package var bringsIdentities: Bool {
         lines.contains { $0.header != nil || $0.start != nil || $0.inlines.contains(where: \.isElement) }
@@ -91,6 +99,20 @@ public struct Fragment: Hashable, Sendable {
 }
 
 extension [Inline] {
+    fileprivate func showing(_ others: [AssetName: AssetName]) -> [Inline] {
+        func inside(_ blocks: [TextBlock]) -> [TextBlock] { blocks.map { TextBlock(header: $0.header, inlines: $0.inlines.showing(others)) } }
+        return map { inline in
+            switch inline {
+            case .text, .unknown: return inline
+            case .footnote(let note): return .footnote(Footnote(id: note.id, content: inside(note.content), extras: note.extras))
+            case .picture(var picture):
+                picture.asset = others[picture.asset] ?? picture.asset
+                picture.caption = inside(picture.caption)
+                return .picture(picture)
+            }
+        }
+    }
+
     package func collectAssets(into found: inout Set<AssetName>) {
         for inline in self {
             switch inline {

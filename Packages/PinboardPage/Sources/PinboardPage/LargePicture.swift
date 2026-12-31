@@ -1,9 +1,11 @@
 import AppKit
+import ProjectFile
 import ProjectModel
 import Quartz
 
 /// A picture or a PDF from the pinboard in the Mac's own quick look, whole and large. That one opens files, so this keeps a
-/// copy for as long as it is open.
+/// copy for as long as it is open. It can be shared and opened elsewhere from there, so a picture leaves its hidden details
+/// behind.
 @MainActor
 final class LargePicture: NSObject, @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
     private final class Item: NSObject, QLPreviewItem {
@@ -20,7 +22,8 @@ final class LargePicture: NSObject, @preconcurrency QLPreviewPanelDataSource, @p
     func show(_ data: Data, named title: String, _ asset: AssetName, from: @escaping () -> NSRect) {
         letGo()
         let folder = FileManager.default.temporaryDirectory.appending(path: "Large-\(UUID().uuidString)", directoryHint: .isDirectory)
-        let file = folder.appending(path: "\(asset)")
+        guard let (data, type) = Self.shared(data, asset) else { return NSSound.beep() }
+        let file = folder.appending(path: "\(asset.fingerprint).\(type)")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: file)
@@ -29,6 +32,11 @@ final class LargePicture: NSObject, @preconcurrency QLPreviewPanelDataSource, @p
         self.from = from
         guard let panel = QLPreviewPanel.shared() else { return }
         if panel.isVisible { panel.reloadData() } else { panel.makeKeyAndOrderFront(nil) }
+    }
+
+    /// What goes into that copy.
+    static func shared(_ data: Data, _ asset: AssetName) -> (data: Data, type: String)? {
+        asset.fileExtension == "pdf" ? (data, "pdf") : OutgoingPicture(data).map { ($0.data, $0.type) }
     }
 
     func begin(_ panel: QLPreviewPanel) {
