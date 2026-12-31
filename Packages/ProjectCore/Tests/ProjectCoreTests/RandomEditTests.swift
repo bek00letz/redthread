@@ -41,7 +41,7 @@ struct RandomEditTests {
                 "join scene", "move scene", "describe scene", "duplicate scene", "add section", "split section",
                 "join section", "move section", "duplicate section", "delete section", "describe section", "add item",
                 "join items", "nest item", "add kind", "change kind", "remove kind", "assign kind", "decide", "undo", "redo",
-                "add label", "change label", "remove label", "label", "target", "answer", "rename", "rename thread",
+                "add label", "change label", "remove label", "label", "target", "answer", "rename", "rename thread", "rename label",
                 "pin", "move pins", "change pin", "unpin", "tie pins", "untie pins", "give pin", "take pin", "pins to the front",
             ] {
                 #expect(counts[step, default: 0] > 10, "“\(step)” hardly ran")

@@ -10,6 +10,8 @@ public enum TextPlace: Hashable, Sendable {
     /// What VoiceOver reads for a picture.
     case pictureDescription(PictureID)
     case worldName(WorldID)
+    /// A label for scenes and chapters, such as "Marta's week".
+    case labelName(LabelID)
     case itemName(ItemID), itemOtherName(ItemID, Int), itemNote(ItemID)
     /// One of the names an answer to the memory is about.
     case decisionName(DecisionID, Int)
@@ -21,7 +23,7 @@ public enum TextPlace: Hashable, Sendable {
     /// What the author has in their head, wherever it is kept.
     public var isNote: Bool {
         switch self {
-        case .sectionNote, .sceneNote, .itemNote, .pinnedNote, .pinnedThread: true
+        case .sectionNote, .sceneNote, .itemNote, .labelName, .pinnedNote, .pinnedThread: true
         default: false
         }
     }
@@ -32,7 +34,7 @@ public struct PlacedText: Hashable, Sendable {
     public var place: TextPlace
     /// Nil for what belongs to no section.
     public var section: SectionID?
-    /// Nil for the title and author of a project and for what is on the pinboard, which can be about every world.
+    /// Nil for the title and author of a project, for labels and for what is on the pinboard, which can be about every world.
     public var world: WorldID?
     public var language: LanguageTag
     public var text: ExactString
@@ -64,7 +66,7 @@ extension Project {
         }
     }
 
-    /// Every piece of text the author wrote, in reading order, then the items, the answers and the author's words on the pinboard.
+    /// Every piece of text the author wrote, in reading order, then the items, the answers, the labels and the author's words on the pinboard.
     public var texts: [PlacedText] {
         var result: [PlacedText] = [], copy = self
         copy.visitTexts {
@@ -186,6 +188,7 @@ extension Project {
                 read(&decisions[index].names[name], .decisionName(decisions[index].id, name), nil, decisions[index].world, language)
             }
         }
+        for index in labels.indices { read(&labels[index].name, .labelName(labels[index].id), nil, nil, language) }
         for pin in board?.pins ?? [] {
             guard case .note(var words) = pin.shows else { continue }
             let before = words

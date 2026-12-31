@@ -14,6 +14,9 @@ public final class OwnPinsView: NSView {
         case own(ItemID, String)
         case note(PinID, String)
         case other(PinID, Pin.Content)
+
+        /// What it is, whatever it says at the moment.
+        var id: UUID { switch self { case .own(let id, _): id.uuid; case .note(let id, _), .other(let id, _): id.uuid } }
     }
 
     /// Shows a pin on the board.
@@ -26,7 +29,8 @@ public final class OwnPinsView: NSView {
     private let heading: NSTextField?, scroll = NSScrollView(), stack = Stack()
     private var high: NSLayoutConstraint?
     private let panel = SmallPanel()
-    private var written: PinID?
+    /// The note in the panel.
+    private var writing: Jotting?
     /// More than this is scrolled.
     public var most: CGFloat = 220 { didSet { needsLayout = true } }
     private let margin: CGFloat
@@ -74,9 +78,10 @@ public final class OwnPinsView: NSView {
 
     public var textSize: CGFloat = PageLook.usualSize { didSet { if textSize != oldValue { fill() } } }
 
-    static func entries(of subject: Subject, in project: Project) -> [Entry] {
+    /// - Parameter writing: a note that is here also while it has no words, because the author is still in it.
+    static func entries(of subject: Subject, in project: Project, writing: Jotting? = nil) -> [Entry] {
         var notes: [Entry] = [], others: [Entry] = []
-        if subject.form == .item, let item = project.item(ItemID(subject.uuid)), !item.note.isEmpty { notes.append(.own(item.id, item.note.string)) }
+        if subject.form == .item, let item = project.item(ItemID(subject.uuid)), !item.note.isEmpty || writing == .item(item.id) { notes.append(.own(item.id, item.note.string)) }
         for pin in project.belongings.pins(of: subject) {
             if case .note(let words) = pin.shows { notes.append(.note(pin.id, words.string)) } else { others.append(.other(pin.id, pin.shows)) }
         }
@@ -87,17 +92,20 @@ public final class OwnPinsView: NSView {
     public func refresh(isAtOnce: Bool = false) {
         guard isAtOnce || session.attention.allows(.onApp) else { return }
         // One note can belong to several of them.
-        var seen: Set<Entry> = []
-        let new = subjects.flatMap { Self.entries(of: $0, in: session.project) }.filter { seen.insert($0).inserted }
+        var seen: Set<UUID> = []
+        let new = subjects.flatMap { Self.entries(of: $0, in: session.project, writing: writing) }.filter { seen.insert($0.id).inserted }
         guard new != entries else { return }
         entries = new
         fill()
     }
 
+    /// A row stays the same one when its words change. The panel hangs from it, and AppKit closes a panel whose view is gone.
+    /// That happened on the way of an Escape, which then went on and closed the card as well.
     private func fill() {
-        let old = Dictionary(rows.map { ($0.entry, $0) }) { first, _ in first }
+        let old = Dictionary(rows.map { ($0.entry.id, $0) }) { first, _ in first }
         rows = entries.map { entry in
-            let row = old[entry] ?? PinRow(entry)
+            let row = old[entry.id] ?? PinRow(entry)
+            row.entry = entry
             row.scale = textSize / PageLook.usualSize
             row.target = self
             row.action = #selector(open(_:))
@@ -142,17 +150,16 @@ public final class OwnPinsView: NSView {
 
     private func write(_ jotting: Jotting, from row: NSView) {
         guard session.isEditable else { return }
-        if case .pin(let id) = jotting { written = id }
         session.endRun()
         let page = NotePage(session, desk.clipboard, jotting) { [weak self] in self?.panel.close() }
-        panel.open(page, size: NSSize(width: 280, height: 180), .beside(row.bounds, of: row, .minX))
+        if panel.open(page, size: NSSize(width: 280, height: 180), .beside(row.bounds, of: row, .minX)) { writing = jotting }
     }
 
     private func closed() {
         session.endRun()
         // As on the board, a note without words goes away.
-        if let written { try? desk.takeOffIfEmpty(written) }
-        written = nil
+        if case .pin(let id) = writing { try? desk.takeOffIfEmpty(id) }
+        writing = nil
         session.attention.turned()
         refresh()
     }
@@ -181,7 +188,7 @@ private final class NotePage: NSViewController, KeyboardKeeper {
 
 /// One of them, as a small piece of paper to press.
 final class PinRow: NSButton {
-    let entry: OwnPinsView.Entry
+    var entry: OwnPinsView.Entry { didSet { if entry != oldValue { describe() } } }
     var scale: CGFloat = 1 { didSet { if scale != oldValue { needsDisplay = true } } }
     private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
     private static let lines = 4
@@ -192,14 +199,19 @@ final class PinRow: NSButton {
         isBordered = false
         title = ""
         focusRingType = .default
-        setAccessibilityLabel(words)
-        toolTip = isNote ? nil : "Show on the pinboard"
-        setAccessibilityHelp(isNote ? "Opens the note" : "Shows it on the pinboard")
+        describe()
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
+
+    private func describe() {
+        setAccessibilityLabel(words)
+        toolTip = isNote ? nil : "Show on the pinboard"
+        setAccessibilityHelp(isNote ? "Opens the note" : "Shows it on the pinboard")
+        needsDisplay = true
+    }
 
     override var isFlipped: Bool { true }
     override func mouseEntered(with event: NSEvent) { isPointedAt = true }

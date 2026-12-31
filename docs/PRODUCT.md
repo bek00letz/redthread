@@ -43,6 +43,7 @@ A book-making app, not a text editor with extras. Think of the script supervisor
 
 - Apple's on-device model by default. It may be unavailable, switched off, still downloading, or unable to read the book's language. The app must stay useful without it.
 - Optional: an online provider with the author's own key, or a model running locally.
+- One model does every job until the author chooses another for one of them, and changing it is quick. No job depends on a certain model.
 - Online means the text leaves the Mac. Say so plainly, and ask once for each book and service. Reading there starts with a button, and the app says how much text it is. [MODELS.md](MODELS.md) has all of it.
 
 ## Limits

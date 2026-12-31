@@ -49,8 +49,8 @@ final class TypingChoices {
     }
 }
 
-/// A text view that checks spelling the way this app does: as the author chose for all of them, never a mark while they
-/// write, and never one under a name of the book or in a hole.
+/// The text view of every page, note and footnote. It checks spelling the way this app does: as the author chose for all of
+/// them, never a mark while they write, and never one under a name of the book or in a hole. And it takes every click on it.
 class CheckedView: NSTextView {
     /// A mark that waits for a pause, with the kind it will be.
     private static let waiting = NSAttributedString.Key("SpellingThatWaits")
@@ -72,6 +72,17 @@ class CheckedView: NSTextView {
         session.names.observe(self) { [weak self] in
             if self?.attention?.state != .writing { self?.showWaitingMarks() }
         }
+    }
+
+    // MARK: Clicks
+
+    /// AppKit's own text view takes clicks only as far to the right as its column of text goes. In the margin after that the
+    /// pointer is still a text cursor, but a click there would go to whatever is behind the page, and the keyboard would stay
+    /// where it was.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if let hit = super.hitTest(point) { return hit }
+        guard !isHidden, let superview, isMousePoint(convert(point, from: superview), in: bounds) else { return nil }
+        return self
     }
 
     // MARK: Choices

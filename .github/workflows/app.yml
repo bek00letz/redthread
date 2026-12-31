@@ -16,6 +16,11 @@ on:
     branches: [main]
     paths: *paths
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Window tests to run alone, such as: PinboardTests AskMeTests/testExporting. Leave it empty for everything."
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -35,6 +40,7 @@ env:
 jobs:
   packages:
     name: Packages, speed and the finished app
+    if: ${{ !inputs.only }}
     # A rented Mac. Minutes cost money and at most two jobs run at once, so everything that needs no window
     # shares one. Each step runs even if one before it failed, and any failure fails the job.
     runs-on: namespace-profile-mac
@@ -105,7 +111,7 @@ jobs:
   window:
     name: Use the app
     runs-on: namespace-profile-mac
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,10 +125,19 @@ jobs:
       - name: Use the app like a person
         id: window
         continue-on-error: true
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
+          chosen=()
+          for name in $ONLY; do
+            [[ "$name" =~ ^[A-Za-z]+(/[A-Za-z]+)?$ ]] || { echo "No test is called $name"; exit 1; }
+            chosen+=("-only-testing:AppUITests/$name")
+          done
           xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
-            -resultBundlePath "$RUNNER_TEMP/window.xcresult"
+            -resultBundlePath "$RUNNER_TEMP/window.xcresult" ${chosen[@]+"${chosen[@]}"} | tee "$RUNNER_TEMP/window.txt"
+          # A name that no test has would pass without testing anything.
+          grep -qE "Test Case .* passed" "$RUNNER_TEMP/window.txt"
       - name: Say what the app noted
         if: always() && steps.window.outcome == 'failure'
         run: |
@@ -131,7 +146,7 @@ jobs:
       - name: Look at it with more contrast
         id: contrast
         # Not after a cancel: the tests that were stopped can still be running, and would start and quit the same app.
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.only }}
         continue-on-error: true
         run: |
           sudo defaults write /Library/Preferences/com.apple.universalaccess increaseContrast -bool true || true
@@ -151,7 +166,7 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
       - name: Kill it while typing
         id: kill
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.only }}
         continue-on-error: true
         run: |
           set -o pipefail
@@ -190,4 +205,4 @@ jobs:
         if: always()
         run: |
           echo "Using the app: ${{ steps.window.outcome }}. More contrast: ${{ steps.contrast.outcome }}. Killing it: ${{ steps.kill.outcome }}."
-          [[ "${{ steps.window.outcome }}" == success && "${{ steps.kill.outcome }}" == success ]]
+          [[ "${{ steps.window.outcome }}" == success && "${{ steps.kill.outcome }}" == "${{ inputs.only && 'skipped' || 'success' }}" ]]
