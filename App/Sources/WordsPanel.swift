@@ -42,6 +42,7 @@ final class WordsPanel: NSObject {
             do { try session.setTarget(words, for: target) } catch { NSSound.beep() }
         }
         model.onHistory = { [weak self] in self?.show(.history) }
+        model.onLeave = { [weak self] in self?.close() }
         NotificationCenter.default.addObserver(self, selector: #selector(dayChanged), name: .NSCalendarDayChanged, object: nil)
     }
 
@@ -182,6 +183,8 @@ final class WordsModel {
     var typing: WordTarget?
     @ObservationIgnored var onAim: (WordTarget, Int?) -> Void = { _, _ in }
     @ObservationIgnored var onHistory: () -> Void = {}
+    /// Escape, while a target is typed.
+    @ObservationIgnored var onLeave: () -> Void = {}
 }
 
 struct WordsView: View {
@@ -287,57 +290,12 @@ private struct AimCell: View {
         .accessibilityHint(row.target == .day ? "Counts only the words you write" : "")
         .overlay {
             if isTyping {
-                AimField(row: row, name: name) { model.onAim(row.target, $0) } onEnd: {
+                TargetBox(name: name, words: row.aim) { model.onAim(row.target, $0) } onEnd: {
                     // Another one can have been clicked by then.
                     if isTyping { model.typing = nil }
-                }
+                } onLeave: { model.onLeave() }
                 .padding(.horizontal, -6)
             }
         }
-    }
-}
-
-/// Where a target is typed. Nothing in it means no target.
-private struct AimField: View {
-    let row: WordsModel.Row
-    let name: String
-    let onAim: (Int?) -> Void
-    let onEnd: () -> Void
-    @State private var text = ""
-    @FocusState private var isFocused: Bool
-
-    private var shown: String { row.aim?.formatted() ?? "" }
-
-    var body: some View {
-        TextField("None", text: $text)
-            .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.trailing)
-            .monospacedDigit()
-            .focused($isFocused)
-            .accessibilityLabel(name)
-            .onAppear {
-                text = shown
-                isFocused = true
-            }
-            // Undone, or set in another way.
-            .onChange(of: row.aim) { text = shown }
-            // Return is the end of typing, so Undo takes back the target next.
-            .onSubmit { isFocused = false }
-            .onChange(of: isFocused) {
-                if isFocused { return }
-                commit()
-                onEnd()
-            }
-            .onDisappear(perform: commit)
-    }
-
-    private func commit() {
-        guard text != shown else { return }
-        let digits = text.compactMap(\.wholeNumberValue).prefix(8)
-        // Something was typed that is no number, so the target stays as it was.
-        if digits.isEmpty, !text.allSatisfy(\.isWhitespace) { return text = shown }
-        let words = digits.reduce(0) { $0 * 10 + $1 }
-        text = words > 0 ? words.formatted() : ""
-        onAim(words > 0 ? words : nil)
     }
 }
