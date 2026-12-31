@@ -40,10 +40,7 @@ final class Bench {
         let editor = SectionEditor(session: session, section: first, clipboard: clipboard)
         pages = PagesController(editor)
         board = NSPasteboard(name: NSPasteboard.Name("editor-\(UUID().uuidString)"))
-        window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable], backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
+        window = .forTest(size, [.titled, .resizable])
         window.contentViewController = pages
         window.setContentSize(size)
         window.layoutIfNeeded()

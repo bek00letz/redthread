@@ -5,9 +5,9 @@ import Testing
 /// Nothing here depends on how long a popover fades, or whether it does. Where that matters, the test says itself what AppKit
 /// would say.
 ///
-/// A popover needs a window on a screen, so this would flash in front of whoever works at the Mac. It runs on GitHub.
+/// AppKit shows a popover only beside a window that is on a screen.
 @MainActor
-@Suite("Small panels", .serialized, .enabled(if: ProcessInfo.processInfo.environment["CI"] != nil, "It shows windows"))
+@Suite("Small panels", .serialized, .needsScreen)
 final class SmallPanelTests {
     private final class Content: NSViewController, SmallPanelContent {
         var isGone = false
@@ -15,7 +15,7 @@ final class SmallPanelTests {
         func panelIsGone() { isGone = true }
     }
 
-    private let window = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 200, height: 120), styleMask: .borderless, backing: .buffered, defer: false)
+    private let window = NSWindow.forTest(NSSize(width: 200, height: 120), .borderless)
     private let clicks = Clicks()
     private let panel: SmallPanel
     private var closings = 0
@@ -23,9 +23,9 @@ final class SmallPanelTests {
 
     init() {
         panel = SmallPanel(clicks)
-        window.isReleasedWhenClosed = false
+        window.setFrameOrigin(NSPoint(x: 60, y: 60))
         window.alphaValue = 0
-        window.orderBack(nil)
+        window.bringOntoScreen()
         panel.onClose = { [unowned self] in closings += 1 }
     }
 

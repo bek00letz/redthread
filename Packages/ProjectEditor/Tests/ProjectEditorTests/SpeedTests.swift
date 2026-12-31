@@ -7,7 +7,7 @@ import Testing
 @testable import ProjectEditor
 
 /// Measured in an optimised build on GitHub's machine. The limits are generous; the numbers are in the report.
-@Suite("Speed", .serialized, .enabled(if: ProcessInfo.processInfo.environment["SPEED_REPORT"] != nil)) @MainActor
+@Suite("Speed", .serialized, .needsScreen, .enabled(if: ProcessInfo.processInfo.environment["SPEED_REPORT"] != nil)) @MainActor
 struct SpeedTests {
     /// Six chapters, the first of 20,000 words, 120,000 in all.
     static func book() throws -> Project { try InventedText.long(chapters: 6, wordsPerChapter: 20_000, scenesPerChapter: 12) }
@@ -53,7 +53,7 @@ struct SpeedTests {
     }
 
     private func typing(on bench: Bench, _ situation: String) throws {
-        bench.window.orderFrontRegardless()
+        bench.window.bringOntoScreen()
         DrawCounter.watch(bench)
         if let other = bench.pages.other { AskedToDraw.watch(other.page) }
         #expect(bench.text.split(whereSeparator: \.isWhitespace).count >= 20_000)
@@ -100,7 +100,7 @@ struct SpeedTests {
     @Test("Switching between chapters of 20,000 words")
     func switching() throws {
         let bench = try Bench(try Self.book())
-        bench.window.orderFrontRegardless()
+        bench.window.bringOntoScreen()
         let all = bench.session.project.outline.all
         let times = measure(24) { index in
             bench.editor.show(all[(index + 1) % all.count])

@@ -51,7 +51,7 @@ struct WhatCountsTests {
         // Room of its own, so that no two words touch.
         bench.page.insertNewline(nil)
         bench.select(0)
-        #expect(bench.page.readSelection(from: .general))
+        #expect(bench.page.readSelection(from: .ofTests))
         #expect(bench.session.project.wordCount == length)
         #expect(written(bench) == before)
         // Words from elsewhere, with their looks or without.
@@ -98,7 +98,7 @@ struct WhatCountsTests {
         note.page.selectAll(nil)
         note.page.cut(nil)
         #expect(written(bench) == WordChange(added: 2))
-        note.pastePlain(from: .general)
+        note.pastePlain(from: .ofTests)
         #expect(written(bench) == WordChange(added: 2))
         note.page.setSelectedRange(NSRange(location: 0, length: 0))
         #expect(note.dragged { note.page.insertText("moved ", replacementRange: NSRange(location: 0, length: 0)); return true })

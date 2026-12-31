@@ -151,8 +151,7 @@ struct ComposingTests {
         _ = try sample.project.splitScene(at: 0, in: id, ids: &ids)
         let bench = try Bench(sample.project, section: id, pictures: sample.pictures)
         let jotting = JottingEditor(bench.session, clipboard: bench.editor.clipboard)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 270, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = NSWindow.forTest(NSSize(width: 270, height: 500))
         let page: NSTextView, note: () -> String
         let owner = NoteOwner.scene(bench.current.scenes[1].id)
         if isFootnote {

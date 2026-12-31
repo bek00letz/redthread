@@ -262,16 +262,16 @@ struct PageTests {
         bench.check()
         #expect(bench.current.block(second.id) == nil)
         bench.select(0)
-        #expect(bench.page.readSelection(from: .general))
+        #expect(bench.page.readSelection(from: .ofTests))
         bench.check()
         #expect(bench.current.blocks[0] == second)
-        #expect(bench.page.readSelection(from: .general))
+        #expect(bench.page.readSelection(from: .ofTests))
         bench.check()
         #expect(bench.current.blocks[1].plainText == second.plainText)
         #expect(bench.current.blocks[1].id != second.id)
         // Other apps get the words too.
-        #expect(NSPasteboard.general.string(forType: .string) == second.plainText + "\n")
-        #expect(NSPasteboard.general.data(forType: .rtf) != nil)
+        #expect(NSPasteboard.ofTests.string(forType: .string) == second.plainText + "\n")
+        #expect(NSPasteboard.ofTests.data(forType: .rtf) != nil)
     }
 
     @Test("Rich text from another app brings its italics and bold, and none of its looks")

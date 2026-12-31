@@ -21,8 +21,7 @@ struct JottingTests {
         let bench = bench
         editor = JottingEditor(bench.session, clipboard: bench.editor.clipboard)
         editor.place = { bench.editor.selection }
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 270, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window = .forTest(NSSize(width: 270, height: 500))
         window.contentViewController = editor
         for key in [\NSTextView.isAutomaticQuoteSubstitutionEnabled, \.isAutomaticDashSubstitutionEnabled,
                     \.isAutomaticSpellingCorrectionEnabled, \.isAutomaticTextReplacementEnabled] {
