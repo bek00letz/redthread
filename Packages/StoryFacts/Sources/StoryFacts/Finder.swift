@@ -175,6 +175,8 @@ struct Finder {
         // "He" and "she" are only ever the ones who do something.
         if page.value("subject", index).map({ ["he", "she", "i"].contains($0) }) ?? false { return true }
         var index = index
+        // "Her brother Tobin was a baker": who he is to somebody belongs to his name.
+        if tokens[index].person != nil, joins(index), has("kin", index - 1), let whose = possessor(before: index - 1) { index = whose.at }
         while index > page.stretch(of: index).lowerBound, joins(index), has("beforeName", index - 1) || has("article", index - 1) { index -= 1 }
         return index == page.stretch(of: index).lowerBound || !joins(index)
             || has("boundary", index - 1) && !hasAny(["like", "with"], index - 1)
