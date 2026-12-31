@@ -173,7 +173,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         hint.isSpoken = false
         kinds.isHidden = true
         kinds.wantsLayer = true
-        for view in [titleField, nameLabel, hint, kinds] as [NSView] { page.addSubview(view) }
+        for view in [titleField, nameLabel, hint] as [NSView] { page.put(view, above: true) }
+        page.put(kinds, above: false)
         titleField.onKeyboard = { [weak self] in self?.stay() }
 
         scroll.documentView = page
@@ -234,6 +235,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             try? await Task.sleep(for: .milliseconds(400))
             if let self, !kinds.isOffered { kinds.isHidden = true }
         }
+    }
+
+    /// What there is on the page beside the words, for whoever asks VoiceOver for help: the name in grey behind the caret, which is
+    /// said once when it comes, and the line below an empty page.
+    private func updateHelp() {
+        page.setAccessibilityHelp(offered?.spoken ?? (kinds.isOffered ? "Below the text: \(kinds.buttons.map(\.words).joined(separator: ", "))" : nil))
     }
 
     private func placeKinds() {
@@ -309,6 +316,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let isEmpty = storage.length <= 1 && session.isEditable
         if isEmpty { dressHint() }
         updateKinds()
+        // The words themselves are only for the eye. This is how a field says them.
+        page.setAccessibilityPlaceholderValue(isEmpty ? hint.stringValue : nil)
+        updateHelp()
         guard isEmpty == hint.isHidden || hint.alphaValue != (isEmpty ? 1 : 0) else { return }
         if isEmpty || !isAnimated || Motion.isReduced {
             hint.alphaValue = isEmpty ? 1 : 0
@@ -1188,10 +1198,11 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     private func offerChanged(_ old: ShownOffer?) {
         for shown in [old, offered] { if let shown { page.setNeedsDisplay(page.strip(of: shown), avoidAdditionalLayout: false) } }
+        updateHelp()
         guard let offered, offered.offer.words != old?.offer.words, NSWorkspace.shared.isVoiceOverEnabled, let window = page.window else { return }
         // It waits for what VoiceOver is saying about the letter that was typed.
         NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
-            .announcement: "\(offered.offer.words.trimmingCharacters(in: .whitespaces)), Tab to take", .priority: NSAccessibilityPriorityLevel.low.rawValue,
+            .announcement: offered.spoken, .priority: NSAccessibilityPriorityLevel.low.rawValue,
         ])
     }
 

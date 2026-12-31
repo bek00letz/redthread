@@ -22,7 +22,7 @@ protocol WritingViewOwner: AnyObject {
     func takeOffer() -> Bool
     func forgetOffer()
     /// What the lines of a script are, for someone who can't see how they stand.
-    func scriptLines(in range: NSRange) -> [(Range<Int>, String)]
+    func spokenLines(in range: NSRange) -> [(Range<Int>, String)]
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool
     func pastePlain(from board: NSPasteboard)
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool
@@ -372,20 +372,41 @@ class WritingView: CheckedView {
         }
         // The same ones as long as nothing changed, or VoiceOver would lose its place.
         if found != spoken.map(\.place) { spoken = found.map { SpokenElement($0, in: self) } }
-        return titles + others + spoken
+        return standing(above: true) + others + spoken + standing(above: false)
     }
 
-    /// The title stands on the page, and a text view says nothing about what stands on it.
-    private var titles: [Any] { NSAccessibility.unignoredChildren(from: subviews.filter { $0 is PageTitle }) }
+    /// Views that stand on the page, such as the title. A text view says nothing about its subviews, so whatever is put on the
+    /// page comes through here, and VoiceOver finds it where it stands: before the text, or after it. Words that are only for the
+    /// eye say so themselves, with `isSpoken`.
+    func put(_ view: NSView, above isAbove: Bool) {
+        placed.append((view, isAbove))
+        addSubview(view)
+    }
+
+    private var placed: [(view: NSView, isAbove: Bool)] = []
+
+    private func standing(above isAbove: Bool) -> [Any] {
+        NSAccessibility.unignoredChildren(from: placed.filter { $0.isAbove == isAbove && !$0.view.isHidden && !$0.view.isAccessibilityHidden() }.map(\.view))
+    }
+
+    /// The innermost of these things at a place on the screen. Between them is the page.
+    private static func thing(at point: NSPoint, in things: [Any]) -> Any? {
+        for case let thing as any NSAccessibilityProtocol in things {
+            guard thing.accessibilityFrame().contains(point) else { continue }
+            let isGroup = [.group, .radioGroup].contains(thing.accessibilityRole())
+            if let found = isGroup ? Self.thing(at: point, in: thing.accessibilityChildren() ?? []) : thing { return found }
+        }
+        return nil
+    }
 
     override func accessibilityHitTest(_ point: NSPoint) -> Any? {
         // AppKit asks on the main thread, but its declaration doesn't say so.
-        nonisolated(unsafe) var title: Any?
+        nonisolated(unsafe) var thing: Any?
         MainActor.assumeIsolated {
             owner?.placeLines()
-            title = titles.first { ($0 as? any NSAccessibilityElementProtocol)?.accessibilityFrame().contains(point) == true }
+            thing = Self.thing(at: point, in: standing(above: true) + standing(above: false))
         }
-        return title ?? super.accessibilityHitTest(point)
+        return thing ?? super.accessibilityHitTest(point)
     }
 
     // MARK: Drawing
@@ -520,11 +541,11 @@ class WritingView: CheckedView {
 
     // MARK: Reading aloud
 
-    /// What was cut and added since an older version, and what was found, is said in words. So is what a line of a script
-    /// is. A name is read as the name it is, because its capitals are only drawn.
+    /// What was cut and added since an older version, and what was found, is said in words. So is where a scene begins, and what
+    /// a line of a script is. A name is read as the name it is, because its capitals are only drawn.
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
         let text = super.accessibilityAttributedString(for: range)
-        let marks = (owner?.scriptLines(in: range) ?? [])
+        let marks = (owner?.spokenLines(in: range) ?? [])
             + (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
             + (owner?.foundMarks.words ?? []).map { ($0.range, $0.isCurrent ? "found, current" : "found") }
             + (owner?.holes ?? []).map { ($0, "hole") }

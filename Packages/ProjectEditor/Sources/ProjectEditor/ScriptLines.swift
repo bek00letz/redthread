@@ -53,6 +53,8 @@ struct ShownOffer: Equatable {
     var offer: ScriptOffer
     /// Where the caret is.
     var position: Int
+    /// For VoiceOver, which can't see the grey words.
+    var spoken: String { "\(offer.words.trimmingCharacters(in: .whitespaces)), Tab to take" }
 }
 
 extension WritingView {
@@ -139,17 +141,25 @@ extension WritingViewOwner {
     var offered: ShownOffer? { nil }
     func takeOffer() -> Bool { false }
     func forgetOffer() {}
-    func scriptLines(in range: NSRange) -> [(Range<Int>, String)] { [] }
+    func spokenLines(in range: NSRange) -> [(Range<Int>, String)] { [] }
 }
 
 extension SectionEditor {
-    func scriptLines(in range: NSRange) -> [(Range<Int>, String)] {
+    /// What is only drawn about a paragraph, in words: the three dots before a new scene, and what a line of a script is. In a
+    /// script a heading begins every scene, so that says enough.
+    func spokenLines(in range: NSRange) -> [(Range<Int>, String)] {
         guard let blocks = session.project.sections[section]?.blocks else { return [] }
+        let scenes = Set(sceneStarts)
         var start = 0, found: [(Range<Int>, String)] = []
         for block in blocks {
             let end = start + block.length
             if start >= range.upperBound { break }
-            if end > range.location, let name = block.kind.spokenName(in: look.form) { found.append((start..<end, name)) }
+            if end > range.location {
+                let isSaid = look.form.isScript && block.kind == .sceneHeading
+                let scene = !scenes.contains(start) || isSaid ? nil : shownMarks?.sceneBreaks[start].map { "scene break \($0.word)" } ?? "new scene"
+                let words = [scene, block.kind.spokenName(in: look.form)].compactMap(\.self)
+                if !words.isEmpty { found.append((start..<end, words.joined(separator: ", "))) }
+            }
             start = end + 1
         }
         return found

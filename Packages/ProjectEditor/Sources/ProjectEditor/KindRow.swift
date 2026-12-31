@@ -8,7 +8,13 @@ final class KindRow: NSView {
     private(set) var buttons: [QuietButton] = []
     private var forms: [FormID] = []
     /// While it goes it can't be pressed any more.
-    var isOffered = false { didSet { if isOffered != oldValue { Motion.fade(self, to: isOffered ? 1 : 0) } } }
+    var isOffered = false {
+        didSet {
+            guard isOffered != oldValue else { return }
+            setAccessibilityHidden(!isOffered)
+            Motion.fade(self, to: isOffered ? 1 : 0)
+        }
+    }
 
     func show(_ current: FormID, _ choose: @escaping (FormID) -> Void) {
         let choices = ProjectForm.choices(with: current)
@@ -29,8 +35,10 @@ final class KindRow: NSView {
             setAccessibilityLabel(SectionNames.kindOfProject)
         }
         for (button, form) in zip(buttons, forms) {
+            let isNew = button.isChosen != (form == current)
             button.isChosen = form == current
             button.setAccessibilityValue(form == current ? 1 : 0)
+            if isNew, isOffered, let spoken = NSAccessibility.unignoredDescendant(of: button) { NSAccessibility.post(element: spoken, notification: .valueChanged) }
         }
     }
 
