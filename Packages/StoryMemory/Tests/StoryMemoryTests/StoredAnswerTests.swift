@@ -70,15 +70,18 @@ struct StoredAnswerTests {
 
         var history = ProjectHistory()
         history.record("Rename", before: project)
-        let replacements = project.outline.all.flatMap { id -> [Project.TextReplacement] in
-            let text = project.sections[id]!.plainText
-            return text.ranges(of: "Ann").map { range in
+        // Every "Ann", in the text and in the answers.
+        let changes = project.texts.compactMap { place -> Project.NameChange? in
+            let text = place.text.string
+            let parts = text.ranges(of: "Ann").map { range in
                 let low = range.lowerBound.utf16Offset(in: text)
-                return Project.TextReplacement(section: id, range: low..<(low + 3), text: "Beth")
+                return Project.NameChange.Part(low..<(low + 3), "Beth")
             }
+            return parts.isEmpty ? nil : Project.NameChange(place.place, was: place.text, parts: parts)
         }
-        #expect(replacements.count == 3)
-        try project.rename(["Ann": "Beth", "Ann Lee": "Beth Lee"], in: project.world, replacing: replacements, ids: &ids)
+        let inTheText = changes.filter { if case .block = $0.place { true } else { false } }
+        #expect(inTheText.flatMap(\.parts).count == 3)
+        try project.rename(changes)
         #expect(project.authorAnswers == [
             .same("Beth", "Beth Lee", in: project.world), .mention(project.passage("Beth", 2), is: baby),
         ])

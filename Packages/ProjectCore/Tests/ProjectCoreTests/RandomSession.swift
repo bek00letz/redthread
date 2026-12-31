@@ -576,39 +576,62 @@ extension RandomSession {
         }
     }
 
-    mutating func rename(_ old: String, to new: String) throws {
-        // In reading order, so that the same seed always does the same.
-        let sections = project.outline.all.compactMap { project.sections[$0] }
-        let places = sections.flatMap { section -> [Project.TextReplacement] in
-            let text = section.plainText as NSString
-            var found: [Project.TextReplacement] = [], from = 0
+    /// Every place these words are written, in the text, titles, notes, items and answers.
+    private func places(of old: String) -> [Project.NameChange] {
+        project.texts.compactMap { text in
+            let words = text.text.string as NSString
+            var parts: [Project.NameChange.Part] = [], from = 0
             while true {
-                let range = text.range(of: old, options: .literal, range: NSRange(location: from, length: text.length - from))
-                guard range.location != NSNotFound else { return found }
+                let range = words.range(of: old, options: .literal, range: NSRange(location: from, length: words.length - from))
+                guard range.location != NSNotFound else { break }
                 from = range.location + range.length
-                found.append(.init(section: section.id, range: range.location..<from, text: new))
+                parts.append(.init(range.location..<from, ""))
             }
+            return parts.isEmpty ? nil : .init(text.place, was: text.text, parts: parts)
         }
+    }
+
+    private func renaming(_ old: String, to new: String) -> [Project.NameChange] {
+        places(of: old).map { change in
+            .init(change.place, was: change.was, parts: change.parts.map { .init($0.range, ExactString(new)) })
+        }
+    }
+
+    mutating func rename(_ old: String, to new: String) throws {
+        let before = project, isNew = places(of: new).isEmpty, changes = renaming(old, to: new)
         // A decision goes on reading true unless only part of a renamed word was in it.
         let holding = project.decisions.filter { decision in
             decision.passages.contains { passage in
                 guard project.stillReads(passage), !passage.range.isEmpty else { return false }
-                return places.allSatisfy { place in
-                    guard let start = project.sections[place.section]?.position(of: passage.block) else { return true }
-                    let low = start + passage.range.lowerBound, high = start + passage.range.upperBound
-                    return high <= place.range.lowerBound || low >= place.range.upperBound
-                        || (low <= place.range.lowerBound && high >= place.range.upperBound)
+                return changes.filter { $0.place == .block(passage.block) }.flatMap(\.parts).allSatisfy { part in
+                    !part.range.overlaps(passage.range)
+                        || (passage.range.lowerBound <= part.range.lowerBound && passage.range.upperBound >= part.range.upperBound)
                 }
             }
         }.map(\.id)
-        let world = pick(project.worlds).id, before = project.decisions
-        try project.rename([ExactString(old): ExactString(new)], in: world, replacing: places, ids: &ids)
-        for (was, now) in zip(before, project.decisions) {
-            let expected = was.world == world ? was.names.map { $0.string == old ? ExactString(new) : $0 } : was.names
-            if now.id != was.id || now.names != expected { throw failure("a rename did not reach the author's answers") }
-            if holding.contains(now.id), !now.passages.allSatisfy(project.stillReads) {
-                throw failure("a decision lost its words to a rename")
+        // Marks that change in the middle of the word can't come back, because the new word has other letters.
+        let hasWholeMarks = changes.allSatisfy { change in
+            guard case .block(let id) = change.place else { return true }
+            let block = project.sections.values.lazy.flatMap(\.blocks).compactMap { $0.paragraph(id) }.first!
+            return change.parts.allSatisfy { block.slice($0.range).count == 1 }
+        }
+        try project.rename(changes)
+        guard places(of: old).isEmpty || new.contains(old) else { throw failure("a rename left a name behind") }
+        for (was, now) in zip(before.decisions, project.decisions) {
+            if now.id != was.id || now.names.map(\.string) != was.names.map({ $0.string.replacingOccurrences(of: old, with: new, options: .literal) }) {
+                throw failure("a rename did not reach the author's answers")
             }
+            if holding.contains(now.id), !now.passages.allSatisfy(project.stillReads) { throw failure("a decision lost its words to a rename") }
+        }
+        if isNew, hasWholeMarks, new.utf16.count >= old.utf16.count {
+            let there = project
+            try project.rename(renaming(new, to: old))
+            if project != before { throw failure("renaming there and back is not where it began") }
+            project = there
+        }
+        if let stale = changes.first, project != before {
+            let now = project
+            guard (try? project.rename([stale])) == nil, project == now else { throw failure("an old plan changed new text") }
         }
     }
 

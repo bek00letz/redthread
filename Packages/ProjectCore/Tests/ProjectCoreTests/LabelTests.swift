@@ -150,10 +150,17 @@ struct LabelTests {
             let passage = try #require(project.passage(in: block, range))
             project.addDecision(.mention, passages: [passage], ids: &ids)
         }
-        try project.rename(
-            ["fish": "herring", "Two fish": "Two herring"], in: world,
-            replacing: [(4..<8), (14..<18)].map { .init(section: chapter, range: $0, text: "herring") }, ids: &ids
-        )
+        let text = try #require(project.texts.first { $0.place == .block(block) })
+        var changes = [Project.NameChange(.block(block), was: text.text, parts: [.init(4..<8, "herring"), .init(14..<18, "herring")])]
+        for (index, new) in ["herring", "Two herring"].enumerated() {
+            let place = TextPlace.decisionName(project.decisions[0].id, index)
+            let name = try #require(project.texts.first { $0.place == place }).text
+            changes.append(.init(place, was: name, parts: [.init(0..<name.length, ExactString(new))]))
+        }
+        let before = project
+        #expect(throws: EditError.textChanged) { try project.rename(changes + [.init(.projectTitle, was: "Another", parts: [])]) }
+        #expect(project == before)
+        try project.rename(changes)
         #expect(project.sections[chapter]?.plainText == "One herring. Two herring.\nRed fish.\n")
         #expect(project.decisions[0].names == ["herring", "Two herring"])
         #expect(project.decisions[1].names == ["fish"])
