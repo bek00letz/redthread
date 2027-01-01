@@ -369,3 +369,14 @@ Online comes before local, because the author wants to choose among services, an
 - Whether a local model at 8 billion parts is good enough in languages other than English.
 
 **Pages the rest rests on:** prices of [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing) and [Google](https://aistudio.google.com/docs/pricing); Ollama on [text length](https://docs.ollama.com/context-length) and its [online models](https://docs.ollama.com/cloud); LM Studio on [forms](https://lmstudio.ai/docs/developer/openai-compat/structured-output) and [other computers](https://lmstudio.ai/docs/lmlink); Apple on [the keychain](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains), [its cloud model](https://developer.apple.com/private-cloud-compute/) and [plugging in other models](https://developer.apple.com/videos/play/wwdc2026/339/).
+
+## Help with wording: unfinished
+
+The part underneath is there and tested: what is sent, the limits on what may be shown (`Packages/Wording`), the yes for a few words, and taking a version as one change (`WordingHelp` in `Packages/ModelPages`). Nothing in the app shows it, and Settings doesn't offer the job until `Models` is made with `offersWording: true`.
+
+What comes next:
+
+1. The author chooses between two drawn ways: a small panel at the words, or the page beside them. They also choose the shortcut.
+2. The view, and where it is called from: a right click on selected words, the panel of Aa, and the Edit menu.
+3. The sections above still describe the jobs, the yes and what the helper can be told without this one.
+4. The full suites once more. So far only the tests of the changed parts ran, and no real model was ever asked.
