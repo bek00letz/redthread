@@ -58,5 +58,6 @@ if let file = CommandLine.arguments.dropFirst().first {
     try await compare("All of these", [second] + passages + novels, [second.name, "passages"] + novels.map(\.name))
     let third = try PracticeStory.third(), last = try PracticePassage.passages(in: "third-passages").map(\.story)
     try await compare("Third set", [third] + last, [third.name, "third-passages"])
+    await score("Names of several words, rules alone", try PracticePassage.passages(in: "phrase-passages").map(\.story), nil, NameFinder())
     print(details.joined(separator: "\n"))
 }
