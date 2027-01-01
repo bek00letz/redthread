@@ -6,7 +6,8 @@ Screenplays and stage plays. **Built: writing, pages, Fountain files and a page 
 
 - **File ▸ Kind of project** has Novel, Screenplay and Stage play. A project that is something else, such as a memoir, finds that there too.
 - **On a page that is still empty** a quiet line has the same three. It is only there while the whole project has no word, goes with the first letter and doesn't come back while somebody writes. It belongs to the page: while the pinboard, a question or the pages to read stand there, it is away with it, and it is back with it afterwards.
-- **It changes no word, and one undo takes it back.** A chapter becomes a script or an act and comes back as a chapter. What a screenplay calls action is a stage direction in a play, and the other way. Paragraphs stay paragraphs, and nothing is guessed into names and lines.
+- **It changes no word, and one undo takes it back.** So it does it at once and asks nothing. A chapter becomes a script or an act and comes back as a chapter. What a screenplay calls action is a stage direction in a play, and the other way. Paragraphs stay paragraphs, and nothing is guessed into names and lines.
+- **Going back gives back what was there,** also days later. A novel with pages of script in it gets scenes at their headings in a screenplay, and its stage directions become action. Made a novel again, those breaks go and the directions are directions. What the author changed in between stays as they changed it: another kind of line, a scene with a title or a note, or one that is on the pinboard. What that needs is in the project ([FORMAT.md](FORMAT.md#what-it-was-before)).
 - **One script is called "Script".** Only a series counts them.
 
 ## Writing a scene
@@ -99,6 +100,7 @@ A diary written like a film, a scene somebody acts out. The same in every form t
 
 - **Coming in goes the way of a Word file:** the same question, the same view for looking over, the same list of what didn't come across, before anything is made ([WORD.md](WORD.md)). It becomes a screenplay. Whoever has a play says so with File ▸ Kind of project.
 - **Listed there, with their words:** notes, synopses, passages set aside, scene numbers, section headings, and lines of the title page the rules don't know. Two people speaking at once follow each other. Sung and centered lines become ordinary ones.
+- **How the letters are written is found out,** because a text file doesn't say (`PlainText`). UTF-8, UTF-16 and UTF-32 have rules. One broken place there is shown as � and listed, and every other letter is read as it was meant. Files of old Macs and Windows have no rules: the way is taken in which the fewest words come out wrong, and the list asks the author to look through the accents once.
 - **A section heading that names an act** ("# Act Two") begins an act, because the app has those. Every other one is only listed.
 - **A title page with more on it than title and name** becomes a page of its own, in its own words.
 - **In a script a scene can't be joined with the one above while looking over,** if it begins with a heading. The next letter would only part them again.
