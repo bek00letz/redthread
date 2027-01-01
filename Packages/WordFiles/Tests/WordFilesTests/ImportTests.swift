@@ -166,7 +166,7 @@ struct ImportTests {
                 + "<w:p><w:pPr><w:pStyle w:val=\"Quote\"/></w:pPr>" + r("Said she, ") + r("never", "<w:i w:val=\"0\"/>") + "</w:p>"
                 + "<w:p>" + r("LOUD", "<w:caps/>") + r("yellow", "<w:highlight w:val=\"yellow\"/>") + r("red", "<w:color w:val=\"FF0000\"/>") + "</w:p>"
                 + p("In the middle.", "<w:jc w:val=\"center\"/>") + p("Bullet.", "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"3\"/></w:numPr>")
-                + "<w:p><w:pPr><w:spacing w:after=\"160\"/></w:pPr>" + r("one") + "<w:r><w:br/></w:r>" + r("two") + "<w:r><w:tab/><w:sym w:font=\"Wingdings\" w:char=\"F0E0\"/></w:r></w:p>"
+                + "<w:p>" + r("one") + "<w:r><w:br/></w:r>" + r("two") + "<w:r><w:tab/><w:sym w:font=\"Wingdings\" w:char=\"F0E0\"/></w:r></w:p>"
         ).imported()
         let blocks = result.project.inOrder.flatMap(\.blocks)
         func styles(_ block: Int) -> [String] {
