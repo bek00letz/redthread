@@ -245,6 +245,53 @@ struct SafetyTests {
         #expect(found == session.project)
     }
 
+    // MARK: While the main thread has to wait
+
+    /// Closing a window keeps the main thread waiting until a save is done. These tests run on it, and `waitForJournal` blocks it.
+    @Test("A save has its words in the journal without the main thread", .timeLimit(.minutes(1)), arguments: [false, true])
+    func journalWithoutMainThread(isUnnamed: Bool) async throws {
+        let session = try isUnnamed ? desk.new() : desk.open(desk.save(InventedText.novel(), as: "Novel"))
+        try session.type("Before the window closes. ")
+        // One that began earlier and still has to come back to the main thread.
+        let earlier = Task { await session.flush() }
+        await Task.yield()
+        try session.type("The very last words. ")
+        session.copyToSave().waitForJournal()
+        let written = session.project, file = session.package.location
+        session.vanish()
+        await earlier.value
+        await desk.crash(session)
+        let again = try ProjectSession(file.map { try OpenedProject.open($0, folders: desk.folders) } ?? #require(try OpenedProject.openUnnamed(written.id, folders: desk.folders)))
+        #expect(again.project == written)
+    }
+
+    @Test("An older copy never lands on a newer one in the journal")
+    func olderCopyAfterNewer() async throws {
+        let session = try desk.open(desk.save(InventedText.novel(), as: "Novel")), url = try #require(session.package.location)
+        let keeper = JournalKeeper(try JournalClaims.fresh(session.project.id, in: desk.folders))
+        let older = JournalKeeper.State(turn: 1, package: session.package, url: url)
+        try session.type("Newer. ")
+        let newer = JournalKeeper.State(turn: 2, package: session.package, url: url)
+        try await keeper.record(newer)
+        try await keeper.record(older)
+        await keeper.plan(removing: [], in: older, from: older.package.project, to: older.package.project)
+        #expect(await keeper.holds == newer.package.project)
+    }
+
+    @Test("A project without a name is saved without the main thread", .timeLimit(.minutes(1)))
+    func unnamedWithoutMainThread() async throws {
+        let session = try desk.new()
+        try session.type("Not named yet.")
+        let writing = try #require(session.startSavingUnnamed()), isDone = DispatchSemaphore(value: 0)
+        Task.detached { _ = await writing.result; isDone.signal() }
+        // Blocks the main thread, as AppKit does.
+        #expect(Self.comes(isDone))
+        session.savedUnnamed(try await writing.value)
+        #expect(!session.hasUnsavedChanges && session.isUnnamed)
+    }
+
+    private static func comes(_ isDone: DispatchSemaphore) -> Bool { isDone.wait(timeout: .now() + 20) == .success }
+
     @Test("A project that never had a file comes back after a crash, before and after its first save")
     func unnamed() async throws {
         for savesFirst in [false, true] {
