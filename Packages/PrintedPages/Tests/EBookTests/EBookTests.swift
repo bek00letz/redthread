@@ -51,10 +51,11 @@ extension XMLDocument {
 
     /// The words of a book in the order they are read: a footnote after its chapter, a caption where its picture is.
     private struct Expected {
+        let form: ProjectForm
         var page = "", text = "", notes: [String] = [], numbered = 0
 
         mutating func add(_ blocks: [TextBlock], _ language: LanguageTag, isInNote: Bool = false, into target: WritableKeyPath<Expected, String>) {
-            for (block, quotation) in zip(blocks, QuotationMarks.around(blocks, in: language)) { add(block, language, quotation, isInNote, target) }
+            for (block, quotation) in zip(blocks, form.marks(around: blocks, in: language)) { add(block, language, quotation, isInNote, target) }
         }
 
         private mutating func add(_ block: TextBlock, _ language: LanguageTag, _ quotation: QuotationMarks?, _ isInNote: Bool, _ target: WritableKeyPath<Expected, String>) {
@@ -64,8 +65,8 @@ extension XMLDocument {
             for inline in block.inlines {
                 if let mark = closing, position >= quotation!.end { words += mark; closing = nil }
                 switch inline {
-                case .text(let text, _):
-                    let units = Array(text.string.utf16), cut = closing == nil ? units.count : min(units.count, quotation!.end - position)
+                case .text(let text, let marks):
+                    let units = Array((form.capitals(block.kind, marks.language ?? own)?.of(text.string) ?? text.string).utf16), cut = closing == nil ? units.count : min(units.count, quotation!.end - position)
                     words += String(decoding: units[..<cut], as: UTF16.self)
                     if cut < units.count { words += closing!; closing = nil }
                     words += String(decoding: units[cut...], as: UTF16.self)
@@ -106,7 +107,7 @@ extension XMLDocument {
                 let own = block.header.language ?? language
                 for inline in block.inlines {
                     switch inline {
-                    case .text(let text, _): result += text.string
+                    case .text(let text, let marks): result += form.capitals(block.kind, marks.language ?? own)?.of(text.string) ?? text.string
                     case .footnote(let note):
                         let place = notes.count, kept = text
                         result += "*"
@@ -134,12 +135,12 @@ extension XMLDocument {
                 #expect(letters(try #require(book.pages.first?.page.rootElement()?.elements(forName: "body").first?.stringValue)) == letters(contents.title + contents.author))
             }
             for (section, (path, page)) in zip(contents.sections, book.pages.suffix(contents.sections.count)) {
-                var expected = Expected()
+                var expected = Expected(form: ProjectForm.named(form))
                 expected.numbered = numbered
                 expected.page = (section.name ?? "") + section.title
                 expected.add(section.opening, section.language, into: \.page)
                 for (index, scene) in section.scenes.enumerated() {
-                    if index > 0 { expected.page += "*" }
+                    if let name = section.sceneNames[index] { expected.page += name } else if index > 0 { expected.page += "*" }
                     expected.add(scene.blocks, section.language, into: \.page)
                 }
                 numbered = expected.numbered
@@ -151,6 +152,30 @@ extension XMLDocument {
     }
 
     /// What `epubcheck` looks at first. It looks at far more, on GitHub.
+    /// The names stand in capitals and the asides in brackets, as on paper, and each scene says its number.
+    @Test func aPlayIsAPlay() throws {
+        var book = Book("", author: "", form: .stagePlay)
+        try book.add("", .act, [[book.block("A kitchen.", .sceneHeading), book.block("Ansgar", .cue), book.block("quietly", .parenthetical), book.block("Stand.", .dialogue)], [book.block("A pier.", .sceneHeading)]])
+        let made = try EBook(book.project, pictures: RandomBook.picture), opened = try Opened(made.data)
+        let body = try #require(opened.pages.first?.page.rootElement()?.elements(forName: "body").first?.stringValue)
+        #expect(body.split(whereSeparator: \.isNewline).joined() == "Act 1Scene 1A kitchen.ANSGAR(quietly)Stand.Scene 2A pier.")
+        #expect(made.report.lines.isEmpty)
+    }
+
+    /// Set like the rest of the book, and nothing in the list of contents says that it is there.
+    @Test func aNovelCanHaveAPageOfScript() throws {
+        var book = Book("", author: "")
+        try book.add("Two reels", .chapter, [[
+            book.block("She wrote it down.", .paragraph), book.block("int. kitchen", .sceneHeading), book.block("Rain.", .action), book.block("Jonas", .cue),
+            book.block("gently", .parenthetical), book.block("I did.", .dialogue), book.block("She read it twice.", .paragraph),
+        ]])
+        let made = try EBook(book.project, pictures: RandomBook.picture), opened = try Opened(made.data)
+        let page = try #require(opened.pages.first?.page), body = try #require(page.rootElement()?.elements(forName: "body").first?.stringValue)
+        #expect(body.split(whereSeparator: \.isNewline).joined() == "Chapter 1Two reelsShe wrote it down.INT. KITCHENRain.JONAS(gently)I did.She read it twice.")
+        #expect(try page.values("//*[local-name()='p']/@class").map { $0.prefix { $0 != " " } } == ["paragraph", "scene-heading", "action", "cue", "parenthetical", "dialogue", "paragraph"])
+        #expect(made.report.lines.isEmpty)
+    }
+
     @Test func everythingLeadsSomewhere() throws {
         for seed in 100..<160 {
             var maker = RandomBook(seed: UInt64(seed))
@@ -224,10 +249,20 @@ extension XMLDocument {
 
     /// Whoever reads decides about the font, the size and the colours.
     @Test func theLookIsLeftToTheReader() throws {
-        let style = EBookStyle(.book(.a5)).sheet
+        let style = EBookStyle(.book(.a5), .named(.novel)).sheet
         for word in ["font-family", "@font-face", "color", "background", "px", "pt;", "pt }", "justify"] { #expect(!style.contains(word), "\(word)\n\(style)") }
         #expect(style.contains(".paragraph.in { text-indent: 1.42em }"))
         #expect(style.contains(".epigraph[dir=\"rtl\"] { margin-left: 0%; margin-right: 19%; text-align: right }"))
+    }
+
+    @Test func theSourceOfAMottoStandsApart() throws {
+        var book = Book()
+        try book.add("", .epigraph, in: .front, [[book.block("Nobody owns the tide.", .epigraph), book.block("Saying from Marrow End")]])
+        let zip = try ZipReader(EBook(book.project) { _ in throw CocoaError(.fileNoSuchFile) }.data, parts: 1000)
+        let all = try zip.entries.values.map { String(decoding: try zip.read($0.name, limit: 1_000_000) ?? Data(), as: UTF8.self) }.joined()
+        // Whom a quotation is from is no part of the quotation.
+        #expect(all.contains("Nobody owns the tide.</p>\n</blockquote>\n<p class=\"source above5\">Saying from Marrow End</p>"), "\(all)")
+        #expect(all.contains(".source.above5 {"))
     }
 
     // MARK: What it says about itself
@@ -349,7 +384,7 @@ extension XMLDocument {
             .picture(Picture(id: book.ids.make(), asset: name, placement: placement, alternativeText: "A buoy in the fog", caption: placement == .ornament ? [] : [book.block("The buoy off Saint Orrin.")]))
         }
         try book.add("", .dedication, in: .front, [[book.block("For the ferryman")]])
-        try book.add("", .epigraph, in: .front, [[book.block("Nobody owns the tide."), book.block("Saying from Marrow End")]])
+        try book.add("", .epigraph, in: .front, [[book.block("Nobody owns the tide.", .epigraph), book.block("Saying from Marrow End")]])
         for title in ["The crossing", "The ledger"] {
             let note = Footnote(id: book.ids.make(), content: [book.block("A flat boat. Ilse has never seen one float.")])
             let noted = TextBlock(header: BlockHeader(id: book.ids.make()), inlines: [
@@ -364,5 +399,21 @@ extension XMLDocument {
             try book.add(ExactString(title), .chapter, [first, [long(), book.block("What was in the shed", .heading), long(), ornament, long()]])
         }
         return try EBook(book.project) { _ in photo }.data
+    }
+
+    /// A note, a caption and everything inside them say the language of what is right around them.
+    @Test func everyNestedTextNamesItsLanguage() throws {
+        let made = try EBook(Book.withNestedNotes().project, pictures: RandomBook.picture), opened = try Opened(made.data)
+        for words in Book.nested {
+            let capitals = words.uppercased(with: Book.turkish)
+            let languages = try opened.pages.flatMap { try $0.page.values("//text()[contains(., '\(capitals)')]/ancestor::*[@*[name()='xml:lang']][1]/@*[name()='xml:lang']") }
+            #expect(languages == ["tr"], "\(words)")
+        }
+        for seed in 700..<740 {
+            var maker = RandomBook(seed: UInt64(seed))
+            let project = try maker.make(.novel), day = Date(timeIntervalSince1970: 0)
+            let taken = try EBook(project, on: day, pictures: RandomBook.picture), named = try EBook(project.namingLanguages(), on: day, pictures: RandomBook.picture)
+            #expect(taken.data == named.data, "seed \(seed)")
+        }
     }
 }

@@ -274,9 +274,9 @@ final class QuoteView: NSView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        let items = more(), menu = NSMenu()
-        menu.items = items
-        return items.isEmpty ? nil : menu
+        let menu = NSMenu()
+        menu.items = more()
+        return menu.unlessEmpty
     }
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? { NSAccessibilityCustomAction.doing(more()) }
@@ -304,7 +304,7 @@ final class QuoteView: NSView {
 
     // With the keyboard it is a button like the others.
     override var acceptsFirstResponder: Bool { true }
-    override var canBecomeKeyView: Bool { NSApp.isFullKeyboardAccessEnabled }
+    override var canBecomeKeyView: Bool { NSApp.isFullKeyboardAccessEnabled && !isHiddenOrHasHiddenAncestor }
     override var focusRingMaskBounds: NSRect { bounds.insetBy(dx: -Self.air, dy: -4) }
     override func drawFocusRingMask() { shape.fill() }
     override func keyDown(with event: NSEvent) {

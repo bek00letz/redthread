@@ -17,6 +17,7 @@ import StoryReading
 final class PeopleController: NSViewController, KeyboardKeeper {
     /// Nil in a project that can only be looked at.
     let reader: BookReader?
+    private let modelReading: ModelReading
     private let session: ProjectSession
     let listPage = PeopleListPage(), cardPage: CardPage, apartPage = TellApartPage()
     /// What a section is called in the sidebar.
@@ -62,12 +63,15 @@ final class PeopleController: NSViewController, KeyboardKeeper {
     /// The first reading takes a moment. Nothing is said about it before it has taken a while.
     private var isSlow = false
 
-    init(_ session: ProjectSession, model: ReadingModel?, desk: PinboardDesk) {
+    init(_ session: ProjectSession, desk: PinboardDesk) {
         self.session = session
         cardPage = CardPage(desk)
-        reader = session.isEditable ? BookReader(session, model: model) : nil
+        modelReading = ModelReading(session)
+        reader = modelReading.bookReader
         super.init(nibName: nil, bundle: nil)
         reader?.observe(self) { [weak self] _ in self?.refreshSoon() }
+        modelReading.onChange = { [weak self] in self?.refreshSoon() }
+        modelReading.present = { [weak self] in self?.presentAsSheet($0) }
         session.attention.observe(self) { [weak self] in if $0 == .turned { self?.comeUpToDate() } }
     }
 
@@ -120,6 +124,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
             listPage.textSize = textSize
             cardPage.textSize = textSize
             apartPage.textSize = textSize
+            if textSize != oldValue { refreshSoon() }
         }
     }
 
@@ -159,8 +164,9 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         refreshing = nil
         guard isShown, session.attention.allows(.onApp) else { return }
         loadViewIfNeeded()
-        let words = reader.map { ReadingWords($0.reading, $0.progress, isPaused: $0.isPaused, language: LanguageChoices.name) } ?? .onlyLooking
+        let words = reader.map { ReadingWords($0.reading, $0.progress, isPaused: $0.isPaused, namesBy: modelReading.namesBy, language: LanguageChoices.name) } ?? .onlyLooking
         if reader == nil || reader?.reading != nil || isSlow { listPage.show(CastList(reader?.reading, words, lost: reader?.lostAnswers ?? [], chapter: chapter), words) }
+        listPage.show(modelReading.strip) { [modelReading, textSize] in modelReading.fill($0, $1, scale: textSize / PageLook.usualSize) }
         if let old = separation, let reader, let reading = reader.reading {
             separation = old.goingOn(in: reading, follow: reader.place)
             if separation != nil { return showApart() }
@@ -254,6 +260,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
             switch answer {
             case .facts(let answers): try reader?.keep(answers)
             case .who(let answer): try reader?.keep(answer)
+            case .family(let answer): try reader?.keep(answer)
             case .join(let id, let other): try reader?.join(id, with: other)
             case .tellApart: break
             }

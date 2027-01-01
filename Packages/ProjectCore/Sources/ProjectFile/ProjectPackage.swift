@@ -90,6 +90,9 @@ public struct ProjectPackage: Sendable {
     public var picturesInUndo: (@Sendable () -> Set<AssetName>)?
     /// Asked at the last moment before pictures leave the file: whether the open book shows one of them again.
     public var isShownAgain: (@Sendable () -> Bool)?
+    /// Asked at the last moment before the new file takes the place of the old one. If this save isn't wanted any more, it
+    /// ends with a `CancellationError`, and the old file has not been touched.
+    public var isStillWanted: (@Sendable () -> Bool)?
     /// Pictures that another book removed for good, whose places were pasted here. A save writes them down as removed for
     /// as long as this book or one of its versions shows such a place (`PictureRoom.swift`).
     package internal(set) var removedElsewhere: Set<AssetName> = []
@@ -396,17 +399,13 @@ extension Project {
     /// words for it, and one made without the story says nothing of it. Such a part stays as it is now. What the
     /// version doesn't mention at all wasn't in the project then, and goes.
     public mutating func goBack(to old: Project, asIn version: ProjectVersion) {
-        let mine = ProjectParts.encode(self), id = self.id, board = old.board ?? self.board
-        // The board is the same, and `goBack(to:)` has the rule for it.
         let gaps = old.outline.all.filter { old.sections[$0] == nil }.map(PartPath.section)
             + [PartPath.story, PartPath.decisions].filter { version.parts[$0] == nil }
-        let kept = mine.filter { gaps.contains($0.key) }
-        guard !kept.isEmpty else { return goBack(to: old) }
-        self = ProjectParts.decode(
-            ProjectParts.encode(old).merging(kept) { _, now in now }.mapValues { .success($0) }, fallbackID: id
+        let kept = ProjectParts.encode(self).filter { gaps.contains($0.key) }
+        let whole = kept.isEmpty ? old : ProjectParts.decode(
+            ProjectParts.encode(old).merging(kept) { _, now in now }.mapValues { .success($0) }, fallbackID: self.id
         ).project
-        self.id = id
-        self.board = board
+        goBack(to: whole, isApart: version.reason == .replaced)
     }
 }
 
@@ -1041,6 +1040,7 @@ extension ProjectPackage {
         // The old file must still be the one this save started from.
         if isInPlace, let location { _ = try checkUnchanged(location) }
         try step(.validated)
+        if let isStillWanted, !isStillWanted() { throw CancellationError() }
         // From here on the pictures are gone. If the author brought one back into the book by now, all of them stay.
         if !new.leaving.isEmpty, let isShownAgain, isShownAgain() { throw PictureDoubt.isShown }
 
@@ -1075,6 +1075,7 @@ extension ProjectPackage {
         new.leaving = []
         new.picturesInUndo = nil
         new.isShownAgain = nil
+        new.isStillWanted = nil
         if !isInPlace {
             // What is still on its way goes to the other file.
             new.standIns = [:]

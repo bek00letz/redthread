@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import NaturalLanguage
 import PracticeStories
 import ProjectModel
@@ -171,7 +172,7 @@ import Testing
         #expect(first.record.one("Mara")?.kindJudgement == Judgement(.likely, [.plainRules]))
         // Without a model, or where it won't read, it is the same as before the model came to it.
         let none = await MemoryReader(suggester: nil, finder: Self.silent).read(project)
-        let refused = await MemoryReader(suggester: Asked { _ in throw SuggesterProblem.refused }, finder: Self.silent).read(project)
+        let refused = await MemoryReader(suggester: Asked { _ in throw ModelProblem.refused }, finder: Self.silent).read(project)
         #expect(none.record == first.record && refused.record == first.record && refused.report.unread.map(\.problem) == [.refused, .refused])
     }
 
@@ -384,5 +385,11 @@ import Testing
         let names = found(reading), all = names.people.union(names.places).union(names.asked)
         #expect(all.contains("Tobin") && all.contains("Pell") && !all.contains { $0.contains("Ysmay") || $0 == "Pell Marsh" })
         #expect(reading.record.entities.flatMap(\.mentions).allSatisfy { [ExactString("Tobin"), "Pell", "Marsh"].contains($0.passage.quote) })
+    }
+
+    /// Bartlett's Buildings is where somebody lives, and by midsummer is when.
+    @Test func aRowOfHousesAndADayAreNobody() async throws {
+        let names = found(try await read("They lived in Bartlett’s Buildings, and came back to Bartlett’s Buildings by Midsummer. “No,” said Tobin."))
+        #expect(names.places == ["Bartlett’s Buildings"] && names.people == ["Tobin"] && names.asked.isEmpty)
     }
 }

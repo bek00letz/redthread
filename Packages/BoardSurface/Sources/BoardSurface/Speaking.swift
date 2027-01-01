@@ -138,11 +138,13 @@ extension BoardView {
         guard let thread = plan.thread(id) else { return nil }
         if let name = thread.name { return name }
         func name(_ end: BoardThread.End) -> String {
-            guard let index = end.thing.flatMap(plan.index) else { return "a loose end" }
-            switch contents.things[index].face {
-            case .card(let card): return card.name
-            case .drawing(let drawing): return drawing.name
+            let names = end.things.compactMap(plan.index).map { index in
+                switch contents.things[index].face {
+                case .card(let card): card.name
+                case .drawing(let drawing): drawing.name
+                }
             }
+            return names.isEmpty ? "a loose end" : names.joined(separator: " and ")
         }
         return "\(name(thread.from)) to \(name(thread.to))" + (thread.label.map { ", \($0)" } ?? "")
     }
@@ -166,11 +168,11 @@ extension BoardView {
     public override func accessibilityRole() -> NSAccessibility.Role? { .layoutArea }
     public override func accessibilityLabel() -> String? { super.accessibilityLabel() ?? "Board" }
 
+    /// Asks its views nothing of accessibility by itself, only whether they are drawn. A question one of them doesn't support stays
+    /// behind in AppKit as an error, and then the whole answer is thrown away. What only holds others together gives way to them.
     public override func accessibilityChildren() -> [Any]? {
-        var children: [Any] = spokenThings
-        if let workView { children.insert(workView, at: 0) }
-        if let emptyView, !emptyView.isHidden { children.append(emptyView) }
-        return children
+        func inside(_ view: NSView?) -> [Any] { view.map { $0.isHidden ? [] : NSAccessibility.unignoredChildren(from: [$0]) } ?? [] }
+        return inside(workView) + spokenThings + inside(emptyView)
     }
 
     public override func accessibilitySelectedChildren() -> [Any]? { picks.compactMap(spoken) }

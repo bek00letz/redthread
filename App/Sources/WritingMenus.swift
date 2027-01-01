@@ -9,7 +9,7 @@ import ProjectSession
 ///
 /// Whoever shows the menu keeps this, because a menu does not hold on to its delegate.
 final class WritingMenu: NSObject, NSMenuDelegate {
-    enum Kind { case adding, section, format, view }
+    enum Kind { case adding, section, format, view, kind }
 
     /// What the items were made from. They are made again only when this differs.
     private struct Source: Equatable {
@@ -18,6 +18,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         var labels: [SceneLabel] = []
         var usesLabels = false
         var hasHoles = false
+        var elements: [ProjectForm.TextElement] = []
     }
 
     private let kind: Kind
@@ -42,6 +43,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
             new.usesLabels = split?.usesLabels ?? false
         }
         if kind == .view { new.hasHoles = split?.inspector.hasHoles ?? false }
+        if kind == .format { new.elements = split?.editor?.elements ?? form.elements }
         if kind == .adding || kind == .section, let project { new.existing = Set(form.offers.filter { project.existing($0) != nil }.map(\.role)) }
         if new == source { return }
         source = new
@@ -50,11 +52,21 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         menu.items = switch kind {
         case .adding: adding(form, new.existing)
         case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels, areUsed: new.usesLabels) + [.separator()] + moving
-        case .format: looks(form)
+        case .format: looks(form, new.elements)
+        case .kind: Self.kinds(form.id)
         case .view: MainMenu.view(rows: new.usesLabels ? Self.shownRows(new.labels) : [], hasHoles: new.hasHoles)
         }
         // A button that opens a menu takes the first item put into it for its own title, and hides it.
         menu.items.first?.isHidden = false
+    }
+
+    /// What the project can be. The line on an empty page has the same.
+    private static func kinds(_ current: FormID) -> [NSMenuItem] {
+        ProjectForm.choices(with: current).map { form in
+            let item = MainMenu.item(SectionNames.name(of: form), #selector(ProjectWindowController.setKind(_:)))
+            item.representedObject = form
+            return item
+        }
     }
 
     // MARK: Adding
@@ -177,11 +189,13 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     }
 
     /// What a paragraph can be. The menu and the styles behind Aa both show these.
-    static func elements(of form: ProjectForm) -> [NSMenuItem] {
-        form.elements.enumerated().map { index, element in
-            // Ordinary text is 0, and the others count up from there.
+    /// - Parameter elements: those of the form, and more behind them in a page of script inside a book.
+    static func elements(_ elements: [ProjectForm.TextElement], of form: ProjectForm) -> [NSMenuItem] {
+        elements.enumerated().map { index, element in
+            // Ordinary text is 0, and the others count up from there. What isn't always there has no shortcut.
             let item = MainMenu.item(
-                element.title, #selector(TextStyling.setTextElement(_:)), index < 10 ? "\(index)" : "", [.command, .option]
+                element.title, #selector(TextStyling.setTextElement(_:)), index < min(10, form.elements.count) ? "\(index)" : "",
+                [.command, .option]
             )
             item.representedObject = element
             return item
@@ -211,10 +225,10 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         return [item]
     }
 
-    private func looks(_ form: ProjectForm) -> [NSMenuItem] {
+    private func looks(_ form: ProjectForm, _ elements: [ProjectForm.TextElement]) -> [NSMenuItem] {
         let languages = NSMenuItem(title: "Language", action: nil, keyEquivalent: "")
         languages.submenu = language.menu
-        return Self.letterStyles() + [.separator()] + Self.elements(of: form) + [.separator(), languages, .separator(), Self.showStyles()]
+        return Self.letterStyles() + [.separator()] + Self.elements(elements, of: form) + [.separator(), languages, .separator(), Self.showStyles()]
     }
 }
 

@@ -14,7 +14,10 @@ final class RenameController {
     private var draft: RenameDraft?
     /// What the list shows, and the project it was worked out for.
     private var shown: (list: RenameList, draft: RenameDraft, project: Project)?
-    private var isWorking = false, isWanted = false, isChanging = false
+    private var isWorking = false, isWanted = false
+    /// The change that is being made. Whoever closes the list or opens it for somebody else before that takes it back.
+    private let turn = RenameTurn()
+    private var isChanging: Bool { turn.isUnderWay }
     /// They pressed the button, and it waits for the list to catch up.
     private var isPressed = false
     private var waiting: DispatchWorkItem?
@@ -27,7 +30,12 @@ final class RenameController {
         list.onClose = { [weak self] in self?.close() }
         split.session.observe(self) { [weak self] _ in self?.workSoon() }
         split.session.attention.observe(self) { [weak self] in if $0 == .rested || $0 == .turned { self?.workSoon() } }
-        reader?.observe(self) { [weak self] in if $0 == .reading { self?.workSoon() } }
+        reader?.observe(self) { [weak self] in
+            guard let self, $0 == .reading else { return }
+            // A new name for somebody shows here at once, and with the next reading they may be known by another identity.
+            if !isChanging, let reading = reader?.reading { draft?.follow(in: reading) }
+            workSoon()
+        }
     }
 
     private var people: PeopleController { split.inspector.people }
@@ -43,7 +51,9 @@ final class RenameController {
         session.attention.turned()
         split.find.close()
         if draft?.item == entity.id, isShown { return focus() }
-        let new = RenameDraft(entity.id)
+        takeBack()
+        var new = RenameDraft(entity.id)
+        new.follow(in: reading)
         (draft, shown, isPressed) = (new, nil, false)
         split.lendSidebar()
         if !isShown { split.sidebar.cover(with: list) }
@@ -58,6 +68,7 @@ final class RenameController {
     func close() {
         guard isShown else { return }
         waiting?.cancel()
+        takeBack()
         (draft, shown, isPressed) = (nil, nil, false)
         // Before it goes, so that the next letter is already where they wrote.
         if split.keyboard?.isIn(list.view) == true { split.editor?.comeBack() }
@@ -65,6 +76,11 @@ final class RenameController {
         split.sidebar.cover(with: nil)
         split.giveSidebarBack()
         people.isAsking = true
+    }
+
+    private func takeBack() {
+        guard turn.takeBack(), let item = shown?.draft.item else { return }
+        people.follow(item, names: [])
     }
 
     /// The rows of the sidebar are needed.
@@ -79,6 +95,7 @@ final class RenameController {
     private func change(to new: RenameDraft) {
         guard let old = draft, !isChanging else { return }
         draft = new
+        draft?.keepWho(of: old)
         isPressed = false
         // An answer shows at once. While they type a name, it waits for the end of the word.
         let isName = old.name != new.name || old.forms != new.forms
@@ -163,7 +180,6 @@ final class RenameController {
 
     private func rename() {
         guard let shown, shown.list.canChange, !isChanging else { return }
-        isChanging = true
         // Their place on the page goes along with the words around it.
         split.editor?.comeBack()
         let new = shown.list, item = shown.draft.item
@@ -171,24 +187,25 @@ final class RenameController {
         people.follow(item, names: new.names)
         // And until then everything that is known of them stands under the new name.
         if let names = new.newNames { reader?.expect(names) }
-        Task {
-            var problem: (any Error)?
-            do { try await session.rename(new, undoName: "Rename everywhere", keeping: "Before renaming \(Quoted.name(new.oldName))") } catch { problem = error }
-            isChanging = false
-            if problem != nil { people.follow(item, names: []) }
-            switch problem {
-            case nil:
-                split.asking.renamed(item, to: new.newName, new.wordChanges)
-                close()
-                UndoDesk.shared.offer(session)
-                (split.view.window?.windowController as? ProjectWindowController)?.say(.renamed(new.oldName, new.newName, new.count))
-            case _? where !isCurrent:
-                // They wrote on while the version was being saved. The list shows what is new, if anything is.
+        turn.start(new, in: session, keeping: "Before renaming \(Quoted.name(new.oldName))") { [weak self] in self?.changed(new, item, $0) }
+    }
+
+    private func changed(_ new: RenameList, _ item: ItemID, _ end: RenameTurn.End) {
+        switch end {
+        case .made(let isListOver):
+            people.follow(item, names: new.names)
+            split.asking.renamed(item, to: new.newName, new.wordChanges)
+            // Otherwise the list is closed, or somebody else's by now.
+            if isListOver { close() }
+            UndoDesk.shared.offer(session)
+            (split.view.window?.windowController as? ProjectWindowController)?.say(.renamed(new.oldName, new.newName, new.count))
+        case .failed(let failure):
+            people.follow(item, names: [])
+            // They wrote on while the version was being saved. The list shows what is new, if anything is.
+            if !isCurrent {
                 isPressed = true
                 workSoon(after: 0)
-            case let failure?:
-                if let window = split.view.window { VersionFailure(failure).words(.renaming, app: Product.name).show(on: window) }
-            }
+            } else if let window = split.view.window { failure.words(.renaming, app: Product.name).show(on: window) }
         }
     }
 }

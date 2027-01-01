@@ -63,6 +63,9 @@ public struct WorkFolders: Sendable, Hashable {
     /// text, so it goes when the author throws the project away, with a name or without.
     public func reading(_ id: ProjectID) -> URL { readings.appending(path: "\(id).json") }
 
+    /// Which files of a project this Mac knows again (`BookFile`). There are no words in it. Losing it costs a question.
+    func files(_ id: ProjectID) -> URL { root.appending(path: "Files", directoryHint: .isDirectory).appending(path: "\(id).json") }
+
     func draftFolder(_ id: ProjectID) -> URL { drafts.appending(path: "\(id)", directoryHint: .isDirectory) }
 
     func draftFile(_ id: ProjectID) -> URL {
@@ -79,7 +82,7 @@ public struct WorkFolders: Sendable, Hashable {
     /// Removes everything this Mac keeps about a project without a name, once its text is in the Trash, in a file of
     /// its own, or there never was any.
     func forgetUnnamed(_ id: ProjectID) {
-        for leftover in [draftFolder(id), place(id), arrival(id), reading(id), kept(id)] { try? FileManager.default.removeItem(at: leftover) }
+        for leftover in [draftFolder(id), place(id), arrival(id), reading(id), files(id), kept(id)] { try? FileManager.default.removeItem(at: leftover) }
     }
 
     /// Clears away what an earlier launch left empty, or was stopped from clearing away.

@@ -13,6 +13,8 @@ struct AskedQuestion {
     var names: [String] = []
     /// The words it is about. Empty for a question about names, which are asked about wherever they are written.
     var passages: [Passage] = []
+    /// What two people are asked to be to each other.
+    var tie: Tie?
     /// What was concluded from each of them, or nothing if it is about the words themselves.
     var conclusions: [ExactString] = []
 
@@ -37,6 +39,9 @@ struct AskedQuestion {
             }
             names = who.map { record.entity($0)?.label ?? "" }
         case .whose(let fact): (kind, passages) = (.fact, [fact.words])
+        case .family(let tie):
+            (kind, world, who, self.tie) = (.related, tie.world, [tie.one, tie.two], tie)
+            names = who.map { record.entity($0)?.label ?? "" }
         case .twoFacts(let pair):
             conclusions = .init(of: pair.first.conclusion, pair.second.conclusion)
             (kind, passages) = (conclusions.isEmpty ? .stillFits : .concludedStillFits, [pair.first.words, pair.second.words])
@@ -69,6 +74,7 @@ struct SettledQuestions {
         var kind: Decision.Kind
         var words: [Words]
         var who: ItemID?
+        var family: FamilyAnswer?
     }
 
     private let settled: [Settled]
@@ -82,7 +88,7 @@ struct SettledQuestions {
                 let stillReads = project.stillReads(passage)
                 return Words(passage: passage, stillReads: stillReads, next: stillReads ? nil : project.block(after: passage.block))
             }
-            return Settled(decision: decision, kind: kind, words: words, who: record.meant(by: decision, in: project))
+            return Settled(decision: decision, kind: kind, words: words, who: record.meant(by: decision, in: project), family: FamilyAnswer(decision, record, project))
         }
     }
 
@@ -93,6 +99,7 @@ struct SettledQuestions {
         case .isA, .notAName: .isA
         case .onlyOne: .onlyOne
         case .inside, .notInside: .inside
+        case .related, .notRelated: .related
         case .mention, .notAbout: .mention
         case .fact, .misread: .fact
         case .stillFits, .concludedStillFits: decision.kind
@@ -129,6 +136,20 @@ struct SettledQuestions {
         return fact.candidates.isEmpty ? nil : fact
     }
 
+    /// "Which of these?" without those the author said it isn't. Nil if nobody is left.
+    func withoutRefused(_ question: MemoryQuestion) -> MemoryQuestion? {
+        guard case .which(let one, let options) = question.subject else { return question }
+        let left = options.filter { option in
+            !settled.contains { settled in
+                settled.kind == .sameThing && settled.decision.comesBack == nil
+                    && ([[one, option], [option, one]].contains { isCalled($0, settled.decision.names, question.world, settled) })
+            }
+        }
+        if left.count == options.count { return question }
+        guard let first = left.first else { return nil }
+        return MemoryQuestion(left.count == 1 ? .same(one, first) : .which(one, left), in: question.world, question.reasons, evidence: question.evidence)
+    }
+
     private func isAbout(_ one: Settled, _ asked: AskedQuestion) -> Bool {
         // What is no date can't fail to match one either.
         if one.decision.kind == .notADate, asked.kind == .stillFits { return asked.passages.contains { covers(one.words, $0) } }
@@ -149,6 +170,13 @@ struct SettledQuestions {
         case .fact, .countedFrom:
             return one.words.first.map { covers([$0], asked.passages[0]) } ?? false
         case .sameThing:
+            // "Don't ask who Miss Bennet is" holds also when only one is left whom she may be.
+            if one.decision.kind == .neverAsk, one.decision.names.count == 1, let first = asked.who.first, isCalled([first], one.decision.names, asked.world, one) { return true }
+            return isCalled(asked.who, one.decision.names, asked.world, one) || isCalled(asked.who, one.decision.names.reversed(), asked.world, one)
+        case .related:
+            if let family = one.family, let tie = asked.tie { return family.settles(tie) }
+            // "Don't ask this" holds whatever they are asked to be to each other.
+            guard [.neverAsk, .later].contains(one.decision.kind) else { return false }
             return isCalled(asked.who, one.decision.names, asked.world, one) || isCalled(asked.who, one.decision.names.reversed(), asked.world, one)
         default:
             return isCalled(asked.who, one.decision.names, asked.world, one)
@@ -158,7 +186,7 @@ struct SettledQuestions {
     /// Whether these people and places, in this order, have these among their names.
     private func isCalled(_ who: [ItemID], _ names: [ExactString], _ world: WorldID?, _ one: Settled) -> Bool {
         !names.isEmpty && who.count == names.count && one.decision.world == world && zip(who, names).allSatisfy { id, name in
-            record.entity(id)?.names.contains { $0.text == name.string } ?? false
+            record.entity(id)?.isCalled(name.string) ?? false
         }
     }
 

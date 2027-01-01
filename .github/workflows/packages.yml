@@ -45,12 +45,19 @@ jobs:
           # A pull request is checked as it would be after merging. The commit before that is main.
           fetch-depth: 2
       - name: Test the rule
-        run: python3 Tools/PackageChecks/test_choose.py
+        run: |
+          python3 Tools/PackageChecks/test_choose.py
+          python3 Tools/WhoIsWho/test_run.py
       - name: No test or tool shows a window or uses the clipboard of whoever runs it
         if: ${{ !cancelled() }}
         run: |
           python3 Tools/PackageChecks/test_off_screen.py
           python3 Tools/PackageChecks/off_screen.py
+      - name: A yes, the network and the keychain have one place each
+        if: ${{ !cancelled() }}
+        run: |
+          python3 Tools/PackageChecks/test_one_place.py
+          python3 Tools/PackageChecks/one_place.py
       - name: The Xcode project holds together
         if: ${{ !cancelled() }}
         run: |

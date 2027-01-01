@@ -42,6 +42,37 @@ struct SpeedTests {
     @Test("From the key to the drawn letter, in a chapter of 20,000 words")
     func typing() throws { try typing(on: try Bench(try Self.book()), "") }
 
+    @Test("The same in a screenplay of 20,000 words, with names offered while they are typed")
+    func typingAScript() throws {
+        var ids = IdentityMaker(InventedText.Dice(5)), project = Project(id: ids.make(), form: .screenplay)
+        let id = try project.addSection(role: .script, ids: &ids), names: [ExactString] = ["Ansgar", "Ilse", "Marek", "Ada", "Old woman"]
+        let scenes = (0..<120).map { index in
+            let talk = (0..<12).flatMap { line in [
+                TextBlock(id: ids.make(), kind: .cue, text: names[(index + line * 3) % 5]),
+                TextBlock(id: ids.make(), kind: .dialogue, text: "Nobody crosses twice in a night, she says, and least of all with salt."),
+            ] }
+            return ProjectScene(id: ids.make(), blocks: [TextBlock(id: ids.make(), kind: .sceneHeading, text: ExactString("int. room \(index) - night"))] + talk)
+        }
+        try project.setSection(ProjectSection(header: try #require(project.sections[id]).header, scenes: scenes))
+        try typing(on: try Bench(project), " of a screenplay")
+        // A name, which is looked up in the whole book with every letter.
+        let bench = try Bench(project)
+        bench.window.bringOntoScreen()
+        bench.select(bench.current.length - 1)
+        // Every key by itself: two Returns out of the speech before, Tab to a name, and its letters.
+        let letters = Array("Ansgar"), keys = letters.count + 3
+        let times = measure(20 * keys) { index in
+            switch index % keys {
+            case 0, 1: bench.page.insertNewline(nil)
+            case 2: bench.page.insertTab(nil)
+            case let key: bench.page.insertText(String(letters[key - 3]), replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+            bench.draw()
+        }
+        try report("Typing a name in a screenplay", times)
+        #expect(times.sorted()[times.count * 95 / 100] < 16)
+    }
+
     @Test("The same with a second page beside it, in another chapter and in the same one", arguments: [false, true])
     func typingBeside(_ isSame: Bool) throws {
         let book = try Self.book(), all = book.outline.all

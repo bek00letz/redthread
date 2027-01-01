@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import PracticeBook
 import ProjectFile
 import ProjectModel
@@ -41,22 +42,32 @@ final class Weather: ReadingConditions {
 }
 
 extension ReadingPace {
-    /// Everything as in the app, a hundred times faster.
+    /// Everything as in the app, a hundred times faster, but for the limits of an answer. An invented model answers at once, and
+    /// when the Mac is busy with something else even that can take a while. A slow answer is rightly asked for again, so with short
+    /// limits a test couldn't count on anything.
     static var hurried: ReadingPace {
         var pace = ReadingPace()
         pace.pause = .milliseconds(20)
         pace.betweenResults = .milliseconds(50)
         pace.retry = .milliseconds(30)
         pace.betweenSaves = .milliseconds(20)
+        return pace
+    }
+
+    /// For tests about models that are too slow.
+    static var impatient: ReadingPace {
+        var pace = hurried
         pace.limits.timePerPiece = .milliseconds(200)
         pace.timePerPhrase = .milliseconds(200)
+        pace.timePerChapter = .milliseconds(400)
         return pace
     }
 }
 
 extension ReadingModel {
     static func practice(_ suggester: PracticeSuggester, state: @escaping @Sendable (LanguageTag) -> ModelState = { _ in .ready }) -> ReadingModel {
-        ReadingModel(names: suggester, phrases: PracticeSorter(suggester), state: state)
+        // One that hangs counts as lost sooner than for people.
+        ReadingModel(names: suggester, phrases: PracticeSorter(suggester), line: ModelLine(patience: .milliseconds(100)), state: state)
     }
 }
 

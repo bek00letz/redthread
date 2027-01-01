@@ -56,5 +56,20 @@ enum CardWords {
     /// "Two people"
     static func several(_ count: Int, isPlace: Bool) -> String { "\(number(count).capitalized) \(isPlace ? "places" : "people")" }
 
+    /// "Tobin Hale, uncle", and from the other end "Uncle of Mara Voss".
+    static func row(_ name: String, _ relative: Relative) -> String {
+        relative.isOfOther ? "\(name), \(relative.word)" : "\(relative.word.prefix(1).uppercased())\(relative.word.dropFirst()) of \(name)"
+    }
+
+    /// Who is what to whom, for a sentence about it.
+    /// - Parameters:
+    ///   - other: what the other one is called, and `this` whoever the card is about.
+    static func sides(_ other: String, _ this: String, _ relative: Relative) -> (who: String, what: String) {
+        relative.isOfOther ? (other, "\(whose(this)) \(relative.word)") : (this, "\(whose(other)) \(relative.word)")
+    }
+
+    /// "Mr. Pell’s", also after an s.
+    static func whose(_ name: String) -> String { "\(name)’s" }
+
     static func quoted(_ words: String) -> String { "“\(words)”" }
 }

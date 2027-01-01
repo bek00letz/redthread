@@ -203,6 +203,7 @@ extension WordReport.Subject {
         case .placeholders: ("empty form field", "empty form fields")
         case .readingAids: ("reading aid", "reading aids")
         case .unknownSymbols: ("special symbol", "special symbols")
+        case .brokenLetters: ("damaged letter", "damaged letters")
         case .sceneTitles: ("scene title", "scene titles")
         case .privateNotes: ("note about a scene", "notes about scenes")
         case .unrecognised: ("unknown item", "unknown items")

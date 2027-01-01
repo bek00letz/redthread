@@ -1,5 +1,6 @@
 import Foundation
 import IdeaReader
+import LanguageModels
 
 /// One invented idea, and what a good result would be. The marks were written before any model read it.
 public struct PracticeIdea: Codable, Sendable {
@@ -44,8 +45,8 @@ public struct Recording: Codable, Sendable {
     public struct Entry: Codable, Sendable {
         public var question: IdeaQuestion
         public var answer: IdeaAnswer?
-        public var problem: IdeaProblem?
-        public init(question: IdeaQuestion, answer: IdeaAnswer?, problem: IdeaProblem?) {
+        public var problem: ModelProblem?
+        public init(question: IdeaQuestion, answer: IdeaAnswer?, problem: ModelProblem?) {
             (self.question, self.answer, self.problem) = (question, answer, problem)
         }
     }
@@ -67,7 +68,7 @@ public struct Replay: IdeaModel {
     public var name: String { recording.model }
     public func check(_ text: String) throws {}
     public func answer(_ question: IdeaQuestion) async throws -> IdeaAnswer {
-        guard let entry = answers[question] else { throw IdeaProblem.unreadable }
+        guard let entry = answers[question] else { throw ModelProblem.unreadable }
         if let answer = entry.answer { return answer }
         throw entry.problem ?? .failed
     }

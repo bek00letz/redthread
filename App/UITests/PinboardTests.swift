@@ -107,8 +107,7 @@ final class PinboardTests: AppTestCase {
     // MARK: Where every letter goes
 
     private let whole = ["RehearsalSample": "cast", "RehearsalBook": "whole"]
-    /// All chapters with their titles. The page shows only one of them.
-    private var book: String { window.identifier }
+    private var book: String { wholeBook }
     private var list: XCUIElement { window.tables["PeopleAndPlaces"].firstMatch }
     private var card: XCUIElement { window.tables["Card"].firstMatch }
     /// A sentence the question on a card quotes. Where two don't match, one click leads to its words, to change them. In any
@@ -146,14 +145,6 @@ final class PinboardTests: AppTestCase {
     private func chooseOnCard(_ title: String) {
         window.buttons["CardMore"].firstMatch.click()
         choose(inOpenMenu: NSPredicate(format: "title BEGINSWITH %@", title), title)
-    }
-
-    /// What was before the one letter that `after` has more, or nil if that isn't all there is between them.
-    private func words(before letter: Character, putInto before: String, giving after: String) -> String? {
-        let start = zip(before, after).prefix { $0 == $1 }.count
-        var expected = before
-        expected.insert(letter, at: expected.index(expected.startIndex, offsetBy: start))
-        return expected == after ? String(before.prefix(start)) : nil
     }
 
     func testATitlePageComesWhileTheBoardStays() {
@@ -246,23 +237,74 @@ final class PinboardTests: AppTestCase {
         XCTAssertEqual(book, before, "Something was written into the book")
     }
 
-    private enum Lands {
-        /// On the board, in a list, a field or a note: anywhere but in the book.
-        case nowhere
-        /// Right behind the last letter of the author.
-        case whereTheyWrote
-        /// In a chapter they went to.
-        case onThePage
-    }
-
     private var done: XCUIElement { window.buttons["Done"].firstMatch }
     private func ask() {
         choose("View", "Ask me something")
         assertComes(window.staticTexts["AskMeQuestion"].firstMatch, "The question")
     }
 
-    /// Goes every way into the board, the question and the pages of the panel, and out again. After each comes one letter at once, as from
+    private var pages: XCUIElement { window.descendants(matching: .any)["ReadingPages"].firstMatch }
+    /// A page of the book by some of its words, as VoiceOver reads it.
+    private func sheet(_ words: String) -> XCUIElement {
+        pages.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'ReadingPage' AND value CONTAINS %@", words)).firstMatch
+    }
+    private func read() {
+        choose("View", "Read as pages")
+        assertComes(pages.descendants(matching: .any)["ReadingPage"].firstMatch, "The pages")
+    }
+
+    func testTheBookIsReadAsPages() {
+        launch("pages", whole)
+        app.typeText("Begun. ")
+        wait("The author wrote") { self.book.contains("Begun. ") }
+        read()
+        assertComes(sheet("Begun."), "The page with what they just wrote")
+        keep("Pages")
+        let place = window.buttons["ReadingPlace"].firstMatch, start = place.label
+        app.typeKey(.end, modifierFlags: [])
+        wait("The last pages") { place.label != start }
+        let end = place.label
+        app.typeKey(.leftArrow, modifierFlags: [])
+        wait("The ones before") { place.label != end }
+        app.typeKey(.home, modifierFlags: [])
+        wait("The first page") { place.label.hasPrefix("Page 1 ") }
+        app.typeKey(" ", modifierFlags: [])
+        wait("The next ones") { place.label.hasPrefix("Pages 2 ") }
+        pages.scroll(byDeltaX: 0, deltaY: 30)
+        wait("The wheel turns back") { place.label.hasPrefix("Page 1 ") }
+
+        place.click()
+        let small = window.descendants(matching: .any)["WholeBook"].firstMatch
+        assertComes(small, "The whole book")
+        keep("Pages, the whole book")
+        escape()
+        assertGoes(small, "The whole book")
+        XCTAssertTrue(pages.exists, "One step back, and not out")
+
+        window.outlines.firstMatch.staticTexts["A coat on the hook"].firstMatch.click()
+        let kitchen = sheet("The kitchen at Larkhouse")
+        assertComes(kitchen, "The chapter that was clicked")
+        app.menuBars.menuBarItems["View"].click()
+        XCTAssertFalse(app.menuBars.menuItems["Bigger text"].firstMatch.isEnabled, "It would do nothing here")
+        escape()
+        let before = book
+        kitchen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).doubleClick()
+        assertGoes(pages, "The pages")
+        app.typeText("#")
+        wait("The letter is in the book") { self.book != before }
+        XCTAssertNotNil(words(before: "#", putInto: before, giving: book), "One letter behind the word, and nothing else")
+        XCTAssertTrue(text.contains("#"), "The author sees where they type")
+
+        read()
+        choose("Section", "New chapter")
+        assertGoes(pages, "The pages")
+        app.typeText("Mine")
+        wait("They write in the new chapter") { self.text.hasPrefix("Mine") }
+    }
+
+    /// Goes every way into the board, the question, the pages and those of the panel, and out again. After each comes one letter at once, as from
     /// someone who doesn't look, and then the whole book is compared. A new way in or out belongs here.
+    /// The board of people has its own in `BoardTests`.
     func testOneLetterAfterEveryWayInAndOut() {
         launch("pinboard ways", whole)
         let begun = "Begun [why]."
@@ -271,7 +313,7 @@ final class PinboardTests: AppTestCase {
         let start = book, sidebar = window.outlines.firstMatch, head = window.descendants(matching: .any)["InYourHead"].firstMatch
         let ground = CGVector(dx: 0.3, dy: 0.7), note = thing("Note, #", in: board)
 
-        let ways: [(name: String, lands: Lands, go: () -> Void)] = [
+        let ways: [Way] = [
             ("the board, from the menu", .nowhere, { self.choose("View", "Pinboard") }),
             ("back, from the menu", .whereTheyWrote, { self.choose("View", "Pinboard") }),
             ("the board, with its shortcut", .nowhere, toggleBoard),
@@ -359,6 +401,54 @@ final class PinboardTests: AppTestCase {
             ("back from both", .whereTheyWrote, toggleBoard),
             ("a chapter, from a question", .onThePage, { self.ask(); sidebar.staticTexts["The lamp"].firstMatch.click() }),
 
+            ("the pages", .nowhere, read),
+            ("the next ones", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: []) }),
+            ("a chapter, while reading", .nowhere, { sidebar.staticTexts["The lamp"].firstMatch.click(); self.assertComes(self.pages, "The pages") }),
+            ("the next chapter, while reading", .nowhere, { self.app.typeKey(.downArrow, modifierFlags: [.command, .option]); self.assertComes(self.pages, "The pages") }),
+            ("the whole book", .nowhere, { self.window.buttons["ReadingPlace"].firstMatch.click() }),
+            ("back to the pages", .nowhere, { self.escape(); self.assertComes(self.pages, "The pages") }),
+            // Many people click twice on whatever they want to open. The second click comes to the pages that are there by then.
+            ("an opening of the whole book, with a double click", .nowhere, {
+                self.window.buttons["ReadingPlace"].firstMatch.click()
+                let small = self.window.descendants(matching: .any)["WholeBook"].firstMatch
+                self.assertComes(small, "The whole book")
+                small.buttons.element(boundBy: 1).doubleClick()
+                self.assertGoes(small, "The whole book")
+                self.assertComes(self.pages, "The pages")
+            }),
+            ("a click beside the pages", .nowhere, {
+                self.pages.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).click()
+                self.assertComes(self.pages, "The pages")
+            }),
+            ("In my head, beside the pages", .nowhere, { self.app.typeKey(.rightArrow, modifierFlags: [.command, .option]) }),
+            ("back to reading", .nowhere, escape),
+            ("the book printed, from the pages", .nowhere, {
+                self.app.typeKey("p", modifierFlags: .command)
+                self.answer("Print anyway")
+                self.assertComes(self.window.staticTexts.matching(NSPredicate(format: "value CONTAINS 'Printed '")).firstMatch, "The printed pages")
+                self.assertComes(self.pages, "The pages")
+            }),
+            ("back from the pages, with Escape", .whereTheyWrote, escape),
+            ("back from the pages, with the button", .whereTheyWrote, { self.read(); self.window.buttons["ReadingBack"].firstMatch.click() }),
+            ("back from the pages, from the menu", .whereTheyWrote, { self.read(); self.choose("View", "Read as pages") }),
+            ("the pages, from the board", .nowhere, { self.openBoard(); self.read() }),
+            ("a question, from the pages", .nowhere, ask),
+            ("the pages, from a question", .nowhere, read),
+            ("the board, from the pages", .nowhere, openBoard),
+            ("back from all of them", .whereTheyWrote, toggleBoard),
+            ("out of the pages, which came after the board", .whereTheyWrote, { self.openBoard(); self.read(); self.escape() }),
+            ("out of the pages, which came after a question", .whereTheyWrote, { self.ask(); self.read(); self.window.buttons["ReadingBack"].firstMatch.click() }),
+            ("out of a question, which came after the pages", .whereTheyWrote, { self.read(); self.ask(); self.escape() }),
+            ("out of the board, which came after the pages", .whereTheyWrote, { self.read(); self.openBoard(); self.escape() }),
+            ("a word on a page", .onThePage, {
+                self.read()
+                sidebar.staticTexts["A coat on the hook"].firstMatch.click()
+                let kitchen = self.sheet("The kitchen at Larkhouse")
+                self.assertComes(kitchen, "Its page")
+                kitchen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).doubleClick()
+                self.assertGoes(self.pages, "The pages")
+            }),
+
             ("the last places", .nowhere, { self.choose("View", "Where was I?") }),
             ("back from them", .whereTheyWrote, escape),
             ("the holes", .nowhere, { self.choose("View", "Holes") }),
@@ -367,21 +457,10 @@ final class PinboardTests: AppTestCase {
             ("back from the note", .whereTheyWrote, escape),
             ("the panel goes while the keyboard is in it", .whereTheyWrote, { self.showPeople(); self.app.typeKey("i", modifierFlags: [.command, .option]) }),
             ("a search, from a question", .nowhere, { self.ask(); self.app.typeKey("f", modifierFlags: .command) }),
+            ("a search, from the pages", .nowhere, { self.read(); self.app.typeKey("f", modifierFlags: .command) }),
             ("a search, from the board", .nowhere, { self.openBoard(); self.app.typeKey("f", modifierFlags: .command) }),
         ]
-        for way in ways {
-            XCTContext.runActivity(named: way.name) { _ in
-                way.go()
-                let before = book
-                app.typeText("#")
-                guard way.lands != .nowhere else { return XCTAssertEqual(book, before, "After \(way.name) a letter went into the book") }
-                wait("After \(way.name) the letter is in the book") { self.book != before }
-                let words = words(before: "#", putInto: before, giving: book)
-                XCTAssertNotNil(words, "After \(way.name) more than one letter changed")
-                guard way.lands == .whereTheyWrote, let words else { return }
-                XCTAssertTrue(words.hasSuffix("#") || words.hasSuffix(begun), "After \(way.name) the letter is somewhere else, after: \(words.suffix(30))")
-            }
-        }
+        walk(ways, begun)
         XCTAssertEqual(book.replacingOccurrences(of: "#", with: ""), start, "Everything else is as it was")
     }
 }

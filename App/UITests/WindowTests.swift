@@ -505,6 +505,19 @@ final class WindowTests: AppTestCase {
         }
     }
 
+    /// Below the last row there is nothing to choose. An empty menu would show as a small white dot.
+    func testARightClickBelowTheRowsOpensNothing() {
+        launch("no menu", ["RehearsalSample": "cast"])
+        let window = app.windows.firstMatch, sidebar = window.outlines.firstMatch
+        XCTAssertTrue(sidebar.waitForExistence(timeout: 5))
+        sidebar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).rightClick()
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertEqual(window.menus.count, 0)
+        sidebar.staticTexts["The lamp"].firstMatch.rightClick()
+        wait("A row has a menu") { window.menus.count > 0 }
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     // MARK: Labels and word counts
 
     private func isLabelled(_ title: String, _ label: String) -> Bool { row(title).exists && row(title).label.hasSuffix(", label \(label)") }
@@ -655,7 +668,7 @@ final class WindowTests: AppTestCase {
         }
         launch("open styles play", ["RehearsalSample": "play", "RehearsalLook": "light"])
         openStyles()
-        XCTAssertTrue(style("Dialogue").exists)
+        XCTAssertTrue(style("Line").exists)
         XCTAssertFalse(style("Quote").exists)
         Thread.sleep(forTimeInterval: 0.6)
         keepScreen("text-styles-open-play")

@@ -215,6 +215,11 @@ struct PictureTests {
         let long = "The lighthouse keeper's cottage at Stane"
         #expect(lines("Stane", "Six scenes", BoardCard.size.height).below == "Six scenes")
         #expect(lines(long, "Six scenes", BoardCard.size.height).name == 35, "Two lines")
+        var plain = BoardCard(long, detail: "Six scenes", kind: "Person", showsKind: false, icon: "person", color: .gray)
+        #expect([CardLines(plain, in: BoardCard.sizeWithoutKind)].allSatisfy { $0.name == 35 && $0.below == "Six scenes" && !$0.showsKind }, "The name comes first, over two lines")
+        plain.name = "Stane"
+        #expect(CardLines(plain, in: BoardCard.sizeWithoutKind).top == 12 && CardLines(plain, in: BoardCard.size).showsKind == false)
+        #expect(BoardThing("one", frame: .zero, .card(plain)).spokenName == "Stane, Person, Six scenes")
         #expect(lines("Stane", "Six scenes", 44).showsKind && lines("Stane", "Six scenes", 44).below == nil)
         #expect(!lines(long, "Six scenes", 24).showsKind)
         for height in stride(from: 24.0, through: 140, by: 1) {

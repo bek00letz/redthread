@@ -57,6 +57,8 @@ public enum Reason: String, Codable, Hashable, Sendable {
     case firstName
     case surname
     case fullerName
+    /// "Lizzy" is a short form of Elizabeth.
+    case shortForm
     case withTitle
     case usedInSameChapter
     case onlyOneInChapter
@@ -221,7 +223,21 @@ public struct MemoryQuestion: Hashable, Sendable, Identifiable {
 extension MemoryQuestion {
     /// Whether somebody is one or several, because of these words.
     public init(isOne id: ItemID, or count: Int = 2, in world: WorldID, evidence: [Passage]) {
-        self.init(id: "shared \(id)", world: world, subject: .shared(id, count), reasons: [.severalShareThisName], evidence: evidence)
+        self.init(.shared(id, count), in: world, [.severalShareThisName], evidence: evidence)
+    }
+
+    /// The one place that gives a question its identity, so that it is the same one whoever asks it.
+    public init(_ subject: Subject, in world: WorldID, _ reasons: [Reason], evidence: [Passage]) {
+        let id = switch subject {
+        case .same(let one, let two): "same \([one, two].map(\.description).sorted().joined(separator: " "))"
+        case .which(let one, let options): "which \(one) \(options.map(\.description).sorted().joined(separator: " "))"
+        case .kind(let one): "kind \(one)"
+        case .shared(let one, _): "shared \(one)"
+        // One for each scene, for which its first open place stands.
+        case .meant: "meant \(evidence.first.map { "\($0.block) \($0.quote)" } ?? "")"
+        case .inside(let inner, let outer): "inside \(inner) \(outer)"
+        }
+        self.init(id: id, world: world, subject: subject, reasons: reasons, evidence: evidence)
     }
 }
 
@@ -235,6 +251,8 @@ public struct StoryRecord: Hashable, Sendable {
     public var shared: [SharedName] = []
     /// Words that several may be behind one card, though nothing says so outright: "Old Tom" beside "Tom".
     public var hints: [ItemID: [Passage]] = [:]
+    /// Which words around a name are not the name, in the languages of this project.
+    public var nameWords = NameWords()
 
     public init() {}
 
@@ -257,8 +275,20 @@ public struct StoryRecord: Hashable, Sendable {
 
     public func entity(_ id: ItemID) -> StoryEntity? { entities.first { $0.id == id } }
 
-    /// Everyone and everywhere with this name. More than one when a name is shared.
+    /// Everyone and everywhere with this name. More than one when a name is shared. Whoever has it with these very capitals
+    /// comes first: the others count only if there is nobody like that.
     public func entities(named name: String, in world: WorldID) -> [StoryEntity] {
-        entities.filter { $0.world == world && $0.names.contains { $0.text == name } }
+        let called = entities.filter { $0.world == world && $0.isCalled(name) }, exact = called.filter { $0.names.contains { $0.text == name } }
+        return exact.isEmpty ? called : exact
     }
+}
+
+extension StoryEntity {
+    /// Whether this is one of their names. A script has "MARTA" above her lines and "Marta" between them, so capitals say nothing.
+    public func isCalled(_ name: String) -> Bool { names.contains { $0.text.isSameName(as: name) } }
+}
+
+extension String {
+    /// Whether two names differ in nothing but their capitals.
+    public func isSameName(as other: String) -> Bool { self == other || uppercased() == other.uppercased() }
 }

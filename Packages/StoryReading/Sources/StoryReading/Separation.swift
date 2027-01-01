@@ -124,7 +124,7 @@ extension Separation {
         name = plain
         // "Her father" is him too, but nobody else is meant by that.
         let mentions = all.flatMap { one in one.mentions.map { (who: one.id, mention: $0) } }.filter { _, mention in
-            names.contains(mention.passage.quote.string) || mention.passage.quote.string.first?.isLowercase != true
+            names.contains(where: mention.passage.quote.string.isSameName) || mention.passage.quote.string.first?.isLowercase != true
         }.sorted { $0.mention.spot < $1.mention.spot }
         let places = mentions.map { Place(passage: $0.mention.passage, section: $0.mention.section, spot: $0.mention.spot, side: $0.mention.side) }
         self.places = places
@@ -191,7 +191,7 @@ extension BookReader {
         var people: [ItemID] = [], made: [DecisionID] = []
         try session.change("Keep Apart") { project, ids in
             people = separation.people.map { $0.id ?? ids.make() }
-            for decision in project.decisions where decision.kind == .onlyOne && decision.names.contains(where: { names.contains($0.string) }) {
+            for decision in project.decisions where decision.kind == .onlyOne && decision.names.contains(where: { names.contains(where: $0.string.isSameName) }) {
                 project.removeDecision(decision.id)
             }
             made = project.keep(kept, people, first: shared?.first ?? separation.id, called: separation.name, ids: &ids)
@@ -270,7 +270,7 @@ extension Project {
     ) throws {
         let theirs = decisions.compactMap { decision in record.meant(by: decision, in: self).map { (decision, who: $0) } }.filter { gone.contains($0.who) || $0.who == one }
         for (decision, who) in theirs {
-            let isPointing = decision.kind == .mention && (decision.names.isEmpty || decision.passages.allSatisfy { names.contains($0.quote.string) })
+            let isPointing = decision.kind == .mention && (decision.names.isEmpty || decision.passages.allSatisfy { names.contains(where: $0.quote.string.isSameName) })
             if isPointing, isLast {
                 removeDecision(decision.id)
                 continue
@@ -283,6 +283,8 @@ extension Project {
             }
             guard who != one else { continue }
             removeDecision(decision.id)
+            // They keep their own place, and nobody dies twice.
+            if theirs.contains(where: { $0.who == one && $0.0.isInstead(of: decision) }) { continue }
             // Who is pointed at without a name is told apart from whoever has it.
             let name = decision.kind == .mention && !isFirst ? nil : name
             _ = addDecision(
@@ -290,6 +292,20 @@ extension Project {
                 in: decision.world ?? (name == nil ? nil : decision.passages.first.map { world(ofBlock: $0.block) }), comesBack: decision.comesBack,
                 isReal: decision.isReal, conclusions: decision.conclusions, ids: &ids
             )
+        }
+        // What two people are to each other. A yes to it counts more than a no, and nobody is anything to themselves.
+        for decision in decisions {
+            guard var answer = FamilyAnswer(decision, record, self), !answer.tie.both.isDisjoint(with: gone) else { continue }
+            removeDecision(decision.id)
+            func moved(_ id: ItemID, _ index: Int) -> ItemID {
+                guard gone.contains(id) else { return id }
+                answer.names[index] = name ?? record.entity(one)?.label ?? answer.names[index]
+                return one
+            }
+            (answer.tie.one, answer.tie.two) = (moved(answer.tie.one, 0), moved(answer.tie.two, 1))
+            let said = familyAnswers(record).filter { $0.tie.isSame(as: answer.tie) }
+            if answer.tie.one == answer.tie.two || said.contains(where: { $0.isTrue || !answer.isTrue }) { continue }
+            keep(answer, record, ids: &ids)
         }
         // Whoever is an item of the project has a note, and pins that belong to them. All of it follows the item.
         for other in gone {

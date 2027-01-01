@@ -9,7 +9,7 @@ import ProjectModel
 /// the counts of the whole book, because a name shows itself by being used again. It would rather miss a name than list a word.
 public struct NameFinder: Sendable {
     /// Raise this when looking counts anything else.
-    private static let version = 2
+    private static let version = 3
 
     private let makeTagger: @Sendable () -> any WordTagger
 

@@ -180,15 +180,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func openNewIfNothingIsOpen() {
         guard NSDocumentController.shared.documents.isEmpty, !isLibraryShown else { return }
-        // A Word or Pages document is on its way to become a book. An empty one beside it would only be in the way.
+        // A file from another app is on its way to become a book. An empty one beside it would only be in the way.
         if WordOpener.shared.isBusy { return WordOpener.shared.afterwards { [weak self] in self?.openNewIfNothingIsOpen() } }
         newProject(nil)
     }
 
     private var isLibraryShown: Bool { madeLibraryWindow?.window?.isVisible == true }
 
-    private lazy var settings = SettingsWindowController()
+    private var madeSettings: SettingsWindowController?
+    private var settings: SettingsWindowController {
+        let window = madeSettings ?? SettingsWindowController()
+        madeSettings = window
+        return window
+    }
     @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
+    func showModels() { settings.show(.models) }
 
     @objc func showLibrary(_ sender: Any?) { libraryWindow.show() }
 
@@ -301,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 for case let window as ProjectWindowController in document.windowControllers { window.applyTextSize() }
             }
             madeLibraryWindow?.applyTextSize()
+            madeSettings?.applyTextSize()
         }
     }
 
@@ -319,6 +326,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        // Pages are as large as there is room for them, and the size of their letters is that of the printed book.
+        let isReading = ProjectSplitController.inFront?.reading.isOpen == true
+        switch item.action {
+        case #selector(makeTextBigger(_:)), #selector(makeTextSmaller(_:)), #selector(makeTextUsual(_:)): if isReading { return false }
+        default: break
+        }
         switch item.action {
         case #selector(makeTextBigger(_:)): return textSize != PageLook.sizes.last
         case #selector(makeTextSmaller(_:)): return textSize != PageLook.sizes.first

@@ -5,16 +5,17 @@ import ProjectModel
 
 /// Draws pages, for paper, a PDF or the screen. Use one for many pages: it keeps the fonts.
 public final class PageDrawing {
-    private let book: PrintedPages, fonts: Fonts
+    let book: PrintedPages, fonts: Fonts
     private let ink: PictureInk
     private var last: (text: Int, attributed: NSAttributedString)?
     /// A picture that was there when the pages were laid out can't be read any more. Its place is empty.
     public private(set) var hasLostPicture = false
 
-    public init(_ book: PrintedPages) {
+    /// - Parameter dots: how many to an inch a picture needs, for a screen. Nil for paper and PDFs.
+    public init(_ book: PrintedPages, dots: Double? = nil) {
         self.book = book
         fonts = Fonts(book.design)
-        ink = PictureInk(book.pictures)
+        ink = PictureInk(book.pictures, dots: dots)
     }
 
     /// - Parameters:
@@ -66,7 +67,7 @@ public final class PageDrawing {
         if isRead { CGPDFContextEndTag(context) }
     }
 
-    private func attributed(_ text: Int) -> NSAttributedString {
+    func attributed(_ text: Int) -> NSAttributedString {
         if let last, last.text == text { return last.attributed }
         let made = fonts.attributed(book.texts[text])
         last = (text, made)
@@ -123,6 +124,9 @@ public final class PageDrawing {
             // All of it is one line, so that it is read as one. The number is never cut off, however long the title is.
             let whole = cut(names.joined(separator: " / "), to: design.textWidth) { line($0 + (names.isEmpty ? "" : " / ") + "\(number)") }
             put(whole, right - Fonts.width(whole), head, in: context)
+        case .script:
+            let folio = line("\(number).")
+            put(folio, right - Fonts.width(folio), 45, in: context)
         case .book:
             let folio = line("\(number)", scale: 0.95), width = Fonts.width(folio)
             if page.kind == .opening {

@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryMemory
 import StoryTime
@@ -11,7 +12,7 @@ public struct FactReport: Hashable, Sendable {
     /// Phrases about somebody whose kind is not known, because no model was there or it didn't answer.
     public var unsorted: [Passage] = []
     /// Why, in the order it happened.
-    public var problems: [SuggesterProblem] = []
+    public var problems: [ModelProblem] = []
     /// Languages there is no table for. Nothing was read in them.
     public var unknownLanguages: Set<LanguageTag> = []
     /// Answers from the author whose words could not be found any more. They are not lost; ask the author.
@@ -28,12 +29,22 @@ public struct FactReading: Sendable {
     public internal(set) var questions: [Fact] = []
     /// Two that don't seem to fit.
     public internal(set) var pairs: [Pair] = []
+    /// What the memory asks, narrowed to what the book leaves open, and who else may be one person.
+    public internal(set) var whoIsWho: [MemoryQuestion] = []
+    /// Who is what to whom, each tie once with every place that says it. What `isShown` can go on a card, though the author can
+    /// say no. The others are questions, and never facts.
+    public internal(set) var ties: [Tie] = []
     public internal(set) var report = FactReport()
     /// What is still to be asked, each question once, in reading order.
     public internal(set) var open: [OpenPhrase] = []
     /// Hand this to the next reading.
     public internal(set) var cache = FactCache()
+    /// Parts of the book nobody was asked about yet, for `FactReader.ask`. In reading order.
+    public internal(set) var openTies: [OpenTies] = []
+    /// Hand this to the next reading too.
+    public internal(set) var tieCache = TieCache()
 
+    var who: WhoIsWho?
     var pages: [Page] = []
     var finders: [Finder] = []
     /// What was cut out of each page.
@@ -44,6 +55,19 @@ public struct FactReading: Sendable {
     public func facts(about who: Who) -> [Fact] { facts.filter { $0.owner == who } }
     /// What may be said about them, for all anybody knows.
     public func questions(about who: Who) -> [Fact] { questions.filter { $0.candidates.contains(who) } }
+
+    /// The two ties a contradiction is between, if it is one between ties: her brother here, and her cousin there.
+    public func ties(in pair: Pair) -> [Tie] {
+        let found = [pair.first, pair.second].compactMap { fact in fact.kin.flatMap { kin in
+            ties.first { $0.basis == .words && $0.quotes.contains(fact.words) && [kin.who, kin.whose].contains($0.one) && [kin.who, kin.whose].contains($0.two) }
+        } }
+        return found.count == 2 ? found : []
+    }
+
+    /// What one of two is to the other.
+    public func relative(_ other: ItemID, of one: ItemID, in tie: Tie) -> Relative {
+        who?.relative(other, of: one, tie.relation, isFirst: other == tie.one, word: tie.word) ?? Relative(word: tie.word ?? tie.relation.name.string)
+    }
 
     /// Which of look, light, sound and smell nothing was found about, for a place. It says only that. Where a word near the
     /// place hints that the book may say something after all, the sense is left out.
@@ -88,6 +112,7 @@ public struct OpenPhrase: Hashable, Sendable, Identifiable {
 /// would, but cuts phrases again only in the sections that changed.
 public struct FactReader: Sendable {
     private let sorter: (any PhraseSorter)?
+    private let suggester: (any TieSuggester)?
     let kinds: [KindRow]
     private let languages: [String: FactLanguage]
     private let time: TimeReader
@@ -96,11 +121,13 @@ public struct FactReader: Sendable {
     /// After this many failures in a row the rest is left for another time.
     private let failuresBeforeStopping = 3
 
+    /// - Parameter ties: whoever is asked how the people of a chapter are tied to each other. Nil to go by the rules alone.
     public init(
-        sorter: (any PhraseSorter)?, kinds: [KindRow] = KindRow.standard, languages: [FactLanguage] = [.english], time: TimeReader = TimeReader(),
-        timePerPhrase: Duration = .seconds(20)
+        sorter: (any PhraseSorter)?, ties: (any TieSuggester)? = nil, kinds: [KindRow] = KindRow.standard, languages: [FactLanguage] = [.english],
+        time: TimeReader = TimeReader(), timePerPhrase: Duration = .seconds(20)
     ) {
         self.sorter = sorter
+        suggester = ties
         self.kinds = kinds
         self.languages = Dictionary(languages.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
         self.time = time
@@ -113,12 +140,13 @@ public struct FactReader: Sendable {
     ///   - record: Who and where is in the story. Without it there is nobody to say anything about.
     ///   - timeline: Where the story is in time, if that is known.
     ///   - read: What somebody else who read the book says about it.
+    ///   - said: What a model said about ties, kept from earlier.
     ///   - previous: The last reading by this reader. Saves time and changes nothing else.
-    ///   - isAsking: False to work with what is known and leave the rest in `open`, for whoever asks at their own pace
+    ///   - isAsking: Only about phrases. Ties take much longer, so they are always left in `openTies`. False to work with what is known and leave the rest in `open`, for whoever asks at their own pace
     ///     with `ask`.
     public func read(
         _ project: Project, record: StoryRecord, timeline: Timeline? = nil, read: ReadFacts = ReadFacts(), answers: [FactAnswer] = [], cache: FactCache = FactCache(),
-        previous: FactReading? = nil, isAsking: Bool = true
+        ties said: TieCache = TieCache(), previous: FactReading? = nil, isAsking: Bool = true
     ) async -> FactReading {
         var reading = FactReading()
         reading.kinds = kinds
@@ -130,7 +158,9 @@ public struct FactReader: Sendable {
         if sorter == nil || cache.sorter == sorter!.fingerprint { reading.cache = cache }
         if let sorter { reading.cache.sorter = sorter.fingerprint }
         let old = reading.cache.answers
-        reading.cache.answers = [:]
+        // What another one said stays until this one is asked. That can take a while, if the author starts it.
+        let older = (cache.older ?? [:]).merging(old.isEmpty ? cache.answers : [:]) { $1 }
+        (reading.cache.answers, reading.cache.older) = ([:], nil)
 
         var found: [Fact] = [], failures = 0, open: Set<String> = []
         for index in reading.finders.indices {
@@ -147,25 +177,26 @@ public struct FactReader: Sendable {
                         let left = OpenPhrase(id: key + reading.cache.sorter, section: page.section, question: question)
                         do {
                             guard isAsking, failures < failuresBeforeStopping, !Task.isCancelled else {
-                                throw sorter == nil ? SuggesterProblem.unavailable : .notAsked
+                                throw sorter == nil ? ModelProblem.unavailable : .notAsked
                             }
                             if sorter != nil { reading.report.asked += 1 }
-                            reading.cache.keep(try await ask(left), about: left)
+                            reading.cache.keep(try await withDeadline(timePerPhrase) { try await ask(left) }, about: left)
                             failures = 0
                         } catch {
-                            let problem = SuggesterProblem(error)
+                            let problem = ModelProblem(error)
                             if open.insert(left.id).inserted { reading.open.append(left) }
                             switch problem {
-                            case .unavailable: failures = failuresBeforeStopping
+                            case _ where problem.isWithoutModel: failures = failuresBeforeStopping
                             case .tooSlow, .failed: failures += 1
-                            case .refused, .unreadable, .unsupportedLanguage, .notAsked: break
+                            default: break
                             }
                             reading.report.unsorted.append(page.passage(words: phrase.words))
                             if reading.report.problems.last != problem { reading.report.problems.append(problem) }
-                            continue
+                            guard let answer = older[key] else { continue }
+                            reading.cache.older = (reading.cache.older ?? [:]).merging([key: answer]) { $1 }
                         }
                     }
-                    kind = kinds.kind(reading.cache.answers[key]!, about: phrase.about).flatMap { phrase.allowed?.contains($0) ?? true ? $0 : nil }
+                    kind = kinds.kind(reading.cache.answers[key] ?? older[key]!, about: phrase.about).flatMap { phrase.allowed?.contains($0) ?? true ? $0 : nil }
                 }
                 guard let kind, kinds.contains(where: { $0.kind == kind && $0.about == phrase.about }) else { continue }
                 found.append(fact(phrase, kind, on: page, record))
@@ -179,20 +210,43 @@ public struct FactReader: Sendable {
         let merged = Self.joined(found)
         reading.facts = merged.filter { $0.owner != nil }
         reading.questions = merged.filter { $0.owner == nil }
-        reading.pairs = Clashes(facts: found, finders: reading.finders).pairs(besides: answers, and: read.pairs)
+        let who = WhoIsWho(record, reading.pages, reading.finders.first?.people, ties: merged.filter { $0.kind == .ties })
+        reading.whoIsWho = who.questions()
+        reading.who = who
+        let order = Dictionary(reading.pages.enumerated().map { ($1.block, $0) }, uniquingKeysWith: { first, _ in first })
+        reading.tieCache = said
+        if let suggester {
+            let parts = OpenTies.parts(of: reading.pages, record, for: suggester)
+            reading.tieCache.drop(besides: parts)
+            reading.openTies = parts.filter { said.answers[$0.id] == nil }
+        }
+        reading.ties = [Tie].joined(who.allTies(Self.ties(found, record) + reading.tieCache.ties(reading.finders, record), besides: reading.whoIsWho)) { order[$0.block] ?? .max }
+        let clashes = Clashes(facts: found, finders: reading.finders)
+        reading.pairs = clashes.pairs(besides: answers, and: read.pairs) + clashes.ties(reading.ties, besides: answers)
         return reading
     }
 
-    /// Asks about one phrase. Keep the answer with `FactCache.keep`, and the next reading uses it.
+    /// Asks about one phrase. Keep the answer with `FactCache.keep`, and the next reading uses it. Whoever calls this decides how
+    /// long it may take.
     /// - Returns: the word for a kind, or nothing if it fits none.
-    public func ask(_ phrase: OpenPhrase) async throws(SuggesterProblem) -> String {
+    public func ask(_ phrase: OpenPhrase) async throws(ModelProblem) -> String {
         guard let sorter else { throw .unavailable }
         do {
-            let answer = try await withDeadline(timePerPhrase) { try await sorter.sort(phrase.question) }
+            let answer = try await sorter.sort(phrase.question)
             // A model that repeats the question would otherwise leave the author's words in the cache.
             return kinds.kind(answer, about: phrase.question.about) == nil ? "" : answer
         } catch {
-            throw SuggesterProblem(error)
+            throw ModelProblem(error)
+        }
+    }
+
+    /// Asks about one part of the book. Keep the answer with `TieCache.keep`, and the next reading uses what holds of it.
+    public func ask(_ part: OpenTies) async throws(ModelProblem) -> [SaidTie] {
+        guard let suggester else { throw .unavailable }
+        do {
+            return try await suggester.ties(in: part.question)
+        } catch {
+            throw ModelProblem(error)
         }
     }
 
@@ -317,7 +371,7 @@ public struct FactReader: Sendable {
             id: .init(block: page.block, words: words.quote, number: 0, owner: owner), section: page.section, world: page.world, owner: owner,
             candidates: candidates, kind: kind, words: words, sentence: page.sentence(of: phrase.words.lowerBound), saying: phrase.saying,
             isEarlier: phrase.isEarlier, judgement: Judgement(owner == nil ? .question : .likely, phrase.kind == nil ? [.modelSuggests] : []),
-            alsoAt: []
+            alsoAt: [], kin: phrase.kin
         )
     }
 
@@ -337,6 +391,17 @@ public struct FactReader: Sendable {
                     )
                 }
             }
+        }
+    }
+
+    /// What the book says of two people in one place.
+    private static func ties(_ facts: [Fact], _ record: StoryRecord) -> [Tie] {
+        facts.compactMap { fact in
+            guard fact.kind == .ties, let kin = fact.kin, let who = kin.who, let whose = kin.whose, let word = TieWord(kin.word), word.isListed,
+                  ![who, whose].contains(where: { record.entity($0).map { !$0.isNamed || $0.world != fact.world } ?? true }) else { return nil }
+            return Tie(word.isOfSecond ? whose : who, word.isOfSecond ? who : whose, word.relation, in: fact.world, word: word.word, quotes: [fact.words],
+                       // Only the story's own plain words are certain, or what the author said of these.
+                       basis: kin.isPlain && fact.saying == .told || fact.judgement.certainty == .certain ? .words : .said)
         }
     }
 
@@ -411,10 +476,14 @@ public struct FactReader: Sendable {
                 facts.insert(Fact(
                     id: .init(block: page.block, words: place.quote, number: old?.id.number ?? 0, owner: .item(item), conclusion: conclusion), section: page.section,
                     world: page.world, owner: .item(item), candidates: [], kind: kind, words: place, sentence: page.sentence(of: first),
-                    saying: old?.saying ?? .told, isEarlier: old?.isEarlier ?? false, judgement: .author, when: old?.when, alsoAt: []
+                    saying: old?.saying ?? .told, isEarlier: old?.isEarlier ?? false, judgement: .author, when: old?.when, alsoAt: [], kin: old?.kin?.with(item)
                 ), at: min(index, facts.count))
             case .notAbout(_, let item, let conclusion):
                 facts.removeAll { $0.isDenied(at: place, conclusion) && $0.owner == .item(item) }
+                // "Her brother Tobin" is on his card too. If it isn't about her, he is nobody's brother by these words.
+                for index in facts.indices where facts[index].isDenied(at: place, conclusion) {
+                    if let kin = facts[index].kin, [kin.who, kin.whose].contains(item) { facts[index].kin = nil }
+                }
                 for index in facts.indices where facts[index].isDenied(at: place, conclusion) { facts[index].candidates.removeAll { $0 == .item(item) } }
                 facts.removeAll { $0.isDenied(at: place, conclusion) && $0.owner == nil && $0.candidates.isEmpty }
             case .notAFact(_, let conclusion): facts.removeAll { $0.isDenied(at: place, conclusion) }

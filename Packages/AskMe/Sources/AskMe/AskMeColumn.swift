@@ -182,6 +182,7 @@ final class PlaceButton: NSButton {
     private static func gap(_ font: NSFont) -> NSTextAttachment {
         let size = NSSize(width: (font.pointSize * 3).rounded(), height: (font.ascender - font.descender).rounded(.up)), gap = NSTextAttachment()
         let radius = max(3, (font.pointSize / 5).rounded()), tint = HoleLook.tint
+        // The system draws it when it needs it, on any thread.
         gap.image = NSImage(size: size, flipped: false) { @Sendable room in
             tint.setFill()
             NSBezierPath(roundedRect: room, xRadius: radius, yRadius: radius).fill()
@@ -219,64 +220,5 @@ final class PlaceButton: NSButton {
         let room = bounds.insetBy(dx: Self.edge, dy: 8), foot = line.size().height.rounded(.up)
         if let words { words.draw(with: NSRect(x: room.minX, y: room.minY, width: room.width, height: room.height - foot - 5), options: Self.drawing) }
         line.draw(with: NSRect(x: room.minX, y: room.maxY - foot, width: room.width, height: foot), options: Self.drawing)
-    }
-}
-
-/// Words to press, without a frame until the pointer is on them.
-final class QuietButton: NSButton {
-    static let height: CGFloat = 32, edge: CGFloat = 10
-    var onPress: () -> Void = {}
-    private let icon: String?
-    private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
-
-    var words: String { didSet { if words != oldValue { setAccessibilityLabel(words); invalidateIntrinsicContentSize(); needsDisplay = true } } }
-
-    init(_ words: String, icon: String? = nil) {
-        (self.words, self.icon) = (words, icon)
-        super.init(frame: .zero)
-        isBordered = false
-        title = ""
-        target = self
-        action = #selector(press)
-        focusRingType = .default
-        setAccessibilityLabel(words)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
-
-    @objc private func press() { onPress() }
-    override var isFlipped: Bool { true }
-    override func mouseEntered(with event: NSEvent) { isPointedAt = true }
-    override func mouseExited(with event: NSEvent) { isPointedAt = false }
-
-    private var text: NSAttributedString {
-        let style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byTruncatingTail
-        return NSAttributedString(string: words, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: isPointedAt ? NSColor.labelColor : RowLook.quiet, .paragraphStyle: style])
-    }
-    private var lead: CGFloat { icon == nil ? 0 : 17 }
-    override var intrinsicContentSize: NSSize { NSSize(width: text.size().width.rounded(.up) + 1 + lead + 2 * Self.edge, height: Self.height) }
-    override var fittingSize: NSSize { intrinsicContentSize }
-
-    private var shape: NSBezierPath { NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8) }
-    override func drawFocusRingMask() { shape.fill() }
-    override var focusRingMaskBounds: NSRect { bounds }
-
-    override func draw(_ dirty: NSRect) {
-        if isHighlighted || isPointedAt {
-            (isHighlighted ? NSColor.tertiarySystemFill : .quaternarySystemFill).setFill()
-            shape.fill()
-        }
-        let color = isPointedAt ? NSColor.labelColor : RowLook.quiet, high = text.size().height
-        if let icon, let sign = NSImage(systemSymbolName: icon, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold).applying(.init(paletteColors: [color]))) {
-            sign.draw(
-                in: NSRect(x: Self.edge, y: (bounds.midY - sign.size.height / 2).rounded(), width: sign.size.width, height: sign.size.height),
-                from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
-            )
-        }
-        text.draw(with: NSRect(x: Self.edge + lead, y: (bounds.midY - high / 2).rounded(), width: bounds.width - 2 * Self.edge - lead, height: high), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 }

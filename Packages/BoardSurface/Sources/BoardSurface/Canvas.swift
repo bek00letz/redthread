@@ -92,8 +92,12 @@ final class Canvas: NSView {
         renew()
     }
 
+    /// Somebody may have seen it since it came into its window.
+    var wasDrawn = false
+
     override func draw(_ dirty: NSRect) {
         guard let board, let context = NSGraphicsContext.current?.cgContext else { return }
+        wasDrawn = true
         let look = board.look
         guard board.camera.size.width > 0, board.camera.size.height > 0 else {
             look.groundColor.setFill()

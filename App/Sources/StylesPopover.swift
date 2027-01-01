@@ -45,9 +45,9 @@ final class StylesController: NSObject {
         // Beside Aa there is a button for a new scene already.
         let isAtCursor = if case .cursor = origin { true } else { false }
         list.show(
-            WritingMenu.letterStyles(), WritingMenu.elements(of: form),
+            WritingMenu.letterStyles(), WritingMenu.elements(editor.elements, of: form),
             isAtCursor && form.usesScenes ? [(WritingMenu.newScene(), WritingMenu.sceneSymbol)] : [],
-            in: session.project.language(of: editor.section)
+            in: session.project.language(of: editor.section), form.id
         )
         update()
         let holder = NSViewController()
@@ -94,9 +94,9 @@ private final class StylesList: NSView {
     private var rows: [StyleButton] { styles + commands }
 
     /// - Parameter others: commands that are not styles, below them.
-    func show(_ letterItems: [NSMenuItem], _ elements: [NSMenuItem], _ others: [(item: NSMenuItem, symbol: String)], in language: LanguageTag) {
+    func show(_ letterItems: [NSMenuItem], _ elements: [NSMenuItem], _ others: [(item: NSMenuItem, symbol: String)], in language: LanguageTag, _ form: FormID) {
         subviews.forEach { $0.removeFromSuperview() }
-        let look = PageLook(size: 15)
+        let look = PageLook(size: 15, form: form)
         letters = letterItems.map(LetterButton.init)
         commands = others.map { CommandRow($0.item, $0.symbol) }
         styles = elements.compactMap { item in

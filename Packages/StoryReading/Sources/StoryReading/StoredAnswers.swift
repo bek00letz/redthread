@@ -216,3 +216,60 @@ extension TimeAnswer {
         }
     }
 }
+
+// MARK: - Family and friends
+
+/// What the author says about what two people are to each other. It is kept with who they are, what they are called and the
+/// words they were shown, so it holds after a new name, for another model and in a build that knows nothing of it.
+public struct FamilyAnswer: Hashable, Sendable {
+    /// If they are none, what they were taken for.
+    public var tie: Tie
+    /// What the first one and the second one are called.
+    public var names: [String]
+    public var isTrue: Bool
+
+    public init(_ tie: Tie, called names: [String], isTrue: Bool) {
+        (self.tie, self.names, self.isTrue) = (tie, names, isTrue)
+    }
+
+    /// Nil if the decision is about something else, or about somebody who isn't in the book any more.
+    init?(_ decision: Decision, _ record: StoryRecord, _ project: Project) {
+        guard [.related, .notRelated].contains(decision.kind), decision.names.count == 2, let world = decision.world,
+              let word = TieWord(decision.answer.string), !word.isOfSecond else { return nil }
+        let who: [ItemID?]
+        if decision.subjects.count == 2, decision.subjects.allSatisfy({ $0.form == .item }) {
+            who = zip(decision.subjects, decision.names).map { record.entity(record.whoIsNow(ItemID($0.uuid), called: $1, in: world, project))?.id }
+        } else {
+            who = decision.names.map { name in
+                let all = record.entities(named: name.string, in: world), exact = all.filter { $0.label.isSameName(as: name.string) }
+                return all.count == 1 ? all[0].id : exact.count == 1 ? exact[0].id : nil
+            }
+        }
+        guard let one = who[0], let two = who[1], one != two else { return nil }
+        self.init(
+            Tie(one, two, word.relation, in: world, word: word.word, quotes: decision.passages, basis: .author), called: decision.names.map(\.string),
+            isTrue: decision.kind == .related
+        )
+    }
+
+    /// Whether it leaves nothing to ask about a tie. A no is only about what was asked, and a yes also about whatever else can't be so then.
+    func settles(_ other: Tie) -> Bool { tie.isSame(as: other) || isTrue && tie.contradicts(other) }
+}
+
+extension Project {
+    func familyAnswers(_ record: StoryRecord) -> [FamilyAnswer] { decisions.compactMap { FamilyAnswer($0, record, self) } }
+
+    /// Keeps it in place of what was said of the same tie before, and a yes also in place of one it contradicts.
+    @discardableResult
+    mutating func keep(_ answer: FamilyAnswer, _ record: StoryRecord, ids: inout IdentityMaker) -> DecisionID {
+        for decision in decisions {
+            guard let old = FamilyAnswer(decision, record, self) else { continue }
+            if old.tie.isSame(as: answer.tie) || old.isTrue && answer.isTrue && old.tie.contradicts(answer.tie) { removeDecision(decision.id) }
+        }
+        let tie = answer.tie
+        return addDecision(
+            answer.isTrue ? .related : .notRelated, about: [.item(tie.one), .item(tie.two)], passages: tie.quotes,
+            answer: ExactString(tie.word ?? tie.relation.name.string), names: answer.names.map { ExactString($0) }, in: tie.world, ids: &ids
+        )
+    }
+}

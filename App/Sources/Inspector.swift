@@ -3,7 +3,6 @@ import PinboardPage
 import ProjectEditor
 import ProjectModel
 import ProjectSession
-import StoryReading
 
 /// The panel on the right: what the app knows about the place the author is at, and about the people and places in the
 /// book. The first is their own note about the scene, which is theirs alone and never part of the book.
@@ -25,11 +24,11 @@ final class InspectorController: NSViewController {
     var onTurn: () -> Void = {}
 
     /// - Parameter desk: puts things on the pinboard, and says what belongs to whom.
-    init(_ session: ProjectSession, model: ReadingModel?, desk: PinboardDesk) {
+    init(_ session: ProjectSession, desk: PinboardDesk) {
         self.session = session
         jotting = JottingEditor(session, clipboard: Clipboard(type: Product.clipboardType), margin: NSSize(width: PanelHeading.margin, height: 4))
         scenePage = ScenePage(jotting, desk)
-        people = PeopleController(session, model: model, desk: desk)
+        people = PeopleController(session, desk: desk)
         page = .scene
         super.init(nibName: nil, bundle: nil)
     }

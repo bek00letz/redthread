@@ -5,8 +5,8 @@ import ProjectModel
 /// How an e-book looks, worked out from the design of the printed one. Lengths go with the size of the letters or the width of the page.
 /// The font, that size, the edges, the room between lines and all colours belong to whoever reads.
 struct EBookStyle {
-    private let design: PageDesign
-    init(_ design: PageDesign) { self.design = design }
+    private let design: PageDesign, form: ProjectForm
+    init(_ design: PageDesign, _ form: ProjectForm) { (self.design, self.form) = (design, form) }
 
     static func em(_ value: Double) -> String { "\(((value * 100).rounded() / 100).formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never)))em" }
     /// Room above a paragraph, in tenths of a line.
@@ -39,7 +39,8 @@ struct EBookStyle {
             ".notes { margin-top: \(lines(2)); font-size: \(Self.em(design.noteScale)) }",
             ".notes aside:first-child { border-top: thin solid; padding-top: \(lines(0.5)) }",
         ]
-        let kinds = [(BlockKind.paragraph, PageDesign.plain)] + design.looks.sorted { $0.key.name.string < $1.key.name.string }.map { ($0.key, $0.value) }
+        if form.pageLayout == .stagePlayPages { rules.append(".scene { text-align: center; margin: \(lines(1)) 0 \(lines(0.5)) }") }
+        let kinds = [(BlockKind.paragraph, PageDesign.plain)] + design.looks.sorted { $0.key.name.string < $1.key.name.string }.map { ($0.key, $0.value) } + [(ParagraphRules.source, design.source)]
         for (kind, look) in kinds { rules += self.rules(kind, look) }
         return rules.joined(separator: "\n") + "\n"
     }

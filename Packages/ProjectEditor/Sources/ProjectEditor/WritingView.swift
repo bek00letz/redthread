@@ -10,6 +10,19 @@ protocol WritingViewOwner: AnyObject {
     /// - Parameter range: what is about to be replaced, if it is one piece.
     func viewWillEdit(_ range: NSRange?)
     func insertParagraphBreak()
+    /// - Returns: false if Tab is an ordinary Tab here.
+    func pressTab() -> Bool
+    /// Whether the page itself shows what is about to be typed.
+    func isShownAlready(_ text: String) -> Bool
+    /// A letter was typed, and AppKit is done with it.
+    func viewDidType(_ text: String)
+    /// A name or a place in grey behind the caret.
+    var offered: ShownOffer? { get }
+    @discardableResult
+    func takeOffer() -> Bool
+    func forgetOffer()
+    /// What the lines of a script are, for someone who can't see how they stand.
+    func spokenLines(in range: NSRange) -> [(Range<Int>, String)]
     func paste(from board: NSPasteboard, _ type: NSPasteboard.PasteboardType) -> Bool
     func pastePlain(from board: NSPasteboard)
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool
@@ -183,8 +196,23 @@ class WritingView: CheckedView {
 
     override func insertText(_ string: Any, replacementRange: NSRange) {
         forgetBracket()
+        let isTyped = !hasMarkedText() && replacementRange.location == NSNotFound
+        if isTyped, let text = string as? String, owner?.isShownAlready(text) == true { return }
         super.insertText(string, replacementRange: replacementRange)
         owner?.viewDidEdit()
+        if isTyped, let text = string as? String { owner?.viewDidType(text) }
+    }
+
+    /// In a script, Tab leads on. A letter that is still being composed keeps it for its input method. Control-Tab leaves
+    /// the page, as in every text.
+    override func insertTab(_ sender: Any?) {
+        if hasMarkedText() || owner?.pressTab() != true { super.insertTab(sender) }
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        owner?.forgetOffer()
+        return true
     }
 
     override func insertNewline(_ sender: Any?) { owner?.insertParagraphBreak() }
@@ -287,15 +315,8 @@ class WritingView: CheckedView {
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let isPlain = event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control])
-        if isPlain, event.clickCount == 1, let (position, element) = element(at: point) {
-            if case .note = element.content, owner?.pressNote(at: position) == true { return }
-            // The first click selects it. From then on it can be dragged like selected words.
-            let place = NSRange(location: position, length: 1)
-            if selectedRange() != place {
-                window?.makeFirstResponder(self)
-                return setSelectedRange(place)
-            }
-        }
+        if isPlain, isOffer(at: point), owner?.takeOffer() == true { return }
+        if isPlain, event.clickCount == 1, let (position, element) = element(at: point), press(element, at: position) { return }
         let hole = isPlain && event.clickCount == 1 ? holeToFill(at: point) : nil
         // This lasts until the button is up, so words can be selected from inside a hole as from anywhere.
         super.mouseDown(with: event)
@@ -324,39 +345,84 @@ class WritingView: CheckedView {
             .offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
     }
 
-    private var spoken: [SpokenElement] = []
-
-    /// VoiceOver finds each of them as a thing of its own, beside the text.
+    /// VoiceOver finds each note and picture as a thing of its own, in the order of the text. They are AppKit's: the text it reads
+    /// aloud points at the same ones, so there is nothing of ours beside them.
     override func accessibilityChildren() -> [Any]? {
-        let others = super.accessibilityChildren() ?? []
-        guard let textStorage else { return others }
-        var found: [SpokenElement.Place] = []
-        textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, range, _ in
-            guard let element = value as? PageElement else { return }
+        nameElements()
+        return standing(above: true) + (super.accessibilityChildren() ?? []) + standing(above: false)
+    }
+
+    /// What only the page knows about them, such as that a picture was removed.
+    private func nameElements() {
+        guard let textStorage else { return }
+        textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, _, _ in
+            guard let element = value as? PageElement, let cell = element.attachmentCell as? ElementCell else { return }
             var label = element.label
             if case .picture(let picture) = element.content, owner?.pictures?.isRemoved(picture.asset) == true {
                 label = "\(ElementCell.removed). \(label)"
             }
-            for position in range.location..<range.upperBound {
-                found.append(SpokenElement.Place(position: position, content: element.content, label: label))
-            }
+            cell.speak(as: label, on: self)
         }
-        // The same ones as long as nothing changed, or VoiceOver would lose its place.
-        if found != spoken.map(\.place) { spoken = found.map { SpokenElement($0, in: self) } }
-        return titles + others + spoken
     }
 
-    /// The title stands on the page, and a text view says nothing about what stands on it.
-    private var titles: [Any] { NSAccessibility.unignoredChildren(from: subviews.filter { $0 is PageTitle }) }
+    /// Pressed with VoiceOver.
+    func press(_ cell: ElementCell) -> Bool {
+        guard let textStorage else { return false }
+        var found: (Int, PageElement)?
+        textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, range, stop in
+            guard let element = value as? PageElement, element.attachmentCell === cell else { return }
+            found = (range.location, element)
+            stop.pointee = true
+        }
+        return found.map { press($0.1, at: $0.0) } ?? false
+    }
+
+    /// A note opens or closes. Anything else is selected, and from then on it can be dragged like selected words.
+    /// - Returns: false if it was selected already.
+    private func press(_ element: PageElement, at position: Int) -> Bool {
+        if case .note = element.content, owner?.pressNote(at: position) == true { return true }
+        let place = NSRange(location: position, length: 1)
+        guard selectedRange() != place else { return false }
+        window?.makeFirstResponder(self)
+        setSelectedRange(place)
+        return true
+    }
+
+    /// Views that stand on the page, such as the title. A text view says nothing about its subviews, so whatever is put on the
+    /// page comes through here, and VoiceOver finds it where it stands: before the text, or after it. Words that are only for the
+    /// eye say so themselves, with `isSpoken`.
+    func put(_ view: NSView, above isAbove: Bool) {
+        placed.append((view, isAbove))
+        addSubview(view)
+    }
+
+    private var placed: [(view: NSView, isAbove: Bool)] = []
+
+    /// Asks the views only how they are drawn, and what has faded away isn't there. Never ask them anything of accessibility here,
+    /// such as `isAccessibilityHidden`: a text field doesn't support that, AppKit remembers the question as an error, and then
+    /// throws away the whole answer another program is waiting for, with everything in it.
+    private func standing(above isAbove: Bool) -> [Any] {
+        NSAccessibility.unignoredChildren(from: placed.filter { $0.isAbove == isAbove && !$0.view.isHidden && $0.view.alphaValue > 0 }.map(\.view))
+    }
+
+    /// The innermost of these things at a place on the screen. Between them is the page.
+    private static func thing(at point: NSPoint, in things: [Any]) -> Any? {
+        for case let thing as any NSAccessibilityProtocol in things {
+            guard thing.accessibilityFrame().contains(point) else { continue }
+            let isGroup = [.group, .radioGroup].contains(thing.accessibilityRole())
+            if let found = isGroup ? Self.thing(at: point, in: thing.accessibilityChildren() ?? []) : thing { return found }
+        }
+        return nil
+    }
 
     override func accessibilityHitTest(_ point: NSPoint) -> Any? {
         // AppKit asks on the main thread, but its declaration doesn't say so.
-        nonisolated(unsafe) var title: Any?
+        nonisolated(unsafe) var thing: Any?
         MainActor.assumeIsolated {
             owner?.placeLines()
-            title = titles.first { ($0 as? any NSAccessibilityElementProtocol)?.accessibilityFrame().contains(point) == true }
+            thing = Self.thing(at: point, in: standing(above: true) + standing(above: false))
         }
-        return title ?? super.accessibilityHitTest(point)
+        return thing ?? super.accessibilityHitTest(point)
     }
 
     // MARK: Drawing
@@ -402,13 +468,14 @@ class WritingView: CheckedView {
         NSGraphicsContext.saveGraphicsState()
         super.draw(rect)
         NSGraphicsContext.restoreGraphicsState()
+        drawOffer()
         // On top, because the colour of a selection may reach past the words.
         guard let owner, let layoutManager, let textContainer, !owner.quoteMarks.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawChanges(.cut, owner, visible)
         drawFound(.over, owner)
         for mark in owner.quoteMarks where NSLocationInRange(mark.position, visible) {
-            owner.look.quoteMark(mark.words, isRightToLeft: mark.isRightToLeft)
+            owner.look.quoteMark(mark.words, around: mark.kind, isRightToLeft: mark.isRightToLeft)
                 .draw(with: NSRect(origin: place(of: mark, owner.look, layoutManager, textContainer).baseline, size: .zero), options: [])
         }
     }
@@ -417,12 +484,12 @@ class WritingView: CheckedView {
     func place(
         of mark: ShownText.QuoteMark, _ look: PageLook, _ layoutManager: NSLayoutManager, _ container: NSTextContainer
     ) -> (baseline: NSPoint, width: CGFloat) {
-        let width = look.width(ofQuoteMark: mark.words), origin = textContainerOrigin
+        let width = look.width(ofQuoteMark: mark.words, around: mark.kind), origin = textContainerOrigin
         let glyph = layoutManager.glyphIndexForCharacter(at: mark.position)
         let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
         let point = layoutManager.location(forGlyphAt: glyph)
         // The edges of the column a quote is set in.
-        let inset = container.lineFragmentPadding + look.indent
+        let inset = container.lineFragmentPadding + look.inset(ofMarkAround: mark.kind)
         let left = line.minX + inset, right = line.maxX - inset
         // The mark stands on this side of x if the text runs from left to right, else on the other.
         var x: CGFloat
@@ -490,10 +557,13 @@ class WritingView: CheckedView {
 
     // MARK: Reading aloud
 
-    /// What was cut and added since an older version, and what was found, is said in words.
+    /// What was cut and added since an older version, and what was found, is said in words. So is where a scene begins, and what
+    /// a line of a script is. A name is read as the name it is, because its capitals are only drawn.
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+        nameElements()
         let text = super.accessibilityAttributedString(for: range)
-        let marks = (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
+        let marks = (owner?.spokenLines(in: range) ?? [])
+            + (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
             + (owner?.foundMarks.words ?? []).map { ($0.range, $0.isCurrent ? "found, current" : "found") }
             + (owner?.holes ?? []).map { ($0, "hole") }
             + [owner?.foundMarks.looked].compactMap { $0.map { ($0, "marked") } }
@@ -519,51 +589,6 @@ class WritingView: CheckedView {
 }
 
 extension WritingView: TextStyling {}
-
-/// A footnote or picture as VoiceOver knows it. Pressing a footnote opens it.
-final class SpokenElement: NSAccessibilityElement {
-    struct Place: Equatable {
-        var position: Int
-        var content: PageElement.Content
-        var label: String
-    }
-
-    let place: Place
-    private weak var page: WritingView?
-
-    @MainActor
-    init(_ place: Place, in page: WritingView) {
-        self.place = place
-        self.page = page
-        super.init()
-        let content = place.content
-        let role: NSAccessibility.Role = switch content {
-        case .note: .button
-        case .picture: .image
-        case .unknown: .staticText
-        }
-        setAccessibilityRole(role)
-        setAccessibilityLabel(place.label)
-        if case .unknown = content { setAccessibilityValue(place.label) }
-        setAccessibilityParent(page)
-    }
-
-    // VoiceOver asks on the main thread, which AppKit doesn't say.
-    override func accessibilityFrame() -> NSRect {
-        let page = page
-        let position = place.position
-        return MainActor.assumeIsolated {
-            guard let page, let window = page.window else { return .zero }
-            return window.convertToScreen(page.convert(page.frame(of: position), to: nil))
-        }
-    }
-
-    override func accessibilityPerformPress() -> Bool {
-        let page = page
-        let position = place.position
-        return MainActor.assumeIsolated { page?.owner?.pressNote(at: position) == true }
-    }
-}
 
 extension NSTextView {
     /// Ends what the input method is doing. The letters stay as they are, and the next ones begin anew.

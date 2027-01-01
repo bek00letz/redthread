@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 import StoryMemory
 
@@ -115,9 +116,9 @@ public struct Recording: Codable, Sendable {
     public struct Entry: Codable, Sendable {
         public var passage: String
         public var answer: Suggestion?
-        public var problem: SuggesterProblem?
+        public var problem: ModelProblem?
 
-        public init(passage: String, answer: Suggestion?, problem: SuggesterProblem?) {
+        public init(passage: String, answer: Suggestion?, problem: ModelProblem?) {
             self.passage = passage
             self.answer = answer
             self.problem = problem

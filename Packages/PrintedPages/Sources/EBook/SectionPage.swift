@@ -16,13 +16,13 @@ struct SectionPage {
         init(report: PageReport, pictures: EBookPictures) { (self.report, self.pictures) = (report, pictures) }
     }
 
-    private let section: BookSection, title: String, design: PageDesign
+    private let section: BookSection, title: String, design: PageDesign, form: ProjectForm
     private(set) var shared: Shared
     private var rules: ParagraphRules
     private var body = "", notes: [String] = []
 
-    init(_ section: BookSection, of title: String, _ design: PageDesign, _ shared: Shared) {
-        (self.section, self.title, self.design, self.shared) = (section, title, design, shared)
+    init(_ section: BookSection, of title: String, _ design: PageDesign, _ form: ProjectForm, _ shared: Shared) {
+        (self.section, self.title, self.design, self.form, self.shared) = (section, title, design, form, shared)
         rules = ParagraphRules(design)
         (rules.isCentred, rules.usual) = (section.isCentred, section.usualKind)
     }
@@ -33,9 +33,12 @@ struct SectionPage {
         if above != nil || title != nil { body += "<h1 id=\"title\">\([above, title].compactMap(\.self).joined(separator: " "))</h1>\n" }
         try add(section.opening)
         for (index, scene) in section.scenes.enumerated() {
-            if index > 0 {
+            if let name = section.sceneNames[index] {
+                body += "<h2 class=\"scene\"\(Markup.direction(name))>\(plain(name))</h2>\n"
+                rules.beginPiece()
+            } else if index > 0 {
                 // A page of an e-book ends anywhere, so an empty line could always be missed.
-                body += "<div class=\"break\" role=\"separator\">\(plain(design.sceneSign ?? design.sceneSignAtEdge))</div>\n"
+                body += "<div class=\"break\" role=\"separator\">\(plain(design.sceneSign ?? design.sceneSignAtEdge ?? ""))</div>\n"
                 rules.beginPiece()
             }
             try add(scene.blocks)
@@ -99,7 +102,7 @@ struct SectionPage {
         _ blocks: [TextBlock], _ outer: LanguageTag, isInNote: Bool = false, start: inout String, placing: Placing
     ) throws -> String {
         var result = "", group: BlockKind?
-        for (index, (block, quotation)) in zip(blocks, QuotationMarks.around(blocks, in: outer)).enumerated() {
+        for (index, (block, quotation)) in zip(blocks, form.marks(around: blocks, in: outer)).enumerated() {
             if index.isMultiple(of: 100) { try Task.checkCancellation() }
             if block.kind != .paragraph, design.looks[block.kind] == nil { shared.report.add(.unknownKinds, block.kind.name.string) }
             let (place, passed) = placing(&self, block), own: BlockKind? = [.quote, .epigraph].contains(place.kind) ? place.kind : nil
@@ -137,7 +140,7 @@ struct SectionPage {
             }
         }
         var words = Words(language), plates: [String] = [], hasPictures = false, isWritten = false
-        for piece in block.pieces(quotation) {
+        for piece in block.pieces(quotation, in: form, language) {
             if case .picture(let picture) = piece {
                 hasPictures = true
                 let (figure, isShown) = try write(picture, language)
@@ -314,7 +317,7 @@ struct SectionPage {
         for caption in picture.caption {
             let own = caption.header.language ?? language
             var words = Words(own)
-            for piece in caption.pieces(nil) {
+            for piece in caption.pieces(nil, in: form, own) {
                 if case .picture(let other) = piece { inner += try write(other, own).0 } else { try add(piece, to: &words, isInNote: true) }
             }
             words.end()

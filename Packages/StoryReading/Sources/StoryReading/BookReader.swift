@@ -23,14 +23,19 @@ public final class BookReader {
     public private(set) var progress: ReadingProgress?
     /// The author pressed Pause. It holds for this project on this Mac until they go on.
     public private(set) var isPaused = false
+    /// What a model that is paid or online would be asked, as soon as the author says so. Nil if nothing waits for that.
+    public private(set) var waitingForAuthor: ReadingAmounts?
+    /// The model for ties can't be asked just now. For the one for names, `reading.model` says so.
+    public private(set) var isWithoutTies = false
 
     let session: ProjectSession
-    private let worker: ReadingWorker
+    private var worker: ReadingWorker
+    private let makeWorker: (ReadingModel?, Gate) -> ReadingWorker
     private let file: ReadingFile
     private let pace: ReadingPace
     private var running: Task<Void, Never>?
-    /// Everything that can be known now is known, and nothing is being asked. For tests.
-    private(set) var isAtRest = false
+    /// Everything that can be known now is known, and nothing is being asked. For tests and tools.
+    public private(set) var isAtRest = false
     private var isClosed = false
     private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
     private var follower: Follower?
@@ -50,8 +55,10 @@ public final class BookReader {
     ) {
         self.session = session
         self.pace = pace
-        file = ReadingFile(session.folders.reading(session.project.id), project: session.project.id)
-        worker = ReadingWorker(model: model, secondOpinion: secondOpinion, source: source, conditions: conditions, pace: pace, file: file)
+        let file = ReadingFile(session.folders.reading(session.project.id), project: session.project.id)
+        self.file = file
+        makeWorker = { ReadingWorker(model: $0, secondOpinion: secondOpinion, source: source, conditions: conditions, pace: pace, file: file, gate: $1) }
+        worker = makeWorker(model, Gate())
         session.observe(self) { [weak self] in self?.projectChanged($0.previous) }
         session.beforeClosing(self) { [weak self] in await self?.close() }
         start()
@@ -108,16 +115,43 @@ public final class BookReader {
     public func pause() { setPaused(true) }
     public func resume() { setPaused(false) }
 
+    /// Other models are asked from now on. What the ones before said stays, and is there again when they come back.
+    public func use(_ model: ReadingModel?) {
+        worker.gate.set(isOpen: false)
+        worker = makeWorker(model, Gate(isOpen: !isPaused))
+        show(waiting: nil, isWithoutTies: false)
+        start()
+    }
+
+    /// The author wants everything read that waits for them.
+    public func readNow() {
+        isPaused = false
+        worker.gate.set(isOpen: true)
+        start(isPaused: false, isAskedFor: true)
+    }
+
+    /// Whatever stood in the way may be gone, because the author did something about it.
+    public func tryAgain() { start() }
+
+    /// Lets another model look at what would be asked next, so that the author can see it before. It isn't sent anywhere.
+    /// - Parameter aboutTies: names and ties may go to different services.
+    public func showNextQuestion(to other: ReadingModel, aboutTies: Bool) async { await worker.show(to: other, aboutTies: aboutTies) }
+
+    /// What is left of what the author has to let go on, also when they did already and something stopped it.
+    public func leftForAuthor() async -> ReadingAmounts? { await worker.leftForAuthor }
+
     private func setPaused(_ isPaused: Bool) {
         guard self.isPaused != isPaused else { return }
         self.isPaused = isPaused
+        // At once, and not when the reading next looks.
+        worker.gate.set(isOpen: !isPaused)
         start(isPaused: isPaused)
     }
 
     private func projectChanged(_ previous: Project) {
         follower = nil
         let project = session.project
-        if names.follow(project) { reading = read.map(names.naming) }
+        if names.follow(project) { reading = read.map { names.naming($0) } }
         if !project.readsTheSame(as: previous) {
             start(after: pace.pause)
         } else if !project.saysTheSame(as: previous) {
@@ -127,7 +161,7 @@ public final class BookReader {
         if reading != nil { tell(.reading) }
     }
 
-    private func start(after pause: Duration = .zero, isWaitedFor: Bool = false, isPaused: Bool? = nil) {
+    private func start(after pause: Duration = .zero, isWaitedFor: Bool = false, isPaused: Bool? = nil, isAskedFor: Bool = false) {
         if isClosed { return }
         isAtRest = false
         running?.cancel()
@@ -136,6 +170,7 @@ public final class BookReader {
             // Never two at once.
             await earlier?.value
             if let isPaused { await Task.detached { file.change { $0.isPaused = isPaused } }.value }
+            if isAskedFor { await worker.begin() }
             if pause > .zero {
                 try? await Task.sleep(for: pause)
                 if !Task.isCancelled { try? await Task.sleep(for: worker.rest) }
@@ -148,6 +183,7 @@ public final class BookReader {
         while !Task.isCancelled {
             guard let new = await worker.workOut(session.project), !Task.isCancelled else { break }
             show(new)
+            show(waiting: await worker.waitingForAuthor, isWithoutTies: isWithoutTies)
             guard await ask() else { break }
         }
         // Stopped or done: what was answered is safe either way.
@@ -167,15 +203,20 @@ public final class BookReader {
             if Task.isCancelled { return false }
             show(progress)
             switch step {
-            case .answered, .passed: show(.ready)
+            case .answered(let isAboutTies), .passed(let isAboutTies):
+                if !isAboutTies { show(.ready) }
+                show(waiting: waitingForAuthor, isWithoutTies: false)
             case .workOut: return true
-            case .done, .stopped: return false
+            case .done:
+                show(waiting: await worker.waitingForAuthor, isWithoutTies: false)
+                return false
+            case .stopped: return false
             case .wait(.paused):
                 isPaused = true
                 return false
             case .wait: try? await Task.sleep(for: pace.retry, tolerance: pace.retry / 4)
-            case .without(let state):
-                show(state)
+            case .without(let state, let isAboutTies):
+                if isAboutTies { show(waiting: waitingForAuthor, isWithoutTies: true) } else { show(state) }
                 // These don't change while the app is open.
                 if state == .none || state == .notOnThisMac { return false }
                 try? await Task.sleep(for: pace.retry, tolerance: pace.retry / 4)
@@ -185,7 +226,7 @@ public final class BookReader {
     }
 
     private func show(_ new: BookReading) {
-        names.wasRead()
+        let new = names.read(new)
         (read, reading) = (new, new)
         follower = nil
         // The new reading knows the answers by itself. One that is still asked was not enough.
@@ -197,6 +238,12 @@ public final class BookReader {
     private func show(_ new: ReadingProgress?) {
         guard progress != new else { return }
         progress = new
+        tell(.progress)
+    }
+
+    private func show(waiting: ReadingAmounts?, isWithoutTies: Bool) {
+        guard (waitingForAuthor, self.isWithoutTies) != (waiting, isWithoutTies) else { return }
+        (waitingForAuthor, self.isWithoutTies) = (waiting, isWithoutTies)
         tell(.progress)
     }
 
@@ -212,6 +259,7 @@ public final class BookReader {
     /// Stops for good without a last save, as when the power fails. For tests.
     func stop() async {
         isClosed = true
+        worker.gate.set(isOpen: false)
         file.abandon()
         running?.cancel()
         await running?.value
@@ -222,6 +270,7 @@ public final class BookReader {
     public func close() async {
         if isClosed { return }
         isClosed = true
+        worker.gate.set(isOpen: false)
         running?.cancel()
         let file = self.file
         await Task.detached { file.save(isLast: true) }.value

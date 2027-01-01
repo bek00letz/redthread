@@ -9,7 +9,9 @@ public struct RenameDraft: Hashable, Sendable {
     public enum Answer: Hashable, Sendable { case change, keep }
     public enum Group: Hashable, Sendable { case look, sure, notes, nearby }
 
-    public let item: ItemID
+    public private(set) var item: ItemID
+    /// What they were called when the book was last looked at.
+    private var known: String?
     /// The new name.
     public var name = ""
     /// Their other names, where the author wrote something else than the app suggests. Empty keeps it.
@@ -26,8 +28,8 @@ public struct RenameDraft: Hashable, Sendable {
     public init(_ item: ItemID) { self.item = item }
 
     /// Every name they have, and what it becomes.
-    func newName(for entity: StoryEntity) -> NewName {
-        var new = NewName(for: entity, to: name)
+    func newName(for entity: StoryEntity, in record: StoryRecord) -> NewName {
+        var new = NewName(for: entity, in: record, to: name)
         for index in new.forms.indices where new.forms[index].role != .full {
             let form = new.forms[index]
             if let own = forms[form.old] { new.forms[index] = NameForm(form.role, form.old, to: own) }
@@ -41,11 +43,21 @@ public struct RenameDraft: Hashable, Sendable {
     /// Nil as long as there is no new name, or there is nobody by that identity any more.
     func plan(in reading: BookReading, project: Project, _ renamer: Renamer = Renamer()) -> RenamePlan? {
         guard name.contains(where: { !$0.isWhitespace }), let entity = reading.entity(item) else { return nil }
-        let new = newName(for: entity)
+        let new = newName(for: entity, in: reading.record)
         // Also those they weren't asked about yet. The list holds back what is sure for nothing else.
         let settled = new.forms.map(\.old).filter { everyone[$0] != false }
         return renamer.plan(new, in: project, record: reading.record, settled: Set(settled))
     }
+
+    /// Whoever got another name while the list was open, or right before, may be known by another identity in the next reading.
+    /// They are found by the name they had last, by the same rule as everybody the author keeps something about.
+    public mutating func follow(in reading: BookReading) {
+        if let known, let now = reading.found(item, called: known) { item = now }
+        if let entity = reading.entity(item) { known = entity.label }
+    }
+
+    /// What the author changed in an earlier copy is about whoever was found since.
+    public mutating func keepWho(of other: RenameDraft) { (item, known) = (other.item, other.known) }
 
     /// Whether the same plan answers both. What they said about single places doesn't change it.
     func asksTheSame(as other: RenameDraft) -> Bool {
@@ -263,9 +275,9 @@ public struct RenameList: Sendable {
             return isOpen
         }
 
-        let new = plan.name.forms.first { $0.role == .full }?.new ?? ""
+        let new = plan.name.full?.new ?? ""
         newName = new
-        taken = others.first { $0.names.contains { $0.text == new } }
+        taken = others.first { $0.isCalled(new) }
         if let taken, count + open + own.count > 0 {
             let thing = entity.kind == .known(.place) ? "place" : "person"
             rows.append(.taken(.init(name: new, question: "Is \(reading.called(taken) { titles[$0] ?? "" }) the same \(thing)?", answer: draft.isSame[new])))
@@ -314,6 +326,11 @@ public struct RenameList: Sendable {
         let gone = project.outline.all.filter { project.sections[$0] == nil }.map { titles[$0] ?? "" }
         if gone.count == 1 { rows.append(.note("“\(gone[0])” can’t be read right now, so it keeps the name it has.")) }
         if gone.count > 1 { rows.append(.note("\(gone.count.formatted()) chapters can’t be read right now, so they keep the name they have.")) }
+        // Names of theirs that get no new one. Nobody should have to find out later that they are still there.
+        let kept = Dictionary(grouping: plan.kept) { $0.form(of: plan.name) }.filter { form, _ in !form.isPart(of: new) && form != form.lowercased() }
+        for (form, places) in kept.sorted(by: { ($1.value.count, $0.key) < ($0.value.count, $1.key) }) {
+            rows.append(.note("“\(form)” stays as it is in \(places.count == 1 ? "1 place" : "\(places.count.formatted()) places")."))
+        }
         if nothing == nil { rows.append(.note("Older versions of the book keep the name they have.")) }
 
         let isUnsaid = taken != nil && draft.isSame[new] == nil
@@ -370,6 +387,7 @@ extension RenameList {
         case .sceneTitle: "Scene title"
         case .sectionNote, .sceneNote: "Note"
         case .itemNote: "Note on a card"
+        case .labelName: "Label"
         case .pinnedNote: "On the pinboard"
         case .pinnedThread: "On a thread"
         case .pictureDescription: "Description of a picture"
@@ -419,7 +437,7 @@ extension RenameList {
         case .partOfAnotherName(let id): (0, id.flatMap(name).map { "Part of “\($0)”" } ?? "Part of a longer name")
         case .insideAnotherWord: (0, "Inside another word")
         case .withoutCapital: (0, "The word, not the name")
-        case .date: (0, "A date")
+        case .date: (0, "May be a date")
         case .kept: (0, "You keep this name")
         case .outsideTheStory: (0, "Outside the story")
         case .anotherWorld: (0, "In another world")
@@ -438,8 +456,8 @@ extension RenameList {
         try plan.apply(changes, to: &project) { project in
             guard isSomebodyElse, let taken else { return }
             // Two with one name from now on. Only while their names still differ is it known which of them is meant where.
-            let names = Set(plan.name.forms.compactMap(\.new))
-            for mention in taken.mentions where names.contains(mention.passage.quote.string) && project.stillReads(mention.passage) {
+            let names = plan.name.forms.compactMap(\.new)
+            for mention in taken.mentions where names.contains(where: mention.passage.quote.string.isSameName) && project.stillReads(mention.passage) {
                 project.keep(.mention(mention.passage, is: taken.id), called: taken.label, ids: &ids)
             }
             for passage in changes.compactMap(\.passage) { project.keep(.mention(passage, is: plan.name.item), ids: &ids) }

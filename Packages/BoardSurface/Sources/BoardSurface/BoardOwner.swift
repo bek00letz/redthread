@@ -43,6 +43,9 @@ public protocol BoardOwner: AnyObject {
 
     /// Things and threads.
     func board(_ board: BoardView, didPick picked: Set<BoardID>)
+    /// A click that moved nothing and added nothing to what is picked. Not told when the hand goes on to drag, so whatever is
+    /// shown for it never comes between.
+    func board(_ board: BoardView, didClick id: BoardID)
     /// A double click, or Return.
     func board(_ board: BoardView, asksToOpen id: BoardID)
     /// The Delete key.
@@ -65,6 +68,7 @@ extension BoardOwner {
     public func board(_ board: BoardView, take drag: any NSDraggingInfo, on id: BoardID?, at place: CGPoint) -> Bool { false }
     public func board(_ board: BoardView, asksForNewAt place: CGPoint) {}
     public func board(_ board: BoardView, didPick picked: Set<BoardID>) {}
+    public func board(_ board: BoardView, didClick id: BoardID) {}
     public func board(_ board: BoardView, asksToOpen id: BoardID) {}
     public func board(_ board: BoardView, asksToRemove picked: Set<BoardID>) {}
     public func board(_ board: BoardView, menuFor picked: Set<BoardID>, at place: CGPoint) -> NSMenu? { nil }

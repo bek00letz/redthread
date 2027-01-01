@@ -6,8 +6,8 @@ let package = Package(
     platforms: [.macOS(.v26)],
     products: [.library(name: "AskMe", targets: ["AskMe"])],
     dependencies: [
-        .package(path: "../PinboardPage"), .package(path: "../ProjectCore"), .package(path: "../ProjectEditor"),
-        .package(path: "../ProjectSession"), .package(path: "../StoryReading"),
+        .package(path: "../PeopleBoard"), .package(path: "../PinboardPage"), .package(path: "../ProjectCore"), .package(path: "../ProjectEditor"),
+        .package(path: "../ProjectSession"), .package(path: "../ReadingPages"), .package(path: "../StoryReading"),
     ],
     targets: [
         // One question from the author's own book, when they ask for one, and a place to jot. It knows nothing of windows.
@@ -19,6 +19,8 @@ let package = Package(
         .testTarget(name: "AskMeTests", dependencies: [
             "AskMe", .product(name: "OffScreen", package: "ProjectEditor"), .product(name: "InventedText", package: "ProjectSession"),
             .product(name: "StoryReading", package: "StoryReading"), .product(name: "StoryCards", package: "StoryReading"),
+            // Everything that can stand in the page's place is tried together.
+            .product(name: "ReadingPages", package: "ReadingPages"), .product(name: "PeopleBoard", package: "PeopleBoard"),
         ]),
     ],
     swiftLanguageModes: [.v6]

@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import PracticeBook
 import ProjectModel
 import ProjectSession
@@ -169,7 +170,7 @@ struct ReadingTests {
             try project.type(text, replacing: 0..<0, in: id, ids: &ids)
         }
         var pace = ReadingPace.hurried
-        (pace.limits.timePerPiece, pace.timePerPhrase, pace.betweenResults) = (.seconds(20), .seconds(20), .milliseconds(10))
+        pace.betweenResults = .milliseconds(10)
         let model = ReadingModel(names: Halfway(), phrases: PracticeSorter(PracticeSuggester())) { _ in .ready }
         let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: pace)
         var results: [(cards: [String: ItemID], order: [ItemID], gaps: Int, unknown: Set<String>)] = []
@@ -201,7 +202,7 @@ struct ReadingTests {
                 state.failures.append(.now)
                 return true
             }
-            if fails { throw SuggesterProblem.failed }
+            if fails { throw ModelProblem.failed }
             return Suggestion(names: [])
         }
     }
@@ -218,12 +219,9 @@ struct ReadingTests {
     @Test func whatFailedTwiceIsAskedAgainAfterTheNextLaunch() async throws {
         let people = ["Ysmay", "Tobin", "Corrin"], project = try story(people), stumbling = Stumbling(at: "Tobin")
         let model = ReadingModel(names: stumbling, phrases: PracticeSorter(PracticeSuggester())) { _ in .ready }
-        // Long limits, so that nothing fails but what should.
-        var pace = ReadingPace.hurried
-        (pace.limits.timePerPiece, pace.timePerPhrase) = (.seconds(20), .seconds(20))
         func names(_ reader: BookReader) -> Set<String> { Set(reader.reading?.record.entities.map(\.label) ?? []) }
 
-        let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: pace)
+        let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: .hurried)
         try await wait { reader.isAtRest }
         #expect(stumbling.failures.count == 2 && names(reader) == Set(people))
         // The rules found him, and the passage is still said to be unread.
@@ -232,7 +230,7 @@ struct ReadingTests {
         await session.close()
 
         stumbling.recover()
-        let again = BookReader(try desk.open(project), model: model, conditions: Weather(), pace: pace)
+        let again = BookReader(try desk.open(project), model: model, conditions: Weather(), pace: .hurried)
         try await wait { again.reading?.isComplete == true && again.isAtRest }
         #expect(names(again) == Set(people))
         await again.close()
@@ -262,7 +260,7 @@ struct ReadingTests {
 
     @Test(arguments: [PracticeSuggester.Mood.failing(.failed), .failing(.tooSlow), .failing(.unavailable), .stuck])
     func aModelThatStopsHalfwayKeepsWhatItSaidAndGoesOnLater(_ mood: PracticeSuggester.Mood) async throws {
-        let session = try desk.open(book), suggester = PracticeSuggester(mood, after: 5), reader = BookReader(session, suggester)
+        let session = try desk.open(book), suggester = PracticeSuggester(mood, after: 5), reader = BookReader(session, suggester, pace: .impatient)
         let expected: ModelState = mood == .failing(.unavailable) ? .busy : .notAnswering
         try await wait { reader.reading?.model == expected && !reader.reading!.record.entities.isEmpty }
         #expect(!reader.reading!.isComplete)
@@ -288,6 +286,41 @@ struct ReadingTests {
         try await wait { again.isAtRest }
         #expect(suggester.asked == asked && !again.reading!.gaps.isEmpty)
         await again.close()
+    }
+
+    /// Takes a chapter at once, and won't read anything with these words in it.
+    private struct Picky: NameSuggester {
+        let good = PracticeSuggester(), wordsAtOnce: Int, words: String
+        var fingerprint: String { good.fingerprint }
+        func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
+            let answer = try await good.suggest(request)
+            if request.passage.contains(words) { throw ModelProblem.refused }
+            return answer
+        }
+    }
+
+    /// Asked about a chapter at once, a model that won't read one passage of it is asked about the others alone.
+    @Test func aPassageItRefusesTakesNoNeighbourAlong() async throws {
+        let words = "Nobody would print this.", section = book.outline.all[1]
+        var project = book, ids = IdentityMaker(Dice(9))
+        try project.type(words + " ", replacing: 0..<0, in: section, ids: &ids)
+        func read(_ desk: Desk, _ picky: Picky) async throws -> BookReading {
+            let model = ReadingModel(names: picky, phrases: PracticeSorter(PracticeSuggester()))
+            let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: .hurried)
+            try await wait { reader.isAtRest }
+            let reading = try #require(reader.reading)
+            await session.close()
+            return reading
+        }
+        let one = Picky(wordsAtOnce: 0, words: words), many = Picky(wordsAtOnce: 100_000, words: words), other = try Desk()
+        let alone = try await read(other, one), together = try await read(desk, many)
+        #expect(together.gaps.count == 1 && together.gaps == alone.gaps && together.gaps[0].reason == .refused)
+        #expect(together.difference(from: alone).isEmpty)
+        #expect(many.good.asked < one.good.asked)
+        // After the next launch it isn't asked again, with its neighbours or without.
+        let asked = many.good.asked
+        #expect(try await read(desk, many).gaps == together.gaps)
+        #expect(many.good.asked == asked)
     }
 
     @Test func strangeAnswersPutNobodyInTheBook() async throws {
@@ -341,9 +374,7 @@ struct ReadingTests {
 
     @Test func closingDoesNotWaitForTheModel() async throws {
         let session = try desk.open(book), suggester = PracticeSuggester(.stuck)
-        var pace = ReadingPace.hurried
-        pace.limits.timePerPiece = .seconds(30)
-        let reader = BookReader(session, suggester, pace: pace)
+        let reader = BookReader(session, suggester)
         try await wait { suggester.asked > 0 }
         let start = ContinuousClock.now
         await session.close()

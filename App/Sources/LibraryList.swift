@@ -223,7 +223,7 @@ extension LibraryListController: NSTableViewDataSource, NSTableViewDelegate {
         fill(cell, project)
         cell.onHelp = { [weak self] in self?.withProject(project.id) { $0.help($1) } }
         cell.onStop = { [weak self] in self?.opening[project.id]?.cancel() }
-        cell.makeMenu = { [weak self] in self?.menu(for: project.id) ?? NSMenu() }
+        cell.makeMenu = { [weak self] in self?.items(for: project.id) ?? [] }
         cell.spokenActions = { [weak self] in self?.spokenActions(project.id) ?? [] }
         return cell
     }
@@ -264,6 +264,9 @@ extension LibraryListController: NSTableViewDataSource, NSTableViewDelegate {
 final class LibraryTable: NSTableView {
     enum Key { case open, takeOff, trash }
     var onKey: (Key) -> Bool = { _ in false }
+
+    /// A right click where there is no row opens nothing.
+    override func menu(for event: NSEvent) -> NSMenu? { super.menu(for: event)?.unlessEmpty }
 
     override func keyDown(with event: NSEvent) {
         let isCommand = event.modifierFlags.contains(.command)

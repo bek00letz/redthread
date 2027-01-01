@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 
 /// What was found in one telling. It holds ranges and numbers of pieces, and no words of its own.
 public struct IdeaReading: Sendable {
@@ -61,7 +62,7 @@ public struct IdeaReading: Sendable {
 
     public struct Unread: Hashable, Sendable {
         public var pieces: Range<Int>
-        public var problem: IdeaProblem
+        public var problem: ModelProblem
     }
 
     public var told: Told

@@ -30,6 +30,9 @@ enum Rehearsal {
     /// How many seconds a side of the window takes to come, so that it can be looked at on its way.
     static var slowness: Double? { value("RehearsalSlowly").flatMap(Double.init) }
 
+    /// Whether models can be added, from a service that is made up (`RehearsedService`).
+    static var wantsModels: Bool { value("RehearsalModels") != nil }
+
     /// What helps with reading. Nobody, so that every Mac finds the same.
     static var model: ReadingModel?
 

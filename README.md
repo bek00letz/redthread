@@ -10,7 +10,7 @@ As you write, it keeps its own record of the story: who is in it, where it happe
 
 - **It doesn't write your book for you.** Models may read, take notes and, when you ask, suggest another way to put something you wrote. There is no "write this for me" button.
 - **Your book stays yours.** Projects are ordinary files on your Mac. No accounts, analytics or tracking.
-- **Nothing is sent anywhere** unless you turn on an online model for that project.
+- **Nothing is sent anywhere** unless you say yes to an online model for that book and service.
 - **Nothing changes behind your back.** Large changes come with a preview, one undo and a version to go back to.
 
 ## Where to look

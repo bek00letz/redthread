@@ -28,13 +28,13 @@ struct RenameTests {
         let story = try Story("Marta Vance sat. Marta slept.", rename: names)
         var entity = try #require(await story.record().entity(story.item))
         entity.names += ["Mrs. Vance", "Marta", "Tilly"].map { FoundName($0, .author) }
-        let forms = Dictionary(NewName(for: entity, to: "Edda van Holm").forms.map { ($0.old, $0) }, uniquingKeysWith: { first, _ in first })
+        let forms = Dictionary(NewName(for: entity, in: StoryRecord(), to: "Edda van Holm").forms.map { ($0.old, $0) }, uniquingKeysWith: { first, _ in first })
         #expect(forms["Marta Vance"]?.new == "Edda van Holm")
         #expect(forms["Marta"]?.new == "Edda" && forms["Vance"]?.new == "van Holm")
         #expect(forms["Mrs. Vance"]?.new == "Mrs. van Holm")
         #expect(forms["Tilly"]?.role == .other && forms["Tilly"]?.new == nil)
         // One new word says nothing about the surname.
-        #expect(NewName(for: entity, to: "Edda").forms.first { $0.old == "Vance" }?.new == nil)
+        #expect(NewName(for: entity, in: StoryRecord(), to: "Edda").forms.first { $0.old == "Vance" }?.new == nil)
     }
 
     @Test("A name of unknown kind is found and renamed whole, and nobody guesses at a first name")
@@ -43,13 +43,41 @@ struct RenameTests {
         let record = await story.record(adding: [.init("Corrin Vale", as: .unknown)])
         let entity = try #require(record.entities.first { $0.label == "Corrin Vale" })
         #expect(entity.kind == .unknown)
-        let name = NewName(for: entity, to: "Edda Holm")
+        let name = NewName(for: entity, in: StoryRecord(), to: "Edda Holm")
         #expect(name.forms == [NameForm(.full, "Corrin Vale", to: "Edda Holm")])
         let plan = Renamer.withKnownWords.plan(name, in: story.project, record: record)
         #expect((plan.sure + plan.look).map(\.new) == ["Edda Holm", "Edda Holm"])
     }
 
     // MARK: What becomes of the words
+
+    /// The page shows MARTA. The book says "Marta", so it is a name like any other.
+    @Test("The names above the lines of a script are renamed as they were typed, also in a novel", arguments: [FormID.screenplay, .novel])
+    func inAScript(_ form: FormID) async throws {
+        var story = try Story("Marta Vance waits.\nMarta\nI said no.\nMarta (V.O.)\nNever.", rename: names, only: settled, form: form)
+        let kinds: [BlockKind] = [.action, .cue, .dialogue, .cue, .dialogue]
+        for id in story.project.outline.all {
+            var section = try #require(story.project.sections[id])
+            let old = section.blocks
+            #expect(old.count == kinds.count)
+            section = ProjectSection(header: section.header, opening: zip(old, kinds).map { TextBlock(id: $0.id, kind: $1, text: ExactString($0.plainText)) })
+            try story.project.setSection(section)
+        }
+        let plan = await story.plan()
+        #expect(plan.sure.filter { $0.passage != nil }.map(\.new) == ["Edda Holm", "Edda", "Edda"])
+    }
+
+    /// The page shows MARTA, so nobody would see that one of them was left out.
+    @Test("A name typed without capitals is asked about where the page shows it in capitals", arguments: ["marta", "marta vance", "Marta vance", "marta (v.o.)"])
+    func withoutCapitals(_ cue: String) async throws {
+        var story = try Story("Marta Vance waits. Marta waits.\n\(cue)\nI said marta.", rename: names, people: "Marta Vance; Marta", only: settled, form: .screenplay)
+        var section = try #require(story.project.sections[story.project.outline.all[0]])
+        section = ProjectSection(header: section.header, opening: zip(section.blocks, [BlockKind.action, .cue, .dialogue]).map { TextBlock(id: $0.id, kind: $1, text: ExactString($0.plainText)) })
+        try story.project.setSection(section)
+        let plan = await story.plan(), above = (plan.sure + plan.look).filter { $0.place == .block(section.blocks[1].id) }
+        #expect(!above.isEmpty && above.allSatisfy { $0.new?.lowercased().hasPrefix("edda") ?? false }, "\(above)")
+        #expect(!(plan.sure + plan.look).contains { $0.place == .block(section.blocks[2].id) })
+    }
 
     @Test("Possessives, capitals and the kind of apostrophe are kept")
     func newWords() async throws {
@@ -173,12 +201,18 @@ struct RenameTests {
         #expect(await story.plan().look.contains { $0.new?.hasSuffix("Holm") ?? false })
     }
 
+    @Test("Where the memory has them, a date is asked about too")
+    func maybeADate() async throws {
+        let story = try Story("It was 5 May then.", rename: "May > June", only: "May"), plan = await story.plan()
+        #expect(plan.look.count == 1 && plan.look.allSatisfy { $0.reasons.first == .date && $0.new == "June" })
+    }
+
     @Test("Other words are left alone, with the reason")
     func leftAlone() async throws {
         let rename = "Rose Hale > Agnes Orme; Rose > Agnes"
         #expect(try await reasons("The Rosemary grew.", rename, only: "Rose") == [.insideAnotherWord])
         #expect(try await reasons("Then she rose again.", rename, only: "Rose") == [.withoutCapital])
-        #expect(try await reasons("It was 5 May then.", "May > June", only: "May") == [.date])
+        #expect(try await reasons("It was 5 May then. It was 6 May when they met.", "Marta > Edda; May > June", people: "Marta", only: "Marta") == [.date, .date])
         #expect(try await reasons("Then Tilly slept.", "Marta > Edda; Tilly > ", only: "Tilly") == [.kept])
     }
 
@@ -246,6 +280,22 @@ struct RenameTests {
         var untouched = story.project
         try plan.apply(plan.sure, to: &untouched)
         #expect(untouched.board == story.project.board)
+    }
+
+    @Test("A label is the author's own word like a note, also with only a part of the name, and what speaks against it is asked")
+    func labels() async throws {
+        var story = try Story("Marta slept.", rename: names, only: settled)
+        let ids = ["Marta’s week", "Marta Vance, again", "Rosemary", "The Marta"].map { story.project.addLabel(name: ExactString($0), color: .palette("sky"), ids: &story.ids) }
+        let plan = await story.plan()
+        #expect(plan.ownNotes.map(\.place) == ids.prefix(2).map(TextPlace.labelName) && plan.ownNotes.map(\.new) == ["Edda’s", "Edda Holm"])
+        #expect(plan.look.map(\.place) == [.labelName(ids[3])])
+        func labels(after entries: [RenamePlan.Entry]) throws -> [String] {
+            var project = story.project
+            try plan.apply(entries, to: &project)
+            return project.labels.filter { ids.contains($0.id) }.map(\.name.string)
+        }
+        #expect(try labels(after: plan.sure + plan.ownNotes) == ["Edda’s week", "Edda Holm, again", "Rosemary", "The Marta"])
+        #expect(try labels(after: plan.sure + plan.ownNotes.dropFirst()) == ["Marta’s week", "Edda Holm, again", "Rosemary", "The Marta"])
     }
 
     @Test("A plan for a text that has changed changes nothing")

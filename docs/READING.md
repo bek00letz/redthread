@@ -43,7 +43,7 @@ Plain rules take seconds and show no progress.
 
 `reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. It changes nothing about what the rules find. `gaps` lists what no model has read as it is now, also where the rules found somebody.
 
-A model is a value of `ReadingModel`: something that names, something that sorts phrases, and its state. Another model is another value. `secondOpinion` is the place for the engine. Neither is built.
+A model is a value of `ReadingModel`: something that names, something that sorts phrases, its state, and the line in which the reading waits for its turn. `ReadingModel(_:)` makes one from any `SharedModel` ([MODELS.md](MODELS.md#6-under-it)). There is only Apple's yet. All open books share its line, so it has one question at a time, and what the author asks for themselves goes first. `secondOpinion` is the place for the engine, which isn't built.
 
 What the model refuses is not asked again until the words or the model change. What fails is asked a second time, and what fails twice waits for the next launch. After three failures in a row it rests for a minute.
 
@@ -60,6 +60,7 @@ What the model refuses is not asked again until the words or the model change. W
 | Is everyone called this one person? | yes. For several people the app opens the list below, and nothing is kept before that | `only-one`, `mention` |
 | Which Tom is this? | each of them | `mention` |
 | Is this place inside that one? | yes, no | `inside`, `not-inside` |
+| Is she his sister? | yes, no. "Don't ask this" holds for everything the two may be to each other | `related`, `not-related` |
 | Whose is this? | one of them, not theirs, says nothing about anyone | `fact`, `not-about`, `misread` |
 | Two facts that don't fit | both are right | `still-fits` |
 | Dates or ages that don't fit | that's how it should be, or one of them is no date | `still-fits`, `not-a-date` |
@@ -113,9 +114,28 @@ An answer settles its question, and so does "don't ask this". One rule in `Settl
 
 ## The file on this Mac
 
-One file for each project in `Readings`, with a version. It holds names, words that look like one and how often each is used how, the identity each was given, one word for the kind of each phrase, and fingerprints of passages. No sentences. A damaged file, or one of another version or project, is read again from nothing.
+One file for each project in `Readings`, with a version. It holds names, words that look like one and how often each is used how, the identity each was given, one word for the kind of each phrase, who a model tied to whom with the place of the words, and fingerprints of passages. No sentences. A damaged file, or one of another version or project, is read again from nothing.
 
 It goes when the project is thrown away, with a name or without. Taking a project off the library's list leaves it, like the caret's place, because that can be undone.
+
+## Who is who in a whole novel
+
+`Tools/WhoIsWho/run.py novel.txt` lets the app read a novel with the rules alone and compares what it would ask with the right answers in `Tools/WhoIsWho/answers`. It takes a file as Project Gutenberg gives it. The answers are written from knowledge of the novel before anybody has seen what the app says of it, and are not changed to suit it. Only where the novel itself proves one wrong is it corrected.
+
+A question is right if yes would be, for the names on both cards as they are. A card with two people on it is right about nobody.
+
+| Right, wrong | Who is who | Family | Cards with two people |
+|---|--:|--:|--:|
+| *Sense and Sensibility*, **read for the first time** | **7, 6** | **2, 3** | **7** |
+| The same, after its mistakes were looked at | 11, 3 | 7, 0 | 1 |
+| *Pride and Prejudice*, with which the rules were made, before that | 17, 3 | 6, 0 | 3 |
+| The same, after | 19, 1 | 6, 0 | 1 |
+
+The first row is the honest one. From then on that novel counts as seen, so how good the rules are now, only another one can say. Before a card with two people counted as wrong, the first and the third row were 10 and 3, and 20 and 0. Four of the seven in the second row are wives by name, which nobody is asked about.
+
+A name that two people have flatters still: "Is Mr. Ferrars Mr. Robert Ferrars?" is right by the names, though the book mostly means his brother. What is left wrong there is a boy called Harry who may be Henry, a family name alone, and a servant called Thomas on the card of Thomas Palmer.
+
+**Who is what to whom** is measured by `Tools/WhoIsWho/ties.py novel.txt`, with the same answers. It counts apart what is shown, what is only asked, and what is missed. With the name of a model behind it, that model reads as well: `ties.py novel.txt apple`. That takes long and is only ever run by hand. The numbers are in [FACTS.md](FACTS.md#who-is-what-to-whom).
 
 ## Measured
 

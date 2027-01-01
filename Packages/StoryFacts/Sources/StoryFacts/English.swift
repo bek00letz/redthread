@@ -50,8 +50,6 @@ extension FactLanguage {
                 list("person child baby friend neighbour neighbor stranger doctor captain priest teacher sergeant officer cousin colleague "
                     + "driver nurse servant cook clerk guard soldier cat dog horse bird doll statue somebody someone")
             ),
-            // The pronoun a title gives away.
-            "title": joined(list("mr sir lord master monsieur herr signor señor", "he"), list("mrs ms miss lady dame madame mademoiselle frau signora señora", "she")),
             // Words that may stand before a name without making it another.
             "beforeName": list("old young poor little dear big"),
             // Capitals that are nobody's name.
@@ -153,6 +151,9 @@ extension FactLanguage {
                 child: children; parent: parents; twin: twin twins; orphan: orphan; bride: bride; groom: bridegroom; fiancé: fiancé fiancée; \
                 grandson: grandson; granddaughter: granddaughter; stepmother: stepmother; stepfather: stepfather
                 """),
+            // Beside describing words and numbers, all that a plain statement has before the word for a relative: which one it is.
+            "whichOne": list("elder eldest older oldest younger youngest first second third middle only late own twin half full step foster adopted adoptive "
+                + "surviving remaining maternal paternal widowed married unmarried"),
             // To have one of these at all says how somebody looks.
             "beard": list("beard moustache mustache"),
             "clothes": list("coat coats overcoat jacket hat cap scarf scarves gloves boots shoes shirt dress skirt suit trousers apron uniform spectacles "

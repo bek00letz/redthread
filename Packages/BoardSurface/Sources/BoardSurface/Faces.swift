@@ -11,7 +11,7 @@ enum Detail: Hashable {
 
     /// - Parameter shown: its size in the view.
     init(zoom: CGFloat, shown: CGSize, textSize: CGFloat = 1) {
-        self = zoom >= 0.62 * textSize ? .full : shown.height >= 22 * textSize && shown.width >= 56 * textSize ? .name : .sign
+        self = zoom >= 0.62 * textSize ? .full : shown.height >= 18 * textSize && shown.width >= 56 * textSize ? .name : .sign
     }
 }
 
@@ -103,10 +103,10 @@ struct FaceDrawing {
     }
 
     private func name(_ card: BoardCard, _ rect: CGRect, _ colors: CardColors, _ zoom: CGFloat) {
-        let ink = ink(card, colors), size = min(11 * textSize / zoom, rect.height * 0.42), edge = min(12, rect.height * 0.16)
+        let ink = ink(card, colors), size = min(11 * textSize / zoom, rect.height * 0.5), edge = min(12, rect.height * 0.16)
         let sign = size * 1.15, middle = rect.midY
-        icon(card.icon, in: CGRect(x: rect.minX + edge, y: middle - sign / 2, width: sign, height: sign), ink, size: sign * 0.9)
-        let start = rect.minX + edge + sign * 1.3, font = NSFont.systemFont(ofSize: size, weight: .semibold), room = rect.maxX - edge - start
+        if card.showsKind { icon(card.icon, in: CGRect(x: rect.minX + edge, y: middle - sign / 2, width: sign, height: sign), ink, size: sign * 0.9) }
+        let start = rect.minX + edge + (card.showsKind ? sign * 1.3 : 0), font = NSFont.systemFont(ofSize: size, weight: .semibold), room = rect.maxX - edge - start
         var name = card.name
         // A first name says more than a name cut off.
         if let short = card.shortName, NSAttributedString(string: name, attributes: [.font: font]).size().width > room { name = short }
@@ -148,7 +148,7 @@ struct CardLines: Equatable {
     @MainActor init(_ card: BoardCard, in size: CGSize) {
         let room = size.height - 6, last = card.ended ?? card.detail
         var height = name
-        if height + 16 <= room { showsKind = true; height += 16 }
+        if card.showsKind, height + 16 <= room { showsKind = true; height += 16 }
         if !last.isEmpty, height + 16 <= room { below = last; height += 16 }
         let width = NSAttributedString(string: card.name, attributes: [.font: Self.nameFont]).size().width
         if width > size.width - 2 * Self.edge, height + 17 <= room { name += 17; height += 17 }

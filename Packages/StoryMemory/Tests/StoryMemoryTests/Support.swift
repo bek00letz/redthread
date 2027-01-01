@@ -29,13 +29,15 @@ struct FakeModel: NameSuggester {
 
 /// Counts what it is asked, and can answer in any way at all.
 final class Asked: NameSuggester {
-    let fingerprint = "asked"
+    let fingerprint = "asked", wordsAtOnce: Int
     private let passages = Mutex<[String]>([])
     private let answer: @Sendable (SuggestionRequest) async throws -> Suggestion
 
-    init(_ answer: @escaping @Sendable (SuggestionRequest) async throws -> Suggestion) { self.answer = answer }
+    init(atOnce wordsAtOnce: Int = 0, _ answer: @escaping @Sendable (SuggestionRequest) async throws -> Suggestion) {
+        (self.wordsAtOnce, self.answer) = (wordsAtOnce, answer)
+    }
 
-    convenience init(_ model: FakeModel) { self.init { try await model.suggest($0) } }
+    convenience init(_ model: FakeModel, atOnce wordsAtOnce: Int = 0) { self.init(atOnce: wordsAtOnce) { try await model.suggest($0) } }
 
     /// The passages asked about since last time.
     func take() -> [String] {

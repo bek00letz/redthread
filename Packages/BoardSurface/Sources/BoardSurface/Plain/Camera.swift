@@ -75,6 +75,19 @@ struct Camera: Equatable {
         CGRect(origin: toBoard(.zero), size: CGSize(width: size.width / zoom, height: size.height / zoom))
     }
 
+    /// The part of the board that nothing else covers.
+    func visibleFree(_ margins: Margins) -> CGRect {
+        CGRect(origin: toBoard(CGPoint(x: margins.left, y: margins.top)), size: CGSize(
+            width: max(size.width - margins.left - margins.right, 0) / zoom, height: max(size.height - margins.top - margins.bottom, 0) / zoom
+        ))
+    }
+
+    /// Whether it has room between what covers the view, as large as it is seen now.
+    func isRoomy(for rect: CGRect, _ margins: Margins, around: CGFloat = 24) -> Bool {
+        let free = visibleFree(margins).size
+        return rect.width + 2 * around / zoom <= free.width && rect.height + 2 * around / zoom <= free.height
+    }
+
     /// Closer or further, with what is under the pointer staying there.
     func zoomed(to zoom: CGFloat, at place: CGPoint) -> BoardViewport {
         let still = toBoard(place)
@@ -95,6 +108,18 @@ struct Camera: Equatable {
             ),
             zoom: zoom
         )
+    }
+
+    /// Everything in sight, unless it would be too small to read. Then the beginning of it, at the top and on the left.
+    func beginning(_ rect: CGRect, least: CGFloat, actual: CGFloat = 1, margins: Margins = Margins(), around: CGFloat = 40) -> BoardViewport {
+        var all = fitting(rect, actual: actual, margins: margins, around: around)
+        guard all.zoom < least else { return all }
+        let across = size.width - margins.left - margins.right - 2 * around, down = size.height - margins.top - margins.bottom - 2 * around
+        all.center = CGPoint(x: rect.midX + (margins.right - margins.left) / 2 / least, y: rect.midY + (margins.bottom - margins.top) / 2 / least)
+        if rect.width * least > across { all.center.x = rect.minX + (size.width / 2 - margins.left - around) / least }
+        if rect.height * least > down { all.center.y = rect.minY + (size.height / 2 - margins.top - around) / least }
+        all.zoom = least
+        return all
     }
 
     /// The shortest way to bring something into sight. Where it is already, nothing moves.

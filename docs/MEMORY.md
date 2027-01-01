@@ -33,6 +33,7 @@ With `isAsking: false` it asks nothing and lists in `open` what is left, for who
 - **A model alone never joins two names.** It can support a rule, lower its certainty, or become a question.
 - **A second opinion can support or question a link.** Draftline's engine can take that part later.
 - **A title never decides who someone is.** "Mrs. Lee" beside Ann Lee is a question.
+- **A title does say who someone is not.** Two titles that can't belong to one person never share a card: "Mr. John Vance" and "Mrs. John Vance", "Herr" and "Frau", and "Sir Robert" and Mr. Robert Vance. `TitleWords.swift` has the titles of each language and whom they speak of, and is the only place that does.
 - **Two people may share a name.** The text can say so, or the author ([below](#several-with-one-name)).
 - **People in separate worlds are never joined.** Title pages, dedications, epigraphs, forewords, acknowledgements and notes are not read.
 - **Identities** come from the project's item, then the last reading, then the words themselves. Two that were one for a while each get their own back.
@@ -190,11 +191,41 @@ Both ways were scored on 49 short invented passages, 38 of them dark: crime, war
 - The model is no longer asked which place is inside another. It never gave one that was right in these stories, and the rules read it from the text.
 - It still misses titles without a name ("the abbess", "the librarian"), pet names ("Nelly-bell") and "Pippa" for Philippa.
 
+## Who may be one person
+
+The memory goes by how names are written. `WhoIsWho` in `Packages/StoryFacts` goes over what it asks, because by then it is known whom the book calls "she" and who has a mother. It joins nothing. A question whose answer anybody can see is worse than none, so in doubt nothing is asked.
+
+| Asked | Not asked |
+|---|---|
+| "Lizzy" and Elizabeth, "Gus Fenn" and August Fenn: a short form the table in `PersonName.swift` knows | They have different family names, or one sentence names both. "Elizabeth, called Lizzy" doesn't count |
+| "Mr. Darrow" and Edmund Darrow | He and she, "Lady" and "Miss", "Miss" and "Mrs.", the wives of two men |
+| "Darrow" alone, and whoever it was found to mean elsewhere | Named side by side ("Ann and Miss Lee"), or together in more than four sentences |
+| "Miss de Bourgh" and "Miss De Bourgh" | "Mr. Lee" and Tom Lee, if Tom has a father in the book. "Mrs. Lee" and Ann, if there is a Miss Lee who may be Ann |
+| "Mrs. Tobin Hale" and Tobin Hale, if nobody knows whether Tobin is she | "Eliza Crane" and "Betty", if nobody in the book is called Elizabeth and they share no family name |
+
+**Whose name is it?** "Mrs. Charlotte Vance" is Charlotte. "Mrs. John Vance" is John's wife, because John is a man's name, or because the book has a "Mr. John Vance" or calls John Vance "he". She has a card of her own, and John is none of her names. Where that is unclear it is asked.
+
+**A bare name** that several have goes by chapter to the only one who is written there with it. "Lydia" is no sign that "Wickham" is she, and whoever is only ever "Mrs. Vance" or "Sir John" isn't taken for Vance or John.
+
+- More than three to choose from is no question. A name several share that stands only once is none either.
+- `PersonName` also has a short list of first names that are nearly always a woman's or a man's. It counts only where neither a title nor the book shows it.
+- "Colonel Fitzwilliam" is no longer joined to Fitzwilliam Darcy: such titles go with a family name.
+- What a model said and names in two alphabets are asked as before.
+
+| Questions with a right answer among them, and without | Before | Now |
+|---|--:|--:|
+| "Pride and Prejudice", on which this was worked out | 15, 10 | 19, 1 |
+| Eight invented stories, 63 passages and openings of three novels | 12, 10 | 12, 5 |
+
+Of the second row the first score was not taken down apart, and three rules came after it, so it flatters too. The 15 and 10 were counted in the older, kinder way. The first novel that nobody had tried is in [READING.md](READING.md#who-is-who-in-a-whole-novel).
+
+**Family.** What people are to each other, and when that is shown or asked, is in [FACTS.md](FACTS.md#who-is-what-to-whom).
+
 ## What it cannot do yet
 
 - **Two people with the same name** are joined as likely when nothing in the text says there are two. The author can say so on the card.
 - The words that tell people with one name apart are known in English only.
-- **A nickname with a surname** ("Gus Fenn" for August Fenn) is not linked and not asked about.
+- **A nickname is never linked.** "Gus Fenn" and August Fenn are asked about, if the table of short forms has the name ([below](#who-may-be-one-person)). A nickname that comes from nothing in the name ("Stubbs") is not.
 - Title, date and containment rules know English only. In other languages changed name endings are not followed.
 - A model reads scene headings and cues in scripts like other text. Only the plain rules treat them apart.
 - Changing a very long run of short paragraphs can ask about more than one piece again.

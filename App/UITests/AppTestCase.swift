@@ -110,6 +110,48 @@ class AppTestCase: XCTestCase {
         XCTAssertTrue(isTrue(), what, line: line)
     }
 
+    // MARK: Where every letter goes
+
+    /// All chapters with their titles, where the book is launched as `whole`. The page shows only one of them.
+    var wholeBook: String { app.windows.firstMatch.identifier }
+
+    /// What was before the one letter that `after` has more, or nil if that isn't all there is between them.
+    func words(before letter: Character, putInto before: String, giving after: String) -> String? {
+        let start = zip(before, after).prefix { $0 == $1 }.count
+        var expected = before
+        expected.insert(letter, at: expected.index(expected.startIndex, offsetBy: start))
+        return expected == after ? String(before.prefix(start)) : nil
+    }
+
+    enum Lands {
+        /// On the board, in a list, a field or a note: anywhere but in the book.
+        case nowhere
+        /// Right behind the last letter of the author.
+        case whereTheyWrote
+        /// In a chapter they went to.
+        case onThePage
+    }
+
+    typealias Way = (name: String, lands: Lands, go: () -> Void)
+
+    /// Goes each of these ways, and types one letter right after it.
+    /// - Parameter begun: what the author wrote last before.
+    func walk(_ ways: [Way], _ begun: String) {
+        for way in ways {
+            XCTContext.runActivity(named: way.name) { _ in
+                way.go()
+                let before = wholeBook
+                app.typeText("#")
+                guard way.lands != .nowhere else { return XCTAssertEqual(wholeBook, before, "After \(way.name) a letter went into the book") }
+                wait("After \(way.name) the letter is in the book") { self.wholeBook != before }
+                let words = words(before: "#", putInto: before, giving: wholeBook)
+                XCTAssertNotNil(words, "After \(way.name) more than one letter changed")
+                guard way.lands == .whereTheyWrote, let words else { return }
+                XCTAssertTrue(words.hasSuffix("#") || words.hasSuffix(begun), "After \(way.name) the letter is somewhere else, after: \(words.suffix(30))")
+            }
+        }
+    }
+
     /// The whole screen, because an open menu is a window of its own.
     func keepScreen(_ name: String) {
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

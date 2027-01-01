@@ -186,11 +186,7 @@ private final class WhoButton: FooterButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    @objc private func open() {
-        let menu = NSMenu()
-        menu.items = choices()
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
-    }
+    @objc private func open() { NSMenu.open(choices(), below: self) }
 }
 
 private final class NamesakeChapterCell: NSTableCellView, ListCell {

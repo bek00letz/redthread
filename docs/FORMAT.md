@@ -19,7 +19,7 @@ A project is a folder that the Finder shows as one document. Inside are plain te
 | `versions/` | Named versions of the whole project. Chapters that did not change between versions share one copy. |
 | `damaged/` | Files that could not be read, set aside when the project needed their name |
 
-**Not inside:** anything the app can work out again by reading the text. Found facts belong in a cache on each Mac. Consent to use an online model also stays on the Mac.
+**Not inside:** anything the app can work out again by reading the text. Found facts belong in a cache on each Mac. The yes to an online service, for this book, also stays on the Mac.
 
 ## How text is stored
 
@@ -107,6 +107,15 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 - What isn't known is kept and written back, whatever it is. It never makes the project a damaged part. Choosing again changes the two names and leaves the rest.
 - It is only a choice. Margins, fonts and everything else about a design are in the app ([PAGES.md](PAGES.md)).
 
+## What it was before
+
+`formerForm` in `project.json` is there when a project was made something else, such as a screenplay, and the rules alone wouldn't make it what it was: `{"form": "novel", "now": "screenplay", "sections": [], "lines": [], "scenes": []}`. Most projects never have it.
+
+- **`sections` and `lines`** are lists of `{"was": "stage-direction", "now": "action", "ids": [...]}`: the role of a section, or the kind of a paragraph. It goes back only if it is still what `now` says.
+- **`scenes`** are those that begin only because the project became a script, under the `scene` they were part of, or the section whose `opening` they were.
+- It goes when the project is again what it was. If `now` isn't the project's form, an older program changed that, and nothing in it counts.
+- It came to 1.2 later, without a new number. An older program carries it along, and what can't be read stays as it is. Identities that are gone do no harm.
+
 ## Writing history
 
 For the author only: a day, a section, the words added and removed, and the words brought in. No times, and nothing about the Mac.
@@ -149,8 +158,17 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 | `is-a` | One name, and `answer`: `person` or `place` |
 | `mention` | One passage, and the item it means as subject. The item may not be in the project yet. |
 | `inside`, `not-inside` | The inner place, then the outer |
+| `related`, `not-related` | Two people, and what they are or were taken for in `answer`. Also who they are as subjects, and the passages that say it |
+| `died` | One person who has died, by the author's word. Nothing in `answer` |
+| `stands-at` | One person, and where the author put them on a board, in `answer`: the board, two numbers, and the word for somebody without a name, such as `people 120.5 64 mother` |
 
 - A later answer to the same question replaces the earlier one. The order of the list is the order they were given.
+- **`related` and `not-related` came to 1.2 later,** without a new number. A program that doesn't know them carries them along and reads them as nothing. `OlderBuildTests` lets the builds people have show it, also for a kind that nobody writes yet.
+- **So did `died` and `stands-at`.** Neither changes what is read. Only whom the author moved has a place here. Where the app put everybody else is remembered on the Mac and is no part of the book.
+- **`answer` of `related` is a word,** and what it says is said of the first of the two.
+  - From both ends the same: `married`, `engaged`, `siblings`, `family`, `friends`, `enemies`.
+  - The first is that to the second: `parent`, `works-for`, a word for other family such as `uncle`, or any word of the author's own such as `godfather`.
+  - An answer without subjects and passages goes by the names alone. The first ones were kept like that.
 - **Names are words in the text,** not links to a card. Renaming only the card changes no answer. Renaming everywhere goes through `Project.rename`, which changes both. [RENAMING.md](RENAMING.md) says how the places are found.
 - `Packages/StoryMemory` turns these into its own type and back, in one file. `ProjectCore` knows nothing about the memory.
 
@@ -226,8 +244,9 @@ A later pin in the list lies above an earlier one. A thread has `id`, `from`, `t
 | Given since, about words it doesn't have | Goes, with the words |
 | In the old version, but replaced or taken back since | Does not return |
 | The same, but its words are not in the book now | Returns with the words. It may only have been taken back because they were gone |
+| In a version with the reason `replaced`, and not in the book now | Returns. That version is no earlier state of this one: the two went on apart, so nobody took it back. Where both say something of the same, the version counts |
 
-- "Has the words" means: every passage is in the same paragraph, at its place or as the only one like it, and every name is written somewhere in the text or on a card.
+- "Has the words" means: every passage is in the same paragraph, at its place or as the only one like it, and all the words of every name are written in one paragraph or on one card, with whatever capitals and accents.
 - What there was is saved as a version first, so nothing in this table is lost, and one undo takes it all back.
 - Cards, kinds and labels are those of the old version. Bringing back a single chapter changes no answer.
 
@@ -440,7 +459,7 @@ New in 1.2: `manifest.json` has two lists for this. They are written in one step
 - **What an older program does with a new field** when it edits: a field on a scene, section, item or decision stays with that record, and is copied when the scene or section is duplicated. A field on a paragraph is copied to both halves when the paragraph is split, so nothing that must be unique belongs there. Passages follow the words only in `decisions`.
 - **A new field is written after all those that were there before,** where an older program writes what it doesn't know. So the file stays the same, byte for byte, whoever saves it.
 - Anything a new version adds is tested both ways, as in `FormatChangeTests`: a real file from the older version, and the same edits made with and without knowing the new fields.
-- **No book may become unreadable or read-only for a build that people have.** `Tools/OlderBuild/run.py` takes those builds' own file code from git, lists them in `builds.txt`, and lets them take turns with this one on the same books.
+- **No book may become unreadable or read-only for a build that people have.** `Tools/OlderBuild/run.py` takes those builds' own code for files and for reading from git, lists them in `builds.txt`, and lets them take turns with this one on the same books.
 - A new element inside text must have its own identity in `id`, so copying can replace it.
 
 ### What each version added

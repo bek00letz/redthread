@@ -3,6 +3,7 @@
 //   swift run -c release TryNames            the marked texts, with everything that went wrong
 //   swift run -c release TryNames <file> [language]     the names in a text of your own, and how long it took
 import Foundation
+import LanguageModels
 import PracticeStories
 import ProjectModel
 import StoryMemory
@@ -15,7 +16,7 @@ struct Replay: NameSuggester {
     }
 
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
-        guard let answer = entries.first(where: { $0.passage == request.passage })?.answer else { throw SuggesterProblem.refused }
+        guard let answer = entries.first(where: { $0.passage == request.passage })?.answer else { throw ModelProblem.refused }
         return answer
     }
 }

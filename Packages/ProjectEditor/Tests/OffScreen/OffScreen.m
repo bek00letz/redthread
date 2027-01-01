@@ -32,12 +32,22 @@ static IMP replace(Class class, SEL selector, id body) {
 - (BOOL)isVisible { return YES; }
 @end
 
-NSWindow *OffScreenSeenWindow(NSSize size) {
-    NSWindow *window = [[SeenWindow alloc] initWithContentRect:(NSRect){NSZeroPoint, size} styleMask:NSWindowStyleMaskTitled
-                                                       backing:NSBackingStoreBuffered defer:NO];
+@interface KeyWindow : SeenWindow
+@end
+
+@implementation KeyWindow
+- (BOOL)isKeyWindow { return YES; }
+@end
+
+static NSWindow *windowOf(Class class, NSSize size) {
+    NSWindow *window = [[class alloc] initWithContentRect:(NSRect){NSZeroPoint, size} styleMask:NSWindowStyleMaskTitled
+                                                  backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
     return window;
 }
+
+NSWindow *OffScreenSeenWindow(NSSize size) { return windowOf(SeenWindow.class, size); }
+NSWindow *OffScreenKeyWindow(NSSize size) { return windowOf(KeyWindow.class, size); }
 
 // MARK: The clipboard
 

@@ -25,7 +25,7 @@ struct NameLanguage: Sendable {
     var mayBePlaces: Set<String> = []
     /// "Upper Sallow", "Port Amity".
     var placeOpenings: Set<String> = []
-    /// Titles before a name, beyond those of `LanguageRules`.
+    /// Titles before a name, from `TitleWords`.
     var titles: Set<String> = []
     /// "Mother" and "Papa" are names where they stand alone with a capital.
     var family: Set<String> = []
@@ -53,7 +53,7 @@ struct NameLanguage: Sendable {
         let code = String(language.lowercased().prefix { $0 != "-" && $0 != "_" })
         var rules = table[code] ?? NameLanguage()
         rules.isKnown = table[code] != nil
-        rules.titles.formUnion(LanguageRules.titles)
+        rules.titles = LanguageRules.titles(in: [code])
         rules.places.formUnion(streets)
         return rules
     }
@@ -96,14 +96,13 @@ struct NameLanguage: Sendable {
                 street road lane avenue square quay pier harbour harbor bay island isle river lake sea mountain mountains valley forest \
                 bridge station hotel inn tavern cottage manor abbey cathedral chapel school hospital farm market museum library city town \
                 village county pass creek canal strait ocean desert palace airport cemetery club theatre theater café university college \
-                prison lodge barracks ridge moor cliff cliffs lighthouse sands shore quarry docks alley terrace crescent
+                prison lodge barracks buildings ridge moor cliff cliffs lighthouse sands shore quarry docks alley terrace crescent
                 """),
             mayBePlaces: words("""
                 hill hills wood woods priory grange park house hall castle church mill mills court cross gate gardens garden green common water sound \
                 point head marsh heath field fields beach row yard ford end grove well wells tower rock falls banks port mount
                 """),
             placeOpenings: words("castle upper lower north south east west port mount fort cape lake new saint st great little"),
-            titles: words("nurse magistrate commodore bishop abbot abbess canon cardinal mayor squire marshal vicar friar midwife brigadier warden"),
             family: words("mother father mum mummy mom mommy mama mamma papa dad daddy pa ma grandma grandpa granny gran nana nan grandmother grandfather auntie"),
             never: words("""
                 i he she it we you they him her his hers its our ours your yours their theirs me my mine us them who whom whose what which \
@@ -152,7 +151,6 @@ struct NameLanguage: Sendable {
                 euer eure im am zum zur vom beim ins ans aufs dieser diese dieses diesen diesem jeder jede jedes jeden jedem welcher welche \
                 viele alle beide zwei drei vier fünf mehr viel wenig
                 """),
-            titles: words("herrn pfarrer doktor onkel tante schwester bruder pater kommissar hauptmann leutnant oberst fräulein meister"),
             never: words("gott herr herrn frau mutter vater ich du er sie es wir ihr niemand jemand jeder keiner alles nichts ja nein")
         ),
         "fr": NameLanguage(
@@ -160,7 +158,6 @@ struct NameLanguage: Sendable {
             acting: words("sourit hocha pensa savait regarda rit pleura haussa soupira"),
             inside: words("à vers dans près"), articles: words("le la les un une des du au aux"),
             places: words("rue place hôtel café pont quai"),
-            titles: words("m mme mlle monsieur madame mademoiselle docteur père oncle tante capitaine maître abbé soeur sœur"),
             family: words("maman papa mamie papi"),
             never: words("dieu noël pâques je tu il elle on nous vous ils elles ce cela ça qui que quoi personne tout rien oui non bible seigneur")
         ),
@@ -169,7 +166,6 @@ struct NameLanguage: Sendable {
             acting: words("sonrió asintió pensó sabía miró rió lloró"),
             inside: words("en hacia"), articles: words("el la los las un una unos unas del al"),
             places: words("calle plaza"),
-            titles: words("don doña señor señora señorita doctor doctora padre tío tía capitán"),
             family: words("mamá papá abuela abuelo"),
             never: words("dios navidad yo tú él ella nosotros ellos ellas usted ustedes nadie alguien todo nada sí no biblia")
         ),
@@ -178,7 +174,6 @@ struct NameLanguage: Sendable {
             acting: words("sorrise annuì pensò sapeva guardò rise pianse"),
             inside: words("a verso"), articles: words("il lo la i gli le un uno una del della al alla dal dalla nel nella"),
             places: words("via piazza"),
-            titles: words("signor signora signorina dottor dottoressa don donna zio zia padre capitano"),
             family: words("mamma papà nonna nonno"),
             never: words("dio natale pasqua io tu lui lei noi voi loro nessuno qualcuno tutto niente sì no bibbia")
         ),
@@ -187,7 +182,6 @@ struct NameLanguage: Sendable {
             acting: words("sorriu assentiu pensou sabia olhou riu chorou"),
             inside: words("em para"), articles: words("o a os as um uma do da dos das no na ao à"),
             places: words("rua praça"),
-            titles: words("dom dona senhor senhora doutor doutora padre tio tia capitão"),
             family: words("mamã mamãe papá papai avó avô"),
             never: words("deus natal páscoa eu tu ele ela nós vós eles elas você vocês ninguém alguém tudo nada sim não bíblia")
         ),

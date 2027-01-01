@@ -31,11 +31,13 @@ extension ProjectSplitController {
         // A title page makes itself from the title and the author, so there is nothing to write yet. Whatever stands in
         // the page's place stays there, and the author sees it come in the sidebar.
         let staysCovered = isPageCovered && offer.role == .titlePage
+        // After the chapter they are in, also if they only read it.
+        let from = reading.place?.section ?? editor?.section
         if !staysCovered { showPage() }
         editor?.finishTyping()
         rememberPlace()
         do {
-            let new = try session.add(offer, from: editor?.section, at: editor?.selection)
+            let new = try session.add(offer, from: from, at: editor?.selection)
             if editor == nil { makeEditor(new) }
             if staysCovered { return }
             editor?.show(new)
@@ -178,6 +180,7 @@ extension ProjectSplitController {
     }
 
     private func step(_ change: Int) {
+        if reading.isOpen { return reading.neighbour(change).map { open(.section($0), isClick: true) } ?? NSSound.beep() }
         guard let next = neighbour(change) else { return }
         showPage()
         editor?.show(next)
@@ -220,8 +223,8 @@ extension ProjectSplitController {
             menuItem?.title = isInspectorShown ? "Hide inspector" : "Show inspector"
             return true
         case #selector(writeInMyHead(_:)): return editor != nil
-        case #selector(showPreviousChapter(_:)): return neighbour(-1) != nil
-        case #selector(showNextChapter(_:)): return neighbour(1) != nil
+        case #selector(showPreviousChapter(_:)): return (reading.isOpen ? reading.neighbour(-1) : neighbour(-1)) != nil
+        case #selector(showNextChapter(_:)): return (reading.isOpen ? reading.neighbour(1) : neighbour(1)) != nil
         default: return nil
         }
     }
@@ -246,7 +249,7 @@ enum RowStep {
 }
 
 /// The window of a project.
-final class ProjectWindow: NSWindow {
+final class ProjectWindow: KeyOrderWindow {
     var onStep: (RowStep) -> Void = { _ in }
     var keyboard: KeyboardDesk?
     var isAskedByKeyboardAccess = false

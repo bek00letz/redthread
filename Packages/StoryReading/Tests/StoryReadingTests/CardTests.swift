@@ -175,7 +175,7 @@ struct CardTests {
             let mara = try id("Mara", reader), before = session.project
             func question(_ reader: BookReader, _ session: ProjectSession) -> CardQuestion? {
                 let doubts = reader.questions(about: mara).filter {
-                    switch $0.subject { case .twoFacts, .dates: true; case .who, .whose, .countedFrom: false }
+                    switch $0.subject { case .twoFacts, .dates: true; case .who, .whose, .family, .countedFrom: false }
                 }
                 return StoryCard(mara, in: reader.reading!, questions: doubts, follow: reader.place, chapter: chapter(session))?.question
             }
@@ -570,6 +570,9 @@ struct CardTests {
             #expect(words().remarks.count == 1, "\(state)")
         }
         #expect(words().remarks[0].contains("Romanian"))
+        for other in [ReadingWords.NamesBy.another, .nobody] {
+            #expect(ReadingWords(reading, nil, isPaused: false, namesBy: other) { _ in "Romanian" }.remarks.isEmpty, "The Mac’s model has nothing to do with it")
+        }
         reading.model = .ready
         #expect(words().remarks.isEmpty && words().line.isEmpty && words().button == nil)
         func progress(_ waiting: Waiting?) -> ReadingProgress {

@@ -14,6 +14,8 @@
 - **`KeyboardDesk` gives the keyboard back to where the author was writing,** when anything closes: a popover, a panel, a bar, or what stands in the page's place. That is the page, a title or a note, with the caret at the same letter. AppKit loses the keyboard when a field in a popover was done with typing, or when a view goes out of the window, and it selects all of a title it gives it back to. A view that goes calls `giveKeyboardBack`, and popovers need nothing. Something new to write in is a `PlaceToType` (`KeyboardTests`). **Nobody types where they can't look:** a hidden view with the keyboard counts as nobody, and before every key it goes to the nearest `KeyboardKeeper` around it that is seen, or to what is seen in the page's place. Whatever stands there is an `InPlaceOfPage`, and `PageHost.cover` gives it the keyboard. `SmallPanel` does the same for what it opens. So no button and no menu item has to remember it (`KeyboardDeskTests`). `PinboardTests.testOneLetterAfterEveryWayInAndOut` types a letter after every way in and out and compares the whole book. A new way belongs in its list. If the view that had it is hidden or taken out while the panel around it is still seen, the keyboard stays in the panel (`KeyboardKeeper`). A field that only let go of it is done, and leads back to the page. **A sheet leaves the keyboard alone:** a question, the print window and the window that saves are windows of their own, and when the last of them closes, whoever had the keyboard in the project has it still. Nothing may give it to the page then.
 - **The + button only adds.** A new scene has its own button beside it, and what the book has already isn't there. The Section menu has everything, also the way to a part that exists.
 - **`SmallPanel` is every popover:** the word count, the text styles, a footnote. One that fades out counts as closed, so a press on its button opens it again at once. Each opening has a popover of its own, because AppKit doesn't show a fading one again. The click that closes a panel doesn't open it again (`wasClosedByThisClick`). It hangs from an anchor nobody can hit, because AppKit eats a click on the view a popover hangs from. Don't ask `isShown`, and don't make an `NSPopover` anywhere else (`SmallPanelTests`).
+- **Every window that stays open is a `KeyOrderWindow`.** AppKit works out the order for Tab once, when a window made in code comes up, so whatever came later, such as the line about models, a card or a question, could not be reached with the keyboard alone. Now it follows what is seen: in the inspector the pages, the line about models, the list, the question with its answers, and then the page, and with Shift the other way round (`KeyboardTests` in ModelPages). A view that says itself that it takes part has to say no while it is hidden.
+- **A page that begins with typing uses `KeyboardStart`.** Asking once for the keyboard isn't enough: while a page changes, AppKit and SwiftUI hand it to the first thing that takes it, and with "Keyboard navigation" on in System Settings that is a link or a button. For its first second only a key or a click of the author moves it away. `TypingField` does it for pages made with SwiftUI, and `TargetBox` for the counts. A field in a `SmallPanel` that is all AppKit, such as the boards' own, needs neither: the panel gives it the keyboard at once and looks again when it is there. Never use `KeyboardStart` in the window of a book itself: `KeyboardDesk` looks after the keyboard there, and the two would pull at it. A page without a field says with `begins` which button has it, never the one that sends something (`KeyboardStartTests`, and `KeyboardTests` in ModelPages with the setting both ways).
 - **`UndoDesk` decides who answers Undo and Redo.** Both menu items end there. In a text field they belong to the typing in that field, and with nothing left nothing happens: the book could change out of sight. A change to the book made from inside the field takes its turn among the typing, and a replacement can be taken back from any field while it is the latest change. Everywhere else the one with the keyboard answers, and in a sheet or popover the project it hangs on.
 - **The editor's boundary is `SectionEditor`:** `show`, `place`, `reveal`, a few commands, and `onMove`. Everything behind it can be replaced.
 - **`WritingAttention` is the one place that knows whether the author is writing or has turned to the app.** Each session has one (`ProjectSession.attention`), and `ProjectSession.change` tells it every letter, wherever it was typed. It says when they `began`, `settled` after four seconds of steady typing, `rested` after five seconds without a letter, and `turned` to the app. `WritingWatch` in ProjectEditor hears clicks, Escape, shortcuts that don't edit the words, menus, panels, sheets and the window. It doesn't listen to the pointer or to scrolling, because moving either is no turning (`WritingWatchTests`). In a build for testing it notes what it heard in the app's log. What else is about the app calls `turned` itself. Whatever would show itself, move or change around the words asks `allows` first, or waits for `rested` and `turned`. Never start a timer of your own for that (`WritingAttentionTests`).
@@ -106,10 +108,20 @@
 - **The author stays with their words.** After a move or a deletion the caret is behind the same letter, and its line stays where it is on screen.
 - **Deleting asks nothing.** Undo says what comes back. Deleting a part leaves its chapters.
 
+## Scripts
+
+What is meant is in [SCRIPTS.md](SCRIPTS.md).
+
+- **Capitals and brackets are drawn over the stored words** (`ShownText`), as quotation marks are. Nothing reads them back from the page.
+- **Tab, signs and names go through the project** like Return: `Project.turnLine`, `sign(before:in:)` and `ScriptOffers`. The page only asks, and an ordinary Tab is what is left when they say no.
+- **What is offered is drawn, never put in the text** (`ScriptLines.swift`), so it can't be selected, saved or undone. It is worked out only once the cursor has come to rest after a letter.
+- **`KindRow` is the quiet line of an empty project.** The File menu and that line call the same `ProjectSession.setForm`.
+
 ## Buttons
 
 - **Everything that can be typed as a sign has a button.** Aa opens the text styles (`StylesController`), New scene is a button of its own, + adds sections.
 - **The styles behind Aa are items of the Format menu,** made by the same functions in `WritingMenu`, and the page answers for their state as it does for the menu. How each looks comes from `PageLook.sample`.
+- **A menu with nothing in it doesn't open.** AppKit would show a small white dot. Lists ask `NSMenu.unlessEmpty` in `menu(for:)`, and buttons open theirs with `NSMenu.open(_:below:)`.
 - **The same panel opens at the cursor,** by its command or from the menu of a right click, with New scene in it. `StylesController.toggle` takes where to open it, and nothing else differs. It never opens by itself.
 - **Its shortcut is not decided.** Only `WritingMenu.showStyles` knows it.
 - **No button takes words away.** With words selected, New scene begins with them.
@@ -126,7 +138,8 @@
 - **A footnote's number is counted, never saved,** through the whole book in reading order. `SectionEditor` keeps the count of each section.
 - **`NoteEditor` writes a footnote with the same view as the page.** Every change goes through the session, so undo is the project's.
 - **`PictureShelf` reads pictures away from the main thread** and keeps them no larger than a page needs. A picture that can't be read, and what a newer version made, say so in their place and are saved untouched.
-- **VoiceOver finds each beside the text** as a `SpokenElement`.
+- **VoiceOver finds each beside the text, and in it.** Both are the `ElementCell` that draws it, handed out by AppKit, which knows its place. The cell says what it is and does what a click does. Nothing of ours stands beside it, or everything would be said twice.
+- **Views that stand on the page go there through `WritingView.put`,** never `addSubview`. A text view hides its subviews from VoiceOver, so `put` is what lets it find the title and the line of kinds. Words only for the eye say so with `isSpoken`. What is only drawn, such as the dots between scenes, is said in `spokenLines`. While the page answers, it asks those views nothing about accessibility: a question one of them doesn't support stays behind in AppKit as an error, and the whole answer is thrown away. `ScriptTests.testWhatIsFoundOnThePage` reads what arrives in another program, and everything new on the page belongs in it.
 - **Deleting a picture never asks and never removes its file.** That happens only in `ProjectSession.removePictures`, for "Remove from all versions…" and File ▸ "Free up space…", or by itself after 30 days without any use. All three end in `ProjectPackage.picturesToLeaveOut`; [FORMAT.md](FORMAT.md) says what counts. The file comes first and the open text after, so a removal that fails changes nothing. Never delete a file from `assets/` anywhere else, and never add a second check for what is still on its way: `ProjectPackage.isToCome` is the only one.
 - **A picture that is pasted stays in memory until a save that was begun after it is done,** also if the file has it already. A save under way could be taking it out just then (`settled` in `ProjectPackage`).
 - **Whoever saves a copy of the project says what Undo needs** (`picturesInUndo`, set by `snapshot`). Without it no picture goes.
@@ -189,7 +202,7 @@ Words never disappear without a word, however they arrive.
 
 - **Every file is opened in one place,** `DocumentController`, whether it comes from the menu, the Dock, the Finder or the library. A project becomes a document. Anything else goes to `WordOpener`, one file at a time, and is only ever read.
 - **Files from other writing apps can be chosen too,** so the app can say how to get a Word file out of them. In grey they would say nothing. `WordFileError` has the words, with a menu path only where it is certain.
-- **Pages documents open the same way.** Pages makes a Word copy of them first ([WORD.md](WORD.md#pages-documents)). `BookSource` has every word that differs between the two, and travels with the book into its report. The window that shows the wait says what Pages is doing, and after 20 seconds offers to show Pages, in case it has a question.
+- **Pages documents open the same way.** Pages makes a Word copy of them first ([WORD.md](WORD.md#pages-documents)). So do Fountain files, without Pages. `BookSource` has every word that differs between them, and travels with the book into its report. The window that shows the wait says what Pages is doing, and after 20 seconds offers to show Pages, in case it has a question.
 - **Quitting** first closes what Pages has open for the app, for five seconds at most.
 - **Looking over works on a copy** (`Arrangement`), before the book exists and after the author has written in it. Every step is one of the project's own changes on the text as it is, so words written since simply go along. Nothing is worked out again from the file.
 - **On an open book the copy is taken over by `ProjectSession.adopt`:** a version first, one undo, nothing counted as written. If the book changed in the meantime it refuses and says so.
@@ -201,7 +214,7 @@ Words never disappear without a word, however they arrive.
 
 ## Versions
 
-- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing.
+- **Anything that changes much at once goes through `ProjectSession.largeChange`:** a rename, an import, replacing everywhere, a restore. It saves a version first, or changes nothing. It is asked for in a task, and whoever closes the list or presses Escape before the change is made cancels that task: nothing changes, and a save that is under way ends without a version. Only one that was in the file by then stays.
 - **`ProjectSession.saveFile` belongs to the document,** so AppKit knows of the saves versions need. Copies are written in the order they were handed over (`ProjectDocument.leaving`), and each save hears only about its own.
 
 - **An older version is drawn by the page itself.** `ProjectSession(lookingAt:)` has no file and no journal and refuses every change, so `SectionEditor` shows it like any chapter. There is no second renderer.
@@ -237,7 +250,7 @@ Words never disappear without a word, however they arrive.
 
 ## Where things are kept
 
-Inside the app's own container, never in the project: writing not yet saved (`Journals`), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and with which card, and the scenes worked on last (`Places`), the library's list (`Library`), what was found by reading each book (`Readings`), the parts the author kept while a newer one may still come (`Kept`), and which files were open (`Open.json`). Damaged journals are kept whole in `Set aside`. `WorkFolders.forgetUnnamed` is the one place that removes what is kept about a project without a name, so anything new kept about one is added there. Which of it may go, and when, is in [FORMAT.md](FORMAT.md#what-may-be-removed-and-when).
+Inside the app's own container, never in the project: writing not yet saved (`Journals`), which files the author said yes to sending (`Files`, only numbers), projects without a name (`Drafts`), what is known about the Word file a book came from (`Arrivals`), the caret, the rows opened or closed by hand, whether the inspector is open and with which card, and the scenes worked on last (`Places`), the library's list (`Library`), what was found by reading each book (`Readings`), the parts the author kept while a newer one may still come (`Kept`), and which files were open (`Open.json`). Damaged journals are kept whole in `Set aside`. `WorkFolders.forgetUnnamed` is the one place that removes what is kept about a project without a name, so anything new kept about one is added there. Which of it may go, and when, is in [FORMAT.md](FORMAT.md#what-may-be-removed-and-when).
 
 ## Closing and quitting
 
@@ -280,6 +293,9 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 - **The places are found once for each new name,** beside the writing and one at a time. Answers use the same plan again, so they show at once.
 - **While somebody writes, the list stays as it is.** It catches up when they rest. An answer holds where its sentence still reads the same (`RenameDraft.follow`).
 - **Nothing changes that wasn't shown.** If the button is pressed before the list has caught up, it catches up first. If something is new then, that is said and nothing changes (`RenameList.hasNews`).
+- **Nothing is passed over.** After a change, every place where the book has them by a name has the new one, or is in the list with the old one: as a place to look at, or in a line such as “Tilly stays as it is in 12 places.” Nothing else is any different. `NothingMissedTests` tries that with hundreds of made-up books.
+- **Words around a name are not the name.** “Old Marta” becomes “Old Wilma”. Which words those are, in each language, is in one place (`TitleWords`, by way of `NameWords` and `NameParts`), and reading and renaming both go by it. A name above somebody's lines may be typed without capitals, since the page shows it in capitals anyway.
+- **A change is taken back by closing the list or opening another** until it is made (`RenameTurn`). After that the other list stays, and goes on with whoever it is about, also if they were just renamed (`RenameDraft.follow`).
 - **While the list is open, the card asks nothing** (`CardPage.isAsking`).
 - **If somebody has the new name already,** the list asks first whether they are the same. If not, the change keeps which of the two is meant where, as with people told apart.
 - **The card stays with whoever was renamed.** The reading knows people by their names, so the card looks for them under the new name, and after an undo under the old one. The next reading waits two to six seconds after the last letter, and half a minute more on a low battery, so until then the last one says the names the text has (`BookReader.expect`).
@@ -320,21 +336,41 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 
 ## The board surface
 
-`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files. The pinboard is the first to use it.
+`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files. The pinboard and the board of people use it.
 
 - **The owner has the truth.** It gives `BoardView` everything there is with `show`, and hears through `BoardOwner` what the author's hand did. A finished move or a held arrow key is one `didMove`, so one undo. The owner calls `show` before it returns. If it doesn't, things glide back.
 - **The board does nothing by itself.** It never opens, moves or arranges anything. A double click, Return and Delete only ask.
 - **`Plain` is arithmetic without a view:** the camera, the routes of threads, lining up, what is under the pointer. It is tested without a window.
 - **`Canvas` keeps the picture it drew last** and draws only the strip that came into sight or the part that changed. While the zoom changes it scales that picture, and the sharp one is drawn a little in every frame once the fingers rest, then fades in. Many things that move together slide over the rest as one picture (`Flock`). So no frame draws a large board anew while anything moves. Whatever changes how something looks has to say so with `renew`. Tests compare each of these with a picture drawn anew.
+- **Who says what is in sight is `BoardView.sight`.** Until the author moves the view, the board does: whatever changes around it (`lookAround`) or on it (`followArrangement`), all that fits stays in sight, and nothing moves that doesn't have to. It looks for where things belong, not for where they are seen on their way there. `reveal` isn't the author moving the view. After they did, it is their view, and follows only whoever they are busy with. `show` is told what somebody who has another identity now is called (`current`), so they glide there like everybody else. Only that one is remembered (`chosenViewport`, `open(at:)`). What is picked never ends up under a panel in either.
+- **What lies over a board is read by the board itself,** from the safe area. AppKit lays nothing out again when only that changes, so the hidden `FreeSpace` tells of it.
 - **Scrolling is Apple's,** with an empty view in the scroll view and the canvas behind it. The zoom is ours, because the canvas has to know it at every moment.
 - **Larger text is seen from closer by.** `textSize` says what actual size is, so cards, the room between them and their words grow together, and positions stay as the author made them. The app has to set it from its own text size: macOS tells its text size setting only to Apple's apps.
 - **A thread that only passes a card** has a gap on both sides of it, so it isn't taken for tied. From the keyboard, T starts a thread at what is picked; `Keys.swift` lists every key.
 - **Colours come from the owner:** `kind.color.chosen` for a card, `PageColor.line` as the accent. `CardColors` works out the words that can be read on them. The rest of the look is in `BoardLook`, as decided in [DESIGN.md](DESIGN.md#the-board-surface).
 - **One thing at a time can be worked in with a real view** (`work(on:with:)`), such as a note being written. Everything else is drawn.
 - **The words of a thread stay between the things around them** (`Plan.words`): beside the middle if that is taken, shorter if there is too little room. Where less than half of them fits, or where they are too small to read, the thread itself has a loop (`Loop`), on the thread or pulled out from between two cards, never under one (`Plan.placeOfLoop`). Looking for that place is slow on a large board, so a loop is remembered until something moves near it, and `place` and `settleWords` together say what has to be drawn again. That is only the stretch around the loop and its words, never the whole thread: a long one can reach across the window. It goes only when the thread is too small to be picked. The words come back a little later than they went, so nothing flickers at the limit. Resting on the loop or picking the thread says all of them, in front of everything. A new way to hide words has to go through `Plan.loop`.
+- **Words that must never be cut** say so with `BoardThread.keepsWords`, as every line on the board of people does. They stand on their line, or whole above or below it where that is too short, on no card and on no other words (`WholeWords`). Where names are too small to read there are none.
+- **A board with only one kind of thing** leaves the kind off its cards (`BoardCard.showsKind`). VoiceOver still says it.
 - **What may be made larger or smaller says so with `BoardThing.sizing`.** The board keeps the proportions and the corner across, and asks the owner once (`didSize`), by hand and from the keyboard.
 - **A name that has no room far out becomes `BoardCard.shortName`,** if the owner knows one. The board never shortens a name to a part of its own choice.
 - **`swift run -c release -Xswiftc -enable-testing MeasureBoard`** measures it with 1,000 things and 1,500 threads. `BOARD_PICTURES=folder swift test` keeps pictures of it.
+
+## The board of people
+
+`Packages/PeopleBoard` draws the people of a book from its reading. It knows a reader, and nothing of windows. `App/Sources/Board.swift` is its place in the window, behind the entry "Board", which comes with the first person. How it is meant is in [DESIGN.md](DESIGN.md#three-boards-not-one).
+
+- **`PeopleCast` is who is there and what they are to each other,** made new from each reading and kept nowhere. It has only ties that the cards show as well. What is only suggested is no line: the card on the board says that there is a question.
+- **`PeopleLayout` is where everybody would stand if nobody had moved anybody.** A family hangs down from its oldest, the first husband or wife in the same row and each further one below the children of the one before, so no line crosses a card. Friends and the like stand at the side of whom they have to do with. Whoever has no tie stands apart below, who appears most first.
+- **`PeoplePlaces` changes as little as it can.** The author's places come first (`stands-at` in the book), then where people stood before (`WindowMemory.stood`, only on this Mac), and only who is new gets a place. One thing moves by itself: whoever stood among the strangers goes to their own once the book says what they are to somebody. "Put in order" forgets both.
+- **`PeopleLines` works the lines out from where people stand now.** Children hang from the line between their parents (`BoardThread.End.knot`). A line between two says everything they are to each other, and has a question mark if that can't all be so.
+- **`BookReading.openPlaces` are those without a name,** such as "Isolde’s father", as long as nobody with a name is that.
+- **Setting a tie right is the card's own answer** (`FamilyAnswer`, through `BookReader.keep`), so there is one place in the file and one undo. "That’s not right" stands below the sentence a line says. A thread drawn from one to another, or begun with T, opens a short menu (`Tying.swift`) and is itself never kept.
+- **Whoever got another name while something was open is still meant.** `PeopleBoardController.current` goes by `BookReading.current`, for a menu, a paper, a thread being drawn and what is picked. `closed()` lets go of what was picked, as on the pinboard.
+- **What a model supposes is no line, whichever model it is.** It is a question on the card until the author says yes.
+- **In a script it counts scenes and not chapters,** because a film is one script (`PeopleCast.Part`).
+- **It is worked out only while it can be seen.** Closed, it only follows new names, so that everybody is found where they stood.
+- **`BOARD_PICTURES=folder swift test`** keeps pictures of it.
 
 ## The pinboard
 
@@ -345,7 +381,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Pictures are read as sharp as their size on the board needs** (`PinPictures.edges`), and the one before stays until the next is there.
 - **`IncomingReader` reads what is dropped or pasted.** Nothing is fetched from the internet. Words come before a picture of them. Somebody dragged from a list carries the identity of their book, and is a stranger in every other.
 - **`TakingView` stands for somebody,** such as a card in the panel: it answers with a ring before it takes anything. A note in it takes words for itself and passes files and pictures on (`JottingEditor.pass`). `OwnPinsView` shows what belongs to them. Its notes are those of the board, not copies.
-- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageHost` in `ProjectEditor` is the one way in and out for whatever does so, the pinboard and the question alike, and `PageCover.swift` ties it to the rest of the window. `PageHostTests` goes at random between all of them, at any moment of a fade, and looks after each step whether exactly the right one is there, with the keyboard. Something new that stands there belongs in its list. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
+- **It stands over the page, which is only hidden,** so going back finds everything as it was. `PageHost` in `ProjectEditor` is the one way in and out for whatever does so, the pinboard, the board, the question and the book as pages alike, and `PageCover.swift` ties it to the rest of the window. `PageHostTests` goes at random between all of them, at any moment of a fade, and looks after each step whether exactly the right one is there, with the keyboard. Something new that stands there belongs in its list. Whoever leads the author to somewhere on the page calls `showPage` first. `focusText` goes to where they work, the page or the board. What is about the book as a whole leaves it open, whichever it is: printing, exporting, and adding a title page, which makes itself from title and author.
 - **What the sidebar lists is what can be pinned.** A chapter whose only scene isn't listed is meant as a whole. Beside a scene the panel shows what belongs to it and to its chapter.
 - **Renaming someone** offers the author's own notes as a group of their own (`RenamePlan.ownNotes`), only if there are any, with the words on threads. Clippings, links and PDFs are never changed. Choosing a pinned note in the list shows it on the board.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it, light and dark, narrow and empty.
@@ -361,6 +397,26 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Who is little known** is decided by the reading (`BookReader.littleKnown`): named in four paragraphs or more, in at least two scenes, at most one thing on their card, nothing the author wrote about them. A place only counts if somebody is there in the story (`FactReading.isSomebodyThere`), so a city that is only named never comes up.
 - **`NewNoteView` writes a new note from anywhere in the app.** The first letter pins it, and brings whoever it belongs to into the book in the same undo (`JottingEditor.beforeNew`).
 - **The sentence below the question** is a `QuotedSentence`. Every hole in it is one sign while it is cut out, so a question mark inside a hole doesn't end the sentence, and it is shown as an empty gap in `HoleLook.tint`. VoiceOver says "a hole". If nothing else is in the sentence, it is the one before it in the same scene, or only the chapter.
+
+## Models
+
+`Packages/ModelPages` has the pages about language models, and [MODELS.md](MODELS.md) says how they work. In the app they have three places: `ModelReading` (who reads this book, the strip above the list of people, and the sheets), the page Models in Settings, and `OnlineParts`.
+
+- **`OnlineParts` is the only place that makes the real helper's line and the real keychain's keys.** There is one `Models` for all open books. A rehearsal gets one without either and without choices from another time.
+- **`ModelReading` makes the book's reader,** so that it has the right models from the start, and hands it others when the author chooses others.
+- **The strip changes only with the list,** through `PeopleController.refresh`, so nothing moves while the author writes. It isn't made before a model is added.
+
+## Reading as pages
+
+`Packages/ReadingPages` shows the pages of `PrintedPages` in the place of the writing page. `App/Sources/Reading.swift` is its place in the window, with its name and the one command in the View menu. How it is meant is in [DESIGN.md](DESIGN.md#reading-as-pages).
+
+- **Each part that may still change is a file of its own:** the line below the pages (`ReadingStrip`), how pages move (`Turning`, which knows nothing of views), what lies side by side and how large (`Openings`), the pages (`OpenBookView`), the whole book in small (`WholeBookView`).
+- **`Typesetting` lays the book out in the background and keeps it while it is right.** A second visit shows it at once. The first change to the text lets go of it, on another thread. Leaving stops the work. While the author reads, a change is laid out anew and the pages stay until the new ones are there, at the same words.
+- **`PageInk` draws, on a thread of its own,** and only the pages in view, the next ones and those before (`PageImages`). Leaving lets go of all of them. Nothing here hands Core Graphics a closure: it would call it on a thread of its own, and one that belongs to the main actor ends the app.
+- **Where someone reads** is `ReadingController.place`. The sidebar marks it, and "Next chapter" goes by it. What is under In my head stays with the scene they write.
+- **A double click** becomes a `BookPlace` and goes to `write(at:)`, which ends where a click on a quoted sentence does. Both clicks have to be on the pages: the first one of two in the whole book only opens them. `ClickTests` clicks on every part of the ground, the pages and the whole book.
+- **`PageHost` alone gives it the keyboard and fades it in.** Only pages that take longer than that fade in by themselves, on the empty ground.
+- **`READING_PICTURES=folder swift test`** keeps pictures of it. `MEASURE_READING=1 swift test -c release -Xswiftc -enable-testing --filter MeasureTests` measures it with 100,000 and 300,000 words.
 
 ## Checks
 

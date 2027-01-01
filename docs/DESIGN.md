@@ -58,7 +58,7 @@ The author has seen pictures of the first pages and is happy with them. First li
 
 The rest is a proposal the author can overrule:
 
-- **Two kinds of pages.** Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
+- **Two kinds of pages,** and a script has its own ([SCRIPTS.md](SCRIPTS.md#pages)). Manuscript comes first: double spaced, on A4 or US Letter by region, with author, title and number on every sheet. Book pages are A5, or 5.5 × 8.5 inches in the United States. The size is the only other choice.
 - **The letters of a book are STIX Two Text,** those of a manuscript Times New Roman.
 - **The line above a title says "Chapter 3"** unless the title does. In other languages than English it is only the number, because the app has no words of its own there yet. The small line on the writing page follows the same rule. Neither says "Story 2" or "Dedication": a book doesn't. The sidebar still does.
 - **A title page is made from title and author** if there is none, or if nothing is written on it yet. It has no number.
@@ -100,7 +100,7 @@ Chosen by the author, for writing on when something isn't known yet: a name, a s
 
 Asked for by the author: everything that can be typed as a sign, such as `***`, also has a button. Nobody needs to know the signs. The arrangement is the coordinator's proposal.
 
-- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu.
+- **Aa** in the toolbar opens the text styles, each shown the way it looks on the page, with bold and italic on top. The style the cursor is in is marked. It offers what the project's form offers, from the same list as the Format menu. In a page of script inside a book there are a few rows more ([SCRIPTS.md](SCRIPTS.md#a-script-inside-a-novel)).
 - **New scene** is a button of its own beside it, because it is used most.
 - **+** adds parts of the book, and only that: no scene, which has its own button, and nothing the book has already. The Section menu has those.
 - **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
@@ -178,7 +178,8 @@ Decided by the author: it depends on the day. Someone in the mood to write wants
 - **"Don't ask again" can be undone** in the app's settings.
 - If the app can't tell whether blank lines are scene breaks, it asks that one question in the same dialog, with an example from the text. That question is asked whenever it matters, also after "Don't ask again".
 - **A Pages document opens in the same way.** Pages has to be on the Mac: it makes a Word copy out of sight, and the author allows that once. Pages never comes to the front by itself, and one that was open stays as it was.
-- The Word or Pages document is never changed. The list of what didn't come across can be read and copied.
+- **A Fountain file opens in the same way,** counted in scenes instead of chapters.
+- The file itself is never changed. The list of what didn't come across can be read and copied.
 - **At first only the marks in the file count:** headings, chapter names, new pages, signs such as `***`, rare blank lines. Nothing has read the story yet. Once the memory has, it can offer places that might begin a new scene, such as a jump in time or a change of place. It offers them only in the view for looking over, with the reason, and never splits anything itself.
 
 **Two steps, and only the second is slow.** Opening the file gives the text, chapters and scenes. Then the memory reads the book for people, places and dates, which can take most of an hour for a long one.
@@ -264,13 +265,26 @@ What is there now. The notes in the author's head, rename and the boards are not
 - **What the author said is never dropped in silence.** If the words they said it about are gone, the answer waits as quiet text at the end of the card under "No longer in the text". It has no button. A right click puts it on the words selected on the page, goes to where the old ones were, or lets it go. What has no card, such as a date or somebody who went with the words, waits at the end of the list. It asks for nothing and has no count. A chapter that can’t be opened says nothing about its words, so nothing is called gone because of it.
 - **A list is as wide when it scrolls as when it doesn't,** also with scroll bars always shown. The bar is in the margin beside the rows.
 - **Nothing jumps while the book is read.** The row the author is at stays where it is and the others make room. How far the reading is has its line under the heading, whose room is always kept.
-- **It says what is missing, never as a warning.** No language model on this Mac, a language only partly understood, and chapters that can't be opened are each one quiet sentence below the list. Facts whose paragraph is being read again are a little paler.
+- **It says what is missing, never as a warning.** No language model on this Mac, a language only partly understood, and chapters that can't be opened are each one quiet sentence below the list. Whoever chose another model for names, or none, doesn't hear about the Mac's. Facts whose paragraph is being read again are a little paler.
+
+## Models
+
+[MODELS.md](MODELS.md) says how it works and why.
+
+- **Nobody is shown a choice they didn't look for.** Before a model is added there is a page in Settings with three sentences and a button, and nothing else anywhere.
+- **Where the reading is, one quiet line says who reads,** with Change beside it. Below it is one thing at a time: a button that says how much it would read, or what stopped it and the one or two steps that help.
+- **The question before a book is sent is one page:** what goes, what stays, how much, and what the service says about it. "Not now" is as easy as yes, and Return doesn't press yes.
+- **A key is dots from the first letter on,** and is never shown again, only replaced. The app doesn't read or empty the clipboard.
+- **A model's trouble is never over the page.** It has no colour of alarm, no badge and no sound.
 
 ## Three boards, not one
 
 Decided by the author. One Board entry in the sidebar, with a switch at the top. Each board answers one question, so each picture stays simple.
 
 - **People: who are they to each other?** A family tree, with a different line for ties that aren't family. Family lines always show; other ties show for the person who is picked. Someone implied but never named, such as a father, keeps an open place. Someone who has died is marked with a red X through the box and when it happened. The tree shows the point in the story being worked on, so the X appears only from that chapter. If the dead turn up later, their card has the question, for whenever the author opens it: it may be a flashback, a ghost, or a death the author knows is false. A cast without families is grouped by the scenes people share.
+  - Built so far: families, open places, other ties for whoever is picked, and the X, which is the author's word for now and has no chapter. Until there is a second board there is no switch. A large cast opens at its beginning, large enough to read, and not all at once. Whoever has no tie stands apart, by how often they appear.
+  - Cards say no "Person", because everybody here is one. A word on a line is never cut.
+  - A tie is set right where it is seen: the sentence first, then "That’s not right". One the book never says is added by drawing a thread from one to the other and choosing from a short list, or with an own word. Then it is the author's word, as on the card.
 - **Plot: what is going on, and when?** Like a subway map. Chapters run left to right, the main plot is the red thread, and subplots are lines that join it, leave it and cross. An end that ties into nothing is something to finish. A line that goes quiet for a long time is marked.
 - **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
 
@@ -284,7 +298,7 @@ Decided by the author. Their reason leads every later choice: "This is more like
 - **A thread is a thread.** It may carry a few words. Tying never makes anything belong to anyone.
 - **Belonging comes only from dropping on a card or from "Belongs to…".** A person's card on the pinboard takes a pin the same way as their card in the panel. Lying close or overlapping never counts: the card answers visibly first, as a folder does in the Finder, and the pin then goes back to where it lay.
 - **It has its own entry in the sidebar, "Pinboard".** It is not a fourth board behind the switch in Board. The entry comes with the first pin. Until then the board is only in the View menu.
-- **It opens in place of the page, and going back puts the cursor where it was.** Escape goes back once nothing is picked, and so does anything that leads to the page, such as a chapter in the sidebar.
+- **It opens in place of the page, and going back puts the cursor where it was.** Escape goes back once nothing is picked, and so does anything that leads to the page, such as a chapter in the sidebar. Leaving lets go of what was picked.
 - **The strip that shows whom a pin belongs to is always there,** in the colour of that kind, not only while the pin is picked. A pin that belongs to nobody has none.
 - **All notes are yellow, like post-its.** There is no colour to choose.
 - **Photos and PDFs can be made larger and smaller,** by a corner or with + and -. Their proportions always stay, and nothing snaps.
@@ -302,6 +316,21 @@ The author's idea, for an evening when they feel they should write and have noth
 - **Closing it keeps what is half written.** Without a letter it leaves nothing behind.
 - **With nothing to ask it says so in one line,** and makes nothing up.
 
+## Reading as pages
+
+The author has seen pictures and may still change the name, the line below the pages and how they are turned. `View > Read as pages` shows the book as it would be printed, in the place of the writing page. No shortcut for now: ⇧⌘P is Page Setup in other apps.
+
+- **Only for looking.** A double click on a word leads to that word on the writing page, with the caret behind it. On a title it leads to the title, on a hole to the hole.
+- **It opens where they were writing,** with a thin line in the outer margin beside that paragraph. The line goes once they read on. Escape, "Back to writing" and the command itself lead back to the caret.
+- **As large as fits, two pages side by side,** the first one alone on the right. Where two would be much smaller than one, there is one. Nobody scrolls inside a page. So "Bigger text" is off here.
+- **Pages turn** with the arrows, space and ⇧space, Page Up and Down, a wheel, and two fingers, which can catch them on the way. Home and End go to the first and the last. At the end a page gives a little and comes back. With Reduce Motion they just change.
+- **The sidebar turns to a chapter's pages,** and marks the one being read. That differs from the pinboard, where it leads to writing. What is on no page, such as a chapter under Not placed, is opened for writing by a click, and passed over with the arrow keys.
+- **One line below the pages, only here:** the way back, where one is, and which pages these are. It is the same choice as for printing. Until the author chooses, it shows a book, and that isn't kept.
+- **The whole book in small** comes with two fingers pinched together, or with a click on where one is. Escape goes one step back.
+- **Holes stand in their brackets, as on paper.** Nobody is asked about them, because nothing leaves the app. Not placed, notes, labels and pinned things never appear.
+- **What changes the book leads back or is off:** a new chapter and a search lead back, a new scene and text styles are off.
+- **At night the pages are a light grey,** and the ground is dark.
+
 ## The board surface
 
 Decided by the author, for the pinboard and all three boards.
@@ -310,6 +339,7 @@ Decided by the author, for the pinboard and all three boards.
 - **Cards have the colour of their kind.** In dark mode they are a deep shade of it with light words, not the pastel itself.
 - **Threads on the pinboard hang a little,** like thread between two pins.
 - **Where a thread's words have no room, the thread makes a small loop,** like a real string with a curl in it. It is no symbol: one line of the same thickness and colour that crosses itself once. The words are never gone without a trace, and "the…" is never shown for them. Resting the pointer on the loop or picking the thread shows them all. When there is room again, the thread straightens and they come back.
+- **All that fits is in sight,** also when a panel opens, the window gets smaller, somebody new is found, or everybody stands elsewhere because of a tie, an undo or another name. Whoever is picked stays as near as can be to where they were, and cards and view move together. Once the author has moved the view it is theirs, and isn't moved back, unless whoever is picked would leave it. “Show everybody” gives it back to the board.
 - **Zoomed far out, a card shows the first name before a name is cut off,** if the book uses it.
 - **What is picked has a ring** in the accent colour, with a narrow gap around the card.
 - **One line shows where a card falls into line** with another while it is dragged. Between cards of one size there is only one each way, along the edge, so it doesn't run through the words.

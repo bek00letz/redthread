@@ -55,10 +55,25 @@ struct Paginator {
         var notes: [Int] = []
         /// In the middle of its height.
         var picture: SetPicture?
+        /// Which speech it belongs to, and which paragraph of those that can be set anew.
+        var speech: Int?, paragraph: Int?
         /// A page of its own, which comes after the one this row would be on. The text goes on without a gap.
         var plate: Plate?
 
         fileprivate var isVisible: Bool { !isSpace && plate == nil }
+    }
+
+    /// A name and what is said below it.
+    struct Speech {
+        /// What stands below where a page ends in the middle of it, and above where the next one goes on.
+        var more: [Row] = [], again: [Row] = []
+    }
+
+    /// One that a page may end in, but only after a sentence. Both halves are broken into lines anew.
+    struct Paragraph {
+        /// Where a sentence ends, without its spaces, and where the next one begins.
+        var sentences: () -> [(end: Int, next: Int)]
+        var rows: (Range<Int>) -> [Row]
     }
 
     /// A picture that has a page to itself, with its caption.
@@ -76,12 +91,12 @@ struct Paginator {
     static let foot = 0.2
 
     /// - Parameter notes: the lines of each footnote.
-    func pages(_ rows: [Row], notes: [[SetLine]]) -> [Page] {
-        var pages: [Page] = [], start = 0, waiting: [SetLine] = []
+    func pages(_ rows: [Row], notes: [[SetLine]], speeches: [Speech] = [], paragraphs: [Paragraph] = []) -> [Page] {
+        var rows = rows, pages: [Page] = [], start = 0, waiting: [SetLine] = []
         while true {
             while start < rows.count, rows[start].isSpace { start += 1 }
             if start == rows.count, waiting.isEmpty { return pages }
-            var end = end(of: rows, from: start, notes, waiting: waiting.count)
+            var end = end(of: &rows, from: start, notes, waiting: waiting.count, speeches, paragraphs)
             // One that stands exactly between two pages comes right after the first.
             while end < rows.count, rows[end].plate != nil, rows[end].notes.isEmpty { end += 1 }
             let page = page(rows, start..<end, notes, &waiting)
@@ -100,7 +115,9 @@ struct Paginator {
     }
 
     /// Where the page that begins with a row ends.
-    private func end(of rows: [Row], from start: Int, _ notes: [[SetLine]], waiting: Int) -> Int {
+    private func end(
+        of rows: inout [Row], from start: Int, _ notes: [[SetLine]], waiting: Int, _ speeches: [Speech], _ paragraphs: [Paragraph]
+    ) -> Int {
         if start == rows.count { return start }
         var end = start, used = 0.0, lines = taken(waiting, besideRows: true)
         let isFull = lines < waiting
@@ -119,9 +136,61 @@ struct Paginator {
         if end == rows.count { return end }
         // At least one, or it would go on for ever.
         if end == start { return start + 1 }
+        if let speech = rows[end].speech, end > start, rows[end - 1].speech == speech,
+           let stop = part(speeches[speech], paragraphs, &rows, from: start, over: end, height - room(lines)) { return stop }
         var stop = end
         while stop > start, !rows[stop].mayStartPage { stop -= 1 }
         return stop > start ? stop : end
+    }
+
+    /// Ends a page in the middle of a speech, as far down as it goes.
+    /// - Parameters:
+    ///   - over: the first row that has no room any more.
+    ///   - room: for everything on the page but footnotes.
+    /// - Returns: where the page ends. Nil if all of the speech can wait for the next one.
+    private func part(_ speech: Speech, _ paragraphs: [Paragraph], _ rows: inout [Row], from start: Int, over: Int, _ room: Double) -> Int? {
+        let id = rows[over].speech
+        var first = over
+        while first > start, rows[first - 1].speech == id { first -= 1 }
+        let last = rows[over...].prefix { $0.speech == id }.endIndex, room = room - speech.more.reduce(0) { $0 + $1.height } + 0.01
+        func used(to end: Int) -> Double { rows[start..<end].reduce(0) { $0 + $1.height } }
+        /// - Parameter fewest: lines of what is said, on either side.
+        func cut(fewest: Int) -> (range: Range<Int>, above: [Row], below: [Row])? {
+            var end = over
+            while end > first {
+                // The paragraph around the last line that has room, and as much of it as goes on.
+                guard let own = rows[end - 1].paragraph else { end -= 1; continue }
+                var top = end - 1, foot = end
+                while top > first, rows[top - 1].paragraph == own { top -= 1 }
+                while foot < last, rows[foot].paragraph == own { foot += 1 }
+                let isFirst = !rows[first..<top].contains { $0.paragraph != nil }
+                // All of it, if something else follows in this speech.
+                if foot <= over, foot < last, used(to: foot) <= room, foot - top >= fewest || !isFirst { return (foot..<foot, [], []) }
+                if let from = rows[top].line?.range.lowerBound, let to = rows[foot - 1].line?.range.upperBound {
+                    let paragraph = paragraphs[own], free = room - used(to: top)
+                    for sentence in paragraph.sentences().reversed() where sentence.end > from && sentence.next < to {
+                        let above = paragraph.rows(from..<sentence.end)
+                        if above.count < (isFirst ? fewest : 1) || above.reduce(0, { $0 + $1.height }) > free { continue }
+                        let below = paragraph.rows(sentence.next..<to)
+                        if below.count >= fewest || foot < last { return (top..<foot, above, below) }
+                    }
+                }
+                end = top
+            }
+            return nil
+        }
+        func turn(_ range: Range<Int>, _ above: [Row], _ below: [Row]) -> Int {
+            rows.replaceSubrange(range, with: above + speech.more + speech.again + below)
+            return range.lowerBound + above.count + speech.more.count
+        }
+        if let (range, above, below) = cut(fewest: 2) { return turn(range, above, below) }
+        // It can wait, unless the page has nothing else.
+        if first > start, rows[start + 1...first].contains(where: \.mayStartPage) { return nil }
+        if let (range, above, below) = cut(fewest: 1) { return turn(range, above, below) }
+        // One sentence that is longer than a page ends anywhere.
+        var end = over
+        while end > first + 1, used(to: end) > room || rows[end - 1].paragraph == nil { end -= 1 }
+        return end > first + 1 ? turn(end..<end, [], []) : nil
     }
 
     private func page(_ rows: [Row], _ range: Range<Int>, _ notes: [[SetLine]], _ waiting: inout [SetLine]) -> Page {

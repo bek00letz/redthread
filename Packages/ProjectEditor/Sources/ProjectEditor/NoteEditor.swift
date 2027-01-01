@@ -368,7 +368,7 @@ final class NoteEditor: NSViewController, NSTextViewDelegate, NSMenuItemValidati
     func write(_ type: NSPasteboard.PasteboardType, to board: NSPasteboard) -> Bool {
         guard let range = Range(page.selectedRange()), !range.isEmpty,
               let fragment = try? session.project.copy(range, inNote: note, of: section) else { return false }
-        return clipboard.write(fragment, of: session.project.id, as: type, to: board) { try session.packageOfPictures.picture($0) }
+        return clipboard.write(fragment, of: session.project.id, in: session.project.form, as: type, to: board) { try session.packageOfPictures.picture($0) }
     }
 
     func cutSelection() {

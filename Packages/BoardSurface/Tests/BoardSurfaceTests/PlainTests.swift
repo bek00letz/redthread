@@ -124,6 +124,81 @@ struct CameraTests {
         #expect(self.plan(62, after: plan).isTight[0] && !self.plan(62).isTight[0])
     }
 
+    @Test("Words that are never cut off stand on their line, or above or below it, at every zoom at which names can be read, and nowhere else")
+    func wholeWords() throws {
+        let labels: [String: CGFloat] = ["siblings": 44, "brother and sister": 92, "engaged, and sister or cousin?": 158], size = BoardCard.sizeWithoutKind
+        func plan(_ gap: CGFloat, _ down: CGFloat, _ label: String, _ textSize: CGFloat, _ shape: BoardThread.Shape) -> Plan {
+            // Two that are tied, with others all around them.
+            var things: [(id: BoardID, frame: CGRect)] = [("one", CGRect(origin: .zero, size: size)), ("two", CGRect(origin: CGPoint(x: size.width + gap, y: down), size: size))]
+            for (index, y) in [-100, 100, 200].enumerated() { for x in 0..<3 { things.append((BoardID("\(index) \(x)"), CGRect(origin: CGPoint(x: CGFloat(x) * 300, y: CGFloat(y) + max(down, 0) * (y > 0 ? 1 : 0)), size: size))) } }
+            let threads = [
+                BoardThread("a", from: .thing("one"), to: .thing("two"), shape: shape, style: .family, label: label, keepsWords: true),
+                BoardThread("b", from: .thing("one"), to: .thing("0 1"), shape: .straight, style: .family, label: label, keepsWords: true),
+            ]
+            return Plan(things: things, threads: threads, textSize: textSize) { labels[$0]! }
+        }
+        var beside = 0
+        for (label, width) in labels {
+            for textSize: CGFloat in [1, 1.6] {
+                for (gap, down): (CGFloat, CGFloat) in [(116, 0), (300, 0), (20, 0), (0, 0), (-60, 90), (116, 100)] {
+                    for shape in [BoardThread.Shape.straight, .curved, .angled] {
+                        let plan = plan(gap, down, label, textSize, shape)
+                        for zoom in stride(from: 0.1, through: 2.2, by: 0.15) {
+                            let isRead = Detail(zoom: zoom, shown: CGSize(width: size.width * zoom, height: size.height * zoom), textSize: textSize) != .sign
+                            let all = plan.threads.indices.compactMap { plan.wholeWords($0, zoom: zoom) }
+                            #expect(all.count == (isRead ? 2 : 0), "\(label), \(zoom)")
+                            #expect(plan.words(0, zoom: zoom) == nil && plan.loop(0, zoom: zoom) == nil)
+                            for words in all {
+                                #expect(words.rect.width * zoom >= width * words.scale && words.scale >= max(zoom, 0.8 * textSize), "Whole, and large enough to read")
+                                #expect(!plan.frames.contains { $0.intersects(words.rect) }, "\(label), \(gap), \(zoom)")
+                                let far = try #require(plan.routes[0]).distance(to: words.middle), other = try #require(plan.routes[1]).distance(to: words.middle)
+                                if min(far, other) > 1 { beside += 1 }
+                                #expect(min(far, other) * zoom < 160 * max(textSize, zoom), "\(min(far, other) * zoom) from its line")
+                            }
+                            if all.count == 2 { #expect(!all[0].rect.intersects(all[1].rect)) }
+                        }
+                    }
+                }
+            }
+        }
+        #expect(beside > 50)
+        // With room they are in the middle of their line, and a click on them is one on the line, also beside it.
+        #expect(plan(116, 0, "siblings", 1, .straight).wholeWords(0, zoom: 1)?.middle == CGPoint(x: size.width + 58, y: 29))
+        let tight = plan(20, 0, "siblings", 1, .straight), words = try #require(tight.wholeWords(0, zoom: 1))
+        #expect((words.rect.maxY < 0 || words.rect.minY > size.height) && abs(words.middle.x - size.width - 10) < 20, "Close to it, above or below")
+        let camera = Camera(viewport: BoardViewport(center: .zero, zoom: 1), size: CGSize(width: 900, height: 700))
+        #expect(tight.hit(camera.toView(CGPoint(x: words.rect.minX + 3, y: words.middle.y)), camera) == .thread("a"))
+    }
+
+    @Test("Words that find another place slide there, and every place they were at is drawn again")
+    func sliding() throws {
+        func things(_ x: CGFloat) -> [(id: BoardID, frame: CGRect)] { [("one", CGRect(x: 0, y: 0, width: 184, height: 58)), ("two", CGRect(x: x, y: 0, width: 184, height: 58))] }
+        let threads = [BoardThread("a", from: .thing("one"), to: .thing("two"), shape: .straight, label: "siblings", keepsWords: true)]
+        var plan = Plan(things: things(300), threads: threads) { _ in 44 }
+        let start = try #require(plan.wholeWords(0, zoom: 1))
+        _ = plan.settleWords(zoom: 1, moves: true)
+        // Along with its line it doesn't slide.
+        _ = plan.place(["two": CGVector(dx: 20, dy: 0)])
+        _ = plan.settleWords(zoom: 1, moves: true)
+        #expect(plan.isStill && plan.wholeWords(0, zoom: 1)?.middle.x == start.middle.x + 10)
+        var parts = plan.place(["two": CGVector(dx: -90, dy: 0)]) + plan.settleWords(zoom: 1, moves: true)
+        let goal = try #require(Plan(things: things(210), threads: threads) { _ in 44 }.wholeWords(0, zoom: 1)), first = try #require(plan.wholeWords(0, zoom: 1))
+        #expect(goal.rect.maxY < 0 && !plan.isStill && first.middle.y == 29, "It starts from what is seen")
+        #expect(parts.contains { $0.contains(goal.rect) } && parts.contains { $0.contains(CGPoint(x: start.middle.x + 10, y: 29)) })
+        parts = plan.advanceCurls(by: 0.08)
+        let now = try #require(plan.wholeWords(0, zoom: 1))
+        #expect(now.middle.y < 29 && now.middle.y > goal.middle.y && parts.contains { $0.intersects(now.rect) })
+        // Shown again it goes on from there.
+        var again = Plan(things: things(210), threads: threads, after: plan) { _ in 44 }
+        _ = again.settleWords(zoom: 1, moves: true)
+        #expect(again.wholeWords(0, zoom: 1) == now)
+        for _ in 0..<30 { _ = again.advanceCurls(by: 0.05) }
+        #expect(again.isStill && again.wholeWords(0, zoom: 1) == goal)
+        _ = plan.place(["two": CGVector(dx: 0, dy: 0)])
+        _ = plan.settleWords(zoom: 1, moves: false)
+        #expect(plan.isStill && plan.wholeWords(0, zoom: 1) == start, "Without movement it is there at once")
+    }
+
     @Test("What is made larger keeps its proportions, and the line below a picture its height")
     func sizing() {
         let home = CGRect(x: 100, y: 100, width: 200, height: 126), rule = BoardSizing(widths: 60...400, foot: 26)
@@ -180,6 +255,16 @@ struct CameraTests {
         #expect(isNear(shown.midX, 600) && isNear(shown.midY, 330))
         #expect(camera.fitting(CGRect(x: 0, y: 0, width: 100, height: 50)).zoom == 1)
         #expect(camera.fitting(.zero).zoom == 1)
+
+        // The first look: all of it, or of a large one the beginning, large enough to read.
+        #expect(camera.beginning(CGRect(x: 0, y: 0, width: 100, height: 50), least: 0.62, margins: margins) == camera.fitting(CGRect(x: 0, y: 0, width: 100, height: 50), margins: margins))
+        for large in [CGRect(x: -50, y: 20, width: 9000, height: 9000), CGRect(x: 10, y: 20, width: 300, height: 9000), CGRect(x: 10, y: 20, width: 9000, height: 100)] {
+            camera.viewport = camera.beginning(large, least: 0.62, margins: margins)
+            let seen = camera.toView(large)
+            #expect(camera.zoom == 0.62)
+            if large.width == 9000 { #expect(isNear(seen.minX, margins.left + 40)) } else { #expect(isNear(seen.midX, (margins.left + camera.size.width - margins.right) / 2)) }
+            if large.height == 9000 { #expect(isNear(seen.minY, margins.top + 40)) } else { #expect(isNear(seen.midY, (margins.top + camera.size.height - margins.bottom) / 2)) }
+        }
     }
 
     @Test("Bringing something into sight goes the shortest way, and nowhere if it is there")
@@ -389,6 +474,29 @@ struct PlanTests {
         #expect(hit(56, 175) == .thread("red"))
         #expect(hit(200, 200) == .ground)
         #expect(hit(500, 38) == .thread("loose"))
+    }
+
+    @Test("A child hangs from the line between its parents, wherever any of the three is moved")
+    func knots() throws {
+        func plan(_ shape: BoardThread.Shape, twoAt: CGPoint) -> Plan {
+            Plan(things: [("one", CGRect(origin: .zero, size: Self.size)), ("two", CGRect(origin: twoAt, size: Self.size)), ("child", CGRect(origin: CGPoint(x: 200, y: 400), size: Self.size))], threads: [
+                BoardThread("child-line", from: .knot(in: "both", between: "one", "two"), to: .thing("child", side: .left), shape: .angled),
+                BoardThread("both", from: .thing("one", side: shape == .angled ? .bottom : .right), to: .thing("two", side: .left), shape: shape),
+            ])
+        }
+        var level = plan(.straight, twoAt: CGPoint(x: 200, y: 0))
+        #expect(level.route(of: "child-line")?.points.first == CGPoint(x: 150, y: 25))
+        for id in ["one", "two", "child"] as [BoardID] {
+            level.place([id: CGVector(dx: 40, dy: 10)])
+            #expect(level.route(of: "child-line")?.points.first == level.route(of: "both")?.knot, "With \(id) in the hand")
+        }
+        // Below the first one: the knot is on the last piece, before the second.
+        #expect(plan(.angled, twoAt: CGPoint(x: 200, y: 200)).route(of: "child-line")?.points.first == CGPoint(x: 154, y: 225))
+        let line = try #require(level.thread("child-line"))
+        #expect(line.isCrossing(["one"]) && line.isCrossing(["child"]) && line.isCrossing(["one", "two"]) && !line.isCrossing(["one", "two", "child"]) && !line.isTied(to: ["else"]))
+        #expect(Set(level.threads(at: "one")) == ["child-line", "both"])
+        // Without the line there is nothing to hang from.
+        #expect(Plan(things: [("child", .zero)], threads: [BoardThread("x", from: .knot(in: "gone", between: "a", "b"), to: .thing("child"))]).routes == [nil])
     }
 
     @Test("Everything has 44 points to hit, however far away it is", arguments: [0.05, 0.1, 0.3, 1, 3])

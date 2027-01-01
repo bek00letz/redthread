@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import PracticeFacts
 import ProjectModel
 import StoryFacts
@@ -15,7 +16,7 @@ final class Fake: PhraseSorter {
     init(_ answer: String?) { self.answer = answer }
     func sort(_ question: PhraseQuestion) async throws -> String {
         phrases.withLock { $0.append(question.phrase) }
-        guard let answer else { throw SuggesterProblem.failed }
+        guard let answer else { throw ModelProblem.failed }
         return answer
     }
 }

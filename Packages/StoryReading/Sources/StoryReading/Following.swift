@@ -142,6 +142,11 @@ extension ProjectSection {
     }
 }
 
+extension Decision {
+    /// Whether it can change what is read out of the book. Where somebody stands on a board can't, so moving a card reads nothing again.
+    fileprivate var isForReading: Bool { ![.standsAt, .died].contains(kind) }
+}
+
 extension Project {
     /// Whether both have the same text to read, in the same order.
     func readsTheSame(as other: Project) -> Bool {
@@ -151,7 +156,7 @@ extension Project {
 
     /// Whether the author has said the same things about it.
     func saysTheSame(as other: Project) -> Bool {
-        decisions == other.decisions && items == other.items && worlds == other.worlds && findingRules == other.findingRules && kinds == other.kinds
+        (decisions == other.decisions || decisions.filter(\.isForReading) == other.decisions.filter(\.isForReading)) && items == other.items && worlds == other.worlds && findingRules == other.findingRules && kinds == other.kinds
             && kindAssignments == other.kindAssignments
     }
 }
@@ -163,7 +168,7 @@ extension BookReader {
         let start = section.location(at: place.range.lowerBound), words = start.offset...(start.offset + place.range.count)
         return reading.record.entities.first { entity in
             entity.isNamed && entity.mentions.contains { mention in
-                guard mention.passage.block == start.block, mention.passage.quote.string.first?.isUppercase == true, let now = self.place(of: mention.passage).passage else { return false }
+                guard mention.passage.block == start.block, mention.passage.quote.string.first?.isUppercase == true || entity.isCalled(mention.passage.quote.string), let now = self.place(of: mention.passage).passage else { return false }
                 return now.block == start.block && now.range.lowerBound <= words.lowerBound && words.upperBound <= now.range.upperBound
             }
         }?.id

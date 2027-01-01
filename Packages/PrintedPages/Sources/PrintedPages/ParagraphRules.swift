@@ -24,10 +24,24 @@ package struct ParagraphRules {
     /// The next paragraph is the first of a chapter or scene.
     package private(set) var startsPiece = true
     private var previous: PageDesign.Look?, previousKind: BlockKind?
+    /// What the source of a motto looks like, for the style sheet of an e-book. No paragraph of a project has this kind.
+    package static let source: BlockKind = "source"
+    private var isInSource = false
 
     package init(_ design: PageDesign) { self.design = design }
 
+    /// The words of a motto were made a motto, a quote or a verse, and this ordinary paragraph below them was not: that is
+    /// whom or what it is from. If all of it is ordinary, nobody knows which line that would be, and it is all set alike.
+    private func isSource(_ block: TextBlock) -> Bool {
+        usual == .epigraph && block.kind == .paragraph && (isInSource || [.epigraph, .quote, .verse].contains(previousKind))
+    }
+
     package func place(_ block: TextBlock) -> Place {
+        if isSource(block) {
+            var place = Place(kind: Self.source, look: design.source)
+            place.above = isInSource ? 0 : design.source.before
+            return place
+        }
         let own = block.kind, kind = own == .paragraph ? usual ?? own : design.looks[own] == nil ? .paragraph : own
         let look = design.look(kind, level: block.header.level), isSame = previousKind == own
         var place = Place(kind: kind, look: look)
@@ -42,18 +56,22 @@ package struct ParagraphRules {
         // Where two such rooms meet, there is the larger one.
         if !isSame { place.above = max(place.above, previous?.after ?? 0) }
         if !startsPiece, !isSame || look.staysWithNext && previous?.staysWithNext == true { place.above = max(place.above, look.before) }
+        // What somebody says and how they say it is one speech.
+        if let previousKind, look.joins.contains(previousKind) { place.above = 0 }
         return place
     }
 
     /// The paragraph is there, and the next one follows it.
-    package mutating func passed(_ block: TextBlock, _ place: Place) { (previous, previousKind, startsPiece) = (place.look, block.kind, false) }
+    package mutating func passed(_ block: TextBlock, _ place: Place) {
+        (previous, previousKind, startsPiece, isInSource) = (place.look, block.kind, false, isSource(block))
+    }
 
     /// There was nothing but pictures in it. Text below a picture under the title still begins the chapter.
     package mutating func passedPictures() {
-        if !startsPiece { (previous, previousKind) = (PageDesign.Look(), nil) }
+        if !startsPiece { (previous, previousKind, isInSource) = (PageDesign.Look(), nil, false) }
     }
 
-    package mutating func beginPiece() { (startsPiece, previous, previousKind) = (true, nil, nil) }
+    package mutating func beginPiece() { (startsPiece, previous, previousKind, isInSource) = (true, nil, nil, false) }
 }
 
 extension TextBlock {
@@ -74,6 +92,16 @@ extension TextBlock {
             case .footnote: true
             case .sign, .picture, .unknown: false
             }
+        }
+    }
+
+    /// The same as this form shows it: a name of a script stands in capitals. Every letter keeps its place.
+    /// - Parameter language: that of the paragraph.
+    package func pieces(_ quotation: QuotationMarks?, in form: ProjectForm, _ language: LanguageTag) -> [Piece] {
+        guard form.shown(kind) == .inCapitals else { return pieces(quotation) }
+        return pieces(quotation).map { piece in
+            guard case .words(let words, let marks, let place) = piece, let capitals = form.capitals(kind, marks.language ?? language) else { return piece }
+            return .words(capitals.of(words), marks, at: place)
         }
     }
 

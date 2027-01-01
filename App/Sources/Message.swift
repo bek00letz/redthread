@@ -189,6 +189,9 @@ struct Message: Equatable {
 
     static let pictureRemoved = Message(kind: .news, symbol: "checkmark.circle", text: "The picture is gone from the project and all its versions.")
 
+    /// While the book is read as pages.
+    static func missingOnPages(_ words: String) -> Message { Message(kind: .news, symbol: "exclamationmark.triangle", text: words) }
+
     static let noRoomBeside = Message(
         kind: .news, symbol: "rectangle.split.2x1", text: "A second page fits once the window is wider or the text is smaller."
     )

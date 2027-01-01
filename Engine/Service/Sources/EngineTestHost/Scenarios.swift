@@ -1,6 +1,7 @@
 @_spi(Testing) import EngineClient
 import Foundation
 import HostReports
+import Synchronization
 
 enum Scenarios {
     enum Problem: Error {
@@ -8,6 +9,8 @@ enum Scenarios {
         case missingService(String)
         case missingText(String)
         case succeededUnexpectedly
+        /// The work was done before anybody stopped it, which says nothing about stopping.
+        case doneTooSoon
         case didNotRecover
     }
 
@@ -87,14 +90,28 @@ enum Scenarios {
         let client = try connect()
         let novel = try text("pride-and-prejudice", project: "novel")
         var report = RecoveryReport(hostProcessID: getpid(), rounds: [])
-        func stop(after delay: Duration) async throws {
-            let round = try await recovery(client) {
-                let task = Task { try await client.analyze(novel) }
-                try await Task.sleep(for: delay)
-                task.cancel()
-                _ = try await task.value
+        // A shared Mac isn't always as fast as it was when it was measured. Work that is done before it is stopped is tried
+        // again and stopped earlier. Work that goes on after it was stopped is a failure, as before.
+        func stop(after planned: Duration) async throws {
+            var delay = planned
+            for _ in 0..<10 {
+                var isTooSoon = false
+                let round = try await recovery(client) {
+                    let isDone = Mutex(false)
+                    let task = Task {
+                        defer { isDone.withLock { $0 = true } }
+                        return try await client.analyze(novel)
+                    }
+                    try await Task.sleep(for: delay)
+                    isTooSoon = isDone.withLock { $0 }
+                    task.cancel()
+                    _ = try await task.value
+                    if isTooSoon { throw Problem.doneTooSoon }
+                }
+                guard isTooSoon else { return report.rounds.append(round) }
+                delay = delay * 0.7
             }
-            report.rounds.append(round)
+            throw Problem.doneTooSoon
         }
         // While the engine parses, which it does first.
         try await stop(after: .seconds(1))

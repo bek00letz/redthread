@@ -34,15 +34,18 @@ struct LineBreaker {
     let fonts: Fonts
 
     /// Lines without their height on the page. Every letter is in exactly one of them, except the spaces between two.
-    /// - Parameter number: which of the texts it is.
-    func lines(_ text: SetText, _ attributed: NSAttributedString, number: Int, _ measure: Measure) -> [SetLine] {
+    /// - Parameters:
+    ///   - number: which of the texts it is.
+    ///   - part: only these letters, where a page ended in the paragraph. Nil for all of them.
+    func lines(_ text: SetText, _ attributed: NSAttributedString, number: Int, _ measure: Measure, _ part: Range<Int>? = nil) -> [SetLine] {
         guard text.length > 0 else { return [SetLine(text: number, range: 0..<0)] }
         let letters = attributed.string as NSString, widths = widths(attributed)
-        var result: [SetLine] = [], start = 0
+        var result: [SetLine] = [], start = part?.lowerBound ?? 0
+        let limit = part?.upperBound ?? letters.length
         // A line break the author made is one.
         while true {
-            let rest = NSRange(location: start, length: letters.length - start)
-            let stop = letters.range(of: "\u{2028}", range: rest).location, end = stop == NSNotFound ? letters.length : stop
+            let rest = NSRange(location: start, length: limit - start)
+            let stop = letters.range(of: "\u{2028}", range: rest).location, end = stop == NSNotFound ? limit : stop
             let first = start == 0 ? measure.first : 0
             result += lines(text, attributed, letters, widths, start..<end, number, measure, first: first)
             if stop == NSNotFound { return result }

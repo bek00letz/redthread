@@ -95,14 +95,24 @@ jobs:
             "com.apple.security.automation.apple-events": true,
             "com.apple.security.temporary-exception.apple-events": ["com.apple.Pages", "com.apple.iWork.Pages"]
           }' "$RUNNER_TEMP/rights.json"
+          # Beside it only the helper for online models. It has the network, and nothing else.
+          [[ "$(ls "$app/Contents/XPCServices" | wc -l)" -eq 1 && ! -e "$app/Contents/PlugIns" ]]
+          codesign --display --entitlements - --xml "$app"/Contents/XPCServices/*.xpc | plutil -convert json -o - - | tee "$RUNNER_TEMP/helper.json"; echo
+          jq -e '. == {
+            "com.apple.security.app-sandbox": true,
+            "com.apple.security.network.client": true
+          }' "$RUNNER_TEMP/helper.json"
+          if grep -qa 'NetworkTransport' "$app"/Contents/MacOS/*; then echo "The app has the helper's network in it"; exit 1; fi
+          grep -qa 'NetworkTransport' "$app"/Contents/XPCServices/*.xpc/Contents/MacOS/*
           plutil -p "$app/Contents/Info.plist"
           # Test material stays out.
-          if grep -rqa -e 'Marrow' -e 'RehearsalFolder' "$app"; then echo "Test material is in the app"; exit 1; fi
+          if grep -rqa -e 'Marrow' -e 'RehearsalFolder' -e 'An invented service answers' "$app"; then echo "Test material is in the app"; exit 1; fi
 
   window:
     name: Use the app
     runs-on: namespace-profile-mac
-    timeout-minutes: 75
+    # More than its steps may take together, so that one that gets stuck ends by itself and the others still say what they found.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,10 +121,14 @@ jobs:
         run: |
           xcodebuild build-for-testing -project App/App.xcodeproj -scheme App \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" -quiet
+      # The other job looks for these words in what people get. Finding none there means something only if they are here.
+      - name: The invented service is in the build for tests
+        run: grep -rqa 'An invented service answers' "$RUNNER_TEMP"/build/Build/Products/Debug/*.app/Contents/MacOS
       - name: Make room on the desktop
         run: swift App/Checks/bigger-screen.swift
       - name: Use the app like a person
         id: window
+        timeout-minutes: 65
         continue-on-error: true
         env:
           ONLY: ${{ inputs.only }}
@@ -136,6 +150,7 @@ jobs:
           log show --last 90m --style compact --predicate 'subsystem == "Rehearsal"' | tail -3000
       - name: Look at it with more contrast
         id: contrast
+        timeout-minutes: 10
         # Not after a cancel: the tests that were stopped can still be running, and would start and quit the same app.
         if: ${{ !cancelled() && !inputs.only }}
         continue-on-error: true
@@ -155,8 +170,23 @@ jobs:
             -only-testing:AppUITests/HistoryTests/testPicturesWithMoreContrast \
             -only-testing:AppUITests/BesideTests/testPicturesWithMoreContrast \
             -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
+      - name: Use the pages about models with the keyboard alone
+        id: keyboard
+        timeout-minutes: 5
+        if: ${{ !cancelled() && !inputs.only }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          defaults write -g AppleKeyboardUIMode -int 2
+          trap 'defaults delete -g AppleKeyboardUIMode' EXIT
+          xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
+            -only-testing:AppUITests/ModelTests/testWithTheKeyboardAlone -resultBundlePath "$RUNNER_TEMP/keyboard.xcresult" | tee "$RUNNER_TEMP/keyboard.txt"
+          # Skipped is not passed.
+          grep -qE "testWithTheKeyboardAlone.* passed" "$RUNNER_TEMP/keyboard.txt"
       - name: Kill it while typing
         id: kill
+        timeout-minutes: 8
         if: ${{ !cancelled() && !inputs.only }}
         continue-on-error: true
         run: |
@@ -168,7 +198,7 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          for run in window contrast; do
+          for run in window contrast keyboard; do
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$run.xcresult" --output-path "$RUNNER_TEMP/raw-$run" || continue
             jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$RUNNER_TEMP/raw-$run/manifest.json" |
               while IFS=$'\t' read -r file name; do
@@ -195,5 +225,6 @@ jobs:
       - name: Say how it went
         if: always()
         run: |
-          echo "Using the app: ${{ steps.window.outcome }}. More contrast: ${{ steps.contrast.outcome }}. Killing it: ${{ steps.kill.outcome }}."
-          [[ "${{ steps.window.outcome }}" == success && "${{ steps.kill.outcome }}" == "${{ inputs.only && 'skipped' || 'success' }}" ]]
+          echo "Using the app: ${{ steps.window.outcome }}. More contrast: ${{ steps.contrast.outcome }}. The keyboard alone: ${{ steps.keyboard.outcome }}. Killing it: ${{ steps.kill.outcome }}."
+          rest="${{ inputs.only && 'skipped' || 'success' }}"
+          [[ "${{ steps.window.outcome }}" == success && "${{ steps.contrast.outcome }}" == "$rest" && "${{ steps.keyboard.outcome }}" == "$rest" && "${{ steps.kill.outcome }}" == "$rest" ]]

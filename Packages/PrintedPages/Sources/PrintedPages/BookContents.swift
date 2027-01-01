@@ -50,6 +50,8 @@ package struct BookSection {
     package let opening: [TextBlock]
     /// Those with something written in them.
     package let scenes: [ProjectScene]
+    /// What stands above each of them: "Scene 2" in an act of a play. Nil where nothing does.
+    package let sceneNames: [String?]
     package let noteCount: Int
 
     package var isTitlePage: Bool { role == .titlePage }
@@ -75,6 +77,14 @@ package struct BookSection {
         language = header.language ?? project.language
         name = header.role.lineAboveTitle(title, number: number, language: language)
         noteCount = section.noteCount
+        let isEnglish = language.isEnglish
+        // One scene alone needs no number, and neither does one whose first line says it.
+        let isCounted = scenes.count > 1 && zone == .body && ProjectForm.named(project.form).pageLayout == .stagePlayPages
+        sceneNames = scenes.enumerated().map { index, scene in
+            let first = scene.blocks.first.map { [.heading, .sceneHeading].contains($0.kind) ? $0.plainText.lowercased() : "" } ?? ""
+            if !isCounted || first.hasPrefix("scene ") { return nil }
+            return isEnglish ? "Scene \(index + 1)" : "\(index + 1)"
+        }
     }
 }
 

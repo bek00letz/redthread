@@ -7,7 +7,7 @@ extension Search {
     func nearby(_ entries: [RenamePlan.Entry]) -> [Nearby] {
         var result: [Nearby] = []
         let byPlace = Dictionary(grouping: entries.filter { $0.new != nil }, by: \.place)
-        let full = patterns.first { $0.form.role == .full && $0.form.new != nil }
+        let full = patterns.first { $0.form == name.full && $0.form.new != nil }
         let initials = full.map { $0.words.compactMap(\.key.first).map(String.init) } ?? []
         let newInitials = full?.form.new.map { Words.read($0).compactMap(\.key.first).map(String.init) } ?? []
         let spelled = patterns.filter { $0.words.count == 1 && $0.form.new != nil && $0.words[0].key.count > 2 }.map { $0.words[0].key.lowercased() }
@@ -43,7 +43,7 @@ extension Search {
 
             // The new name, where nobody the memory knows has it.
             for at in words.indices {
-                if let hit = Self.hit(added, words, at), hit.letters == .same { add(.alreadyWritten, range(hit.words.lowerBound, hit.words.upperBound - 1)) }
+                if let hit = self.hit(added, words, at), hit.letters == .same { add(.alreadyWritten, range(hit.words.lowerBound, hit.words.upperBound - 1)) }
             }
             for list in lists(words, language) {
                 let old = list.map { range($0.lowerBound, $0.upperBound - 1) }
@@ -121,7 +121,7 @@ extension Search {
 
     /// Other people and places whose names are now the same, or differ by a letter or two.
     private func others() -> [Nearby] {
-        func parts(_ text: String) -> Set<String> { Set(Words.read(text).map(\.key).filter { !LanguageRules.titles.contains($0.lowercased()) }) }
+        func parts(_ text: String) -> Set<String> { Set(Words.read(NameParts(text, record.nameWords).text).map(\.key)) }
         let kept = patterns.reduce(into: Set<String>()) { $0.formUnion(parts($1.form.old)) }
         let new = patterns.reduce(into: Set<String>()) { $0.formUnion(parts($1.form.new ?? "")) }.subtracting(kept).sorted()
         return record.entities.filter { $0.world == world && $0.isNamed && $0.id != name.item }.compactMap { entity in

@@ -6,13 +6,13 @@ import StoryReading
 
 extension BookReading {
     /// The name on a line of its own. Words from the text that tell somebody apart begin with a capital here: "Old Tom".
-    func title(_ entity: StoryEntity) -> String {
+    public func title(_ entity: StoryEntity) -> String {
         entity.isNamed && record.sharedName(of: entity.id) == nil ? entity.label : entity.label.prefix(1).uppercased() + entity.label.dropFirst()
     }
 
     /// The same inside a sentence. Somebody whom only the name would name is told apart by what the book says: "Tom, “red hair”".
     /// Where the book says nothing yet, by the chapter: "Tom, from Chapter 3".
-    func called(_ entity: StoryEntity, _ chapter: (SectionID) -> String) -> String {
+    public func called(_ entity: StoryEntity, _ chapter: (SectionID) -> String) -> String {
         guard entity.isNamed else { return CardWords.quoted(entity.label) }
         guard !isAlone(entity), let told = difference(entity) ?? entity.mentions.first.map({ "from \(chapter($0.section))" }) else { return entity.label }
         return "\(entity.label), \(told)"
@@ -35,7 +35,7 @@ extension BookReading {
     }
 
     /// What tells one of several with the same name from the others, in the words of the book. Nil if there is nothing yet, or no need.
-    func difference(_ entity: StoryEntity) -> String? {
+    public func difference(_ entity: StoryEntity) -> String? {
         guard let shared = record.sharedName(of: entity.id) else { return nil }
         if shared.rest == entity.id { return CardWords.unclear }
         if let words = shared.introductions[entity.id] { return CardWords.quoted(words.quote.string) }

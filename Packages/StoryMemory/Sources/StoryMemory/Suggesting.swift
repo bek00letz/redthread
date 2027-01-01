@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import ProjectModel
 
 /// What a model says about one passage, exactly as it said it. Nothing here is believed until it is
@@ -69,35 +70,33 @@ public struct Suggestion: Codable, Hashable, Sendable {
 /// give the same question and an answer can be kept until those words change. Nor does it say what plain rules
 /// found: the answer has to be the model's own, or agreeing means nothing.
 public struct SuggestionRequest: Hashable, Sendable {
-    public var passage: String
+    /// Usually one. A model that takes more at once gets several that follow each other.
+    public var passages: [String]
     public var language: LanguageTag
 
-    public init(passage: String, language: LanguageTag) {
-        self.passage = passage
-        self.language = language
-    }
+    public init(passage: String, language: LanguageTag) { self.init(passages: [passage], language: language) }
+    public init(passages: [String], language: LanguageTag) { (self.passages, self.language) = (passages, language) }
+
+    /// All of it, as it stands in the book.
+    public var passage: String { passages.joined(separator: "\n") }
 }
 
-/// A language model, wherever it runs. Tests use fakes and recorded answers.
+/// Whoever names people and places, usually a language model. Tests use fakes and recorded answers. Problems are thrown as
+/// `ModelProblem`.
 public protocol NameSuggester: Sendable {
     /// Changes whenever the model or the way it is asked changes, so old answers are not reused.
     var fingerprint: String { get }
+    /// About how many words it is asked about at once, where passages follow each other. 0 for one passage at a time.
+    var wordsAtOnce: Int { get }
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion
+    /// What `suggest` asks, exactly as it goes, so that the author can be told before. What a later question takes from an earlier
+    /// answer is guessed.
+    func questions(for request: SuggestionRequest) -> [ModelQuestion]
 }
 
-/// Why a passage was not read. A suggester throws one of these; any other error counts as `failed`.
-public enum SuggesterProblem: String, Error, Codable, Hashable, Sendable {
-    /// No model was given, or it is switched off, still downloading or out of memory. Asking again at once is no use.
-    case unavailable
-    /// It would not read this passage.
-    case refused
-    case tooSlow
-    /// The answer could not be understood.
-    case unreadable
-    case unsupportedLanguage
-    case failed
-    /// Not asked, because reading was stopped or the model had stopped answering.
-    case notAsked
+public extension NameSuggester {
+    var wordsAtOnce: Int { 0 }
+    func questions(for request: SuggestionRequest) -> [ModelQuestion] { [ModelQuestion("", about: request.passage, mostTokens: 0)] }
 }
 
 /// A second reader, such as Draftline's engine. It can support or question a link between names.

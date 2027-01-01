@@ -30,12 +30,23 @@ public struct NewNames: Sendable {
     }
 }
 
-/// Keeps a reading's names the ones the text has, also after an undo and a redo.
+/// Keeps a reading's names the ones the text has, also after an undo and a redo, and everybody findable by every identity they had.
 struct NameKeeper {
-    private var all: [(names: NewNames, isInText: Bool, isRead: Bool)] = []
+    private struct Change {
+        let names: NewNames
+        var isInText = false, isRead = false
+        /// Who they are in the last reading, and what the text calls them.
+        var now: ItemID, name: String
+        /// Another name brings another identity. A menu that is open, or a list, still has the one from before.
+        var identities: Set<ItemID>
+    }
+
+    private var all: [Change] = []
 
     /// The change is about to be made.
-    mutating func expect(_ names: NewNames) { all.append((names, false, false)) }
+    mutating func expect(_ names: NewNames) {
+        all.append(Change(names: names, now: names.item, name: names.forms.first?.old ?? "", identities: [names.item]))
+    }
 
     /// - Returns: whether the text has other names than before.
     mutating func follow(_ project: Project) -> Bool {
@@ -49,13 +60,26 @@ struct NameKeeper {
     }
 
     /// The book was read as it is now.
-    mutating func wasRead() { for index in all.indices { all[index].isRead = all[index].isInText } }
+    /// - Returns: the reading, in which those who got another name are still found by the identities they had.
+    mutating func read(_ new: BookReading) -> BookReading {
+        var result = new
+        for index in all.indices {
+            all[index].isRead = all[index].isInText
+            guard let now = new.found(all[index].now, called: all[index].name), let entity = new.record.entity(now) else { continue }
+            (all[index].now, all[index].name) = (now, entity.label)
+            all[index].identities.insert(now)
+            // One that somebody has now is theirs.
+            for old in all[index].identities where new.record.entity(old) == nil { result.successors[old] = now }
+        }
+        return result
+    }
 
-    /// The reading with the names of the text.
-    func naming(_ reading: BookReading) -> BookReading {
+    /// The last reading with the names of the text.
+    mutating func naming(_ reading: BookReading) -> BookReading {
         var result = reading
-        for (names, isInText, isRead) in all.reversed() where isRead && !isInText { result.call(names.item, names.forms.map { ($0.new, $0.old) }) }
-        for (names, isInText, isRead) in all where isInText && !isRead { result.call(names.item, names.forms) }
+        for change in all.reversed() where change.isRead && !change.isInText { result.call(change.names.item, change.names.forms.map { ($0.new, $0.old) }) }
+        for change in all where change.isInText && !change.isRead { result.call(change.names.item, change.names.forms) }
+        for index in all.indices { all[index].name = result.record.entity(all[index].now)?.label ?? all[index].name }
         return result
     }
 }
@@ -71,6 +95,7 @@ extension BookReading {
         for number in entity.mentions.indices {
             if let name = new[entity.mentions[number].passage.quote.string] { entity.mentions[number].passage.quote = ExactString(name) }
         }
+        // Who is what to whom goes by who they are, so it stays.
         record.entities[index] = entity
     }
 }

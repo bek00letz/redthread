@@ -14,6 +14,21 @@ struct PinboardPageTests {
     private var desk: PinboardDesk { table.desk }
     private func pin(_ incoming: Incoming, at place: CGPoint = .zero) throws -> PinID { try #require(try desk.pin([incoming], at: place, isDropped: true).first) }
 
+    /// Also far from where the first pin lies. An empty board has nothing out there to look at, so the pins come first.
+    @Test func theAuthorLooksWhereTheyLookedLast() throws {
+        let table = try Table()
+        for x in [0, 5000] { _ = try table.desk.pin([.pin(.note("Salt"))], at: CGPoint(x: x, y: x), isDropped: true) }
+        table.board.viewport = BoardViewport(center: CGPoint(x: 4900, y: 4950), zoom: 1)
+        let was = table.board.viewport
+        table.page.disappear()
+        let page = PinboardController(PinboardDesk(table.session, clipboard: "test.fragment"))
+        page.view.frame = table.page.view.frame
+        page.view.layoutSubtreeIfNeeded()
+        page.appear()
+        let now = page.board.viewport
+        #expect(abs(now.center.x - was.center.x) < 1 && abs(now.center.y - was.center.y) < 1 && now.zoom == was.zoom, "\(now), not \(was)")
+    }
+
     @Test("A double click begins a note, its first letter pins it, and what is written in one go is one undo")
     func writing() throws {
         table.page.board(table.board, asksForNewAt: CGPoint(x: 200, y: 100))
@@ -193,6 +208,31 @@ struct PinboardPageTests {
         #expect(hidden.session.memory.pinboard == PinboardPlace(x: 880, y: 860, zoom: 1.5) || hidden.session.memory.pinboard?.zoom == 1.5)
         hidden.page.appear()
         #expect(hidden.board.viewport.zoom == 1.5 && hidden.board.contents.things.count == 1)
+    }
+
+    @Test("Whoever comes back to the board finds nothing picked, and one Escape leads out again")
+    func comingBack() throws {
+        let table = try Table()
+        var timesLeft = 0
+        table.page.onLeave = { timesLeft += 1 }
+        try table.desk.pin([.note("One")], at: .zero, isDropped: true)
+        func escape() throws {
+            table.board.keyDown(with: try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1B}",
+                charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
+            )))
+        }
+        table.page.reveal(table.pins[0].id)
+        try escape()
+        #expect(table.board.picked.isEmpty && timesLeft == 0, "One step at a time")
+        // They leave with a shortcut while it is picked.
+        table.page.reveal(table.pins[0].id)
+        table.page.disappear()
+        table.page.closed()
+        table.page.appear()
+        #expect(table.board.picked.isEmpty)
+        try escape()
+        #expect(timesLeft == 1 && table.pins.count == 1)
     }
 
     @Test("A photo is made larger by hand and keeps its shape, in one undo, and is read again sharper")

@@ -14,6 +14,8 @@ PROJECT_TYPE_IDENTIFIER = $(PRODUCT_IDENTIFIER_PREFIX).project
 // itself as the app that opens their books.
 APP_IDENTIFIER = $(PRODUCT_IDENTIFIER_PREFIX)
 APP_IDENTIFIER[config=Debug] = $(PRODUCT_IDENTIFIER_PREFIX).debug
+// The helper keeps what the author said yes to under its own.
+ONLINE_HELPER_IDENTIFIER = $(APP_IDENTIFIER).online-models
 PROJECT_HANDLER_RANK = Owner
 PROJECT_HANDLER_RANK[config=Debug] = None
 
@@ -25,9 +27,13 @@ DEAD_CODE_STRIPPING = YES
 ENABLE_USER_SCRIPT_SANDBOXING = YES
 CLANG_ENABLE_MODULES = YES
 
-// Signed for this Mac only. A certificate comes later, and never into the repository.
+// Signed for this Mac only, unless Config/Signing.xcconfig is there. Git ignores that file, because the repository is
+// public and a certificate has a person's name in it. It holds two lines, which take the place of those here:
+//     CODE_SIGN_IDENTITY = the certificate's name
+//     DEVELOPMENT_TEAM = its team
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
+#include? "../../Config/Signing.xcconfig"
 ENABLE_HARDENED_RUNTIME = YES
 ENABLE_DEBUG_DYLIB = NO
 // What people get may not be opened by a debugger.

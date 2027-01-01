@@ -10,6 +10,8 @@ public struct BookQuestion: Hashable, Sendable, Identifiable {
         case who(MemoryQuestion)
         /// These words say something, but about whom?
         case whose(Fact)
+        /// Each has a relative the other may be, or a model says that these words tie them. Do they?
+        case family(Tie)
         /// Two facts that don't seem to fit.
         case twoFacts(Pair)
         /// Dates or ages that don't seem to match.
@@ -77,12 +79,12 @@ extension BookQuestion {
     private var clashAbout: ItemID? {
         switch subject {
         case .twoFacts, .dates: about.first
-        case .who, .whose, .countedFrom: nil
+        case .who, .whose, .family, .countedFrom: nil
         }
     }
 
-    static func all(_ record: StoryRecord, _ facts: [Fact], _ pairs: [Pair], _ timeline: Timeline) -> [BookQuestion] {
-        record.questions.map { BookQuestion($0, record) } + facts.map(BookQuestion.init) + pairs.map(BookQuestion.init)
+    static func all(_ record: StoryRecord, _ facts: [Fact], _ ties: [Tie], _ pairs: [Pair], _ timeline: Timeline) -> [BookQuestion] {
+        record.questions.map { BookQuestion($0, record) } + facts.map(BookQuestion.init) + ties.map(BookQuestion.init) + pairs.map(BookQuestion.init)
             + timeline.mismatches.map(BookQuestion.init) + timeline.openDistances.map { BookQuestion($0, timeline) }
     }
 
@@ -119,6 +121,15 @@ extension BookQuestion {
         about = fact.candidates.compactMap(\.item)
         passages = [fact.words, fact.sentence]
         replies = about.map(Reply.one) + about.map(Reply.notOne) + [.saysNothing] + [.notThisOne]
+    }
+
+    private init(_ tie: Tie) {
+        let both = [tie.one, tie.two].map(\.description)
+        id = "family \(tie.relation) \((tie.relation.isMutual ? both.sorted() : both).joined(separator: " "))"
+        subject = .family(tie)
+        about = [tie.one, tie.two]
+        passages = tie.quotes
+        replies = [.yes, .no] + [.notThisOne]
     }
 
     private init(_ pair: Pair) {

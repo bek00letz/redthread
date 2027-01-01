@@ -472,15 +472,16 @@ final class BodyReader {
         let properties = node.first("w:rPr")
         let direct = RunFormat(properties)
         let character = styles.character(properties?.first("w:rStyle")?["w:val"])
-        // The app shows these around every quote. In a paragraph that is one no longer, they are the author's.
-        var isQuotationMark = styles.isQuotationMark(properties?.first("w:rStyle")?["w:val"]) && setting.style.role == .block(.quote)
+        // The app shows these around every quote and every aside. In a paragraph that is one no longer, they are the author's.
+        let isAside = setting.style.role == .block(.parenthetical)
+        var isQuotationMark = styles.isQuotationMark(properties?.first("w:rStyle")?["w:val"]) && (isAside || setting.style.role == .block(.quote))
         if properties?.first("w:rPrChange") != nil { report.add(.trackedFormatting, at: place) }
         var text = ""
 
         func flush() {
             if isQuotationMark {
                 // Words typed right beside a mark in Word take on its style. They stay.
-                text = QuotationMarks.removingMark(from: text)
+                text = isAside ? ProjectForm.removingBracket(from: text) : QuotationMarks.removingMark(from: text)
                 isQuotationMark = false
             }
             guard !text.isEmpty else { return }

@@ -70,6 +70,29 @@ final class RenameTests: AppTestCase {
         XCTAssertEqual(window.identifier, book, "Nothing of it is in the book")
     }
 
+    /// The book is read again some seconds after the change, and only then knows the new name. A list opened before that stays, and goes on with them.
+    func testASecondListStaysOpenWhileTheBookIsReadAgain() {
+        start("rename twice")
+        answer("Yes").click()
+        wait("It is settled") { !self.answer("Yes").exists }
+        change.click()
+        assertGoes(list, "The list")
+        wait("The page has the new name") { self.text.contains("Vera Lind kept the lamp") }
+        // The card is hers still, and has the new name before the book was read again.
+        window.buttons["CardMore"].firstMatch.click()
+        app.menuItems["Rename everywhere…"].firstMatch.click()
+        assertComes(newName, "The field for the new name")
+        app.typeText("Signe Vos")
+        // The answer from before holds for the new name too, so the question goes with the next reading, if it was there at all.
+        _ = answer("Yes").waitForExistence(timeout: 2)
+        assertGoes(answer("Yes"), "The question, once the book is read again")
+        wait("The second list is still open and finds them") { self.list.exists && self.change.isEnabled }
+        XCTAssertEqual(newName.value as? String, "Signe Vos")
+        change.click()
+        assertGoes(list, "The second list")
+        wait("The page has the second name") { self.text.contains("Signe Vos kept the lamp") }
+    }
+
     func testEscapeKeepsNothing() {
         start("rename nothing")
         let before = text
