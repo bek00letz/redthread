@@ -420,6 +420,14 @@ package struct FieldReader {
         try text(key).map(Name.init(name:))
     }
 
+    package mutating func flag(_ key: ExactString) throws -> Bool? {
+        switch value(key) {
+        case nil: return nil
+        case .bool(let flag): return flag
+        default: throw failure(key, "expected true or false")
+        }
+    }
+
     package mutating func integer(_ key: ExactString) throws -> Int? {
         switch value(key) {
         case nil: return nil

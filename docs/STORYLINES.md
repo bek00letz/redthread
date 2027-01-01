@@ -1,6 +1,18 @@
 # The Storylines board
 
-Status: a proposal. Nothing is built. The pictures are `built-storylines-*.png`, each light and dark, kept outside the repository, and the book in them is invented. **The newest proposal is the [fourth round](#fourth-round-two-places), at the end of this page.** The rounds before it are kept for their reasons and measurements.
+Status: the overview of the fourth round is being built, on the branch `stage11/storylines`. See [Left to do](#left-to-do). The rest is a proposal.
+
+## Left to do
+
+- [x] What the book keeps: labels as storylines, several on a scene, where one comes out. In `ProjectModel/Storylines.swift`, described in [FORMAT.md](FORMAT.md#labels), and tried with every build in `Tools/OlderBuild/builds.txt`.
+- [x] The same for a row of the sidebar: `ProjectSession/Storylines.swift`. A storyline is beside the other label there.
+- [ ] The layout, as a type without views, for books of every size.
+- [ ] The board itself: drawings, mouse, keyboard, VoiceOver, naming in place, the third place in the switch.
+- [ ] The Board entry also for a book without people.
+- [ ] Window tests, pictures, and the time it takes for 120 chapters.
+- [ ] DESIGN.md and APP.md.
+
+The pictures of the proposals are `built-storylines-*.png`, each light and dark, kept outside the repository, and the book in them is invented. **The newest proposal is the [fourth round](#fourth-round-two-places), at the end of this page.** The rounds before it are kept for their reasons and measurements.
 
 The author's words: "something more akin to the research board where you can move, tie strings to stuff, explain things", for what comes "from inside to the outside", and "more like Cluedo, less like Ludo". Scenes shows who is where, and the app draws it. **Storylines shows what the author means, and the author arranges it.**
 

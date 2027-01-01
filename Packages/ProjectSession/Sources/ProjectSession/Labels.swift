@@ -10,7 +10,7 @@ extension Contents {
             items.compactMap { item in
                 var item = item
                 item.children = matching(item.children)
-                return item.label?.id == label || !item.children.isEmpty ? item : nil
+                return item.labels.contains { $0.id == label } || !item.children.isEmpty ? item : nil
             }
         }
         return matching(zones)
@@ -19,7 +19,7 @@ extension Contents {
     /// How many rows have a label.
     public func count(of label: LabelID) -> Int {
         func count(_ items: [ContentsItem]) -> Int {
-            items.reduce(0) { $0 + ($1.label?.id == label ? 1 : 0) + count($1.children) }
+            items.reduce(0) { $0 + ($1.labels.contains { $0.id == label } ? 1 : 0) + count($1.children) }
         }
         return count(zones)
     }
@@ -28,6 +28,14 @@ extension Contents {
 // MARK: - Giving and editing labels
 
 extension ProjectSession {
+    /// What choosing a label in the menu of a row does. A storyline is beside the other label, so choosing it again takes it off.
+    public func chooseLabel(_ label: LabelID?, of item: ContentsItem.ID, at place: Place? = nil) throws {
+        if let label, project.isStoryline(label), let subject = item.subject, project.isIn(label, subject) {
+            return try setStoryline(label, false, of: item, at: place)
+        }
+        try setLabel(label, of: item, at: place)
+    }
+
     /// Gives a row a label instead of the one it had, or none.
     public func setLabel(_ label: LabelID?, of item: ContentsItem.ID, at place: Place? = nil) throws {
         try change(label == nil ? "Remove label" : "Label", at: place) { project, _ in

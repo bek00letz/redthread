@@ -130,6 +130,28 @@ struct LabelAndCountTests {
         #expect(titles == ["Manuscript", "Low water", "The crossing", "The lamp house, before", "High water", "Three bells for the door"])
     }
 
+    @Test("A row knows all its storylines, each is found under all of them, and choosing one again takes it off")
+    func storylines() throws {
+        let session = try open(), work = session.project.labels[0].id, done = session.project.labels[1].id
+        let boat = try #require(try session.addStoryline(named: "  The\nboat ", .palette("sky")))
+        let letter = try #require(try session.addStoryline(named: "The letter", .palette("rose")))
+        #expect(try session.addStoryline(named: " ", .palette("rose")) == nil)
+        #expect(try session.addStoryline(named: "The boat", .palette("rose")) == boat && session.project.labels.count == 4)
+        let row = try item("The lamp house, before", session).id
+        func worn() throws -> [String] { try item("The lamp house, before", session).labels.map(\.name.string) }
+        try session.chooseLabel(work, of: row)
+        try session.chooseLabel(boat, of: row)
+        try session.setEnd(of: letter, row)
+        #expect(try worn() == ["Needs work", "The boat", "The letter"])
+        #expect(Contents(session.project).count(of: letter) == 1 && !Contents(session.project).only(boat).isEmpty)
+        try session.chooseLabel(done, of: row)
+        #expect(try worn() == ["Done", "The boat", "The letter"])
+        try session.chooseLabel(letter, of: row)
+        #expect(try worn() == ["Done", "The boat"] && session.project.end(of: letter) == nil)
+        session.undo()
+        #expect(try worn() == ["Done", "The boat", "The letter"] && session.project.end(of: letter) == row.subject)
+    }
+
     // MARK: Counts
 
     /// The counter against counting everything, after many changes of every kind.

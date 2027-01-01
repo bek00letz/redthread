@@ -87,7 +87,11 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 
 - A project holds its own list of labels, in the author's order. It starts with "Needs work" and "Done". They can be renamed, recoloured, moved and removed, and the list may be empty.
 - A label has a permanent identity, a name and a colour, chosen as for a kind.
-- **A scene or section has one label or none,** because there is one mark in front of its name. The file holds a list (`labels`), so several stay possible. This version shows the first it knows and keeps the rest until the author chooses again.
+- **A scene or section has one label or none, and any number of storylines beside it.** The file holds a list (`labels`). The mark in front of a name shows the first one the project knows.
+- **A storyline is a label** with `"storyline": true`. `false` is the author saying that it isn't one. Without the field nobody said anything, and a label in use is shown as one, except those a project starts with.
+- `comesOut` on a label is the scene or section where that storyline comes out, written like the subject of a decision (`scene:…`). If it isn't in the project, the storyline is open. What was said is kept, so the scene coming back brings it back.
+- A storyline on a chapter or part counts for everything in it. Nothing about how storylines are drawn is saved.
+- Versions from before storylines keep both fields and the whole list, in everything they do. Only choosing another label for a scene there replaces all of its labels. That is why these fields need no new format number.
 - **Removing a label** takes it off everything, in the same undo.
 - A label the project does not know, from a half-synced file, is kept and not shown.
 - A file without a list of labels is from before 1.1 and gets the starting ones. They have the same identities every time, so opening the file changes nothing.

@@ -589,9 +589,12 @@ final class SidebarCell: NSTableCellView {
         mark.isHidden = !item.isUnwritten
         mark.toolTip = "Not written yet"
         labelMark.label = item.label
+        labelMark.toolTip = item.labels.map(\.name.string).formatted(.list(type: .and))
         var spoken = [item.nameBeside, item.title].compactMap(\.self).joined(separator: ", ")
         if item.isUnwritten { spoken += ", not written yet" }
-        if let label = item.label { spoken += ", label \(label.name.string)" }
+        if !item.labels.isEmpty {
+            spoken += ", \(item.labels.count == 1 ? "label" : "labels") \(item.labels.map(\.name.string).formatted(.list(type: .and)))"
+        }
         label.setAccessibilityLabel(spoken)
         dress()
     }

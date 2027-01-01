@@ -20,6 +20,12 @@ public enum Pastel: String, CaseIterable, Sendable {
 
     public var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
     public var choice: KindColor { .palette(ExactString(rawValue)) }
+
+    /// The first colour no label has yet.
+    public static func forNew(beside labels: [SceneLabel]) -> KindColor {
+        let worn = Set(labels.map(\.color))
+        return allCases.map(\.choice).first { !worn.contains($0) } ?? lavender.choice
+    }
 }
 
 extension KindColor {
