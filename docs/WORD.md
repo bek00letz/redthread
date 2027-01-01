@@ -40,6 +40,13 @@ One line for each kind of thing: left out, changed or kept. Each has a count, a 
 - **Scenes** at `***`, `#`, a drawn line and the like. If there are none, at rare blank lines. When blank lines are everywhere they are only space, and larger gaps separate scenes.
 - `asksAboutBlankLines` says when the question "Do blank lines separate scenes?" is worth asking.
 
+### What looks the same stays the same
+
+- **Italics and bold** count however they are said: on the words, by a character style, or only by the font, such as "Helvetica Neue Light Italic" (`Typeface`). Some programs say nothing but the font. Its name is enough, so the font need not be on this Mac.
+- **⇧Return** makes a new line in the same paragraph. Where paragraphs have neither a gap nor an indent of their own, nobody can tell it from Return, so **it becomes a new paragraph** and the report says so. Where a reader could see the difference, and in titles, quotes, verse, lists and footnotes, it stays a line.
+- **An empty line is an empty line,** whether it was made with Return, with ⇧Return at the end of a paragraph or twice in a row, or holds only spaces and signs nobody can see. All of them count as blank lines above.
+- All of this is the same for Word files, Pages documents and pasted text (`DraftParagraph.cut`). Plain text says nothing about looks, and files made here say exactly what they mean, so neither is changed.
+
 ### Files that cannot be read
 
 Each has a sentence saying what is wrong and one saying what to do: a password, a missing end, damage, another kind of file, or far too large. Limits are in `ReadingLimits`. Nothing is written to disk while reading, and nothing is ever fetched.

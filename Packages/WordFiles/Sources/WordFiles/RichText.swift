@@ -46,7 +46,7 @@ struct RichText {
             return !headGroups.contains(RichPiece.purpose(inside).name)
         }
         guard let paragraphs = reader.paragraphs(body) else { return nil }
-        return DraftedText(paragraphs: paragraphs, report: reader.report, pictures: reader.pictures)
+        return DraftedText(paragraphs: paragraphs.flatMap { $0.cut($0.lineBreak) }, report: reader.report, pictures: reader.pictures)
     }
 
     /// Rich text together with its pictures in one piece of data.
@@ -67,9 +67,26 @@ struct RichText {
             case .group(let inside): Self.headGroups.contains(RichPiece.purpose(inside).name)
             default: false
             }
+        }.map { piece in
+            guard case .group(let inside) = piece, RichPiece.purpose(inside).name == "fonttbl" else { return piece }
+            return .group(Self.fontsOfEveryMac(inside))
         }
         self.files = files
         sign = "\u{F8E0}" + String(String.UnicodeScalarView((0..<8).map { _ in Unicode.Scalar(UInt32.random(in: 0xF000...0xF7FF))! })) + "\u{F8E1}"
+    }
+
+    /// macOS puts an upright font in the place of one that isn't there, and italics that were only in its name are gone. The
+    /// font is of no use to a book, so one that every Mac has can stand for it.
+    private static func fontsOfEveryMac(_ table: [RichPiece]) -> [RichPiece] {
+        table.map { piece in
+            switch piece {
+            case .group(let inside): return .group(fontsOfEveryMac(inside))
+            case .text(let bytes):
+                let face = Typeface(String(decoding: bytes, as: UTF8.self))
+                return face == Typeface() ? piece : .text(Array((face.onEveryMac + ";").utf8)[...])
+            default: return piece
+            }
+        }
     }
 
     // MARK: Lifting out
@@ -308,8 +325,9 @@ struct RichText {
 
     private mutating func drafts(_ text: NSAttributedString) -> [DraftParagraph] {
         var result: [DraftParagraph] = [], block = DraftBlock(), boxes: [[RichPiece]] = []
+        var lineBreak = DraftParagraph.LineBreak.line
         func finish(_ reader: inout RichText) {
-            result.append(DraftParagraph(block: block))
+            result.append(DraftParagraph(block: block, lineBreak: lineBreak))
             block = DraftBlock()
             let waiting = boxes
             boxes = []
@@ -321,6 +339,7 @@ struct RichText {
             let next = string.range(of: sign, range: NSRange(location: position, length: string.length - position))
             let end = next.location == NSNotFound ? string.length : next.location
             text.enumerateAttributes(in: NSRange(location: position, length: end - position)) { attributes, range, _ in
+                lineBreak = Self.lineBreak(attributes[.paragraphStyle] as? NSParagraphStyle)
                 if let attachment = attributes[.attachment] as? NSTextAttachment { return addFile(attachment, to: &block) }
                 let run = Self.run(attributes)
                 for (index, line) in Fragment(plain: string.substring(with: range)).lines.enumerated() {
@@ -385,6 +404,13 @@ struct RichText {
         var paragraphs = paragraphs
         while paragraphs.last?.block.inlines.isEmpty == true { paragraphs.removeLast() }
         return paragraphs
+    }
+
+    private static func lineBreak(_ style: NSParagraphStyle?) -> DraftParagraph.LineBreak {
+        guard let style else { return .paragraph }
+        if !style.textLists.isEmpty { return .inOnePiece }
+        let isSeen = style.paragraphSpacing > 0 || style.paragraphSpacingBefore > 0 || style.firstLineHeadIndent != style.headIndent
+        return isSeen ? .line : .paragraph
     }
 
     private static func run(_ attributes: [NSAttributedString.Key: Any]) -> DraftText {
