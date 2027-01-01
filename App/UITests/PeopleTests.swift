@@ -255,7 +255,8 @@ final class PeopleTests: AppTestCase {
         // The note that is there is written on in its place, and a click elsewhere ends it.
         note("Afraid of gulls").click()
         app.typeText(", and of salt")
-        window.staticTexts.matching(NSPredicate(format: "value == 'Tobin'")).firstMatch.click()
+        // Right above, between the name of the card and the notes.
+        head.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: -8)).click()
         assertComes(note("Afraid of gulls, and of salt"), "The longer note")
         XCTAssertEqual(text, before, "A letter was written into the book")
         choose("View", "Pinboard")
@@ -288,8 +289,9 @@ final class PeopleTests: AppTestCase {
         for down in stride(from: 0.04, to: 0.4, by: 0.04) {
             for right in [0.15, 0.25, 0.35, 0.5] {
                 page.coordinate(withNormalizedOffset: CGVector(dx: right, dy: down)).rightClick()
-                let item = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", title)).firstMatch
-                if item.waitForExistence(timeout: 0.5), item.isHittable { return item }
+                // The menu bar has an item of that name as well, which can't be clicked while it is closed.
+                let items = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", title))
+                if items.firstMatch.waitForExistence(timeout: 0.5), let item = items.allElementsBoundByIndex.first(where: { $0.frame.width > 0 && $0.isHittable }) { return item }
                 app.typeKey(.escape, modifierFlags: [])
             }
         }
