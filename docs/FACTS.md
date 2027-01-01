@@ -195,7 +195,7 @@ In a script the model gets each cue as "Mara:", so it knows who says the lines b
 
 A chapter too long for the model is read in parts that overlap by up to three paragraphs. Where a part ends follows from the words, so after a change only the parts around it are asked again. The answers are kept on this Mac by fingerprint, without a sentence.
 
-**No model is asked yet.** Apple's isn't until somebody has measured it (`ReadingModel(_:asksForTies:)`).
+**Apple's model isn't asked** until somebody has measured it (`Job.canBeApples`). One the author added is asked if it passed the try-out.
 
 **Measured** with `Tools/WhoIsWho/ties.py`, the rules alone. Both novels had been seen before.
 
