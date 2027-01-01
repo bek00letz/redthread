@@ -119,6 +119,7 @@ package enum ProjectParts {
         // What came later stands last, in the order it came. An older program writes what it doesn't know there too, so the
         // file stays the same whoever saves it.
         fields.set("pages", project.pages?.json)
+        fields.set(Project.formerFormKey, project.formerForm?.json)
         return fields.finish(project.extras)
     }
 
@@ -179,6 +180,11 @@ package enum ProjectParts {
             }
             if fields.rest["labels"] != nil { project.labels = try fields.list("labels") }
             project.extras = fields.rest
+            // It never makes the project a damaged part. What can't be read stays where it is.
+            if let former = fields.value(Project.formerFormKey).flatMap({ try? FormerForm(json: $0, place: "project.formerForm") }) {
+                project.formerForm = former
+                project.extras = fields.rest
+            }
             return project
         } ?? Project(id: fallbackID)
 

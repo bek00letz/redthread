@@ -9,6 +9,8 @@ public struct Project: Hashable, Sendable, Identifiable {
     /// Can be changed at any time. It changes what is offered and never touches the text. For the author's own change
     /// there is `setForm`, which also looks after what is still empty.
     public var form: FormID
+    /// What going back to the form before needs. Nil if the rules alone would do.
+    public package(set) var formerForm: FormerForm?
     public package(set) var outline: Outline
     public package(set) var sections: [SectionID: ProjectSection]
     public package(set) var kinds: [CardKind]
@@ -116,6 +118,7 @@ public struct Project: Hashable, Sendable, Identifiable {
         func blank(_ block: TextBlock) -> TextBlock { TextBlock(id: block.id, kind: block.kind == usual ? usual : .paragraph) }
         new.outline = outline
         if board?.isEmpty == true { new.board = board }
+        new.formerForm = formerForm
         for (key, section) in sections {
             let header = SectionHeader(id: key, role: section.header.role)
             new.sections[key] = ProjectSection(

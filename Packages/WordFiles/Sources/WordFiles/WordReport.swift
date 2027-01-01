@@ -60,13 +60,16 @@ public struct WordReport: Hashable, Sendable, Codable {
     public var hasLosses: Bool { lines.contains { $0.outcome == .leftOut } }
 
     mutating func add(_ subject: Subject, count: Int = 1, at place: Place? = nil, text: String = "") {
+        add(subject, count: count, items: place == nil && text.isEmpty ? [] : [Item(place: place, text: text)])
+    }
+
+    mutating func add(_ subject: Subject, count: Int, items: [Item]) {
         guard count > 0 else { return }
-        let item = place == nil && text.isEmpty ? [] : [Item(place: place, text: text)]
         if let index = lines.firstIndex(where: { $0.subject == subject }) {
             lines[index].count += count
-            lines[index].items += item
+            lines[index].items += items
         } else {
-            lines.append(Line(subject: subject, count: count, items: item))
+            lines.append(Line(subject: subject, count: count, items: items))
             lines.sort { ($0.outcome.rawValue, $0.subject.order) < ($1.outcome.rawValue, $1.subject.order) }
         }
     }
@@ -141,6 +144,8 @@ extension WordReport {
         case placeholders, readingAids, unknownSymbols, macros, unrecognised
         // Left out by Pages, when it made a Word copy.
         case leftOutBefore, moviesAndSounds
+        // Left out when a file of plain text comes in, such as a Fountain file.
+        case brokenLetters
         // Left out when a Fountain file comes in.
         case scriptNotes, setAside, synopses, scriptSections, sceneNumbers
         // Left out when a Word file is made.
@@ -155,6 +160,8 @@ extension WordReport {
         case insertedFiles
         // Changed when a Fountain file comes in.
         case dualDialogue, lyrics
+        // Changed when a file of plain text comes in.
+        case guessedLetters
         // Nothing changed, but nobody can say so.
         case notCompared
         // Changed when a Word file is made.
@@ -172,7 +179,7 @@ extension WordReport {
             case .tables, .textBoxes, .comments, .equations, .deletedText, .hiddenText, .unusedNotes, .repeatedNotes,
                  .headersAndFooters, .tableOfContents, .linkedPictures, .unreadablePictures, .picturesInside, .drawings,
                  .embeddedObjects, .fieldChoices, .documentDetails, .placeholders, .readingAids, .unknownSymbols, .macros, .unrecognised,
-                 .leftOutBefore, .moviesAndSounds, .scriptNotes, .setAside, .synopses, .scriptSections, .sceneNumbers,
+                 .leftOutBefore, .moviesAndSounds, .brokenLetters, .scriptNotes, .setAside, .synopses, .scriptSections, .sceneNumbers,
                  .footnotesWithoutPlace, .picturesWithoutPlace, .unplacedSections, .unwrittenScenes, .emptySections, .sceneTitles, .privateNotes, .privateDecisions,
                  .storyRecord, .removedPictures, .missingPictures, .unknownElements, .unknownStyles, .controlCharacters:
                 .leftOut
@@ -180,7 +187,7 @@ extension WordReport {
                  .internalLinks, .pictureLinks, .croppedPictures, .listNumbers, .headingNumbers, .highlights,
                  .colours, .capitals, .alignment, .indentedQuotes, .dropCaps, .symbols, .titleFormatting,
                  .titleElements, .pageBreaks, .blankLines, .appearance, .insertedFiles, .notCompared, .nestedNotes, .convertedPictures,
-                 .pictureDetails, .clashingStyles, .textKinds, .headingLevels, .dualDialogue, .lyrics, .looksWithoutPlace, .linesWithoutName:
+                 .pictureDetails, .clashingStyles, .textKinds, .headingLevels, .dualDialogue, .lyrics, .guessedLetters, .looksWithoutPlace, .linesWithoutName:
                 .changed
             case .sections, .sceneBreaks, .paragraphs, .headings, .emphasis, .otherMarks, .quotes, .lineBreaks, .notes, .pictures, .captions,
                  .alternativeText, .links, .languages, .rightToLeft:
@@ -215,6 +222,7 @@ extension WordReport {
             case .unrecognised: ("1 thing was not recognised and was left out. Any text in it is kept here.", "# things were not recognised and were left out. Any text in them is kept here.")
             case .leftOutBefore: ("1 passage is missing from the Word copy that Pages made. It is kept here.", "# passages are missing from the Word copy that Pages made. They are kept here.")
             case .moviesAndSounds: ("1 movie or sound was left out. It is still in the Pages document.", "# movies or sounds were left out. They are still in the Pages document.")
+            case .brokenLetters: ("1 letter in the file is damaged and could not be read. In its place stands �.", "# letters in the file are damaged and could not be read. In their place stands �.")
             case .scriptNotes: ("1 note was left out. Its text is kept here.", "# notes were left out. Their text is kept here.")
             case .setAside: ("1 passage set aside in the file was left out. It is kept here.", "# passages set aside in the file were left out. They are kept here.")
             case .synopses: ("1 synopsis was left out. It is kept here.", "# synopses were left out. They are kept here.")
@@ -260,6 +268,7 @@ extension WordReport {
             case .insertedFiles: ("1 file inside the document became part of its text.", "# files inside the document became part of its text.")
             case .dualDialogue: ("1 speech stood beside another. It follows it now.", "# speeches stood beside others. They follow them now.")
             case .lyrics: ("1 sung line became an ordinary one.", "# sung lines became ordinary ones.")
+            case .guessedLetters: ("The file is an older kind that doesn’t say how its accents and quotation marks are written. Look through them once.", "# files are an older kind that doesn’t say how accents and quotation marks are written. Look through them once.")
             case .looksWithoutPlace: ("1 paragraph lost a look, a link or a language that Fountain files cannot name.", "# paragraphs lost looks, links or languages that Fountain files cannot name.")
             case .linesWithoutName: ("1 line had no name above it and became action.", "# lines had no name above them and became action.")
             case .notCompared: ("Pages didn’t say which words are in the document, so nothing could be compared. Look through the text once.", "# documents could not be compared with their Word copies. Look through the text once.")

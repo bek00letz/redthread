@@ -107,6 +107,15 @@ Under Not placed a scene can stand alone. The outline holds sections, so it has 
 - What isn't known is kept and written back, whatever it is. It never makes the project a damaged part. Choosing again changes the two names and leaves the rest.
 - It is only a choice. Margins, fonts and everything else about a design are in the app ([PAGES.md](PAGES.md)).
 
+## What it was before
+
+`formerForm` in `project.json` is there when a project was made something else, such as a screenplay, and the rules alone wouldn't make it what it was: `{"form": "novel", "now": "screenplay", "sections": [], "lines": [], "scenes": []}`. Most projects never have it.
+
+- **`sections` and `lines`** are lists of `{"was": "stage-direction", "now": "action", "ids": [...]}`: the role of a section, or the kind of a paragraph. It goes back only if it is still what `now` says.
+- **`scenes`** are those that begin only because the project became a script, under the `scene` they were part of, or the section whose `opening` they were.
+- It goes when the project is again what it was. If `now` isn't the project's form, an older program changed that, and nothing in it counts.
+- It came to 1.2 later, without a new number. An older program carries it along, and what can't be read stays as it is. Identities that are gone do no harm.
+
 ## Writing history
 
 For the author only: a day, a section, the words added and removed, and the words brought in. No times, and nothing about the Mac.
