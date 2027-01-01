@@ -68,6 +68,8 @@ actor ReadingWorker {
         case names(OpenPassage), kind(OpenPhrase), ties(OpenTies)
 
         var id: String { switch self { case .names(let open): open.id; case .kind(let open): open.id; case .ties(let open): open.id } }
+        /// More than one if several passages are asked about together. What a model says about a question is kept for each.
+        var ids: [String] { if case .names(let open) = self { open.each.map(\.id) } else { [id] } }
         var language: LanguageTag {
             switch self { case .names(let open): open.request.language; case .kind(let open): open.question.language; case .ties(let open): open.question.language }
         }
@@ -118,6 +120,8 @@ actor ReadingWorker {
     /// Questions that failed, and how often. After the second time they wait for the next launch.
     private var failed: [String: Int] = [:]
     private var failuresInARow = 0
+    /// Passages the model wouldn't read together with their neighbours. Each is asked about by itself.
+    private var apart: Set<OpenPassage.ID> = []
     /// Too many of them, and a result comes before the rest that is due.
     private var needsRest = false
     /// Of the model for names, and of the one for ties.
@@ -166,7 +170,7 @@ actor ReadingWorker {
         let stored = file.stored
         meanwhile = []
         defer { meanwhile = nil }
-        let who = await memory.read(project, answers: project.authorAnswers, cache: stored.memory, isAsking: false)
+        let who = await memory.read(project, answers: project.authorAnswers, cache: stored.memory, isAsking: false, apart: apart.union(stored.setAside.keys))
         if Task.isCancelled { return nil }
         let time = TimeReader().read(project, record: who.record, previous: lastTime)
         let timeline = Timeline(time, answers: project.timeAnswers(who.record))
@@ -177,7 +181,7 @@ actor ReadingWorker {
         )
         if Task.isCancelled { return nil }
 
-        let current = Set(who.open.map(\.id) + what.open.map(\.id) + what.openTies.map(\.id))
+        let current = Set(who.open.flatMap { [$0.id] + $0.each.map(\.id) } + what.open.map(\.id) + what.openTies.map(\.id))
         file.change { [meanwhile] stored in
             stored.memory = who.cache
             stored.facts = what.cache
@@ -438,15 +442,22 @@ actor ReadingWorker {
     }
 
     private func setAside(_ question: Question, _ problem: ModelProblem) {
-        let id = question.id
-        file.change { $0.setAside[id] = problem }
-        failed[id] = nil
+        let ids = question.ids
+        file.change { for id in ids { $0.setAside[id] = problem } }
+        failed[question.id] = nil
         remove(question)
         // So that the result says it.
         isNew = true
     }
 
     private func failure(of question: Question, _ problem: ModelProblem) -> Step {
+        if case .names(let passage) = question, case let parts = passage.apart(after: problem), !parts.isEmpty {
+            apart.formUnion(parts.map(\.id))
+            remove(question)
+            // The next result opens them.
+            isNew = true
+            return .passed(isAboutTies: false)
+        }
         switch problem {
         // The author may have changed their mind twice while it stood in line.
         case .notAsked: return gate.isOpen && !Task.isCancelled ? .passed(isAboutTies: question.isAboutTies) : .stopped

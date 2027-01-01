@@ -451,6 +451,62 @@ import Testing
         #expect(nothing.record.one("Ann Lee") != nil && nothing.report.unread.count == nothing.report.pieces && !nothing.report.isComplete)
     }
 
+    // MARK: Several passages at once
+
+    /// Asked together or one by one, the same is found, every word goes once, and a change is asked about by itself.
+    @Test func passagesAskedTogetherKeepAnAnswerEach() async throws {
+        var project = try longStory()
+        let model = FakeModel(people: Self.people, places: ["Ness"]), one = Asked(model), many = Asked(model, atOnce: 1_000)
+        let apart = await MemoryReader(suggester: one).read(project), together = await MemoryReader(suggester: many).read(project)
+        #expect(together.record == apart.record && together.report.isComplete && apart.report.isComplete)
+        let small = one.take(), large = many.take()
+        #expect(large.count == 6 && small.count > 12, "A chapter has some 400 words")
+        #expect(large.joined(separator: "\n") == small.joined(separator: "\n"))
+
+        try project.rewrite("number 3 of chapter 2", as: "Bo Dahl left")
+        _ = await MemoryReader(suggester: many).read(project, cache: together.cache)
+        let again = many.take()
+        #expect(again.count == 1 && again[0].contains("Bo Dahl left") && again[0].count < large[2].count, "Not the whole chapter")
+        _ = await MemoryReader(suggester: one).read(project, cache: apart.cache)
+        #expect(one.take() == again)
+    }
+
+    /// What one asks by itself and what the app leaves for later are cut in the same way.
+    @Test func whatIsLeftIsPutTogetherTheSameWay() async throws {
+        let project = try longStory(), many = Asked(FakeModel(people: Self.people), atOnce: 150), reader = MemoryReader(suggester: many)
+        let left = await reader.read(project, isAsking: false)
+        #expect(left.open.flatMap(\.each).count == left.report.pieces && left.open.count < left.report.pieces)
+        #expect(left.open.allSatisfy { Asking.words(in: $0.request.passage) <= 150 || $0.each.count == 1 })
+        _ = await reader.read(project)
+        #expect(many.take() == left.open.map(\.request.passage))
+        // One that has to be alone doesn't join its neighbours, and they don't close the gap.
+        let alone = left.open[0].each[1].id, other = await reader.read(project, isAsking: false, apart: [alone])
+        #expect(other.open.first { $0.id == alone }?.each.count == 1)
+        #expect(other.open.flatMap(\.each) == left.open.flatMap(\.each))
+    }
+
+    /// "Everybody is Liv Moe" says nothing about who is who, also when each passage has only one of them.
+    @Test func filingEverybodyUnderOneIsSeenAcrossPassages() async throws {
+        let project = try PracticeStoryBuilder.story(chapters: 1, paragraphs: 40) { _, paragraph in
+            "That morning \(["Ann", "Bo", "Kit", "Liv Moe"][paragraph / 10]) walked along the river, and nobody else was there to see it, number \(paragraph)."
+        }
+        let filed = Suggestion(names: ["Ann", "Bo", "Kit"].map { .init($0, .person, sameAs: "Liv Moe") } + [.init("Liv Moe", .person)])
+        let reading = await MemoryReader(suggester: Asked(atOnce: 5_000) { _ in filed }).read(project)
+        #expect(["Ann", "Bo", "Kit", "Liv Moe"].allSatisfy { reading.record.one($0) != nil })
+        #expect(reading.record.questions.isEmpty)
+    }
+
+    /// Together with its neighbours a passage may be refused that hold nothing wrong. They are asked about alone then.
+    @Test(arguments: [ModelProblem.refused, .unreadable, .tooLong]) func aRefusalTakesNoNeighbourAlong(_ problem: ModelProblem) async throws {
+        let project = try longStory(), model = FakeModel(people: Self.people, places: ["Ness"])
+        let answer: @Sendable (SuggestionRequest) async throws -> Suggestion = { request in
+            if request.passage.contains("number 3 of chapter 2") { throw problem }
+            return try await model.suggest(request)
+        }
+        let one = await MemoryReader(suggester: Asked(answer)).read(project), many = await MemoryReader(suggester: Asked(atOnce: 1_000, answer)).read(project)
+        #expect(many.report.unread == one.report.unread && many.report.unread.count == 1 && many.record == one.record)
+    }
+
     @Test func aRefusalLosesOnlyThatPassage() async throws {
         let project = try longStory()
         let model = FakeModel(people: Self.people, places: ["Ness"])

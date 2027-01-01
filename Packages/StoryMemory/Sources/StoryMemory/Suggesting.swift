@@ -70,13 +70,15 @@ public struct Suggestion: Codable, Hashable, Sendable {
 /// give the same question and an answer can be kept until those words change. Nor does it say what plain rules
 /// found: the answer has to be the model's own, or agreeing means nothing.
 public struct SuggestionRequest: Hashable, Sendable {
-    public var passage: String
+    /// Usually one. A model that takes more at once gets several that follow each other.
+    public var passages: [String]
     public var language: LanguageTag
 
-    public init(passage: String, language: LanguageTag) {
-        self.passage = passage
-        self.language = language
-    }
+    public init(passage: String, language: LanguageTag) { self.init(passages: [passage], language: language) }
+    public init(passages: [String], language: LanguageTag) { (self.passages, self.language) = (passages, language) }
+
+    /// All of it, as it stands in the book.
+    public var passage: String { passages.joined(separator: "\n") }
 }
 
 /// Whoever names people and places, usually a language model. Tests use fakes and recorded answers. Problems are thrown as
@@ -84,6 +86,8 @@ public struct SuggestionRequest: Hashable, Sendable {
 public protocol NameSuggester: Sendable {
     /// Changes whenever the model or the way it is asked changes, so old answers are not reused.
     var fingerprint: String { get }
+    /// About how many words it is asked about at once, where passages follow each other. 0 for one passage at a time.
+    var wordsAtOnce: Int { get }
     func suggest(_ request: SuggestionRequest) async throws -> Suggestion
     /// What `suggest` asks, exactly as it goes, so that the author can be told before. What a later question takes from an earlier
     /// answer is guessed.
@@ -91,6 +95,7 @@ public protocol NameSuggester: Sendable {
 }
 
 public extension NameSuggester {
+    var wordsAtOnce: Int { 0 }
     func questions(for request: SuggestionRequest) -> [ModelQuestion] { [ModelQuestion("", about: request.passage, mostTokens: 0)] }
 }
 
