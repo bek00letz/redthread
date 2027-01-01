@@ -6,9 +6,10 @@ Status: finds dates, ages and distances in time, works out a timeline, and shows
 
 1. Plain rules look for words about time: dates and parts of dates, years, decades, centuries, seasons, weekdays, times of day, ages ("she was nine"), distances ("three years later"), "that winter". Each keeps its passage. What the words leave open stays open.
 2. Each one is marked with who tells it: the story, the story looking back, a letter, somebody speaking, or a dream, tale, memory or plan.
-3. Every distance is counted from something: the date after it ("three years after 1911"), a time in the same paragraph, or the point this chapter has reached. **Once a chapter steps back in time, or a new chapter begins, it is a question.** Chapter order proves nothing.
-4. Births follow from dates of birth and from ages at a known time.
-5. The author's answers are applied. They always win.
+3. Every distance is counted from something: the date after it ("three years after 1911"), a time in the same paragraph, or the point this chapter has reached. **Once a chapter steps back in time, or a new chapter begins, its day is a question.** Chapter order proves nothing. That such a chapter comes *after* the one before is another matter: see [Order without a day](#order-without-a-day).
+4. A date above an entry, a letter or a scene ("3 May. Ulm.") is a **head**. Without a year it goes on from the head before it, across chapters too. So one year, written once, gives a whole diary its days.
+5. Births follow from dates of birth and from ages at a known time.
+6. The author's answers are applied. They always win.
 
 When a paragraph steps back in time ("It was 2035. In the book it was 1740"), only a sentence that goes straight on, told the same way, is counted from there. Any later distance in it is a question, until a date catches up with the story.
 
@@ -25,6 +26,77 @@ let result = timeline.consequences(of: .anchor(in: world, to: StoryDate(1924)))
 `previous` makes it read only the chapters that changed. A book of 108,000 words takes 2 to 5 seconds on a busy Mac without optimisation, one changed chapter under 0.1, and the timeline 0.04.
 
 **App:** hand over the memory's record, or ages belong to nobody. Keep the last reading in memory. It is not stored.
+
+## Order without a day
+
+A date and an order are two things. "3 May" comes before "4 May" in any year, and "the next morning" comes after the scene before it on any day. **`Timeline.order` is the one place to ask**, and it speaks of scenes, not of words:
+
+```swift
+let order = timeline.order                  // worked out when asked, 2 ms for 226 scenes. Keep it with the timeline.
+order.relation(of: one, to: other)          // .before, .sameDay, .after, or nil: the text doesn't say
+order[one]?.days                            // only where a year is known
+order[one]?.step                            // "three days later", and than which scene
+order[one]?.words                           // the passage that says so
+```
+
+- A scene is a `SceneKey`: the section, and the scene in it or nil for what stands before the first one. Scenes that wait for a place and those not written yet are left out.
+- `relation` compares how scenes **begin**, and follows every chain: if one comes before two and two before three, one comes before three. Nothing comes before itself.
+- **The order of the book is never taken for the order of the story.** Two scenes that say nothing have no relation.
+- Everything here is likely, and certain only where the author said what something is counted from. `.notADate` takes the words out.
+- `step` is only an order and a distance. It gives no day, and the question "counted from where?" stays open on the timeline.
+
+What is read, and nothing further in, because that may be about any time:
+
+| Where | For example | What follows |
+|---|---|---|
+| Head of a scene, up to eight lines down | "3 May. Ulm.", "Hill House, 9 May.", "25 September, 6 o’clock." | A date. Also in quotation marks, as letters in a book often stand |
+| | "Later", "Midnight", "10 p. m.", "Same day, noon" | After the entry before, on its day. On the next day if that one was later in its own |
+| | "Ada’s diary, continued" | After the scene before, if that is among the same papers |
+| First sentence | "The next morning", "three days later", "two years passed", "the following Tuesday" | After the scene before, with the distance if it is given |
+| | "An hour later", "not long after this" | After the scene before |
+| | "That night", "the same day" | The same day, and after for an evening or a night |
+| | "Nine years earlier" | Before the scene before |
+| Title of a scene or chapter | "1940", "London, 12 June", "Three days later" | As above, where the text itself says nothing. "1940" above "3 May" makes a full date |
+
+**Dates without a year**
+
+- On in the calendar: the same year. "3 January" after "28 December" is the next one.
+- Back in the calendar: a diary doesn't go back, so eleven months may have passed or a page lies in the wrong place. No order.
+- Back by up to 120 days **among other papers**, with a line such as "Letter, Tom Reed to Ada Hale" or "Dr. Hale’s diary" above: the same year, told by somebody else. Other papers are known by such a word, or by a line the book has more than once.
+
+**No order is taken from** what somebody says, plans, promises or dreams ("They would leave the next morning"), what is counted from something else ("three days after the fire"), "this morning", "nine years ago", "that morning", and words after "who" or "until". Where a scene tells of weeks nobody counted ("they stayed for a week"), the next one comes after it, and how long after is left open.
+
+**App:** sort by `relation`, and leave a scene without one where the author puts it. Show `words` as the reason. `days` and an order are different claims, so don't show a date for a scene that only has an order.
+
+### Measured
+
+Three novels, outside the repository. *Dracula* is cut at every head into 226 entries. An earlier count with fewer cuts had 157. Right and wrong for *Dracula* were counted by a script that reads the date above each entry and takes all to be one year, which the book bears out.
+
+Why so little was found in *Dracula*:
+
+| Cause | Entries |
+|---|--:|
+| A date without a year had no place, and no order either | 179 |
+| of these, in letters in quotation marks, taken for speech | 28 |
+| Counts from the entry before: "Later", "Same day", "10 p. m." | 35 |
+| Goes on from the chapter before: "continued" | 6 |
+| Only a weekday | 1 |
+| Says nothing | 5 |
+
+In *Treasure Island* the cause is the book: 31 of 34 chapters begin without a word about time. The other 3 lean on the chapter before, and so do 10 of 50 in *Sense and Sensibility* that are now read.
+
+| | Before | Now |
+|---|--:|--:|
+| *Dracula*, entries with a place in the order | 0 of 226 | 221 of 226 |
+| *Dracula*, entries related to the one before | 0 of 225 | 209 of 225 |
+| *Dracula*, pairs of entries with an order or the same day | 0 | 22,678 of 25,425, none wrong |
+| *Dracula*, entries with a day | 0 (1 of 157 in the earlier count) | 0. The book names no year |
+| The same with "1893" written once, in the first entry | not measured | 211 of 226 |
+| *Treasure Island*, chapters after the one before | 0 | 3 of 34 |
+| *Sense and Sensibility* | 0 | 10 of 50 |
+| *Pride and Prejudice*, measured only once most rules were written | 0 | 9 of 61 |
+
+Read one by one against the text: 34 dates and 41 steps in *Dracula* and all 22 steps in the other three, 97 in all. All 97 give the right order. "3-4 October" is read as the 4th, which is half the truth. This was read by the agent that wrote the rules.
 
 ## What the states mean
 
@@ -92,7 +164,7 @@ An age that doesn't match a birth or another age, a weekday that isn't that date
 |---|---|--:|--:|--:|--:|
 | First | Words about time | 33 | 0 | 3 | 1 |
 | | Place on the timeline | 27 | 0 | 1 | 0 |
-| | Planted mistakes asked about | 3 | 0 | 0 | 0 |
+| | Planted mistakes asked about | 2 | 0 | 0 | 1 |
 | Second, first time | Words about time | 29 | 3 | 0 | 1 |
 | | Place on the timeline | 24 | 0 | 2 | 2 |
 | | Planted mistakes asked about | 2 | 0 | 0 | 1 |
@@ -116,11 +188,16 @@ Nothing that only looks like a mistake was asked about (0 of 8).
 - "Half a year later" is only an order. "A year and a half later" is a stretch of 15 to 21 months.
 - **Reported words count as speech,** so what a passport or a gravestone "said" is never compared.
 - **A flashback without a sign** ("In the photo Ada was four") can put an age in the wrong year. It isn't asked about unless the date is in the same paragraph.
-- Hours and minutes as distances are not looked for, and "8.35 p.m." with a full stop between the numbers is missed.
+- Hours and minutes as distances give an order where a scene begins, and nothing elsewhere, and "8.35 p.m." with a full stop between the numbers is missed.
 - Leaving and arriving count only with a place, a name nobody knows more about, or nothing before the date. "She left the house on 3 April" is no journey, so an arrival before it is not asked about.
 - Dates in an invented calendar are not found. Distances and ages still work there. A year like 1200 in such a calendar is taken for ours until the author says it's no date. Decided for later: a switch for each story world that says its calendar is invented, so its years are never read as ours.
 - Two people the memory joined by mistake can lead to a wrong question about age.
 - **A card can't say that an age is somebody else's or was misread.** An age has no line on the card, so there is no "…" for it. The × on the question covers it, and the format and the timeline already know both answers.
+- **Most novels say little about time where a chapter begins.** What leans on the chapter before without such a word ("When I had done breakfasting") has no order.
+- **A year that comes late doesn't reach back.** Entries before the first one with a year keep their order and get no day.
+- A title has no paragraph, so its date is on no timeline and isn't listed when the story moves. A year in a title gives days to the scenes of its chapter in `Timeline.order` only.
+- "On Monday" gives an order only between two entries headed by weekdays. "It was the second week in May" gives none.
+- Two threads told by turns, each with "the next morning", are taken to follow each other, because nothing in the words says otherwise. The author's answer `.distance` puts it right.
 - English only. Another language is one more `TimeLanguage`: words and patterns, no code. Languages that don't put spaces between words would need more.
 
 ## How the answers are stored

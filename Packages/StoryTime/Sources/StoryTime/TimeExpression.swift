@@ -153,6 +153,8 @@ public struct TimeExpression: Hashable, Sendable, Identifiable {
     public var otherUse: OtherUse?
     /// It could be a date, but no rule understood it. The meaning is then only what it would be.
     var isUnread = false
+    /// It stands at the head of an entry, a letter or a scene and says when that was written or happens: "3 May. Ulm."
+    var isHead = false
     /// Order within the section.
     var sentence: Int
     /// "Three years after 1911": counted from the date that follows.
