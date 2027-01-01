@@ -646,6 +646,20 @@ final class WindowTests: AppTestCase {
         }
     }
 
+    /// macOS adds items of its own to the menus. One that the app has too would be there twice.
+    func testNoMenuSaysAnythingTwice() {
+        open("menus")
+        for name in ["File", "Edit", "Format", "Section", "View", "Window"] {
+            let title = app.menuBars.menuBarItems[name]
+            title.click()
+            let items = title.menus.firstMatch.children(matching: .menuItem).allElementsBoundByIndex.map { $0.title.lowercased() }.filter { !$0.isEmpty }
+            XCTAssertGreaterThan(items.count, 2, name)
+            XCTAssertEqual(Dictionary(grouping: items) { $0 }.filter { $1.count > 1 }.keys.sorted(), [], name)
+            if name == "File" { XCTAssertTrue(title.menus.firstMatch.menuItems["Open recent"].exists, "\(items)") }
+            app.typeKey(.escape, modifierFlags: [])
+        }
+    }
+
     func testNewSceneButton() {
         launch("scene button")
         app.typeText("First.\rSecond.")
