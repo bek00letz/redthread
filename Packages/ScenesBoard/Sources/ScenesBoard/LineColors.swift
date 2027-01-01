@@ -11,22 +11,29 @@ enum LineColors {
     ]
     private static let ground = BoardLook().groundColor
     private static let full: [NSColor] = pairs.indices.map { index in
-        NSColor(name: "Line\(index)") { look in
-            let color = rgb(look.isDark ? pairs[index].dark : pairs[index].light)
-            return look.isHighContrast ? color.blended(withFraction: 0.3, of: look.isDark ? .white : .black) ?? color : color
-        }
+        pair(pairs[index], "Line\(index)")
     }
     private static let quiet: [NSColor] = full.indices.map { faded(full[$0], "QuietLine\($0)") }
     private static let quietRed = faded(BoardLook().red, "QuietRed")
     static let quietInk = faded(.labelColor, "QuietInk")
 
-    private static func rgb(_ value: UInt32) -> NSColor {
+    // AppKit may ask for a colour on any thread, so what answers belongs to none.
+    private nonisolated static func pair(_ pair: (light: UInt32, dark: UInt32), _ name: String) -> NSColor {
+        NSColor(name: name) { @Sendable look in
+            let color = rgb(look.isDark ? pair.dark : pair.light)
+            return look.isHighContrast ? color.blended(withFraction: 0.3, of: look.isDark ? .white : .black) ?? color : color
+        }
+    }
+
+    private nonisolated static func rgb(_ value: UInt32) -> NSColor {
         NSColor(srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
     /// As if seen from further off. With more contrast it doesn't go as far back.
-    private static func faded(_ color: NSColor, _ name: String) -> NSColor {
-        NSColor(name: name) { look in
+    private static func faded(_ color: NSColor, _ name: String) -> NSColor { faded(color, name, on: ground) }
+
+    private nonisolated static func faded(_ color: NSColor, _ name: String, on ground: NSColor) -> NSColor {
+        NSColor(name: name) { @Sendable look in
             var result = color
             look.performAsCurrentDrawingAppearance {
                 guard let here = color.usingColorSpace(.sRGB), let back = ground.usingColorSpace(.sRGB) else { return }
