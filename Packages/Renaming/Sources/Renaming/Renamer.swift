@@ -5,8 +5,10 @@ import StoryMemory
 
 /// Finds every place a name is written, and decides which of them are surely it.
 ///
-/// One rule comes before the others: only what the author settled is sure, and only if nothing beside it could make
-/// it another name. Whatever is left over is put to the author, or left alone with the reason.
+/// Two rules come before the others. Only what the author settled is sure, and only if nothing beside it could make
+/// it another name. And nothing is passed over: wherever the memory has this person by a name, the place is sure, or put to
+/// the author, or has a name the author keeps. Once the plan is applied, each of them has the new name or is in the plan with
+/// the old one, and nothing else in the book has changed.
 public struct Renamer: Sendable {
     private let languages: [String: RenameLanguage]
     private let tagger: @Sendable () -> any WordTagger
@@ -27,7 +29,8 @@ public struct Renamer: Sendable {
         search.lookAround()
         var plan = RenamePlan(name: name, project: project)
         for text in project.texts {
-            for (group, entry) in search.entries(in: text) {
+            let entries = search.entries(in: text)
+            for (group, entry) in entries + search.passedOver(in: text, by: entries) {
                 switch group {
                 case .sure where entry.place.isNote: plan.ownNotes.append(entry)
                 case .sure: plan.sure.append(entry)
@@ -118,11 +121,10 @@ struct Search {
         var forms = name.forms
         var unasked: Set<String> = []
         for other in others where !forms.contains(where: { $0.old == other }) {
-            let words = other.split(separator: " "), titles = words.prefix { record.titleWords.contains($0.lowercased().filter(\.isLetter)) }
-            let rest = words.dropFirst(titles.count).joined(separator: " ")
+            let parts = NameParts(other, record.nameWords)
             // "Aunt Marta" follows from "Marta".
-            if !titles.isEmpty, let known = name.forms.first(where: { $0.old == rest }) {
-                forms.append(NameForm(.titled, other, to: known.new.map { (titles.map(String.init) + [$0]).joined(separator: " ") }))
+            if parts.before.count + parts.after.count > 0, let known = name.forms.first(where: { $0.old == parts.text }) {
+                forms.append(NameForm(.titled, other, to: known.new.map { (parts.before + [$0] + parts.after).joined(separator: " ") }))
                 if known.new == nil { continue }
             } else {
                 forms.append(NameForm(.other, other, to: nil))
@@ -191,7 +193,7 @@ struct Search {
         let code = RenameLanguage.code(text.language.name.string), language = languages[code]
         var result: [(Group, RenamePlan.Entry)] = [], at = 0
         while at < words.count {
-            if let hit = Self.hit(patterns, words, at) {
+            if let hit = self.hit(patterns, words, at) {
                 result.append(judge(hit, text, words, language))
                 at = hit.words.upperBound
             } else {
@@ -202,28 +204,35 @@ struct Search {
         return result
     }
 
-    static func hit(_ patterns: [Pattern], _ words: [Word], _ at: Int) -> Hit? {
+    func hit(_ patterns: [Pattern], _ words: [Word], _ at: Int) -> Hit? {
+        var best: Hit?
         for pattern in patterns where at + pattern.words.count <= words.count {
+            if let best, best.pattern.words.count > pattern.words.count { break }
             var hit = Hit(pattern: pattern, words: at..<at + pattern.words.count, letters: .same), cases: Set<Hit.Case> = []
             let fits = pattern.words.indices.allSatisfy { index in
                 let word = words[at + index], expected = pattern.words[index]
                 if word.key != expected.key {
                     if word.key.count > 1, word.key == expected.key.uppercased() { cases.insert(.shouted) }
                     else if word.key == expected.key.lowercased() { cases.insert(.lower) }
+                    else if word.key.lowercased() == expected.key.lowercased() { cases.insert(.mixed) }
                     else { return false }
                 } else if word.key != word.key.uppercased() { cases.insert(.same) }
                 guard index > 0 else { return true }
                 guard words[at + index - 1].end == words[at + index - 1].range.upperBound else { return false }
+                // "Dr." and "Dr"
+                let isAfterTitle = record.nameWords.titles.contains(words[at + index - 1].key.lowercased())
                 let gap = word.gap, isLine = gap.contains { $0.isNewline || $0 == "\u{2028}" }
-                if isLine { hit.isAcrossALine = true } else if gap != expected.gap { hit.isJoinedOtherwise = true }
+                if isLine { hit.isAcrossALine = true } else if gap != expected.gap, !isAfterTitle || gap.filter({ $0 != "." }) != expected.gap.filter({ $0 != "." }) { hit.isJoinedOtherwise = true }
                 return !gap.isEmpty && gap.allSatisfy { $0.isWhitespace || "-.\u{2010}\u{2011}".contains($0) }
-                    && (gap.contains(".") ? expected.gap.contains(".") : true)
+                    && (gap.contains(".") ? isAfterTitle || expected.gap.contains(".") : true)
             }
             guard fits else { continue }
             hit.letters = cases.count > 1 ? .mixed : cases.first ?? .same
-            return hit
+            // "MARTA" is itself before it is "Marta" in capitals.
+            if hit.letters == .same { return hit }
+            best = best ?? hit
         }
-        return nil
+        return best
     }
 
     /// A word that holds the name without being it: "Vances", "MartaVance", "Rosemary", "Martei".
@@ -314,14 +323,15 @@ struct Search {
         if let role, !isOnTitlePage, Pieces.outsideTheStory.contains(role) { return result(.leftAlone, [.outsideTheStory]) }
         if isOnTitlePage, let author = authorsName(named, plain) {
             // Whoever wrote the book is no "Marta" of the story because they are called Marta too.
-            guard author == named || hit.pattern.form.role == .full && hit.pattern.words.count > 1 else { return result(.leftAlone, [.partOfAnotherName(nil)]) }
+            guard author == named || isWhole(hit.pattern.form) else { return result(.leftAlone, [.partOfAnotherName(nil)]) }
             doubts.append(.authorsName)
         }
         let isUnasked = unasked.contains(hit.pattern.form.old)
         if new == nil { return isUnasked ? result(.look, [.notAsked]) : result(.leftAlone, [.kept]) }
         if isUnasked { doubts.append(.afterTitle) }
         if quotes.contains(where: { text.place == .block($0) }) { doubts.append(.quoted) }
-        if hit.letters == .lower, hit.pattern.form.old != hit.pattern.form.old.lowercased() { return result(.leftAlone, [.withoutCapital]) }
+        // "marta" above a line is MARTA on the page.
+        if hit.letters == .lower, hit.pattern.form.old != hit.pattern.form.old.lowercased(), !isShownInCapitals(text) { return result(.leftAlone, [.withoutCapital]) }
         let before = hit.words.lowerBound > 0 ? words[hit.words.lowerBound - 1] : nil
         let after = hit.words.upperBound < words.count ? words[hit.words.upperBound] : nil
         if hit.words.count == 1, isDate(first, before, after, text.language) { return result(.leftAlone, [.date]) }
@@ -343,9 +353,11 @@ struct Search {
                 }
                 let rest = words.filter { other.range.overlaps($0.range) && !named.overlaps($0.range) }.map { $0.key.lowercased() }
                 // "Miss Hale" may be another Hale, or this one with a title.
-                if rest.allSatisfy(record.titleWords.contains) { others.insert(other.item); continue }
+                // "Old Hale" too, as long as the author has no card for that one.
+                let isCard = cards.contains(other.item)
+                if rest.allSatisfy({ record.nameWords.titles.contains($0) || !isCard && record.nameWords.describes($0) }) { others.insert(other.item); continue }
                 let isAThing = record.entity(other.item)?.kind == .known(.place) && kind == .known(.person) && rest.contains { language?.things.contains($0) ?? false }
-                if cards.contains(other.item) || isAThing { return result(.leftAlone, [.partOfAnotherName(other.item)]) }
+                if isCard || isAThing { return result(.leftAlone, [.partOfAnotherName(other.item)]) }
                 doubts.append(.partOfAnotherName(other.item))
             }
         }
@@ -360,7 +372,7 @@ struct Search {
         if !others.isEmpty { doubts.append(.sharedWith(record.entities.map(\.id).filter(others.contains))) }
         let form = hit.pattern.form.old
         // A first name and a surname together are one person, unless something says otherwise.
-        let isWhole = kind == .known(.person) && hit.pattern.form.role == .full && hit.pattern.words.count > 1 && hit.letters == .same && !notNames.contains(form)
+        let isWhole = kind == .known(.person) && isWhole(hit.pattern.form) && hit.letters == .same && !notNames.contains(form)
         // Text nobody reads, such as a hole or the title page: nothing is known for or against it, so the author's word and the words themselves decide.
         func unread() -> (Group, RenamePlan.Entry) {
             let isAuthors = isWhole || onlyOne.contains(form), isSettled = isAuthors || settled.contains(form)
@@ -384,6 +396,42 @@ struct Search {
         case _ where text.place.isNote: return doubts.isEmpty ? result(.sure, [.notRead]) : result(.look, [.notRead] + doubts)
         default: return unread()
         }
+    }
+
+    /// A first name and a surname, with nothing around them.
+    private func isWhole(_ form: NameForm) -> Bool {
+        let parts = NameParts(form.old, record.nameWords)
+        return [.full, .short].contains(form.role) && parts.name.count > 1 && parts.before.count + parts.after.count == 0
+    }
+
+    private func isShownInCapitals(_ text: PlacedText) -> Bool {
+        guard case .block(let id) = text.place, let block = blocks[id] else { return false }
+        return ProjectForm.named(project.form).shown(block.kind) == .inCapitals
+    }
+
+    /// Wherever the memory has them by a name and no entry is about it, or only one that leaves it alone without the author
+    /// having said so. Each of these is put to the author.
+    func passedOver(in text: PlacedText, by entries: [(Group, RenamePlan.Entry)]) -> [(Group, RenamePlan.Entry)] {
+        guard case .block(let block) = text.place else { return [] }
+        let plain = text.text.string
+        return (known[block] ?? []).compactMap { one in
+            guard one.item == name.item || ownCards.contains(one.item), one.range.upperBound <= plain.utf16.count else { return nil }
+            let here = entries.filter { $0.1.range.overlaps(one.range) }
+            guard here.allSatisfy({ $0.0 == .leftAlone && !isAuthors($0.1) }) else { return nil }
+            let words = Words.read(plain.words(at: one.range))
+            // "The captain" and "her father" are no names.
+            guard !words.allSatisfy(\.isLowercase) else { return nil }
+            return (.look, here.first.map { entry in
+                var entry = entry.1
+                entry.reasons = entry.reasons.filter { $0 != .withoutCapital } + [.memory(one.judgement)]
+                return entry
+            } ?? entry(text, one.range, nil, [], [.notAsked]))
+        }
+    }
+
+    /// Whether the author decided that it stays.
+    private func isAuthors(_ entry: RenamePlan.Entry) -> Bool {
+        entry.reasons.contains { if case .kept = $0 { true } else if case .someoneElse = $0 { true } else if case .partOfAnotherName(.some) = $0 { true } else { false } }
     }
 
     /// The name of the author that these words are in, if they are.
@@ -418,7 +466,7 @@ struct Search {
     /// person, that is nobody else, unless they made a card for them.
     private func isNobodyElse(_ other: ItemID, _ form: NameForm) -> Bool {
         settled.contains(form.old) && !cards.contains(other) && record.entity(other)?.names.allSatisfy { other in
-            other.text == form.old || other.text.split(separator: " ").drop { record.titleWords.contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters)) }.joined(separator: " ") == form.old
+            other.text == form.old || NameParts(other.text, record.nameWords).text == form.old
         } ?? false
     }
 
@@ -479,7 +527,7 @@ struct Search {
         let isSpeaker = language.map { speaks(hit.words, words, $0) } ?? false, seen = shown[hit.pattern.form.old] ?? Shown()
 
         // The words before and after.
-        if let before, !first.gap.isEmpty, first.gap.allSatisfy(\.isWhitespace) || first.gap.first == "." && record.titleWords.contains(before.key.lowercased()) {
+        if let before, !first.gap.isEmpty, first.gap.allSatisfy(\.isWhitespace) || first.gap.first == "." && record.nameWords.titles.contains(before.key.lowercased()) {
             let key = before.key.lowercased(), startsSentence = isFirst(hit.words.lowerBound - 1, words)
             if LanguageRules.articles.contains(key) {
                 result.append(.afterArticle)
@@ -490,9 +538,9 @@ struct Search {
                 result.append(.mayBeAPlace)
             } else if language?.tellsApart.contains(key) ?? false {
                 result.append(.mayBeAnother)
-            } else if record.titleWords.contains(key) {
+            } else if record.nameWords.titles.contains(key) {
                 result.append(.afterTitle)
-            } else if before.isCapitalised, before.key != "I", !startsSentence || !(language?.openers.contains(key) ?? false) {
+            } else if before.isCapitalised, before.key != "I", !record.nameWords.fond.contains(key), !startsSentence || !(language?.openers.contains(key) ?? false) {
                 result.append(.besideAName)
             }
         }
@@ -548,7 +596,7 @@ struct Search {
             let plain = text.text.string, words = Words.read(plain)
             var at = 0
             while at < words.count {
-                guard let hit = Self.hit(patterns, words, at) else { at += 1; continue }
+                guard let hit = self.hit(patterns, words, at) else { at += 1; continue }
                 at = hit.words.upperBound
                 guard hit.words.count == 1, hit.letters == .same else { continue }
                 let index = hit.words.lowerBound, tag = tagged(words[index], plain, .nameType, language.code)

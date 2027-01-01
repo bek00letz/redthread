@@ -189,12 +189,18 @@ struct RenameTests {
         #expect(await story.plan().look.contains { $0.new?.hasSuffix("Holm") ?? false })
     }
 
+    @Test("Where the memory has them, a date is asked about too")
+    func maybeADate() async throws {
+        let story = try Story("It was 5 May then.", rename: "May > June", only: "May"), plan = await story.plan()
+        #expect(plan.look.count == 1 && plan.look.allSatisfy { $0.reasons.first == .date && $0.new == "June" })
+    }
+
     @Test("Other words are left alone, with the reason")
     func leftAlone() async throws {
         let rename = "Rose Hale > Agnes Orme; Rose > Agnes"
         #expect(try await reasons("The Rosemary grew.", rename, only: "Rose") == [.insideAnotherWord])
         #expect(try await reasons("Then she rose again.", rename, only: "Rose") == [.withoutCapital])
-        #expect(try await reasons("It was 5 May then.", "May > June", only: "May") == [.date])
+        #expect(try await reasons("It was 5 May then. It was 6 May when they met.", "Marta > Edda; May > June", people: "Marta", only: "Marta") == [.date, .date])
         #expect(try await reasons("Then Tilly slept.", "Marta > Edda; Tilly > ", only: "Tilly") == [.kept])
     }
 

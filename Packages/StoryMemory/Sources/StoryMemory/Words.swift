@@ -1,4 +1,5 @@
 import Foundation
+import ProjectModel
 
 /// One word of a paragraph, with its exact place. Every package that reads the text cuts it up this way.
 public struct Word: Hashable, Sendable {
@@ -26,6 +27,15 @@ public struct Word: Hashable, Sendable {
 
     static func isUpper(_ scalar: Unicode.Scalar) -> Bool {
         scalar.properties.isUppercase || scalar.properties.generalCategory == .titlecaseLetter
+    }
+
+    /// As a line shows it that is all in capitals, such as the name above somebody's lines in a script. Whatever was typed with a
+    /// capital is a name as it is.
+    func shown(in capitals: Capitals) -> Word {
+        guard isLowercase else { return self }
+        var word = self
+        word.key = capitals.of(key)
+        return word
     }
 
     /// The word with a possessive ending, as in "Tanner’s Row". Other endings are left out.

@@ -83,16 +83,17 @@ public enum Pieces {
 
     static func blocks(of project: Project) -> [ReadBlock] {
         var result: [ReadBlock] = []
+        let form = ProjectForm.named(project.form)
         for (chapter, id) in project.outline.all.enumerated() {
             guard let section = project.sections[id], !outsideTheStory.contains(section.header.role) else { continue }
             let world = project.world(of: id), language = project.language(of: id)
             func add(_ blocks: [TextBlock], in outer: LanguageTag, opens: Bool) {
                 for (index, block) in blocks.enumerated() {
                     let own = block.header.language ?? outer
-                    let text = block.textToRead
+                    let text = block.textToRead, words = Words.read(text), capitals = form.capitals(block.kind, own)
                     result.append(ReadBlock(
                         id: block.id, section: id, chapter: chapter, world: world, language: own,
-                        text: text, words: Words.read(text), kind: block.kind, opensPiece: opens && index == 0
+                        text: text, words: capitals.map { capitals in words.map { $0.shown(in: capitals) } } ?? words, kind: block.kind, opensPiece: opens && index == 0
                     ))
                     // Footnotes and captions hold paragraphs of their own.
                     for inline in block.inlines {

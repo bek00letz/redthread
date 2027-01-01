@@ -127,7 +127,7 @@ struct Grouping {
     private func isHusbands(_ form: Int) -> Bool {
         let form = forms.all[form]
         guard form.core.count > 1, !form.titles.isEmpty else { return false }
-        return PersonName(form.key, titleWords: form.titleWords)?.husband != nil || form.titles.contains(where: LanguageRules.wives.contains) && forms.all.indices.contains {
+        return PersonName(form.key, nameWords: form.nameWords)?.husband != nil || form.titles.contains(where: LanguageRules.wives.contains) && forms.all.indices.contains {
             // "Mr. Tobin Hale" says who Tobin is.
             let other = forms.all[$0]
             return pronouns[$0] == "he" && other.core.count > 1 && other.core.first == form.core.first && other.core.last == form.core.last
@@ -198,9 +198,10 @@ struct Grouping {
                 strangers.append(form)
             }
         }
-        // "Old Tom" goes with "Tom", which stays the main name.
-        for form in strangers.filter({ forms.all[$0].side == nil }) + strangers.filter({ forms.all[$0].side != nil }) where !joinOtherAlphabet(form) {
-            if forms.all[form].side != nil, let group = candidates(for: form, where: { $0.core == core(form) }).first {
+        // "Old Tom" and "poor Tom" go with "Tom", which stays the main name.
+        func isBare(_ form: Int) -> Bool { core(form).count == forms.all[form].words.count }
+        for form in strangers.filter(isBare) + strangers.filter({ !isBare($0) }) where !joinOtherAlphabet(form) {
+            if !isBare(form), let group = candidates(for: form, where: { $0.core == core(form) }).first {
                 attach(form, to: group, Judgement(.likely, [.firstName]))
             } else {
                 start(form)
