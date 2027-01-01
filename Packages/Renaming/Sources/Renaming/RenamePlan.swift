@@ -132,6 +132,8 @@ public struct RenamePlan: Sendable {
     public internal(set) var look: [Entry] = []
     /// Seen and not touched, with the reason. The author can still tick one.
     public internal(set) var leftAlone: [Entry] = []
+    /// Those of them where a name of theirs that gets no new one stands in the text, such as a nickname.
+    public var kept: [Entry] { leftAlone.filter { $0.reasons == [.kept] && $0.passage != nil } }
     /// What the new name breaks around it. Never changed.
     public internal(set) var nearby: [Nearby] = []
 

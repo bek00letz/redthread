@@ -96,7 +96,7 @@ struct WhoIsWho {
             }
         }
         for entity in record.entities where entity.isNamed && entity.kind != .known(.place) {
-            let names = entity.names.compactMap { PersonName($0.text, titleWords: record.titleWords) }
+            let names = entity.names.compactMap { PersonName($0.text, nameWords: record.nameWords) }
             // Nobody knows yet whether Kitty is somebody. That Kitty is short for Catherine says a lot.
             if entity.kind == .unknown, !names.contains(where: { !LanguageRules.fullNames(behind: $0.only ?? "").isEmpty }) { continue }
             let seen = (votes[entity.id] ?? [:]).max { $0.value < $1.value }.flatMap { most in
@@ -331,7 +331,7 @@ extension WhoIsWho {
                 other.id != wife.id && other.entity.world == entity.world && other.pronoun == "he"
                     && other.names.contains { $0.first == name.husband && $0.family == name.family }
             }
-            guard men.count == 1, let words = entity.mentions.first(where: { PersonName($0.passage.quote.string, titleWords: record.titleWords)?.titles == name.titles })?.passage else { return nil }
+            guard men.count == 1, let words = entity.mentions.first(where: { PersonName($0.passage.quote.string, nameWords: record.nameWords)?.titles == name.titles })?.passage else { return nil }
             return Tie(men[0].id, wife.id, .married, in: entity.world, quotes: [words], basis: .name)
         }
     }

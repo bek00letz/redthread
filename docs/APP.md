@@ -293,6 +293,8 @@ Inside the app's own container, never in the project: writing not yet saved (`Jo
 - **The places are found once for each new name,** beside the writing and one at a time. Answers use the same plan again, so they show at once.
 - **While somebody writes, the list stays as it is.** It catches up when they rest. An answer holds where its sentence still reads the same (`RenameDraft.follow`).
 - **Nothing changes that wasn't shown.** If the button is pressed before the list has caught up, it catches up first. If something is new then, that is said and nothing changes (`RenameList.hasNews`).
+- **Nothing is passed over.** After a change, every place where the book has them by a name has the new one, or is in the list with the old one: as a place to look at, or in a line such as “Tilly stays as it is in 12 places.” Nothing else is any different. `NothingMissedTests` tries that with hundreds of made-up books.
+- **Words around a name are not the name.** “Old Marta” becomes “Old Wilma”. Which words those are, in each language, is in one place (`TitleWords`, by way of `NameWords` and `NameParts`), and reading and renaming both go by it. A name above somebody's lines may be typed without capitals, since the page shows it in capitals anyway.
 - **A change is taken back by closing the list or opening another** until it is made (`RenameTurn`). After that the other list stays, and goes on with whoever it is about, also if they were just renamed (`RenameDraft.follow`).
 - **While the list is open, the card asks nothing** (`CardPage.isAsking`).
 - **If somebody has the new name already,** the list asks first whether they are the same. If not, the change keeps which of the two is meant where, as with people told apart.

@@ -168,7 +168,7 @@ extension BookReader {
         let start = section.location(at: place.range.lowerBound), words = start.offset...(start.offset + place.range.count)
         return reading.record.entities.first { entity in
             entity.isNamed && entity.mentions.contains { mention in
-                guard mention.passage.block == start.block, mention.passage.quote.string.first?.isUppercase == true, let now = self.place(of: mention.passage).passage else { return false }
+                guard mention.passage.block == start.block, mention.passage.quote.string.first?.isUppercase == true || entity.isCalled(mention.passage.quote.string), let now = self.place(of: mention.passage).passage else { return false }
                 return now.block == start.block && now.range.lowerBound <= words.lowerBound && words.upperBound <= now.range.upperBound
             }
         }?.id

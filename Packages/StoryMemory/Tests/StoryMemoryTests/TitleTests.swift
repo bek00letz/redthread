@@ -69,9 +69,40 @@ struct TitleTests {
             #expect(words.all.isSubset(of: NameLanguage.of(language).titles))
         }
         // In an English book Don is a first name.
-        #expect(PersonName("Don Vance")?.first == "don" && PersonName("Don Vance", titleWords: LanguageRules.titles(in: ["es"]))?.family == "vance")
+        #expect(PersonName("Don Vance")?.first == "don" && PersonName("Don Vance", nameWords: NameWords(in: ["es"]))?.family == "vance")
         #expect(PersonName("Mrs. John Vance") == PersonName("Mrs. John Vance").map { var name = $0; name.first = nil; name.husband = "john"; return name })
         #expect(PersonName("Mrs. Ann Vance")?.first == "ann")
         #expect(LanguageRules.pronoun(ofTitles: ["frau", "doktor"]) == "she" && LanguageRules.pronoun(ofTitle: "doctor") == nil && LanguageRules.pronoun(ofTitle: "mme") == "she")
+    }
+
+    // MARK: Words that are not the name
+
+    @Test(arguments: [
+        ("en", "Old Mara", "Old", "Mara", ""), ("en", "YOUNG MARA", "YOUNG", "MARA", ""), ("en", "Poor old Mrs. Mara Vance", "Poor old Mrs.", "Mara Vance", ""),
+        ("en", "Uncle Tom", "Uncle", "Tom", ""), ("en", "Mara Vance, Jr.", "", "Mara Vance", "Jr."), ("en", "Mara the Elder", "", "Mara", "the Elder"),
+        // Somebody is called that as well.
+        ("en", "Tom Young", "", "Tom Young", ""), ("en", "Young", "", "Young", ""), ("en", "Mrs. Young", "Mrs.", "Young", ""), ("en", "Mother", "Mother", "", ""),
+        ("de", "Die alte Mara", "", "Die alte Mara", ""), ("de", "Alte Mara", "Alte", "Mara", ""), ("de", "Hans der Ältere", "", "Hans", "der Ältere"),
+        ("fr", "Petite Mara", "Petite", "Mara", ""), ("en", "Petite Mara", "", "Petite Mara", ""), ("es", "Vieja Mara", "Vieja", "Mara", ""),
+        ("it", "Povero Tom", "Povero", "Tom", ""), ("pt", "Velho Tom", "Velho", "Tom", ""),
+    ]) func whatIsTheName(_ language: String, _ written: String, _ before: String, _ name: String, _ after: String) {
+        let parts = NameParts(written, NameWords(in: [language]))
+        #expect(parts.before.joined(separator: " ") == before && parts.text == name && parts.after.joined(separator: " ") == after, "\(parts)")
+    }
+
+    @Test func whoeverIsPoorIsNobodyElse() async throws {
+        #expect(cards(try await read("Mara sat. Poor Mara sighed. Old Mara slept.", people: ["Mara", "Poor Mara", "Old Mara"])) == [["Mara", "Poor Mara", "Old Mara"]])
+    }
+
+    /// The page shows MARA, whatever was typed.
+    @Test(arguments: [["Mara", "mara", "mara"], ["mara", "mara", "mara (v.o.)"], ["MARA", "mara", "Mara met tom"]]) func aNameAboveLinesMayBeTypedWithoutCapitals(_ cues: [String]) async throws {
+        for form in [FormID.screenplay, .novel] {
+            var ids = IdentityMaker(), project = Project(id: ids.make(), form: form)
+            let id = try project.addSection(role: ProjectForm.named(form).bodyRoles[0], ids: &ids)
+            let blocks = cues.flatMap { [(BlockKind.cue, $0), (.dialogue, "No, never.")] }.map { TextBlock(id: ids.make(), kind: $0.0, text: ExactString($0.1)) }
+            try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [ProjectScene(id: ids.make(), blocks: blocks)]))
+            let record = await MemoryReader(suggester: nil, finder: NameFinder()).read(project).record, mara = try #require(record.one("Mara"))
+            #expect(mara.mentions.map(\.passage.quote.string) == cues.map { String($0.prefix(4)) } && record.entities.count == 1)
+        }
     }
 }

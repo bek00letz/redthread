@@ -698,6 +698,28 @@ struct NothingLostTests {
         await session.close()
     }
 
+    @Test("What was only said here is there again when the author goes back to their own state")
+    func answersFromHere() async throws {
+        let url = try desk.save(InventedText.novel(), as: "Novel"), here = try desk.open(url), there = try desk.open(url)
+        let world = here.project.worlds[0].id
+        func say(_ kind: Decision.Kind, in session: ProjectSession) throws {
+            try session.change("Answer") { project, ids in _ = project.addDecision(kind, names: [], in: world, ids: &ids); return nil }
+        }
+        try say(.sameThing, in: there)
+        try await there.save(to: url)
+        try say(.related, in: here)
+        try say(.died, in: here)
+        let mine = here.project
+        try await here.goBack(to: ProjectPackage.open(url), keeping: "Mine")
+        #expect(here.project == there.project)
+        let version = try #require(await here.versions().versions.first { $0.version.name == "Mine" })
+        try await here.restore(here.contents(of: version.version), undoName: "Back", keeping: "Theirs")
+        // Both answers from here, and the one from there.
+        #expect(mine.decisions.allSatisfy(here.project.decisions.contains) && there.project.decisions.allSatisfy(here.project.decisions.contains))
+        await here.close()
+        await there.close()
+    }
+
     /// Everything a file has, versions as well, and the projects without a name.
     private func reach(_ url: URL) async throws -> String {
         desk.letGo()

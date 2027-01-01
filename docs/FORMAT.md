@@ -235,8 +235,9 @@ A later pin in the list lies above an earlier one. A thread has `id`, `from`, `t
 | Given since, about words it doesn't have | Goes, with the words |
 | In the old version, but replaced or taken back since | Does not return |
 | The same, but its words are not in the book now | Returns with the words. It may only have been taken back because they were gone |
+| In a version with the reason `replaced`, and not in the book now | Returns. That version is no earlier state of this one: the two went on apart, so nobody took it back. Where both say something of the same, the version counts |
 
-- "Has the words" means: every passage is in the same paragraph, at its place or as the only one like it, and every name is written somewhere in the text or on a card.
+- "Has the words" means: every passage is in the same paragraph, at its place or as the only one like it, and all the words of every name are written in one paragraph or on one card, with whatever capitals and accents.
 - What there was is saved as a version first, so nothing in this table is lost, and one undo takes it all back.
 - Cards, kinds and labels are those of the old version. Bringing back a single chapter changes no answer.
 

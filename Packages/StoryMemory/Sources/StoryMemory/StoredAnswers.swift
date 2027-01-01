@@ -63,11 +63,11 @@ extension StoryRecord {
         if let item = project.item(id) { return item.id }
         guard let name, let world else { return id }
         let own = entity(id)
-        if let own, own.names.contains(where: { $0.text == name.string }) { return id }
+        if let own, own.isCalled(name.string) { return id }
         // Whoever was told apart from somebody with the same name is never taken for that one.
         let apart = project.toldApart
         guard !apart.contains(id) else { return id }
-        let called = entities(named: name.string, in: world).filter { !apart.contains($0.id) }, exact = called.filter { $0.label == name.string }
+        let called = entities(named: name.string, in: world).filter { !apart.contains($0.id) }, exact = called.filter { $0.label.isSameName(as: name.string) }
         // After a new name, whoever is left with a part of the old one may have the identity: a "Brandt" the author kept, once Ilse
         // Brandt is Signe Vos. Only the full name says who is meant then.
         if own != nil { return exact.count == 1 ? exact[0].id : id }

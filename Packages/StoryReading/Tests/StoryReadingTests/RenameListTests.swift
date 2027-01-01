@@ -67,6 +67,31 @@ struct RenameListTests {
         await session.close()
     }
 
+    private func all(_ draft: RenameDraft, _ session: ProjectSession, _ reader: BookReader) -> RenameList {
+        var draft = draft
+        for row in list(draft, session, reader).rows { if case .everyone(let one) = row { draft.everyone[one.form] = true } }
+        for place in places(list(draft, session, reader), .look) where place.canChange { draft.answers[place.id] = .change }
+        return list(draft, session, reader)
+    }
+
+    /// "Old" is not a first name. Whatever stands around the name stays where it is.
+    @Test(arguments: ["Vera", "Vera Lind"]) func wordsAroundANameStay(_ new: String) async throws {
+        let (session, reader) = try await open([("paragraph", "Old Ilse sat down. Nobody spoke to Old Ilse. “Poor old Ilse,” said Tobin. YOUNG ILSE laughed.")])
+        let list = all(try draft("Ilse Brandt", new, reader), session, reader)
+        #expect(list.newName == new && list.forms.allSatisfy { $0.old != "Old" })
+        try await session.rename(list, undoName: "Rename", keeping: "Before")
+        #expect(text(session.project).contains("Old Vera sat down. Nobody spoke to Old Vera. “Poor old Vera,” said Tobin. YOUNG VERA laughed."))
+        #expect(!text(session.project).localizedCaseInsensitiveContains("Ilse"))
+        await session.close()
+    }
+
+    @Test func aNameThatStaysIsSaid() async throws {
+        let (session, reader) = try await open([("paragraph", "“Brandt,” said Tobin, “come here.” Mrs. Brandt came.")])
+        let list = list(try draft("Ilse Brandt", "Vera", reader), session, reader)
+        #expect(list.rows.contains(.note("“Brandt” stays as it is in 3 places.")))
+        await session.close()
+    }
+
     @Test func aQuoteIsAskedAboutAndOlderVersionsAreAFootnote() async throws {
         let (session, reader) = try await open([("quote", "Ilse, the lamp is yours now.")])
         var draft = try draft("Ilse Brandt", "Vera Lind", reader)
