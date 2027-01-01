@@ -73,3 +73,38 @@ It says what is there, never what should be. No warning colours, no list of thin
 A scene is never moved here. That stays in the sidebar, where the chapters are.
 
 Keyboard and VoiceOver as on People: up and down goes from line to line, left and right from stop to stop, Return opens the words, Escape leads back. VoiceOver says "Greta Holm, scene 4, At the sea wall, with Tobin and Ilse". A line is never told by its colour alone: picked, the others step back.
+
+## Where the building stands
+
+Paused. There is no board to look at yet.
+
+**Built and tested:**
+
+- `FactReading.appearances` and `BookReading.scenes()`: the one answer to who is in a scene. In a scene is whoever speaks in it, or is named by the story twice and once as themselves. What people say, write, dream or remember brings nobody. In a script the action decides, and a voice-over brings nobody. Where a name may be somebody else's, nobody is said to be away.
+- In `BoardSurface`: a thread that goes round given corners, runs under its stops and can end in a bar, drawings that stay drawn when small, rows that only go up and down, an order of their own for the arrow keys, and word when the author looks elsewhere.
+
+**Missing until it can be tried:** the package `ScenesBoard` (lines and stops, layout, the page with its states), the switch in `App/Sources/Board.swift`, and the author's moves. A first version can go without the moves.
+
+- The layout is in the drawing script of the pictures and was approved there. Its parts: one thread for each stretch somebody is there, a dashed one with "Away for 8 scenes" between, chapters as stops from about 60 scenes on.
+- A click on a name opens the card. A click on a stop opens the words it rests on, on the same paper as on People, and from there the scene.
+- The author's moves: where a row stands fits the decision `stands-at` with a board called "scenes". The red line, hiding and bringing out need a decision kind of their own, which then also belongs in `isForReading`, in FORMAT.md and in the tests with older versions.
+- People counts chapters in which two are named. Scenes counts scenes they are in. The two numbers differ, and should be explained or made one.
+
+## The narrator, open
+
+Agreed, and nothing of it is built. Today `Who.narrator` holds for one section only.
+
+1. One place decides, after StoryTime, which chapters are told by "I" and which of them have one narrator. The board only asks it.
+2. One narrator for the book, unless the book speaks against it. Chapters told by "she" don't matter. Against it speak: a title with a name, a role or words like "continued by", the heading of a letter or a diary, and the narrator of one chapter being named as somebody else in another. Then each stands apart, and after an interruption it goes back to the first one. Where a narrator changes without any heading, only what the facts give for certain counts.
+3. "My name is Tobin" makes it likely who it is. Otherwise line and card say "The narrator".
+4. On that card the author can say "This is…" and "Somebody else tells this chapter". Once each, one undo, never asked for.
+5. "I" is never a name, so renaming doesn't touch it. It must not get into `entity.mentions`.
+
+**To settle while building:**
+
+- How many "I", "me" and "my" outside speech make a narrator. Seen so far, for 1,000 words: 57 and 44 in two chapters told by "I", at most 11 in invented stories, none in two novels told by "she". In between, no claim. The reasons have to be written down: a short chapter, one that is mostly a letter, one that changes between "I" and "she".
+- Speech with dashes or without any marks would count as telling. Look at what StoryTime does there, and make no claim where it can't tell. The same for languages without a word list, which today is every one but English.
+- The answer is meant to be kept as the decision `mention` on one "I". Test what happens when that sentence is deleted or rewritten, when the chapter is moved or split, and when the book goes back to a version. It must not be lost in silence. If `mention` can't do that, ask before the format changes.
+- "We" as a narrator is left out.
+
+The order: 1 to 3 with the line on Scenes, then the card with 4, then the facts of all chapters on that card. *Treasure Island* and *Dracula* may be used for measuring. They lie outside the repository and stay there. In *Treasure Island* the doctor tells chapters 16 to 18, and the titles say so by role; chapter 19 goes back to the first narrator.

@@ -1,6 +1,6 @@
 # The Storylines board
 
-Status: a proposal. Nothing is built. The pictures are `built-storylines-*.png`, each light and dark, kept outside the repository, and the book in them is invented.
+Status: a proposal. Nothing is built. The pictures are `built-storylines-*.png`, each light and dark, kept outside the repository, and the book in them is invented. **The third round, at the end of this page, is open.** It adds a second way to look and takes back one rule: a scene can be moved here, as a plan.
 
 The author's words: "something more akin to the research board where you can move, tie strings to stuff, explain things", for what comes "from inside to the outside", and "more like Cluedo, less like Ludo". Scenes shows who is where, and the app draws it. **Storylines shows what the author means, and the author arranges it.**
 
@@ -62,7 +62,7 @@ Only about what the author has said, and only seen by who looks.
 
 One kind is enough: **"Comes before", in the book.** The author draws boat, garage, dock. If the book has the dock first, the arrow has its question mark, and a click says "In the book, the dock comes before the garage", with "Show in the book" and "It’s meant that way". It is a plain comparison of scenes and always right. It also goes through notes in between. Arrows in a circle say so on the one drawn last. A flashback gets the sign once, and "It’s meant that way" ends it for these two scenes.
 
-The app moves neither scenes nor cards. Once they fit, the sign is gone.
+The app moves neither scenes nor cards by itself. Once they fit, the sign is gone.
 
 ## Left out, and why
 
@@ -103,3 +103,76 @@ The surface, the cards, strings with words, notes, undo, keyboard and VoiceOver 
 1. Is the question with its pieces the right shape, with the row only as a list?
 2. Is "was there" useful as it is, or too careful?
 3. May a scene have several labels everywhere?
+
+## Third round, open
+
+Eight pictures exist, `built-storylines-time-1` to `-8`. Nobody has decided on them yet. What is measured is said so below. The rest is thought and not tried.
+
+The author's words: "it shouldn't be 'required' from the writer", "you need to be able to follow who, why, where, when and how", "the real-time order of events, and then separately, the order in which they show up in the book", and that the questions make it "harder to see gaps in the story that should be filled, temporal inconsistencies, flow". Then: "if you realized from the board that the plot is missing something or stuff would work better reordered, you could swap things around and the app could try to let you know that you're still owing your book the flip in the actual text", and "paired with a quality llm and maybe an mcp it can both provide the biggest visual feedback you can get and act as an editor".
+
+### Two ways to look at the same cards
+
+"By question" is the shape above. "By time" is new. One set of cards and strings. The boards are at the top in colour. This switch is small, grey and at the bottom left, so that the two aren't confused.
+
+**By time was asked for as two rails**, as it happened above and in the book below, with a line for each scene. Drawn (`1`), a mystery of 13 scenes has 15 crossings and a book of 60 scenes that goes back and forth has 508. It is a tangle.
+
+**Recommended instead: rows** (`2`, `3`). To the right is the book, downwards is time. Told straight, the scenes go down like stairs. A scene from earlier stands higher up. Nothing crosses, at 60 scenes either.
+
+- **When isn't known for most scenes.** Such a scene stands dashed in the row of the one told before it. Dragging it up or down is the author's answer to "when". If the text says something else, the card has a small question mark, with "Show in the text" and "It’s right here". The author's word stands.
+- **Gaps are seen, never announced:** an empty stretch of time ("Nine years"), somebody "Away for 12 scenes", a yellow card not written yet, square brackets in a scene, a question behind the end of the book under "Not told yet".
+- **Who, where and when** come from the scene. **Why and how** are only the author's, as words on a string or a note. Picking a person, a place or a question makes the rest step back (`5`).
+- **Easy to put in place** (`6`): beside a picked question is a search field. Scenes with the word are listed with their sentence, and one click adds one. Plain search, only there, never by itself.
+
+**Measured: the first look is often empty.** In *Treasure Island* StoryTime gives none of 34 chapters a certain day, and 2 begin with words about time. In *Dracula* 99 of 157 entries begin with one, mostly a date, but only 1 gets a day, because no year is given. So a book with few words about time shows one long row (`4`), and By time is the first look only where at least two times were found. Dates without a year should get an order of their own in StoryTime before this is built.
+
+### Trying another order (`7`)
+
+Moving a card sideways is a plan. The book stays as it is. The card stands where the author wants it, a dashed place shows where the book has it, and an arrow above the chapters joins the two. Dragging back or one undo ends it.
+
+- "Move it in the book" does it for a whole scene or chapter, through the same move as the sidebar, with one undo. Part of a scene only the author can move.
+- Whoever makes the move in the sidebar has fulfilled the plan, and it is gone.
+- Open: what a plan does when the scene is split, joined or deleted, and where it is stored.
+
+### What the text still owes (`8`)
+
+Seen on the board and in the panel of a scene that is concerned. Never on the page, as a count, or at opening. Each place has the words, "Show" and "It’s fine", and is also settled by changing the text.
+
+| Rule | There already | Worth it? |
+|---|---|---|
+| Words that count from the scene before ("The next morning") | StoryTime finds them | **Yes.** 3 of 34 chapters of *Treasure Island* begin with one, and all 3 are right. But most openings lean on the chapter before in ways no rule sees |
+| "Comes before" no longer holds | The plain comparison above | Yes, always right |
+| Somebody the author says knows it, before it comes out | The author's own word | Yes, always right |
+| Dates that run backwards | StoryTime, where a year is known | Yes, but rare. None in *Treasure Island* |
+| Somebody named before they are introduced | Names and facts, not the introduction itself | **Not like this.** See below |
+
+Measured for all 561 pairs of chapters that could change places: 0.3 places with leaning words each, but 4.9 people "named earlier than before", up to 20 places in all. Only 0.3 of those people are ones where the reading finds who they are at the first naming. Many aren't people ("Jolly Roger"), or are one person under two names. This was with a list of names and no model, so a real reading joins names better. For two neighbouring chapters it is 0.2 and 0.6, and in 16 of 33 pairs nothing is found.
+
+Picture 8 needs two corrections. The reasons have to name the scene that really comes before. And about Tobin it may only say what the author said, without a quote, because the app can't know what a sentence gives away.
+
+### With a model
+
+Only with a button, and only for the book and the service the author agreed to. It gets the questions, who was there, the author's why and how, and the scenes that belong. So it can compare what the author means with what the text does: "You say it comes out here, but the scene only hints at it."
+
+- Everything it says is a remark with the words it rests on, and plain search checks that they are there. It never puts anything on the board.
+- The same for an assistant from outside: it may read the board and leave remarks, and never change text or cards.
+- A guess, not measured: a question with five scenes of 2,000 words and the board are about 11,000 words. *Treasure Island* has about 70,000.
+
+### In which order
+
+1. **The smallest version worth having, without a model:** By question, started from labels, with the search beside it.
+2. By time in rows, with the author's answers to "when". First StoryTime has to order dates without a year.
+3. Trying an order, and "Move it in the book".
+4. What the text owes, with the rules marked Yes.
+5. Remarks from a model, then the door for an assistant.
+
+### Doubts
+
+- Rows need some words about time, or some work by the author. For a book told straight they show little that Scenes doesn't.
+- Trying an order could come first on Scenes or in the sidebar. It doesn't need the rest of this board.
+- A plan that is never carried out stays as a debt. It must be easy to forget.
+
+### For the author to decide
+
+1. Rows instead of two rails?
+2. By question first, or By time?
+3. Is trying an order worth more than the questions, and should it come first?
