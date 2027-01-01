@@ -1,17 +1,70 @@
 # The Storylines board
 
-Status: the overview of the fourth round is being built, on the branch `stage11/storylines`. See [Left to do](#left-to-do). The rest is a proposal.
+Status: **the overview of the fourth round is built and can be tried.** The author likes it and isn't certain yet that this is it. The plan, which is the war map, and trying a move are not built. The rest of this page is how it came to be.
+
+## What can be tried
+
+"Board" in the sidebar, and "Storylines" in the switch at its top. The pictures of it are `built-overview-*.png`, kept outside the repository.
+
+**What the author does:**
+
+| | Mouse | Keyboard |
+|---|---|---|
+| Name a storyline | "New storyline…", the last of the stairs | Right from the last name, Return |
+| Choose its scenes | Click its name, then the rings | Arrow keys, Return |
+| Choose the storylines of a scene | Click the scene, then the rings beside it | The same |
+| Say where it comes out | Click "It comes out here" beside the dot | Tab, Return |
+| Rename it | Double click on its name | Return on its name |
+| Put it aside | "Not a storyline" in its menu. Its scenes keep the label | Delete |
+| Go to the scene | Double click on it | Return on it |
+
+Each is one undo. A label in use is a storyline without any work, except "Needs work" and "Done", which every book starts with. Those and others can be brought in from the menu of the ground.
+
+**Decided while building:**
+
+- **A first click on a dot only looks.** It picks the storyline. After that there is a ring at every scene, and a click chooses. The second click of a double one never counts.
+- **A chapter too short for its name is a line tall, and a bar at its edge shows how long it is.** So 400 and 500 words don't look the same.
+- **A novel is seen as a whole at first,** a little smaller if need be. Where names of scenes would prevent that, they are left out, the picked scene says its own, and "Show the names of scenes" is in the menu of the ground. About 30 chapters with three scenes each fit in a usual window. Longer books scroll, and "Show everything" shows all of it, where only the pattern can still be made out.
+- **A storyline keeps its place while the board is open,** also when an earlier scene is chosen. The next time they stand in the order they begin.
+- **The names of the lines stay at the top** when the author goes down a long book.
+- **A label on a chapter or part counts for its scenes.** Taking one of them off leaves it on the others.
+- **Scenes without a place in the book** are below it, under "Not placed". A line doesn't go there, because nobody knows when they happen.
+- **No colour of alarm, no number of open ends, no score.**
+
+**Measured** with 120 chapters, 600 scenes and 20 storylines, in a build for testing: 0.04 seconds to work out and lay out, 0.15 seconds to draw for the first time.
 
 ## Left to do
 
-- [x] What the book keeps: labels as storylines, several on a scene, where one comes out. In `ProjectModel/Storylines.swift`, described in [FORMAT.md](FORMAT.md#labels), and tried with every build in `Tools/OlderBuild/builds.txt`.
-- [x] The same for a row of the sidebar: `ProjectSession/Storylines.swift`. A storyline is beside the other label there.
-- [x] The layout, as a type without views: `ScenesBoard/StorylinesBook.swift` and `StorylinesLayout.swift`.
-- [x] The board itself: `StorylinesController.swift`, with drawings, mouse, keyboard, naming in place and the third place in the switch.
-- [x] Pictures of it, and what they showed mended: a novel is seen as a whole at first, and nothing moves while a name is written.
-- [x] The Board entry also for a book without people, as soon as something is written.
-- [ ] Window tests: written in `App/UITests/BoardTests.swift`, and not run yet. They only run on GitHub.
-- [ ] DESIGN.md and APP.md.
+- [ ] The window tests in `App/UITests/BoardTests.swift` have only been compiled. They run on GitHub.
+- [ ] More contrast couldn't be seen here. macOS only shows it while the setting is on. Lines are made to stand out by 3 to 1, and names by 4.5 to 1.
+- [ ] The colours are the eight pastels of the labels, made strong enough. With more than eight storylines they repeat, and only the names tell them apart.
+- [ ] A scene joined into another brings its storylines back only when it is split again, as with every label.
+- [ ] The heading "As told" and the order as it happened. It needs more of what the book says about time.
+- [ ] Trying a move, and the war map. See [the next step](#the-war-map-is-the-pinboard).
+
+Nothing that is built is in the way of trying a move: the layout takes a list of chapters and scenes and doesn't ask where it comes from, so a tried order is another list.
+
+## The war map is the pinboard
+
+For later. Nothing of it is built. The question was whether it can be the pinboard with storylines on it, and not a second wall. **It should be one.**
+
+**Why:**
+
+- The author would have to decide where each note goes, and remember where it went. Two walls with yellow notes and red threads look the same.
+- The pinboard has most of it already: notes, people, scenes as cards, threads with words, sizes, and its own place in the sidebar. A scene on it is the same one as in the book.
+- What was decided about it still holds. The app puts nothing there by itself, and a thread never makes anything belong to anyone.
+
+**What would be new:**
+
+1. **A card for a storyline.** It is the label, as a person's card is the person, so a new name or colour shows on both. "Put on the pinboard" in the menu of its name on this board brings it, with its scenes around it.
+2. **A thin line in its colour from that card to each of its scenes that is there.** The app draws it from the labels, so nobody ties it and nothing of it is saved. Dropping a scene on the card puts it on the storyline, as dropping already means belonging.
+3. **The way from here to there:** "Show on the pinboard" for a storyline that is there, and back.
+
+**What speaks against it:** the author called the pinboard the place "where stuff comes in from the outside", and a plan comes from the inside. And a wall with the research and three tangled storylines is full. Both are one answer: looking at one storyline, where its card, its scenes and what is tied to them stay and the rest steps back, as the lines do here. If that isn't enough, several boards of the same kind are the next step, and still no second kind.
+
+**In the file** it needs one thing: a pin whose subject is a label. Older builds keep a pin they don't know, which has to be tried with `Tools/OlderBuild` first.
+
+## The proposals
 
 The pictures of the proposals are `built-storylines-*.png`, each light and dark, kept outside the repository, and the book in them is invented. **The newest proposal is the [fourth round](#fourth-round-two-places), at the end of this page.** The rounds before it are kept for their reasons and measurements.
 

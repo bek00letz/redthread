@@ -170,7 +170,7 @@ Words never disappear without a word, however they arrive.
 
 ## Labels
 
-- **A row's label comes with it in `ContentsItem`.** The mark stands in room no title uses, so names line up.
+- **A row's labels come with it in `ContentsItem`,** and the first is the one that shows. A storyline is a label as well: `Project.setStoryline` and `setEnd` in `ProjectModel/Storylines.swift` are the only way a scene gets on one or off it, for the sidebar and the board alike. The mark stands in room no title uses, so names line up.
 - **`KindColor.mark` in ProjectEditor makes every colour a mark that can be seen,** on whatever it stands on. The pastels, the author's own colours and one from a newer version all go through it. `Pastel` is the one list of colours to choose from, for board kinds too.
 - **Until a book uses labels they are behind one item, "Label",** in a row's menu and in the Section menu. `Project.usesLabels` says so: something has a label, or the author changed the list. From then on each label is an item of its own there, and the filter at the bottom of the sidebar and its rows in the View menu are there too. The names and colours are edited in `LabelEditor`.
 - **Showing only one label is a way of looking,** so it is never saved. Every row in it is open, and what the author opened or closed before comes back afterwards. Nothing can be moved meanwhile, because a place between two rows would not say what is hidden there.
@@ -361,7 +361,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 
 ## The board of people
 
-`Packages/PeopleBoard` draws the people of a book from its reading. It knows a reader, and nothing of windows. `App/Sources/Board.swift` is its place in the window, behind the entry "Board", which comes with the first person. How it is meant is in [DESIGN.md](DESIGN.md#three-boards-not-one).
+`Packages/PeopleBoard` draws the people of a book from its reading. It knows a reader, and nothing of windows. `App/Sources/Board.swift` is its place in the window, behind the entry "Board", which comes with the first words of the story. How it is meant is in [DESIGN.md](DESIGN.md#four-boards-not-one).
 
 - **`PeopleCast` is who is there and what they are to each other,** made new from each reading and kept nowhere. It has only ties that the cards show as well. What is only suggested is no line: the card on the board says that there is a question.
 - **`PeopleLayout` is where everybody would stand if nobody had moved anybody.** A family hangs down from its oldest, the first husband or wife in the same row and each further one below the children of the one before, so no line crosses a card. Friends and the like stand at the side of whom they have to do with. Whoever has no tie stands apart below, who appears most first.
@@ -383,6 +383,8 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Nothing on it can be moved yet,** and nothing of it is in the book. `WindowMemory` keeps which board was open and where the author looked.
 - **Headings are drawings with `isDecoration`.** They can't be picked, and VoiceOver hears their words with the stop below them. `BoardContents.isInOrder` makes it read the people first and then the stops.
 - **Whoever is picked is followed** (`followed`): the others step back (`LineColors`), and the arrow keys stay on that line.
+
+The storylines are in the same package. `StorylinesBook` is the book as the sidebar lists it (`Contents`), with lengths from `WordCounter` and labels from the project. `StorylinesLayout` says where everything stands for the room there is, and knows no views. `StorylinesController` is the page. It needs no reading: that only adds words about time, such as "Nine years earlier". Nothing of the layout is saved, and the window only remembers where the author looked.
 
 ## The pinboard
 

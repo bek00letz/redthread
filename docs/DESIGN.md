@@ -147,6 +147,7 @@ Decided by the author from drawings.
 - **A label is a small upright coloured mark in front of the scene's name** in the sidebar. The name keeps its full width, and names line up whether or not a scene has a label.
 - Colour is never the only sign: pointing at the mark shows the label's name, VoiceOver reads it, and the list can be filtered by it.
 - Names and colours are the author's, chosen the same way as for board kinds.
+- **A scene has one label and any number of storylines.** In the same menu, choosing another label replaces the one before, and choosing a storyline adds it. The mark shows the first. Pointing at it, VoiceOver, the ticks and the filter know all of them.
 - **Until a label is used,** there is one item, "Label", in the menus, with everything inside. The filter and its rows in the View menu come with the first label.
 - **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. The whole line is the button, so it stays under the pointer when the words change. No progress bar and no celebration. It opens a small panel of plain numbers. A box for a target is there only where the author clicks to set one.
 
@@ -292,15 +293,20 @@ What is there now. The notes in the author's head, rename and the boards are not
 - **A key is dots from the first letter on,** and is never shown again, only replaced. The app doesn't read or empty the clipboard.
 - **A model's trouble is never over the page.** It has no colour of alarm, no badge and no sound.
 
-## Three boards, not one
+## Four boards, not one
 
 Decided by the author. One Board entry in the sidebar, with a switch at the top. Each board answers one question, so each picture stays simple.
 
 - **People: who are they to each other?** A family tree, with a different line for ties that aren't family. Family lines always show; other ties show for the person who is picked. Someone implied but never named, such as a father, keeps an open place. Someone who has died is marked with a red X through the box and when it happened. The tree shows the point in the story being worked on, so the X appears only from that chapter. If the dead turn up later, their card has the question, for whenever the author opens it: it may be a flashback, a ghost, or a death the author knows is false. A cast without families is grouped by the scenes people share.
-  - Built so far: families, open places, other ties for whoever is picked, and the X, which is the author's word for now and has no chapter. The switch at the top of the board has People and Scenes. The map comes into it once it exists. A large cast opens at its beginning, large enough to read, and not all at once. Whoever has no tie stands apart, by how often they appear.
+  - Built so far: families, open places, other ties for whoever is picked, and the X, which is the author's word for now and has no chapter. The switch at the top of the board has People, Scenes and Storylines. The map comes into it once it exists. A large cast opens at its beginning, large enough to read, and not all at once. Whoever has no tie stands apart, by how often they appear.
   - Cards say no "Person", because everybody here is one. A word on a line is never cut.
   - A tie is set right where it is seen: the sentence first, then "That’s not right". One the book never says is added by drawing a thread from one to the other and choosing from a short list, or with an own word. Then it is the author's word, as on the card.
 - **Scenes: who is where, and with whom?** Like a subway map, with a line for each person and a stop for each scene, from left to right as the book tells it. Where lines meet, people are in the same scene. The red line is whoever is in most scenes. It says who is away for long and who stops before the book does, and never that this is wrong. Called Scenes by the author, because it isn't the plot. How it is found is in [SCENES.md](SCENES.md).
+- **Storylines: the whole book as one picture.** The author said yes to it as something to try, and isn't certain yet that this is it. So the book keeps only what would survive another drawing: which scenes are in a storyline, its name, its colour and where it comes out. What it shows and why is in [STORYLINES.md](STORYLINES.md).
+  - Chapters go down, as tall as their text is long. That is there without any work, also in a book without people, and the Board entry comes with the first words.
+  - A storyline is a line with a dot at each of its scenes and a tick where it comes out. One that doesn't runs on to "Still open". It shows and never grades, and nothing else in the app asks for storylines.
+  - A first click on a dot only picks its storyline, and the others step back. From then on there is a ring at every scene, and a click chooses. So nobody changes their book by looking at it.
+  - The names of scenes go first where there is no room, because a novel has to be seen as a whole.
 - **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
 
 ## The pinboard
