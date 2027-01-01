@@ -232,4 +232,35 @@ struct TryingTests {
         bench.window.layoutIfNeeded()
         #expect(strip.superview == nil && bench.editor.view.frame == host.view.bounds && bench.page.frame.width == width)
     }
+
+    /// Whoever is around the page, as the window's controller is in the app.
+    private final class Around: NSView {
+        var escapes = 0
+        override func cancelOperation(_ sender: Any?) { escapes += 1 }
+    }
+
+    @Test("Escape on the page puts the author's own words back, selected, and reaches whoever is around it. A letter that is composed comes first")
+    func escape() throws {
+        let tried = try words("an old one"), around = Around(frame: bench.window.contentLayoutRect), own = bench.current.plainText
+        bench.window.contentView = around
+        bench.editor.view.frame = around.bounds
+        around.addSubview(bench.editor.view)
+        bench.window.makeFirstResponder(bench.page)
+        select(tried)
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: bench.window.windowNumber,
+            context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
+        ))
+        bench.editor.tryOut(tried)
+        bench.page.keyDown(with: event)
+        #expect(!bench.editor.isTrying && around.escapes == 1 && bench.page.selectedRange() == NSRange(tried.ownRange))
+        // After a click the words are back already.
+        bench.page.setSelectedRange(NSRange(location: tried.ownRange.upperBound, length: 0))
+        bench.page.keyDown(with: event)
+        #expect(around.escapes == 2 && bench.current.plainText == own)
+        bench.check()
+        bench.compose("´")
+        bench.page.keyDown(with: event)
+        #expect(around.escapes == 2, "It is about the letter")
+    }
 }

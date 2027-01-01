@@ -249,6 +249,12 @@ private final class WordingStrip: NSView {
 }
 
 extension ProjectSplitController {
+    /// Escape comes here only when nobody nearer to the keyboard had a use for it: a field, a list, a letter that is still being
+    /// composed. So it leaves what was opened beside the page.
+    override func cancelOperation(_ sender: Any?) {
+        if wording.isOpen { wording.close() } else { nextResponder?.doCommand(by: #selector(cancelOperation(_:))) }
+    }
+
     /// Help with the words that are selected on the page.
     @objc func sayAnotherWay(_ sender: Any?) {
         guard let editor, WordingBeside.title(for: editor) != nil else { return NSSound.beep() }

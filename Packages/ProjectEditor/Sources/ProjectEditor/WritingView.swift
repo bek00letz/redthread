@@ -231,10 +231,18 @@ class WritingView: CheckedView {
     /// macOS knows no command for ⇧Return and takes it for Return. Whoever holds Shift wants a new line in the same
     /// paragraph, as in every app for writing. What is still being composed gets the key first.
     override func keyDown(with event: NSEvent) {
-        writeOnAfterTrying()
+        // Escape only leaves, so what was selected stays selected. Whoever opened something around the page hears of it as well.
+        if event.charactersIgnoringModifiers == "\u{1B}" { owner?.endTrying() } else { writeOnAfterTrying() }
         let held = event.modifierFlags.intersection([.shift, .control, .option, .command])
         let isReturn = event.specialKey == .carriageReturn || event.specialKey == .enter
         if isReturn, held == .shift, !hasMarkedText() { insertLineBreak(nil) } else { super.keyDown(with: event) }
+    }
+
+    /// While a letter is being composed, Escape is about the letter, also where the input method leaves it alone. Otherwise it goes
+    /// on to whoever is around the page.
+    override func doCommand(by selector: Selector) {
+        if selector == #selector(cancelOperation(_:)), hasMarkedText() { return }
+        super.doCommand(by: selector)
     }
 
     /// A letter is meant for the text and not for the words that were asked about, so it comes behind them and replaces nothing.
