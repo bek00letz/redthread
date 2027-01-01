@@ -12,14 +12,25 @@ struct NameChoice: Sendable {
     private(set) var passedOver: [String] = []
     /// "Poor Nell" is Nell.
     private var shortened: [String: String] = [:]
+    /// "Wardens of the North" and the like that are one name in this book.
+    private var phrases: Set<String> = []
 
     /// - Parameters:
     ///   - passages: what each passage of one language shows.
     ///   - ordinary: words the book also writes without a capital.
-    init(_ passages: [[String: NameFinder.Signs]], language: String, ordinary: Set<String>) {
+    init(_ passages: [NameFinder.Look], language: String, ordinary: Set<String>) {
         let rules = NameLanguage.of(language)
-        var signs: [String: NameFinder.Signs] = [:]
-        for passage in passages { for (key, new) in passage { signs[key] = signs[key].map { $0 + new } ?? new } }
+        var signs: [String: NameFinder.Signs] = [:], halved: [String: NameFinder.Phrase] = [:]
+        for passage in passages {
+            for (key, new) in passage.names { signs[key] = signs[key].map { $0 + new } ?? new }
+            for (key, new) in passage.phrases { halved[key] = halved[key].map { $0 + new } ?? new }
+        }
+        // Halves that stand alone somewhere are names of their own there. Otherwise they only are where the whole isn't one.
+        let alone = Set(signs.keys)
+        phrases = Set(halved.keys.filter { Self.isOne($0, halved[$0]!, rules, ordinary, alone) })
+        for (key, phrase) in halved {
+            for (half, new) in phrase.halves where !phrases.contains(key) || alone.contains(half) { signs[half] = signs[half].map { $0 + new } ?? new }
+        }
 
         // Only ever at the beginning of a sentence, and its first word is an ordinary one: "Frayed Mara", if there is such a thing.
         for key in signs.keys.sorted() {
@@ -38,7 +49,9 @@ struct NameChoice: Sendable {
         }
 
         for (key, found) in signs {
-            if Self.isName(key, found, rules, ordinary) { kinds[key] = Self.kind(key, found) } else { passedOver.append(key) }
+            // “Bloofer Lady” is meant as a name, unless the book writes all of it small as well.
+            let isMeant = halved[key].map { $0.setApart > 0 && $0.halves.isEmpty && !key.split(separator: " ").allSatisfy { ordinary.contains($0.lowercased()) } } ?? false
+            if isMeant || Self.isName(key, found, rules, ordinary) { kinds[key] = Self.kind(key, found) } else { passedOver.append(key) }
         }
         // "The Bingleys" are Bingley and the family.
         let families = kinds.keys.filter { key in
@@ -47,6 +60,7 @@ struct NameChoice: Sendable {
         for key in families { kinds[key] = nil }
         passedOver += families
         settleKinds(rules)
+        for key in phrases { kinds[key] = Self.kind(key, halved[key]!.signs) }
         let parts = Set(kinds.keys.flatMap { $0.split(separator: " ").map(String.init) })
         passedOver = passedOver.filter { kinds[$0] == nil && !parts.contains($0) }.sorted()
     }
@@ -55,10 +69,26 @@ struct NameChoice: Sendable {
     var names: [Suggestion.Name] { kinds.sorted { $0.key < $1.key }.map { Suggestion.Name($0.key, as: $0.value) } }
 
     /// The names among those seen in one passage.
-    func names(in passage: [String: NameFinder.Signs]) -> [Suggestion.Name] {
-        let seen = Set(passage.keys.map { shortened[$0] ?? $0 })
+    func names(in passage: NameFinder.Look) -> [Suggestion.Name] {
+        let halves = passage.phrases.filter { !phrases.contains($0.key) }.values.flatMap(\.halves.keys)
+        let seen = Set((passage.names.keys + halves).map { shortened[$0] ?? $0 }).union(phrases.intersection(passage.phrases.keys))
         return seen.union(seen.compactMap { key in key.lastIndex(of: " ").map { String(key[key.index(after: $0)...]) } }).sorted()
             .compactMap { key in kinds[key].map { Suggestion.Name(key, as: $0) } }
+    }
+
+    /// Whether two halves with a small word between them are one name: "the Wardens of the North", and not "Tilda of Vell".
+    private static func isOne(_ key: String, _ phrase: NameFinder.Phrase, _ rules: NameLanguage, _ ordinary: Set<String>, _ alone: Set<String>) -> Bool {
+        let words = key.split(separator: " ").map(String.init), signs = phrase.signs
+        guard let joint = words.firstIndex(where: rules.isJoint), joint > 0 else { return false }
+        if phrase.setApart > 0 { return true }
+        let head = words[joint - 1].lowercased()
+        if rules.of.contains(words[joint]) {
+            if rules.titles.contains(head) { return true }
+            // Somebody has no article. Once, and with a first word the book also writes small, it may be anything: "the Angel of Death".
+            return signs.article > 0 && (signs.total > 1 || max(signs.person, signs.place) >= 2 || !ordinary.contains(head))
+        }
+        // "The Hound and the Fox" comes back as it is. "The Kelpie and the Anchor" are two, who also come alone.
+        return signs.article > 1 && phrase.halves.keys.allSatisfy { !alone.contains($0) }
     }
 
     private static func isName(_ key: String, _ signs: NameFinder.Signs, _ rules: NameLanguage, _ ordinary: Set<String>) -> Bool {

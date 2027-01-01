@@ -1,4 +1,5 @@
 import AppKit
+import ProjectEditor
 import ProjectModel
 import ProjectSession
 
@@ -25,7 +26,9 @@ extension ProjectSplitController {
         people.place = { [weak self] in self?.editor?.section }
         people.onLeave = { [weak self] in self?.focusText() }
         people.onLook = { [weak self] in self?.look(at: $0) }
+        people.onFind = { [weak self] name in self?.find.open(name: name) { [weak self] in self?.inspector.people.focus() } }
         people.onRename = { [weak self] in self?.renaming.open($0) }
+        people.onAdded = { [weak self] in self?.say(.added($0, to: $1, $2)) }
         people.onWrite = { [weak self] in self?.write(after: $0) }
         people.cardPage.selectedWords = { [weak self] in self?.selectedWords }
     }
@@ -57,12 +60,37 @@ extension ProjectSplitController {
         inspector.jotting.focus()
     }
 
-    /// The list of people and places, or the card that was open, with the keyboard in it.
+    /// The card of whoever the caret is in the name of. Otherwise the list of people and places, or the card that was open. The
+    /// keyboard goes there.
     @objc func showPeople(_ sender: Any?) {
         editor?.finishTyping()
+        if let name = nameAtCaret { return goToCard(of: name) }
+        showPeoplePage()
+        inspector.people.focus()
+    }
+
+    /// With the keyboard, from a name on the page.
+    func goToCard(of name: ItemID) {
+        editor?.finishTyping()
+        showPeoplePage()
+        inspector.people.openCard(named: name)
+        inspector.people.focus()
+    }
+
+    private func showPeoplePage() {
         inspector.show(.people)
         if !isInspectorShown { toggle(.inspector) }
-        inspector.people.focus()
+    }
+
+    /// Whose name the caret is in or right behind, or is selected, while the author is on the page. Before its first letter they
+    /// are not in it yet, and a chapter often begins with a name.
+    var nameAtCaret: ItemID? {
+        guard var place = editor?.selection, isOnPage(view.window?.firstResponder as? NSView) else { return nil }
+        if place.range.isEmpty {
+            guard place.range.lowerBound > 0 else { return nil }
+            place.range = (place.range.lowerBound - 1)..<place.range.lowerBound
+        }
+        return inspector.people.name(at: place)
     }
 
     @objc func showLastPlaces(_ sender: Any?) {
@@ -111,9 +139,16 @@ extension ProjectSplitController {
         focusTextFromList()
     }
 
+    /// For a right click on words of the page: whose card they go on, and as what.
+    func addingItem(_ page: SectionEditor) -> NSMenuItem? {
+        words(at: page.selection).flatMap { inspector.people.addingItem($0, in: page.section) }
+    }
+
     /// Words of one paragraph that are selected on the page.
-    private var selectedWords: Passage? {
-        guard let selection = editor?.selection, let section = session.project.sections[selection.section] else { return nil }
+    private var selectedWords: Passage? { editor.flatMap { words(at: $0.selection) } }
+
+    private func words(at selection: ProjectSession.Place) -> Passage? {
+        guard let section = session.project.sections[selection.section] else { return nil }
         let range = selection.range, start = section.location(at: range.lowerBound)
         guard !range.isEmpty, let words = session.project.passage(in: start.block, start.offset..<(start.offset + range.count)),
               words.range.count == range.count else { return nil }

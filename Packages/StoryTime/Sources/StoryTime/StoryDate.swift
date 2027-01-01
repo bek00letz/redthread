@@ -185,6 +185,27 @@ public struct StoryDate: Hashable, Sendable, CustomStringConvertible {
 }
 
 extension StoryDate {
+    /// As long as this, a third of a year, a gap between two entries is believed without a year to prove it.
+    private static let nearDays = 120
+
+    /// The days of a date without a year, at the head of an entry, after another entry. Nil when more than one year is as likely.
+    ///
+    /// Within the calendar year it goes on. "3 January" after "28 December" is the next year. Back in the calendar by a
+    /// little it is the same year, but only among the papers of somebody else, because a diary doesn't go back.
+    func days(after last: ClosedRange<DayNumber>, isOtherHand: Bool) -> ClosedRange<DayNumber>? {
+        guard years == nil, month != nil else { return nil }
+        let first = Days.civil(last.lowerBound).year, final = Days.civil(last.upperBound).year
+        let all = (first - 1...final + 1).compactMap { StoryDate(years: $0...$0, month: month, day: day).days }
+        let same = all.filter { $0.overlaps(last) }
+        guard same.isEmpty else { return same.count == 1 ? same[0] : nil }
+        let next = all.first { $0.lowerBound > last.upperBound }, before = all.last { $0.upperBound < last.lowerBound }
+        let ahead = next.map { $0.lowerBound - last.upperBound } ?? .max, back = before.map { last.lowerBound - $0.upperBound } ?? .max
+        if let next, ahead <= Self.nearDays || back > Self.nearDays && Days.civil(next.lowerBound).year == final { return next }
+        if isOtherHand, let before, back <= Self.nearDays { return before }
+        guard let next, !isOtherHand, Days.civil(next.lowerBound).year == final else { return nil }
+        return next
+    }
+
     /// Whether these words can stop being true when the story moves, wherever they are on the timeline. "On Monday"
     /// can't, and "in May" only when the move isn't whole years.
     func mayBreak(with shift: Shift) -> Bool {

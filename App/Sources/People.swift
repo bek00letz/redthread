@@ -5,6 +5,7 @@ import ProjectModel
 import ProjectSession
 import StoryCards
 import StoryFacts
+import StoryMemory
 import StoryReading
 
 /// People and places in the panel on the right: the list, or one card in its place.
@@ -33,6 +34,10 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         get { cardPage.isAsking }
         set { cardPage.isAsking = newValue }
     }
+    /// Shows every place a name stands at. What is done afterwards is for the way back.
+    var onFind: (String) -> Void = { _ in }
+    /// Words of the page are on a card that can't be seen now.
+    var onAdded: (_ words: String, _ name: String, ItemID) -> Void = { _, _, _ in }
     /// Brings somebody to the pinboard.
     var onShowOnPinboard: (Subject) -> Void = { _ in }
     /// Before anything is kept, so that a letter being composed and the last words typed are in the book first.
@@ -98,6 +103,11 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         apartPage.onKeep = { [weak self] in self?.keepApart() }
         cardPage.onLeave = { [weak self] in self?.onLeave() }
         listPage.onOpen = { [weak self] entry in self?.openCard(entry.id) }
+        listPage.entryMenu = { [weak self] entry in self?.sameAs(entry) ?? [] }
+        listPage.canJoin = { [weak self] one, other in self?.canJoin(one.id, other.id) ?? false }
+        listPage.onJoin = { [weak self] one, other in self?.keep { try self?.reader?.join(one.id, with: other.id) } }
+        cardPage.onSameAs = { [weak self] in self?.chooseSame($0, beside: $1, $2) }
+        cardPage.onFind = { [weak self] in self?.onFind($0) }
         listPage.onLeave = { [weak self] in self?.onLeave() }
         listPage.carried = { [weak self] in self?.carried($0) }
         cardPage.onShowOnPinboard = { [weak self] id in self?.onShowOnPinboard(.item(id)) }
@@ -111,6 +121,10 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         listPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.onAnswer = { [weak self] question, reply in self?.answer(question, reply) }
+        cardPage.others = { [weak self] question in
+            guard let self, let reader, let reading = reader.reading else { return nil }
+            return CardChoices(besides: question, reading, session.project, follow: reader.place)
+        }
         Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.isSlow = true
@@ -179,7 +193,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         // The reading knows somebody by their name, and gives another identity to another name.
         if let id = open, let now = names.lazy.compactMap({ reading.found(id, called: $0) }).first { open = now }
         guard let open, let card = StoryCard(
-            open, in: reading, questions: visit.questions(of: reader.questions(about: open)), lost: reader.lostAnswers, at: point, follow: reader.place, chapter: chapter
+            open, in: reading, questions: visit.questions(of: reader.questions(about: open)), lost: reader.lostAnswers, at: point, follow: reader.place, times: { [counts] in counts[$0] }, chapter: chapter
         ) else {
             if cardPage.view.isHidden { closeCard() } else { cardPage.showGone() }
             return
@@ -187,12 +201,66 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         visit.show(card)
         cardPage.show(card, isAnother: isAnother || cardPage.view.isHidden)
         turn(to: cardPage)
+        count(card)
     }
 
-    /// So that somebody can be dragged to the pinboard. Not before the author has said if this is a person or a place.
+    /// How often Find finds each name, and the project that was counted in.
+    private var counts: [String: Int] = [:], counting: Task<Void, Never>?
+    private let finder = BookFinder()
+
+    /// The number beside a name is what Find says, so the two can't differ. It is about the name: who is meant each time, and
+    /// where somebody is only "he", nobody has counted.
+    private func count(_ card: StoryCard) {
+        let names = card.rows.compactMap { if case .words(let words) = $0 { words.name } else { nil } }, project = session.project
+        counting?.cancel()
+        counting = Task { [weak self, finder] in
+            var new: [String: Int] = [:]
+            for name in names { new[name] = await finder.find(.name(name), in: project)?.matches.count }
+            guard let self, !Task.isCancelled, new != counts, session.attention.allows(.onApp) else { return }
+            counts = new
+            if !cardPage.view.isHidden { showCard() }
+        }
+    }
+
+    /// So that somebody can be dragged to the pinboard, or onto whoever they are as well. To the pinboard not before the author
+    /// has said if this is a person or a place.
     private func carried(_ entry: CastList.Entry) -> NSPasteboardItem? {
-        guard session.isEditable, case .known = entry.kind else { return nil }
-        return cardPage.desk.reader.item(.item(entry.id))
+        guard session.isEditable else { return nil }
+        let item = if case .known = entry.kind { cardPage.desk.reader.item(.item(entry.id)) } else { NSPasteboardItem() }
+        item.setString(entry.name, forType: .ownRow)
+        return item
+    }
+
+    // MARK: Two who are one
+
+    private func canJoin(_ one: ItemID, _ other: ItemID) -> Bool { session.isEditable && reader?.reading?.canBeOne(one, other) == true }
+
+    private func sameAs(_ entry: CastList.Entry) -> [NSMenuItem] {
+        guard session.isEditable, let reading = reader?.reading, let title = reading.sameAsTitle(entry.id) else { return [] }
+        return [.doing(title) { [weak self] in
+            guard let self, let row = listPage.list.rows.firstIndex(where: { $0.entry?.id == entry.id }) else { return }
+            chooseSame(entry.id, beside: listPage.list.table, listPage.list.table.rect(ofRow: row))
+        }]
+    }
+
+    private let panel = SmallPanel()
+
+    /// Whoever is chosen keeps their name, as when somebody is dropped on them.
+    private func chooseSame(_ id: ItemID, beside view: NSView, _ place: NSRect) {
+        guard let reading = reader?.reading, let title = reading.sameAsTitle(id) else { return NSSound.beep() }
+        let project = session.project, choices = reading.sameAs(id, chapter: chapter).map { entry -> SubjectChoice in
+            let subject = Subject.item(entry.id)
+            var look = SubjectLook(name: entry.name, kind: "", line: entry.line, icon: "questionmark.circle", color: .secondaryLabelColor)
+            if case .known(let kind) = entry.kind {
+                let known = SubjectLook(found: entry.name, subject, kind.finding, in: project)
+                look = SubjectLook(name: entry.name, kind: known.kind, line: entry.line, icon: known.icon, color: known.color)
+            }
+            return SubjectChoice(subject, look)
+        }
+        panel.open(OwnerPage(choices, asking: String(title.dropLast()), spoken: "People and places") { [weak self] chosen in
+            self?.panel.close()
+            if let chosen { self?.keep { try self?.reader?.join(id, with: ItemID(chosen.uuid)) } }
+        }, .beside(place, of: view, .maxY))
     }
 
     // MARK: The list and the card
@@ -206,6 +274,31 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         visit.open()
         showCard(isAnother: true)
         listPage.list.choose(reader?.reading.map { .entry($0.current(id)) })
+    }
+
+    /// Whose name these words are, or the caret is in, whichever of their names it is.
+    func name(at place: ProjectSession.Place) -> ItemID? {
+        if let found = reader?.name(at: place) { return found }
+        // A right click takes "Mika’s" as one word, and only the beginning of it is the name.
+        guard !place.range.isEmpty, let text = session.project.sections[place.section]?.plainText as NSString?, text.length >= place.range.upperBound,
+              text.substring(with: NSRange(place.range)).rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
+        return reader?.name(at: .init(section: place.section, range: place.range.lowerBound..<(place.range.lowerBound + 1)))
+    }
+
+    /// What a menu calls the way to somebody's card. Nil if there is none.
+    func cardTitle(_ id: ItemID) -> String? {
+        guard let entity = reader?.reading?.entity(id) else { return nil }
+        let name = entity.label.count > 32 ? entity.label.prefix(30) + "…" : entity.label
+        return isUnclear(entity.id) ? "Which \(name) is this?" : "Show \(name)’s card"
+    }
+
+    /// Several have this name, and nobody has said yet which of them is meant here.
+    private func isUnclear(_ id: ItemID) -> Bool { reader?.reading?.record.sharedName(of: id)?.rest == id }
+
+    /// From a name on the page. Where it can't be known who that is, it leads to where the author can say so.
+    func openCard(named id: ItemID) {
+        openCard(id)
+        if isUnclear(id) { tellApart(id) }
     }
 
     /// Whoever has the card may get another name, or the old one back. The card stays with them.
@@ -254,6 +347,30 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         keep { try reader?.answer(question.question, reply) }
     }
 
+    /// For words of the page: whose card they go on, without that card being open, and as what. Nil if there is nobody yet.
+    func addingItem(_ words: Passage, in section: SectionID) -> NSMenuItem? {
+        guard session.isEditable, let reader, let reading = reader.reading else { return nil }
+        let choices = CardChoices(for: words, in: section, reading, session.project, follow: reader.place)
+        func kinds(_ choice: CardChoices.Choice, _ title: String) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.submenu = NSMenu()
+            item.submenu?.items = choice.kinds.map { kind in .doing(kind.title) { [weak self] in self?.add(words, to: choice, as: kind) } }
+            return item
+        }
+        guard let first = choices.all.first else { return nil }
+        if choices.all.count == 1 { return kinds(first, "Add to \(first.name)’s card") }
+        let item = NSMenuItem(title: "Add to a card", action: nil, keyEquivalent: "")
+        item.submenu = NSMenu()
+        item.submenu?.items = choices.likely.map { kinds($0, $0.name) } + (choices.likely.isEmpty || choices.others.isEmpty ? [] : [.separator()]) + choices.others.map { kinds($0, $0.name) }
+        return item
+    }
+
+    /// The author stays on the page. Where the card can be seen it shows the words, and otherwise the bar says where they went.
+    private func add(_ words: Passage, to choice: CardChoices.Choice, as kind: StoryCard.Choice) {
+        guard keep({ try reader?.keep([.fact(words, of: choice.id, kind.kind, nil)]) }) else { return }
+        if !isShown || cardPage.view.isHidden || open.flatMap({ reader?.reading?.current($0) }) != choice.id { onAdded(words.short, choice.name, choice.id) }
+    }
+
     private func correct(_ answer: StoryCard.Correction.Answer) {
         if case .tellApart(let id) = answer { return tellApart(id) }
         keep {
@@ -262,7 +379,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
             case .who(let answer): try reader?.keep(answer)
             case .family(let answer): try reader?.keep(answer)
             case .join(let id, let other): try reader?.join(id, with: other)
-            case .tellApart: break
+            case .tellApart, .sameAs: break
             }
         }
     }
@@ -285,15 +402,23 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         return items + (items.isEmpty ? [] : [.separator()]) + [.doing("Let go of this answer") { [weak self] in self?.keep { try self?.reader?.forget(lost.id) } }]
     }
 
-    private func keep(_ work: () throws -> Void) {
+    /// - Returns: whether it is kept.
+    @discardableResult
+    private func keep(_ work: () throws -> Void) -> Bool {
+        var isKept = false
         beforeKeeping()
         session.attention.turned()
-        do { try work() } catch AnswerProblem.wordsChanged {
+        do {
+            try work()
+            isKept = true
+        } catch AnswerProblem.wordsChanged {
             NSSound.beep()
             refresh()
-            return apartPage.view.isHidden ? cardPage.foot.sayWordsChanged() : apartPage.sayWordsChanged()
+            if apartPage.view.isHidden { cardPage.foot.sayWordsChanged() } else { apartPage.sayWordsChanged() }
+            return false
         } catch { NSSound.beep() }
         refresh()
+        return isKept
     }
 
     // MARK: Several with one name

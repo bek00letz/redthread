@@ -5,6 +5,7 @@ import ProjectModel
 import ProjectSession
 import StoryFacts
 import StoryReading
+import StoryTime
 
 /// The people of the book in the place of the page. It draws itself, and is worked out only while it can be seen.
 public final class PeopleBoardController: NSViewController, InPlaceOfPage, BoardOwner, NSMenuItemValidation {
@@ -27,7 +28,7 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
     var said: Tie?
     let panel = SmallPanel()
     /// Tests look at the menu instead.
-    lazy var showMenu: (NSMenu, CGPoint) -> Void = { [weak self] menu, place in menu.popUp(positioning: nil, at: place, in: self?.board) }
+    lazy var showMenu: (NSMenu, CGPoint) -> Void = { [weak self] menu, place in self.map { NSMenu.open(menu, at: place, in: $0.board) } }
 
     public init(_ desk: PeopleDesk) {
         self.desk = desk
@@ -145,7 +146,10 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
     }
 
     /// One person is picked: the others say how much they have in common with them.
-    private var picked: PeopleCast.Person? { board.picked.count == 1 ? board.picked.first.flatMap { people[$0] }.flatMap { $0.parts.isEmpty ? nil : $0 } : nil }
+    private var picked: PeopleCast.Person? { board.picked.count == 1 ? board.picked.first.flatMap { people[$0] }.flatMap { isThere($0) ? $0 : nil } : nil }
+
+    /// They are in a scene of the book, and not only named in it.
+    private func isThere(_ person: PeopleCast.Person) -> Bool { person.id.relative == nil && desk.cast.scenes.count(.item(person.id.person)) > 0 }
 
     private func show() {
         let dead = reader.dead, picked = picked
@@ -167,13 +171,17 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
 
     private func detail(of person: PeopleCast.Person, _ picked: PeopleCast.Person?, isAsked: Bool) -> String {
         if person.id.relative != nil { return "Not named yet" }
-        if let picked, picked.id != person.id {
-            return "\(desk.cast.count(person.parts.intersection(picked.parts))) in common"
-        }
+        if let picked, picked.id != person.id, isThere(person) { return desk.cast.scenes.said(.item(person.id.person), with: .item(picked.id.person)) }
         if let difference = person.difference { return difference }
         // What is only supposed is never drawn. Their card asks about it.
         if isAsked { return "A question on the card" }
-        return person.parts.isEmpty ? "Not in the text yet" : "In \(desk.cast.count(person.parts))"
+        if let said = desk.cast.scenes.said(.item(person.id.person)) { return said }
+        // Whoever is only talked about is in no scene. In a language the rules can't read nobody can say who is, but this is still so.
+        return switch person.mentions {
+        case 0: "Not in the text yet"
+        case 1: "Mentioned once"
+        default: "Mentioned \(person.mentions) times"
+        }
     }
 
     /// Shows somebody who is there, with a ring around them.

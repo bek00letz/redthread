@@ -52,11 +52,33 @@ public struct CastList: Hashable, Sendable {
             lost.isEmpty ? [] : [Row.heading(title)] + lost.map { .lost(LostWords($0, in: reading, isOnCard: false)) }
         }
         rows = [FoundKind.known(.person), .known(.place), .unknown].flatMap { kind -> [Row] in
-            let entries = all.filter { $0.kind == kind }.map { entity in
-                let place = entity.mentions.first.map { "First in \(chapter($0.section))" } ?? "Not in the text yet"
-                return Entry(id: entity.id, name: reading.title(entity), line: [reading.difference(entity), place].compactMap(\.self).joined(separator: " · "), kind: kind)
-            }
+            let entries = all.filter { $0.kind == kind }.map { Entry($0, in: reading, chapter: chapter) }
             return entries.isEmpty ? [] : [.heading(CardWords.heading(kind))] + entries.map(Row.entry)
         } + gone + remarks
+    }
+}
+
+extension CastList.Entry {
+    init(_ entity: StoryEntity, in reading: BookReading, chapter: (SectionID) -> String) {
+        let place = entity.mentions.first.map { "First in \(chapter($0.section))" } ?? "Not in the text yet"
+        self.init(id: entity.id, name: reading.title(entity), line: [reading.difference(entity), place].compactMap(\.self).joined(separator: " · "), kind: entity.kind)
+    }
+
+    /// What dropping somebody here does, in the words of whoever it is dropped on.
+    public func taking(_ other: Self) -> String {
+        name == other.name ? "Makes the two one" : "Will also be called \(other.name)"
+    }
+}
+
+extension BookReading {
+    /// "This is the same person as…", if there is anybody else it could be.
+    public func sameAsTitle(_ id: ItemID) -> String? {
+        guard let entity = entity(id), order.contains(where: { canBeOne(entity.id, $0) }) else { return nil }
+        return CardWords.sameAs(entity.kind)
+    }
+
+    /// Whom somebody can be said to be the same as, the likeliest first.
+    public func sameAs(_ id: ItemID, chapter: (SectionID) -> String) -> [CastList.Entry] {
+        others(for: id).compactMap(entity).map { CastList.Entry($0, in: self, chapter: chapter) }
     }
 }

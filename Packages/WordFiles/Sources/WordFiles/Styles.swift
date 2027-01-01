@@ -20,6 +20,8 @@ struct RunFormat {
     var isRightToLeft: Bool?
     var colour: String?
     var highlight: String?
+    var font: String?
+    var fontComplex: String?
     /// Fonts, sizes and other things that only change the look.
     var hasOwnLook = false
 
@@ -47,7 +49,11 @@ struct RunFormat {
                 language = node["w:val"]
                 languageAsian = node["w:eastAsia"]
                 languageComplex = node["w:bidi"]
-            case "w:rFonts", "w:sz", "w:spacing", "w:position", "w:w", "w:effect", "w:outline", "w:shadow",
+            case "w:rFonts":
+                font = node["w:ascii"] ?? node["w:hAnsi"]
+                fontComplex = node["w:cs"]
+                hasOwnLook = true
+            case "w:sz", "w:spacing", "w:position", "w:w", "w:effect", "w:outline", "w:shadow",
                  "w:emboss", "w:imprint", "w:bdr":
                 hasOwnLook = true
             default: break
@@ -75,6 +81,8 @@ struct RunFormat {
         result.isRightToLeft = isRightToLeft ?? base.isRightToLeft
         result.colour = colour ?? base.colour
         result.highlight = highlight ?? base.highlight
+        result.font = font ?? base.font
+        result.fontComplex = fontComplex ?? base.fontComplex
         return result
     }
 }
@@ -113,6 +121,9 @@ struct ParagraphFormat {
         }
     }
 
+    /// Set in from both sides, which is how a quote looks.
+    var isSetIn: Bool { (indentStart ?? 0) >= 360 && (indentEnd ?? 0) >= 360 }
+
     func over(_ base: ParagraphFormat) -> ParagraphFormat {
         var result = self
         result.headingLevel = headingLevel ?? base.headingLevel
@@ -144,6 +155,8 @@ struct StyleSheet {
     struct Resolved {
         var name = ""
         var role = StyleRole.plain
+        /// The style that gave it a level of the outline, when only that makes it a heading and not its name.
+        var levelFrom: String?
         var run = RunFormat()
         var paragraph = ParagraphFormat()
     }
@@ -168,9 +181,13 @@ struct StyleSheet {
     /// Character styles for the marks an export puts around quotes.
     private var quotationMarks: Set<String> = []
 
+    /// Whose level of the outline says nothing, because the text itself is written in it. See `TextLevels`.
+    private(set) var ignored: Set<String> = []
+
     init() {}
 
-    init(_ root: XMLNode) {
+    init(_ root: XMLNode, ignoring ignored: Set<String> = []) {
+        self.ignored = ignored
         let stated = root.first("w:docDefaults")
         defaults = RunFormat(stated?.first("w:rPrDefault")?.first("w:rPr"))
         defaultParagraphs = ParagraphFormat(stated?.first("w:pPrDefault")?.first("w:pPr"))
@@ -228,7 +245,10 @@ struct StyleSheet {
         while let current = next, seen.insert(current).inserted, let style = raw[current] {
             if seen.count == 1 { result.name = style.name }
             if role == nil { role = self.role(named: style.name) }
-            if role == nil, let level = style.paragraph.headingLevel { role = level == 0 ? .plain : .heading(level) }
+            if role == nil, !ignored.contains(current), let level = style.paragraph.headingLevel {
+                role = level == 0 ? .plain : .heading(level)
+                if level > 0 { result.levelFrom = current }
+            }
             result.run = result.run.over(style.run)
             result.paragraph = result.paragraph.over(style.paragraph)
             next = style.parent

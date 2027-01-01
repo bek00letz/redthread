@@ -19,6 +19,10 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
     case offline
     /// This Mac is online, and nobody answers there.
     case nobodyThere
+    /// The program on this Mac that has the model isn't running.
+    case notOpen
+    /// This Mac has too little memory free for the model.
+    case noRoom
     /// Too fast, or too many others. Seconds to wait, if the service says so.
     case busy(wait: Double?)
     case tooSlow
@@ -47,14 +51,16 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
     /// Asking again is no use before the author did something, so nothing more is asked.
     public var isStanding: Bool {
         switch self {
-        case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .nobodyThere, .modelGone, .noYes, .amountReached, .otherAddress, .notNoted: true
-        case .offline, .busy, .tooSlow, .refused, .tooLong, .cutOff, .unreadable, .noHelper, .failed: false
+        case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .nobodyThere, .modelGone, .noYes, .amountReached, .otherAddress, .notNoted, .noRoom: true
+        case .offline, .notOpen, .busy, .tooSlow, .refused, .tooLong, .cutOff, .unreadable, .noHelper, .failed: false
         }
     }
 
     /// What the author can do about it.
     public enum Step: Hashable, Sendable {
         case pasteKey, open(URL), anotherModel, goOn, showPassages, askForYes
+        /// The program on this Mac.
+        case openProgram
     }
 
     /// What it says where the job is. What was found stays, whatever it says.
@@ -70,14 +76,28 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
             return (text, [.goOn, .anotherModel])
         }
         func open(_ page: URL?) -> [Step] { page.map { [.open($0)] } ?? [] }
+        // Where there is no key, these mean something else.
+        if let program = service.program {
+            switch self {
+            case .wrongKey, .notAllowed: return (program.notAllowed, [.goOn, .anotherModel])
+            case .noCredit: return ("\(model) runs online, and your plan at \(name) doesn’t cover it just now.", open(service.pricesPage) + [.goOn, .anotherModel])
+            case .nobodyThere: return ("Something else answers where \(name) should, or it is an old version. Update \(name), or quit it and open it again.", [.goOn, .anotherModel])
+            case .otherAddress: return ("\(name) wants to send this on to another address. Nothing goes there.", [.goOn, .anotherModel])
+            case .modelGone: return ("\(model) isn’t in \(name) any more as you added it. Pick another, or add it again.", [.anotherModel])
+            default: break
+            }
+        }
         switch self {
+        case .notOpen: return ("\(service.program?.notOpen ?? "\(name) isn’t open.") Reading goes on by itself once it answers.", [.openProgram, .anotherModel])
+        case .noRoom: return ("This Mac has too little memory free for \(model). Close other apps and choose Go on, or pick a smaller model.", [.goOn, .anotherModel])
         case .noKey: return ("There is no key for \(name).", [.pasteKey, .anotherModel])
         case .keyNotRead: return ("This Mac didn’t hand over the key for \(name). Choose Go on to be asked by macOS again, or paste a key.", [.goOn, .pasteKey])
         case .keyOfAnotherBuild:
             return ("Another version of this app keeps the key for \(name), and macOS doesn’t share it between them. Paste the key here too.", [.pasteKey, .anotherModel])
-        case .wrongKey: return ("\(name) didn’t accept the key. It may have been deleted, or a part is missing.", [.pasteKey])
+        case .wrongKey: return ("\(name) didn’t accept the key. It may have been deleted, or a part is missing.\(service.words?.wrongKey.map { " " + $0 } ?? "")", [.pasteKey])
         case .notAllowed:
-            return ("This key isn’t allowed to use \(model). Make another one at \(name), for one workspace or project.", open(service.keysPage) + [.pasteKey, .anotherModel])
+            let helps = service.words?.notAllowed ?? "Make another one at \(name), for one workspace or project."
+            return ("This key isn’t allowed to use \(model). \(helps)", open(service.keysPage) + [.pasteKey, .anotherModel])
         case .noCredit: return ("There is no credit left at \(name). Add some on their site, then choose Go on.", open(service.creditPage) + [.goOn, .anotherModel])
         case .ownLimit: return ("You reached the limit you set at \(name).", open(service.limitsPage) + [.goOn, .anotherModel])
         case .serviceLimit: return ("You reached what \(name) allows you for now. Their site says when it goes on.", open(service.limitsPage) + [.goOn, .anotherModel])

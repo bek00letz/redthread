@@ -46,6 +46,26 @@ enum CardWords {
     static func concluded(_ conclusion: Conclusion) -> String { "Concluded: \(conclusion.text)" }
     static func title(_ conclusion: Conclusion) -> String { conclusion.text.prefix(1).uppercased() + conclusion.text.dropFirst() }
 
+    /// "14 times, first in Chapter 1"
+    static func times(_ count: Int?, first chapter: String) -> String {
+        switch count ?? 0 {
+        case 0: "First in \(chapter)"
+        case 1: "Once, in \(chapter)"
+        case let count: "\(count.formatted()) times, first in \(chapter)"
+        }
+    }
+
+    static func sameAs(_ kind: FoundKind) -> String {
+        switch kind {
+        case .known(.person): "This is the same person as…"
+        case .known(.place): "This is the same place as…"
+        case .unknown: "This is the same as…"
+        }
+    }
+
+    /// Said of somebody whose name another one has too.
+    static func another(_ name: String, isPlace: Bool) -> String { "\(isPlace ? "Another place" : "Somebody else") is called \(name) too…" }
+
     /// "two"
     static func number(_ count: Int) -> String {
         let words = NumberFormatter()

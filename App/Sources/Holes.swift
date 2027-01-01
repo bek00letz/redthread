@@ -66,12 +66,12 @@ final class HolesPage: NSViewController {
     override func cancelOperation(_ sender: Any?) { onLeave() }
 
     private func menu(for row: Row) -> [NSMenuItem] {
-        isEditable ? [.doing("Not a hole") { [weak self] in self?.onOrdinary(row.hole) }] : []
+        isEditable ? [.doing("Not a hole", symbol: "checkmark.circle") { [weak self] in self?.onOrdinary(row.hole) }] : []
     }
 
     private func cell(_ row: Row, _ old: NSView?) -> NSView {
         let cell = old as? WordsCell ?? list.table.makeView(withIdentifier: WordsCell.id(.quote, textSize), owner: nil) as? WordsCell ?? WordsCell(.quote, textSize)
-        cell.show(row.hole.words, row.chapter, tip: row.hole.words, menu: isEditable ? { [weak self] in self?.menu(for: row) ?? [] } : nil) { [weak self] in self?.onGo(row.hole, true) }
+        cell.show(row.hole.words, row.chapter, menu: isEditable ? { [weak self] in self?.menu(for: row) ?? [] } : nil) { [weak self] in self?.onGo(row.hole, true) }
         return cell
     }
 }

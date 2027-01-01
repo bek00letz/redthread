@@ -353,6 +353,8 @@ final class PinboardTests: AppTestCase {
             ("a card", .nowhere, { self.thing("Tobin", in: self.list).click(); self.assertComes(self.card, "The card") }),
             ("a note on the card", .nowhere, { self.thing("#", in: head).click() }),
             ("done with it", .nowhere, escape),
+            ("a new note on the card", .nowhere, { head.buttons["WriteNote"].firstMatch.click() }),
+            ("done with that as well", .nowhere, escape),
             ("back to the list, with the button", .nowhere, { self.window.buttons["Back to People and places"].firstMatch.click() }),
             ("out of the list", .whereTheyWrote, escape),
             // In the margin after the lines, and in the empty page below them. In the middle of a word, macOS might correct the
@@ -366,7 +368,7 @@ final class PinboardTests: AppTestCase {
             ("the page, with a click below the text, beside a card", .onThePage, {
                 self.page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).click()
             }),
-            ("telling two apart, from the page", .nowhere, { self.chooseOnCard("This is two people") }),
+            ("telling two apart, from the page", .nowhere, { self.chooseOnCard("Somebody else is called") }),
             ("back to the card", .nowhere, escape),
             ("a look at words, from the board", .nowhere, {
                 self.openBoard()

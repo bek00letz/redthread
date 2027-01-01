@@ -131,12 +131,12 @@ private final class PanelView: NSView {
 
 /// The heading of a page in the panel, and a quiet line below it.
 final class PanelHeading: NSStackView {
-    private let title: NSTextField, line = NSTextField(labelWithString: "")
+    private let title: CutLabel, line = CutLabel(labelWithString: "")
     /// Where words begin, in the lists as well.
     static let margin: CGFloat = 20
 
     init(_ words: String, _ style: NSFont.TextStyle = .headline, lines: Int = 1) {
-        title = NSTextField(labelWithString: words)
+        title = CutLabel(labelWithString: words)
         super.init(frame: .zero)
         title.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: style).pointSize, weight: .semibold)
         title.speakAsHeading()
@@ -164,7 +164,7 @@ final class PanelHeading: NSStackView {
 
     func call(_ words: String) {
         title.stringValue = words
-        title.toolTip = words
+        title.whole = words
     }
 
     /// The line keeps its room when there is nothing to say, so that nothing below it moves.
@@ -172,7 +172,7 @@ final class PanelHeading: NSStackView {
         line.isHidden = false
         line.stringValue = words.isEmpty ? " " : words
         line.isSpoken = !words.isEmpty
-        line.toolTip = tip
+        line.whole = tip ?? words
     }
 }
 
@@ -187,6 +187,7 @@ private final class ScenePage: NSViewController {
         self.jotting = jotting
         taker = TakingView(desk)
         ownPins = OwnPinsView(desk, heading: nil, margin: PanelHeading.margin)
+        ownPins.taker = taker
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -218,6 +219,7 @@ private final class ScenePage: NSViewController {
     func show(_ name: PlaceName?, _ subjects: [Subject]) {
         loadViewIfNeeded()
         subject = subjects.first
+        // There is a place to write above already.
         ownPins.show(subject, with: Array(subjects.dropFirst()))
         heading.say(name?.title ?? "", tip: name.map { [$0.title, $0.chapter].compactMap { $0 }.joined(separator: "\n") })
     }

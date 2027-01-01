@@ -140,7 +140,7 @@ extension LastPlacesPage: NSTableViewDataSource, NSTableViewDelegate {
 
 private final class LastPlaceCell: NSTableCellView, ListCell {
     private let name = RowWords(wrappingLabelWithString: ""), chapter = NSTextField(wrappingLabelWithString: "")
-    private let words = NSTextField(wrappingLabelWithString: ""), note = NSTextField(wrappingLabelWithString: "")
+    private let words = NSTextField(wrappingLabelWithString: ""), note = CutLabel(wrappingLabelWithString: "")
     private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
 
     init(_ textSize: CGFloat) {
@@ -187,7 +187,7 @@ private final class LastPlaceCell: NSTableCellView, ListCell {
         note.stringValue = last.note.split(separator: "\n").joined(separator: "\n")
         for label in [name, chapter, words, note] { label.isHidden = label.stringValue.isEmpty }
         if !chapter.isHidden { (name.superview as? NSStackView)?.setCustomSpacing(1, after: name) }
-        note.toolTip = last.note
+        note.whole = note.stringValue
         let note = last.note.isEmpty ? nil : "In my head: \(last.note)"
         name.setAccessibilityLabel([last.name.title, last.name.chapter, last.words, note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         dress()

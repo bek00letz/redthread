@@ -215,7 +215,10 @@ extension ProjectSplitController {
         case #selector(setRowLabel(_:)), #selector(showOnly(_:)), #selector(showEveryRow(_:)):
             return menuItem.map(isLabelAvailable)
         case #selector(editLabels(_:)): return session.isEditable
-        case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)), #selector(showLastPlaces(_:)), #selector(showPeople(_:)), #selector(showHoles(_:)): return true
+        case #selector(showWordCount(_:)), #selector(showWritingHistory(_:)), #selector(showLastPlaces(_:)), #selector(showHoles(_:)): return true
+        case #selector(showPeople(_:)):
+            menuItem?.title = nameAtCaret.flatMap(inspector.people.cardTitle) ?? MainMenu.peopleTitle
+            return true
         case #selector(showOrHideSidebar(_:)):
             menuItem?.title = isSidebarShown ? "Hide sidebar" : "Show sidebar"
             return true

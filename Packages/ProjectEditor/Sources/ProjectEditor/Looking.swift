@@ -8,6 +8,9 @@ import ProjectSession
 /// they are marked, the caret has no part in it, and `home` keeps where the author last wrote. When the keyboard comes to
 /// the page, the caret is back there and so is the line it was in. Only a search selects what it found, as on every Mac.
 extension SectionEditor {
+    /// The author was led to words and hasn't touched the page since.
+    public var isLooking: Bool { home != nil }
+
     /// Shows words, and moves the page only if it has to. They stay marked until the author is done looking.
     public func look(at place: Place) {
         look(around: place.section == section ? nil : lastVisit(to: place.section), in: place.section)

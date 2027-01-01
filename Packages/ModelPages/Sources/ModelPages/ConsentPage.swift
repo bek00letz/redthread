@@ -48,8 +48,8 @@ public struct ConsentPage: View {
                 Rows(haveSigns: true) {
                     point("text.book.closed", "The text goes", consent.goes)
                     point("house", "The rest stays", "Your notes, the pinboard, the title and your name are not sent.")
-                    point("scalemass", consent.words, consent.tokens, consent.service.pricesPage.map { ("\(consent.service.name)’s prices today", $0) })
-                    point("hand.raised", "What \(consent.service.name) says", consent.promise.text, consent.promise.page.map { ("Read it on their site", $0) })
+                    point("scalemass", consent.words, consent.tokens, consent.service.pricesPage.map { [("\(consent.service.name)’s prices today", $0)] } ?? [])
+                    point("hand.raised", "What \(consent.service.name) says", consent.promise.text, consent.promise.pages)
                 }
                 Text("Your yes holds for this book and this service, on this Mac. You can stop at any time, but what was sent can’t be called back.")
                     .words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
@@ -75,12 +75,14 @@ public struct ConsentPage: View {
         .begins($focus, at: .notNow, again: problem)
     }
 
-    private func point(_ sign: String, _ title: String, _ words: String, _ link: (words: String, page: URL)? = nil) -> some View {
+    private func point(_ sign: String, _ title: String, _ words: String, _ links: [(words: String, page: URL)] = []) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Sign(name: sign)
             VStack(alignment: .leading, spacing: 4) {
                 TwoLines(title: title, below: words)
-                if let link { Link(link.words, destination: link.page).buttonStyle(WordsButtonStyle()).words(.callout) }
+                if !links.isEmpty {
+                    HStack(spacing: 16) { ForEach(links, id: \.page) { Link($0.words, destination: $0.page).buttonStyle(WordsButtonStyle()).words(.callout) } }
+                }
             }
         }
     }

@@ -36,9 +36,16 @@ One line for each kind of thing: left out, changed or kept. Each has a count, a 
 ### How chapters and scenes are found
 
 - **Heading styles** by what they are: Word's built-in name, which is English inside every file, then the outline level, then the style they are based on. Translated names from other programs come last.
+- **What most of a book is written in is its text, and no title,** also when the file gives it a level of the outline. A copy made by Pages can say that of "Body", and then every paragraph was a chapter. Only a style that is called a heading is always one, and a plan of nothing but titles keeps them (`TextLevels`). The file is then read a second time without that level.
 - **Words** such as "Chapter 4" or "Глава 4" when no heading styles were used, then new pages.
 - **Scenes** at `***`, `#`, a drawn line and the like. If there are none, at rare blank lines. When blank lines are everywhere they are only space, and larger gaps separate scenes.
 - `asksAboutBlankLines` says when the question "Do blank lines separate scenes?" is worth asking.
+
+### Lines, empty lines and italics
+
+- **⇧Return stays a line in its paragraph and Return makes a new paragraph, also where both look the same, because whoever writes uses the two on purpose.** That holds for Word files, Pages documents, rich text and web pages, for typing in the app, and on the way out to Word, PDF, EPUB and the clipboard.
+- **An empty line is an empty line,** whether it was made with Return, with ⇧Return at the end of a paragraph or twice in a row, or holds only spaces and signs nobody can see. So two ⇧Returns in a row end the paragraph, and the empty line between counts as a blank line above (`DraftParagraph.withEmptyLinesApart`). Titles, quotes, verse, lists and footnotes keep empty lines in their middle. Plain text and files made here stay as they are.
+- **Italics and bold** count however they are said: on the words, by a character style, or only by the font, such as "Helvetica Neue Light Italic" (`Typeface`). Some programs say nothing but the font. Its name is enough, so the font need not be on this Mac.
 
 ### Files that cannot be read
 

@@ -51,8 +51,7 @@ public struct Clipboard {
             return board.setData(data, forType: type)
         case .string: return board.setString(Self.foreign(fragment, in: form).string, forType: type)
         case .rtf:
-            let text = Self.foreign(fragment, in: form)
-            guard let data = text.rtf(from: NSRange(location: 0, length: text.length)) else { return false }
+            guard let data = PastedText.richText(from: Self.foreign(fragment, in: form)) else { return false }
             return board.setData(data, forType: type)
         default: return false
         }

@@ -6,6 +6,15 @@ public struct BoardMove: Equatable, Sendable {
     public let by: CGVector
 }
 
+public enum BoardWay: CaseIterable, Sendable { case left, right, up, down }
+
+/// Where an arrow key leads.
+public enum BoardStep: Equatable, Sendable {
+    case to(BoardID)
+    /// This is the last one that way.
+    case stay
+}
+
 /// Decides what the author's hand on the board means. The board itself opens, moves and changes nothing.
 ///
 /// What the owner shows is the truth. After `didMove` or `didTie` the board shows what the owner showed it last, so the
@@ -41,6 +50,14 @@ public protocol BoardOwner: AnyObject {
     /// A double click on empty ground, or Return with nothing picked.
     func board(_ board: BoardView, asksForNewAt place: CGPoint)
 
+    /// Where an arrow key leads from here, on a board whose things stand in an order of their own. There the arrow keys go around
+    /// and move nothing, and Option with one is left to the owner. Nil for a board that finds the nearest one that way.
+    /// - Parameter id: nil while nothing is picked.
+    func board(_ board: BoardView, goesFrom id: BoardID?, _ way: BoardWay) -> BoardStep?
+
+    /// The author looks elsewhere, or from nearer or further.
+    func boardDidLook(_ board: BoardView)
+
     /// Things and threads.
     func board(_ board: BoardView, didPick picked: Set<BoardID>)
     /// A click that moved nothing and added nothing to what is picked. Not told when the hand goes on to drag, so whatever is
@@ -66,6 +83,8 @@ extension BoardOwner {
     public func board(_ board: BoardView, didGive things: Set<BoardID>, outsideAt place: CGPoint) {}
     public func board(_ board: BoardView, mayTake drag: any NSDraggingInfo, on id: BoardID?) -> NSDragOperation { [] }
     public func board(_ board: BoardView, take drag: any NSDraggingInfo, on id: BoardID?, at place: CGPoint) -> Bool { false }
+    public func board(_ board: BoardView, goesFrom id: BoardID?, _ way: BoardWay) -> BoardStep? { nil }
+    public func boardDidLook(_ board: BoardView) {}
     public func board(_ board: BoardView, asksForNewAt place: CGPoint) {}
     public func board(_ board: BoardView, didPick picked: Set<BoardID>) {}
     public func board(_ board: BoardView, didClick id: BoardID) {}

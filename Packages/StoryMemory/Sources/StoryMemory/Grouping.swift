@@ -48,7 +48,7 @@ struct Grouping {
 
     init(
         forms: Forms, rules: AuthorRules, kinds: [FoundKind], suggestions: [Suggestion],
-        opinions: [NameOpinion], dates: @escaping (Hit) -> Set<String>
+        opinions: [NameOpinion], heads: [String: String] = [:], dates: @escaping (Hit) -> Set<String>
     ) {
         self.forms = forms
         self.rules = rules
@@ -72,7 +72,9 @@ struct Grouping {
         groupPeople(present.filter { kinds[$0] == .known(.person) })
         groupPlaces(present.filter { kinds[$0] == .known(.place) })
         groupUnknown(present.filter { kinds[$0] == .unknown })
+        joinHeads(heads)
         askAboutClaims()
+        askAboutShortNames()
         joinWhatTheAuthorJoined()
     }
 
@@ -343,6 +345,19 @@ struct Grouping {
         }
     }
 
+    // MARK: Names of two halves
+
+    /// "The Wardens" are the Wardens of the North, if no other Wardens are in the book and nobody is just called that.
+    private mutating func joinHeads(_ heads: [String: String]) {
+        for (head, longer) in heads.sorted(by: { $0.key < $1.key }) {
+            guard let short = forms[head], let whole = forms[longer], let kept = groups.firstIndex(where: { $0.links.contains { $0.form == whole } }),
+                  let other = groups.firstIndex(where: { $0.links.map(\.form) == [short] }), kept != other, !groups[other].isUndecided, allows(short, kept),
+                  fits(short, kept), !asks.contains(where: { $0.group == other || $0.options.contains(other) }) else { continue }
+            attach(short, to: kept, Judgement(.likely, [.fullerName]))
+            (groups[other].links, groups[other].hits) = ([], [])
+        }
+    }
+
     // MARK: All
 
     @discardableResult
@@ -490,6 +505,26 @@ struct Grouping {
         }
     }
 
+    /// "Niki" and "Николай": a short name in one alphabet that begins like a name in another. Never more than a question, and
+    /// only where somebody goes by a single word.
+    private mutating func askAboutShortNames() {
+        /// The first words somebody goes by, and whether one of them stands alone.
+        let names = groups.map { group -> (words: Set<String>, isShort: Bool) in
+            let all = group.links.map { compared($0.form) }.filter { !$0.isEmpty }
+            return (Set(all.map { $0[0] }), all.contains { $0.count == 1 })
+        }
+        let people = groups.indices.filter { groups[$0].isNamed && groups[$0].kind != .known(.place) }
+        for one in people {
+            let options = people.filter { two in
+                two < one && (groups[one].kind == .known(.person) || groups[two].kind == .known(.person)) && (names[one].isShort || names[two].isShort)
+                    && names[one].words.contains { word in names[two].words.contains { LanguageRules.beginAlike(word, $0) } }
+                    && !asks.contains { ($0.group == one && $0.options.contains(two)) || ($0.group == two && $0.options.contains(one)) }
+                    && groups[one].links.allSatisfy { allows($0.form, two) && !areTwo($0.form, two) }
+            }
+            ask(one, options, [.otherAlphabet])
+        }
+    }
+
     /// Two full names in one alphabet with nothing in common are two people, whatever a model says.
     /// "Holm" and "Holm Mill" are two places.
     private func couldBeOne(_ one: Int, _ two: Int) -> Bool {
@@ -543,6 +578,14 @@ struct Grouping {
                 groups[kept].links[best].judgement = oldMain ?? Judgement(.likely, [])
                 groups[kept].links[0].judgement = Judgement(.likely, [.mainName])
             }
+        }
+        // What the author chose goes before the fullest name, and what they chose last before all.
+        for (name, _) in rules.headings {
+            guard let form = forms[name], let group = groups.firstIndex(where: { $0.links.contains { $0.form == form } }),
+                  let index = groups[group].links.firstIndex(where: { $0.form == form }), index > 0 else { continue }
+            var main = groups[group].links.remove(at: index)
+            (groups[group].links[0].judgement, main.judgement) = (main.judgement, groups[group].links[0].judgement)
+            groups[group].links.insert(main, at: 0)
         }
     }
 

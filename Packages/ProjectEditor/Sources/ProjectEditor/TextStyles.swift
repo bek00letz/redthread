@@ -144,8 +144,9 @@ extension SectionEditor {
             let own = pictureMenuItems(picture.asset)
             if !own.isEmpty { items += (items.isEmpty ? [] : [.separator()]) + own }
         }
-        guard !items.isEmpty else { return menu }
-        menu.insertBelowPaste(items)
+        if !items.isEmpty { menu.insertBelowPaste(items) }
+        let first = firstMenuItems()
+        for (place, item) in (first + (first.isEmpty ? [] : [.separator()])).enumerated() { menu.insertItem(item, at: place) }
         return menu
     }
 

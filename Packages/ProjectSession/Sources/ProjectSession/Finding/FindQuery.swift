@@ -14,6 +14,9 @@ public struct FindQuery: Hashable, Sendable {
         self.wholeWords = wholeWords
     }
 
+    /// Everywhere a name stands: as it is written, and not as part of another word.
+    public static func name(_ name: String) -> Self { Self(name, matchesCase: true, wholeWords: true) }
+
     /// Nothing is typed that could be found.
     public var isEmpty: Bool { FindPattern(self).isEmpty }
 }

@@ -146,7 +146,7 @@ struct Search {
             switch answer {
             case .mention(let passage, let id) where project.item(id)?.id ?? id == name.item: pointedOut.insert(passage)
             case .mention(let passage, _): pointedElsewhere.insert(passage)
-            case .same(let one, let two, world):
+            case .same(let one, let two, world, _):
                 isSomeoneElses[one, default: []].insert(two)
                 isSomeoneElses[two, default: []].insert(one)
             case .onlyOne(let text, world): onlyOne.insert(text)

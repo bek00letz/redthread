@@ -300,6 +300,11 @@ struct IdentityRuleTests {
         try project.joinItems(ilse, other)
         #expect(project.item(other)?.id == ilse)
         #expect(project.item(ilse)?.absorbed.first?.note == "Seen at the pier")
+        let joined = project
+        try project.partItem(other)
+        #expect(project.item(other)?.id == other && project.item(other)?.note == "Seen at the pier" && project.item(ilse)?.absorbed == [])
+        #expect(throws: EditError.noSuchItem) { try project.partItem(other) }
+        project = joined
 
         let harbour = try #require(project.items.first { $0.name == "The harbour" }).id
         let lamp = try #require(project.items.first { $0.name == "The lamp room" }).id

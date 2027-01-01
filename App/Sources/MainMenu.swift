@@ -40,7 +40,9 @@ enum MainMenu {
 
     static func sidebar() -> NSMenuItem { item("Show sidebar", #selector(ProjectSplitController.showOrHideSidebar(_:)), "s", [.command, .control]) }
     static func inspector() -> NSMenuItem { item("Show inspector", #selector(NSSplitViewController.toggleInspector(_:)), "i", [.command, .option]) }
-    static func people() -> NSMenuItem { item("People and places", #selector(ProjectSplitController.showPeople(_:)), "c", [.command, .control]) }
+    /// With the caret in a name it says whose card it shows.
+    static let peopleTitle = "People and places"
+    static func people() -> NSMenuItem { item(peopleTitle, #selector(ProjectSplitController.showPeople(_:)), "c", [.command, .control]) }
     /// Also what the bar's button says.
     static let lastPlaces = "Where was I?"
 
@@ -58,6 +60,7 @@ enum MainMenu {
             people(),
             item(Pinboard.name, #selector(ProjectSplitController.togglePinboard(_:)), "b", [.command, .control]),
             item(Board.name, #selector(ProjectSplitController.toggleBoard(_:))),
+            item("Go to other board", #selector(ProjectSplitController.goToOtherBoard(_:)), "b", [.command, .option]),
             item(Reading.name, #selector(ProjectSplitController.readAsPages(_:))),
         ] + (hasHoles ? [item("Holes", #selector(ProjectSplitController.showHoles(_:)))] : []) + [
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),
@@ -73,7 +76,6 @@ enum MainMenu {
         ]
     }
 
-    private static let recent = RecentMenu()
     private static let format = WritingMenu(.format, title: "Format"), section = WritingMenu(.section, title: "Section")
     private static let view = WritingMenu(.view, title: "View"), kind = WritingMenu(.kind, title: SectionNames.kindOfProject)
 
@@ -95,12 +97,10 @@ enum MainMenu {
             item("Quit \(Product.name)", #selector(NSApplication.terminate(_:)), "q"),
         ])
 
-        let openRecent = menu("Open recent", [])
-        openRecent.submenu?.delegate = recent
         let file = menu("File", [
             item("New project", #selector(AppDelegate.newProject(_:)), "n"),
             item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
-            openRecent,
+            // macOS puts the recent projects here, see `nameRecent`.
             item("Library", #selector(AppDelegate.showLibrary(_:)), "l", [.command, .shift]),
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
@@ -174,32 +174,15 @@ enum MainMenu {
         bar.items = [app, file, edit, format, section, view, window, help]
         return bar
     }
-}
 
-/// The projects opened lately, newest first.
-private final class RecentMenu: NSObject, NSMenuDelegate {
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        let controller = NSDocumentController.shared
-        menu.items = controller.recentDocumentURLs.map { url in
-            let item = NSMenuItem(title: FileManager.default.displayName(atPath: url.path), action: #selector(open(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = url
-            item.toolTip = url.deletingLastPathComponent().path(percentEncoded: false)
-            let icon = NSWorkspace.shared.icon(forFile: url.path)
-            icon.size = NSSize(width: 16, height: 16)
-            item.image = icon
-            return item
-        }
-        if !menu.items.isEmpty { menu.addItem(.separator()) }
-        let clear = NSMenuItem(title: "Clear menu", action: #selector(NSDocumentController.clearRecentDocuments(_:)), keyEquivalent: "")
-        clear.target = controller
-        menu.addItem(clear)
-    }
-
-    @objc private func open(_ item: NSMenuItem) {
-        guard let url = item.representedObject as? URL else { return }
-        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
-            if let error { NSApp.presentError(error) }
+    /// macOS adds the menu of recent projects to every app with documents, also to one that has its own. So there is only that
+    /// one, and it is written like the others. It isn't there before the app has finished launching.
+    static func nameRecent() {
+        let clear = #selector(NSDocumentController.clearRecentDocuments(_:))
+        for item in NSApp.mainMenu?.items.flatMap({ $0.submenu?.items ?? [] }) ?? [] {
+            guard let last = item.submenu?.items.first(where: { $0.action == clear }) else { continue }
+            item.title = "Open recent"
+            last.title = "Clear menu"
         }
     }
 }

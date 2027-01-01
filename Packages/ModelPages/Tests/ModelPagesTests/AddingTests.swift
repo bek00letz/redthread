@@ -221,4 +221,17 @@ import Testing
         #expect(try #require(adding.words).text.contains("Another version of this app keeps the key"))
         #expect(!adding.canCheck && adding.key.isEmpty)
     }
+
+    /// Its address, typed in as another service, is the service itself and no second one.
+    @Test func aKnownAddressIsTheKnownService() {
+        adding.choose(nil)
+        (adding.name, adding.address) = ("Mine", "generativelanguage.googleapis.com/v1beta/openai/")
+        #expect(adding.currentService == Invented.google)
+    }
+
+    @Test func googleIsARowOfItsOwn() throws {
+        let page = Shown(AddModelPage(adding))
+        for words in ["Claude", "GPT", "Gemini", "Another service"] { #expect(page.says(words)) }
+        #expect(adding.services == Service.known)
+    }
 }

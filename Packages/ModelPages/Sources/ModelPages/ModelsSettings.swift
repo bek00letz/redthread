@@ -54,7 +54,7 @@ public struct ModelsSettings: View {
                 }
             } message: { model in
                 let isLast = !models.choices.added.contains { $0.id != model.id && $0.service.address == model.service.address }
-                Text("What it found stays." + (isLast ? " The key for \(model.service.name) is taken out of your Mac’s keychain, and no book may be sent there any more." : ""))
+                Text("What it found stays." + (model.service.program != nil ? " The model itself stays in \(model.service.name)." : isLast ? " The key for \(model.service.name) is taken out of your Mac’s keychain, and no book may be sent there any more." : ""))
             }
     }
 
@@ -69,7 +69,7 @@ public struct ModelsSettings: View {
                     Text("Your book is read on this Mac").words(.headline, .semibold)
                     Text(models.hasApple ? "Plain rules and Apple’s model find people and places, and nothing leaves this Mac." : "Plain rules find people and places, and nothing leaves this Mac.")
                         .foregroundStyle(Color.quiet)
-                    Text("With a key of your own, a stronger model can find more. You are asked before a book is sent.").foregroundStyle(Color.quiet)
+                    Text("A stronger model can find more: one that runs on this Mac, or one online with a key of your own. You are asked before a book is sent.").foregroundStyle(Color.quiet)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -113,10 +113,10 @@ public struct ModelsSettings: View {
             Rows {
                 ForEach(models.choices.added) { model in
                     HStack(spacing: 12) {
-                        TwoLines(title: model.name, below: model.isGoodForTies ? model.service.name : "\(model.service.name) · Not good enough for ties", lines: 2)
+                        TwoLines(title: model.name, below: (model.service.program == nil ? model.service.name : model.whereabouts) + (model.isGoodForChapters ? "" : " · Good for names only"), lines: 2)
                         Spacer(minLength: 8)
                         Menu {
-                            Button("Use another key…") { open { Adding(models, newKeyFor: model, onDone: $0) } }
+                            if model.service.program == nil { Button("Use another key…") { open { Adding(models, newKeyFor: model, onDone: $0) } } }
                             Button("Remove…", role: .destructive) { leaving = model }
                         } label: { Label("More for \(model.name)", systemImage: "ellipsis").labelStyle(.iconOnly).frame(width: 28, height: 28).contentShape(.rect) }
                             .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
@@ -203,7 +203,7 @@ struct JobPicker: View {
             Divider()
             if job.canBeApples, models.hasApple { Text("Apple’s model").tag(ModelChoice?.some(.apple)) }
             ForEach(models.choices.added) { model in
-                Text(job == .ties && !model.isGoodForTies ? "\(model.name) (not good enough)" : model.name).tag(ModelChoice?.some(.added(model.id)))
+                Text(!model.isGood(for: job) ? "\(model.name) (not good enough)" : model.name).tag(ModelChoice?.some(.added(model.id)))
             }
             Text("No model").tag(ModelChoice?.some(.nobody))
         }

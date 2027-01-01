@@ -126,10 +126,10 @@ final class RenameListController: NSViewController, KeyboardKeeper {
         if Set(new.map(\.old)) != Set(formRows.keys) {
             formRows = [:]
             forms.setViews(new.map { form in
-                let old = NSTextField(labelWithString: form.old), arrow = NSImageView(image: NSImage(systemSymbolName: "arrow.forward", accessibilityDescription: nil) ?? NSImage())
+                let old = CutLabel(labelWithString: form.old), arrow = NSImageView(image: NSImage(systemSymbolName: "arrow.forward", accessibilityDescription: nil) ?? NSImage())
                 old.font = .preferredFont(forTextStyle: .callout)
                 old.lineBreakMode = .byTruncatingTail
-                old.toolTip = form.old
+                old.whole = form.old
                 old.setContentCompressionResistancePriority(.init(1), for: .horizontal)
                 arrow.symbolConfiguration = .init(textStyle: .subheadline)
                 arrow.contentTintColor = RowLook.quiet
@@ -348,7 +348,7 @@ private final class NoteCell: NSTableCellView, ListCell {
 
 /// Words that wait for one of two answers. Neither is chosen before the author chose it.
 private final class AskingCell: NSTableCellView, ListCell {
-    private let words = NSTextField(wrappingLabelWithString: ""), why = NSTextField(wrappingLabelWithString: "")
+    private let words = CutLabel(wrappingLabelWithString: ""), why = NSTextField(wrappingLabelWithString: "")
     private let answers = NSSegmentedControl(labels: ["Change", "Keep"], trackingMode: .selectOne, target: nil, action: nil)
     private var sentence: FoundSentence?, isKept = false
     private var place = RowLook.Place.list
@@ -389,8 +389,8 @@ private final class AskingCell: NSTableCellView, ListCell {
     func ask(_ place: RenameList.Place, onAnswer: @escaping (RenameDraft.Answer) -> Void) {
         (sentence, isKept) = (place.sentence, place.answer == .keep)
         show(["Change", "Keep"], chosen: place.answer.map { $0 == .change ? 0 : 1 }, [place.spot, place.reason].compactMap { $0 }.joined(separator: " · ")) { onAnswer($0 == 0 ? .change : .keep) }
-        words.toolTip = place.sentence.before + place.sentence.words + place.sentence.after
-        answers.setAccessibilityLabel(words.toolTip)
+        words.whole = place.sentence.before + place.sentence.words + place.sentence.after
+        answers.setAccessibilityLabel(words.whole)
         dress()
     }
 
@@ -406,7 +406,7 @@ private final class AskingCell: NSTableCellView, ListCell {
         sentence = nil
         words.font = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize, weight: .medium)
         words.stringValue = question
-        words.toolTip = nil
+        words.whole = question
         show(labels, chosen: chosen, below, onAnswer)
         answers.setAccessibilityLabel(question)
         dress()

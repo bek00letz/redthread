@@ -128,7 +128,8 @@ public struct NameOpinion: Hashable, Sendable {
 /// Something the author said. Answers always win, and they name words and passages rather than anything
 /// the reading worked out, so they still hold after a new reading. A later answer replaces an earlier one.
 public enum AuthorAnswer: Hashable, Sendable {
-    case same(String, String, in: WorldID)
+    /// - Parameter firstStays: they go by the first name from now on. Otherwise by the fuller one of the two.
+    case same(String, String, in: WorldID, firstStays: Bool = false)
     case different(String, String, in: WorldID)
     /// Everyone written this way in this world is one person, or one place. Like `same`, it settles every mention
     /// of the name at once, except those that look like something else, such as "the Marta" or "Rose petals".

@@ -112,18 +112,24 @@ final class ReadingPage: NSViewController, KeyboardKeeper {
     func focus() { view.window?.makeFirstResponder((view as? NSScrollView)?.documentView) }
 }
 
-/// "Belongs to…": a field that finds a name, and everybody and everything below it. Whoever it belongs to already is ticked,
-/// and choosing them again takes that back.
-final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
+/// A field that finds a name, and everybody and everything it can be below it. "Belongs to…" has those ticked it belongs to
+/// already, and choosing them again takes that back.
+public final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     private let all: [SubjectChoice], chosen: Set<Subject>
     private var done: ((Subject?) -> Void)?
     private(set) var shown: [SubjectChoice]
     let field = NSSearchField(), table = NSTableView()
     private let nobody = NSTextField(labelWithString: "Nobody and nothing by that name")
+    private let asking: String, spoken: String
     private static let width: CGFloat = 280, rowHeight: CGFloat = 36
 
-    init(_ choices: [SubjectChoice], chosen: Set<Subject>, _ done: @escaping (Subject?) -> Void) {
-        (all, self.chosen, self.done) = (choices, chosen, done)
+    /// - Parameters:
+    ///   - asking: what the field says as long as nothing is typed.
+    ///   - spoken: what is in the list.
+    public init(
+        _ choices: [SubjectChoice], chosen: Set<Subject> = [], asking: String = "Belongs to", spoken: String = "People, places and scenes", _ done: @escaping (Subject?) -> Void
+    ) {
+        (all, self.chosen, self.done, self.asking, self.spoken) = (choices, chosen, done, asking, spoken)
         shown = choices
         super.init(nibName: nil, bundle: nil)
     }
@@ -131,9 +137,9 @@ final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override func loadView() {
-        field.placeholderString = "Belongs to"
-        field.setAccessibilityLabel("Find a person, a place or a scene")
+    override public func loadView() {
+        field.placeholderString = asking
+        field.setAccessibilityLabel(asking)
         field.delegate = self
         field.sendsSearchStringImmediately = true
         let column = NSTableColumn(identifier: .init("name"))
@@ -147,7 +153,7 @@ final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, 
         table.target = self
         table.action = #selector(choose)
         table.refusesFirstResponder = true
-        table.setAccessibilityLabel("People, places and scenes")
+        table.setAccessibilityLabel(spoken)
         let scroll = NSScrollView()
         scroll.documentView = table
         scroll.drawsBackground = false
@@ -174,7 +180,7 @@ final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, 
         find("")
     }
 
-    func focus() { view.window?.makeFirstResponder(field) }
+    public func focus() { view.window?.makeFirstResponder(field) }
 
     func find(_ words: String) {
         let words = words.trimmingCharacters(in: .whitespaces)
@@ -201,9 +207,9 @@ final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, 
         if shown.indices.contains(row) { finish(shown[row].id) }
     }
 
-    func controlTextDidChange(_ notification: Notification) { find(field.stringValue) }
+    public func controlTextDidChange(_ notification: Notification) { find(field.stringValue) }
 
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+    public func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
         switch command {
         case #selector(NSResponder.moveDown(_:)): pick(table.selectedRow + 1)
         case #selector(NSResponder.moveUp(_:)): pick(table.selectedRow - 1)
@@ -214,9 +220,9 @@ final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, 
         return true
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
+    public func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
 
-    func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
+    public func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         let cell = tableView.makeView(withIdentifier: SubjectCell.id, owner: nil) as? SubjectCell ?? SubjectCell()
         cell.show(shown[row].look, isChosen: chosen.contains(shown[row].id))
         return cell
@@ -226,7 +232,7 @@ final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDelegate, 
 /// The icon of a kind, the name, and what tells it from others.
 private final class SubjectCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("Subject")
-    private let icon = NSImageView(), name = NSTextField(labelWithString: ""), line = NSTextField(labelWithString: ""), tick = NSImageView()
+    private let icon = NSImageView(), name = CutLabel(labelWithString: ""), line = CutLabel(labelWithString: ""), tick = NSImageView()
 
     init() {
         super.init(frame: .zero)
@@ -263,6 +269,6 @@ private final class SubjectCell: NSTableCellView {
         line.stringValue = look.line
         line.isHidden = look.line.isEmpty
         tick.isHidden = !isChosen
-        toolTip = [look.name, look.line].filter { !$0.isEmpty }.joined(separator: "\n")
+        (name.whole, line.whole) = (look.name, look.line)
     }
 }

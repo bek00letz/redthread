@@ -148,7 +148,13 @@ final class Painter {
                     context.strokePath()
                 }
             }
-            for (end, place) in [(thread.from, route.points[0]), (thread.to, route.points[route.points.count - 1])] where end.thing == nil {
+            if thread.endsInBar {
+                let end = route.points[route.points.count - 1], before = route.points[route.points.count - 2], far = max(hypot(end.x - before.x, end.y - before.y), 0.01)
+                let across = CGVector(dx: (before.y - end.y) / far, dy: (end.x - before.x) / far), half = width / 2 + 4.5
+                context.setLineWidth(max(width * 0.65, 1.5))
+                context.strokeLineSegments(between: [CGPoint(x: end.x - across.dx * half, y: end.y - across.dy * half), CGPoint(x: end.x + across.dx * half, y: end.y + across.dy * half)])
+            }
+            for (end, place) in [(thread.from, route.points[0]), (thread.to, route.points[route.points.count - 1])] where end.thing == nil && thread.way.isEmpty {
                 // An open ring: this ties into nothing yet.
                 let radius = max(style.width * 0.8 + 2.5, 2.5 / zoom), ring = CGRect(x: place.x - radius, y: place.y - radius, width: 2 * radius, height: 2 * radius)
                 context.setFillColor(look.groundColor.cgColor)

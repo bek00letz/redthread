@@ -95,7 +95,7 @@ final class ReplaceField: NSTextField, NSTextFieldDelegate {
 final class ReplaceLine: NSView {
     var onRemove: (Bool) -> Void = { _ in }
     private let remove = NSButton(checkboxWithTitle: "Remove the words", target: nil, action: nil)
-    private let words = NSTextField(labelWithString: "")
+    private let words = CutLabel(labelWithString: "")
 
     init() {
         super.init(frame: .zero)
@@ -131,7 +131,7 @@ final class ReplaceLine: NSView {
         remove.isEnabled = !search.isAtWork
         words.isHidden = !remove.isHidden
         words.stringValue = search.plan?.summary ?? ""
-        words.toolTip = words.stringValue
+        words.whole = words.stringValue
     }
 
     @objc private func toggle() { onRemove(remove.state == .on) }

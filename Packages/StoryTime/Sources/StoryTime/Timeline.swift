@@ -144,12 +144,26 @@ public struct Timeline: Hashable, Sendable {
         var answers: [TimeAnswer]
         var isFactual: Bool
         var changes = Changes()
+        /// Every scene of the book that has been written, in order.
+        var scenes: [TimeOrder.Written] = []
+        /// Whose papers a paragraph belongs to, where a line above it says so.
+        var hands: [BlockID: String] = [:]
 
         var expressions: [TimeExpression] { words.filter { !$0.isUnread } }
+
+        /// Whether two paragraphs are known to be somebody else's papers.
+        func isOtherHand(_ one: BlockID, _ other: BlockID) -> Bool {
+            guard let one = hands[one], let other = hands[other] else { return false }
+            return one != other
+        }
     }
 
     public init(_ reading: TimeReading, answers: [TimeAnswer] = []) {
-        self.init(Input(words: reading.words(with: answers), answers: answers, isFactual: reading.isFactual))
+        let scenes = reading.scenes
+        self.init(Input(
+            words: reading.words(with: answers), answers: answers, isFactual: reading.isFactual, scenes: scenes,
+            hands: scenes.reduce(into: [:]) { $0.merge($1.hands) { one, _ in one } }
+        ))
     }
 
     init(_ input: Input) {

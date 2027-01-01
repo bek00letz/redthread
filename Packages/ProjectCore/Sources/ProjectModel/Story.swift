@@ -60,6 +60,13 @@ public struct StoryItem: Hashable, Sendable, Identifiable {
     }
 
     package var allIDs: [ItemID] { [id] + absorbed.flatMap(\.allIDs) }
+
+    /// Takes one of those that became part of this one out again.
+    mutating func takeOut(_ id: ItemID) -> StoryItem? {
+        if let index = absorbed.firstIndex(where: { $0.id == id }) { return absorbed.remove(at: index) }
+        for index in absorbed.indices { if let found = absorbed[index].takeOut(id) { return found } }
+        return nil
+    }
 }
 
 /// Points at anything that can carry a decision or stand on the board.

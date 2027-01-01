@@ -31,7 +31,8 @@ import Testing
         guard case .card(let card) = father.face else { Issue.record("Not a card"); return }
         #expect(card.isOpenPlace && card.detail == "Not named yet" && father.frame.minY == mother.frame.minY && father.frame.minX > mother.frame.maxX)
         #expect(try stage.card("Tobin").ended == "Died" && stage.card("Isolde").ended == nil)
-        #expect(try stage.card("Maren Hallow").detail == "In 3 chapters")
+        #expect(try stage.card("Maren Hallow").detail == "In 1 scene", "Only spoken of in the other two")
+        #expect(try stage.card("Perrin Quill").detail == "Mentioned 3 times", "Once in each, which is not yet being there")
         for thread in stage.board.contents.threads { #expect(thread.name?.isEmpty == false, "Said by VoiceOver") }
     }
 
@@ -52,7 +53,7 @@ import Testing
         stage.board.picked = [mara]
         stage.page.board(stage.board, didPick: [mara])
         #expect(stage.board.contents.threads.map(\.label) == ["friends"] && stage.board.contents.threads.map(\.style) == [.tie])
-        #expect(try stage.card("Mara Voss").detail == "In 1 chapter")
+        #expect(try stage.card("Mara Voss").detail == "In 1 scene")
     }
 
     @Test func aContradictionIsOneLineWithAQuestion() async throws {
@@ -86,6 +87,18 @@ import Testing
         #expect(stage.page.lines.threads.count == 1, "Whoever had the tie has it")
     }
 
+    /// Counted in scenes, and by the same rule as on the board of scenes: whoever is only spoken of is in none.
+    @Test func theOthersSayHowOftenTheyMeetWhoeverIsPicked() async throws {
+        func told(_ who: String...) -> String { who.map { "Then \($0) came in, and \($0) sat down." }.joined(separator: " ") }
+        let stage = try await Stage([told("Isolde", "Tobin"), told("Isolde", "Maren") + " Then Edda was forgotten.", told("Isolde", "Tobin")], ["Isolde", "Tobin", "Maren", "Edda"])
+        #expect(try stage.card("Isolde").detail == "In 3 scenes")
+        let tobin = try stage.name("Tobin")
+        stage.board.picked = [tobin]
+        stage.page.board(stage.board, didPick: [tobin])
+        #expect(try stage.card("Isolde").detail == "2 scenes in common" && stage.card("Maren").detail == "Never together")
+        #expect(try stage.card("Edda").detail == "Mentioned once" && stage.card("Tobin").detail == "In 2 scenes")
+    }
+
     @Test func pickedSaysWhatTheyShare() async throws {
         let stage = try await Books.small(), perrin = try stage.name("Perrin Quill")
         stage.board.picked = [perrin]
@@ -97,10 +110,10 @@ import Testing
         #expect(stage.board.contents.threads.contains { $0.id == friends.id })
         stage.board.picked = [perrin]
         stage.page.board(stage.board, didPick: [perrin])
-        #expect(try stage.card("Isolde").detail == "2 chapters in common" && stage.card("Perrin Quill").detail == "In 3 chapters")
+        #expect(try stage.card("Isolde").detail == "Mentioned 4 times", "In no scene that could be compared")
         stage.board.picked = []
         stage.page.board(stage.board, didPick: [])
-        #expect(try stage.card("Isolde").detail == "In 3 chapters")
+        #expect(try stage.card("Isolde").detail == "Mentioned 4 times")
         #expect(!stage.board.contents.threads.contains { $0.label == "friends" } && !stage.board.contents.threads.isEmpty)
     }
 

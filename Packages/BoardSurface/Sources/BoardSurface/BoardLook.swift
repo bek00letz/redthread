@@ -7,10 +7,11 @@ public struct BoardLook {
 
     public init() {}
 
-    var groundColor = NSColor(name: "BoardGround") { $0.isDark ? NSColor(rgb: 0x201F26) : NSColor(rgb: 0xF9F8FC) }
+    /// Behind everything.
+    public internal(set) var groundColor = NSColor(name: "BoardGround") { $0.isDark ? NSColor(rgb: 0x201F26) : NSColor(rgb: 0xF9F8FC) }
     /// The thread, and the X on someone who has died. Red belongs to the boards alone.
-    var red = NSColor(name: "BoardRed") { $0.isDark ? NSColor(rgb: 0xE8695E) : NSColor(rgb: 0xC0392F) }
-    var ink = NSColor(name: "BoardInk") { look in
+    public internal(set) var red = NSColor(name: "BoardRed") { $0.isDark ? NSColor(rgb: 0xE8695E) : NSColor(rgb: 0xC0392F) }
+    public internal(set) var ink = NSColor(name: "BoardInk") { look in
         look.isDark ? NSColor(rgb: look.isHighContrast ? 0xF2F0F7 : 0xA9A5B5) : NSColor(rgb: look.isHighContrast ? 0x2A2833 : 0x6B6778)
     }
     var corner: CGFloat = 12

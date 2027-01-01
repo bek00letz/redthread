@@ -88,15 +88,15 @@ actor PretendKeys: KeyStore {
 }
 
 enum Invented {
-    static let anthropic = Service.known[0], openAI = Service.known[1]
+    static let anthropic = Service.known[0], openAI = Service.known[1], google = Service.known[2]
     static let copy = Service("Tarrow Models", at: ServiceAddress("https://models.example/v1")!)
     static let secret = "invented-key-0123456789"
     /// Three ties of the page we made up.
     static let good = #"Corin | brother | Wenna Tarrow | Her brother Corin\nIsolde Pask | wife | Corin | She had married Corin\nWenna Tarrow | works for | Captain Drewe | He paid Wenna"#
     static let sonnet = AddedModel(OnlineCard(id: "claude-sonnet", name: "Claude Sonnet 5.6", holds: 200_000), at: anthropic)
-    static let small = AddedModel(OnlineCard(id: "gpt-small", name: "GPT small"), at: openAI, isGoodForTies: false)
+    static let small = AddedModel(OnlineCard(id: "gpt-small", name: "GPT small"), at: openAI, isGoodForChapters: false)
     static let book = Book(id: "book-1", title: "The Salt Ferry")
-    static let waiting = ReadingAmounts(ties: ReadingAmount(chapters: 41, words: 96_412, questions: 44, tokens: 210_424), chapters: 41)
+    static let waiting = ReadingAmounts([.ties: ReadingAmount(chapters: 41, words: 96_412, questions: 44, tokens: 210_424)], chapters: 41)
 
     /// Stands in for Apple's model. It is never asked.
     static var apple: ReadingModel {

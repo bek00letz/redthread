@@ -6,7 +6,10 @@ import StoryCards
 import StoryFacts
 import StoryReading
 
-/// The card of one person or place, in the place of the list: facts first, then the names, and one question below.
+/// The card of one person or place, in the place of the list: what the author knows and can write there, then what the book says,
+/// then the names. All of it scrolls as one, and only a question stays below.
+///
+/// What the author has in their head comes first, because it is in the same place on every card then, however much the book says.
 final class CardPage: NSViewController {
     var onBack: () -> Void = {}
     /// - Parameter isDone: they chose it. Otherwise the arrow keys only passed over it.
@@ -14,6 +17,10 @@ final class CardPage: NSViewController {
     /// To change these words.
     var onWrite: (StoryCard.Place) -> Void = { _ in }
     var onOpen: (ItemID) -> Void = { _ in }
+    /// Shows every place a name stands at.
+    var onFind: (String) -> Void = { _ in }
+    /// Says whom this one is the same as, from a choice that opens beside this.
+    var onSameAs: (ItemID, _ beside: NSView, NSRect) -> Void = { _, _, _ in }
     /// To the page, to write there.
     var onLeave: () -> Void = {}
     var onCorrect: (StoryCard.Correction.Answer) -> Void = { _ in }
@@ -21,10 +28,12 @@ final class CardPage: NSViewController {
     var onRename: ((ItemID) -> Void)?
     /// Whether the card may ask something. Not while the author answers questions elsewhere: one thing at a time.
     var isAsking = true {
-        didSet { if isAsking != oldValue, isViewLoaded, let card, !isGone { foot.show(isAsking ? card.question : nil, isAtOnce: false) } }
+        didSet { if isAsking != oldValue, isViewLoaded, let card, !isGone { ask(card, isAtOnce: false) } }
     }
     var onShowOnPinboard: (ItemID) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
+    /// Who else can be the answer to a question.
+    var others: (CardQuestion) -> CardChoices? = { _ in nil }
     /// What can be done about an answer whose words are gone.
     var lostMenu: (LostWords) -> [NSMenuItem] = { _ in [] }
     /// The words selected on the page, if a fact can be made of them.
@@ -38,7 +47,7 @@ final class CardPage: NSViewController {
         }
     }
 
-    let list = SteadyList<StoryCard.Row>("Facts and names", height: 52)
+    let list: SteadyList<StoryCard.Row>
     let foot = QuestionView()
     private(set) var card: StoryCard?
     let desk: PinboardDesk, taker: TakingView
@@ -50,8 +59,12 @@ final class CardPage: NSViewController {
         self.desk = desk
         taker = TakingView(desk)
         ownPins = OwnPinsView(desk, heading: "In your head", margin: PanelHeading.margin)
+        (ownPins.most, ownPins.lines) = (.greatestFiniteMagnitude, 8)
+        list = SteadyList("Facts and names", height: 52, below: ownPins)
         super.init(nibName: nil, bundle: nil)
         taker.subject = { [weak self] in self?.subject }
+        ownPins.taker = taker
+        ownPins.onDone = { [weak self] in self?.focus() }
     }
 
     @available(*, unavailable)
@@ -71,7 +84,7 @@ final class CardPage: NSViewController {
         back.toolTip = "Back to the list  esc"
         back.setAccessibilityLabel("Back to People and places")
         for (button, symbol, tip, action) in [
-            (add, "plus", "Add the selected words", #selector(showAdding)), (more, "ellipsis.circle", "More", #selector(showMore)),
+            (add, "plus", "Add the selected words to this card", #selector(showAdding)), (more, "ellipsis.circle", "More", #selector(showMore)),
         ] {
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             button.imagePosition = .imageOnly
@@ -104,7 +117,7 @@ final class CardPage: NSViewController {
 
         view = taker
         foot.translatesAutoresizingMaskIntoConstraints = false
-        for part in [back, heading, add, more, list.scroll, ownPins, foot] as [NSView] { view.addSubview(part) }
+        for part in [back, heading, add, more, list.scroll, foot] as [NSView] { view.addSubview(part) }
         let margin = PanelHeading.margin
         NSLayoutConstraint.activate([
             back.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
@@ -118,13 +131,10 @@ final class CardPage: NSViewController {
             add.topAnchor.constraint(equalTo: heading.topAnchor, constant: -2), more.topAnchor.constraint(equalTo: add.topAnchor),
             list.scroll.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 2),
             list.scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor), list.scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            list.scroll.bottomAnchor.constraint(equalTo: ownPins.topAnchor),
-            ownPins.leadingAnchor.constraint(equalTo: view.leadingAnchor), ownPins.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            ownPins.bottomAnchor.constraint(equalTo: foot.topAnchor),
-            ownPins.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.35),
+            list.scroll.bottomAnchor.constraint(equalTo: foot.topAnchor),
             foot.leadingAnchor.constraint(equalTo: view.leadingAnchor), foot.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             foot.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            // In a low window the question scrolls by itself, and some of the facts can always be seen.
+            // In a low window the question scrolls by itself, and some of the card can always be seen.
             foot.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.55),
         ])
     }
@@ -132,17 +142,30 @@ final class CardPage: NSViewController {
     /// - Parameter isAnother: it was just opened. Otherwise it is the same card, which stays where it is.
     func show(_ new: StoryCard, isAnother: Bool) {
         loadViewIfNeeded()
+        if isAnother { seen = nil }
         card = new
         isGone = false
         heading.call(new.name)
         heading.say(new.line)
         showAdd(selectedWords())
-        more.isHidden = moreItems.isEmpty
-        ownPins.show(subject)
-        list.show(new.rows, isAnother: isAnother)
+        more.stand(for: moreItems)
+        ownPins.show(subject, named: new.name)
+        // Where there is nothing yet, it says how something comes there.
+        let hasFacts = new.rows.contains { row in
+            switch row { case .words(let words): words.name == nil; case .card, .lost: true; case .heading, .note: false }
+        }
+        let canAdd = !hasFacts && subject != nil && desk.session.isEditable
+        // How often a single name is there has no heading of its own, and what the author wrote is above it now.
+        let isBare = if case .words(let first)? = new.rows.first { first.name != nil } else { false }
+        list.show((isBare ? [.heading("In the book")] : []) + new.rows + (canAdd ? [.note("To add one, select words on the page and right-click them.")] : []), isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
-        foot.show(isAsking ? new.question : nil, isAtOnce: isAnother)
+        ask(new, isAtOnce: isAnother)
         if hadKeyboard, !foot.focus() { focus() }
+    }
+
+    private func ask(_ card: StoryCard, isAtOnce: Bool) {
+        let question = isAsking ? card.question : nil
+        foot.show(question, question.flatMap(others), isAtOnce: isAtOnce)
     }
 
     var isAddHidden: Bool { add.isHidden }
@@ -175,9 +198,32 @@ final class CardPage: NSViewController {
 
     func focus() { if !list.focus() { view.window?.makeFirstResponder(back) } }
 
+    /// Of a fact that the book says several times, the place that was shown last.
+    private var seen: (row: StoryCard.Row.ID, place: Int)?
+
+    /// The next place where the book says the same, or the one before. After the last comes the first again.
+    /// - Returns: false if there is none.
+    func step(_ isForward: Bool) -> Bool {
+        let words = card?.rows.lazy.compactMap { if case .words(let words) = $0, words.id == self.seen?.row { words } else { nil } }.first
+        guard !isGone, let words, let seen, !words.alsoAt.isEmpty else { return false }
+        let places = [words.place] + words.alsoAt, next = (seen.place + (isForward ? 1 : places.count - 1)) % places.count
+        self.seen = (words.id, next)
+        onGo(places[next], true)
+        return true
+    }
+
+    /// The loupe. A name is found everywhere, and a fact where the book says it.
+    private func find(_ words: StoryCard.Words) {
+        list.choose(words.id)
+        if let name = words.name { return onFind(name) }
+        if seen?.row != words.id || !step(true) { go(.words(words), true) }
+    }
+
     private func go(_ row: StoryCard.Row, _ isDone: Bool) {
         switch row {
-        case .words(let words): onGo(words.place, isDone)
+        case .words(let words):
+            seen = (words.id, 0)
+            onGo(words.place, isDone)
         case .card(let id, _, _): if isDone { onOpen(id) }
         case .heading, .note, .lost: break
         }
@@ -185,19 +231,20 @@ final class CardPage: NSViewController {
 
     private func cell(_ row: StoryCard.Row, _ old: NSView?) -> NSView {
         func cell(_ style: WordsCell.Style) -> WordsCell {
-            old as? WordsCell ?? list.table.makeView(withIdentifier: WordsCell.id(style, textSize), owner: nil) as? WordsCell ?? WordsCell(style, textSize)
+            (old as? WordsCell).flatMap { $0.identifier == WordsCell.id(style, textSize) ? $0 : nil } ?? list.table.makeView(withIdentifier: WordsCell.id(style, textSize), owner: nil) as? WordsCell ?? WordsCell(style, textSize)
         }
         switch row {
         case .words(let words):
-            let cell = cell(words.conclusion == nil ? .quote : .concluded)
+            // Where a single name stands comes right below it, without the name.
+            let cell = cell(words.name != nil && words.line.isEmpty ? .line : words.conclusion == nil ? .quote : .concluded), count = words.alsoAt.count + 1
+            let title = count > 1 ? "Show in the book, \(count) places" : "Show in the book"
             let isFading = words.isLater || words.place.isBeingReadAgain
-            cell.show(words.text, words.line, tip: words.sentence, spoken: words.spoken, isFading: isFading, menu: { [weak self] in self?.menu(for: row) ?? [] }) {
-                [weak self] in self?.go(row, true)
-            }
+            cell.show(words.text, words.line, tip: words.sentence, spoken: words.spoken, isFading: isFading, find: .init(title: title) { [weak self] in self?.find(words) },
+                      menu: { [weak self] in self?.sayings(words) ?? [] }) { [weak self] in self?.go(row, true) }
             return cell
         case .card(_, let name, _):
             let cell = cell(.card)
-            cell.show(name, "", tip: "Open the card") { [weak self] in self?.go(row, true) }
+            cell.show(name, "", tip: name) { [weak self] in self?.go(row, true) }
             return cell
         case .lost(let words):
             let cell = cell(.quote)
@@ -220,17 +267,22 @@ final class CardPage: NSViewController {
         case .lost(let words): return lostMenu(words)
         case .card: return [.doing("Open the card") { [weak self] in self?.go(row, true) }]
         case .words(let words):
-            var items: [NSMenuItem] = [.doing("Go to these words") { [weak self] in self?.go(row, true) }]
-            items += words.alsoAt.map { place in NSMenuItem.doing("Also in \(place.chapter)") { [weak self] in self?.onGo(place, true) } }
-            if words.corrections.isEmpty, words.kinds.isEmpty { return items }
-            items.append(.separator())
-            if !words.kinds.isEmpty {
-                let about = NSMenuItem(title: "This is about", action: nil, keyEquivalent: "")
-                about.submenu = NSMenu()
-                about.submenu?.items = kinds(words.kinds, words.passages, words.conclusion)
-                items.append(about)
-            }
-            return items + words.corrections.map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
+            let sayings = sayings(words)
+            return [.doing("Go to these words") { [weak self] in self?.go(row, true) }] + (sayings.isEmpty ? [] : [.separator()]) + sayings
+        }
+    }
+
+    /// What the author can say about words, for the button beside them. Where they are is for the loupe.
+    private func sayings(_ words: StoryCard.Words) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
+        if !words.kinds.isEmpty {
+            let about = NSMenuItem(title: "This is about", action: nil, keyEquivalent: "")
+            about.submenu = NSMenu()
+            about.submenu?.items = kinds(words.kinds, words.passages, words.conclusion)
+            items.append(about)
+        }
+        return items + words.corrections.map { correction in
+            NSMenuItem.doing(correction.title, symbol: words.name == nil ? nil : "person.2.slash") { [weak self] in self?.onCorrect(correction.answer) }
         }
     }
 
@@ -253,9 +305,14 @@ final class CardPage: NSViewController {
     @objc private func showMore() { NSMenu.open(moreItems, below: more) }
 
     private var moreItems: [NSMenuItem] {
-        let corrections = (card?.corrections ?? []).map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
+        let corrections = (card?.corrections ?? []).map { correction in
+            NSMenuItem.doing(correction.title) { [weak self] in
+                guard let self else { return }
+                if case .sameAs(let id) = correction.answer { onSameAs(id, more, more.bounds) } else { onCorrect(correction.answer) }
+            }
+        }
         // Who has no name of their own has no corrections either.
-        let rename = onRename.flatMap { rename in card.map { card in [NSMenuItem.doing("Rename everywhere…") { rename(card.id) }] } } ?? []
+        let rename = onRename.flatMap { rename in card.map { card in [NSMenuItem.doing("Rename everywhere…", symbol: "pencil") { rename(card.id) }] } } ?? []
         guard desk.session.isEditable, let subject else { return rename + corrections }
         let show = NSMenuItem.doing(Pinboard.showTitle) { [weak self] in self?.onShowOnPinboard(ItemID(subject.uuid)) }
         return rename + [show] + (corrections.isEmpty ? [] : [.separator()]) + corrections

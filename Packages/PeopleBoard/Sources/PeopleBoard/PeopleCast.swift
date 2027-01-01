@@ -5,6 +5,7 @@ import StoryCards
 import StoryFacts
 import StoryMemory
 import StoryReading
+import StoryTime
 
 /// Everybody on the board, and what they are to each other: worked out from one reading, and nothing of its own.
 struct PeopleCast {
@@ -15,13 +16,10 @@ struct PeopleCast {
         let look: SubjectLook
         /// What tells them from somebody else with the same name.
         let difference: String?
-        /// Every chapter they appear in, or every scene.
-        let parts: Set<Part>
+        /// How often the book names them, wherever that is.
+        let mentions: Int
         let isOpen: Bool
     }
-
-    /// What a book is counted in. A film is one script, and an act of a play is long, so there it is the scenes.
-    enum Part: Hashable { case chapter(SectionID), scene(Int) }
 
     /// Two people, with everything they are to each other. Two who are more than one thing have one line.
     struct Line {
@@ -42,13 +40,7 @@ struct PeopleCast {
     /// Who appears most often first.
     private(set) var people: [Person] = []
     private(set) var lines: [Line] = []
-    private var isScript = false
-
-    /// "1 chapter", "4 scenes".
-    func count(_ parts: Set<Part>) -> String {
-        let word = isScript ? "scene" : "chapter"
-        return parts.count == 1 ? "1 \(word)" : "\(parts.isEmpty ? "No" : "\(parts.count)") \(word)\(parts.isEmpty ? "" : "s")"
-    }
+    private(set) var scenes = SharedScenes([])
 
     static var nobody: PeopleCast { PeopleCast() }
     private init() {}
@@ -62,7 +54,7 @@ struct PeopleCast {
     }
 
     init(_ reading: BookReading, in project: Project, chapter: (SectionID) -> String) {
-        isScript = ProjectForm.named(project.form).isScript
+        scenes = SharedScenes(reading.scenes())
         let order = Dictionary(reading.order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         let shown = reading.record.entities.filter(Self.isShown).sorted {
             ($1.mentions.count, order[$0.id] ?? .max, $0.id.uuid.uuidString) < ($0.mentions.count, order[$1.id] ?? .max, $1.id.uuid.uuidString)
@@ -76,7 +68,7 @@ struct PeopleCast {
             people.append(Person(
                 id: OnBoard(entity.id), name: title, shortName: first,
                 look: SubjectLook(found: title, .item(entity.id), .person, in: project), difference: reading.difference(entity) ?? from,
-                parts: Set(entity.mentions.map { isScript ? .scene($0.spot.scene) : .chapter($0.section) }), isOpen: !entity.isNamed
+                mentions: entity.mentions.count, isOpen: !entity.isNamed
             ))
         }
 
@@ -98,7 +90,7 @@ struct PeopleCast {
             let id = OnBoard(place.owner, place.word), name = "\(firstNames[place.owner]!)’s \(place.word)"
             people.append(Person(
                 id: id, name: name, shortName: place.word.prefix(1).uppercased() + place.word.dropFirst(),
-                look: SubjectLook(found: name, .item(place.owner), .person, in: project), difference: nil, parts: [], isOpen: true
+                look: SubjectLook(found: name, .item(place.owner), .person, in: project), difference: nil, mentions: 0, isOpen: true
             ))
             for owner in [place.owner] + place.others where known.contains(owner) {
                 lines.append(Line(

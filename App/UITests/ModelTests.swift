@@ -199,7 +199,29 @@ final class ModelTests: AppTestCase {
         wait("Names is in the menu") { item() != nil }
         item()?.hover()
         choose(inOpenMenu: NSPredicate(format: "title BEGINSWITH 'No model'"), "No model")
-        assertComes(words("Names by plain rules, ties by Lamp 2"), "Who does what now")
+        assertComes(words("Names by plain rules, ties and facts by Lamp 2"), "Who does what now")
+    }
+
+    /// A model in a program on this Mac: no key, no question before reading, and its one that runs online says so.
+    func testAModelOnThisMacIsAddedWithoutAKey() {
+        launchWithBook("models on this mac")
+        showSettings()
+        button("Add a model…").click()
+        assertComes(button("Ollama"), "Ollama in the list, found by itself")
+        button("Ollama").click()
+        assertComes(words("Runs on this Mac"), "What is known of the chosen one")
+        note(!app.secureTextFields.firstMatch.exists, "No key is asked for")
+        note(!words("It works").exists, "Nothing was loaded before Check")
+        app.typeKey(.return, modifierFlags: [])
+        assertComes(words("It works"), "What the try-out says")
+        wait("It can be added") { self.app.sheets.buttons["Add"].firstMatch.isEnabled }
+        app.typeKey(.return, modifierFlags: [])
+        assertGoes(app.sheets.firstMatch, "The page that adds a model")
+        assertComes(words("On this Mac, Ollama"), "Where it runs")
+        closeSettings()
+        showList()
+        assertComes(words("Read by wick:8b"), "Who reads")
+        note(!read.exists, "It reads by itself, so no button waits")
     }
 
     func testAKeyThatIsWrongIsSaidAndAddsNothing() {

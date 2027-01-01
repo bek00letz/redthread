@@ -2,6 +2,7 @@ import Foundation
 import PracticeBook
 import ProjectModel
 import ProjectSession
+import StoryCards
 import StoryFacts
 import StoryMemory
 import StoryTime
@@ -183,6 +184,24 @@ struct AnswerTests {
         #expect(left.about == [mara] && !left.replies.contains(.one(tom)))
         try reader.answer(left, .notOne(mara))
         try await wait { reader.isAtRest }
+        #expect(!reader.questions.contains(where: isWhose))
+        await reader.close()
+    }
+
+    /// The right one may be somebody the question never thought of.
+    @Test func wordsCanBeAboutSomebodyElse() async throws {
+        let text = "Tom looked up. The sailor turned round. His hair was red. “My name is Jorrit,” he said. They sat in Vell."
+        let names = [Suggestion.Name("Tom", .person), .init("Jorrit", .person), .init("Vell", .place)]
+        let reader = try await open([text], names), question = try #require(reader.questions.first(where: isWhose)), reading = try #require(reader.reading)
+        func id(_ name: String) throws -> ItemID { try #require(reading.record.entities.first { $0.label == name }).id }
+        let tom = try id("Tom"), jorrit = try id("Jorrit"), vell = try id("Vell")
+        let shown = try #require(StoryCard(tom, in: reading, questions: [question], follow: reader.place) { _ in "One" }?.question)
+        let others = try #require(CardChoices(besides: shown, reading, reader.session.project, follow: reader.place))
+        #expect(others.all.map(\.id) == [jorrit] && others.title == "No, Jorrit")
+        #expect(!question.canMean(vell, in: reading), "A place has no hair")
+        #expect(throws: AnswerProblem.self) { try reader.answer(question, .one(vell)) }
+        let after = try await settle(reader, .one(jorrit), isWhose)
+        #expect(after.facts(about: jorrit).contains { $0.judgement == .author } && after.facts(about: tom).isEmpty)
         #expect(!reader.questions.contains(where: isWhose))
         await reader.close()
     }
@@ -454,11 +473,21 @@ struct AnswerTests {
         let reader = try await open([text], names), world = reader.session.project.worlds[0].id
         let known = reader.reading!.spellings
         #expect(known.isSuperset(of: ["Ilse", "Brandtov", "Brandtov’s", "Brandtov's", "Tobin", "Grelk’s"]))
-        // Written once, it may be a slip.
+        // Written once and nearly like another name, it may be a slip.
         #expect(known.isDisjoint(with: ["Tobbin", "ilse", "slept"]))
         try reader.keep(.kind("Tobbin", .person, in: world), .notAName("Grelk", in: world))
         try await wait { reader.isAtRest }
         #expect(reader.reading!.spellings.contains("Tobbin") && !reader.reading!.spellings.contains("Grelk"))
+        await reader.close()
+    }
+
+    /// In a first chapter nearly every name is there once.
+    @Test func aNameWrittenOnceIsNoMistakeUnlessItLooksLikeAnother() async throws {
+        let text = "Everyone liked Marrek. Nobody came to Vostrel River. They slept in Tarn-Ostrik. Then Marrke laughed. Marrek sat down."
+        let names = [Suggestion.Name("Marrek", .person), .init("Marrke", .person), .init("Vostrel River", .place), .init("Tarn-Ostrik", .place)]
+        let reader = try await open([text], names), known = reader.reading!.spellings
+        #expect(known.isSuperset(of: ["Marrek", "Vostrel", "River", "Tarn-Ostrik", "Tarn", "Ostrik"]))
+        #expect(!known.contains("Marrke"))
         await reader.close()
     }
 

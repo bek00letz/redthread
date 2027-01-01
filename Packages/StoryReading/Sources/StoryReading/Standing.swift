@@ -61,7 +61,11 @@ extension BookReader {
 
     /// Where the author put people, by who they are now. Everybody else stands where the board has room.
     public func places(on board: StoryBoard) -> [OnBoard: PinPlace] {
-        decisions(.standsAt).reduce(into: [:]) { result, one in
+        // Of two who became one, the place that counts is where the one stood whose name stayed. The other one's is there if they are two again.
+        let all = decisions(.standsAt), isOwn = { (one: (decision: Decision, who: ItemID)) in
+            one.decision.names.first.flatMap { name in self.reading?.entity(one.who)?.label.isSameName(as: name.string) } ?? true
+        }
+        return (all.filter { !isOwn($0) } + all.filter(isOwn)).reduce(into: [:]) { result, one in
             guard let spot = Spot(one.decision.answer.string), spot.board == board.rawValue else { return }
             result[OnBoard(one.who, spot.relative)] = spot.at
         }

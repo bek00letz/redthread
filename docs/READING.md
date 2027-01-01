@@ -39,11 +39,11 @@ Plain rules take seconds and show no progress.
 
 ## Who reads
 
-**Plain rules come first, a model adds to them.** The first result has the names the rules find in the whole book ([MEMORY.md](MEMORY.md#rules-first)), the dates and the facts. A model then reads passage by passage and adds what they missed. Nobody who is shown goes because of what it says or leaves out, and everyone keeps their card and their place in the list.
+**Plain rules come first, a model adds to them.** The first result has the names the rules find in the whole book ([MEMORY.md](MEMORY.md#rules-first)), the dates and the facts. A model then reads passage by passage and adds what they missed. Once everybody is known, it may read whole chapters for who is what to whom and for what the text says about people and places. Each of the three (`ReadingJob`) may have a model of its own, and goes on when another's can't be asked. Nobody who is shown goes because of what it says or leaves out, and everyone keeps their card and their place in the list.
 
 `reading.model` is one value: ready, none, not on this Mac, switched off, still downloading, busy, doesn't know the language, or not answering. It changes nothing about what the rules find. `gaps` lists what no model has read as it is now, also where the rules found somebody.
 
-A model is a value of `ReadingModel`: something that names, something that sorts phrases, its state, and the line in which the reading waits for its turn. `ReadingModel(_:)` makes one from any `SharedModel` ([MODELS.md](MODELS.md#6-under-it)). There is only Apple's yet. All open books share its line, so it has one question at a time, and what the author asks for themselves goes first. `secondOpinion` is the place for the engine, which isn't built.
+A model is a value of `ReadingModel`: something that names, something that sorts phrases, something that reads chapters for ties and for facts, its state, and the line in which the reading waits for its turn. `ReadingModel(_:)` makes one from any `SharedModel` ([MODELS.md](MODELS.md#6-under-it)). Apple's is there from the start, and only for names. All open books share its line, so it has one question at a time, and what the author asks for themselves goes first. `secondOpinion` is the place for the engine, which isn't built.
 
 What the model refuses is not asked again until the words or the model change. What fails is asked a second time, and what fails twice waits for the next launch. After three failures in a row it rests for a minute.
 

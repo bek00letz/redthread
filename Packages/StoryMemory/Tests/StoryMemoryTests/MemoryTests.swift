@@ -151,6 +151,18 @@ import Testing
         }
     }
 
+    /// They don't sound alike enough to be taken for one, but the author can say so.
+    @Test func aShortNameInAnotherAlphabetIsAQuestion() async throws {
+        let project = try Project.story("They saw Niki row. They heard Николай sing. They woke Marek, and Мая sang. Then Vlad Moe slept.")
+        let record = await read(project, FakeModel(people: ["Niki", "Николай", "Marek", "Мая", "Vlad Moe"]))
+        let niki = try #require(record.one("Niki")), other = try #require(record.one("Николай"))
+        #expect(niki.id != other.id && record.asksAbout(niki.id, other.id))
+        #expect(record.questions.count == 1, "\(record.questions)")
+        // Once they are somebody else, nobody asks again.
+        let answers = [AuthorAnswer.different("Niki", "Николай", in: project.world)]
+        #expect(await read(project, FakeModel(people: ["Niki", "Николай"]), answers: answers).questions.isEmpty)
+    }
+
     @Test func ordinaryWordsAndDatesAreNotTakenForPeople() async throws {
         let project = try Project.story(
             "Will Moe and April Dahl met in April. Will you come? I will, said April. On 3 April it rained. On Friday Will slept."

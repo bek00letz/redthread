@@ -29,6 +29,7 @@ let package = Package(
         .target(name: "AppleReading", dependencies: [
             "StoryReading", core, models, .product(name: "AppleLanguageModel", package: "LanguageModels"),
             .product(name: "AskingNames", package: "StoryMemory"), .product(name: "AskingPhrases", package: "StoryFacts"), .product(name: "AskingTies", package: "StoryFacts"),
+            .product(name: "AskingFacts", package: "StoryFacts"),
         ]),
         // What the cards of people and places say, in words and in order. No interface.
         .target(name: "StoryCards", dependencies: ["StoryReading", core, session, memory, facts, time, renaming]),

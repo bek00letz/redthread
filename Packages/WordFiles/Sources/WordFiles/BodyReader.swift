@@ -225,8 +225,13 @@ final class BodyReader {
         paragraph.role = style.role
         paragraph.styleName = style.name
         // Said on the paragraph itself, this counts more than its style.
-        if let level = own.headingLevel, case .plain = style.role, level > 0 { paragraph.role = .heading(level) }
-        if own.headingLevel == 0, case .heading = style.role { paragraph.role = .plain }
+        paragraph.levelFrom = style.levelFrom
+        let onItself = "on the paragraph, " + style.name
+        if let level = own.headingLevel, case .plain = style.role, level > 0, !styles.ignored.contains(onItself) {
+            paragraph.role = .heading(level)
+            paragraph.levelFrom = onItself
+        }
+        if own.headingLevel == 0, case .heading = style.role { (paragraph.role, paragraph.levelFrom) = (.plain, nil) }
         paragraph.startsPage = flow.startsPage || format.startsPage == true
         paragraph.marks = flow.marks
         flow.startsPage = false
@@ -266,8 +271,7 @@ final class BodyReader {
             if !piece.inlines.isEmpty {
                 var before = paragraph
                 before.block = piece
-                describe(&before, format: format, own: own, isRule: false)
-                append(before, to: flow)
+                finish(before, format: format, own: own, isRule: false, in: flow)
                 paragraph.marks = []
             }
             paragraph.startsPage = true
@@ -305,8 +309,22 @@ final class BodyReader {
         }
         if !isInContents { endContents() }
 
-        describe(&paragraph, format: format, own: own, isRule: line.isRule)
-        append(paragraph, to: flow)
+        finish(paragraph, format: format, own: own, isRule: line.isRule, in: flow)
+    }
+
+    /// Settles a paragraph and the empty lines in it, and puts them where they belong.
+    private func finish(_ paragraph: DraftParagraph, format: ParagraphFormat, own: ParagraphFormat, isRule: Bool, in flow: Flow) {
+        var paragraph = paragraph
+        paragraph.isOnePiece = paragraph.role != .plain || format.isListItem == true || format.isSetIn
+        // Files made here say exactly what they mean. A note is small and stays as it is.
+        let isWhole = styles.isOurs || flow !== body || paragraph.role == .caption
+        let pieces = isWhole ? [paragraph] : paragraph.withEmptyLinesApart
+        var own = own
+        if pieces.count > 1 { own.hasLineBelow = false }
+        for var piece in pieces {
+            describe(&piece, format: format, own: own, isRule: isRule && pieces.count == 1)
+            append(piece, to: flow)
+        }
     }
 
     /// Puts a finished paragraph where it belongs: a caption with its picture, everything else in the text.
@@ -348,8 +366,7 @@ final class BodyReader {
             }
         case .plain:
             guard !isBlank else { break }
-            let isIndented = (format.indentStart ?? 0) >= 360 && (format.indentEnd ?? 0) >= 360
-            if isIndented, format.isListItem != true {
+            if format.isSetIn, format.isListItem != true {
                 paragraph.block.kind = .quote
                 report.add(.indentedQuotes, at: place)
             } else if let alignment = format.alignment, ["center", "right", "end"].contains(alignment),
@@ -590,27 +607,34 @@ final class BodyReader {
             if text.isEmpty { return }
         }
         let style = setting.style.run, defaults = styles.defaults
+        let look = direct.over(character).over(style).over(defaults)
         // Word's rule: said by both the paragraph's and the character style, such a property cancels out.
         func shown(_ key: KeyPath<RunFormat, Bool?>) -> Bool {
             direct[keyPath: key]
                 ?? ((style[keyPath: key] ?? false) != (character[keyPath: key] ?? false) || defaults[keyPath: key] ?? false)
         }
-        func marked(_ key: KeyPath<RunFormat, Bool?>) -> Bool {
-            shown(key) != (setting.looksSpecial && (style[keyPath: key] ?? false || defaults[keyPath: key] ?? false))
+        // A font can be italic or bold by itself, also where the file says that the text is not.
+        func face(_ format: RunFormat) -> Typeface {
+            Typeface(format.isRightToLeft == true ? format.fontComplex ?? format.font : format.font)
+        }
+        func marked(_ key: KeyPath<RunFormat, Bool?>, or isInFace: KeyPath<Typeface, Bool>? = nil) -> Bool {
+            let own = shown(key) || isInFace.map { face(look)[keyPath: $0] } ?? false
+            let usual = style[keyPath: key] ?? false || defaults[keyPath: key] ?? false
+                || isInFace.map { face(style.over(defaults))[keyPath: $0] } ?? false
+            return own != (setting.looksSpecial && usual)
         }
         if shown(\.hidden) {
             report.add(.hiddenText, at: place, text: text)
             return
         }
-        let look = direct.over(character).over(style).over(defaults)
         let isComplex = look.isRightToLeft == true
         var run = DraftText(text: text)
         if isComplex, direct.boldComplex ?? character.boldComplex ?? style.boldComplex != nil {
-            if marked(\.boldComplex) { run.styles.insert(.strong) }
-        } else if marked(\.bold) { run.styles.insert(.strong) }
+            if marked(\.boldComplex, or: \.isBold) { run.styles.insert(.strong) }
+        } else if marked(\.bold, or: \.isBold) { run.styles.insert(.strong) }
         if isComplex, direct.italicComplex ?? character.italicComplex ?? style.italicComplex != nil {
-            if marked(\.italicComplex) { run.styles.insert(.emphasis) }
-        } else if marked(\.italic) { run.styles.insert(.emphasis) }
+            if marked(\.italicComplex, or: \.isItalic) { run.styles.insert(.emphasis) }
+        } else if marked(\.italic, or: \.isItalic) { run.styles.insert(.emphasis) }
         if marked(\.smallCapitals) { run.styles.insert(.smallCaps) }
         if marked(\.strike) || marked(\.doubleStrike) { run.styles.insert(.strikethrough) }
 

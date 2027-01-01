@@ -20,6 +20,8 @@ struct AuthorRules: Sendable {
     /// Which items use a name. Two of them share it.
     private(set) var owners: [String: [Int]] = [:]
     private(set) var same: [Pair] = []
+    /// The name they go by of two that the author made one, oldest first.
+    private(set) var headings: [(name: String, pair: Pair)] = []
     private(set) var different: Set<Pair> = []
     private(set) var onlyOne: Set<String> = []
     /// Pairs from an answer, not from an item. They speak of every mention of both names.
@@ -50,14 +52,17 @@ struct AuthorRules: Sendable {
         }
         for answer in answers {
             switch answer {
-            case .same(let one, let two, in: world):
+            case .same(let one, let two, in: world, let firstStays):
                 guard let one = note(one), let two = note(two), one != two else { continue }
                 different.remove(Pair(one, two))
                 answered.insert(Pair(one, two))
                 same.append(Pair(one, two))
+                headings.removeAll { $0.pair == Pair(one, two) }
+                if firstStays { headings.append((one, Pair(one, two))) }
             case .different(let one, let two, in: world):
                 guard let one = note(one), let two = note(two), one != two else { continue }
                 same.removeAll { $0 == Pair(one, two) }
+                headings.removeAll { $0.pair == Pair(one, two) }
                 answered.remove(Pair(one, two))
                 different.insert(Pair(one, two))
             case .onlyOne(let name, in: world):
@@ -83,6 +88,24 @@ struct AuthorRules: Sendable {
         if !names.contains(key) { names.append(key) }
         notNames.remove(key)
         return key
+    }
+
+    /// Whether the author said anything about this name.
+    func knows(_ name: String) -> Bool { names.contains(name) || notNames.contains(name) }
+
+    /// What the author said about "Wardens" was said about "the Wardens of the North", if it was only ever written there. An
+    /// answer about the longer name itself comes first.
+    /// - Parameter isOnly: no other name begins like this one, so they are the same and not only of one kind.
+    mutating func carry(_ short: String, to longer: String, isOnly: Bool) {
+        guard !knows(longer) else { return }
+        if notNames.contains(short) { notNames.insert(longer); return }
+        kinds[longer] = kinds[short]
+        guard isOnly, !different.contains(Pair(short, longer)) else { return }
+        names.append(longer)
+        same.append(Pair(short, longer))
+        owners[longer] = owners[short]
+        for index in items.indices where items[index].names.contains(short) { items[index].names.append(longer) }
+        if onlyOne.contains(short) { onlyOne.insert(longer) }
     }
 
     private static func names(of item: StoryItem) -> [String] {

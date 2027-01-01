@@ -144,7 +144,7 @@ public final class BoardView: NSView {
         let wasEmpty = contents.things.isEmpty
         let old = (contents: contents, plan: plan)
         contents = new
-        plan = Plan(things: new.things.map { ($0.id, $0.frame) }, threads: new.threads, textSize: textSize, after: plan) { widthOfWords($0) }
+        plan = Plan(things: new.things.map { ($0.id, $0.frame) }, threads: new.threads, decorations: Set(new.things.filter(\.isDecoration).map(\.id)), isInOrder: new.isInOrder, textSize: textSize, after: plan) { widthOfWords($0) }
         if let parts = Self.parts(from: old.contents, old.plan, to: new, plan) { canvas.renew(parts) } else { canvas.renew() }
         let known = Set(plan.ids).union(new.threads.map(\.id))
         func byNow<Value>(_ all: [BoardID: Value]) -> [BoardID: Value] {
@@ -426,6 +426,7 @@ public final class BoardView: NSView {
         isPlacing = false
         placeWork()
         canvas.needsDisplay = true
+        owner?.boardDidLook(self)
     }
 
     /// Two fingers, the scroll bars, or the board gliding on after them.
@@ -439,6 +440,7 @@ public final class BoardView: NSView {
         placeWork()
         followHand()
         canvas.needsDisplay = true
+        owner?.boardDidLook(self)
     }
 
     /// The hand drags the board, or holds something at its edge.
@@ -748,8 +750,11 @@ public final class BoardView: NSView {
 
 extension BoardView: NSViewToolTipOwner {
     public func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData: UnsafeMutableRawPointer?) -> String {
+        let hit = plan.hit(point, camera)
+        // What has no name on it says it at any size.
+        if case .thing(let id) = hit, let index = plan.index(of: id), case .drawing(let drawing) = contents.things[index].face, drawing.isAlwaysDrawn { return drawing.name }
         guard camera.zoom < readable else { return "" }
-        switch plan.hit(point, camera) {
+        switch hit {
         case .thing(let id): return plan.index(of: id).map { contents.things[$0].spokenName } ?? ""
         case .thread(let id): return spokenName(ofThread: id) ?? ""
         case .ground: return ""

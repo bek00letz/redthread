@@ -50,6 +50,7 @@ struct Finder {
             readVerb(index, saying)
             readSense(index, saying)
             readBeside(index, saying)
+            readAfter(index, saying)
             readThere(index, saying)
         }
         // The same words are found once. The first rule that took them knows best.
@@ -80,6 +81,14 @@ struct Finder {
             && tokens[index].gap.allSatisfy { $0.isWhitespace || $0 == "-" }
     }
 
+    /// "Narrow, freckled, slightly crooked": whether a word goes on with the describing words before a comma.
+    private func joinsList(_ index: Int) -> Bool {
+        guard tokens.indices.contains(index), index > 0, tokens[index].stretch == tokens[index - 1].stretch, tokens[index].gap == ", " else { return false }
+        var next = index
+        while isAdverb(next), joins(next + 1) { next += 1 }
+        return [index - 1, next].allSatisfy { has("describing", $0) || has("colour", $0) }
+    }
+
     private func text(_ words: ClosedRange<Int>) -> String { page.passage(words: words).quote.string }
 
     // MARK: How it is said
@@ -106,6 +115,22 @@ struct Finder {
             let isTagged = all.contains { has("claim", $0) || has("speak", $0) }
             return stretch.telling == .spoken && !isTagged ? .said(by: nil) : .told
         }
+    }
+
+    /// Whether a "not" stands before some words that somebody else picked out: "tall" from "was not tall".
+    func isDenied(_ first: Int) -> Bool {
+        var at = first - 1
+        while at >= 0, joins(at + 1), first - at < 5, !has("boundary", at) {
+            if has("not", at) { return true }
+            at -= 1
+        }
+        return false
+    }
+
+    /// Whether words that somebody else picked out are told as already past: "had been a baker", "used to smoke", "once".
+    func isToldAsPast(_ words: ClosedRange<Int>) -> Bool {
+        page.stretch(of: words.lowerBound).contains { has("earlier", $0) }
+            || (max(page.stretch(of: words.lowerBound).lowerBound, words.lowerBound - 2)...words.upperBound).contains { isBeen($0) || has("used", $0) && has("to", $0 + 1) }
     }
 
     /// Whether the claim has a subject of its own after an "and": "and people said", not "or said she did".
@@ -147,6 +172,18 @@ struct Finder {
         if let first = page.stretches.indices.first(where: { page.stretches[$0].isQuoted }), result[first] == nil,
            Set(result.values).count == 1 { result[first] = result.values.first }
         return result
+    }
+
+    /// Whether these words are who says something here: "said Mara", or "Mara said that Tom had left", where Tom isn't.
+    /// - Parameter aloud: between quotation marks beside it.
+    func isSaying(_ index: Int, aloud: Bool) -> Bool {
+        guard let name = tokens[index].person else { return false }
+        return page.stretch(of: index).contains { verb in
+            guard has("speak", verb) || !aloud && has("claim", verb), !aloud || isTag(verb) else { return false }
+            if verb + 1 == index, joins(index), isTag(verb) { return true }
+            if case .one(.item(name.item))? = subject(of: verb) { return verb > index }
+            return false
+        }
     }
 
     // MARK: Whose it is
@@ -283,7 +320,7 @@ struct Finder {
     /// Nil for "her daughter's black".
     private func possessor(before index: Int) -> (owner: Owner?, at: Int)? {
         var at = index - 1
-        while at >= 0, joins(at + 1), index - at < 7 {
+        while at >= 0, joins(at + 1) || joinsList(at + 1), index - at < 7 {
             if isSomebodyElses(at) { return nil }
             if tokens[at].name != nil { return tokens[at].isPossessive ? (named(at), at) : nil }
             if let group = page.value("possessive", at) { return (pronoun(group, at), at) }
@@ -315,9 +352,12 @@ struct Finder {
         return last
     }
 
-    /// The same for a thing with several describing words: "a stout, well-grown girl".
+    /// The same for a thing with several describing words: "a stout, well-grown girl", "a narrow, freckled, slightly crooked face".
     private func endOfThing(_ start: Int) -> Int {
-        let last = end(from: start), next = last + 1
+        var last = end(from: start)
+        while !(start...last).contains(where: isThing), joinsList(last + 1), case let more = end(from: last + 1), !(last + 1...more).contains(where: isThing),
+              joinsList(more + 1) { last = more }
+        let next = last + 1
         guard !(start...last).contains(where: isThing), tokens.indices.contains(next), tokens[next].stretch == tokens[start].stretch, tokens[next].gap == ", ",
               !hasAny(["article", "possessive", "subject", "boundary", "preposition"], next), tokens[next].name == nil else { return last }
         let more = end(from: next)
@@ -792,6 +832,33 @@ struct Finder {
                   !(start...thing).contains(where: { has("preposition", $0) || has("not", $0) || has("passing", $0) || tokens[$0].name != nil || isSomebodyElses($0) }) else { continue }
             take(start...thing, of: owner, .person, .looks, saying)
         }
+    }
+
+    /// "He stood there for a while; a short, broad man, built like a barrel." What ends a sentence in which nobody else is.
+    private mutating func readAfter(_ index: Int, _ saying: Saying) {
+        let sentence = page.stretch(of: index), first = sentence.lowerBound
+        guard has("article", index), !has("definite", index), index > first + 1, tokens[index].gap.contains(where: { ",;:-–—".contains($0) }),
+              !page.stretches[tokens[index].stretch].isQuoted, let owner = owner(first), kind(of: owner) == .person else { return }
+        // Whoever stands, sits or waits does nothing to anybody who could be meant instead: "he saw him at once, a tall man".
+        var verb = first + 1
+        while verb < index, isAdverb(verb), !has("not", verb) { verb += 1 }
+        guard has("posture", verb), !(verb..<index).contains(where: { at in
+            hasAny(["someone", "being", "job", "kin", "possessive", "object", "subject", "and"], at) || tokens[at].person != nil || People.isStranger(page, at)
+        }) else { return }
+        var head = index + 1
+        while head < sentence.upperBound, !has("being", head), isAdverb(head) || has("describing", head) || has("colour", head), joins(head + 1) || joinsList(head + 1) { head += 1 }
+        guard has("being", head), head > index + 1 else { return }
+        // "A tall woman", said of a he, is somebody else.
+        if let group = page.value("someone", head), !group.isEmpty {
+            guard page.value("subject", first).map({ $0 == group || $0 == "i" }) ?? people.may(owner, be: group) else { return }
+        }
+        var last = head
+        if head < sentence.upperBound {
+            // "A short man, built like a barrel" ends there. "A short man, tired and wet, came in" is about somebody else.
+            guard tokens[head + 1].gap == ", ", has("built", head + 1) || ends(head + 1, "past"), (head + 2...sentence.upperBound).allSatisfy({ joins($0) }) else { return }
+            if has("built", head + 1) { last = sentence.upperBound }
+        }
+        take(index...last, of: owner, .person, .looks, saying)
     }
 
     /// "With his crooked nose, Oskar": inside what comes before the comma.

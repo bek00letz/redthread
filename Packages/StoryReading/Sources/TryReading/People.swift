@@ -13,7 +13,7 @@ import StoryReading
     }
 
     /// Every model that can be measured, by the name it is asked for with. Another one is another row.
-    private static let models: [String: @Sendable () -> ReadingModel] = ["apple": { ReadingModel(.apple, asksForTies: true) }]
+    private static let models: [String: @Sendable () -> ReadingModel] = ["apple": { ReadingModel(.apple, for: Set(ReadingJob.allCases)) }]
 
     private struct Found: Encodable {
         var cards: [Card] = []

@@ -44,9 +44,7 @@ public struct OnlineModel: LanguageModel {
     }
 
     private func ask(_ question: OnlineQuestion, _ book: String) async throws -> String {
-        let key: ServiceKey?
-        do { key = try await keys.key(for: service.address) } catch { throw error == .ofAnotherBuild ? OnlineProblem.keyOfAnotherBuild : .keyNotRead }
-        guard let key else { throw OnlineProblem.noKey }
+        let key = try await key()
         // The last moment. Since the question was put together it may have stood in line, and the keychain may have asked.
         guard Asking.mayGo() else { throw ModelProblem.notAsked }
         let errand = Errand(book: book, job: job, chapters: Asking.chapters)
@@ -55,6 +53,15 @@ public struct OnlineModel: LanguageModel {
         case .problem(let problem): throw problem
         case .models, .yeses, .sent, .done: throw OnlineProblem.failed
         }
+    }
+
+    /// A program on this Mac has none, so nobody looks in the keychain.
+    private func key() async throws(OnlineProblem) -> ServiceKey? {
+        if service.program != nil { return nil }
+        let key: ServiceKey?
+        do { key = try await keys.key(for: service.address) } catch { throw error == .ofAnotherBuild ? .keyOfAnotherBuild : .keyNotRead }
+        guard let key else { throw .noKey }
+        return key
     }
 }
 
@@ -67,7 +74,7 @@ extension ModelProblem {
         case .tooLong: .tooLong
         case .cutOff, .unreadable: .unreadable
         case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
-             .modelGone, .noYes, .amountReached, .otherAddress, .notNoted, .noHelper, .failed: .unavailable
+             .modelGone, .noYes, .amountReached, .otherAddress, .notNoted, .noHelper, .failed, .notOpen, .noRoom: .unavailable
         }
     }
 }

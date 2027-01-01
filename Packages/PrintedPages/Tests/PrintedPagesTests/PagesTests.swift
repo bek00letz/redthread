@@ -181,6 +181,17 @@ import Testing
         #expect(pages.lines(pages.first).suffix(3) == ["One.", "* * *", "Two."])
     }
 
+    /// ⇧Return is no new paragraph, so the line is neither set in nor set apart.
+    @Test(arguments: [PageDesign.book(.a5), .manuscript(.a4)]) func aLineIsNoParagraph(_ design: PageDesign) throws {
+        var book = Book()
+        try book.add("Low water", "One.", "The door was shut.\u{2028}She knocked twice.", "Nobody came.")
+        let pages = try PrintedPages(book.project, design: design), lines = pages.first.lines.suffix(3).map { $0 }
+        #expect(pages.lines(pages.first).suffix(3).map { $0.trimmingCharacters(in: .newlines) } == ["The door was shut.", "She knocked twice.", "Nobody came."])
+        #expect(lines[0].text == lines[1].text && lines[1].text != lines[2].text)
+        #expect(lines[0].x > 0 && lines[1].x == 0 && lines[2].x == lines[0].x)
+        #expect(abs(lines[1].y - lines[0].y - pages.design.leading) < 0.01)
+    }
+
     @Test func numbersAndTitlePage() throws {
         var book = Book()
         try book.add("Low water", "One.")

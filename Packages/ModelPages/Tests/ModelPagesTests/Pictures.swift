@@ -11,7 +11,7 @@ import Testing
 /// Pictures for looking at, only when a folder for them is named.
 @Suite("Pictures of the models’ pages", .enabled(if: ProcessInfo.processInfo.environment["BOARD_PICTURES"] != nil), .serialized) @MainActor
 struct Pictures {
-    private static let long = AddedModel(OnlineCard(id: "long", name: "tarrow-labs/lamplighter-instruct-extended-thinking-preview-2026-12-14"), at: Invented.copy, isGoodForTies: false)
+    private static let long = AddedModel(OnlineCard(id: "long", name: "tarrow-labs/lamplighter-instruct-extended-thinking-preview-2026-12-14"), at: Invented.copy, isGoodForChapters: false)
 
     /// Adding a model empties itself as soon as its page goes, and the next picture is of the same one.
     private static var kept: [Shown] = []
@@ -68,15 +68,54 @@ struct Pictures {
         try keep("2-key-works-larger-text", scale: 26 / 17) { AddModelPage(works) }
     }
 
+    @Test func aProgramOnThisMac() async throws {
+        let bench = Bench()
+        func models(isThere: Bool = true) -> Models {
+            Models(helper: bench.helper, keys: bench.keys, apple: Invented.apple, programs: Programs(memory: 16 << 30, isThere: { _ in isThere }, open: { _ in true }), defaults: bench.defaults)
+        }
+        let list = [("lamp:8b", 5_200_000_000, ""), ("lamp:14b", 9_300_000_000, ""), ("huge:30b", 19_000_000_000, ""), ("lamp:400b-cloud", 384, #","remote_host":"https://ollama.com:443""#)]
+            .map { #"{"name":"\#($0)","size":\#($1)\#($2)}"# }.joined(separator: ",")
+        let studio = #"{"type":"llm","key":"tarrow/lamp-8b","display_name":"Lamp 8B","size_bytes":4600000000,"max_context_length":131072}"#
+        bench.helper.answer { request in
+            (200, request.httpMethod == "GET" ? "{\"models\":[\(request.url!.path() == "/api/tags" ? list : studio)]}" : #"{"message":{"content":"\#(Invented.good)"},"done":true,"done_reason":"stop"}"#)
+        }
+        func looked(_ models: Models) async throws -> Adding {
+            let adding = Adding(models) {}, looking = Task { await adding.lookAround() }
+            try await wait { adding.programs.allSatisfy { $0.standing != .looking } }
+            looking.cancel()
+            return adding
+        }
+        let open = try await looked(models())
+        try keep("1-add-a-model-programs") { AddModelPage(open) }
+        try keep("1-add-a-model-programs-largest-text", scale: 37 / 17) { AddModelPage(open) }
+        for service in Service.onThisMac {
+            let adding = try await looked(models())
+            adding.press(service)
+            try keep("2-\(service.name)") { AddModelPage(adding) }
+            guard adding.found.count > 2 else { continue }
+            adding.choose(adding.found[2].id)
+            try keep("2-\(service.name)-too-big") { AddModelPage(adding) }
+        }
+        bench.helper.answer { _ in throw URLError(.cannotConnectToHost) }
+        let closed = try await looked(models()), missing = try await looked(models(isThere: false))
+        try keep("1-add-a-model-programs-closed") { AddModelPage(closed) }
+        try keep("1-add-a-model-programs-missing") { AddModelPage(missing) }
+        let model = AddedModel(OnlineCard(id: "lamp:8b", place: .thisMac), at: Service.onThisMac[0]), reading = Bench(model).models
+        reading.state.note(.notOpen, model.service.address, model: model.card.id, book: "book-1")
+        try keep("5-not-open", width: 300, isPanel: true) { ModelStrip(ModelStrip.Content(reading, Invented.book, nil), Invented.book, reading) { _ in }.padding(20) }
+        try keep("4-settings-on-this-mac") { ModelsSettings(reading) }
+    }
+
     @Test func theQuestion() throws {
-        let models = Bench(Invented.sonnet).models, consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting.ties!)
+        let models = Bench(Invented.sonnet).models, consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting[.ties]!)
         func page(_ consent: Consent, showing question: ModelQuestion? = nil, problem: OnlineProblem? = nil) -> ConsentPage {
             ConsentPage(consent, Invented.waiting, models, example: { nil }, showing: question, problem: problem, onDone: { _ in }, onCancel: {})
         }
         try keep("3-the-yes") { page(consent) }
         try keep("3-the-yes-unknown-service-long-name") {
-            page(Consent(Book(id: "b", title: "The Salt Ferry, or What the Tide Left on the Steps of Marrow End"), to: Self.long, for: [.names, .ties], Invented.waiting.ties!), problem: .notNoted)
+            page(Consent(Book(id: "b", title: "The Salt Ferry, or What the Tide Left on the Steps of Marrow End"), to: Self.long, for: [.names, .ties], Invented.waiting[.ties]!), problem: .notNoted)
         }
+        try keep("3-the-yes-google") { page(Consent(Invented.book, to: AddedModel(OnlineCard(id: "models/gemini-9-lamp"), at: Invented.google), for: [.ties], Invented.waiting[.ties]!)) }
         var again = consent
         again.reason = .anotherFile
         try keep("3-the-yes-for-a-copy") { page(again) }
@@ -93,7 +132,7 @@ struct Pictures {
         let key = ServiceKey(Invented.secret, for: Invented.anthropic.address)!
         for (book, title) in [("book-1", "The Salt Ferry"), ("book-2", "Three Bells")] {
             _ = try await bench.helper.send(.sayYes(book: book, Invented.anthropic, words: 100_000))
-            models.remember(Book(id: book, title: title), Invented.anthropic.address)
+            models.remember(Book(id: book, title: title), Invented.anthropic.address, for: [.names, .ties])
         }
         for (job, chapters) in [("ties", 41), ("names", 3)] {
             for chapter in 0..<chapters {
@@ -134,7 +173,14 @@ struct Pictures {
         try keep("5-read-what-changed", width: 300, isPanel: true) {
             let bench = Bench(Invented.sonnet)
             bench.models.choose(.apple, for: .names)
-            return strip(bench, ReadingAmounts(ties: ReadingAmount(chapters: 3, words: 7_120, questions: 3, tokens: 15_440), chapters: 3))
+            return strip(bench, ReadingAmounts([.ties: ReadingAmount(chapters: 3, words: 7_120, questions: 3, tokens: 15_440)], chapters: 3))
+        }
+        for (name, width, scale) in [("5-read-something-new", 300.0, 1.0), ("5-read-something-new-largest-text", 260, 37.0 / 17)] {
+            try keep(name, width: width, isPanel: true, scale: scale) {
+                let bench = Bench(Invented.sonnet)
+                bench.models.remember(Invented.book, Invented.anthropic.address, for: [.names, .ties])
+                return strip(bench, ReadingAmounts([.facts: ReadingAmount(chapters: 3, words: 7_120, questions: 3, tokens: 15_440)], chapters: 3))
+            }
         }
         for (name, problem) in [("no-credit", OnlineProblem.noCredit), ("wrong-key", .wrongKey), ("offline", .offline), ("model-gone", .modelGone), ("twice-as-much", .amountReached)] {
             try keep("5-\(name)", width: 300, isPanel: true) { strip(Bench(Invented.sonnet), Invented.waiting, problem) }

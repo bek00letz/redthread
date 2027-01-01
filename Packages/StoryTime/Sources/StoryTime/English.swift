@@ -38,7 +38,14 @@ extension TimeLanguage {
             Rule(.later, "$many $after STOP"), Rule(.earlier, "$many $before STOP"),
             Rule(.later, "the $one $after STOP"), Rule(.earlier, "the $one $before STOP"),
             Rule(.laterThan, "the $one $after"), Rule(.earlierThan, "the $one $before"), Rule(.earlier, "the $previous $one"),
-        ]
+            // "Three days after this" is counted from what was just told.
+            Rule(.later, "the $one following STOP"), Rule(.later, "START $after $n $unit END"), Rule(.later, "START $after a|an $one END"),
+            Rule(.later, "at the end of $n $unit END"), Rule(.later, "at the end of a|an $one END"),
+            Rule(.later, "$many had? passed|elapsed|went by? STOP"),
+        ] + amounts.flatMap { amount in
+            // "Three weeks passed." Not "since the fire", which is another place to count from.
+            [" $after this", " had? passed|elapsed|went by? STOP", " had? passed|elapsed|went by? before|and|when"].map { Rule(.later, amount + $0) }
+        }
     }()
 
     public static let english = TimeLanguage(
@@ -87,7 +94,23 @@ extension TimeLanguage {
             "back": list("back"),
             "next": list("next following"),
             "previous": list("previous preceding"),
-            "that": list("that same this"),
+            // 1 marks the word for the time it is now, which is not the time already spoken of.
+            "that": ["that": 0, "same": 0, "this": 1],
+
+            // Where a scene tells of these, nobody can count on that it ends on the day it began.
+            "lapse": list("days nights week weeks fortnight month months year years decade decades tomorrow morrow"),
+            "morrow": list("morrow"),
+            // Above papers that go on from a chapter before.
+            "continued": list("continued cont"),
+            // Where a scene, an entry or a letter begins.
+            "short": list("hour hours minute minutes moment moments second seconds while"),
+            // Words that may stand in "Ulm, the morning of 3 May, later" without making a sentence of it.
+            "headWord": list("the a of at in on to from by near for and or before after close early late end same later continued cont etc "
+                + "day night written noon midnight ad"),
+            "paper": list("letter telegram diary journal log memorandum note report cutting gazette message email notebook logbook postcard"),
+            // After these, a time may be one that was planned, or somebody else's.
+            "plan": list("would should could might must shall may intended meant promised expected hoped planned wanted wished arranged "
+                + "agreed decided resolved determined refused ordered due going until till unless who whom whose which"),
 
             // Ages.
             "yearword": list("year years"),
@@ -191,6 +214,14 @@ extension TimeLanguage {
             // Distances
             Rule(.next, "$next $part"),
             Rule(.next, "$next $one"),
+            Rule(.next, "the $part $after STOP"), Rule(.next, "the $part following STOP"), Rule(.next, "on|upon the $morrow"),
+            Rule(.next, "$next $weekday"),
+            Rule(.soon, "not very? long $after STOP"), Rule(.soon, "not very? long $after this|that"), Rule(.soon, "not very? long $later"),
+            Rule(.soon, "soon|shortly $after STOP"), Rule(.soon, "soon|shortly $after this|that"), Rule(.soon, "soon|shortly $later"),
+            Rule(.soon, "START $after this|that END"),
+            Rule(.soon, "$rough? $n $short $later"), Rule(.soon, "a|an few? $short $later"), Rule(.soon, "half an $short $later"),
+            Rule(.soon, "some|several $short $later"), Rule(.soon, "START $short $later"), Rule(.soon, "a|an $short or $n $later"),
+            Rule(.soon, "some time $later"), Rule(.soon, "a little $later"),
             Rule(.same, "$that $part"),
             Rule(.same, "$that $season"),
             Rule(.same, "$that $one"),

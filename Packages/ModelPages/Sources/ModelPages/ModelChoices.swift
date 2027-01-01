@@ -1,19 +1,38 @@
 import Foundation
 import OnlineModels
+import StoryReading
 
 /// Something a model does for the author. Only what the app really asks a model is here, so nobody chooses for nothing.
-public enum Job: String, Codable, CaseIterable, Hashable, Sendable {
-    case names, ties
+public typealias Job = ReadingJob
 
-    /// "Names by Apple’s model"
-    public var name: String { switch self { case .names: "Names"; case .ties: "Ties between people" } }
+extension Job {
+    public var name: String {
+        switch self {
+        case .names: "Names"
+        case .ties: "Ties between people"
+        case .facts: "Facts about people and places"
+        }
+    }
+    /// "Names by Apple’s model, ties and facts by plain rules"
+    var shortName: String { rawValue }
     var needs: String {
         switch self {
         case .names: "Who and where, a few paragraphs at a time"
         case .ties: "Who is what to whom, chapter by chapter"
+        case .facts: "What the text says about them, chapter by chapter"
         }
     }
-    /// The one on this Mac was measured, and gets too many ties wrong. Each would be a question the author has to answer.
+    /// "It would look for …"
+    var looksFor: String {
+        switch self {
+        case .names: "who and where is in the book"
+        case .ties: "who is what to whom"
+        case .facts: "what the text says about people and places"
+        }
+    }
+    /// How often the same words may go for it. A name that was missed is looked for once more.
+    var times: Int { self == .names ? 2 : 1 }
+    /// The one on this Mac was measured, and is poor at reading chapters. Each mistake would be a question the author has to answer.
     var canBeApples: Bool { self == .names }
 }
 
@@ -21,13 +40,30 @@ public enum Job: String, Codable, CaseIterable, Hashable, Sendable {
 public struct AddedModel: Codable, Hashable, Identifiable, Sendable {
     public var service: Service
     public var card: OnlineCard
-    /// What the try-out showed.
-    public var isGoodForTies: Bool
+    /// What the try-out showed: it can say what is in a page, and copies its words. Without that it only does names.
+    public var isGoodForChapters: Bool
 
-    public init(_ card: OnlineCard, at service: Service, isGoodForTies: Bool = true) { (self.card, self.service, self.isGoodForTies) = (card, service, isGoodForTies) }
+    public init(_ card: OnlineCard, at service: Service, isGoodForChapters: Bool = true) { (self.card, self.service, self.isGoodForChapters) = (card, service, isGoodForChapters) }
+
+    /// Ties were the first thing that was asked about whole chapters, and files on people's Macs say it that way.
+    private enum CodingKeys: String, CodingKey { case service, card, isGoodForChapters = "isGoodForTies" }
+
+    func isGood(for job: Job) -> Bool { job == .names || isGoodForChapters }
 
     public var id: String { "\(service.address)#\(card.id)" }
-    public var name: String { card.name }
+    public var name: String { card.title }
+
+    /// Nothing leaves this Mac when it reads, so it reads by itself, as Apple's does, and needs no yes.
+    public var isOnThisMac: Bool { service.program != nil && card.place == .thisMac }
+    /// "On this Mac, Ollama"
+    var whereabouts: String {
+        let place = switch service.program == nil ? .online : card.place {
+        case .thisMac: "On this Mac"
+        case .thisMacOrAnother: "On this Mac or another of yours"
+        case .online, nil: "Online"
+        }
+        return "\(place), \(service.name)"
+    }
 }
 
 public enum ModelChoice: Codable, Hashable, Sendable {
@@ -62,7 +98,7 @@ public struct ModelChoices: Codable, Hashable, Sendable {
         case .nobody: .nobody
         case .added(let id):
             // Chosen for everything, it does what it was found good for. Chosen for this job, it does it.
-            model(id).map { job == .ties && !$0.isGoodForTies && jobs[job] == nil ? .nobody : .added(id) } ?? .nobody
+            model(id).map { !$0.isGood(for: job) && jobs[job] == nil ? .nobody : .added(id) } ?? .nobody
         }
     }
 
@@ -71,7 +107,12 @@ public struct ModelChoices: Codable, Hashable, Sendable {
 
     /// The first one does everything from now on, because that is what somebody adds it for. Another one only stands ready.
     public mutating func add(_ model: AddedModel) {
-        if let index = added.firstIndex(where: { $0.id == model.id }) { added[index] = model } else { added.append(model) }
+        var model = model
+        if let index = added.firstIndex(where: { $0.service.address == model.service.address && $0.card.bareID == model.card.bareID }) {
+            // The service writes it another way now. What it does and its answers go by the name it had.
+            if added[index].id != model.id { (model.card.id, model.card.name) = (added[index].card.id, added[index].card.name) }
+            added[index] = model
+        } else { added.append(model) }
         if case .added = everything { return }
         everything = .added(model.id)
     }
@@ -103,9 +144,14 @@ public struct ModelChoices: Codable, Hashable, Sendable {
             // What is left of it stays on one line: a hyphen that doesn't break, and nothing breaks beside the dots.
             return (whole.prefix(longest / 2) + "\u{2060}…\u{2060}" + whole.suffix(longest - longest / 2 - 1)).replacing("-", with: "\u{2011}")
         }
-        let names = doing(.names), ties = doing(.ties)
-        if names == ties { return names == .nobody ? "Read by plain rules only" : "Read by \(name(names))" }
-        func part(_ job: String, _ choice: ModelChoice) -> String { "\(job) by \(choice == .nobody ? "plain rules" : name(choice))" }
-        return "\(part("Names", names)), \(part("ties", ties))"
+        // Jobs that one of them does stand together.
+        var all: [(who: ModelChoice, jobs: [String])] = []
+        for job in Job.allCases {
+            let who = doing(job)
+            if let index = all.firstIndex(where: { $0.who == who }) { all[index].jobs.append(job.shortName) } else { all.append((who, [job.shortName])) }
+        }
+        if all.count == 1 { return all[0].who == .nobody ? "Read by plain rules only" : "Read by \(name(all[0].who))" }
+        let words = all.map { "\($0.jobs.joined(separator: " and ")) by \($0.who == .nobody ? "plain rules" : name($0.who))" }.joined(separator: ", ")
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 }
