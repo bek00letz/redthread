@@ -287,9 +287,11 @@ final class CardPage: NSViewController {
     @objc private func showMore() { NSMenu.open(moreItems, below: more) }
 
     private var moreItems: [NSMenuItem] {
-        var corrections = (card?.corrections ?? []).map { correction in NSMenuItem.doing(correction.title) { [weak self] in self?.onCorrect(correction.answer) } }
-        if let card, let title = card.sameAs {
-            corrections.insert(.doing(title) { [weak self] in self.map { $0.onSameAs(card.id, $0.more, $0.more.bounds) } }, at: 0)
+        let corrections = (card?.corrections ?? []).map { correction in
+            NSMenuItem.doing(correction.title) { [weak self] in
+                guard let self else { return }
+                if case .sameAs(let id) = correction.answer { onSameAs(id, more, more.bounds) } else { onCorrect(correction.answer) }
+            }
         }
         // Who has no name of their own has no corrections either.
         let rename = onRename.flatMap { rename in card.map { card in [NSMenuItem.doing("Rename everywhere…", symbol: "pencil") { rename(card.id) }] } } ?? []

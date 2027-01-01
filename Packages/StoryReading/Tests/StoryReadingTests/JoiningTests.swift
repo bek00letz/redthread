@@ -231,7 +231,11 @@ struct JoiningTests {
 
     @Test func aCardOffersWhomSomebodyIsTheSameAs() async throws {
         let reader = try await open(), reading = try #require(reader.reading)
-        #expect(try card("Mika", reader).sameAs == "This is the same person as…" && card("Merrow", reader).sameAs == "This is the same as…")
+        #expect(try card("Mika", reader).corrections.map(\.title) == [
+            "This is a place", "This is the same person as…", "Somebody else is called Mika too…", "This is no person and no place",
+        ])
+        // Somebody of whom nobody knows more than one mention.
+        #expect(try card("Merrow", reader).corrections.map(\.title) == ["This is a person", "This is a place", "This is the same as…", "This is no person and no place"])
         #expect(Set(reading.sameAs(try id("Mika", reader)) { _ in "" }.map(\.name)) == ["Микан", "Tom", "Merrow"], "And no place")
         // The only place there is can be nobody but the one whose kind is open.
         #expect(reading.sameAs(try id("Larkhouse", reader)) { _ in "" }.map(\.name) == ["Merrow"])

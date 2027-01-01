@@ -20,8 +20,6 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
     public let question: CardQuestion?
     /// What the author can say about whoever this is.
     public let corrections: [Correction]
-    /// "This is the same person as…", if there is anybody else it could be. Whom is for `BookReading.sameAs(_:chapter:)`.
-    public let sameAs: String?
     /// What selected words can be added as.
     public let kinds: [Choice]
 
@@ -98,6 +96,8 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
             case facts([FactAnswer]), who(AuthorAnswer), family(FamilyAnswer)
             /// Show the places where the name stands: `BookReader.separation(of:)`.
             case tellApart(ItemID)
+            /// Whom is still to be chosen, from `BookReading.sameAs(_:chapter:)`.
+            case sameAs(ItemID)
             /// These two are one, or everybody with this name is if there is no second: `BookReader.join(_:with:)`.
             case join(ItemID, with: ItemID?)
         }
@@ -249,8 +249,6 @@ extension StoryCard {
         let gone = lost.filter { $0.about == entity.id }.map { Row.lost(LostWords($0, in: reading, isOnCard: true)) }
         self.rows = rows + (gone.isEmpty ? [] : [.heading(CardWords.gone)] + gone)
 
-        // Of several with one name, each of the others has a line of its own below.
-        sameAs = shared == nil ? reading.sameAsTitle(entity.id) : nil
         // Who is only known by words such as "her father" is not known by a name that could be settled everywhere.
         // Of several with one name, only that can be said of the name: which one is which.
         if let shared {
@@ -260,19 +258,20 @@ extension StoryCard {
                 + (others.count == 1 ? [] : [Correction(title: "They are all one \(thing)", answer: .join(entity.id, with: nil))])
             return
         }
+        // Each line is something the author says. None may read as if the app had found it out.
         let this = name
-        corrections = !entity.isNamed ? [] : [
-            known == nil || entity.mentions.count < 2 ? nil : Correction(
-                title: "This is \(CardWords.several(reading.record.signsOfSeveral(entity.id).count, isPlace: known == .place).lowercased())…", answer: .tellApart(entity.id)
-            ),
-            entity.kind == .known(.person) ? nil : Correction(title: "This is a person", answer: .who(.kind(entity.label, .person, in: entity.world))),
-            entity.kind == .known(.place) ? nil : Correction(title: "This is a place", answer: .who(.kind(entity.label, .place, in: entity.world))),
-            Correction(title: "This is no person and no place", answer: .who(.notAName(entity.label, in: entity.world))),
-        ].compactMap { $0 } + family.map { one in
+        corrections = !entity.isNamed ? [] : family.map { one in
             let sides = CardWords.sides(reading.entity(one.id).map(reading.title) ?? "", this, one.relative)
             let names = [one.tie.one, one.tie.two].map { reading.entity($0)?.label ?? "" }
             return Correction(title: "\(sides.who) isn’t \(sides.what)", answer: .family(FamilyAnswer(one.tie, called: names, isTrue: false)))
-        }
+        } + [
+            entity.kind == .known(.person) ? nil : Correction(title: "This is a person", answer: .who(.kind(entity.label, .person, in: entity.world))),
+            entity.kind == .known(.place) ? nil : Correction(title: "This is a place", answer: .who(.kind(entity.label, .place, in: entity.world))),
+            reading.sameAsTitle(entity.id).map { Correction(title: $0, answer: .sameAs(entity.id)) },
+            // With a single place there is nothing to tell apart. How many they are is said on the page that opens.
+            known == nil || entity.mentions.count < 2 ? nil : Correction(title: CardWords.another(entity.label, isPlace: known == .place), answer: .tellApart(entity.id)),
+            Correction(title: "This is no person and no place", answer: .who(.notAName(entity.label, in: entity.world))),
+        ].compactMap { $0 }
     }
 
     /// That this is more than one, for where two things said of them don't match.

@@ -98,7 +98,7 @@ final class PeopleTests: AppTestCase {
     func testTwoAreToldApartAndAreOneAgain() {
         launch("apart", cast)
         open("Tobin")
-        correct("This is two people")
+        correct("Somebody else is called")
         assertComes(places, "The places")
         XCTAssertFalse(keepApart.isEnabled, "There is nothing to keep yet")
         // Return opens a chapter, and 2 gives the chosen one to the other one.
@@ -123,7 +123,7 @@ final class PeopleTests: AppTestCase {
     func testWritingAndEscapeKeepNothing() {
         launch("apart quiet", cast)
         open("Tobin")
-        correct("This is two people")
+        correct("Somebody else is called")
         assertComes(places, "The places")
         app.typeKey(.downArrow, modifierFlags: [])
         app.typeText("2")
@@ -136,7 +136,7 @@ final class PeopleTests: AppTestCase {
         assertComes(card, "The card")
         // The keyboard was on the page. Now it is here, so a number is an answer and no letter in the book.
         let words = text
-        correct("This is two people")
+        correct("Somebody else is called")
         assertComes(places, "The places")
         app.typeText("2")
         XCTAssertEqual(text, words, "A number was written into the book")

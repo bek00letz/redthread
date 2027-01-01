@@ -324,7 +324,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
             case .who(let answer): try reader?.keep(answer)
             case .family(let answer): try reader?.keep(answer)
             case .join(let id, let other): try reader?.join(id, with: other)
-            case .tellApart: break
+            case .tellApart, .sameAs: break
             }
         }
     }

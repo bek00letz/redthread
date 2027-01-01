@@ -63,6 +63,9 @@ enum CardWords {
         }
     }
 
+    /// Said of somebody whose name another one has too.
+    static func another(_ name: String, isPlace: Bool) -> String { "\(isPlace ? "Another place" : "Somebody else") is called \(name) too…" }
+
     /// "two"
     static func number(_ count: Int) -> String {
         let words = NumberFormatter()

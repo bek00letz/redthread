@@ -154,7 +154,7 @@ Keep all three, because dragging means something different in each:
 
 ### 8. Correcting the app
 **Two people merged**
-1. On the card, choose "This is two people".
+1. On the card, choose "Somebody else is called … too".
 2. Sentences appear in two suggested piles. Move the wrong ones.
 3. Name the second person. The app remembers this through every later reading.
 
