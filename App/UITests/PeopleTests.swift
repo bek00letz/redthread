@@ -81,12 +81,11 @@ final class PeopleTests: AppTestCase {
         assertComes(question, "A question")
         XCTAssertEqual(question.value as? String, "Is this about Tobin?")
         window.buttons["Someone else…"].firstMatch.click()
-        let other = app.menuItems["Greta Holm"].firstMatch
-        assertComes(other, "Somebody else in the menu")
-        // The menu bar has a Tobin as well, under "Told by". Only what can be clicked is in the menu that is open.
+        // The menu bar has the same names, under "Told by". Only what can be clicked is in the menu that is open.
+        let other = item(inOpenMenu: NSPredicate(format: "title == 'Greta Holm'"), "Somebody else")
         XCTAssertFalse(app.menuItems.matching(NSPredicate(format: "title == 'Tobin'")).allElementsBoundByIndex.contains { $0.frame.width > 0 && $0.isHittable },
                        "Whoever was asked about is in the menu too")
-        other.click()
+        other?.click()
         wait("It isn’t asked any more") { !self.question.exists || self.question.value as? String != "Is this about Tobin?" }
         app.typeKey(.escape, modifierFlags: [])
         assertComes(list, "The list")
@@ -229,7 +228,8 @@ final class PeopleTests: AppTestCase {
         launch("narrator", ["RehearsalSample": "narrator"])
         open("The narrator")
         assertComes(said("green eyes"), "What they say of themselves")
-        correct("This is…")
+        // It is the only thing to say here, so there is no menu with one entry.
+        window.buttons["CardMore"].firstMatch.click()
         assertComes(window.searchFields.firstMatch, "Everybody it can be")
         app.typeText("Mer\r")
         wait("The card is Merrow’s now") { self.window.staticTexts["Merrow"].firstMatch.exists }

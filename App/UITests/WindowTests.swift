@@ -800,15 +800,18 @@ final class WindowTests: AppTestCase {
     /// Whatever is done to several rows, it is done to all of them, and what is for one row can't be chosen.
     func testSeveralRowsAtOnce() {
         launch("several rows", ["RehearsalSample": "novel", "RehearsalLook": "light"])
-        let first = "The crossing", second = "A letter under the chair", third = "Chapter 3"
-        func isAbove(_ first: String, _ second: String) -> Bool { row(first).frame.minY < row(second).frame.minY }
+        // The third has no title, so it is called by its number, and that changes as soon as it is the first.
+        let first = "The crossing", second = "A letter under the chair", third = "Chapter 3", thirdOnTop = "Chapter 1"
+        func isAbove(_ first: String, _ second: String) -> Bool {
+            row(first).exists && row(second).exists && row(first).frame.minY < row(second).frame.minY
+        }
         func selectBoth() {
             row(first).click()
             XCUIElement.perform(withKeyModifiers: .command) { row(second).click() }
         }
         selectBoth()
         app.typeKey(.downArrow, modifierFlags: [.command, .control])
-        wait("Both are below the third, in their order") { isAbove(third, first) && isAbove(first, second) }
+        wait("Both are below the third, in their order") { isAbove(thirdOnTop, first) && isAbove(first, second) }
         app.typeKey(.upArrow, modifierFlags: [.command, .control])
         wait("They are still selected, and go back together") { isAbove(first, second) && isAbove(second, third) }
 
