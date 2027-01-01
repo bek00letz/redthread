@@ -122,6 +122,8 @@ No false alarm in either story (0 of 20 that only look like contradictions), nor
 
 **The second story is no longer unseen.** Its first score showed causes that were then fixed: a letter's "he" given to the woman it was written to, "he sang when he thought they were asleep" taken as a claim, "did not always know" losing its "not", and "small and dark, with grey eyes" read only halfway. The rules changed again after trying some seventy single sentences, and once more after a second agent tried a hundred others. What that agent found is now in the single sentences. The last change moved no number in the tables, and nothing was tuned to the second story again.
 
+**Two more kinds of sentences** are read since the first chapter of a real book: several describing words with commas ("her narrow, freckled, slightly crooked face"), and what a sentence about one person ends with ("He stood there for a while; a short, broad man"). The second only after a verb that does nothing to anybody, such as "stood" or "waited", and with nobody else in the sentence. No number in the tables moved, and in *Pride and Prejudice* the same 118 facts and questions came out as before.
+
 **Both planted pairs in the second story are still missed.** In one the brown eyes belong to a "she" who may be either of two women, so it is a question. The other needs counting: two fingers missing on one hand, three left on the other.
 
 **What got past the checks and is shown as a fact:**
