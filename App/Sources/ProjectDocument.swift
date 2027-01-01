@@ -23,6 +23,8 @@ final class ProjectDocument: NSDocument {
         let number: Int
         let copy: ProjectPackage
         let keeper: FileKeeper
+        /// The journal first. A crash in the middle of the save then finds its way back.
+        let waitForJournal: @Sendable () -> Void
     }
 
     private nonisolated let leaving = Mutex<[Leaving]>([])
@@ -241,13 +243,13 @@ final class ProjectDocument: NSDocument {
         completionHandler: @escaping ((any Error)?) -> Void
     ) {
         guard let session else { return completionHandler(CocoaError(.fileWriteUnknown)) }
-        Task {
-            // The journal first. A crash in the middle of the save then finds its way back.
-            write(await session.snapshot(), to: url, ofType: typeName, for: operation) { [self] error, _ in
-                window?.saveEnded(error)
-                // An autosave that fails says so in the window, where the author is. A sheet would interrupt a sentence.
-                completionHandler(error)
-            }
+        // Nothing may be waited for here. AppKit takes a save only within the call that asks for it, and one that came back later
+        // would wait for itself. Closing the window would then stop the app for good.
+        let copy = session.copyToSave()
+        write(copy.package, to: url, ofType: typeName, for: operation, after: copy.waitForJournal) { [self] error, _ in
+            window?.saveEnded(error)
+            // An autosave that fails says so in the window, where the author is. A sheet would interrupt a sentence.
+            completionHandler(error)
         }
     }
 
@@ -267,15 +269,18 @@ final class ProjectDocument: NSDocument {
         }
     }
 
-    /// - Parameter then: told what AppKit says went wrong, and the original error.
+    /// - Parameters:
+    ///   - waiting: what has to be done before the file is written. Runs away from the main thread and must not need it.
+    ///   - then: told what AppKit says went wrong, and the original error.
     private func write(
         _ copy: ProjectPackage, to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType,
-        then: @escaping ((any Error)?, (any Error)?) -> Void
+        after waiting: @escaping @Sendable () -> Void = {}, then: @escaping ((any Error)?, (any Error)?) -> Void
     ) {
         guard let session else { return then(CocoaError(.fileWriteUnknown), nil) }
         saves += 1
         let number = saves
-        leaving.withLock { $0.append(Leaving(number: number, copy: copy, keeper: operation == .saveToOperation ? session.fileForCopy() : session.file)) }
+        let keeper = operation == .saveToOperation ? session.fileForCopy() : session.file
+        leaving.withLock { $0.append(Leaving(number: number, copy: copy, keeper: keeper, waitForJournal: waiting)) }
         super.save(to: url, ofType: typeName, for: operation) { [self] error in
             // Still there if AppKit gave up before writing.
             leaving.withLock { $0.removeAll { $0.number == number } }
@@ -303,6 +308,7 @@ final class ProjectDocument: NSDocument {
     ) throws {
         guard let leaving = leaving.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else { throw CocoaError(.fileWriteUnknown) }
         unblockUserInteraction()
+        leaving.waitForJournal()
         let isNewPlace = operation == .saveAsOperation || operation == .saveToOperation
         do {
             let saved = try leaving.keeper.write(leaving.copy, to: url, isNewPlace: isNewPlace)
@@ -326,19 +332,28 @@ final class ProjectDocument: NSDocument {
         guard let session, session.isUnnamed else {
             return super.autosave(withImplicitCancellability: isCancellable, completionHandler: completionHandler)
         }
-        Task {
-            do {
-                try await session.saveUnnamed()
-                updateChangeCount(.changeAutosaved)
-                // Written on meanwhile, so there is something to save again.
-                if session.hasUnsavedChanges { updateChangeCount(.changeDone) }
-                window?.saveEnded(nil)
-                completionHandler(nil)
-            } catch {
-                let problem = MessageError(saving: error, name: displayName ?? "")
-                window?.saveEnded(problem)
-                completionHandler(problem)
-            }
+        guard let writing = session.startSavingUnnamed() else { return completionHandler(nil) }
+        nonisolated(unsafe) let completionHandler = completionHandler
+        Task.detached { [self] in
+            let result = await writing.result
+            // Not the main actor: while AppKit waits for this save on the main thread, only this gets through.
+            continueAsynchronousWorkOnMainThread { MainActor.assumeIsolated { self.autosaved(result, completionHandler) } }
+        }
+    }
+
+    private func autosaved(_ result: Result<ProjectPackage, any Error>, _ completionHandler: ((any Error)?) -> Void) {
+        switch result {
+        case .success(let copy):
+            session?.savedUnnamed(copy)
+            updateChangeCount(.changeAutosaved)
+            // Written on meanwhile, so there is something to save again.
+            if session?.hasUnsavedChanges == true { updateChangeCount(.changeDone) }
+            window?.saveEnded(nil)
+            completionHandler(nil)
+        case .failure(let error):
+            let problem = MessageError(saving: error, name: displayName ?? "")
+            window?.saveEnded(problem)
+            completionHandler(problem)
         }
     }
 

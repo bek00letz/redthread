@@ -74,22 +74,42 @@ actor JournalKeeper {
     /// Nil for a project that is only looked at, which has nothing to lose.
     private var journal: RecoveryJournal?
     private var isClosed = false
+    private var newest: State?
+
+    /// The project as it was at one moment. They can get here in another order than they were taken in.
+    struct State: Sendable {
+        /// Higher for each that was taken later.
+        let turn: Int
+        let package: ProjectPackage
+        /// The project's file. Nil if it has no name yet.
+        let url: URL?
+    }
 
     init(_ journal: RecoveryJournal?) { self.journal = journal }
 
-    /// - Parameter url: the project's file. Nil if it has no name yet.
-    func record(_ package: ProjectPackage, for url: URL?) throws {
+    /// Where a later one was here already, that one stays. An older state never lands on top of it.
+    func record(_ state: State) throws {
         if isClosed { return }
+        if let newest, newest.turn > state.turn { return try write(newest) }
+        newest = state
+        try write(state)
+    }
+
+    private func write(_ state: State) throws {
+        let (package, url) = (state.package, state.url)
         // It has to say whose writing it is before there is any in it.
         if let journal, let url, !JournalClaims.isNoted(url, in: journal.folder) { try JournalClaims.note(url, in: journal.folder) }
         try journal?.record(package)
         if let journal { JournalClaims.secure(journal.folder) }
     }
 
+    /// For tests: the project the journal would give back.
+    var holds: Project? { journal?.recoverWithoutFile()?.project }
+
     /// See `RecoveryJournal.plan`. If it can't be written, a crash in the next moment makes a project of its own of the text.
-    func plan(removing pictures: Set<AssetName>, in package: ProjectPackage, from before: Project, to after: Project, for url: URL?) {
-        guard !isClosed, (try? record(package, for: url)) != nil else { return }
-        try? journal?.plan(removing: pictures, in: package, from: before, to: after)
+    func plan(removing pictures: Set<AssetName>, in state: State, from before: Project, to after: Project) {
+        guard !isClosed, (try? record(state)) != nil, let newest else { return }
+        try? journal?.plan(removing: pictures, in: newest.package, from: before, to: after)
     }
 
     /// Ends the journal. It is only removed when everything in it is safe elsewhere or no longer wanted.
@@ -100,5 +120,23 @@ actor JournalKeeper {
         guard let journal else { return }
         if removing { try? self.journal?.remove() } else if isLastCopy { JournalClaims.noteLastCopy(in: journal.folder) }
         JournalClaims.release(journal.folder)
+    }
+}
+
+/// What a save takes along: the project as it is now, and the journal, which has to have it first. A crash in the middle of the
+/// save then finds its way back.
+public struct CopyToSave: Sendable {
+    public let package: ProjectPackage
+    let recording: Task<Void, Never>
+
+    /// Returns when the journal has it, or can't be written. Blocks, so this is for the thread that writes the file. It never needs
+    /// the main thread, because AppKit keeps that waiting for a save while a window closes.
+    public func waitForJournal() {
+        let isDone = DispatchSemaphore(value: 0)
+        Task.detached(priority: .userInitiated) { [recording] in
+            await recording.value
+            isDone.signal()
+        }
+        isDone.wait()
     }
 }
