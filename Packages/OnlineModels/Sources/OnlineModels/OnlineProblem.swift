@@ -75,9 +75,10 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
         case .keyNotRead: return ("This Mac didn’t hand over the key for \(name). Choose Go on to be asked by macOS again, or paste a key.", [.goOn, .pasteKey])
         case .keyOfAnotherBuild:
             return ("Another version of this app keeps the key for \(name), and macOS doesn’t share it between them. Paste the key here too.", [.pasteKey, .anotherModel])
-        case .wrongKey: return ("\(name) didn’t accept the key. It may have been deleted, or a part is missing.", [.pasteKey])
+        case .wrongKey: return ("\(name) didn’t accept the key. It may have been deleted, or a part is missing.\(service.words?.wrongKey.map { " " + $0 } ?? "")", [.pasteKey])
         case .notAllowed:
-            return ("This key isn’t allowed to use \(model). Make another one at \(name), for one workspace or project.", open(service.keysPage) + [.pasteKey, .anotherModel])
+            let helps = service.words?.notAllowed ?? "Make another one at \(name), for one workspace or project."
+            return ("This key isn’t allowed to use \(model). \(helps)", open(service.keysPage) + [.pasteKey, .anotherModel])
         case .noCredit: return ("There is no credit left at \(name). Add some on their site, then choose Go on.", open(service.creditPage) + [.goOn, .anotherModel])
         case .ownLimit: return ("You reached the limit you set at \(name).", open(service.limitsPage) + [.goOn, .anotherModel])
         case .serviceLimit: return ("You reached what \(name) allows you for now. Their site says when it goes on.", open(service.limitsPage) + [.goOn, .anotherModel])

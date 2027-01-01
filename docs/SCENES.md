@@ -1,6 +1,6 @@
 # The Scenes board
 
-Status: decided by the author, and being built. A line is a person and a stop is a scene. It is called Scenes and not Plot, because it shows who is where with whom, and that isn't what a book is about. Storylines get a board of their own, which is only proposed: [STORYLINES.md](STORYLINES.md). The pictures the author chose from are `built-plot-*.png`, kept outside the repository, and the book in them is invented.
+Status: decided by the author, and built except for the author's own moves. A line is a person and a stop is a scene. It is called Scenes and not Plot, because it shows who is where with whom, and that isn't what a book is about. Storylines get a board of their own, which is only proposed: [STORYLINES.md](STORYLINES.md). The pictures the author chose from are `built-plot-*.png`, kept outside the repository, and the book in them is invented.
 
 What is decided is in [DESIGN.md](DESIGN.md#three-boards-not-one): one entry "Board" with a switch, lines like a subway map, chapters from left to right, drawn from the book and not by the author.
 
@@ -34,7 +34,7 @@ Plain rules, no model. It uses what is already read, and keeps nothing of its ow
 
 - **Somebody is in a scene** if the story itself names them there at least twice. Speech, letters, dreams and memories don't count, so who is only talked about has no stop. Where the reading isn't sure who is meant, there is no stop, and the question stays on the card.
 - **Lines meet** where two people are in the same scene. This doesn't claim that they speak to each other.
-- **Who gets a line:** whoever is in two scenes or more, at most eight at first. The others are one row, "41 more people", and picking one brings out their line.
+- **Who gets a line:** whoever is in two scenes or more, at most eight at first. The others are one row, "41 more people", and picking one brings out their line. If there is only one, the row says "Show Perrin Quill" and does that at once.
 - **The red line** is whoever is in the most scenes, if that is at least half of them. Otherwise there is none.
 - **A line is dashed** where somebody is away for long: a fifth of the book, but never less than five stops nor more than ten. If one of those scenes isn't certain, it isn't dashed.
 - **A short bar ends a line** that stops in an earlier chapter than the book does.
@@ -76,19 +76,21 @@ Keyboard and VoiceOver as on People: up and down goes from line to line, left an
 
 ## Where the building stands
 
-Paused. There is no board to look at yet.
+It can be tried: "Board" in the sidebar, and "Scenes" in the switch at its top. Its window tests are compiled, and have not run yet.
 
-**Built and tested:**
+**Built:**
 
-- `FactReading.appearances` and `BookReading.scenes()`: the one answer to who is in a scene. In a scene is whoever speaks in it, or is named by the story twice and once as themselves. What people say, write, dream or remember brings nobody. In a script the action decides, and a voice-over brings nobody. Where a name may be somebody else's, nobody is said to be away.
-- In `BoardSurface`: a thread that goes round given corners, runs under its stops and can end in a bar, drawings that stay drawn when small, rows that only go up and down, an order of their own for the arrow keys, and word when the author looks elsewhere.
+- `BookReading.scenes()`: the one answer to who is in a scene. In a scene is whoever speaks in it, or is named by the story twice and once as themselves. What people say, write, dream or remember brings nobody. In a script the action decides, and a voice-over brings nobody. Where a name may be somebody else's, nobody is said to be away.
+- The package `ScenesBoard`. `ScenesCast` says who has a line and what the stops are, `ScenesLayout` where the lines go and knows nothing of a book, and `ScenesBoardController` is the page. All of it is worked out from the reading, only while it is seen, and nothing is stored in the book.
+- `StoryBoards` holds the boards and the switch. The window remembers which one was seen last, and where. "Go to other board" in the View menu, ⌥⌘B, does the same from the keyboard.
+- The words of a stop or of an absence are on the same paper as on People (`TiePaper`).
+- Where the cards are out of sight, the names stand at the left edge.
 
-**Missing until it can be tried:** the package `ScenesBoard` (lines and stops, layout, the page with its states), the switch in `App/Sources/Board.swift`, and the author's moves. A first version can go without the moves.
+**Different from the plan above:** a long book changes from chapters to scenes with "Show scenes" in the menu of the ground, not when the author comes closer. That holds until the board is closed.
 
-- The layout is in the drawing script of the pictures and was approved there. Its parts: one thread for each stretch somebody is there, a dashed one with "Away for 8 scenes" between, chapters as stops from about 60 scenes on.
-- A click on a name opens the card. A click on a stop opens the words it rests on, on the same paper as on People, and from there the scene.
-- The author's moves: where a row stands fits the decision `stands-at` with a board called "scenes". The red line, hiding and bringing out need a decision kind of their own, which then also belongs in `isForReading`, in FORMAT.md and in the tests with older versions.
-- People counts chapters in which two are named. Scenes counts scenes they are in. The two numbers differ, and should be explained or made one.
+**Missing:**
+
+- The author's moves. Where a row stands fits the decision `stands-at` with a board called "scenes". The red line and hiding need a decision kind of their own, which then also belongs in `isForReading`, in FORMAT.md and in the tests with older versions. Whoever is brought out from the others is there only until the board is closed.
 
 ## The narrator, open
 

@@ -332,7 +332,7 @@ final class HistoryCell: NSTableCellView, ListCell {
     func show(_ name: String, _ words: WordChange?, _ kind: Kind) {
         self.kind = kind
         self.name.stringValue = name
-        self.name.toolTip = name
+        self.name.whole = name
         self.name.font = kind == .month ? .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold) : Self.font
         // A day on which nothing was deleted says nothing about it, and the other way round.
         added.stringValue = words.flatMap { $0.new == 0 ? nil : $0.new.formatted() } ?? ""

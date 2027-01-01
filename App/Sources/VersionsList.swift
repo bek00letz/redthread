@@ -141,7 +141,7 @@ extension VersionsList: NSTableViewDataSource, NSTableViewDelegate {
 }
 
 private final class VersionCell: NSTableCellView, ListCell {
-    private let name = NSTextField(wrappingLabelWithString: ""), facts = NSTextField(wrappingLabelWithString: "")
+    private let name = CutLabel(wrappingLabelWithString: ""), facts = NSTextField(wrappingLabelWithString: "")
 
     init(_ id: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
@@ -182,7 +182,7 @@ private final class VersionCell: NSTableCellView, ListCell {
 
     func show(_ title: String, _ line: String) {
         name.stringValue = title
-        name.toolTip = title
+        name.whole = title
         facts.stringValue = line
         dress()
     }

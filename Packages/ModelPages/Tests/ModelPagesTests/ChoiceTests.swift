@@ -111,4 +111,45 @@ import Testing
         #expect(!result("Corin | brother | Wenna Tarrow | Her brother Corin\nIsolde Pask | wife | Corin | his dear wife\nWenna | works for | Captain Drewe | He paid Wenna").isGoodForTies)
         #expect(result("I would be happy to help.").words.contains("didn’t say who is what"))
     }
+
+    /// Somebody typed Google's address in before the app knew it. Key, yes, choices and answers all go by what stays as it was.
+    @Test func aGoogleThatWasTypedInIsGoogle() async throws {
+        let address = Invented.google.address, bench = Bench(Invented.sonnet)
+        let model = AddedModel(OnlineCard(id: "models/gemini-9-lamp"), at: Service("My Gemini", at: address))
+        bench.models.change { $0.add(model) }
+        bench.models.choose(.added(model.id), for: .names)
+        try await bench.keys.keep(ServiceKey(Invented.secret, for: address)!)
+        _ = try await bench.helper.send(.sayYes(book: "book-1", model.service, words: 100))
+        bench.models.remember(Invented.book, address)
+
+        let models = bench.again()
+        #expect(models.choices.added.map(\.service) == [Invented.anthropic, Invented.google])
+        #expect(models.choices.added.map(\.id) == [Invented.sonnet.id, model.id])
+        #expect(models.choices.line == "Names by gemini-9-lamp, ties by Claude Sonnet 5.6")
+        #expect(models.books["book-1"]?.yeses == [address])
+        #expect(await bench.helper.yeses.map(\.address) == [address])
+        #expect(await bench.keys.all[address]?.secret == Invented.secret)
+
+        // Added again, from a list that writes it the other way, it is still the same one.
+        models.change { $0.add(AddedModel(OnlineCard(id: "gemini-9-lamp", holds: 200_000), at: Invented.google)) }
+        #expect(models.choices.added.map(\.id) == [Invented.sonnet.id, model.id])
+        #expect(models.choices.doing(.names) == .added(model.id) && models.choices.model(model.id)?.card.holds == 200_000)
+    }
+
+    @Test(arguments: Service.known) func theQuestionSaysWhatAServiceDoes(_ service: Service) throws {
+        let words = try #require(service.words)
+        let consent = Consent(Invented.book, to: AddedModel(OnlineCard(id: "lamp"), at: service), for: [.ties], Invented.waiting.ties!)
+        let page = Shown(ConsentPage(consent, Invented.waiting, Bench().models, example: { nil }, onDone: { _ in }, onCancel: {}))
+        #expect(page.says(words.promise) && page.says("Looked up on"))
+        #expect(page.says("Read it on their site"))
+        #expect(page.says("Open the page for keys") == (words.toCheck != nil))
+        if let check = words.toCheck { #expect(page.says(check)) }
+    }
+
+    /// The app can't see which kind of key it is.
+    @Test func googlesQuestionSpeaksOfUnpaidKeys() {
+        let consent = Consent(Invented.book, to: AddedModel(OnlineCard(id: "lamp"), at: Invented.google), for: [.ties], Invented.waiting.ties!)
+        for words in ["With an unpaid key", "people may read it", "European Economic Area", "can’t see which kind", "“Plan”"] { #expect(consent.promise.text.contains(words)) }
+        #expect(Consent(Invented.book, to: AddedModel(OnlineCard(id: "lamp"), at: Invented.copy), for: [.ties], Invented.waiting.ties!).promise.text.hasPrefix("We don’t know"))
+    }
 }

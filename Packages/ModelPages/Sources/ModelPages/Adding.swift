@@ -192,6 +192,7 @@ public final class Adding {
     var currentService: Service? {
         if !isOther { return service }
         guard let address = ServiceAddress(address) else { return nil }
+        if let known = Service.known(at: address) { return known }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return Service(name.isEmpty ? address.url.host() ?? address.description : name, at: address)
     }
@@ -257,10 +258,10 @@ public final class Adding {
             case .tooSlow: "\(service.name) is taking too long. Try again, or pick another model."
             case .noHelper, .failed: "\(service.name) can’t be reached. Try again in a moment."
             case .modelGone where chosen == nil: "\(service.name) offers no model with this key."
-            case .modelGone: "\(chosen?.name ?? "It") is no longer offered. Pick another one."
+            case .modelGone: "\(chosen?.title ?? "It") is no longer offered. Pick another one."
             case .noCredit: "The key is right, but there is no credit left at \(service.name). Add some on their site, then try again."
-            case .refused, .cutOff, .unreadable, .tooLong: "\(chosen?.name ?? "It") doesn’t answer in a way that can be used. Pick another one."
-            default: problem.words(service, model: chosen?.name ?? "models").text
+            case .refused, .cutOff, .unreadable, .tooLong: "\(chosen?.title ?? "It") doesn’t answer in a way that can be used. Pick another one."
+            default: problem.words(service, model: chosen?.title ?? "models").text
             }
             return ("That didn’t work", text)
         }

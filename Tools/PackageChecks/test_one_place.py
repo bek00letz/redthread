@@ -9,6 +9,7 @@ RIGHT = {
     RULES[1][2]: "let session = URLSession(configuration: .ephemeral)",
     RULES[2][2]: "SecItemAdd(new, nil)\nactor KeychainKeys {}",
     RULES[3][2]: "let keys = KeychainKeys(owner: id)",
+    RULES[4][2]: "menu.popUp(positioning: nil, at: place, in: view)",
 }
 
 
@@ -21,6 +22,7 @@ class OnePlace(unittest.TestCase):
             "helper.send(.sayYes(book: id, service, words: 9))", "let request = OnlineRequest.sayYes", ".readOn(book: id, address, words: 9)",
             "URLSession.shared.data(from: url)", "import Network", "let page = try Data(contentsOf: URL(string: page)!)",
             "SecItemCopyMatching(query, &found)", "let keys = KeychainKeys(owner: id)",
+            "menu.popUp(positioning: nil, at: .zero, in: button)",
         ]:
             for path in ["App/Sources/Other.swift", "Packages/A/Sources/A/A.swift", "App/OnlineHelper/main.swift"]:
                 self.assertEqual([(found, number) for found, number, _ in problems(RIGHT | {path: "import AppKit\n" + line})], [(path, 2)], line)

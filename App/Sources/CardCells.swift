@@ -3,11 +3,21 @@ import ProjectEditor
 import StoryCards
 
 /// A line of the author's words or a name, and quietly below it where that is.
-final class WordsCell: NSTableCellView, ListCell {
-    enum Style { case name, quote, concluded, card }
+final class WordsCell: NSTableCellView, ListCell, DropCell {
+    /// `line` only says where something is, right below the name on a card.
+    enum Style { case name, quote, concluded, card, line }
 
-    private let words = RowWords(wrappingLabelWithString: ""), line = NSTextField(wrappingLabelWithString: "")
-    private let more = NSButton()
+    /// What the loupe does.
+    struct Find {
+        var title: String
+        var act: @MainActor () -> Void
+    }
+
+    private let words = RowWords(wrappingLabelWithString: ""), line = CutLabel(wrappingLabelWithString: "")
+    private let more = NSButton(), find = NSButton(), buttons = NSStackView()
+    private var onFind: () -> Void = {}
+    /// What stands below the words when nothing is dragged over them.
+    private var below = ""
     private var place = RowLook.Place.list { didSet { if place != oldValue { dress() } } }
     private var isFading = false, isInHand = false
     private var makeMenu: (() -> [NSMenuItem])?
@@ -20,6 +30,7 @@ final class WordsCell: NSTableCellView, ListCell {
         case .name, .concluded, .card: words.font = .systemFont(ofSize: max(12, (NSFont.preferredFont(forTextStyle: .body).pointSize * scale).rounded()), weight: .medium)
         // The author's own words, in the letters of the book.
         case .quote: words.font = PageLook.font(max(14, (textSize * 0.82).rounded()))
+        case .line: words.font = .preferredFont(forTextStyle: .subheadline)
         }
         line.font = .preferredFont(forTextStyle: .subheadline)
         words.maximumNumberOfLines = style == .quote ? 4 : 2
@@ -36,18 +47,28 @@ final class WordsCell: NSTableCellView, ListCell {
         texts.orientation = .vertical
         texts.alignment = .width
         texts.spacing = 2
-        more.isBordered = false
-        more.imagePosition = .imageOnly
-        more.image = NSImage(systemSymbolName: style == .card ? "chevron.forward" : "ellipsis.circle", accessibilityDescription: nil)
-        more.target = self
-        more.action = #selector(showMore)
-        more.alphaValue = style == .card ? 1 : 0
-        more.toolTip = style == .card ? nil : "More"
-        // VoiceOver has the same as actions of the row.
-        more.isSpoken = false
-        more.isEnabled = style != .card
-        isCard = style == .card
-        for part in [texts, more] as [NSView] {
+        for (button, symbol, action) in [(find, "magnifyingglass", #selector(doFind)), (more, "chevron.forward", #selector(showMore))] {
+            button.isBordered = false
+            button.imagePosition = .imageOnly
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            button.target = self
+            button.action = action
+            // VoiceOver has the same as actions of the row.
+            button.isSpoken = false
+            button.isHidden = true
+            button.widthAnchor.constraint(equalToConstant: Self.button).isActive = true
+            button.heightAnchor.constraint(equalToConstant: Self.button).isActive = true
+            buttons.addArrangedSubview(button)
+        }
+        (isCard, isName, hasButtons) = (style == .card, style == .line, style != .card && style != .name)
+        if isCard { more.isHidden = false }
+        more.isEnabled = !isCard
+        buttons.alphaValue = isCard ? 1 : 0
+        buttons.spacing = 0
+        buttons.detachesHiddenViews = true
+        // With large letters the room beside them is worth more than the room below.
+        if scale > 1.4, style != .line { buttons.orientation = .vertical }
+        for part in [texts, buttons] as [NSView] {
             part.translatesAutoresizingMaskIntoConstraints = false
             addSubview(part)
         }
@@ -56,14 +77,16 @@ final class WordsCell: NSTableCellView, ListCell {
         NSLayoutConstraint.activate([
             texts.topAnchor.constraint(equalTo: topAnchor, constant: 7), texts.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -7),
             texts.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
-            texts.trailingAnchor.constraint(equalTo: style == .name ? trailingAnchor : more.leadingAnchor, constant: style == .name ? -margin : -4),
-            more.trailingAnchor.constraint(equalTo: trailingAnchor, constant: 6 - margin),
-            more.topAnchor.constraint(equalTo: topAnchor, constant: 4),
-            more.widthAnchor.constraint(equalToConstant: 24), more.heightAnchor.constraint(equalToConstant: 24),
+            texts.trailingAnchor.constraint(equalTo: style == .name ? trailingAnchor : buttons.leadingAnchor, constant: style == .name ? -margin : -2),
+            buttons.trailingAnchor.constraint(equalTo: trailingAnchor, constant: 8 - margin),
+            buttons.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            buttons.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -2),
         ])
     }
 
-    private var isCard = false
+    /// As large as a small control of the Mac is at most, so that two beside each other are not mixed up.
+    private static let button: CGFloat = 28
+    private var isCard = false, isName = false, hasButtons = false
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
@@ -74,21 +97,32 @@ final class WordsCell: NSTableCellView, ListCell {
     ///   - tip: what pointing at the words says.
     ///   - spoken: what VoiceOver says first, for what others see by the colour and the heading.
     ///   - isFading: it is quieter than the others, because it comes later or is just being read again.
+    ///   - find: shows them in the book, with one click on a loupe.
+    ///   - menu: what else can be done. Without any of it there is no button.
     func show(
-        _ text: String, _ below: String, tip: String? = nil, spoken: String? = nil, isFading: Bool = false, menu: (() -> [NSMenuItem])? = nil, onPress: @escaping () -> Void
+        _ text: String, _ below: String, tip: String? = nil, spoken: String? = nil, isFading: Bool = false, find: Find? = nil, menu: (() -> [NSMenuItem])? = nil,
+        onPress: @escaping () -> Void
     ) {
         words.stringValue = text
+        (self.below, isAnnouncing) = (below, false)
         line.stringValue = below
+        line.whole = below
         line.isHidden = below.isEmpty
-        words.toolTip = tip
+        words.whole = tip ?? text
         self.isFading = isFading
         makeMenu = menu
+        onFind = find?.act ?? {}
+        if hasButtons {
+            self.find.isHidden = find == nil
+            self.find.toolTip = find?.title
+            more.stand(for: menu?() ?? [])
+        }
         words.onPress = {
             onPress()
             return true
         }
         words.setAccessibilityLabel([spoken ?? "", text, below].filter { !$0.isEmpty }.joined(separator: ", "))
-        words.spokenActions = { Self.actions(menu?() ?? []) }
+        words.spokenActions = { (find.map { [NSMenuItem.doing($0.title, $0.act)] } ?? []).flatMap { Self.actions([$0]) } + Self.actions(menu?() ?? []) }
         dress()
     }
 
@@ -117,14 +151,25 @@ final class WordsCell: NSTableCellView, ListCell {
 
     func dress(_ place: RowLook.Place, isInHand: Bool) {
         self.place = place
-        guard !isCard, makeMenu != nil, self.isInHand != isInHand else { return }
+        guard hasButtons, self.isInHand != isInHand else { return }
         self.isInHand = isInHand
-        if Motion.isReduced || window?.isVisible != true { return more.alphaValue = isInHand ? 1 : 0 }
+        // What there is to do may have changed since.
+        if isInHand { more.stand(for: makeMenu?() ?? []) }
+        if Motion.isReduced || window?.isVisible != true { return buttons.alphaValue = isInHand ? 1 : 0 }
         NSAnimationContext.runAnimationGroup { context in
             Motion.settle(context, 0.2)
-            more.animator().alphaValue = isInHand ? 1 : 0
+            buttons.animator().alphaValue = isInHand ? 1 : 0
         }
     }
+
+    func announce(_ words: String?) {
+        line.stringValue = words ?? below
+        line.isHidden = line.stringValue.isEmpty
+        isAnnouncing = words != nil
+        dress()
+    }
+
+    private var isAnnouncing = false
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
@@ -133,11 +178,12 @@ final class WordsCell: NSTableCellView, ListCell {
 
     private func dress() {
         let strong = RowLook(.title, place, in: effectiveAppearance).words, quiet = RowLook(.scene, place, in: effectiveAppearance).words
-        words.textColor = isFading ? quiet : strong
-        line.textColor = quiet
-        more.contentTintColor = quiet
+        words.textColor = isFading || isName ? quiet : strong
+        line.textColor = isAnnouncing ? strong : quiet
+        for button in [find, more] { button.contentTintColor = quiet }
     }
 
+    @objc private func doFind() { onFind() }
     @objc private func showMore() { NSMenu.open(makeMenu?() ?? [], below: more) }
 }
 

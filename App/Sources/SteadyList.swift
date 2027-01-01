@@ -18,6 +18,14 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
     var name: (Row) -> String? = { _ in nil }
     /// What a row is while it is dragged to another part of the window. Nil if it stays where it is.
     var carried: (Row) -> NSPasteboardItem? = { _ in nil }
+    /// What letting go of the first row on the second one would do. Nil if nothing.
+    var joining: (Row, Row) -> String? = { _, _ in nil }
+    var onJoin: (Row, Row) -> Void = { _, _ in }
+    private var dragged: Row?
+    /// The row that what is dragged is over, if it can be let go there.
+    private var target: Row.ID?
+    /// What came while something was dragged. No row moves away under it.
+    private var waiting: [Row]?
 
     /// - Parameter height: about how high a row is. What it really needs is found out when it is seen.
     init(_ spoken: String, height: CGFloat) {
@@ -51,6 +59,7 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
 
     /// - Parameter isAnother: these are about something else, so the list begins at its top.
     func show(_ new: [Row], isAnother: Bool = false) {
+        if dragged != nil, !isAnother { return waiting = new }
         guard isAnother || new != rows else { return }
         let old = rows
         rows = new
@@ -163,6 +172,56 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? { carried(rows[row]) }
 
+    /// Rows can be let go on one another, wherever `joining` has words for it.
+    func takeItsOwnRows() {
+        table.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
+        scroll.takeDrops([.ownRow])
+        table.onDragOut = { [weak self] in self?.mark(nil) }
+    }
+
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint, forRowIndexes rowIndexes: IndexSet) {
+        dragged = rowIndexes.first.flatMap { rows.indices.contains($0) ? rows[$0] : nil }
+    }
+
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        dragged = nil
+        mark(nil)
+        if let waiting { show(waiting) }
+        waiting = nil
+    }
+
+    private func row(under drag: any NSDraggingInfo) -> (row: Int, words: String)? {
+        let row = table.row(at: table.convert(drag.draggingLocation, from: nil))
+        guard let dragged, drag.draggingSource as? NSTableView === table, rows.indices.contains(row), let words = joining(dragged, rows[row]) else { return nil }
+        return (row, words)
+    }
+
+    func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow: Int, proposedDropOperation: NSTableView.DropOperation) -> NSDragOperation {
+        let found = row(under: info)
+        mark(found?.row, found?.words)
+        guard let found else { return [] }
+        table.setDropRow(found.row, dropOperation: .on)
+        return .move
+    }
+
+    func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
+        guard let dragged, let found = self.row(under: info) else { return false }
+        onJoin(dragged, rows[found.row])
+        return true
+    }
+
+    /// The row says itself what will happen to it.
+    private func mark(_ row: Int?, _ words: String? = nil) {
+        let new = row.map { rows[$0].id }
+        guard new != target else { return }
+        func cell(_ id: Row.ID?) -> (any DropCell)? {
+            id.flatMap { id in rows.firstIndex { $0.id == id } }.flatMap { table.view(atColumn: 0, row: $0, makeIfNecessary: false) as? any DropCell }
+        }
+        cell(target)?.announce(nil)
+        cell(new)?.announce(words)
+        target = new
+    }
+
     func tableViewSelectionDidChange(_ notification: Notification) {
         // A click is looked at when the button is let go. The arrow keys only look around.
         if !isMarking, NSApp.currentEvent?.type == .keyDown { go(isDone: false) }
@@ -173,6 +232,17 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
         menu.items = rows.indices.contains(row) ? menuItems(rows[row]) : []
     }
+}
+
+extension NSPasteboard.PasteboardType {
+    /// A row that means something only to the list it is from.
+    static let ownRow = Self(Product.clipboardType + ".own-row")
+}
+
+/// What is in a row that others can be let go on.
+protocol DropCell: NSView {
+    /// - Parameter words: what will happen. Nil when what is dragged has gone on.
+    func announce(_ words: String?)
 }
 
 extension NSEvent {

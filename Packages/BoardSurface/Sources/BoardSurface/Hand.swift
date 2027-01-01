@@ -233,7 +233,7 @@ extension BoardView {
         case .framing(_, let before):
             guard let framed else { return }
             // Threads are picked by clicking them. A frame would nearly always have a few in it.
-            setPicked(before.union(plan.things(touching: framed).map { plan.ids[$0] }), tells: true)
+            setPicked(before.union(plan.things(touching: framed).filter { !plan.decorations.contains($0) }.map { plan.ids[$0] }), tells: true)
             canvas.needsDisplay = true
         case .tying(let from, _):
             var goal: BoardID?

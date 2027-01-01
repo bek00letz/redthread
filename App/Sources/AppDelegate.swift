@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MainMenu.nameRecent()
         Product.folders.tidy()
         #if DEBUG
         if Rehearsal.start() { return }

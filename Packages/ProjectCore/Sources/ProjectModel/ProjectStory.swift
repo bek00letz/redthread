@@ -107,6 +107,18 @@ extension Project {
         }
     }
 
+    /// The author said that two who were joined are not the same after all. The one that became part of another is itself again,
+    /// with all it held, and links to it lead to it.
+    public mutating func partItem(_ id: ItemID) throws {
+        for index in items.indices {
+            guard let found = items[index].takeOut(id) else { continue }
+            items.append(found)
+            if hasContainerLoop(id) { items[items.count - 1].within = nil }
+            return
+        }
+        throw EditError.noSuchItem
+    }
+
     @discardableResult
     public mutating func addDecision(
         _ kind: Decision.Kind, about subjects: [Subject] = [], passages: [Passage] = [],

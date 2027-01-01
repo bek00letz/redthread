@@ -210,6 +210,12 @@ public enum SectionNames {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
+    /// What a scene is called in a list: its title, or how it begins.
+    public static func name(of scene: ProjectScene) -> String {
+        let title = line(scene.title.string)
+        return title.isEmpty ? firstWords(of: scene) : title
+    }
+
     /// Enough of a scene's beginning to recognise it.
     static func firstWords(of scene: ProjectScene) -> String {
         for block in scene.blocks where block.length > 0 {

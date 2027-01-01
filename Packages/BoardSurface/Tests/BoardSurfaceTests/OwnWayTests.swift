@@ -67,6 +67,29 @@ struct OwnWayTests {
         #expect(color.map { $0.blueComponent > 0.9 && $0.redComponent < 0.1 } == true)
     }
 
+    @Test func aHeadingIsOnlyThereToBeSeen() {
+        var heading = BoardDrawing("Chapter 1", icon: "book", color: .gray, version: 1) { _ in }
+        (heading.isAlwaysDrawn, heading.isDecoration) = (true, true)
+        let desk = Desk(BoardContents(things: Desk.four.things + [BoardThing("heading", frame: CGRect(x: 0, y: -80, width: 700, height: 40), .drawing(heading))]))
+        desk.board.press(desk.middle("heading"))
+        desk.board.release()
+        #expect(desk.board.picked.isEmpty && desk.owner.clicked.isEmpty)
+        desk.board.selectAll(nil)
+        #expect(desk.board.picked == ["ada", "bo", "cy", "di"])
+        #expect(desk.board.plan.readingOrder.count == 4)
+    }
+
+    @Test func aCardCarriesTheColourOfItsLine() throws {
+        var card = BoardCard("Ada", kind: "Person", icon: "person", color: .systemPurple)
+        card.mark = .own(.blue)
+        let image = Faces().image(
+            of: BoardThing("ada", frame: CGRect(x: 0, y: 0, width: 184, height: 58), .card(card)), .full, zoom: 1, Sheet(screen: 1, space: CGColorSpace(name: CGColorSpace.sRGB)!),
+            FaceDrawing(look: BoardLook(), appearance: NSAppearance(named: .aqua)!, icons: Icons())
+        )
+        let color = try #require(image.flatMap { NSBitmapImageRep(cgImage: $0).colorAt(x: 173, y: 29) })
+        #expect(color.blueComponent > 0.9 && color.redComponent < 0.1)
+    }
+
     @Test func theOwnerHearsWhereTheAuthorLooks() {
         let desk = Desk(), before = desk.owner.looked
         desk.board.viewport = BoardViewport(center: CGPoint(x: 10, y: 10), zoom: 2)

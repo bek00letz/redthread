@@ -15,6 +15,12 @@ struct WebPage {
         var level: Int?
         var keepsSpaces = false
         var isHidden = false
+        /// What the font is by itself.
+        var face = Typeface()
+
+        var shown: Set<InlineStyle> {
+            styles.union(face.isItalic ? [.emphasis] : []).union(face.isBold ? [.strong] : [])
+        }
     }
 
     private var result = DraftedText()
@@ -130,15 +136,26 @@ struct WebPage {
 
     /// Only what means something in a book. A browser writes the looks of every letter beside it.
     private static func apply(_ style: String, to look: inout Look) {
-        for rule in style.lowercased().split(separator: ";") {
-            let parts = rule.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            guard parts.count == 2 else { continue }
+        for rule in style.split(separator: ";") {
+            let typed = rule.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            guard typed.count == 2 else { continue }
+            let parts = typed.map { $0.lowercased() }
             switch parts[0] {
             case "font-weight":
                 let isBold = parts[1].hasPrefix("bold") || (Int(parts[1]) ?? 0) >= 600
                 if isBold { look.styles.insert(.strong) } else { look.styles.remove(.strong) }
             case "font-style":
                 if parts[1].hasPrefix("italic") || parts[1].hasPrefix("oblique") { look.styles.insert(.emphasis) } else { look.styles.remove(.emphasis) }
+            case "font-family": look.face = Typeface(typed[1].split(separator: ",").first.map(String.init))
+            case "font":
+                // The looks, the size and the fonts, in this order. What isn't said is ordinary.
+                let words = typed[1].split(separator: " ")
+                guard let size = words.firstIndex(where: { $0.first?.isNumber == true && $0.contains(where: { $0.isLetter || $0 == "%" }) }) else { break }
+                let looks = words[..<size].map { $0.lowercased() }
+                look.styles.subtract([.emphasis, .strong])
+                if looks.contains(where: { $0.hasPrefix("italic") || $0.hasPrefix("oblique") }) { look.styles.insert(.emphasis) }
+                if looks.contains(where: { $0.hasPrefix("bold") || (Int($0) ?? 0) >= 600 }) { look.styles.insert(.strong) }
+                look.face = Typeface(words[(size + 1)...].joined(separator: " ").split(separator: ",").first.map(String.init))
             case "white-space": look.keepsSpaces = parts[1].hasPrefix("pre")
             case "display": if parts[1].hasPrefix("none") { look.isHidden = true }
             default: break
@@ -166,11 +183,11 @@ struct WebPage {
         guard !text.isEmpty else { return }
         block.kind = look.kind
         level = look.level
-        block.append(DraftText(text: text, styles: look.styles, link: look.link))
+        block.append(DraftText(text: text, styles: look.shown, link: look.link))
     }
 
     private mutating func breakLine(_ look: Look) {
-        block.append(DraftText(text: "\u{2028}", styles: look.styles, link: look.link))
+        block.append(DraftText(text: "\u{2028}", styles: look.shown, link: look.link))
         endsInSpace = true
     }
 
@@ -192,7 +209,8 @@ struct WebPage {
             paragraph.role = .heading(level)
             paragraph.headingLevel = level
         }
-        result.paragraphs.append(paragraph)
+        // Paragraphs on a page have a gap between them, so only an empty line looks like one.
+        result.paragraphs += paragraph.cut(block.kind == .paragraph ? .line : .inOnePiece)
     }
 
     private mutating func addPicture(_ node: xmlNodePtr) {

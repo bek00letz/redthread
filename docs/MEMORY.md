@@ -211,6 +211,7 @@ The memory goes by how names are written. `WhoIsWho` in `Packages/StoryFacts` go
 - `PersonName` also has a short list of first names that are nearly always a woman's or a man's. It counts only where neither a title nor the book shows it.
 - "Colonel Fitzwilliam" is no longer joined to Fitzwilliam Darcy: such titles go with a family name.
 - What a model said and names in two alphabets are asked as before.
+- Two names in two alphabets that begin with the same three sounds are asked about too, if one is as short as a nickname: "Kate" and "Катя". They are never joined without the author. Of 40 such pairs the app knew 13 before and knows 30 now. In a book with ten first names in each alphabet, it asks wrongly about once in three books.
 
 | Questions with a right answer among them, and without | Before | Now |
 |---|--:|--:|

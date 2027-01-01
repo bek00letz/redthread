@@ -20,6 +20,7 @@
 		F10000000000000000000064 /* StoryCards in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000065 /* StoryCards */; };
 		F10000000000000000000067 /* PinboardPage in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000068 /* PinboardPage */; };
 		F1000000000000000000006D /* PeopleBoard in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000006E /* PeopleBoard */; };
+		F100000000000000000000B0 /* ScenesBoard in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000B1 /* ScenesBoard */; };
 		F10000000000000000000070 /* AskMe in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000071 /* AskMe */; };
 		F100000000000000000000A0 /* ModelPages in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A1 /* ModelPages */; };
 		F100000000000000000000A3 /* OnlineModels in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A4 /* OnlineModels */; };
@@ -116,6 +117,7 @@
 				F10000000000000000000073 /* PrintedPages in Frameworks */,
 				F10000000000000000000067 /* PinboardPage in Frameworks */,
 				F1000000000000000000006D /* PeopleBoard in Frameworks */,
+				F100000000000000000000B0 /* ScenesBoard in Frameworks */,
 				F10000000000000000000070 /* AskMe in Frameworks */,
 				F100000000000000000000A0 /* ModelPages in Frameworks */,
 				F100000000000000000000A3 /* OnlineModels in Frameworks */,
@@ -213,6 +215,7 @@
 				F10000000000000000000074 /* PrintedPages */,
 				F10000000000000000000068 /* PinboardPage */,
 				F1000000000000000000006E /* PeopleBoard */,
+				F100000000000000000000B1 /* ScenesBoard */,
 				F10000000000000000000071 /* AskMe */,
 				F100000000000000000000A1 /* ModelPages */,
 				F100000000000000000000A4 /* OnlineModels */,
@@ -303,6 +306,7 @@
 				F10000000000000000000075 /* XCLocalSwiftPackageReference "../Packages/PrintedPages" */,
 				F10000000000000000000069 /* XCLocalSwiftPackageReference "../Packages/PinboardPage" */,
 				F1000000000000000000006F /* XCLocalSwiftPackageReference "../Packages/PeopleBoard" */,
+				F100000000000000000000B2 /* XCLocalSwiftPackageReference "../Packages/ScenesBoard" */,
 				F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */,
 				F100000000000000000000A2 /* XCLocalSwiftPackageReference "../Packages/ModelPages" */,
 				F10000000000000000000078 /* XCLocalSwiftPackageReference "../Packages/ReadingPages" */,
@@ -574,6 +578,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/PeopleBoard;
 		};
+		F100000000000000000000B2 /* XCLocalSwiftPackageReference "../Packages/ScenesBoard" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/ScenesBoard;
+		};
 		F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/AskMe;
@@ -661,6 +669,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F1000000000000000000006F /* XCLocalSwiftPackageReference "../Packages/PeopleBoard" */;
 			productName = PeopleBoard;
+		};
+		F100000000000000000000B1 /* ScenesBoard */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F100000000000000000000B2 /* XCLocalSwiftPackageReference "../Packages/ScenesBoard" */;
+			productName = ScenesBoard;
 		};
 		F10000000000000000000071 /* AskMe */ = {
 			isa = XCSwiftPackageProductDependency;

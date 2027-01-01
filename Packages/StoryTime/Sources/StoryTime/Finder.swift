@@ -20,14 +20,14 @@ struct Finder {
         subscript(_ names: String...) -> Int? { captures.first { names.contains($0.name) }?.value }
     }
 
-    private let text: String
-    private let ready: ReadyLanguage
+    let text: String
+    let ready: ReadyLanguage
     private let tokens: Tokens
     private let section: SectionID
     private let world: WorldID
-    private let block: BlockID
-    private let tellings: [Telling]
-    private var all: [Token] { tokens.all }
+    let block: BlockID
+    let tellings: [Telling]
+    var all: [Token] { tokens.all }
     /// Words that already mean a time. The "May" in "5 May" is nobody.
     private var taken: Set<Int> = []
     /// How often the same words were found so far.
@@ -137,6 +137,16 @@ struct Finder {
             result.append(Match(rule: rule, captures: captures, end: end, first: first, last: last))
         }
         return result.sorted { $0.end == $1.end ? $0.rule < $1.rule : $0.end > $1.end }
+    }
+
+    /// Whether it tells of more than a day and no rule can say how much: "They stayed for a week." Only after `read`.
+    var tellsOfDays: Bool {
+        all.indices.contains { !taken.contains($0) && !all[$0].isSpoken && !all[$0].isName && ready.has("lapse", all[$0].key) }
+    }
+
+    /// "Not long after this", "an hour later": words that say something comes soon after, and not how many days.
+    func soon(at index: Int) -> Range<Int>? {
+        matches(at: index, from: 0).first { ready.rules[$0.rule].kind == .soon }.map { all[index].range.lowerBound..<all[$0.last].range.upperBound }
     }
 
     private func openings(_ index: Int) -> [String] {
@@ -271,8 +281,12 @@ struct Finder {
                 hour += 12
             }
             return date(StoryDate(minute: hour % 24 * 60 + (match["minute"] ?? 0)))
+        // Only says that a scene comes after the one before. See `Opening`.
+        case .soon: return nil
         case .later, .laterThan: return distance(isLater: true)
         case .earlier, .ago, .earlierThan: return distance(isLater: false)
+        // "The following Tuesday" is within a week.
+        case .next where match["weekday"] != nil: return (.distance(Distance(1, upTo: 7, .day)), false)
         case .next: return match["one"] == nil ? (.distance(Distance(1, .day)), false) : distance(isLater: true)
         case .same:
             let date = StoryDate(season: match["season"].flatMap(Season.init), part: match["part"].flatMap(DayPart.init))

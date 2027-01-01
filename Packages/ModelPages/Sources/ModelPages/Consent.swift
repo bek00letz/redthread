@@ -75,18 +75,12 @@ public struct Consent: Hashable, Sendable, Identifiable {
         return (max((number + step / 2) / step, 1) * step).formatted()
     }
 
-    /// When somebody last read the pages behind `privacyPage`. Whoever changes the words below changes this.
-    private static let lookedUp = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 12))!
-
-    /// What the service says it does with a text, in our words, from the page behind `privacyPage`.
-    var promise: (text: String, page: URL?) {
-        let said = switch service.address {
-        case Service.known[0].address: "Doesn’t train on it unless you allow that. Deletes it within 30 days, with exceptions."
-        case Service.known[1].address: "Doesn’t train on it unless you allow that. Keeps it for up to 30 days to look for misuse."
-        default: ""
-        }
-        if said.isEmpty { return ("We don’t know what this service does with your text. Look on its site before you go on.", nil) }
-        return ("\(said) Looked up on \(Self.lookedUp.formatted(date: .long, time: .omitted)).", service.privacyPage)
+    /// What the service says it does with a text, in our words. What the author has to look at themselves comes first.
+    var promise: (text: String, pages: [(words: String, page: URL)]) {
+        guard let words = service.words else { return ("We don’t know what this service does with your text. Look on its site before you go on.", []) }
+        let said = [words.toCheck, words.promise, "Looked up on \(words.lookedUp.formatted(date: .long, time: .omitted))."].compactMap(\.self).joined(separator: " ")
+        let keys = words.toCheck == nil ? nil : service.keysPage.map { ("Open the page for keys", $0) }
+        return (said, [keys, service.privacyPage.map { ("Read it on their site", $0) }].compactMap(\.self))
     }
 }
 

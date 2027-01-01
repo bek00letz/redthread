@@ -77,6 +77,7 @@ struct Pictures {
         try keep("3-the-yes-unknown-service-long-name") {
             page(Consent(Book(id: "b", title: "The Salt Ferry, or What the Tide Left on the Steps of Marrow End"), to: Self.long, for: [.names, .ties], Invented.waiting.ties!), problem: .notNoted)
         }
+        try keep("3-the-yes-google") { page(Consent(Invented.book, to: AddedModel(OnlineCard(id: "models/gemini-9-lamp"), at: Invented.google), for: [.ties], Invented.waiting.ties!)) }
         var again = consent
         again.reason = .anotherFile
         try keep("3-the-yes-for-a-copy") { page(again) }

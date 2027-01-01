@@ -20,6 +20,8 @@ struct RunFormat {
     var isRightToLeft: Bool?
     var colour: String?
     var highlight: String?
+    var font: String?
+    var fontComplex: String?
     /// Fonts, sizes and other things that only change the look.
     var hasOwnLook = false
 
@@ -47,7 +49,11 @@ struct RunFormat {
                 language = node["w:val"]
                 languageAsian = node["w:eastAsia"]
                 languageComplex = node["w:bidi"]
-            case "w:rFonts", "w:sz", "w:spacing", "w:position", "w:w", "w:effect", "w:outline", "w:shadow",
+            case "w:rFonts":
+                font = node["w:ascii"] ?? node["w:hAnsi"]
+                fontComplex = node["w:cs"]
+                hasOwnLook = true
+            case "w:sz", "w:spacing", "w:position", "w:w", "w:effect", "w:outline", "w:shadow",
                  "w:emboss", "w:imprint", "w:bdr":
                 hasOwnLook = true
             default: break
@@ -75,6 +81,8 @@ struct RunFormat {
         result.isRightToLeft = isRightToLeft ?? base.isRightToLeft
         result.colour = colour ?? base.colour
         result.highlight = highlight ?? base.highlight
+        result.font = font ?? base.font
+        result.fontComplex = fontComplex ?? base.fontComplex
         return result
     }
 }
@@ -89,7 +97,18 @@ struct ParagraphFormat {
     var indentEnd: Int?
     var isDropCap = false
     var hasLineBelow = false
+    var hasGapBefore: Bool?
+    var hasGapAfter: Bool?
+    /// No gap between paragraphs of the same style, whatever else is said.
+    var ignoresGaps: Bool?
+    /// The first line begins further in or out than the others.
+    var hasOwnFirstLine: Bool?
     var hasOwnLook = false
+
+    /// Whether anyone can see where a paragraph ends and the next one begins, other than by the line ending there.
+    var showsParagraphs: Bool {
+        hasOwnFirstLine == true || ignoresGaps != true && (hasGapBefore == true || hasGapAfter == true)
+    }
 
     init() {}
 
@@ -104,13 +123,28 @@ struct ParagraphFormat {
             case "w:ind":
                 indentStart = (node["w:start"] ?? node["w:left"]).flatMap { Int($0) }
                 indentEnd = (node["w:end"] ?? node["w:right"]).flatMap { Int($0) }
+                hasOwnFirstLine = Self.isAnything(node, ["w:firstLine", "w:hanging", "w:firstLineChars", "w:hangingChars"])
                 hasOwnLook = true
+            case "w:spacing":
+                hasGapBefore = Self.isAnything(node, ["w:before", "w:beforeLines", "w:beforeAutospacing"])
+                hasGapAfter = Self.isAnything(node, ["w:after", "w:afterLines", "w:afterAutospacing"])
+                hasOwnLook = true
+            case "w:contextualSpacing": ignoresGaps = node.isOn
             case "w:framePr": isDropCap = node["w:dropCap"].map { $0 != "none" } ?? false
             case "w:pBdr": hasLineBelow = node.children.contains { $0["w:val"] != "nil" && $0["w:val"] != "none" }
-            case "w:spacing", "w:shd", "w:tabs": hasOwnLook = true
+            case "w:shd", "w:tabs": hasOwnLook = true
             default: break
             }
         }
+    }
+
+    /// Set in from both sides, which is how a quote looks.
+    var isSetIn: Bool { (indentStart ?? 0) >= 360 && (indentEnd ?? 0) >= 360 }
+
+    /// Nil if none of them is there.
+    private static func isAnything(_ node: XMLNode, _ names: [String]) -> Bool? {
+        let values = names.compactMap { node[$0] }
+        return values.isEmpty ? nil : values.contains { !["0", "false", "off"].contains($0) }
     }
 
     func over(_ base: ParagraphFormat) -> ParagraphFormat {
@@ -121,6 +155,10 @@ struct ParagraphFormat {
         result.alignment = alignment ?? base.alignment
         result.indentStart = indentStart ?? base.indentStart
         result.indentEnd = indentEnd ?? base.indentEnd
+        result.hasGapBefore = hasGapBefore ?? base.hasGapBefore
+        result.hasGapAfter = hasGapAfter ?? base.hasGapAfter
+        result.ignoresGaps = ignoresGaps ?? base.ignoresGaps
+        result.hasOwnFirstLine = hasOwnFirstLine ?? base.hasOwnFirstLine
         return result
     }
 }

@@ -19,6 +19,8 @@ public struct TimeLanguage: Sendable {
         public enum Kind: Sendable {
             case date, numericDate, bareYear, century, clock
             case later, earlier, ago, laterThan, earlierThan, next, same
+            /// Comes after, without saying how many days: "an hour later". Only read where a scene opens.
+            case soon
             case age, atAge, atAgeOrClock
         }
 
