@@ -59,13 +59,14 @@ struct SpeedTests {
         let bench = try Bench(project)
         bench.window.bringOntoScreen()
         bench.select(bench.current.length - 1)
-        let times = measure(120) { index in
-            if index % 6 == 0 {
-                bench.page.insertNewline(nil)
-                bench.page.insertNewline(nil)
-                bench.page.insertTab(nil)
+        // Every key by itself: two Returns out of the speech before, Tab to a name, and its letters.
+        let letters = Array("Ansgar"), keys = letters.count + 3
+        let times = measure(20 * keys) { index in
+            switch index % keys {
+            case 0, 1: bench.page.insertNewline(nil)
+            case 2: bench.page.insertTab(nil)
+            case let key: bench.page.insertText(String(letters[key - 3]), replacementRange: NSRange(location: NSNotFound, length: 0))
             }
-            bench.page.insertText(String(Array("Ansgar")[index % 6]), replacementRange: NSRange(location: NSNotFound, length: 0))
             bench.draw()
         }
         try report("Typing a name in a screenplay", times)

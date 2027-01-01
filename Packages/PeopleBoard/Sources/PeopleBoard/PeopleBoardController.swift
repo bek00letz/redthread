@@ -157,7 +157,7 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
                 kind: person.look.kind, showsKind: false, icon: person.look.icon, color: person.look.color,
                 ended: person.id.relative == nil && dead.contains(person.id.person) ? "Died" : nil, isOpenPlace: person.isOpen
             )))
-        }, threads: lines.threads.filter(isSeen)))
+        }, threads: lines.threads.filter(isSeen)), current: current)
     }
 
     /// Family always, and the rest for whoever is picked. All friends and enemies at once would be a tangle.

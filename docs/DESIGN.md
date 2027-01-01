@@ -339,7 +339,7 @@ Decided by the author, for the pinboard and all three boards.
 - **Cards have the colour of their kind.** In dark mode they are a deep shade of it with light words, not the pastel itself.
 - **Threads on the pinboard hang a little,** like thread between two pins.
 - **Where a thread's words have no room, the thread makes a small loop,** like a real string with a curl in it. It is no symbol: one line of the same thickness and colour that crosses itself once. The words are never gone without a trace, and "the…" is never shown for them. Resting the pointer on the loop or picking the thread shows them all. When there is room again, the thread straightens and they come back.
-- **All that fits is in sight,** also when a panel opens, the window gets smaller or somebody new is found. Once the author has moved the view it is theirs, and isn't moved back. “Show everybody” gives it back to the board.
+- **All that fits is in sight,** also when a panel opens, the window gets smaller, somebody new is found, or everybody stands elsewhere because of a tie, an undo or another name. Whoever is picked stays as near as can be to where they were, and cards and view move together. Once the author has moved the view it is theirs, and isn't moved back, unless whoever is picked would leave it. “Show everybody” gives it back to the board.
 - **Zoomed far out, a card shows the first name before a name is cut off,** if the book uses it.
 - **What is picked has a ring** in the accent colour, with a narrow gap around the card.
 - **One line shows where a card falls into line** with another while it is dragged. Between cards of one size there is only one each way, along the edge, so it doesn't run through the words.

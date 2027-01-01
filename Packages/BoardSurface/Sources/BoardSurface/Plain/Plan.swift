@@ -506,6 +506,16 @@ struct Plan {
         return all.first.map { all.dropFirst().reduce($0) { $0.union($1) } }
     }
 
+    /// The same once everything has arrived where it belongs.
+    var homeBounds: CGRect? {
+        let loose = threads.flatMap { [$0.from, $0.to] }.compactMap { end in if case .loose(let place) = end { CGRect(origin: place, size: .zero) } else { nil } }
+        let all = homes + loose
+        return all.first.map { all.dropFirst().reduce($0) { $0.union($1) } }
+    }
+
+    /// Whether everybody belongs where they did before.
+    func standsAs(_ other: Plan) -> Bool { ids == other.ids && homes == other.homes }
+
     func things(touching rect: CGRect) -> [Int] { frames.indices.filter { frames[$0].intersects(rect) } }
 
     func threads(touching rect: CGRect) -> [Int] {
