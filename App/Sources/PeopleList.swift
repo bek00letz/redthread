@@ -7,6 +7,11 @@ import StoryCards
 final class PeopleListPage: NSViewController {
     var onOpen: (CastList.Entry) -> Void = { _ in }
     var onLeave: () -> Void = {}
+    /// What can be done with somebody besides opening their card.
+    var entryMenu: (CastList.Entry) -> [NSMenuItem] = { _ in [] }
+    /// Whether the first one can be dropped on the second, as the same person or place.
+    var canJoin: (CastList.Entry, CastList.Entry) -> Bool = { _, _ in false }
+    var onJoin: (CastList.Entry, CastList.Entry) -> Void = { _, _ in }
     /// What a row is while it is dragged, or nil if it can't be.
     var carried: (CastList.Entry) -> NSPasteboardItem? = { _ in nil }
     var onButton: (ReadingWords.Button) -> Void = { _ in }
@@ -26,7 +31,19 @@ final class PeopleListPage: NSViewController {
         list.name = { $0.entry?.name }
         list.carried = { [weak self] row in row.entry.flatMap { self?.carried($0) } }
         list.onGo = { [weak self] row, isDone in if isDone, let entry = row.entry { self?.onOpen(entry) } }
-        list.menuItems = { [weak self] row in if case .lost(let words) = row { self?.lostMenu(words) ?? [] } else { [] } }
+        list.menuItems = { [weak self] row in
+            switch row {
+            case .lost(let words): self?.lostMenu(words) ?? []
+            case .entry(let entry): [.doing("Open the card") { [weak self] in self?.onOpen(entry) }] + (self?.entryMenu(entry) ?? [])
+            case .heading, .remark: []
+            }
+        }
+        list.joining = { [weak self] one, other in
+            guard let one = one.entry, let other = other.entry, self?.canJoin(one, other) == true else { return nil }
+            return other.taking(one)
+        }
+        list.onJoin = { [weak self] one, other in if let one = one.entry, let other = other.entry { self?.onJoin(one, other) } }
+        list.takeItsOwnRows()
         list.cell = { [weak self] row, old in self?.cell(row, old) ?? NSView() }
         list.table.onEscape = { [weak self] in self?.onLeave() }
         list.table.setAccessibilityIdentifier("PeopleAndPlaces")
@@ -97,7 +114,7 @@ final class PeopleListPage: NSViewController {
         case .entry(let entry):
             let cell = old as? WordsCell ?? list.table.makeView(withIdentifier: WordsCell.id(.name, textSize), owner: nil) as? WordsCell
                 ?? WordsCell(.name, textSize)
-            cell.show(entry.name, entry.line, tip: entry.name) { [weak self] in self?.onOpen(entry) }
+            cell.show(entry.name, entry.line, menu: { [weak self] in self?.entryMenu(entry) ?? [] }) { [weak self] in self?.onOpen(entry) }
             return cell
         case .lost(let words):
             let cell = old as? WordsCell ?? list.table.makeView(withIdentifier: WordsCell.id(.quote, textSize), owner: nil) as? WordsCell

@@ -366,7 +366,7 @@ final class PinboardTests: AppTestCase {
             ("the page, with a click below the text, beside a card", .onThePage, {
                 self.page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).click()
             }),
-            ("telling two apart, from the page", .nowhere, { self.chooseOnCard("This is two people") }),
+            ("telling two apart, from the page", .nowhere, { self.chooseOnCard("Somebody else is called") }),
             ("back to the card", .nowhere, escape),
             ("a look at words, from the board", .nowhere, {
                 self.openBoard()

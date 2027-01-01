@@ -25,6 +25,7 @@ extension ProjectSplitController {
         people.place = { [weak self] in self?.editor?.section }
         people.onLeave = { [weak self] in self?.focusText() }
         people.onLook = { [weak self] in self?.look(at: $0) }
+        people.onFind = { [weak self] name in self?.find.open(name: name) { [weak self] in self?.inspector.people.focus() } }
         people.onRename = { [weak self] in self?.renaming.open($0) }
         people.onWrite = { [weak self] in self?.write(after: $0) }
         people.cardPage.selectedWords = { [weak self] in self?.selectedWords }

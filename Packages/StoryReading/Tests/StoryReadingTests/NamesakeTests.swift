@@ -238,7 +238,10 @@ struct NamesakeTests {
         let reader = try await open(["There were three Toms in the mill.", "They saw old Tom swim. Then Tom left."]), id = try tom(reader)
         let asked = try #require(try card(id, reader).question)
         #expect(asked.words == "Is Tom one person or three?" && asked.answers.map(\.title) == ["One person", "Three people…"])
-        #expect(try card(id, reader).corrections.first?.title == "This is three people…")
+        // The menu only says what the author may say. How many they are stands over the page that opens.
+        #expect(try card(id, reader).tellApart?.title == "Somebody else is called Tom too…")
+        let list = NamesakeList(try #require(reader.separation(of: id)), in: reader.reading!, follow: reader.place) { _ in "Chapter" }
+        #expect(list.title == "Three people called Tom")
         await reader.close()
     }
 

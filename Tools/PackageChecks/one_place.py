@@ -2,7 +2,8 @@
 """Fails when something that may stand in one place only stands anywhere else. Used by .github/workflows/packages.yml.
 
 The helper can't tell whether the author clicked. So in all of the app there is one place that notes a yes, behind the
-button of the question. The same holds for the network and the keychain. Tests have their own rules and aren't looked at.
+button of the question. The same holds for the network and the keychain, and for the menu of a button, so that none has a
+single entry. Tests have their own rules and aren't looked at.
 """
 import re
 import subprocess
@@ -17,6 +18,9 @@ ONLINE = "Packages/OnlineModels/Sources"
 CLICK = "Packages/ModelPages/Sources/ModelPages/ConsentButton.swift"
 # Answers instead of the helper in window tests, so it reads what the button sends.
 REHEARSAL = "App/Sources/RehearsalModels.swift"
+MENUS = "Packages/ProjectEditor/Sources/ProjectEditor/MenuItems.swift"
+# Menus of the boards, at a place and not at a button. They come with a right click, or for VoiceOver.
+BOARD_MENUS = ("Packages/BoardSurface/Sources/BoardSurface/Speaking.swift", "Packages/PeopleBoard/Sources/PeopleBoard/PeopleBoardController.swift")
 # What it is, what it looks like in code, where it may be, and who only passes it on or defines it.
 RULES = [
     ("notes the author's yes, or that they want more read", r"\bsayYes\b|\breadOn\b", CLICK,
@@ -24,6 +28,7 @@ RULES = [
     ("goes online", r"\bURLSession\w*\b|\bNWConnection\b|\bNWListener\b|\bimport\s+Network\b|\bCFSocket\w*\b|\bcontentsOf:\s*URL\(string", f"{ONLINE}/OnlineHelper/Transport.swift", ()),
     ("uses the keychain", r"\bSecItem\w+\b|\bSecKeychain\w*\b", f"{ONLINE}/KeychainKeys/KeychainKeys.swift", ()),
     ("makes the real keychain's keys", r"\bKeychainKeys\b", "App/Sources/OnlineParts.swift", (f"{ONLINE}/KeychainKeys/KeychainKeys.swift", "Packages/OnlineModels/Package.swift")),
+    ("opens a menu from a button, or does the only thing in it", r"\.popUp\(", MENUS, BOARD_MENUS),
 ]
 
 

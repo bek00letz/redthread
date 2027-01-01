@@ -68,7 +68,6 @@ final class LibraryCell: NSTableCellView, ListCell {
         more.image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "More")
         more.imagePosition = .imageOnly
         more.isBordered = false
-        more.toolTip = "More"
         more.target = self
         more.action = #selector(showMore)
         more.alphaValue = 0
@@ -167,6 +166,7 @@ final class LibraryCell: NSTableCellView, ListCell {
     private var isInHand = false {
         didSet {
             guard isInHand != oldValue else { return }
+            if isInHand { more.stand(for: makeMenu()) }
             if Motion.isReduced { return more.alphaValue = isInHand ? 1 : 0 }
             NSAnimationContext.runAnimationGroup { context in
                 Motion.settle(context, 0.2)

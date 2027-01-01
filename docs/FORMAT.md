@@ -153,7 +153,7 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 
 | Kind | Holds |
 |---|---|
-| `same-thing`, `different-things` | Two names |
+| `same-thing`, `different-things` | Two names. With the `answer` `first`, the first name is the heading, because the author put the other one on it. Without it, the order of the story decides |
 | `only-one`, `not-a-name` | One name |
 | `is-a` | One name, and `answer`: `person` or `place` |
 | `mention` | One passage, and the item it means as subject. The item may not be in the project yet. |

@@ -18,7 +18,7 @@ extension Project {
             addDecision(kind, answer: words, names: names.map { ExactString($0) }, in: world, ids: &ids)
         }
         switch answer {
-        case .same(let one, let two, let world): return add(.sameThing, [one, two], world)
+        case .same(let one, let two, let world, let firstStays): return add(.sameThing, [one, two], world, firstStays ? .firstStays : "")
         case .different(let one, let two, let world): return add(.differentThings, [one, two], world)
         case .onlyOne(let name, let world): return add(.onlyOne, [name], world)
         case .notAName(let name, let world): return add(.notAName, [name], world)
@@ -32,6 +32,11 @@ extension Project {
         case .notInside(let inner, let outer, let world): return add(.notInside, [inner, outer], world)
         }
     }
+}
+
+extension ExactString {
+    /// Kept with two names that are one. Not the name itself, which may change.
+    fileprivate static let firstStays: ExactString = "first"
 }
 
 extension Project {
@@ -104,7 +109,7 @@ extension AuthorAnswer {
     fileprivate var question: Question {
         func exact(_ text: String) -> ExactString { ExactString(text) }
         return switch self {
-        case .same(let one, let two, let world), .different(let one, let two, let world):
+        case .same(let one, let two, let world, _), .different(let one, let two, let world):
             .same([exact(one), exact(two)], world)
         case .onlyOne(let name, let world): .onlyOne(exact(name), world)
         case .notAName(let name, let world): .isName(exact(name), world)
@@ -125,7 +130,7 @@ extension AuthorAnswer {
         guard let world = decision.world else { return nil }
         let names = decision.names.map(\.string)
         switch (decision.kind, names.count) {
-        case (.sameThing, 2): self = .same(names[0], names[1], in: world)
+        case (.sameThing, 2): self = .same(names[0], names[1], in: world, firstStays: decision.answer == .firstStays)
         case (.differentThings, 2): self = .different(names[0], names[1], in: world)
         case (.onlyOne, 1): self = .onlyOne(names[0], in: world)
         case (.notAName, 1): self = .notAName(names[0], in: world)

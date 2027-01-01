@@ -9,7 +9,7 @@ protocol ListCell: NSView {
 
 /// The words that stand for a whole row when it is read out. The other words in it are not spoken, and pressing it does what
 /// a click does. The row's own view can't be the one: it would lie over the row, and nothing that points at the row reaches it.
-final class RowWords: NSTextField {
+final class RowWords: CutLabel {
     var onPress: () -> Bool = { false }
     /// What else can be done with the row.
     var spokenActions: () -> [NSAccessibilityCustomAction] = { [] }
@@ -37,6 +37,14 @@ class LeavableTable: NSTableView {
 /// And one that Return opens.
 final class KeyTable: LeavableTable {
     var onReturn: () -> Void = {}, onEscape: () -> Void = {}
+    /// What is dragged over it went on.
+    var onDragOut: () -> Void = {}
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        super.draggingExited(sender)
+        onDragOut()
+    }
+
     /// Whether a digit did something with the chosen row.
     var onDigit: (Int) -> Bool = { _ in false }
     /// Y, N, or Space for the other of the two.
@@ -111,15 +119,20 @@ final class ListRowView: NSTableRowView {
     override var interiorBackgroundStyle: NSView.BackgroundStyle {
         RowLook(.title, place, in: effectiveAppearance).isStrong ? .emphasized : .normal
     }
-    private var place: RowLook.Place { !isSelected ? .list : isEmphasized ? .chosenWithKeyboard : .chosen }
+    private var place: RowLook.Place { !isSelected || isTargetForDropOperation ? .list : isEmphasized ? .chosenWithKeyboard : .chosen }
 
     override func didAddSubview(_ view: NSView) {
         super.didAddSubview(view)
         update()
     }
 
+    /// Something dragged is over it, and would be let go onto it.
+    override var isTargetForDropOperation: Bool { didSet { if isTargetForDropOperation != oldValue { update() } } }
+    /// AppKit's own ring is in its accent colour and around the whole row.
+    override func drawDraggingDestinationFeedback(in dirtyRect: NSRect) {}
+
     private func update() {
-        selection.isHidden = !isSelected
+        selection.isHidden = !isSelected || isTargetForDropOperation
         selection.place = place
         dressArrow(place)
         for case let cell as any ListCell in subviews { cell.dress(place, isInHand: isSelected || isPointedAt) }
@@ -127,6 +140,15 @@ final class ListRowView: NSTableRowView {
     }
 
     override func drawBackground(in rect: NSRect) {
+        if isTargetForDropOperation {
+            let ring = NSBezierPath(roundedRect: selection.frame.insetBy(dx: 1, dy: 1), xRadius: SidebarRowView.radius - 1, yRadius: SidebarRowView.radius - 1)
+            PageColor.line.withAlphaComponent(0.14).setFill()
+            PageColor.line.setStroke()
+            ring.lineWidth = 2
+            ring.fill()
+            ring.stroke()
+            return
+        }
         guard isPointedAt, !isSelected else { return }
         NSColor.labelColor.withAlphaComponent(0.05).setFill()
         NSBezierPath(roundedRect: selection.frame, xRadius: SidebarRowView.radius, yRadius: SidebarRowView.radius).fill()

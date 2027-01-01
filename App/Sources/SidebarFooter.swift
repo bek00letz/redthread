@@ -170,9 +170,7 @@ final class SidebarFooter: NSView {
     @objc private func endFilter() { onShowAll() }
 
     @objc private func openFilters() {
-        let menu = NSMenu(title: "Labels")
-        menu.items = filters()
-        menu.unlessEmpty?.popUp(positioning: menu.items.last, at: NSPoint(x: 0, y: filter.isFlipped ? 0 : filter.bounds.height), in: filter)
+        NSMenu.open(filters(), below: filter, isAbove: true)
     }
 }
 

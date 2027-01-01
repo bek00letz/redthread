@@ -85,6 +85,20 @@ extension BookReader {
     /// Keeps something the author says without being asked, such as "these two are one".
     public func keep(_ answers: AuthorAnswer...) throws { _ = try keep(answers.map { .memory($0) }) }
 
+    /// Two with different names are one from now on, and go by the name of the second. One undo.
+    func joinNames(_ id: ItemID, with other: ItemID) throws {
+        guard let reading, reading.canBeOne(id, other), let one = reading.entity(other), let two = reading.entity(id) else { throw AnswerProblem.notAnAnswer }
+        let made = try keep([.memory(.same(one.label, two.label, in: one.world, firstStays: true))], as: "Join")
+        for question in reading.questions where question.about.contains(one.id) && question.about.contains(two.id) {
+            if case .who(let asked) = question.subject {
+                switch asked.subject {
+                case .same, .which: settled(question, by: made)
+                case .kind, .shared, .meant, .inside: break
+                }
+            }
+        }
+    }
+
     /// The same about words the author points at, such as "this is hers". The passages are of the text as it is now.
     /// - Parameter answers: more than one if the book says the same in several places. They are one undo.
     public func keep(_ answers: [FactAnswer]) throws {
@@ -201,7 +215,7 @@ extension BookReader {
     }
 
     /// - Parameter earlier: the decision that put this question off, from a version that did so.
-    private func keep(_ answers: [Kept], instead earlier: DecisionID? = nil) throws -> [DecisionID] {
+    private func keep(_ answers: [Kept], instead earlier: DecisionID? = nil, as undoName: String = BookReader.undoName) throws -> [DecisionID] {
         guard !answers.isEmpty, let record = reading?.record else { throw AnswerProblem.wordsChanged }
         // Who is meant is clear by now, so words that changed since are only left out.
         let answers = answers.map { answer in
@@ -210,11 +224,11 @@ extension BookReader {
             return .family(family)
         }
         var made: [DecisionID] = []
-        try session.change(Self.undoName) { project, ids in
+        try session.change(undoName) { project, ids in
             if let earlier { project.removeDecision(earlier) }
             for answer in answers {
                 switch answer {
-                case .memory(let answer, let name): made.append(project.keep(answer, called: name, ids: &ids))
+                case .memory(let answer, let name): made += try project.keepWho(answer, called: name, record, ids: &ids)
                 case .fact(let answer, let name): made.append(project.keep(answer, called: name, ids: &ids))
                 case .time(let answer, let name): made += project.keep(answer, called: name, ids: &ids).map { [$0] } ?? []
                 case .family(let answer): made.append(project.keep(answer, record, ids: &ids))

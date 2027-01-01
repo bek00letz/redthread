@@ -186,6 +186,11 @@ private final class WhoButton: FooterButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    override func layout() {
+        super.layout()
+        toolTip = intrinsicContentSize.width > bounds.width + 1 ? title : nil
+    }
+
     @objc private func open() { NSMenu.open(choices(), below: self) }
 }
 
@@ -240,7 +245,6 @@ private final class NamesakeChapterCell: NSTableCellView, ListCell {
         title.setAccessibilityLabel("\(chapter.title), \(chapter.line), \(called), \(chapter.isOpen ? "open" : "closed")")
         who.choices = choices
         who.setAccessibilityLabel("Who is meant in \(chapter.title): \(called)")
-        who.toolTip = called
         dress(place, isInHand: false)
     }
 
@@ -297,7 +301,7 @@ private final class NamesakePlaceCell: NSTableCellView, ListCell {
             return true
         }
         let sentence = row.sentence.before + row.sentence.words + row.sentence.after
-        words.toolTip = sentence
+        words.whole = sentence
         words.setAccessibilityLabel([sentence, called, row.isSaid ? "You said so" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         words.spokenActions = {
             NSAccessibilityCustomAction.doing(choices())
