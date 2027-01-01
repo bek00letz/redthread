@@ -128,6 +128,8 @@ public struct WindowMemory: Codable, Hashable, Sendable {
     /// Where the author last looked on the board of scenes, and which of the boards they had open.
     public var scenes: PinboardPlace?
     public var board = ""
+    /// The same on the board of storylines.
+    public var storylines: PinboardPlace?
     /// What the author was asked lately when they wanted to be asked something, the last one at the end. Only so that it isn't
     /// the same again: nobody counts them.
     public private(set) var asked: [String] = []
@@ -214,6 +216,6 @@ extension WindowMemory: Remembered {
     static var usualParts: [String: any Encodable] {
         let nowhere = WritingPlace.Spot(block: BlockID(UUID()), offset: 0)
         let place = WritingPlace(section: SectionID(UUID()), caret: nowhere)
-        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere, "pinboard": PinboardPlace(x: 0, y: 0, zoom: 1), "people": PinboardPlace(x: 0, y: 0, zoom: 1), "scenes": PinboardPlace(x: 0, y: 0, zoom: 1)]
+        return ["place": place, "place.top": nowhere, "second": SecondPage(place: place), "second.place.top": nowhere, "pinboard": PinboardPlace(x: 0, y: 0, zoom: 1), "people": PinboardPlace(x: 0, y: 0, zoom: 1), "scenes": PinboardPlace(x: 0, y: 0, zoom: 1), "storylines": PinboardPlace(x: 0, y: 0, zoom: 1)]
     }
 }

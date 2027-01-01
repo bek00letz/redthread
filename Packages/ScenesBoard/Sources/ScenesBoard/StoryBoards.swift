@@ -10,17 +10,18 @@ import StoryReading
 /// sight is worked out.
 public final class StoryBoards: NSViewController, InPlaceOfPage {
     public enum Kind: String, CaseIterable {
-        case people, scenes
+        case people, scenes, storylines
 
         public var name: String {
             switch self {
             case .people: "People"
             case .scenes: "Scenes"
+            case .storylines: "Storylines"
             }
         }
     }
 
-    public let people: PeopleBoardController, scenes: ScenesBoardController
+    public let people: PeopleBoardController, scenes: ScenesBoardController, storylines: StorylinesController
     public private(set) var kind: Kind
     let tabs = NSSegmentedControl(labels: Kind.allCases.map(\.name), trackingMode: .selectOne, target: nil, action: nil)
     private let session: ProjectSession
@@ -28,7 +29,7 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
 
     public init(_ desk: PeopleDesk, _ session: ProjectSession, _ reader: BookReader) {
         self.session = session
-        (people, scenes) = (PeopleBoardController(desk), ScenesBoardController(session, reader))
+        (people, scenes, storylines) = (PeopleBoardController(desk), ScenesBoardController(session, reader), StorylinesController(session, reader))
         scenes.chapter = desk.chapter
         // A board from a newer version isn't here yet.
         kind = Kind(rawValue: session.memory.board) ?? .people
@@ -38,10 +39,12 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    public var onLeave: () -> Void = {} { didSet { (people.onLeave, scenes.onLeave) = (onLeave, onLeave) } }
+    public var onLeave: () -> Void = {} { didSet { (people.onLeave, scenes.onLeave, storylines.onLeave) = (onLeave, onLeave, onLeave) } }
     public var onOpenCard: (ItemID) -> Void = { _ in } { didSet { (people.onOpenCard, scenes.onOpenCard) = (onOpenCard, onOpenCard) } }
     public var onGo: (Passage, SectionID) -> Void = { _, _ in } { didSet { (people.onGo, scenes.onGo) = (onGo, onGo) } }
-    public var textSize: CGFloat = PageLook.usualSize { didSet { (people.textSize, scenes.textSize) = (textSize, textSize) } }
+    /// The author wants to go to a scene or a chapter.
+    public var onOpen: (ContentsItem.ID) -> Void = { _ in } { didSet { storylines.onOpen = onOpen } }
+    public var textSize: CGFloat = PageLook.usualSize { didSet { (people.textSize, scenes.textSize, storylines.textSize) = (textSize, textSize, textSize) } }
 
     public override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 700))
@@ -56,7 +59,7 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
         NSLayoutConstraint.activate([
             tabs.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
             tabs.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            tabs.widthAnchor.constraint(equalToConstant: 200),
+            tabs.widthAnchor.constraint(equalToConstant: 100 * CGFloat(Kind.allCases.count)),
         ])
         put(current)
     }
@@ -66,6 +69,7 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
         switch kind {
         case .people: people
         case .scenes: scenes
+        case .storylines: storylines
         }
     }
 
@@ -118,6 +122,7 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
     public func closed() {
         people.closed()
         scenes.closed()
+        storylines.closed()
     }
 
     /// Each of them keeps its own place when it goes out of sight.
@@ -125,6 +130,7 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
         switch kind {
         case .people: people.rememberPlace()
         case .scenes: scenes.rememberPlace()
+        case .storylines: storylines.rememberPlace()
         }
     }
 }

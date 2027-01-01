@@ -6,8 +6,9 @@ Status: the overview of the fourth round is being built, on the branch `stage11/
 
 - [x] What the book keeps: labels as storylines, several on a scene, where one comes out. In `ProjectModel/Storylines.swift`, described in [FORMAT.md](FORMAT.md#labels), and tried with every build in `Tools/OlderBuild/builds.txt`.
 - [x] The same for a row of the sidebar: `ProjectSession/Storylines.swift`. A storyline is beside the other label there.
-- [ ] The layout, as a type without views, for books of every size.
-- [ ] The board itself: drawings, mouse, keyboard, VoiceOver, naming in place, the third place in the switch.
+- [x] The layout, as a type without views: `ScenesBoard/StorylinesBook.swift` and `StorylinesLayout.swift`.
+- [x] The board itself: `StorylinesController.swift`, with drawings, mouse, keyboard, naming in place and the third place in the switch.
+- [ ] Looking hard at the pictures of it, and mending what they show.
 - [ ] The Board entry also for a book without people.
 - [ ] Window tests, pictures, and the time it takes for 120 chapters.
 - [ ] DESIGN.md and APP.md.

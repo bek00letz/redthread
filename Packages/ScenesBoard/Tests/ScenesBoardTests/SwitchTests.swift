@@ -24,6 +24,8 @@ struct SwitchTests {
         #expect(first.placeForKeyboard === first.scenes.board)
         #expect(boards(stage).kind == .scenes)
         first.showNext()
+        #expect(first.kind == .storylines && first.storylines.view.superview != nil && first.placeForKeyboard === first.storylines.board)
+        first.showNext()
         #expect(first.kind == .people && first.tabs.selectedSegment == 0)
     }
 
@@ -62,7 +64,11 @@ struct SwitchTests {
         for kind in StoryBoards.Kind.allCases {
             boards.show(kind)
             boards.view.layoutSubtreeIfNeeded()
-            let board = kind == .people ? boards.people.board : boards.scenes.board
+            let board = switch kind {
+            case .people: boards.people.board
+            case .scenes: boards.scenes.board
+            case .storylines: boards.storylines.board
+            }
             #expect(board.safeAreaInsets.top >= boards.tabs.frame.height + 8)
         }
     }

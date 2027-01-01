@@ -10,7 +10,7 @@ import Testing
 /// Pictures for looking at, only when a folder for them is named. No window is needed.
 @Suite("Pictures of the scenes", .enabled(if: ProcessInfo.processInfo.environment["BOARD_PICTURES"] != nil), .serialized) @MainActor
 struct Pictures {
-    private func write(_ view: NSView, _ name: String, _ look: String) throws {
+    private func write(_ view: NSView, _ name: String, _ look: String, of board: String = "scenes") throws {
         view.layoutSubtreeIfNeeded()
         // The board draws a few things at a time.
         var map: NSBitmapImageRep?
@@ -28,7 +28,38 @@ struct Pictures {
             NSGraphicsContext.restoreGraphicsState()
         }
         let folder = try #require(ProcessInfo.processInfo.environment["BOARD_PICTURES"])
-        try ground.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "built-scenes-\(name)-\(look).png"))
+        try ground.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "built-\(board)-\(name)-\(look).png"))
+    }
+
+    @Test(arguments: [("light", NSAppearance.Name.aqua), ("dark", .darkAqua), ("contrast", .accessibilityHighContrastAqua), ("dark-contrast", .accessibilityHighContrastDarkAqua)])
+    func storylines(_ look: String, _ appearance: NSAppearance.Name) async throws {
+        func show(_ name: String, _ stage: StorylineStage) throws { try write(stage.page.view, name, look, of: "overview") }
+        let all = try await StorylineStage(StoryBooks.mystery(), size: CGSize(width: 1180, height: 820), appearance: appearance)
+        try show("1-all", all)
+        all.click(try all.line("Who wrote the letter?"))
+        try show("2-one-storyline-picked", all)
+        all.click(try all.cell("Who wrote the letter?", 16))
+        try show("3-it-comes-out-here", all)
+        all.click(all.page.stop(12))
+        try show("4-a-scene-picked", all)
+        all.click("new")
+        try show("5-a-new-one", all)
+        guard look == "light" || look == "dark" else { return }
+        try await show("6-no-storylines", StorylineStage(StoryBooks.mystery(lines: 0), size: CGSize(width: 1180, height: 820), appearance: appearance))
+        try await show("7-narrow", StorylineStage(StoryBooks.mystery(), size: CGSize(width: 560, height: 760), appearance: appearance))
+        try await show("8-large-text", StorylineStage(StoryBooks.mystery(), size: CGSize(width: 1180, height: 820), appearance: appearance, textSize: 1.5))
+        try await show("9-25-chapters", StorylineStage(StoryBooks.long(25, 3, lines: 6), size: CGSize(width: 1180, height: 820), appearance: appearance))
+        let long = try await StorylineStage(StoryBooks.long(120, 5, lines: 20), size: CGSize(width: 1400, height: 820), appearance: appearance)
+        try show("10-120-chapters", long)
+        long.board.viewport = BoardViewport(center: CGPoint(x: long.board.viewport.center.x, y: 1400), zoom: 1)
+        try show("11-names-at-the-top", long)
+        long.board.zoomToFit(nil)
+        try show("12-120-chapters-whole", long)
+        try await show("13-one-chapter", StorylineStage(StoryBooks.long(1, 3, lines: 1), size: CGSize(width: 1180, height: 620), appearance: appearance))
+        try await show("14-empty", StorylineStage(PracticeBook.book([("", [""])]), size: CGSize(width: 760, height: 460), appearance: appearance))
+        try await show("15-right-to-left", StorylineStage(StoryBooks.hebrew(), size: CGSize(width: 1180, height: 620), appearance: appearance))
+        try await show("16-screenplay", StorylineStage(StoryBooks.script(.script, "A winter ferry", 24), size: CGSize(width: 1180, height: 820), appearance: appearance))
+        try await show("17-play", StorylineStage(StoryBooks.script(.act, "", 7, parts: 3), size: CGSize(width: 1180, height: 820), appearance: appearance))
     }
 
     @Test(arguments: [("light", NSAppearance.Name.aqua), ("dark", .darkAqua), ("contrast", .accessibilityHighContrastAqua)])
