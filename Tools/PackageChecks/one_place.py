@@ -19,8 +19,8 @@ CLICK = "Packages/ModelPages/Sources/ModelPages/ConsentButton.swift"
 # Answers instead of the helper in window tests, so it reads what the button sends.
 REHEARSAL = "App/Sources/RehearsalModels.swift"
 MENUS = "Packages/ProjectEditor/Sources/ProjectEditor/MenuItems.swift"
-# Menus of the boards, at a place and not at a button. They come with a right click, or for VoiceOver.
-BOARD_MENUS = ("Packages/BoardSurface/Sources/BoardSurface/Speaking.swift", "Packages/PeopleBoard/Sources/PeopleBoard/PeopleBoardController.swift")
+# The menu of a right click on a board, for VoiceOver.
+BOARD_MENUS = ("Packages/BoardSurface/Sources/BoardSurface/Speaking.swift",)
 # What it is, what it looks like in code, where it may be, and who only passes it on or defines it.
 RULES = [
     ("notes the author's yes, or that they want more read", r"\bsayYes\b|\breadOn\b", CLICK,

@@ -45,14 +45,19 @@ extension NSMenu {
     /// the one place where a button opens a menu, and Tools/PackageChecks/one_place.py sees to that.
     /// - Parameter isAbove: for a button at the foot of a window.
     public static func open(_ items: [NSMenuItem], below view: NSView, isAbove: Bool = false) {
-        if let only = only(items), let action = only.action {
-            NSApp.sendAction(action, to: only.target, from: only)
-            return
-        }
         let menu = NSMenu()
         menu.items = items
         let y = isAbove ? (view.isFlipped ? 0 : view.bounds.height) : view.isFlipped ? view.bounds.maxY + 4 : -4
-        menu.unlessEmpty?.popUp(positioning: isAbove ? menu.items.last : nil, at: NSPoint(x: 0, y: y), in: view)
+        open(menu, at: NSPoint(x: 0, y: y), in: view, isAbove: isAbove)
+    }
+
+    /// The same for what a board draws, which is clicked like a button and is no view of its own.
+    public static func open(_ menu: NSMenu, at place: NSPoint, in view: NSView, isAbove: Bool = false) {
+        if let only = only(menu.items), let action = only.action {
+            NSApp.sendAction(action, to: only.target, from: only)
+            return
+        }
+        menu.unlessEmpty?.popUp(positioning: isAbove ? menu.items.last : nil, at: place, in: view)
     }
 }
 

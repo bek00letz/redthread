@@ -28,7 +28,7 @@ public final class PeopleBoardController: NSViewController, InPlaceOfPage, Board
     var said: Tie?
     let panel = SmallPanel()
     /// Tests look at the menu instead.
-    lazy var showMenu: (NSMenu, CGPoint) -> Void = { [weak self] menu, place in menu.popUp(positioning: nil, at: place, in: self?.board) }
+    lazy var showMenu: (NSMenu, CGPoint) -> Void = { [weak self] menu, place in self.map { NSMenu.open(menu, at: place, in: $0.board) } }
 
     public init(_ desk: PeopleDesk) {
         self.desk = desk
