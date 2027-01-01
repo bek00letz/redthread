@@ -133,7 +133,7 @@ struct StandingTests {
     @Test func aSpotFromANewerVersionIsLeftAlone() {
         #expect(Spot("people 1 2 step mother")?.relative == "step mother")
         for text in ["", "people", "people 1", "people a b", "people nan 1", "people inf 1"] { #expect(Spot(text) == nil, "\(text)") }
-        #expect(Spot("plot 1 2")?.board == "plot")
+        #expect(Spot("map 1 2")?.board == "map")
     }
 
     // MARK: Open places

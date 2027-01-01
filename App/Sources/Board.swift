@@ -3,9 +3,11 @@ import PeopleBoard
 import ProjectEditor
 import ProjectModel
 import ProjectSession
+import ScenesBoard
+import StoryReading
 
-/// "Board" in the window of a project: what the app can draw of the story by itself. That is its people so far. The plot and the
-/// map will be here too, with a switch between them. What it shows and does itself is in the package `PeopleBoard`.
+/// "Board" in the window of a project: what the app can draw of the story by itself. Its people, and its
+/// scenes, with a switch between them. What they show and do themselves is in the packages `PeopleBoard` and `ScenesBoard`.
 ///
 /// It is drawn from the reading, and only opens when the author wants it.
 final class Board {
@@ -16,7 +18,7 @@ final class Board {
     /// There as long as the project is open, so that places follow a new name also while nobody looks.
     private var desk: PeopleDesk?
     /// Made when it is opened for the first time.
-    private var page: PeopleBoardController?
+    private var page: StoryBoards?
     private var wasOpen = false
     var isOpen: Bool { page != nil && split?.host.cover === page }
     var hasSomebody: Bool { desk?.hasSomebody ?? false }
@@ -34,8 +36,8 @@ final class Board {
         updateRow()
     }
 
-    private func make(_ desk: PeopleDesk) -> PeopleBoardController {
-        let page = PeopleBoardController(desk)
+    private func make(_ desk: PeopleDesk, _ split: ProjectSplitController, _ reader: BookReader) -> StoryBoards {
+        let page = StoryBoards(desk, split.session, reader)
         page.textSize = textSize
         page.onLeave = { [weak self] in self?.split?.leaveCover() }
         page.onOpenCard = { [weak self] in self?.split?.showCard(of: $0) }
@@ -48,10 +50,10 @@ final class Board {
     private func updateRow() { row.show(if: hasSomebody, isOpen: isOpen) }
 
     func open() {
-        guard let desk else { return NSSound.beep() }
-        let page = self.page ?? make(desk)
+        guard let desk, let split, let reader = split.inspector.people.reader else { return NSSound.beep() }
+        let page = self.page ?? make(desk, split, reader)
         self.page = page
-        split?.cover(with: page)
+        split.cover(with: page)
     }
 
     func coverChanged() {
@@ -60,14 +62,19 @@ final class Board {
         updateRow()
     }
 
+    func showNext() { if isOpen { page?.showNext() } }
+
     func rememberPlace() { if isOpen { page?.rememberPlace() } }
 }
 
 extension ProjectSplitController {
     @objc func toggleBoard(_ sender: Any?) { if board.isOpen { leaveCover() } else { board.open() } }
 
+    @objc func goToOtherBoard(_ sender: Any?) { board.showNext() }
+
     /// Whether the board can be opened now. Nil for every other command.
     func isBoardAvailable(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
+        if item.action == #selector(goToOtherBoard(_:)) { return board.isOpen }
         guard item.action == #selector(toggleBoard(_:)) else { return nil }
         (item as? NSMenuItem)?.state = board.isOpen ? .on : .off
         return board.isOpen || board.hasSomebody

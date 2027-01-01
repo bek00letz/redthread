@@ -13,9 +13,14 @@ struct Route: Equatable {
         var side: BoardSide?
     }
 
-    init(from start: End, to end: End, _ shape: BoardThread.Shape) {
+    /// - Parameter way: the corners it goes round, if whoever shows it knows them.
+    init(from start: End, to end: End, _ shape: BoardThread.Shape, way: [CGPoint] = []) {
         let path = CGMutablePath()
         switch shape {
+        case _ where !way.isEmpty:
+            func middle(_ end: End) -> CGPoint { CGPoint(x: end.rect.midX, y: end.rect.midY) }
+            points = [middle(start)] + way + [middle(end)]
+            path.addRound(points)
         case .straight, .curved:
             let a = Self.leave(start, towards: end), b = Self.leave(end, towards: start)
             path.move(to: a)
@@ -34,13 +39,7 @@ struct Route: Equatable {
             }
         case .angled:
             points = Self.corners(start, end)
-            path.move(to: points[0])
-            for index in points.indices.dropFirst().dropLast() {
-                let before = points[index - 1], here = points[index], after = points[index + 1]
-                let radius = min(14, Self.length(before, here) / 2, Self.length(here, after) / 2)
-                path.addArc(tangent1End: here, tangent2End: after, radius: radius)
-            }
-            path.addLine(to: points[points.count - 1])
+            path.addRound(points)
         }
         self.path = path
         middle = Self.middle(points, shape)
@@ -184,6 +183,19 @@ struct Route: Equatable {
             clean.append(point)
         }
         return clean.count > 1 ? clean : [a, b]
+    }
+}
+
+extension CGMutablePath {
+    /// Straight from one to the next, with every corner rounded.
+    fileprivate func addRound(_ points: [CGPoint]) {
+        move(to: points[0])
+        for index in points.indices.dropFirst().dropLast() {
+            let before = points[index - 1], here = points[index], after = points[index + 1]
+            let radius = min(14, hypot(here.x - before.x, here.y - before.y) / 2, hypot(after.x - here.x, after.y - here.y) / 2)
+            addArc(tangent1End: here, tangent2End: after, radius: radius)
+        }
+        addLine(to: points[points.count - 1])
     }
 }
 

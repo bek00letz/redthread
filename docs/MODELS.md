@@ -30,14 +30,14 @@ Plain rules go first. The model gets what they may have missed. Plain search the
 | Sorting a short phrase | Built, with Apple's | One phrase | One word from a list | Small |
 | Traits and changed facts | Rules only | A scene or chapter | List with quotes | Middle. Apple's was poor at listing facts |
 | **Ties between people** | Rules only | A chapter, and who is known already | Two people, the tie, a quote | Middle |
-| Plot and places boards | Planned | A chapter, then the short results of all | List with quotes | Middle |
+| Storylines and places boards | Planned | A chapter, then the short results of all | List with quotes | Middle |
 | Ask me something | Rules only | What was found, and one passage | One question, never an answer | Middle |
 | Help with wording | Planned | The selected words and a little around them | What isn't working, then a few versions | Middle to strong |
 | Critique | Planned | A chapter to the whole book | Remarks with quotes | Strong |
 | Structure from an idea | Tried, with Apple's | The idea | List | Small to about 300 words, then middle |
 
 - **Ties come first.** In our own trials rules alone found 2 of 48 family ties in one novel. The People board is nearly empty without this.
-- **What can share one reading:** traits, changed facts, ties, plot and places all need the same chapter. So the text is sent once, not five times. Names stay apart, because Apple's model does them well and for nothing.
+- **What can share one reading:** traits, changed facts, ties, storylines and places all need the same chapter. So the text is sent once, not five times. Names stay apart, because Apple's model does them well and for nothing.
 - **What can't be shared:** wording, critique and Ask me something. They start from something the author does.
 - Apple's model holds 4,096 tokens, question and answer together, as measured on this Mac without sending it any text. A token is a piece of a word, and this is about 2,500 words or fewer. A chapter often doesn't fit, so there it reads in parts and misses ties that span two of them.
 

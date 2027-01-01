@@ -336,7 +336,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 
 ## The board surface
 
-`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files. The pinboard and the board of people use it.
+`Packages/BoardSurface` is the one surface for the pinboard and the three boards. It knows nothing of books, people or files. The pinboard and the boards of people and of scenes use it.
 
 - **The owner has the truth.** It gives `BoardView` everything there is with `show`, and hears through `BoardOwner` what the author's hand did. A finished move or a held arrow key is one `didMove`, so one undo. The owner calls `show` before it returns. If it doesn't, things glide back.
 - **The board does nothing by itself.** It never opens, moves or arranges anything. A double click, Return and Delete only ask.
@@ -368,9 +368,18 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Setting a tie right is the card's own answer** (`FamilyAnswer`, through `BookReader.keep`), so there is one place in the file and one undo. "That’s not right" stands below the sentence a line says. A thread drawn from one to another, or begun with T, opens a short menu (`Tying.swift`) and is itself never kept.
 - **Whoever got another name while something was open is still meant.** `PeopleBoardController.current` goes by `BookReading.current`, for a menu, a paper, a thread being drawn and what is picked. `closed()` lets go of what was picked, as on the pinboard.
 - **What a model supposes is no line, whichever model it is.** It is a question on the card until the author says yes.
-- **In a script it counts scenes and not chapters,** because a film is one script (`PeopleCast.Part`).
+- **Every board counts scenes, and by one rule** (`SharedScenes`, from `BookReading.scenes()`). "In 4 scenes", "2 scenes in common" and "Never together" come from there, also where the stops of Scenes are chapters. Whoever is named and in no scene is "Mentioned 3 times". A new board takes its numbers and words from the same place.
 - **It is worked out only while it can be seen.** Closed, it only follows new names, so that everybody is found where they stood.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it.
+
+## The board of scenes
+
+`Packages/ScenesBoard` draws who is where, from `BookReading.scenes()` and nothing else. What it means is in [SCENES.md](SCENES.md). `StoryBoards` in it is the page the boards share, with the switch: a new board is a new `Kind` there, and `App/Sources/Board.swift` needs to know nothing of it.
+
+- **`ScenesCast` is who has a line, and what the stops are.** `ScenesLayout` gets only numbers from it, and says where every line goes and where it is broken. A new rule about who is there belongs in `scenes()`, never here.
+- **Nothing on it can be moved yet,** and nothing of it is in the book. `WindowMemory` keeps which board was open and where the author looked.
+- **Headings are drawings with `isDecoration`.** They can't be picked, and VoiceOver hears their words with the stop below them. `BoardContents.isInOrder` makes it read the people first and then the stops.
+- **Whoever is picked is followed** (`followed`): the others step back (`LineColors`), and the arrow keys stay on that line.
 
 ## The pinboard
 

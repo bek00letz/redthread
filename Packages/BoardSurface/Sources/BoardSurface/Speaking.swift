@@ -24,7 +24,7 @@ final class SpokenThing: NSAccessibilityElement {
 
     var shown: CGRect { let about = about; return onMain { about.shown } }
     override func accessibilityLabel() -> String? { let about = about; return onMain { about.name } }
-    override func accessibilityRoleDescription() -> String? { isThread ? "thread" : "card" }
+    override func accessibilityRoleDescription() -> String? { let about = about; return isThread ? "thread" : onMain { about.kind } }
     override func accessibilityFrame() -> NSRect { let about = about; return onMain { about.onScreen } }
     /// VoiceOver moves a thing by saying where it should be.
     override func setAccessibilityFrame(_ frame: NSRect) { let about = about; onMain { about.move(to: frame) } }
@@ -48,6 +48,11 @@ private struct SpokenPart {
     var name: String? {
         guard let board else { return nil }
         return isThread ? board.spokenName(ofThread: id) : board.plan.index(of: id).map { board.contents.things[$0].spokenName }
+    }
+
+    var kind: String {
+        guard let board, let index = board.plan.index(of: id), case .drawing(let drawing) = board.contents.things[index].face else { return "card" }
+        return drawing.kind
     }
 
     /// Never smaller than can be hit.
@@ -101,7 +106,7 @@ private struct SpokenPart {
         }
         var actions: [NSAccessibilityCustomAction] = []
         if !board.movable([id]).isEmpty {
-            for (name, direction) in [("Move left", Direction.left), ("Move right", .right), ("Move up", .up), ("Move down", .down)] {
+            for (name, direction) in [("Move left", Direction.left), ("Move right", .right), ("Move up", .up), ("Move down", .down)] where direction.way.dx == 0 || !board.staysInColumn([id]) {
                 let way = direction.way
                 actions.append(action(name) { $0.pushOnce(id, CGVector(dx: way.dx * 40, dy: way.dy * 40)) })
             }

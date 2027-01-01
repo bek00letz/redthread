@@ -15,6 +15,8 @@ public struct BoardContents {
     public var things: [BoardThing]
     /// Always behind the things. A thread to something that isn't there isn't shown.
     public var threads: [BoardThread]
+    /// The things are in the order one reads them, which is then also the one in front. Otherwise they are read row by row.
+    public var isInOrder = false
 
     public init(things: [BoardThing] = [], threads: [BoardThread] = []) {
         self.things = things
@@ -36,6 +38,8 @@ public struct BoardThing: Identifiable {
     public var isFixed: Bool
     /// Nil for what always has the size it has.
     public var sizing: BoardSizing?
+    /// It only goes up and down, as a row in a list does.
+    public var staysInColumn = false
 
     public init(_ id: BoardID, frame: CGRect, _ face: Face, isFixed: Bool = false, sizing: BoardSizing? = nil) {
         self.id = id
@@ -44,6 +48,8 @@ public struct BoardThing: Identifiable {
         self.isFixed = isFixed
         self.sizing = sizing
     }
+
+    var isDecoration: Bool { if case .drawing(let drawing) = face { drawing.isDecoration } else { false } }
 
     /// Whether it is drawn the same, wherever it is.
     func looksLike(_ other: BoardThing) -> Bool {
@@ -82,10 +88,12 @@ public struct BoardCard: Equatable {
     public var ended: String?
     /// Someone implied and never named, who keeps an open place.
     public var isOpenPlace: Bool
+    /// The colour of the line that belongs to it, as a short bar at its edge.
+    public var mark: BoardThread.Style.Color?
 
     public init(
         _ name: String, shortName: String? = nil, detail: String = "", kind: String, showsKind: Bool = true, icon: String, color: NSColor, ended: String? = nil,
-        isOpenPlace: Bool = false
+        isOpenPlace: Bool = false, mark: BoardThread.Style.Color? = nil
     ) {
         self.name = name
         self.shortName = shortName
@@ -96,6 +104,7 @@ public struct BoardCard: Equatable {
         self.color = color
         self.ended = ended
         self.isOpenPlace = isOpenPlace
+        self.mark = mark
     }
 
     /// Room for all three lines.
@@ -112,6 +121,12 @@ public struct BoardDrawing {
     /// Stands for the drawing when it is too small to make out.
     public var color: NSColor
     public var version: AnyHashable
+    /// What it is, for VoiceOver, such as "stop".
+    public var kind = "card"
+    /// It stays what it is from far away, and no plate with its icon takes its place. For what is small already, and for words in the open.
+    public var isAlwaysDrawn = false
+    /// Only words or a mark on the ground, such as a heading: the pointer goes through it, and VoiceOver hears of it elsewhere.
+    public var isDecoration = false
     /// Draws into the current graphics context, in points of the board, from the top left. Expected to be quick.
     public var draw: @MainActor (CGRect) -> Void
 
@@ -146,7 +161,7 @@ public struct BoardThread: Identifiable, Equatable {
     }
 
     public struct Style: Equatable {
-        public enum Color: Equatable { case red, ink, own(NSColor) }
+        public enum Color: Hashable { case red, ink, own(NSColor) }
         public var color: Color
         public var width: CGFloat
         public var isDashed: Bool
@@ -162,9 +177,9 @@ public struct BoardThread: Identifiable, Equatable {
         public static var family: Style { Style(.ink, width: 2) }
         /// A tie that isn't family.
         public static var tie: Style { Style(.ink, width: 1.5, isDashed: true) }
-        public static var mainPlot: Style { Style(.red, width: 6) }
+        public static var mainLine: Style { Style(.red, width: 6) }
         /// - Parameter color: one that can be seen as a line, not a pastel.
-        public static func sidePlot(_ color: NSColor) -> Style { Style(.own(color), width: 4) }
+        public static func sideLine(_ color: NSColor) -> Style { Style(.own(color), width: 4) }
     }
 
     public let id: BoardID
@@ -178,10 +193,15 @@ public struct BoardThread: Identifiable, Equatable {
     public var keepsWords: Bool
     /// What VoiceOver says. Without it: the names at both ends, and the label.
     public var name: String?
+    /// The corners it goes round between its ends, for an owner who lays out the way, as on a subway map. Such a thread runs under
+    /// whatever lies on it and has no gaps there, and a loose end of it is no open end.
+    public var way: [CGPoint]
+    /// A short bar across its end: here it stops.
+    public var endsInBar: Bool
 
     public init(
         _ id: BoardID, from: End, to: End, shape: Shape = .curved, style: Style = .thread, label: String? = nil, keepsWords: Bool = false,
-        name: String? = nil
+        name: String? = nil, way: [CGPoint] = [], endsInBar: Bool = false
     ) {
         self.id = id
         self.from = from
@@ -191,5 +211,7 @@ public struct BoardThread: Identifiable, Equatable {
         self.label = label
         self.keepsWords = keepsWords
         self.name = name
+        self.way = way
+        self.endsInBar = endsInBar
     }
 }

@@ -58,6 +58,7 @@ enum MainMenu {
             people(),
             item(Pinboard.name, #selector(ProjectSplitController.togglePinboard(_:)), "b", [.command, .control]),
             item(Board.name, #selector(ProjectSplitController.toggleBoard(_:))),
+            item("Go to other board", #selector(ProjectSplitController.goToOtherBoard(_:)), "b", [.command, .option]),
             item(Reading.name, #selector(ProjectSplitController.readAsPages(_:))),
         ] + (hasHoles ? [item("Holes", #selector(ProjectSplitController.showHoles(_:)))] : []) + [
             item(lastPlaces, #selector(ProjectSplitController.showLastPlaces(_:))),

@@ -66,8 +66,8 @@ import Testing
         return project
     }
 
-    /// Whoever speaks is on the board, however the name is typed. Where it happens is no person. A film is one script, so what they
-    /// have in common is counted in scenes.
+    /// Whoever speaks is on the board, however the name is typed. Where it happens is no person. A voice over a scene is not
+    /// in it.
     @Test(arguments: [(FormID.screenplay, SectionRole.script, BlockKind.action), (.stagePlay, .act, .stageDirection)])
     func aScriptHasItsSpeakers(form: FormID, role: SectionRole, telling: BlockKind) async throws {
         let stage = try await Stage([], [], hasModel: false, book: try script(form, role, [
@@ -77,7 +77,7 @@ import Testing
         ]))
         let names = Set(stage.page.people.values.map(\.name))
         #expect(names == ["Ansgar", "Ilse"], "\(names)")
-        #expect(try stage.card("Ansgar").detail == "In 3 scenes" && stage.card("Ilse").detail == "In 2 scenes")
+        #expect(try stage.card("Ansgar").detail == "In 2 scenes" && stage.card("Ilse").detail == "In 2 scenes")
         let ilse = try stage.name("Ilse")
         stage.board.picked = [ilse]
         stage.page.board(stage.board, didPick: [ilse])
