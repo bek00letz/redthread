@@ -32,16 +32,19 @@ final class SidebarController: NSViewController {
 
     /// The author gave a row another title.
     var onName: (ContentsItem, String) -> Void = { _, _ in }
-    var onDelete: (ContentsItem) -> Void = { _ in }
+    /// The Delete key was pressed in the list.
+    var onDelete: () -> Void = {}
     /// The labels of the project, for the menu of a row.
     var labels: () -> [SceneLabel] = { [] }
     /// Whether the book uses them.
     var usesLabels: () -> Bool = { false }
-    /// Who tells these sections, for the menu of their rows, and where those rows are.
-    var tellers: ([SectionID], @escaping () -> (view: NSView, place: NSRect)?) -> [NSMenuItem] = { _, _ in [] }
-    /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
-    var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
-    var onMove: (Moves, Slot) -> Void = { _, _ in }
+    /// Who tells the rows that are meant by this one, for its menu.
+    var tellers: (ContentsItem.ID) -> [NSMenuItem] = { _ in [] }
+    /// Whether a row can be given a name.
+    var mayName: (ContentsItem.ID) -> Bool = { _ in false }
+    /// The rows that go along when this one is dragged. Nil when nothing may be changed.
+    var carried: (ContentsItem.ID) -> Rows? = { _ in nil }
+    var onMove: (Rows, Slot) -> Void = { _, _ in }
     /// Puts on a dragged row what else it is, for the pinboard.
     var onCarry: (ContentsItem.ID, NSPasteboardItem) -> Void = { _, _ in }
     /// What VoiceOver offers for a row: opening it beside, and the same moves, because it can't drag.
@@ -57,8 +60,9 @@ final class SidebarController: NSViewController {
     var naming: Naming?
     /// What the list has to show once naming ends.
     var waitingContents: Contents?
-    /// The row being dragged.
-    var dragging: Moves?
+    /// The rows being dragged, and where they can go.
+    var dragged: Rows? { didSet { dragging = dragged?.moves } }
+    private(set) var dragging: Moves?
     /// Whether what is dragged are words of this book that can become a loose scene, and what happens when they are let go.
     var takesWords: (any NSDraggingInfo) -> Bool = { _ in false }
     var onWords: (any NSDraggingInfo) -> Bool = { _ in false }
@@ -351,8 +355,7 @@ final class SidebarController: NSViewController {
     private func markAgain() { if isElsewhere || outline.selectedRow < 0 || hasSeveral, let marked { mark(marked.section, scene: marked.scene) } }
 
     /// Marks where the author is. A chapter stays marked as a whole until a scene in it was chosen.
-    /// - Parameter isChoice: the scene itself is meant, not only the chapter it is in.
-    func mark(_ section: SectionID, scene: SceneID?, isChoice: Bool = false) {
+    func mark(_ section: SectionID, scene: SceneID?) {
         marked = (section, scene)
         if naming != nil { return }
         follow(section)
@@ -364,11 +367,8 @@ final class SidebarController: NSViewController {
             return
         }
         var target = find(rows, .section(section))
-        var isScene = isChoice
-        if let selected = outline.item(atRow: outline.selectedRow) as? Row, case .scene(_, in: section) = selected.item.id {
-            isScene = true
-        }
-        if isScene, let scene, let row = find(rows, .scene(scene, in: section)) { target = row }
+        if let selected = outline.item(atRow: outline.selectedRow) as? Row, case .scene(_, in: section) = selected.item.id,
+           let scene, let row = find(rows, .scene(scene, in: section)) { target = row }
         // Inside something folded, the row that can be seen stands for it.
         while let row = target, outline.row(forItem: row) < 0 { target = row.parent }
         let index = target.map { outline.row(forItem: $0) } ?? -1
@@ -387,14 +387,32 @@ final class SidebarController: NSViewController {
     }
 
     /// Brings a row into sight that just came, or whatever it is folded into.
-    func reveal(_ id: ContentsItem.ID) {
-        var row = find(rows, id)
-        while let inner = row, outline.row(forItem: inner) < 0 { row = inner.parent }
-        if let row { outline.scrollRowToVisible(outline.row(forItem: row)) }
+    func reveal(_ id: ContentsItem.ID) { if let place = place(of: id) { outline.scrollRowToVisible(place.index) } }
+
+    /// Selects rows that are somewhere else now, and keeps them in sight. Inside something folded, the row that can be seen
+    /// stands for them.
+    func select(_ ids: [ContentsItem.ID]) {
+        let indexes = IndexSet(ids.compactMap { place(of: $0)?.index })
+        guard let first = indexes.first, let last = indexes.last else { return }
+        isQuiet = true
+        outline.selectRowIndexes(indexes, byExtendingSelection: false)
+        isQuiet = false
+        outline.scrollRowToVisible(last)
+        outline.scrollRowToVisible(first)
     }
 
-    /// Keeps the marked row in sight, for example while it moves.
-    func showMarked() { if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) } }
+    /// Where a row is in the list, or what it is folded into.
+    private func place(of id: ContentsItem.ID) -> (index: Int, row: Row)? {
+        var row = find(rows, id)
+        while let inner = row, outline.row(forItem: inner) < 0 { row = inner.parent }
+        return row.map { (outline.row(forItem: $0), $0) }
+    }
+
+    /// The same for something that opens beside it.
+    func frame(of id: ContentsItem.ID) -> NSRect? {
+        reveal(id)
+        return place(of: id).map { outline.rect(ofRow: $0.index) }
+    }
 
     @objc private func clicked() {
         #if DEBUG

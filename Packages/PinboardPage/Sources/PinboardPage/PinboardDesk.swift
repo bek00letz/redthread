@@ -139,6 +139,11 @@ public final class PinboardDesk {
         }
     }
 
+    /// The same for several, as one undo.
+    public func show(_ subjects: [Subject]) throws -> [PinID] {
+        try session.together("Show on pinboard") { try subjects.compactMap { try show($0) } }
+    }
+
     /// Nothing is ever pinned that the book doesn't know, such as a scene that was deleted while it was dragged.
     private func isInBook(_ subject: Subject) -> Bool {
         let project = session.project

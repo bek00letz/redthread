@@ -43,11 +43,19 @@ class AppTestCase: XCTestCase {
     /// they have no size, and `firstMatch` would take one of them.
     func choose(inOpenMenu title: String, line: UInt = #line) { choose(inOpenMenu: NSPredicate(format: "title == %@", title), title, line: line) }
 
-    func choose(inOpenMenu which: NSPredicate, _ what: String, line: UInt = #line) {
+    func choose(inOpenMenu which: NSPredicate, _ what: String, line: UInt = #line) { item(inOpenMenu: which, what, line: line)?.click() }
+
+    /// Chooses from the menu behind an item of the one that is open.
+    func choose(inOpenMenu title: String, then inside: String, line: UInt = #line) {
+        item(inOpenMenu: NSPredicate(format: "title == %@", title), title, line: line)?.hover()
+        choose(inOpenMenu: inside, line: line)
+    }
+
+    func item(inOpenMenu which: NSPredicate, _ what: String, line: UInt = #line) -> XCUIElement? {
         let items = app.menuItems.matching(which)
         func item() -> XCUIElement? { items.allElementsBoundByIndex.first { $0.frame.width > 0 && $0.isHittable } }
         wait("\(what) is in the menu", { item() != nil }, line: line)
-        item()?.click()
+        return item()
     }
 
     /// Chooses from the menu of a row, or of anything else that has one.

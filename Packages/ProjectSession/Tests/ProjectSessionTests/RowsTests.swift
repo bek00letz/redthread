@@ -65,7 +65,7 @@ struct RowsTests {
         #expect(all.leaving.map(\.id) == [part, chapter], "The chapter takes its scene along, and the part leaves its chapters")
         #expect(all.single == nil && all.sections?.count == 1)
         #expect(rows([chapter]).single?.id == chapter)
-        #expect(rows([scene]).sections == nil && rows([scene, try row("High water")]).sections == nil)
+        #expect(try rows([scene]).sections == nil && rows([scene, row("High water")]).sections == nil)
         #expect(rows([]).moves == nil && !session.canChange(rows([])) && !session.canChange(rows([.zone(.body)])))
     }
 

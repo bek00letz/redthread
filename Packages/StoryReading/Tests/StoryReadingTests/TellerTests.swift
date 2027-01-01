@@ -284,6 +284,8 @@ struct TellerTests {
         let project = reader.session.project
         #expect(BookReading.chapters(in: [part!], of: project).count == 2 && BookReading.chapters(in: [page!], of: project).isEmpty)
         #expect(TellerChoices([page!], in: reader.reading!, project, chapter: title(reader)) == nil)
+        // It is offered for all that are selected, or not at all.
+        #expect(TellerChoices.sections([part!], of: project)?.count == 2 && TellerChoices.sections([part!, page!], of: project) == nil)
     }
 
     // MARK: What happens to the chapters

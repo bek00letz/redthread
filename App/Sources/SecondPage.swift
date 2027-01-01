@@ -45,9 +45,9 @@ extension ProjectSplitController {
         pages.onClose = { [weak self] in self?.close($0) }
         pages.onShare = { [weak self, weak pages] in if let pages { self?.session.memory.leftShare = Double(pages.share) } }
         pages.acceptDrops([.sidebarRow]) { [weak self] _ in
-            self?.sidebar.dragging?.id.section != nil
+            self?.sidebar.dragged?.single != nil
         } open: { [weak self] _, page in
-            guard let self, let row = self.sidebar.dragging?.id else { return false }
+            guard let self, let row = self.sidebar.dragged?.single?.id else { return false }
             self.openBeside(row, on: page)
             // The list took the keyboard when the row was picked up.
             if self.keyboard?.isIn(self.sidebar.view) == true { self.focusTextFromList() }
@@ -143,8 +143,8 @@ extension ProjectSplitController {
     }
 
     @objc func openRowBeside(_ sender: Any?) {
-        guard let row = (sender as? NSMenuItem)?.representedObject as? ContentsItem.ID else { return }
-        openBeside(row)
+        guard let row = rows(for: sender).single else { return NSSound.beep() }
+        openBeside(row.id)
     }
 
     @objc func toggleSecondPage(_ sender: Any?) {
@@ -164,7 +164,7 @@ extension ProjectSplitController {
     /// The row the author is at in the list goes beside, and the page they came from is again as it was. Going through the
     /// list with the arrows has shown other chapters on it.
     func openChosenBeside() {
-        guard let row = sidebar.chosen, let editor else { return NSSound.beep() }
+        guard let row = rows().single, let editor else { return NSSound.beep() }
         openBeside(row.id)
         if let place = placeBeforeList, let section = SectionID(place.section), session.project.sections[section] != nil {
             editor.show(section, at: place)
@@ -176,8 +176,7 @@ extension ProjectSplitController {
     func isPageCommandAvailable(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
         switch item.action {
         case #selector(openRowBeside(_:)):
-            let row = (item as? NSMenuItem)?.representedObject as? ContentsItem.ID
-            return editor != nil && row?.section != nil
+            return editor != nil && rows(for: item).single != nil
         case #selector(toggleSecondPage(_:)):
             (item as? NSMenuItem)?.title = pages?.isOtherShown == true ? "Close second page" : "Open second page"
             return editor != nil
@@ -198,10 +197,11 @@ extension ProjectSplitController {
         }
         let pin = NSAccessibilityCustomAction(name: Pinboard.showTitle) { [weak self] in
             MainActor.assumeIsolated {
-                self?.pinboard.show(id)
-                return self != nil
+                guard let self else { return false }
+                self.pinboard.show(self.rows(at: id))
+                return true
             }
         }
-        return [beside] + (session.isEditable ? [pin] : []) + spokenMoves(id)
+        return (rows(at: id).single == nil ? [] : [beside]) + (session.isEditable ? [pin] : []) + spokenMoves(id)
     }
 }

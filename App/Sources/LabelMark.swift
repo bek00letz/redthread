@@ -56,7 +56,7 @@ final class LabelMark: NSView {
 
 /// A label for a row, as a menu item carries it.
 struct RowLabel {
-    /// Nil for the row the author is at.
+    /// Nil for the rows selected, or the one the author is at.
     let row: ContentsItem.ID?
     /// Nil for none.
     let label: LabelID?
