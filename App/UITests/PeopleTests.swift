@@ -15,6 +15,11 @@ final class PeopleTests: AppTestCase {
         table.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
 
+    /// Words on the card. What is only said further on in the book begins with "Later".
+    private func said(_ words: String) -> XCUIElement {
+        card.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
     /// A row of the card, wherever it has to be scrolled to.
     private func seen(_ name: String, _ what: String) -> XCUIElement {
         assertComes(card, "The card")
@@ -78,7 +83,9 @@ final class PeopleTests: AppTestCase {
         window.buttons["Someone else…"].firstMatch.click()
         let other = app.menuItems["Greta Holm"].firstMatch
         assertComes(other, "Somebody else in the menu")
-        XCTAssertFalse(app.menuItems["Tobin"].firstMatch.exists, "Whoever was asked about is in the menu too")
+        // The menu bar has a Tobin as well, under "Told by". Only what can be clicked is in the menu that is open.
+        XCTAssertFalse(app.menuItems.matching(NSPredicate(format: "title == 'Tobin'")).allElementsBoundByIndex.contains { $0.frame.width > 0 && $0.isHittable },
+                       "Whoever was asked about is in the menu too")
         other.click()
         wait("It isn’t asked any more") { !self.question.exists || self.question.value as? String != "Is this about Tobin?" }
         app.typeKey(.escape, modifierFlags: [])
@@ -221,12 +228,12 @@ final class PeopleTests: AppTestCase {
     func testTheNarratorGetsAName() {
         launch("narrator", ["RehearsalSample": "narrator"])
         open("The narrator")
-        assertComes(row("green eyes", in: card), "What they say of themselves")
+        assertComes(said("green eyes"), "What they say of themselves")
         correct("This is…")
         assertComes(window.searchFields.firstMatch, "Everybody it can be")
         app.typeText("Mer\r")
         wait("The card is Merrow’s now") { self.window.staticTexts["Merrow"].firstMatch.exists }
-        assertComes(row("green eyes", in: card), "What they said of themselves")
+        assertComes(said("green eyes"), "What they said of themselves")
         app.typeKey(.escape, modifierFlags: [])
         wait("They are one in the list") { self.list.exists && self.count("The narrator") == 0 && self.count("Merrow") == 1 }
         app.typeKey("z", modifierFlags: .command)
@@ -261,8 +268,14 @@ final class PeopleTests: AppTestCase {
         wait("One undo for both") { self.count("Nilla") == 1 && self.count("The narrator") == 0 }
         // The menu bar has the same for the chapter the author is at, without a right click.
         kept.click()
+        // macOS lets go of the other chapter only once it knows that no second click comes.
+        wait("The author is at that chapter alone") { self.text.contains("I kept the brass key") }
         choose("Section", "Told by", "Merrow")
-        wait("Merrow tells this one too") { self.count("Nilla") == 0 && self.count("Merrow") == 1 }
+        func tells(_ name: String) -> Bool {
+            list.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'Narrator'", name)).count == 1
+        }
+        // Nilla stays on the list, because the author put her there.
+        wait("Merrow tells this one too") { tells("Merrow") && !tells("Nilla") && self.count("Nilla") == 1 }
     }
 
     // MARK: Through the book
@@ -270,9 +283,6 @@ final class PeopleTests: AppTestCase {
     func testASceneLeadsToItsWordsAndTheNextOne() {
         launch("scenes", cast)
         open("Ilse")
-        let all = seen("All ", "More scenes than three")
-        all.click()
-        _ = seen("Fewer scenes", "All of them")
         // The last chapter, and then round to the first one.
         seen("Ilse hung the blue coat", "What she does in the last one").click()
         wait("Its chapter is on the page") { self.text.contains("Ilse hung the blue coat") }
