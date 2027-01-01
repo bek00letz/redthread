@@ -39,7 +39,7 @@ struct ScenesCast {
 
     /// From top to bottom.
     private(set) var rows: [Row] = []
-    /// Whose line is red.
+    /// Whose line is red: whoever is in the most scenes, if that is at least half of them.
     private(set) var main: Who?
     /// In the order of the book, and those without a place in it at the end.
     private(set) var stops: [Stop] = []
@@ -85,17 +85,18 @@ struct ScenesCast {
         // Whoever is in one scene only has no line to draw.
         var shown = Array(ranked.filter { counts[$0]! > 1 }.prefix(Self.mostRows))
         shown += brought.filter { counts[$0] != nil && !shown.contains($0) }
-        main = shown.first
+        let most = shown.first
+        main = most.flatMap { counts[$0]! * 2 >= stops.count ? $0 : nil }
         others = ranked.filter { !shown.contains($0) }.map { ($0, Self.name($0, reading), counts[$0]!) }
 
-        // Who shares most with the red line stands next to it, and then whoever shares most with the one at the edge.
-        guard let main else { return }
+        // Who shares most with whoever is there most stands next to them, and then whoever shares most with the one at the edge.
+        guard let most else { return }
         var above: [Who] = [], below: [Who] = []
-        for one in shown.dropFirst().enumerated().sorted(by: { (common($1.element, main), $0.offset) < (common($0.element, main), $1.offset) }).map(\.element) {
-            let up = common(one, above.last ?? main), down = common(one, below.last ?? main)
+        for one in shown.dropFirst().enumerated().sorted(by: { (common($1.element, most), $0.offset) < (common($0.element, most), $1.offset) }).map(\.element) {
+            let up = common(one, above.last ?? most), down = common(one, below.last ?? most)
             if above.count > below.count || above.count == below.count && down > up { below.append(one) } else { above.append(one) }
         }
-        rows = (above.reversed() + [main] + below).map { one in
+        rows = (above.reversed() + [most] + below).map { one in
             let name = Self.name(one, reading)
             guard case .item(let id) = one, let entity = reading.entity(id) else {
                 let person = project.kind(of: .item(ItemID(UUID())), finding: .person)

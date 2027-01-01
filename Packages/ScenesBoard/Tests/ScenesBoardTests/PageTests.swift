@@ -23,6 +23,13 @@ struct PageTests {
         #expect(try stage.face("Maren").detail == "In 4 scenes")
     }
 
+    @Test func nobodyIsRedWhereNobodyIsThereHalfTheTime() async throws {
+        let scenes = [["Isolde", "Maren"], ["Isolde", "Tobin"], ["Maren"], ["Tobin"], ["Perrin"], ["Perrin"]]
+        let stage = try await Stage(PracticeBook.book([("", scenes.map(Books.told))]), Books.names)
+        #expect(stage.page.cast.main == nil && stage.page.cast.rows.count == 4)
+        #expect(!stage.board.contents.threads.contains { $0.style.color == .red })
+    }
+
     @Test func aStopSaysWhatAndWhereItIsAndWhoIsThere() async throws {
         let stage = try await Stage(Books.short(), Books.names), stop = try #require(stage.board.contents.things.first { $0.id == stage.stop(1) })
         #expect(stop.spokenName == "Salt on the stairs, Chapter 1. Isolde and Tobin")

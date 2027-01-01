@@ -1,6 +1,8 @@
 import AppKit
 import BoardSurface
+import PeopleBoard
 import PracticeBook
+import ProjectEditor
 import ProjectModel
 import Testing
 @testable import ScenesBoard
@@ -39,6 +41,18 @@ struct Pictures {
         paper.view.appearance = NSAppearance(named: appearance)
         try write(paper.view, "3-words", look)
         guard look != "contrast" else { return }
+        let boards = StoryBoards(PeopleDesk(short.session, short.reader), short.session, short.reader)
+        boards.scenes.chapter = short.page.chapter
+        boards.view.appearance = NSAppearance(named: appearance)
+        for (name, size, text) in [("9-with-the-switch", CGSize(width: 1000, height: 640), 1.0), ("10-narrow", CGSize(width: 480, height: 560), 1), ("11-large-text", CGSize(width: 1000, height: 640), 1.5)] {
+            boards.view.frame.size = size
+            boards.textSize = PageLook.usualSize * text
+            boards.show(.scenes)
+            boards.view.layoutSubtreeIfNeeded()
+            boards.scenes.viewWillAppear()
+            boards.scenes.board.lookFromTheBeginning()
+            try write(boards.view, name, look)
+        }
         let middle = try await Stage(Books.long(9, 4), Books.names, appearance: appearance)
         try write(middle.page.view, "4-middle", look)
         middle.board.viewport = BoardViewport(center: CGPoint(x: 900, y: 300), zoom: 1)
