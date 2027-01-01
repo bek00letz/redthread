@@ -5,40 +5,56 @@ import ProjectSession
 import StoryFacts
 import StoryReading
 
-/// What a line on the board says, in a sentence, with the words of the book that say so and the way to them.
-final class TiePaper: NSViewController, KeyboardKeeper {
-    struct Place {
+/// What a line or a stop on a board says, in a sentence, with the words of the book that say so and the way to them.
+public final class TiePaper: NSViewController, KeyboardKeeper {
+    public struct Place {
         let sentence: FoundSentence
+        /// Empty where the heading says it already.
         let chapter: String
-        let passage: Passage
-        let section: SectionID
+        public let passage: Passage
+        public let section: SectionID
+
+        public init(sentence: FoundSentence, chapter: String, passage: Passage, section: SectionID) {
+            (self.sentence, self.chapter, self.passage, self.section) = (sentence, chapter, passage, section)
+        }
     }
 
-    struct Part {
-        let sentence: String
+    public struct Part {
+        public let sentence: String
         /// No words of the book say it.
         let isAuthors: Bool
-        let places: [Place]
+        public let places: [Place]
         /// What the author says with "That’s not right", as on the card. Nil where there is nothing to say no to.
         var no: Tie?
+
+        public init(sentence: String, isAuthors: Bool = false, places: [Place], no: Tie? = nil) {
+            (self.sentence, self.isAuthors, self.places, self.no) = (sentence, isAuthors, places, no)
+        }
+    }
+
+    /// Above everything, where it is about more than one thing: a name, and below it where that is.
+    public struct Heading {
+        public let title: String, line: String
+        public init(_ title: String, _ line: String = "") { (self.title, self.line) = (title, line) }
     }
 
     static let width: CGFloat = 320, go = "Go to these words", no = "That’s not right"
     /// As many as can be read at a glance. The card has all of them.
     private static let most = 3
-    let parts: [Part]
+    public let heading: Heading?
+    public let parts: [Part]
     private let onGo: (Place) -> Void, onNo: (Tie) -> Void
     private(set) var buttons: [QuietButton] = []
 
-    init(_ parts: [Part], onGo: @escaping (Place) -> Void, onNo: @escaping (Tie) -> Void) {
-        (self.parts, self.onGo, self.onNo) = (parts, onGo, onNo)
+    public init(_ parts: [Part], heading: Heading? = nil, onGo: @escaping (Place) -> Void, onNo: @escaping (Tie) -> Void = { _ in }) {
+        (self.heading, self.parts, self.onGo, self.onNo) = (heading, parts, onGo, onNo)
         super.init(nibName: nil, bundle: nil)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override func loadView() {
+    public override func loadView() {
         let stack = NSStackView(), inside = Self.width - 32
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -64,13 +80,17 @@ final class TiePaper: NSViewController, KeyboardKeeper {
             button.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16 - QuietButton.edge).isActive = true
         }
         let small = NSFont.preferredFont(forTextStyle: .callout), body = NSFont.preferredFont(forTextStyle: .body)
+        if let heading {
+            add(line(heading.title, .preferredFont(forTextStyle: .title3), .labelColor))
+            if !heading.line.isEmpty { add(line(heading.line, small, .secondaryLabelColor), after: 2) }
+        }
         for (index, part) in parts.enumerated() {
-            add(line(part.sentence, NSFontManager.shared.convert(body, toHaveTrait: .boldFontMask), .labelColor), after: index == 0 ? nil : 18)
+            add(line(part.sentence, NSFontManager.shared.convert(body, toHaveTrait: .boldFontMask), .labelColor), after: index == 0 ? heading == nil ? nil : 16 : 18)
             if part.places.isEmpty { add(line(part.isAuthors ? "You said so" : "The words were just changed", small, .secondaryLabelColor)) }
             for (number, place) in part.places.prefix(Self.most).enumerated() {
                 add(Self.quote(place.sentence), after: number == 0 ? 8 : 14)
-                add(line(place.chapter, small, .secondaryLabelColor))
-                button(Self.go, "\(Self.go), \(place.chapter)") { [onGo] in onGo(place) }
+                if !place.chapter.isEmpty { add(line(place.chapter, small, .secondaryLabelColor)) }
+                button(Self.go, "\(Self.go), \(place.chapter.isEmpty ? part.sentence : place.chapter)") { [onGo] in onGo(place) }
             }
             let more = part.places.count - Self.most
             if more > 0 { add(line(more == 1 ? "And in 1 more place" : "And in \(more) more places", small, .secondaryLabelColor)) }
@@ -99,7 +119,7 @@ final class TiePaper: NSViewController, KeyboardKeeper {
         return all
     }
 
-    func focus() { view.window?.makeFirstResponder(buttons.first) }
+    public func focus() { view.window?.makeFirstResponder(buttons.first) }
 
     /// Read from the top.
     private final class Upright: NSView {
