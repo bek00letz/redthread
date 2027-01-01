@@ -228,7 +228,7 @@ struct Finder {
     }
 
     /// Whether a word opens a clause, so that a name there does something and isn't done to.
-    private func opensClause(_ index: Int) -> Bool {
+    func opensClause(_ index: Int) -> Bool {
         if isExcepted(index) { return false }
         // "He" and "she" are only ever the ones who do something.
         if page.value("subject", index).map({ ["he", "she", "i"].contains($0) }) ?? false { return true }
@@ -287,7 +287,7 @@ struct Finder {
     }
 
     /// "Mara and Ilse"
-    private func isOneOfSeveral(_ index: Int) -> Bool {
+    func isOneOfSeveral(_ index: Int) -> Bool {
         index > 1 && has("and", index - 1) && tokens[index - 2].name != nil && joins(index) && joins(index - 1)
             || index + 1 < tokens.count && has("and", index + 1) && joins(index + 1) && index + 2 < tokens.count && tokens[index + 2].name != nil
     }

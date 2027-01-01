@@ -1,4 +1,5 @@
 import CoreGraphics
+import StoryReading
 
 /// Where the lines go: rows from top to bottom, stops from left to right. Whoever meets goes to the row of the one most people come
 /// to, and back to their own after that. Knows nothing of a book.
@@ -38,9 +39,6 @@ struct ScenesLayout {
     static let cardSize = CGSize(width: 176, height: 48)
     /// From the edge of the cards to the first stop.
     private static let start: CGFloat = 54
-
-    /// Over this it is said on the line: a fifth of the book, but never less than five nor more than ten.
-    static func long(_ count: Int) -> Int { min(10, max(5, Int((Double(count) / 5).rounded(.up)))) }
 
     init(rows count: Int, main: Int?, stops: [Stop]) {
         (self.count, self.main, self.stops) = (count, main, stops)
@@ -123,7 +121,7 @@ struct ScenesLayout {
                 }
                 let away = CGPoint(x: x[a + 1], y: home(row)), back = CGPoint(x: x[b - 1], y: home(row))
                 bend(&now.points, to: away)
-                if b - a - 1 >= Self.long(placed.count) {
+                if b - a - 1 >= StoryScene.long(placed.count) {
                     all.append(now)
                     all.append(Piece(kind: .away(b - a - 1), points: [away, back], from: a, to: b))
                     now = Piece(kind: .there, points: [back], from: b, to: b)

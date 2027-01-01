@@ -49,6 +49,10 @@ public struct BookReading: Sendable {
     public let spellings: Set<String>
     public internal(set) var model: ModelState
 
+    private let everyScene: [StoryScene]
+    /// Every scene that tells of something, as the book tells them, and those without a place in it at the end.
+    public func scenes() -> [StoryScene] { everyScene }
+
     /// The decision that put a question off, whether or not its day has come.
     let putOff: [BookQuestion.ID: DecisionID]
     /// Which identity those have now who were found to be somebody else.
@@ -124,6 +128,7 @@ extension BookReading {
             }
         }
         self.homes = homes
+        everyScene = StoryScene.all(project, record, timeline, facts)
         let said = project.familyAnswers(record), yes = said.filter(\.isTrue)
         ties = [Tie].joined(yes.map(\.tie) + facts.ties.filter { tie in
             // A model's words stand under what the author said yes to.
