@@ -215,7 +215,7 @@ extension ProjectSplitController {
     var nameToChange: ItemID? {
         guard session.isEditable else { return nil }
         if let selection = editor?.selection, isOnPage(view.window?.firstResponder as? NSView), let found = inspector.people.name(at: selection) { return found }
-        return isInspectorShown && inspector.page == .people ? inspector.people.openName : nil
+        return isShowing(.people) ? inspector.people.openName : nil
     }
 
     @objc func renameEverywhere(_ sender: Any?) {

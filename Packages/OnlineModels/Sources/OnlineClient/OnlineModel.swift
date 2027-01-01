@@ -14,10 +14,17 @@ public struct OnlineModel: LanguageModel {
     private let helper: any OnlineHelping
     private let keys: any KeyStore
     private let state: OnlineState
+    private let isForAuthor: Bool
 
+    /// - Parameter isForAuthor: every question is a click of the author, who waits for the answer. So it is asked whatever went wrong
+    ///   before, and they hear the exact reason (`OnlineProblem`) if there is no answer.
     public init(
-        _ model: OnlineCard, at service: Service, for job: String, of book: @escaping @Sendable () -> String, helper: any OnlineHelping, keys: any KeyStore, state: OnlineState
-    ) { (self.model, self.service, self.job, self.book, self.helper, self.keys, self.state) = (model, service, job, book, helper, keys, state) }
+        _ model: OnlineCard, at service: Service, for job: String, of book: @escaping @Sendable () -> String, helper: any OnlineHelping, keys: any KeyStore, state: OnlineState,
+        isForAuthor: Bool = false
+    ) {
+        (self.model, self.service, self.job, self.book, self.helper, self.keys, self.state) = (model, service, job, book, helper, keys, state)
+        self.isForAuthor = isForAuthor
+    }
 
     public var card: ModelCard {
         let version = "\(service.address)#\(model.id)"
@@ -28,17 +35,18 @@ public struct OnlineModel: LanguageModel {
     public func problem(in language: LanguageTag?) -> ModelProblem? { halt.map { ModelProblem($0.problem) } }
 
     /// Why it isn't asked now, as exactly as it can be told.
-    public var halt: OnlineState.Halt? { state.halt(service.address, model: model.id, book: book()) }
+    public var halt: OnlineState.Halt? { isForAuthor ? nil : state.halt(service.address, model: model.id, book: book()) }
 
     public func answer(_ question: ModelQuestion) async throws -> String {
         if let halt { throw ModelProblem(halt.problem) }
         let book = book()
         do {
             let answer = try await ask(OnlineQuestion(question.instructions, about: question.text, mostTokens: question.mostTokens), book)
-            state.answered(service.address, model: model.id, book: book)
+            state.answered(service.address, model: model.id, book: isForAuthor ? nil : book)
             return answer
         } catch let problem as OnlineProblem {
-            state.note(problem, service.address, model: model.id, book: book)
+            state.note(problem, service.address, model: model.id, book: isForAuthor ? nil : book)
+            if isForAuthor { throw problem }
             throw ModelProblem(problem)
         }
     }

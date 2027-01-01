@@ -65,6 +65,25 @@ struct OnlineModelTests {
         #expect(network.sent.isEmpty)
     }
 
+    /// They click and wait for it. What stopped the reading is no reason not to try, and the other way round.
+    @Test func whatTheAuthorAsksThemselvesIsAlwaysAsked() async throws {
+        let network = InventedNetwork(.init(status: 529), .init(body: Invented.message("Wenna"))), state = OnlineState(now: { [clock] in clock.now })
+        let address = Invented.anthropic.address, helper = await helper(network, yesTo: Invented.anthropic)
+        let own = OnlineModel(
+            Invented.model, at: Invented.anthropic, for: "wording", of: { "book-1" }, helper: Direct(helper: helper), keys: InventedKeys(Invented.key(Invented.anthropic)), state: state, isForAuthor: true
+        )
+        state.note(.amountReached, address, model: "lamp-1", book: "book-1")
+        await #expect(throws: OnlineProblem.busy(wait: nil)) { try await own.answer(question) }
+        #expect(own.problem(in: nil) == nil)
+        #expect(try await own.answer(question) == "Wenna")
+        #expect(state.halt(address, model: "lamp-1", book: "book-1")?.problem == .amountReached, "The reading still waits for the author")
+
+        _ = await helper.reply(to: .takeBack(book: "book-1", address))
+        state.goOn(address)
+        await #expect(throws: OnlineProblem.noYes) { try await own.answer(question) }
+        #expect(state.halt(address, model: "lamp-1", book: "book-1") == nil)
+    }
+
     @Test func busyWaitsAMinuteAndGivesUpAfterThreeTimes() async {
         let network = InventedNetwork(.init(status: 529))
         let model = await model(network)

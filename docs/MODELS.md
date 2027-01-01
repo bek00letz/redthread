@@ -32,7 +32,7 @@ Plain rules go first. The model gets what they may have missed. Plain search the
 | **Ties between people** | Rules, and a model the author added | A chapter, and who is known already | Two people, the tie, a quote | Middle |
 | Storylines and places boards | Planned | A chapter, then the short results of all | List with quotes | Middle |
 | Ask me something | Rules only | What was found, and one passage | One question, never an answer | Middle |
-| Help with wording | Planned | The selected words and a little around them | What isn't working, then a few versions | Middle to strong |
+| Help with wording | Built, [not switched on](#help-with-wording) | The selected words and a little around them | What isn't working, then a few versions | Middle to strong |
 | Critique | Planned | A chapter to the whole book | Remarks with quotes | Strong |
 | Structure from an idea | Tried, with Apple's | The idea | List | Small to about 300 words, then middle |
 
@@ -89,6 +89,7 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 - **If the note of a yes got lost,** the question says so. So it does for a copy.
 - Once per job would be five questions about the same text going to the same place. People stop reading those.
 - **A job that came after the yes is said, not hidden in it.** The app remembers what each yes was told to be for (`KnownBook.jobs`). One from before that was for names and ties. Where more is asked now, a line stands below the button before it is pressed: "New since you said yes: what the text says about people and places. For that the text goes to Anthropic once more." Pressing the button is then enough, as long as no more goes than the yes still has room for. Otherwise the question comes again and says why.
+- **Help with a few words can have a yes of its own.** Whoever asks for it before the book was ever sent is asked about those words alone, and that yes lets nothing else go (`Yes.only`). Whoever said yes to the book is told once that what they select goes there as well. These words come on top of what the yes has room for, so help with a sentence takes nothing from the reading.
 - It isn't in the book's file, so nobody else's Mac inherits the yes. docs/FORMAT.md already says so.
 - Return doesn't press "Send and read".
 - With names at one service and ties at another there are two questions, one after the other, and nothing is sent before both have a yes.
@@ -248,7 +249,7 @@ public protocol LanguageModel: Sendable {
 
 **The helper** is built. Its inside is `OnlineHelper` in `Packages/OnlineModels`, and `App/OnlineHelper` makes a program of it. The check of the built app fails if the app itself gets the network, or the helper anything more than that.
 
-- **It can be told eight things:** list a service's models, try one out, ask a question about a book, note a yes, note that the author wants more read, take a yes back, and show the yeses and what was sent. Words of a book leave only with a question. The try-out has its own invented page, and whoever calls can't put in another.
+- **It can be told nine things:** list a service's models, try one out, ask a question about a book, note a yes, for everything or for one job alone, note that the author wants more read, note that they ask about a few words themselves, take a yes back, and show the yeses and what was sent. Words of a book leave only with a question. The try-out has its own invented page, and whoever calls can't put in another.
 - **It keeps the yes itself,** by book and address, so nobody can claim to have one. That and the list of what was sent are two files in its own folder. It has no right to any other. A yes that can't be read is no yes.
 - **What it can't know** is whether the author clicked. So the app has one place that notes a yes, `ConsentButton.swift` in `Packages/ModelPages`, behind the button of the question. `Tools/PackageChecks/one_place.py` fails if anything else does, and holds the same for the network and the keychain.
 - **It notes first and sends then,** as "maybe". What comes back makes it sent, or takes it away again if it surely never left. If noting fails, nothing is sent.
@@ -369,3 +370,22 @@ Online comes before local, because the author wants to choose among services, an
 - Whether a local model at 8 billion parts is good enough in languages other than English.
 
 **Pages the rest rests on:** prices of [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing) and [Google](https://aistudio.google.com/docs/pricing); Ollama on [text length](https://docs.ollama.com/context-length) and its [online models](https://docs.ollama.com/cloud); LM Studio on [forms](https://lmstudio.ai/docs/developer/openai-compat/structured-output) and [other computers](https://lmstudio.ai/docs/lmlink); Apple on [the keychain](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains), [its cloud model](https://developer.apple.com/private-cloud-compute/) and [plugging in other models](https://developer.apple.com/videos/play/wwdc2026/339/).
+
+## Help with wording
+
+The author's reason is the measure for all of it: "I want it in the sidebar so you don't have anything obstructed and can judge the fit." They chose it over a small panel at the words.
+
+- **It comes only when called:** from a right click on selected words, the panel of Aa, or the Edit menu. For one word it is called "Another word", for more "Another way to say this". Help is for up to six sentences, and never gives more text than was selected (`WordingRules`).
+- **It borrows the inspector's place** (`WordingBeside`, `WindowFit.lend`), for as long as it is needed. Afterwards the inspector is as it was, open or closed, with the same page. Whoever asks for the inspector meanwhile gets it. Dragging the panel away ends the help.
+- **The column of text stays where it is in the window** when the panel comes and goes, as far as there is room (`SectionEditor.holdsColumn`).
+- **In a window without room beside the page** the same panel stands below it, across the whole width and in less than half the height (`PageHost.showBelow`). The page gets shorter and not narrower, so its lines stay as they are, and it moves just as far as the words and a line on each side of them need. When the window is made wider, the panel goes beside the page.
+- **A version stands clean in its place on the page,** as if it were written there, with a quiet tint on what is new (`TriedWords`, `SectionEditor.tryOut`). "As it was", or the same key again, shows the author's own words in the same place. What a version leaves out can't be seen in it, so the panel says so on the chosen one: "Left out: “…”". VoiceOver says which words are new.
+- **The project hears nothing of it** until "Use", and that is one undo. Escape, closing, writing on, any command and another chapter put the author's own words back first.
+- **Keys:** the arrows go through the versions and the author's own words, a number chooses one, Space goes back and forth, Return uses what stands on the page, Escape leaves. Return never sends words to a service for the first time.
+- **When there is nothing to show** the panel says why and what helps: no model, no network, refused, nothing in the way, versions that don't keep to the words, words that changed meanwhile.
+
+**Unfinished:**
+
+1. It is out of sight in the app people get. `OnlineParts.offersWording` is the one switch, and it is on in rehearsals only. It goes on when the window tests (`App/UITests/WordingTests.swift`) have passed on GitHub. They were written and compiled, and never ran.
+2. There is no shortcut yet. The author chooses it.
+3. No real model was ever asked, so nobody knows yet how good the versions are, or how often "nothing gets in the way" is the answer.

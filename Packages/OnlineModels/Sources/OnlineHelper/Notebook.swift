@@ -62,16 +62,27 @@ struct Memory {
         book.isEmpty ? nil : try yeses().first { $0.book == book && $0.address == address }
     }
 
-    func allow(_ book: String, _ address: ServiceAddress, words: Int, at now: Date) throws {
-        guard try !goOn(book, address, words: words) else { return }
-        try write(yeses() + [Yes(book: book, address: address, given: now, most: Yes.most(shown: words))], Name.yeses)
+    func allow(_ book: String, _ address: ServiceAddress, words: Int, only: String?, at now: Date) throws {
+        // A yes for everything isn't made smaller by one for a single job.
+        if let before = try yes(book, address), before.only == nil {
+            _ = try only == nil ? goOn(book, address, words: words) : allowMore(book, address, words: words)
+            return
+        }
+        try write(yeses().filter { $0.book != book || $0.address != address } + [Yes(book: book, address: address, given: now, most: Yes.most(shown: words), only: only)], Name.yeses)
     }
 
     /// The author saw how much it is now. What was left from before doesn't count on top.
-    /// - Returns: false if there is no yes.
+    /// - Returns: false if there is no yes, or only one for a single job.
     func goOn(_ book: String, _ address: ServiceAddress, words: Int) throws -> Bool {
-        guard let yes = try yes(book, address) else { return false }
+        guard let yes = try yes(book, address), yes.only == nil else { return false }
         try change(yes) { ($0.most, $0.gone) = (Yes.most(shown: words), 0) }
+        return true
+    }
+
+    /// - Returns: false if there is no yes.
+    func allowMore(_ book: String, _ address: ServiceAddress, words: Int) throws -> Bool {
+        guard let yes = try yes(book, address) else { return false }
+        try change(yes) { $0.most = Count.limited($0.most + min(max(words, 0), Yes.few)) }
         return true
     }
 

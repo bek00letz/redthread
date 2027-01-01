@@ -95,6 +95,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         // The words come and go around the line that is being read.
         show(section, at: before)
     }
+    /// Other words in the place of some, while the author judges them (`TryingWords.swift`).
+    var trial: Trial?
+    /// The author went on with the page, so it has their own words again.
+    public var onTryingEnded: () -> Void = {}
     /// The words that were found, while the author looks for something.
     var foundMarks = FoundMarks()
     /// What a search selected. The author didn't, so it isn't selected again when they come back.
@@ -252,7 +256,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     private func fill() {
-        guard let section = session.project.sections[section] else { return }
+        guard let section = shownSection else { return }
         isShowing = true
         // The same words are set anew, so the line that is held is still where it was among them.
         let position = held?.position, looked = foundMarks.looked, was = looked == nil ? nil : storage.string
@@ -343,7 +347,9 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         let width = page.frame.width
         let margin = PageLook.margin(for: width)
         let column = max(120, min(look.columnWidth, width - margin * 2)).rounded(.down)
-        let side = ((width - column) / 2).rounded(.down)
+        var side = ((width - column) / 2).rounded(.down)
+        // The words stay where they are in the window, as far as there is room.
+        if let heldColumn { side = max(margin, min(heldColumn - page.convert(NSPoint.zero, to: nil).x, width - margin - column)).rounded(.down) }
         // Text in a field starts two points in. The title has to stand exactly above the text.
         let nudge: CGFloat = 2
         var y: CGFloat = 36 - headroom
@@ -362,7 +368,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         page.topMargin = y
         page.textContainerInset = NSSize(width: 0, height: ((y + bottom) / 2).rounded(.up))
         // A short chapter fills what is not covered, and no more, or it could be scrolled under the toolbar.
-        page.minSize = NSSize(width: 0, height: max(0, scroll.contentSize.height - scroll.contentView.contentInsets.top))
+        page.minSize = NSSize(width: 0, height: max(trial?.height ?? 0, scroll.contentSize.height - scroll.contentView.contentInsets.top))
         if container.size.width != column {
             container.size = NSSize(width: column, height: .greatestFiniteMagnitude)
         }
@@ -376,6 +382,20 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     private var roomBelow: CGFloat {
         let height = scroll.contentSize.height, free = height - scroll.contentView.contentInsets.top
         return min(max(120, (height * 0.45).rounded()), max(0, (free - look.size * 5).rounded(.down)))
+    }
+
+    /// Where the column is in the window while something beside the page comes and goes.
+    private var heldColumn: CGFloat?
+
+    /// Something comes beside the page for a while. The column stays where it is in the window as far as there is room, and not
+    /// in the middle of what is left.
+    public var holdsColumn: Bool {
+        get { heldColumn != nil }
+        set {
+            guard isViewLoaded, newValue != holdsColumn else { return }
+            heldColumn = newValue ? page.convert(NSPoint(x: page.sideMargin, y: 0), to: nil).x : nil
+            keepingLine { layOutPage() }
+        }
     }
 
     func widthDidChange() {
@@ -630,12 +650,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     }
 
     private func place(in current: ProjectSection) -> WritingPlace {
-        let selection = page.selectedRange()
+        let selection = trial?.selection ?? page.selectedRange()
         let top = topLine()
         let isFound = selection.length > 0 && selection == foundSelection
         return WritingPlace(
             section: section, caret: current.spot(at: isFound ? selection.upperBound : selection.location), selected: isFound ? 0 : selection.length,
-            top: top.map { current.spot(at: $0.position) }, topDistance: top.map { Double($0.distance) } ?? 0
+            top: top.map { current.spot(at: trial?.ownPosition(of: $0.position) ?? $0.position) }, topDistance: top.map { Double($0.distance) } ?? 0
         )
     }
 
@@ -654,14 +674,14 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         if let home, let id = SectionID(home.section), let position = session.project.sections[id]?.position(of: home.caret) {
             return Place(section: id, range: position..<position)
         }
-        let range = page.selectedRange()
+        let range = trial?.selection ?? page.selectedRange()
         return Place(section: section, range: range.location..<range.upperBound)
     }
 
     /// The scene the caret is in, or what the author looks at. Nil in a section's opening.
     public var scene: SceneID? {
         guard let current = session.project.sections[section] else { return nil }
-        let block = current.location(at: foundMarks.looked?.lowerBound ?? page.selectedRange().location).block
+        let block = current.location(at: foundMarks.looked?.lowerBound ?? trial?.selection.location ?? page.selectedRange().location).block
         return current.scenes.first { $0.blocks.contains { $0.id == block } }?.id
     }
 
@@ -682,7 +702,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
         get { look.size }
         set {
             guard newValue != look.size else { return }
-            finishTyping()
+            settle()
             let selection = page.selectedRange()
             keepingLine {
                 look = PageLook(size: newValue, form: look.form.id)
@@ -731,6 +751,10 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     private func projectDidChange(_ change: ProjectSession.Change) {
         guard isViewLoaded else { return }
+        // From here on it is about the author's own words. A change somewhere else is no reason to take a version off the page.
+        if let trial {
+            if case .travel = change.cause { endTrying() } else if session.project.sections[section] != trial.words.own { endTrying() }
+        }
         // Once the author writes on this page, it stays where they are.
         if isWritten() { missed = nil }
         if !isTaking { forgetOffer() }
@@ -765,7 +789,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Makes the page show what the project has.
     private func update() {
-        guard let current = session.project.sections[section] else { return }
+        guard let current = shownSection else { return }
         if touched == nil, !page.hasMarkedText(), shown.shows(current, language, notesBefore: notesBefore, changes: shownMarks, in: storage) {
             isUpToDate = true
             // Its number can be another one now.
@@ -861,6 +885,29 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
             if isWaiting { isLayoutDue = true } else { layOutPage() }
         }
         updateHint(isAnimated: true)
+    }
+
+    /// Puts another text on the page for the same section. The page stays where it is scrolled to, because nothing above the
+    /// words changes, and nobody is told: to everybody else the author is where they were.
+    func exchange(for shown: ProjectSection, selecting range: Range<Int>, scrolledTo y: (CGFloat) -> CGFloat) {
+        let clip = scroll.contentView, was = clip.bounds.minY, wasLayingOut = isLayingOut
+        placeLines()
+        isLayingOut = true
+        update(to: shown)
+        isShowing = true
+        select(range)
+        isShowing = false
+        page.minSize.height = max(trial?.height ?? 0, scroll.contentSize.height - scroll.contentView.contentInsets.top)
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: storage.length))
+        page.sizeToFit()
+        let target = NSRect(origin: NSPoint(x: 0, y: y(was)), size: clip.bounds.size)
+        clip.scroll(to: clip.constrainBoundsRect(target).origin)
+        scroll.reflectScrolledClipView(clip)
+        held = nil
+        isLayingOut = wasLayingOut
+        placeFound()
+        page.needsDisplay = true
+        page.textDidMove()
     }
 
     func select(_ range: Range<Int>) {
@@ -1048,6 +1095,12 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
 
     /// Ends composing and hands over anything the view still holds, before something else changes the project.
     public func finishTyping() {
+        endTrying()
+        settle()
+    }
+
+    /// The same where nothing is done to the words, so whatever is tried stays.
+    private func settle() {
         placeLines()
         page.finishComposing()
         (titleField.currentEditor() as? NSTextView)?.finishComposing()
@@ -1441,7 +1494,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var sceneStarts: [Int] { shown.drawn.sceneStarts }
     var letters: [Range<Int>] { shown.drawn.letters }
     var holes: [Range<Int>] { shown.drawn.holes }
-    var ordinaryBrackets: [Range<Int>] { session.project.sections[section]?.blocks.onPage(\.ordinaryBrackets) ?? [] }
+    var ordinaryBrackets: [Range<Int>] { shownSection?.blocks.onPage(\.ordinaryBrackets) ?? [] }
     func setHole(_ isHole: Bool, at position: Int) {
         changeLooks(isHole ? "This is a hole" : "Not a hole") { project, _, id, _ in try project.setHole(isHole, at: position, in: id) }
     }
@@ -1452,7 +1505,7 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     var quoteMarks: [ShownText.QuoteMark] { shown.drawn.quoteMarks }
     var sceneGap: CGFloat { look.sceneGap }
     /// What the page would look like if it were opened now. Tests compare it with what is there.
-    var freshText: NSAttributedString? { session.project.sections[section].map { ShownText.render($0, language, look, notesBefore: notesBefore, changes: shownMarks) } }
+    var freshText: NSAttributedString? { shownSection.map { ShownText.render($0, language, look, notesBefore: notesBefore, changes: shownMarks) } }
     var scrollView: NSScrollView { scroll }
     var titleView: NSTextField { titleField }
     var nameView: NSTextField { nameLabel }

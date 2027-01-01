@@ -16,6 +16,7 @@ from off_screen import without_comments
 ROOT = Path(__file__).resolve().parents[2]
 ONLINE = "Packages/OnlineModels/Sources"
 CLICK = "Packages/ModelPages/Sources/ModelPages/ConsentButton.swift"
+WORDING = "Packages/ModelPages/Sources/ModelPages/WordingHelp.swift"
 # Answers instead of the helper in window tests, so it reads what the button sends.
 REHEARSAL = "App/Sources/RehearsalModels.swift"
 MENUS = "Packages/ProjectEditor/Sources/ProjectEditor/MenuItems.swift"
@@ -24,6 +25,8 @@ BOARD_MENUS = ("Packages/BoardSurface/Sources/BoardSurface/Speaking.swift",)
 # What it is, what it looks like in code, where it may be, and who only passes it on or defines it.
 RULES = [
     ("notes the author's yes, or that they want more read", r"\bsayYes\b|\breadOn\b", CLICK,
+     (f"{ONLINE}/OnlineModels/Messages.swift", f"{ONLINE}/OnlineModels/Wire.swift", f"{ONLINE}/OnlineHelper/Helper.swift", REHEARSAL)),
+    ("lets a few more words go, for a question the author asks themselves", r"\balsoThese\b", WORDING,
      (f"{ONLINE}/OnlineModels/Messages.swift", f"{ONLINE}/OnlineModels/Wire.swift", f"{ONLINE}/OnlineHelper/Helper.swift", REHEARSAL)),
     ("goes online", r"\bURLSession\w*\b|\bNWConnection\b|\bNWListener\b|\bimport\s+Network\b|\bCFSocket\w*\b|\bcontentsOf:\s*URL\(string", f"{ONLINE}/OnlineHelper/Transport.swift", ()),
     ("uses the keychain", r"\bSecItem\w+\b|\bSecKeychain\w*\b", f"{ONLINE}/KeychainKeys/KeychainKeys.swift", ()),

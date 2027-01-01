@@ -24,11 +24,14 @@ public actor Helper {
                 return .answer(try answer.get(), used)
             case .ask(let question, let service, let key, let model, let errand):
                 return try await ask(question, service, key, model, for: errand)
-            case .sayYes(let book, let service, let words):
-                try noting { try memory.allow(book, service.address, words: words, at: now()) }
+            case .sayYes(let book, let service, let words, let only):
+                try noting { try memory.allow(book, service.address, words: words, only: only, at: now()) }
                 return .done
             case .readOn(let book, let address, let words):
                 let hasYes = try noting { try memory.goOn(book, address, words: words) }
+                return hasYes ? .done : .problem(.noYes)
+            case .alsoThese(let book, let address, let words):
+                let hasYes = try noting { try memory.allowMore(book, address, words: words) }
                 return hasYes ? .done : .problem(.noYes)
             case .takeBack(let book, let address):
                 try noting { try memory.forbid(book, address) }
@@ -57,7 +60,7 @@ public actor Helper {
             } catch { throw (error as? NoAnswer)?.problem ?? error as? OnlineProblem ?? .failed }
         }
         let known = try noting { try memory.yes(errand.book, service.address) }
-        guard let yes = known else { throw .noYes }
+        guard let yes = known, yes.holds(for: errand.job) else { throw .noYes }
         guard key == nil || key?.address == service.address else { throw .otherAddress }
         let line = Sent(errand, to: service, model: model.id, at: now()), words = OnlineQuestion.words(in: question.text)
         // Whoever asks may have lost count, or ask the same for ever. Here it ends.

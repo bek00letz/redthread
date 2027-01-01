@@ -1,35 +1,29 @@
 import XCTest
 
-/// Adding a model, the question before a book is sent, and taking it back. The service is invented (`RehearsedService`) and is
-/// only in builds for testing: nothing here goes online or near the keychain, and every word of the book is made up.
-final class ModelTests: AppTestCase {
-    private var window: XCUIElement { app.windows.firstMatch }
-    private var list: XCUIElement { window.tables["PeopleAndPlaces"].firstMatch }
-    /// "Read 3 chapters", above the list of people.
-    private var read: XCUIElement { button("Read ") }
-    private var change: XCUIElement { anything("Change who reads") }
-    private var notNow: XCUIElement { app.sheets.buttons["Not now"].firstMatch }
-    private var sendAndRead: XCUIElement { app.sheets.buttons["Send and read"].firstMatch }
+/// What every check with a model begins with. The service is invented (`RehearsedService`).
+class ModelTestCase: AppTestCase {
+    var window: XCUIElement { app.windows.firstMatch }
+    var list: XCUIElement { window.tables["PeopleAndPlaces"].firstMatch }
 
     /// SwiftUI gives some of its words as a label, some as a title and some as a value.
-    private func has(_ words: String) -> NSPredicate { NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@", words, words, words) }
-    private func button(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR title BEGINSWITH %@", words, words)).firstMatch }
+    func has(_ words: String) -> NSPredicate { NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@", words, words, words) }
+    func button(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR title BEGINSWITH %@", words, words)).firstMatch }
     /// Two lines that belong together are one element for VoiceOver, with both in its label. That isn't always a plain text.
-    private func words(_ words: String) -> XCUIElement { app.windows.descendants(matching: .any).matching(has(words)).firstMatch }
-    private func anything(_ label: String) -> XCUIElement {
+    func words(_ words: String) -> XCUIElement { app.windows.descendants(matching: .any).matching(has(words)).firstMatch }
+    func anything(_ label: String) -> XCUIElement {
         app.windows.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR title == %@", label, label)).firstMatch
     }
 
-    private func launchWithBook(_ folder: String, canAdd: Bool = true) {
-        launch(folder, ["RehearsalSample": "cast"].merging(canAdd ? ["RehearsalModels": "yes"] : [:]) { $1 })
+    func launchWithBook(_ folder: String, canAdd: Bool = true, _ more: [String: String] = [:]) {
+        launch(folder, ["RehearsalSample": "cast"].merging(canAdd ? ["RehearsalModels": "yes"] : [:]) { $1 }.merging(more) { $1 })
     }
 
-    private func showList() {
+    func showList() {
         app.typeKey("c", modifierFlags: [.command, .control])
         assertComes(list, "The list of people")
     }
 
-    private func showSettings() {
+    func showSettings() {
         app.typeKey(",", modifierFlags: .command)
         let tab = app.toolbars.descendants(matching: .any).matching(NSPredicate(format: "label == 'Models' OR title == 'Models'")).firstMatch
         assertComes(tab, "The page about models")
@@ -37,13 +31,13 @@ final class ModelTests: AppTestCase {
         assertComes(button("Add a model…"), "The button that adds one")
     }
 
-    private func closeSettings() {
+    func closeSettings() {
         app.typeKey("w", modifierFlags: .command)
         assertGoes(button("Add a model…"), "The settings")
     }
 
     /// As far as the field for the key, which has the keyboard already.
-    private func begin(_ service: String) {
+    func begin(_ service: String) {
         button("Add a model…").click()
         assertComes(button(service), "\(service) in the list of services")
         button(service).click()
@@ -53,7 +47,7 @@ final class ModelTests: AppTestCase {
     }
 
     /// From the settings and back to the book, with the keyboard alone once a service is chosen.
-    private func addAModel() {
+    func addAModel() {
         showSettings()
         begin("Anthropic")
         type("invented-key")
@@ -70,21 +64,21 @@ final class ModelTests: AppTestCase {
     }
 
     /// Says what is wrong and goes on, because the steps after it still have something to tell.
-    private func note(_ isRight: Bool, _ what: String, line: UInt = #line) {
+    func note(_ isRight: Bool, _ what: String, line: UInt = #line) {
         let before = continueAfterFailure
         continueAfterFailure = true
         XCTAssertTrue(isRight, "\(what). \(whatIsThere)", line: line)
         continueAfterFailure = before
     }
 
-    private func isSoon(_ isTrue: () -> Bool) -> Bool {
+    func isSoon(_ isTrue: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(4)
         while !isTrue(), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
         return isTrue()
     }
 
     /// Types where the keyboard is, which has to be the field for the key.
-    private func type(_ key: String, line: UInt = #line) {
+    func type(_ key: String, line: UInt = #line) {
         let check = app.sheets.buttons["Check"].firstMatch
         app.typeText(key)
         if isSoon({ check.isEnabled }) { return }
@@ -92,6 +86,16 @@ final class ModelTests: AppTestCase {
         app.secureTextFields.firstMatch.click()
         app.typeText(key)
     }
+}
+
+/// Adding a model, the question before a book is sent, and taking it back. The service is invented (`RehearsedService`) and is
+/// only in builds for testing: nothing here goes online or near the keychain, and every word of the book is made up.
+final class ModelTests: ModelTestCase {
+    /// "Read 3 chapters", above the list of people.
+    private var read: XCUIElement { button("Read ") }
+    private var change: XCUIElement { anything("Change who reads") }
+    private var notNow: XCUIElement { app.sheets.buttons["Not now"].firstMatch }
+    private var sendAndRead: XCUIElement { app.sheets.buttons["Send and read"].firstMatch }
 
     /// The question has come, and yes was pressed.
     private func agree() {

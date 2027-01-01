@@ -106,7 +106,7 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 - **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
 - **It never opens by itself,** not even when text is selected. There is no "/" menu, because a slash is a character in a book.
 - The shortcut is not decided. Until the author picks one it is ⌘/, defined in one place.
-- Later the help with wording lives here too: "Another word", "Another way to say this".
+- The help with wording is called from here too, once it is switched on: "Another word", or "Another way to say this". It then stands beside the page ([MODELS.md](MODELS.md#help-with-wording)).
 - Pointing at a button shows its name and shortcut. In a narrow window the buttons stay, and the title gives way.
 
 ## Small buttons and hints
@@ -125,6 +125,7 @@ The coordinator's brief; the arrangement is a proposal the author can overrule.
 - **After a week away, one line above the page** says when they last wrote, with the button "Where was I?". It says a date and not how long that is, and it never opens anything by itself. It slides away with the first letter or once its button is pressed, because the panel says the same from then on. The View menu brings the list back at any time. The words being read stay where they are.
 - **"Where was I?" takes the place of the note** and lists three scenes at most: the name, the author's last sentences in the book's letters, and their note in the Mac's. A click goes there to write. The arrow keys only look, and Return goes there to write. "In my head" at the top, or Escape, leads back, also to where the author wrote.
 - No summary, praise, counts or streaks.
+- **Help with wording borrows the inspector's place,** and gives it back as it was. In a window without room for it, it stands below the page, which keeps its width.
 - **In a narrow window** the sidebar and the inspector take turns, and the page keeps its room for as long as it can. At 380 points the panel takes half. The find bar then has the field on a line of its own and smaller buttons below it, without the arrows: Return and the Edit menu go on to the next one.
 
 ## Two pages side by side

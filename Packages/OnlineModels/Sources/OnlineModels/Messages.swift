@@ -42,9 +42,13 @@ public enum OnlineRequest: Sendable {
 
     /// The author said yes to sending this book to this service, and saw how many words that is. Only their own click may
     /// lead here, and to `readOn`. Tools/PackageChecks/one_place.py looks after that.
-    case sayYes(book: String, Service, words: Int)
+    /// - Parameter only: the one job it is for, if they were asked about that job alone. Nothing else may go then.
+    case sayYes(book: String, Service, words: Int, only: String? = nil)
     /// The author said yes before, and now wants so many words read. It is no yes by itself.
     case readOn(book: String, ServiceAddress, words: Int)
+    /// There is a yes, and the author asks about a few words themselves. They come on top of what the yes is for, so that help
+    /// with a sentence takes nothing from the reading. It is no yes by itself, and never more than `Yes.few`.
+    case alsoThese(book: String, ServiceAddress, words: Int)
     /// Of one book, or of all if there is none named.
     case takeBack(book: String?, ServiceAddress)
     /// Of one book, or of all if there is none named.
@@ -118,7 +122,8 @@ public struct Used: Codable, Hashable, Sendable {
     }
 }
 
-/// The author's yes to one book and one service, by its address. It holds for every job and every model there.
+/// The author's yes to one book and one service, by its address. It holds for every model there, and for every job unless they
+/// were asked about one alone.
 public struct Yes: Codable, Hashable, Sendable {
     public var book: String
     public var address: ServiceAddress
@@ -128,10 +133,16 @@ public struct Yes: Codable, Hashable, Sendable {
     /// How many went since, or may have.
     @Count public var gone: Int
     public var left: Int { max(most - gone, 0) }
+    /// The one job it is for. Nil for all of them.
+    public var only: String?
+    public func holds(for job: String) -> Bool { only == nil || only == job }
 
-    public init(book: String, address: ServiceAddress, given: Date, most: Int, gone: Int = 0) {
-        (self.book, self.address, self.given, self.most, self.gone) = (book, address, given, most, gone)
+    public init(book: String, address: ServiceAddress, given: Date, most: Int, gone: Int = 0, only: String? = nil) {
+        (self.book, self.address, self.given, self.most, self.gone, self.only) = (book, address, given, most, gone, only)
     }
+
+    /// What `alsoThese` can add at most: a few sentences and what stands around them, and no chapter.
+    public static let few = 1_000
 
     /// Reading may need more than was shown, because the author goes on writing meanwhile. Twice as much is a mistake of ours.
     public static func most(shown words: Int) -> Int { Count.limited(Count.limited(words) * 2) }

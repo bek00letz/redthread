@@ -105,7 +105,7 @@ import Testing
 
     /// Without a yes there is nothing that could be new. The question says it all.
     @Test func whoeverNeverSaidYesIsToldByTheQuestion() {
-        let all = ReadingAmounts(Dictionary(uniqueKeysWithValues: Job.allCases.map { ($0, ReadingAmount(chapters: 2, words: 1_000, questions: 2, tokens: 2_000)) }), chapters: 2)
+        let all = ReadingAmounts(Dictionary(uniqueKeysWithValues: ReadingJob.allCases.map { ($0, ReadingAmount(chapters: 2, words: 1_000, questions: 2, tokens: 2_000)) }), chapters: 2)
         #expect(!strip(all).says("New since you said yes"))
         let consent = Consent(Invented.book, to: Invented.sonnet, for: models.amounts(all)[0].jobs, models.amounts(all)[0].amount)
         #expect(consent.purpose == "Claude Sonnet 5.6 would look for who and where is in the book, who is what to whom, and what the text says about people and places, where plain rules miss something.")
@@ -218,7 +218,7 @@ import Testing
         #expect(plain.spoken.filter { $0.role == .button }.map(\.words) == ["Add a model…"])
         #expect(!plain.spoken.contains { $0.role == .popUpButton })
         let full = Shown(ModelsSettings(models), width: 480)
-        #expect(full.spoken.filter { $0.role == .popUpButton }.map(\.words) == ["For everything"] + Job.allCases.map(\.name))
+        #expect(full.spoken.filter { $0.role == .popUpButton }.map(\.words) == ["For everything"] + Job.reading.map(\.name))
         #expect(full.says("More for Claude Sonnet 5.6"))
     }
 
@@ -229,7 +229,7 @@ import Testing
             models.choose(choice, for: .names)
             let shown = Shown(ModelsSettings(models), scale: scale)
             let menus = shown.spoken.filter { $0.role == .popUpButton }.map(\.frame)
-            #expect(menus.count == 1 + Job.allCases.count, "\(shown.spoken.map { "\($0.role?.rawValue ?? "") \($0.words)" })")
+            #expect(menus.count == 1 + Job.reading.count, "\(shown.spoken.map { "\($0.role?.rawValue ?? "") \($0.words)" })")
             let end = shown.window.frame.minX + shown.host.fittingSize.width - 20 - 12
             // Where the page has to scroll, a scroll bar may stand beside the rows.
             let bar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
