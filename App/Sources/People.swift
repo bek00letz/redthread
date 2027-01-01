@@ -249,7 +249,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
     private func join(_ one: CastList.Entry, _ other: CastList.Entry) {
         keep {
             if let one = one.item, let other = other.item { return try reader?.join(one, with: other) ?? () }
-            if let teller = reader?.reading?.teller(one.id, other.id) { try reader?.keep(teller: teller.who, of: teller.section) }
+            if let teller = reader?.reading?.teller(one.id, other.id) { try reader?.keep(teller: .known(teller.who), of: teller.section) }
         }
     }
 
@@ -268,13 +268,24 @@ final class PeopleController: NSViewController, KeyboardKeeper {
     /// Whoever is chosen keeps their name, as when somebody is dropped on them.
     private func choose(_ answer: StoryCard.Correction.Answer, beside view: NSView, _ place: NSRect) {
         guard let reading = reader?.reading else { return NSSound.beep() }
-        let entries: [CastList.Entry], title: String, keep: (BookReader, ItemID) throws -> Void
         switch answer {
-        case .sameAs(let id): (entries, title, keep) = (reading.sameAs(id, chapter: chapter), reading.sameAsTitle(id) ?? "", { try $0.join(id, with: $1) })
-        case .teller(let section): (entries, title, keep) = (reading.mayTell(section, chapter: chapter), "The narrator is…", { try $0.keep(teller: $1, of: section) })
+        case .sameAs(let id):
+            let entries = reading.sameAs(id, chapter: chapter)
+            guard !entries.isEmpty else { return NSSound.beep() }
+            choose(from: entries, reading.sameAsTitle(id) ?? "", beside: view, place) { try $0.join(id, with: $1) }
+        case .teller(let section):
+            let entries = reading.mayTell(section, chapter: chapter)
+            choose(from: entries, "The narrator is…", beside: view, place, new: { try $0.keep(teller: .new($1), of: section) }) { try $0.keep(teller: .known($1), of: section) }
         default: return
         }
-        guard !entries.isEmpty else { return NSSound.beep() }
+    }
+
+    /// Everybody it can be, in a small panel that finds a name.
+    /// - Parameter new: what to do with the name of somebody the book doesn't name yet, where that can be.
+    private func choose(
+        from entries: [CastList.Entry], _ title: String, beside view: NSView, _ place: NSRect, new: ((BookReader, String) throws -> Void)? = nil,
+        keep: @escaping (BookReader, ItemID) throws -> Void
+    ) {
         let project = session.project, choices = entries.compactMap { entry -> SubjectChoice? in
             guard let subject = entry.item.map(Subject.item) else { return nil }
             var look = SubjectLook(name: entry.name, kind: "", line: entry.line, icon: "questionmark.circle", color: .secondaryLabelColor)
@@ -284,10 +295,39 @@ final class PeopleController: NSViewController, KeyboardKeeper {
             }
             return SubjectChoice(subject, look)
         }
-        panel.open(OwnerPage(choices, asking: String(title.dropLast()), spoken: "People and places") { [weak self] chosen in
+        let add = new.map { new in
+            { [weak self] (name: String) in
+                self?.panel.close()
+                self?.keep { try self?.reader.map { try new($0, name) } }
+            }
+        }
+        panel.open(OwnerPage(choices, asking: String(title.dropLast()), spoken: "People and places", add: add) { [weak self] chosen in
             self?.panel.close()
             if let chosen { self?.keep { try self?.reader.map { try keep($0, ItemID(chosen.uuid)) } } }
         }, .beside(place, of: view, .maxY))
+    }
+
+    // MARK: Who tells a chapter
+
+    /// For rows of the sidebar: who tells them, and whom the author can choose. Nothing where nobody tells anything, and as long as the
+    /// book isn't read.
+    /// - Parameter place: where the rows are, for the list of everybody.
+    func tellerItems(_ rows: [SectionID], beside place: @escaping () -> (view: NSView, place: NSRect)?) -> [NSMenuItem] {
+        guard session.isEditable, let reading = reader?.reading, let choices = TellerChoices(rows, in: reading, session.project, chapter: chapter) else { return [] }
+        let sections = choices.sections
+        func keep(_ who: BookReader.Teller?) { self.keep { try reader?.keep(teller: who, ofOnly: sections) } }
+        let line = NSMenuItem(title: choices.line, action: nil, keyEquivalent: "")
+        line.isEnabled = false
+        let people = choices.people.map { one in
+            let item = NSMenuItem.doing(one.name, isChosen: one.isChosen == true) { keep(.known(one.id)) }
+            if one.isChosen == nil { item.state = .mixed }
+            return item
+        }
+        let other = NSMenuItem.doing(choices.people.isEmpty ? "Somebody new…" : "Somebody else…") { [weak self] in
+            guard let self, let at = place() else { return }
+            choose(from: choices.everybody, "Told by…", beside: at.view, at.place, new: { try $0.keep(teller: .new($1), ofOnly: sections) }) { try $0.keep(teller: .known($1), ofOnly: sections) }
+        }
+        return [line, .separator()] + people + [other, .separator(), .doing("Let the app work it out", isChosen: choices.isWorkedOut) { keep(nil) }]
     }
 
     // MARK: The list and the card

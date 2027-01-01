@@ -236,6 +236,34 @@ final class PeopleTests: AppTestCase {
         wait("Whoever is dropped on the narrator is the narrator") { self.count("The narrator") == 0 && self.count("Merrow") == 1 }
     }
 
+    /// From the chapter itself: one of the book, somebody new, several chapters at once, and back.
+    func testAChapterSaysWhoTellsIt() {
+        launch("told-by", ["RehearsalSample": "narrator"])
+        let chapters = window.outlines.firstMatch, ninth = chapters.staticTexts["The ninth chair"].firstMatch, kept = chapters.staticTexts["What I kept"].firstMatch
+        func tell(_ title: String, _ chapter: XCUIElement) {
+            chapter.rightClick()
+            let menu = app.menuItems["Told by"].firstMatch
+            assertComes(menu, "Who tells the chapter")
+            menu.hover()
+            choose(inOpenMenu: title)
+        }
+        showList()
+        assertComes(row("The narrator", in: list), "Nobody knows yet who it is")
+        tell("Merrow", ninth)
+        wait("The other chapter is still the narrator’s") { self.count("The narrator") == 1 && self.count("Merrow") == 1 }
+        tell("Somebody else…", kept)
+        assertComes(window.searchFields.firstMatch, "Everybody it can be")
+        app.typeText("Nilla\r")
+        wait("Somebody the book doesn’t name") { self.count("Nilla") == 1 && self.count("The narrator") == 0 }
+        ninth.click()
+        XCUIElement.perform(withKeyModifiers: .command) { kept.click() }
+        kept.rightClick()
+        choose(inOpenMenu: "Let the app work it out")
+        wait("Both are worked out again") { self.count("The narrator") == 1 }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo for both") { self.count("Nilla") == 1 && self.count("The narrator") == 0 }
+    }
+
     // MARK: Through the book
 
     func testASceneLeadsToItsWordsAndTheNextOne() {

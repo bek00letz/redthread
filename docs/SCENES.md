@@ -114,6 +114,5 @@ Tried on two novels told by "I". In *Treasure Island* Jim Hawkins is found as th
 **Left to do:**
 
 - Run the full suites of ProjectCore, ProjectSession, StoryMemory, StoryFacts, StoryReading, Renaming, ScenesBoard, PeopleBoard and AskMe once more.
-- The check with older builds and the window tests run on GitHub. The window tests for the narrator and for the scenes on a card are built but have never run.
+- The check with older builds and the window tests run on GitHub. The window tests for the narrator, for who tells a chapter and for the scenes on a card are built but have never run.
 - "Her father" brings nobody into a scene yet.
-- **Who tells a chapter, chosen from the chapter itself.** A right click on a chapter in the sidebar has "Told by": the people of the book, somebody new by name, and "Let the app work it out". It says who the app thinks it is now, and whether the author said so. Several chapters can be set at once, also those without text yet. Nothing asks for it. It is kept as `told-by` and `told-apart`, as on the card, and everything else follows through `Narration`. One undo each. To pin: three narrators in turn, a narrator who is also somebody in another one's chapter, an empty chapter, and moving, splitting, renaming and joining.

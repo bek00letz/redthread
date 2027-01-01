@@ -122,6 +122,7 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.onLeave = { [weak self] in self?.focusText() }
         sidebar.labels = { [weak self] in self?.session.project.labels ?? [] }
         sidebar.usesLabels = { [weak self] in self?.usesLabels ?? false }
+        sidebar.tellers = { [weak self] in self?.inspector.people.tellerItems($0, beside: $1) ?? [] }
         sidebar.footer.filters = { WritingMenu.filters(session.project.labels) }
         sidebar.footer.onShowAll = { [weak self] in self?.show(only: nil) }
         words.name = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }

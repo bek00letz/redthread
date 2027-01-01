@@ -121,15 +121,21 @@ public final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDel
     let field = NSSearchField(), table = NSTableView()
     private let nobody = NSTextField(labelWithString: "Nobody and nothing by that name")
     private let asking: String, spoken: String
+    /// Takes the name of somebody who isn't in the list. Nil where it has to be one of them.
+    private var add: ((String) -> Void)?
+    /// What is typed, if it can be the name of somebody new.
+    private(set) var new: String?
     private static let width: CGFloat = 280, rowHeight: CGFloat = 36
 
     /// - Parameters:
     ///   - asking: what the field says as long as nothing is typed.
     ///   - spoken: what is in the list.
+    ///   - add: called instead of `done` with the name of somebody new, where that can be. It is the last line once something is typed.
     public init(
-        _ choices: [SubjectChoice], chosen: Set<Subject> = [], asking: String = "Belongs to", spoken: String = "People, places and scenes", _ done: @escaping (Subject?) -> Void
+        _ choices: [SubjectChoice], chosen: Set<Subject> = [], asking: String = "Belongs to", spoken: String = "People, places and scenes", add: ((String) -> Void)? = nil,
+        _ done: @escaping (Subject?) -> Void
     ) {
-        (all, self.chosen, self.done, self.asking, self.spoken) = (choices, chosen, done, asking, spoken)
+        (all, self.chosen, self.done, self.asking, self.spoken, self.add) = (choices, chosen, done, asking, spoken, add)
         shown = choices
         super.init(nibName: nil, bundle: nil)
     }
@@ -185,26 +191,40 @@ public final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDel
     func find(_ words: String) {
         let words = words.trimmingCharacters(in: .whitespaces)
         shown = words.isEmpty ? all : all.filter { $0.look.name.localizedStandardContains(words) }
+        new = add == nil || words.isEmpty || all.contains { $0.look.name.localizedCaseInsensitiveCompare(words) == .orderedSame } ? nil : words
         table.reloadData()
-        nobody.isHidden = !shown.isEmpty
-        if !shown.isEmpty { pick(0) }
+        nobody.stringValue = words.isEmpty && add != nil ? "Type a name" : "Nobody and nothing by that name"
+        nobody.isHidden = count > 0
+        pick(0)
     }
 
+    private var count: Int { shown.count + (new == nil ? 0 : 1) }
+
     private func pick(_ row: Int) {
-        guard shown.indices.contains(row) else { return }
+        guard (0..<count).contains(row) else { return }
         table.selectRowIndexes([row], byExtendingSelection: false)
         table.scrollRowToVisible(row)
     }
 
     private func finish(_ subject: Subject?) {
         let done = self.done
-        self.done = nil
+        (self.done, add) = (nil, nil)
         done?(subject)
     }
 
-    @objc func choose() {
-        let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
-        if shown.indices.contains(row) { finish(shown[row].id) }
+    @objc func choose() { take(table.clickedRow >= 0 ? table.clickedRow : table.selectedRow) }
+
+    /// - Returns: false if there is no such line.
+    @discardableResult
+    private func take(_ row: Int) -> Bool {
+        guard (0..<count).contains(row) else { return false }
+        if shown.indices.contains(row) {
+            finish(shown[row].id)
+        } else if let new, let add {
+            (done, self.add) = (nil, nil)
+            add(new)
+        }
+        return true
     }
 
     public func controlTextDidChange(_ notification: Notification) { find(field.stringValue) }
@@ -213,18 +233,22 @@ public final class OwnerPage: NSViewController, KeyboardKeeper, NSSearchFieldDel
         switch command {
         case #selector(NSResponder.moveDown(_:)): pick(table.selectedRow + 1)
         case #selector(NSResponder.moveUp(_:)): pick(table.selectedRow - 1)
-        case #selector(NSResponder.insertNewline(_:)): if shown.indices.contains(table.selectedRow) { finish(shown[table.selectedRow].id) } else { NSSound.beep() }
+        case #selector(NSResponder.insertNewline(_:)): if !take(table.selectedRow) { NSSound.beep() }
         case #selector(NSResponder.cancelOperation(_:)) where field.stringValue.isEmpty: finish(nil)
         default: return false
         }
         return true
     }
 
-    public func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
+    public func numberOfRows(in tableView: NSTableView) -> Int { count }
 
     public func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         let cell = tableView.makeView(withIdentifier: SubjectCell.id, owner: nil) as? SubjectCell ?? SubjectCell()
-        cell.show(shown[row].look, isChosen: chosen.contains(shown[row].id))
+        if shown.indices.contains(row) {
+            cell.show(shown[row].look, isChosen: chosen.contains(shown[row].id))
+        } else {
+            cell.show(SubjectLook(name: new ?? "", kind: "Person", line: "Somebody new", icon: "person.badge.plus", color: .secondaryLabelColor), isChosen: false)
+        }
         return cell
     }
 }

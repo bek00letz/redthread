@@ -169,9 +169,12 @@ Every answer is a decision in `decisions.json`, so it follows its passage, is un
 - **So did `died` and `stands-at`.** Neither changes what is read. Only whom the author moved has a place here. Where the app put everybody else is remembered on the Mac and is no part of the book.
 - **`told-by` and `told-apart` came to 1.2 later as well,** in the same way, and an older program reads them as nothing. They hang on sections and scenes and not on words, so they hold however the text is rewritten.
   - `told-by` says who tells its places, and with them whatever else the same one tells. `told-apart` says only that its places have a narrator of their own. Without it a chapter told by "I" belongs to the book's narrator, unless the book itself speaks against it.
+  - **Said of a chapter alone, they come together:** a `told-apart` and a `told-by` with the same places. Several chapters chosen at once share the two. `told-by` by itself is what the narrator's card keeps, for all that narrator tells.
+  - A place may have no text yet, or nobody who says "I" in it. What was said of it waits there.
+  - Whoever is named may be an item that is nowhere in the text yet.
   - What was said of a scene counts more than what was said of its section. The app only offers sections so far.
   - Split, both halves are among the subjects. Of two sections that are joined, each scene keeps what was said of it, and for that becomes a subject itself. A scene that became part of another has no place any more, so what was said of it stands in a decision of its own, and is shown as lost.
-  - When the last place of a `told-by` is deleted, the next section the same one tells is added, in the same undo. Only if there is none is it lost. Places that are gone stay among the subjects, because they may come back with an older version.
+  - When the last place of a `told-by` is deleted, the next section the same one tells is added, in the same undo, whether or not it was said together with this one. Only if there is none is it lost. Places that are gone stay among the subjects, because they may come back with an older version.
   - Going back to an older version keeps both, also where that version has neither the person nor the place. The app then shows them as lost.
   - An older program that splits a chapter doesn't add the new half. That one then belongs to the book's narrator.
   - "I" is never a name. No decision and no item holds it, so no rename can find it.

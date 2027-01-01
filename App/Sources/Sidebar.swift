@@ -37,6 +37,8 @@ final class SidebarController: NSViewController {
     var labels: () -> [SceneLabel] = { [] }
     /// Whether the book uses them.
     var usesLabels: () -> Bool = { false }
+    /// Who tells these sections, for the menu of their rows, and where those rows are.
+    var tellers: ([SectionID], @escaping () -> (view: NSView, place: NSRect)?) -> [NSMenuItem] = { _, _ in [] }
     /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
     var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
     var onMove: (Moves, Slot) -> Void = { _, _ in }
@@ -110,7 +112,7 @@ final class SidebarController: NSViewController {
         outline.rowSizeStyle = .default
         outline.floatsGroupRows = false
         outline.allowsEmptySelection = true
-        outline.allowsMultipleSelection = false
+        outline.allowsMultipleSelection = true
         outline.autosaveExpandedItems = false
         outline.dataSource = self
         outline.delegate = self
@@ -346,7 +348,7 @@ final class SidebarController: NSViewController {
     /// The author is at none of the rows, because something else stands in the page's place.
     var isElsewhere = false { didSet { if isElsewhere != oldValue { markAgain() } } }
 
-    private func markAgain() { if isElsewhere || outline.selectedRow < 0, let marked { mark(marked.section, scene: marked.scene) } }
+    private func markAgain() { if isElsewhere || outline.selectedRow < 0 || hasSeveral, let marked { mark(marked.section, scene: marked.scene) } }
 
     /// Marks where the author is. A chapter stays marked as a whole until a scene in it was chosen.
     /// - Parameter isChoice: the scene itself is meant, not only the chapter it is in.
@@ -376,7 +378,8 @@ final class SidebarController: NSViewController {
             outline.deselectAll(nil)
             isQuiet = false
         }
-        guard index >= 0, index != outline.selectedRow else { return }
+        // Several stay selected while the keyboard is with them.
+        guard index >= 0, hasSeveral ? view.window?.firstResponder !== outline : index != outline.selectedRow else { return }
         isQuiet = true
         outline.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
         isQuiet = false
@@ -398,6 +401,8 @@ final class SidebarController: NSViewController {
         Rehearsal.note("clicked row \(outline.clickedRow), selected \(outline.selectedRow)")
         #endif
         guard let row = outline.item(atRow: outline.clickedRow) as? Row, canOpen(row) else { return }
+        // With Command or Shift they are selecting several, and the page stays.
+        if hasSeveral, NSApp.currentEvent?.modifierFlags.isDisjoint(with: [.command, .shift]) == false { return }
         onOpen(row.item.id, true)
     }
 
@@ -440,7 +445,7 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
     }
 
     func outlineViewSelectionDidChange(_ notification: Notification) {
-        guard !isQuiet, let row = outline.item(atRow: outline.selectedRow) as? Row else { return }
+        guard !isQuiet, !hasSeveral, let row = outline.item(atRow: outline.selectedRow) as? Row else { return }
         #if DEBUG
         Rehearsal.note("selected row \(outline.selectedRow) by event \(NSApp.currentEvent?.type.rawValue ?? 0)")
         #endif

@@ -118,7 +118,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     /// - Parameters:
     ///   - row: what the commands are about, or nil for the row the author is at.
     ///   - areUsed: whether the book has labels (`Project.usesLabels`). Until then they are behind one item.
-    static func rowCommands(for row: ContentsItem.ID?, _ labels: [SceneLabel], areUsed: Bool) -> [NSMenuItem] {
+    static func rowCommands(for row: ContentsItem.ID?, _ labels: [SceneLabel], areUsed: Bool, tellers: [NSMenuItem] = []) -> [NSMenuItem] {
         // Shortcuts belong in the menu bar, not in a menu opened with the mouse.
         func key(_ key: String) -> String { row == nil ? key : "" }
         let items = [
@@ -129,12 +129,25 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         let beside = row == nil ? [] : [openBeside(), Pinboard.showRow(), .separator()]
         for item in beside + items { item.representedObject = row }
         let choices = rowLabels(for: row, labels)
-        if areUsed { return beside + items + [.separator(), .sectionHeader(title: "Label")] + choices }
+        var told: [NSMenuItem] = []
+        if !tellers.isEmpty {
+            let item = NSMenuItem(title: toldByTitle, action: nil, keyEquivalent: "")
+            item.submenu = NSMenu(title: toldByTitle)
+            item.submenu?.items = tellers
+            told = [.separator(), item]
+        }
+        if areUsed { return beside + items + told + [.separator(), .sectionHeader(title: "Label")] + choices }
         let label = NSMenuItem(title: "Label", action: nil, keyEquivalent: "")
         label.submenu = NSMenu(title: "Label")
         label.submenu?.items = choices
-        return beside + items + [.separator(), label]
+        return beside + items + (told.isEmpty ? [.separator()] : told) + [label]
     }
+
+    /// Who tells a chapter by "I".
+    static let toldByTitle = "Told by"
+
+    /// For several rows at once there is only what can be said of all of them.
+    static func severalRows(tellers: [NSMenuItem]) -> [NSMenuItem] { tellers.isEmpty ? [] : [.sectionHeader(title: toldByTitle)] + tellers }
 
     static let openBesideTitle = "Open beside"
 
