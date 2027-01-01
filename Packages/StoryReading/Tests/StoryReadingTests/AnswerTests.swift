@@ -454,11 +454,21 @@ struct AnswerTests {
         let reader = try await open([text], names), world = reader.session.project.worlds[0].id
         let known = reader.reading!.spellings
         #expect(known.isSuperset(of: ["Ilse", "Brandtov", "Brandtov’s", "Brandtov's", "Tobin", "Grelk’s"]))
-        // Written once, it may be a slip.
+        // Written once and nearly like another name, it may be a slip.
         #expect(known.isDisjoint(with: ["Tobbin", "ilse", "slept"]))
         try reader.keep(.kind("Tobbin", .person, in: world), .notAName("Grelk", in: world))
         try await wait { reader.isAtRest }
         #expect(reader.reading!.spellings.contains("Tobbin") && !reader.reading!.spellings.contains("Grelk"))
+        await reader.close()
+    }
+
+    /// In a first chapter nearly every name is there once.
+    @Test func aNameWrittenOnceIsNoMistakeUnlessItLooksLikeAnother() async throws {
+        let text = "Everyone liked Marrek. Nobody came to Vostrel River. They slept in Tarn-Ostrik. Then Marrke laughed. Marrek sat down."
+        let names = [Suggestion.Name("Marrek", .person), .init("Marrke", .person), .init("Vostrel River", .place), .init("Tarn-Ostrik", .place)]
+        let reader = try await open([text], names), known = reader.reading!.spellings
+        #expect(known.isSuperset(of: ["Marrek", "Vostrel", "River", "Tarn-Ostrik", "Tarn", "Ostrik"]))
+        #expect(!known.contains("Marrke"))
         await reader.close()
     }
 
