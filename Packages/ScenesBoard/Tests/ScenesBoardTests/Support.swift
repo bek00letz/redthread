@@ -30,14 +30,7 @@ final class Stage {
     private let folder: URL
 
     init(_ book: Project, _ names: [String], size: CGSize = CGSize(width: 1180, height: 620), appearance: NSAppearance.Name = .aqua) async throws {
-        folder = FileManager.default.temporaryDirectory.appending(path: "scenes-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var fresh = IdentityMaker()
-        session = ProjectSession(try OpenedProject.new(folders: WorkFolders(root: folder, fileExtension: "project"), language: "en", ids: &fresh), ids: IdentityMaker(InventedText.Dice(7)))
-        try session.change("Sample") { project, _ in
-            project = book
-            return nil
-        }
+        (session, folder) = try Self.open(book)
         var pace = ReadingPace()
         (pace.pause, pace.betweenResults, pace.betweenSaves) = (.milliseconds(20), .milliseconds(50), .milliseconds(20))
         reader = BookReader(session, model: ReadingModel(names: Listed(names: names), phrases: PracticeSorter(PracticeSuggester())), conditions: Quiet(), pace: pace)
@@ -54,6 +47,19 @@ final class Stage {
     }
 
     deinit { try? FileManager.default.removeItem(at: folder) }
+
+    /// A book that nobody reads yet, and where its files are.
+    static func open(_ book: Project) throws -> (ProjectSession, URL) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "scenes-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var fresh = IdentityMaker()
+        let session = ProjectSession(try OpenedProject.new(folders: WorkFolders(root: folder, fileExtension: "project"), language: "en", ids: &fresh), ids: IdentityMaker(InventedText.Dice(7)))
+        try session.change("Sample") { project, _ in
+            project = book
+            return nil
+        }
+        return (session, folder)
+    }
 
     /// Until everything is read, counted in looks, because on a busy Mac seconds pass without one.
     func settle() async throws {

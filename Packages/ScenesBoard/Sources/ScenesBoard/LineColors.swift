@@ -32,7 +32,7 @@ enum LineColors {
     /// As if seen from further off. With more contrast it doesn't go as far back.
     private static func faded(_ color: NSColor, _ name: String) -> NSColor { faded(color, name, on: ground) }
 
-    private nonisolated static func faded(_ color: NSColor, _ name: String, on ground: NSColor) -> NSColor {
+    nonisolated static func faded(_ color: NSColor, _ name: String, on ground: NSColor) -> NSColor {
         NSColor(name: name) { @Sendable look in
             var result = color
             look.performAsCurrentDrawingAppearance {

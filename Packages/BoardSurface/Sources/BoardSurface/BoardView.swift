@@ -271,7 +271,12 @@ public final class BoardView: NSView {
     /// As when it is seen for the first time.
     public func lookFromTheBeginning() { go(to: beginning, .beginning) }
 
-    private var beginning: BoardViewport { camera.beginning(bounded ?? .zero, least: readable, actual: textSize, margins: margins) }
+    /// How small everything may be for all of it to be seen at first, where that is less than what can just be read. Of what doesn't fit
+    /// then the beginning is seen, as large as this.
+    public var leastAtFirst: CGFloat?
+    private var least: CGFloat { max(readable, (leastAtFirst ?? 0) * textSize) }
+
+    private var beginning: BoardViewport { camera.beginning(bounded ?? .zero, least: least, actual: textSize, margins: margins) }
 
     private var everything: BoardViewport { camera.fitting(bounded ?? .zero, actual: textSize, margins: margins) }
 
@@ -279,7 +284,7 @@ public final class BoardView: NSView {
     private var bounded: CGRect? { settling.isDone ? plan.bounds : plan.homeBounds }
 
     /// All of it can be seen at once, large enough to read or because the author asked for that.
-    private var isWholeSeen: Bool { sight == .everything || sight != .theirs && everything.zoom >= readable }
+    private var isWholeSeen: Bool { sight == .everything || sight != .theirs && everything.zoom >= least }
 
     /// Where the board looks as long as the author hasn't moved it.
     private var byItself: BoardViewport? {

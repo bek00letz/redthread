@@ -16,7 +16,7 @@ extension ProjectSplitController {
         guard let choice = (sender as? NSMenuItem)?.representedObject as? RowLabel, case let rows = rows(for: sender),
               session.canChange(rows) else { return NSSound.beep() }
         editor?.finishTyping()
-        do { try session.setLabel(choice.label, of: rows.all.map(\.id), at: editor?.selection) } catch { NSSound.beep() }
+        do { try session.chooseLabel(choice.label, of: rows.all.map(\.id), at: editor?.selection) } catch { NSSound.beep() }
     }
 
     @objc func editLabels(_ sender: Any?) {

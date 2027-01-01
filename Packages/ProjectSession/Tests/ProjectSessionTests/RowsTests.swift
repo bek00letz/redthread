@@ -248,4 +248,20 @@ struct RowsTests {
         session.undo()
         #expect(session.project == original)
     }
+
+    @Test("Several are put on a storyline beside their label, and choosing it again takes all of them off")
+    func storylines() throws {
+        let label = try #require(session.project.labels.first?.id), boat = try #require(try session.addStoryline(named: "The boat", .palette("sky")))
+        let ids = try [row("The crossing"), row("The lamp house, before"), row("Cut: the auction")]
+        try session.setLabel(label, of: ids)
+        try session.chooseLabel(boat, of: [ids[1]])
+        #expect(rows(ids).wear(boat) == nil && rows(ids).wear(label) == true)
+        try session.chooseLabel(boat, of: ids)
+        #expect(rows(ids).wear(boat) == true && rows(ids).wear(label) == true)
+        let whole = session.project
+        try session.chooseLabel(boat, of: ids)
+        #expect(rows(ids).wear(boat) == false && rows(ids).wear(label) == true)
+        session.undo()
+        #expect(session.project == whole)
+    }
 }

@@ -52,10 +52,8 @@ final class LabelsModel {
     private func attempt(_ body: () throws -> Void) { do { try body() } catch { NSSound.beep() } }
 
     func add() {
-        // The first colour no label has yet.
-        let worn = Set(labels.map(\.color)), color = Pastel.allCases.map(\.choice).first { !worn.contains($0) }
         attempt {
-            let new = try session.addLabel(named: "New label", color ?? Pastel.lavender.choice)
+            let new = try session.addLabel(named: "New label", Pastel.forNew(beside: labels))
             chosen = new
             naming = new
         }

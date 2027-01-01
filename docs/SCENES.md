@@ -2,7 +2,7 @@
 
 Status: decided by the author, and built except for the author's own moves. A line is a person and a stop is a scene. It is called Scenes and not Plot, because it shows who is where with whom, and that isn't what a book is about. Storylines get a board of their own, which is only proposed: [STORYLINES.md](STORYLINES.md). The pictures the author chose from are `built-plot-*.png`, kept outside the repository, and the book in them is invented.
 
-What is decided is in [DESIGN.md](DESIGN.md#three-boards-not-one): one entry "Board" with a switch, lines like a subway map, chapters from left to right, drawn from the book and not by the author.
+What is decided is in [DESIGN.md](DESIGN.md#four-boards-not-one): one entry "Board" with a switch, lines like a subway map, chapters from left to right, drawn from the book and not by the author.
 
 ## The three choices, and why
 

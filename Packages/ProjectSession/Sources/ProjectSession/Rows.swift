@@ -59,7 +59,11 @@ public struct Rows {
 
     /// Whether they have this label, or none. Nil if only some of them do.
     public func wear(_ label: LabelID?) -> Bool? {
-        let count = all.count { $0.label?.id == label }
+        let count = all.count { item in
+            guard let label else { return item.labels.isEmpty }
+            // A scene is on a storyline with its whole chapter, too.
+            return item.labels.contains { $0.id == label } || project.isStoryline(label) && item.id.subject.map { project.isIn(label, $0) } == true
+        }
         return count == 0 ? false : count == all.count ? true : nil
     }
 

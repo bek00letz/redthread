@@ -99,6 +99,36 @@ struct OlderBuildTests {
         #expect(there.project.board == kept && there.notices == [] && there.access == .editable)
     }
 
+    @Test("Storylines: several labels on a scene, which labels are one and where they come out are all still there")
+    func withStorylines() throws {
+        var book = try PictureRoomTests.Book()
+        try book.package.project.type("The lamp went out. Nobody came.", replacing: 0..<0, in: book.chapter, ids: &book.ids)
+        let scene = try book.package.project.splitScene(at: 19, in: book.chapter, ids: &book.ids)
+        let boat = book.package.project.addLabel(name: "The boat", color: .palette("sky"), ids: &book.ids)
+        let letter = book.package.project.addLabel(name: "The letter", color: .palette("rose"), ids: &book.ids)
+        try book.package.project.setLabel(book.package.project.labels[0].id, of: .scene(scene))
+        try book.package.project.setStoryline(boat, true, of: .scene(scene))
+        try book.package.project.setEnd(of: letter, .scene(scene))
+        book.package.keepVersion(named: "With storylines", at: PictureRoomTests.start, ids: &book.ids)
+        try book.save()
+        let before = book.package.project, path = book.file.path, bytes = try contents(book.file)
+        #expect(try format(book.file).minor == 2 && older("look", path) == ["editable"])
+        try older("resave", path)
+        #expect(try contents(book.file) == bytes, "Saved by it with nothing changed, not a byte is different")
+        try older("write", path, "There", "36")
+        try older("version", path, "Made there")
+        try older("write", path, "Later", "0")
+        try older("back", path, "Made there")
+        let copy = book.folder.file("Copy")
+        try older("copy", path, copy.path)
+        for file in [book.file, copy] {
+            let opened = try ProjectPackage.open(file)
+            #expect(opened.notices == [] && opened.project.labels == before.labels)
+            #expect(opened.project.sections[book.chapter]?.scenes.map(\.header) == before.sections[book.chapter]?.scenes.map(\.header))
+            #expect(opened.project.end(of: letter) == .scene(scene) && opened.project.storylines.map(\.id) == [boat, letter])
+        }
+    }
+
     /// A book says 1.3 only for what it uses of that. Whatever it uses, the older build opens it and loses nothing.
     @Test("With pins, with chosen pages, with both or with neither", arguments: [false, true], [false, true])
     func whatIsNew(_ hasPins: Bool, _ hasPages: Bool) throws {
