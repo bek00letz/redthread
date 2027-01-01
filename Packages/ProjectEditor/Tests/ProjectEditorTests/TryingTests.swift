@@ -199,4 +199,37 @@ struct TryingTests {
         bench.editor.holdsColumn = false
         #expect(bench.page.sideMargin == middle && abs(height(of: tried.ownRange.lowerBound) - line) < 1)
     }
+
+    @Test("Below the page, in a narrow or low window, nothing breaks another way and the words and their neighbours are in view", arguments: [NSSize(width: 380, height: 640), NSSize(width: 460, height: 420), NSSize(width: 700, height: 1100)])
+    func below(size: NSSize) throws {
+        let tried = try words("an old one"), host = PageHost()
+        bench.window.contentView = nil
+        host.show(bench.editor)
+        bench.window.contentViewController = host
+        bench.window.setContentSize(size)
+        bench.window.layoutIfNeeded()
+        select(tried)
+        let strip = NSView(), width = bench.page.frame.width, place = host.view.convert(bench.editor.view.bounds, from: bench.editor.view)
+        #expect(place == host.view.bounds)
+        func neighbours() -> Bool {
+            let lines = bench.page.frame(of: tried.ownRange.lowerBound).union(bench.page.frame(of: tried.ownRange.upperBound))
+            return lines.minY - lines.height / 2 >= clip.bounds.minY - 1 && lines.maxY + 4 <= clip.bounds.maxY + 1
+        }
+        host.showBelow(strip)
+        bench.window.layoutIfNeeded()
+        bench.editor.showWithNeighbours(tried.ownRange)
+        #expect(strip.frame.height < size.height / 2 && strip.frame.width == size.width)
+        #expect(bench.editor.view.frame.minY == strip.frame.maxY && bench.page.frame.width == width, "It covers nothing, and no line breaks another way")
+        #expect(neighbours())
+        // The window grows and shrinks, and another chapter comes.
+        bench.window.setContentSize(NSSize(width: size.width + 40, height: size.height + 60))
+        bench.window.layoutIfNeeded()
+        #expect(bench.editor.view.frame.minY == strip.frame.maxY && bench.editor.view.frame.maxY == host.view.bounds.maxY && strip.frame.width == size.width + 40)
+        host.show(bench.editor)
+        #expect(strip.superview === host.view && bench.editor.view.frame.minY == strip.frame.maxY)
+        bench.window.setContentSize(size)
+        host.showBelow(nil)
+        bench.window.layoutIfNeeded()
+        #expect(strip.superview == nil && bench.editor.view.frame == host.view.bounds && bench.page.frame.width == width)
+    }
 }

@@ -33,7 +33,9 @@ public final class WordingHelp {
         case changed
     }
 
-    public private(set) var state: State?
+    public private(set) var state: State? { didSet { onState() } }
+    /// For whoever has to do more than draw it.
+    @ObservationIgnored public var onState: () -> Void = {}
     /// What it is about, also while the author clicks elsewhere.
     public private(set) var words: SelectedWords?
     /// The version the author looked at last. It stays their place among them while their own words are shown.

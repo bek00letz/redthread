@@ -28,6 +28,9 @@ extension SectionEditor {
     /// Whether the page shows other words, or the author's own beside them.
     public var isTrying: Bool { trial != nil }
 
+    /// Where the words that are tried stand on the page now.
+    public var triedRange: Range<Int>? { trial?.range }
+
     /// Shows words in their place, clean, with a quiet tint on what is new.
     /// - Parameter isAsItWas: the author's own instead, with the tint on what would go.
     /// - Returns: false if the author's text reads otherwise by now. Then the page has what the project has.
@@ -70,7 +73,16 @@ extension SectionEditor {
         guard isViewLoaded, range.upperBound <= storage.length else { return }
         let clip = scrollView.contentView
         layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: storage.length))
-        clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: scrolled(from: clip.bounds.minY, toShow: range)), size: clip.bounds.size)).origin)
+        let target = clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: scrolled(from: clip.bounds.minY, toShow: range)), size: clip.bounds.size)).origin
+        if abs(target.y - clip.bounds.minY) < 0.5 { return }
+        if Motion.isReduced || view.window?.isVisible != true {
+            clip.scroll(to: target)
+        } else {
+            NSAnimationContext.runAnimationGroup { context in
+                Motion.settle(context)
+                clip.animator().setBoundsOrigin(target)
+            }
+        }
         scrollView.reflectScrolledClipView(clip)
     }
 

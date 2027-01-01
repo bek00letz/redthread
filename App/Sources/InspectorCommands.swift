@@ -14,6 +14,7 @@ extension ProjectSplitController {
         inspector.jotting.onLeave = { [weak self] in self?.focusText() }
         inspector.lastPlaces.onBack = { [weak self] in self?.leaveLastPlaces() }
         inspector.lastPlaces.onGo = { [weak self] place, isDone in self?.go(to: place, isDone: isDone) }
+        inspector.onWanted = { [weak self] in self?.wording.makeWayInInspector() }
         inspector.onTurn = { [weak self] in
             self?.rememberSides()
             self?.followInInspector()
@@ -35,7 +36,7 @@ extension ProjectSplitController {
 
     /// Shows what belongs to the scene the caret is in.
     func followInInspector() {
-        inspector.people.isShown = isInspectorShown && inspector.page == .people
+        inspector.people.isShown = isInspectorShown && inspector.page == .people && inspector.guest == nil
         inspector.people.authorMoved()
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
@@ -48,6 +49,12 @@ extension ProjectSplitController {
 
     /// Shows the panel, with the keyboard staying where it is.
     override func toggleInspector(_ sender: Any?) {
+        // What has its place goes first. If the panel only came for that, it is gone with it.
+        if inspector.guest != nil {
+            let wasBorrowed = wording.hasBorrowed
+            wording.close()
+            if wasBorrowed { return }
+        }
         if isInspectorShown, inspector.isShowingLastPlaces { inspector.show(.scene) }
         toggle(.inspector)
     }

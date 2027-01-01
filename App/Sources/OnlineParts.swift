@@ -9,11 +9,19 @@ import OnlineModels
 /// The models of the app, for all open books together. The one place where the pages about them meet the real helper and the
 /// real keychain. Neither is touched before the author has added a model.
 enum OnlineParts {
+    /// Whether the app helps with words that are selected. Everything about it is there, in Settings as well, or nothing is.
+    static var offersWording: Bool {
+        #if DEBUG
+        if Rehearsal.wantsModels { return true }
+        #endif
+        return false
+    }
+
     static let models: Models = {
         #if DEBUG
         if Rehearsal.folderName != nil { return rehearsed }
         #endif
-        return Models(helper: HelperConnection(to: Product.onlineHelper), keys: KeychainKeys(owner: Bundle.main.bundleIdentifier ?? Product.onlineHelper), apple: .apple, programs: programs)
+        return Models(helper: HelperConnection(to: Product.onlineHelper), keys: KeychainKeys(owner: Bundle.main.bundleIdentifier ?? Product.onlineHelper), apple: .apple, programs: programs, offersWording: offersWording)
     }()
 
     /// Others on this Mac that have models. One is only opened when the author presses a button that says so.
@@ -34,7 +42,7 @@ enum OnlineParts {
             Rehearsal.note(RehearsedService.mark)
             return Models(
                 helper: RehearsedService(), keys: RehearsedKeys(), apple: Rehearsal.model,
-                programs: Programs(memory: 16 << 30, start: .zero, isThere: { _ in true }, open: { _ in true }), defaults: defaults ?? .standard
+                programs: Programs(memory: 16 << 30, start: .zero, isThere: { _ in true }, open: { _ in true }), defaults: defaults ?? .standard, offersWording: offersWording
             )
         }
         return Models(helper: NoHelper(), keys: NoKeys(), apple: Rehearsal.model, defaults: defaults ?? .standard)

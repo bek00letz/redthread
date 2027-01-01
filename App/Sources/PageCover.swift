@@ -20,6 +20,7 @@ extension ProjectSplitController {
     func leaveCover() { host.uncover(isToWrite: true) }
 
     func coverChanged() {
+        if isPageCovered { wording.close() }
         pinboard.coverChanged()
         board.coverChanged()
         asking.coverChanged()
@@ -37,7 +38,7 @@ extension ProjectSplitController {
     func isCoveredCommandAvailable(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
         guard isPageCovered else { return nil }
         switch item.action {
-        case #selector(newScene(_:)), #selector(setAsLooseScene(_:)), #selector(jumpToSelection(_:)): return false
+        case #selector(newScene(_:)), #selector(setAsLooseScene(_:)), #selector(jumpToSelection(_:)), #selector(sayAnotherWay(_:)): return false
         case #selector(toggleSecondPage(_:)):
             (item as? NSMenuItem)?.title = "Open second page"
             return editor != nil

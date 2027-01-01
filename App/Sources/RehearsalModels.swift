@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import ModelPages
 import OnlineClient
 import OnlineModels
 import Synchronization
@@ -14,6 +15,9 @@ nonisolated final class RehearsedService: OnlineHelping {
     static let mark = "An invented service answers, for window tests only"
     /// The one key it doesn't take.
     private static let wrongKey = "wrong"
+
+    /// For "kept the lamp" in the first chapter of the invented cast. For anything else these are no versions of it.
+    private static let words = "wrong | “Kept” can mean two things here.\nversion | looked after the lamp\nversion | minded the lamp"
 
     private struct Notes {
         var yeses: [Yes] = [], sent: [Sent] = []
@@ -43,7 +47,7 @@ nonisolated final class RehearsedService: OnlineHelping {
                 var line = Sent(errand, to: service, model: model.id, at: Date())
                 (line.questions, line.words) = (1, OnlineQuestion.words(in: question.text))
                 notes.sent.append(line)
-                return .answer("none", Used(read: 100, written: 1))
+                return .answer(errand.job == Job.wording.rawValue ? Self.words : "none", Used(read: 100, written: 1))
             }
         case .sayYes(let book, let service, let words, let only):
             notes.withLock { notes in

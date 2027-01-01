@@ -20,6 +20,10 @@ final class InspectorController: NSViewController {
     private let tabs = NSSegmentedControl()
     private(set) var page: Page
     var isShowingLastPlaces: Bool { page == .lastPlaces }
+    /// Something has the place of the pages for a while, and they are as they were when it goes.
+    private(set) var guest: NSView?
+    /// The author wants one of the pages while somebody else has their place.
+    var onWanted: () -> Void = {}
     /// The author chose a page. The first one follows the caret and has to be brought up to date.
     var onTurn: () -> Void = {}
 
@@ -95,6 +99,23 @@ final class InspectorController: NSViewController {
         tabs.selectedSegment = tab(of: page)
     }
 
+    func lend(to view: NSView?) {
+        loadViewIfNeeded()
+        guard view !== guest else { return }
+        guest?.removeFromSuperview()
+        guest = view
+        tabs.isHidden = view != nil
+        for (page, controller) in pages { controller.view.isHidden = view != nil || page != self.page }
+        guard let view else { return pages[page]?.view.fadeIn() ?? () }
+        view.translatesAutoresizingMaskIntoConstraints = false
+        self.view.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor), view.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: self.view.leadingAnchor), view.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+        ])
+        view.fadeIn()
+    }
+
     /// The parts that stand for somebody, where a pin can be let go.
     var takers: [TakingView] { [scenePage.taker, people.cardPage.taker] }
     /// What belongs to somebody, there.
@@ -110,6 +131,7 @@ final class InspectorController: NSViewController {
 
     func show(_ new: Page) {
         loadViewIfNeeded()
+        if guest != nil { onWanted() }
         guard new != page else { return }
         page = new
         fillTabs()

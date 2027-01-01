@@ -135,6 +135,7 @@ enum MainMenu {
             item("Delete", #selector(NSText.delete(_:))),
             item("Select all", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
+        ] + (OnlineParts.offersWording ? [WordingBeside.menuItem()] : []) + [
             menu("Find", FindController.menuItems()),
             menu("Spelling and grammar", [
                 item("Show spelling and grammar", #selector(NSText.showGuessPanel(_:)), ":"),
