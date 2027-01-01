@@ -13,7 +13,7 @@ Decided by the author: the worry is not how many things the app can do, but drow
 What follows from them:
 
 - **There is no "Edited" under the title.** The app saves by itself. Only a save that fails is worth a word.
-- **Spelling is marked in a pause,** never while the word or the sentence is being written. The names of the book are never marked. What is switched off in the Edit menu stays off.
+- **Spelling is marked in a pause,** never while the word or the sentence is being written. The names of the book are never marked, and a word the author ignores stays ignored in this book, until they take it back with a right click. What is switched off in the Edit menu stays off.
 - **The word count and the names of untitled scenes** follow after five seconds of rest, or at once when the author turns to the app: a click, a menu, a shortcut. Moving the pointer is no reason. A row the author adds, moves or deletes is there at once, because they did that on purpose.
 - **One bar above the page, and two kinds of message.** Words at risk come with the next pause and stay until it is solved. Only when words are being lost at that moment does a message come in the middle of a word. Everything else is news: it shows when the book is opened, or when the author turns to the app, and is gone for good at the first letter. The line being written stays where it is.
 

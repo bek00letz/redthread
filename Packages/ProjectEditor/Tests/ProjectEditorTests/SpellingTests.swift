@@ -160,6 +160,28 @@ struct SpellingTests {
         #expect(wayBack("Kamrik", in: page) == nil)
     }
 
+    @Test("The menu of a right click ignores for the book, and then has the way back where that was")
+    func menu() throws {
+        check(page, wrong: ["Kamrik"])
+        func menu() throws -> NSMenu {
+            let word = (page.string as NSString).range(of: "Kamrik")
+            let place = try #require(page.window).convertPoint(fromScreen: page.firstRect(forCharacterRange: word, actualRange: nil).center)
+            let event = try #require(NSEvent.mouseEvent(
+                with: .rightMouseDown, location: place, modifierFlags: [], timestamp: 0, windowNumber: page.window?.windowNumber ?? 0,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+            return try #require(page.menu(for: event))
+        }
+        let before = try menu()
+        let ignore = try #require(before.items.firstIndex { $0.action.map(NSStringFromSelector)?.contains("ignoreSpelling") == true })
+        before.performActionForItem(at: ignore)
+        #expect(bench.session.project.wordsSpelledRight == ["Kamrik"] && marks(page) == [])
+        let after = try menu()
+        #expect(after.items.first?.title == "Stop ignoring spelling" && after.items.dropFirst().first?.isSeparatorItem == true)
+        after.performActionForItem(at: 0)
+        #expect(bench.session.project.wordsSpelledRight == [])
+    }
+
     @Test("A word with a hyphen is taken back whole")
     func wayBackWithHyphen() throws {
         bench.type(" The salt-vlenn slept.")
@@ -207,4 +229,8 @@ struct SpellingTests {
         }
         for untouched in TypingChoices.Choice.allCases where untouched != choice { #expect(choices[untouched] == untouched.usual) }
     }
+}
+
+extension NSRect {
+    fileprivate var center: NSPoint { NSPoint(x: midX, y: midY) }
 }
