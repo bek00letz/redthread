@@ -137,7 +137,8 @@ extension Opening {
         let all = finder.all
         for index in all.indices where all[index].sentence == 0 && !all[index].isSpoken && finder.tellings[index] != .imagined {
             guard !finder.isPlanned(index) else { return }
-            let isLeading = index <= 3
+            // "At the end of a fortnight" leads in to it too.
+            let isLeading = index <= 3 || index <= 6 && all[..<index].allSatisfy { finder.ready.has("headWord", $0.key) }
             if let words = finder.soon(at: index) {
                 (when, self.words) = (.soon, finder.passage(words))
                 return

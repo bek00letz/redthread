@@ -104,7 +104,7 @@ extension TimeLanguage {
             // Where a scene, an entry or a letter begins.
             "short": list("hour hours minute minutes moment moments second seconds while"),
             // Words that may stand in "Ulm, the morning of 3 May, later" without making a sentence of it.
-            "headWord": list("the a of at in on to from by near for and or before after close early late same later continued cont etc "
+            "headWord": list("the a of at in on to from by near for and or before after close early late end same later continued cont etc "
                 + "day night written noon midnight ad"),
             "paper": list("letter telegram diary journal log memorandum note report cutting gazette message email notebook logbook postcard"),
             // After these, a time may be one that was planned, or somebody else's.
