@@ -43,8 +43,7 @@ extension Way {
     var talking: any Talking {
         switch self {
         case .anthropic: AnthropicWay()
-        case .openAI: OpenAIWay(isCopy: false)
-        case .likeOpenAI: OpenAIWay(isCopy: true)
+        case .openAI, .likeOpenAI, .google: OpenAIWay(way: self)
         }
     }
 }
@@ -57,15 +56,17 @@ struct Refusal {
             var type: String?
             var message: String?
             var code: String?
+            var status: String?
             var details: Details?
 
-            enum CodingKeys: CodingKey { case type, message, code, details }
+            enum CodingKeys: CodingKey { case type, message, code, status, details }
             /// Each by itself: some write a number where others write a word.
             init(from decoder: any Decoder) throws {
                 let parts = try decoder.container(keyedBy: CodingKeys.self)
                 type = try? parts.decode(String.self, forKey: .type)
                 message = try? parts.decode(String.self, forKey: .message)
                 code = try? parts.decode(String.self, forKey: .code)
+                status = try? parts.decode(String.self, forKey: .status)
                 details = try? parts.decode(Details.self, forKey: .details)
             }
         }
@@ -81,8 +82,10 @@ struct Refusal {
 
     init(_ response: HTTPURLResponse, _ data: Data, now: Date) {
         status = response.statusCode
-        if let reason = try? JSONDecoder().decode(Body.self, from: data).error {
-            (type, code, message) = (reason.type, reason.details?.error_code ?? reason.code, reason.message ?? "")
+        // Google wrote it into a list for a while, with a number for the code and the word beside it in capitals.
+        let body = (try? JSONDecoder().decode(Body.self, from: data)) ?? (try? JSONDecoder().decode([Body].self, from: data))?.first
+        if let reason = body?.error {
+            (type, code, message) = (reason.type, reason.details?.error_code ?? reason.code ?? reason.status?.lowercased(), reason.message ?? "")
         }
         func number(_ name: String) -> Double? { response.value(forHTTPHeaderField: name).flatMap(Double.init) }
         let named = number("Retry-After-Ms").map { $0 / 1000 } ?? number("Retry-After")

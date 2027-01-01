@@ -49,8 +49,8 @@ final class SentBooks {
         struct Place: Hashable { var book: String, address: ServiceAddress }
         let allowed = Set(yeses.map { Place(book: $0.book, address: $0.address) }), lines = Dictionary(grouping: sent) { Place(book: $0.errand.book, address: $0.address) }
         entries = allowed.union(lines.keys).map { place in
-            let known = lines[place]?.last?.service ?? models.choices.added.first { $0.service.address == place.address }?.service.name
-                ?? Service.known.first { $0.address == place.address }?.name ?? place.address.url.host() ?? ""
+            let known = Service.known(at: place.address)?.name ?? lines[place]?.last?.service ?? models.choices.added.first { $0.service.address == place.address }?.service.name
+                ?? place.address.url.host() ?? ""
             let book = models.books[place.book]
             return Entry(
                 book: Book(id: place.book, title: book?.title ?? "", form: FormID(name: ExactString(book?.form ?? FormID.novel.name.string))), service: known, address: place.address, isAllowed: allowed.contains(place),
@@ -91,7 +91,7 @@ struct SentLine: Hashable, Identifiable {
         func sum(_ numbers: [Int?]) -> Int? { numbers.contains { $0 != nil } ? numbers.reduce(0) { $0 + ($1 ?? 0) } : nil }
         return Dictionary(grouping: sent) { Same(day: calendar.startOfDay(for: $0.first), job: $0.errand.job, model: $0.model) }.map { same, lines in
             SentLine(
-                day: same.day, job: Job(rawValue: same.job)?.name ?? "Something else", model: same.model, chapters: Set(lines.flatMap(\.errand.chapters)).count,
+                day: same.day, job: Job(rawValue: same.job)?.name ?? "Something else", model: OnlineCard(id: same.model).bareID, chapters: Set(lines.flatMap(\.errand.chapters)).count,
                 questions: lines.reduce(0) { $0 + $1.questions }, words: lines.reduce(0) { $0 + $1.words }, maybeWords: lines.reduce(0) { $0 + $1.maybeWords }, read: sum(lines.map(\.used.read)), written: sum(lines.map(\.used.written))
             )
         }

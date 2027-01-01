@@ -51,7 +51,7 @@ public struct AddModelPage: View {
                     Heading("Online, with a key of your own. You are asked before a book is sent.")
                     Rows(haveSigns: true) {
                         ForEach(adding.services, id: \.address) { service in
-                            ServiceRow(sign: "network", name: service.name, below: Self.models[service.address] ?? "") { adding.choose(service) }
+                            ServiceRow(sign: "network", name: service.name, below: service.words?.models ?? "") { adding.choose(service) }
                                 .focused($focus, equals: service.address == adding.services.first?.address ? .firstService : nil)
                         }
                         ServiceRow(sign: "ellipsis.circle", name: "Another service", below: "Most others work too, with their address and a key") { adding.choose(nil) }
@@ -64,9 +64,6 @@ public struct AddModelPage: View {
         }
         .begins($focus, at: .firstService)
     }
-
-    /// What people know them by.
-    private static let models = Dictionary(uniqueKeysWithValues: zip(Service.known.map(\.address), ["Claude", "GPT"]))
 
     // MARK: The key and the model
 
@@ -130,9 +127,7 @@ public struct AddModelPage: View {
     private var introduction: String {
         if adding.isReplacing { return "It takes the place of the one in your keychain as soon as it works." }
         guard let service = adding.service else { return "Its address stands in the service’s own instructions, often as “base URL”. The key goes only there." }
-        // The two things people pay for have one name, and only one of them works here.
-        let apart = service.address == Service.known[0].address ? "a Claude subscription" : "a ChatGPT subscription"
-        return "Make a key on \(service.name)’s site and paste it here. It is paid by use, apart from \(apart)."
+        return "Make a key on \(service.name)’s site and paste it here. \(service.words?.cost ?? "It is paid by use.")"
     }
 
     private func row(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
@@ -160,12 +155,12 @@ public struct AddModelPage: View {
     private var modelMenu: some View {
         VStack(alignment: .leading, spacing: 4) {
             Picker("Model", selection: Binding(get: { adding.chosen?.id ?? "" }, set: { adding.choose($0) })) {
-                ForEach(adding.found, id: \.id) { Text($0.name).tag($0.id) }
+                ForEach(adding.found, id: \.id) { Text($0.title).tag($0.id) }
             }
             .labelsHidden()
             .truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .help(adding.chosen?.name ?? "")
+            .help(adding.chosen?.title ?? "")
             note(adding.found.count == 1 ? "The only one with this key." : "\(adding.found.count.formatted()) models with this key, the newest first.")
         }
     }

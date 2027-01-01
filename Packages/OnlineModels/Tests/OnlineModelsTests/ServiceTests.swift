@@ -21,6 +21,42 @@ struct ServiceTests {
         for service in Service.known {
             for page in [service.keysPage, service.creditPage, service.limitsPage, service.pricesPage, service.privacyPage] { #expect(page?.scheme == "https", "\(service.name)") }
         }
+        #expect(Service.known.map(\.name) == ["Anthropic", "OpenAI", "Google"])
+    }
+
+    /// Whoever adds a service is told here what is still missing.
+    @Test(arguments: Service.known) func aKnownServiceHasAllItsWords(_ service: Service) throws {
+        let words = try #require(service.words)
+        #expect(!words.models.isEmpty && words.lookedUp > Date(timeIntervalSince1970: 1_790_000_000))
+        for text in [words.cost, words.promise, words.toCheck, words.wrongKey, words.notAllowed].compactMap(\.self) {
+            #expect(text.hasSuffix(".") && !text.contains("!") && text.first?.isUppercase == true, "\(text)")
+        }
+        #expect(!words.keyStarts.isEmpty)
+        for start in words.keyStarts {
+            #expect(start == start.lowercased())
+            #expect(Service.owner(ofKey: start.uppercased() + "invented") == service, "No other service has keys that begin like that")
+        }
+        #expect(Service.known(at: service.address) == service)
+    }
+
+    /// Somebody typed it in before the app knew it.
+    @Test(arguments: Service.known) func oneThatWasTypedInBecomesTheKnownOne(_ service: Service) throws {
+        let typed = #"{"name":"Mine","address":"\#(service.address)","way":"like-openai"}"#
+        #expect(try JSONDecoder().decode(Service.self, from: Data(typed.utf8)) == service)
+        #expect(try JSONDecoder().decode(Service.self, from: JSONEncoder().encode(service)) == service)
+        #expect(try JSONDecoder().decode(Service.self, from: JSONEncoder().encode(Invented.copy)) == Invented.copy)
+    }
+
+    /// A build from before there was Google knows three ways, and would forget every model over a fourth.
+    @Test func anOlderBuildCanReadIt() throws {
+        struct Old: Decodable { var way: String }
+        for service in Service.known { #expect(["anthropic", "openai", "like-openai"].contains(try JSONDecoder().decode(Old.self, from: JSONEncoder().encode(service)).way)) }
+    }
+
+    @Test func whatOnlyGooglesKeysNeed() {
+        #expect(OnlineProblem.wrongKey.words(Invented.google, model: "").text.contains("can take a minute"))
+        #expect(OnlineProblem.notAllowed.words(Invented.google, model: "Lamp 1").text.contains("paid plan"))
+        #expect(!OnlineProblem.wrongKey.words(Invented.openAI, model: "").text.contains("minute"))
     }
 
     /// Short, plain, and always with something to do, unless it goes on by itself.

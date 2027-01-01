@@ -177,4 +177,54 @@ struct TalkingTests {
         #expect(await helper(network).reply(to: .models(Invented.openAI, Invented.key(Invented.openAI))) == .models([]))
         #expect(network.sent.count == 2)
     }
+
+    // MARK: Google
+
+    /// The name is asked for as its pages do, whichever way the list writes it, and with no more than a copy gets.
+    @Test(arguments: ["gemini-9-lamp", "models/gemini-9-lamp"]) func whatIsSentToGoogle(_ id: String) async throws {
+        let network = InventedNetwork(.init(body: Invented.completion("Wenna")))
+        let asked = OnlineRequest.ask(Invented.question, Invented.google, Invented.key(Invented.google), model: OnlineCard(id: id), for: Invented.errand)
+        #expect(await helper(network, yesTo: Invented.google).reply(to: asked) == .answer("Wenna", Used(read: 25, written: 7)))
+        let request = try #require(network.sent.first)
+        #expect(request.url?.absoluteString == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(Invented.secret)")
+        #expect(try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? NSDictionary == [
+            "model": "gemini-9-lamp", "max_tokens": 16_300, "messages": [["role": "system", "content": "Who is there?"], ["role": "user", "content": Invented.page]],
+        ] as NSDictionary)
+    }
+
+    /// Names as on its page about models, where those that write stand among all the others.
+    @Test(arguments: ["", "models/"]) func googlesListHasOnlyWhatWrites(_ before: String) async throws {
+        let others = [
+            "gemini-embedding-2", "gemini-live-1", "gemini-4-live", "gemini-4-live-translate", "gemini-3.8-flash-tts", "gemini-nano-banana-3", "gemini-3.1-flash-image",
+            "gemini-3.5-transcribe-live", "gemini-omni-1.2-flash", "gemini-2.5-flash-native-audio-preview-12-2025", "gemini-robotics-er-2-preview", "gemini-decision-2",
+            "gemini-2.5-computer-use-preview-10-2025", "genie-4", "lyria-4", "imagen-4.0-generate", "deep-research-preview-04-2026", "antigravity-preview-09-2026",
+        ]
+        let writers = ["gemini-3.6-flash", "gemini-helium", "gemini-4-carbon", "gemini-3.8-flash", "gemini-4-neon"]
+        let list = (others + writers).map { #"{"id":"\#(before)\#($0)","object":"model","owned_by":"google"}"# }.joined(separator: ",")
+        let network = InventedNetwork(.init(body: #"{"object":"list","data":[\#(list)]}"#))
+        guard case .models(let models) = await helper(network).reply(to: .models(Invented.google, Invented.key(Invented.google))) else { Issue.record("No list"); return }
+        #expect(network.sent.map { $0.url?.absoluteString } == ["https://generativelanguage.googleapis.com/v1beta/openai/models"])
+        #expect(models.map(\.title) == ["gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-helium"])
+        #expect(models.allSatisfy { $0.id == before + $0.title && $0.holds == 200_000 })
+    }
+
+    @Test(arguments: [
+        (401, "authentication", OnlineProblem.wrongKey), (402, "payment_required", .noCredit), (429, "rate_limit_exceeded", .busy(wait: nil)),
+        (429, "too_many_requests", .busy(wait: nil)), (429, "quota_exceeded", .serviceLimit), (404, "model_not_found", .modelGone),
+        (400, "failed_precondition", .notAllowed), (403, "permission_denied", .notAllowed), (400, "parameter_unknown", .failed), (503, "unavailable", .busy(wait: nil)),
+    ]) func whatGoogleRefuses(_ status: Int, _ code: String, _ problem: OnlineProblem) async {
+        #expect(await reply(Invented.google, .init(status: status, body: #"{"error":{"code":"\#(code)","message":"x"}}"#)) == .problem(problem))
+    }
+
+    /// A number for the code, the word beside it, and sometimes all of it in a list.
+    @Test(arguments: [
+        (400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.", OnlineProblem.wrongKey), (400, "INVALID_ARGUMENT", "x", .failed),
+        (400, "INVALID_ARGUMENT", "The input token count (9) exceeds the maximum number of tokens allowed (8).", .tooLong),
+        (400, "FAILED_PRECONDITION", "x", .notAllowed), (403, "PERMISSION_DENIED", "Your API key was reported as leaked. Please use another API key.", .wrongKey),
+        (429, "RESOURCE_EXHAUSTED", "x", .busy(wait: nil)), (401, "UNAUTHENTICATED", "x", .wrongKey),
+    ]) func howGoogleRefusedBefore(_ status: Int, _ word: String, _ message: String, _ problem: OnlineProblem) async {
+        let error = #"{"error":{"code":\#(status),"message":"\#(message)","status":"\#(word)"}}"#
+        for body in [error, "[\(error)]"] { #expect(await reply(Invented.google, .init(status: status, body: body)) == .problem(problem), "\(body)") }
+    }
 }
