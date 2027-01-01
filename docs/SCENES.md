@@ -107,14 +107,12 @@ Tried on two novels told by "I". In *Treasure Island* Jim Hawkins is found as th
 
 **Not there yet:** saying it of a single scene, which the format already allows. "We" as a narrator.
 
-## Following somebody on their card, unfinished
+## Following somebody on their card
 
-"In the book" on a card has the scenes of `BookReading.follow(_:)`, which is made of `scenes()` alone: the book's words, the chapter, where it is and who is there, and a long absence between them. The last three up to where the author works are shown, and the rest on request. ⌘G goes from scene to scene.
+"In the book" on a card has the scenes of `BookReading.follow(_:)`, which is made of `scenes()` alone: the book's words, the chapter, where it is and who is there, and a long absence between them. The last three up to where the author works are shown, and the rest on request. ⌘G goes from scene to scene. How it looks is in DESIGN.md.
 
 **Left to do:**
 
-- Build the app and its window tests again. They were last built before somebody who does something once counted as there, and before the window tests for the scenes on a card were written. Those window tests have never run.
-- Run PeopleBoard's `aSmallBookDrawsItself` again. Its expectations follow the new rule and weren't compiled since.
-- Run the full suites and the check with older builds once more.
-- Describe the part on the card in DESIGN.md.
+- Run the full suites of ProjectCore, ProjectSession, StoryMemory, StoryFacts, StoryReading, Renaming, ScenesBoard, PeopleBoard and AskMe once more.
+- The check with older builds and the window tests run on GitHub. The window tests for the narrator and for the scenes on a card are built but have never run.
 - "Her father" brings nobody into a scene yet.
