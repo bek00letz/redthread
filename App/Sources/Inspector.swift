@@ -22,8 +22,6 @@ final class InspectorController: NSViewController {
     var isShowingLastPlaces: Bool { page == .lastPlaces }
     /// Something has the place of the pages for a while, and they are as they were when it goes.
     private(set) var guest: NSView?
-    /// The author wants one of the pages while somebody else has their place.
-    var onWanted: () -> Void = {}
     /// The author chose a page. The first one follows the caret and has to be brought up to date.
     var onTurn: () -> Void = {}
 
@@ -131,7 +129,6 @@ final class InspectorController: NSViewController {
 
     func show(_ new: Page) {
         loadViewIfNeeded()
-        if guest != nil { onWanted() }
         guard new != page else { return }
         page = new
         fillTabs()

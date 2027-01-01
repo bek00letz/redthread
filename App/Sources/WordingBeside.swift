@@ -15,7 +15,7 @@ import Wording
 /// author calls it, and it never comes by itself.
 final class WordingBeside {
     private unowned let split: ProjectSplitController
-    private let models = OnlineParts.models
+    private lazy var models = OnlineParts.models
     private lazy var help = WordingHelp(models, split.session) { [session = split.session] in session.names.words }
     private lazy var panel = WordingPanel(help, models)
     private lazy var strip = WordingStrip(panel)
@@ -30,7 +30,7 @@ final class WordingBeside {
 
     init(_ split: ProjectSplitController) { self.split = split }
 
-    private var isOpen: Bool { isMade && help.state != nil }
+    var isOpen: Bool { isMade && help.state != nil }
     var textSize: CGFloat = AppDelegate.shared?.textSize ?? PageLook.usualSize {
         didSet { if isMade { panel.scale = textSize / PageLook.usualSize } }
     }
@@ -144,7 +144,8 @@ final class WordingBeside {
     private func leave() {
         // First the page, so that everything around it goes while it has the author's own words.
         page?.endTrying()
-        split.giveKeyboardBack(from: panel)
+        // Somebody who went on to the contents or a card keeps it there.
+        if split.keyboard?.isIn(panel) == true { split.giveKeyboardBack(from: panel) }
         if hasBorrowed { split.fit.giveBack(.inspector) }
         hasBorrowed = false
         split.fitSidebar()
@@ -153,8 +154,12 @@ final class WordingBeside {
     }
 
     /// The author wants the inspector itself, so it stays, with what they asked for.
-    func makeWayInInspector() {
-        split.fit.keep(.inspector)
+    func makeWay() {
+        guard isOpen else { return }
+        if hasBorrowed {
+            split.fit.keep(.inspector)
+            split.rememberSides()
+        }
         hasBorrowed = false
         close()
         emptyInspector()

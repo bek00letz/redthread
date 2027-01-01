@@ -163,8 +163,7 @@ extension ProjectSplitController {
     /// Beside the pinboard, where things can be dropped on it. The keyboard stays there.
     func showCard(of id: ItemID) {
         guard inspector.people.reader != nil else { return NSSound.beep() }
-        inspector.show(.people)
-        if !isInspectorShown { toggle(.inspector) }
+        openInspector(at: .people)
         inspector.people.openCard(id)
     }
 

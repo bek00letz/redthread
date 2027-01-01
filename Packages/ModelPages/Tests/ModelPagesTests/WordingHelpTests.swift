@@ -204,6 +204,23 @@ import Wording
         guard case .help = help.state else { Issue.record("\(String(describing: help.state))"); return }
     }
 
+    @Test func whoeverChoosesAModelMeanwhileAsksAgainFromThere() async throws {
+        let bench = try await bench(), (session, id) = try session(), help = WordingHelp(bench.models, session) { [] }
+        bench.models.choose(.nobody, for: .wording)
+        try await ask(help, id)
+        guard case .noModel = help.state, !help.hasAnotherModel else { Issue.record("\(String(describing: help.state))"); return }
+        bench.models.choose(.added(Invented.sonnet.id), for: .wording)
+        #expect(help.hasAnotherModel && bench.helper.requests.isEmpty, "Nothing is asked by itself")
+        help.askAgain()
+        try await settle(help)
+        guard case .needsYes(let consent) = help.state else { Issue.record("\(String(describing: help.state))"); return }
+        // There was more to say yes to than they were shown, so the question comes again and isn't lost.
+        var seen = 0
+        help.onState = { seen += 1 }
+        help.answered(.ask(consent))
+        guard case .needsYes = help.state, seen == 1 else { Issue.record("\(String(describing: help.state))"); return }
+    }
+
     @Test func whoeverClosesItHearsNothingMore() async throws {
         let bench = try await bench(), (session, id) = try session(), help = WordingHelp(bench.models, session) { [] }
         _ = try await bench.helper.send(.sayYes(book: session.bookFile.id, Invented.anthropic, words: 10, only: "wording"))

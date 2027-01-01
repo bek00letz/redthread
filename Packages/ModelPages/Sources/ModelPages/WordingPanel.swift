@@ -110,11 +110,15 @@ struct WordingPage: View {
     @ViewBuilder private var steps: some View {
         Flow(spacing: 8) {
             switch help.state {
+            case .noModel where help.hasAnotherModel, .tooWeak where help.hasAnotherModel: Button("Ask again") { help.askAgain() }.buttonStyle(MainButtonStyle())
             case .noModel: Button("Choose a model…") { onPress(.settings) }.buttonStyle(MainButtonStyle())
             case .isNew: Button("Ask") { help.goOn() }.buttonStyle(MainButtonStyle())
             case .tooWeak: Button("Another model…") { onPress(.settings) }.buttonStyle(QuietButtonStyle())
             case .changed: Button("Ask again") { onPress(.askAgain) }.buttonStyle(QuietButtonStyle())
-            case .problem(_, let steps, let model): ForEach(steps, id: \.self) { step($0, model) }
+            case .problem(_, let steps, let model): 
+                ForEach(steps, id: \.self) { step($0, model) }
+                // A new key, a program that is open now: what helped was done somewhere else.
+                if !steps.contains(.goOn), !steps.contains(.askForYes) { Button("Ask again") { help.askAgain() }.buttonStyle(QuietButtonStyle()) }
             default: EmptyView()
             }
         }
@@ -283,6 +287,7 @@ public final class WordingPanel: NSView {
         switch help.state {
         case .help: help.use()
         case .problem(_, let steps, _) where steps.contains(.goOn): help.goOn()
+        case .noModel where help.hasAnotherModel, .tooWeak where help.hasAnotherModel: help.askAgain()
         case .noModel: onSettings()
         case .changed: onAskAgain()
         default: NSSound.beep()

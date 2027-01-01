@@ -50,6 +50,7 @@ public final class WordingHelp {
     /// A version is part of the book now, and the cursor goes there.
     @ObservationIgnored public var onTaken: (ProjectSession.Place?) -> Void = { _ in }
     @ObservationIgnored private var isTaking = false
+    private var asked = ModelChoice.nobody
     @ObservationIgnored private let models: Models
     @ObservationIgnored private let session: ProjectSession
     /// Every way people and places of the book are written.
@@ -84,11 +85,18 @@ public final class WordingHelp {
     /// Once more, after a problem, or after the line that says where the words go.
     public func goOn() { begin(knowsIt: true) }
 
+    /// The same words once more, by whoever does it now. Somebody new says first where the words go.
+    public func askAgain() { begin(knowsIt: false) }
+
+    /// The author chose somebody else for it since they asked, in Settings for example.
+    public var hasAnotherModel: Bool { ![asked, .nobody].contains(models.choices.doing(.wording)) }
+
     /// What the page with the question says when it is done. The yes itself was noted there.
     public func answered(_ outcome: ReadOutcome) {
-        guard case .read = outcome else { return }
+        // There is more to say yes to by now than they were shown.
+        if case .ask(let consent) = outcome { return state = .needsYes(consent) }
         // They said yes to this file, so it has to be known again the next time it is opened.
-        session.bookFile.keep()
+        if case .read = outcome { session.bookFile.keep() }
         begin(knowsIt: true)
     }
 
@@ -172,6 +180,7 @@ public final class WordingHelp {
         (chosen, isOnPage) = (nil, false)
         guard let words else { return }
         guard words.isStill(in: session.project) else { return state = .changed }
+        asked = models.choices.doing(.wording)
         guard let (shared, added) = models.doing(.wording, { [file = session.bookFile] in file.id }) else {
             return state = .noModel("Help with wording needs a model. It can run on this Mac, or online with a key of your own.")
         }
