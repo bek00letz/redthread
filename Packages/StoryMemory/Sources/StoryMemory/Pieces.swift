@@ -90,10 +90,14 @@ public enum Pieces {
             func add(_ blocks: [TextBlock], in outer: LanguageTag, opens: Bool) {
                 for (index, block) in blocks.enumerated() {
                     let own = block.header.language ?? outer
-                    let text = block.textToRead, words = Words.read(text), capitals = form.capitals(block.kind, own)
+                    let text = block.textToRead
+                    var words = Words.read(text)
+                    // A line typed without any capitals that the page shows in capitals is read as it is shown. With some of them, as in
+                    // "Marta met Tom", the author has said which words are names.
+                    if let capitals = form.capitals(block.kind, own), !words.contains(where: \.isCapitalised) { words = words.map { $0.shown(in: capitals) } }
                     result.append(ReadBlock(
                         id: block.id, section: id, chapter: chapter, world: world, language: own,
-                        text: text, words: capitals.map { capitals in words.map { $0.shown(in: capitals) } } ?? words, kind: block.kind, opensPiece: opens && index == 0
+                        text: text, words: words, kind: block.kind, opensPiece: opens && index == 0
                     ))
                     // Footnotes and captions hold paragraphs of their own.
                     for inline in block.inlines {

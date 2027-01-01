@@ -29,10 +29,8 @@ public struct Word: Hashable, Sendable {
         scalar.properties.isUppercase || scalar.properties.generalCategory == .titlecaseLetter
     }
 
-    /// As a line shows it that is all in capitals, such as the name above somebody's lines in a script. Whatever was typed with a
-    /// capital is a name as it is.
+    /// As a line shows it that is all in capitals, such as the name above somebody's lines in a script.
     func shown(in capitals: Capitals) -> Word {
-        guard isLowercase else { return self }
         var word = self
         word.key = capitals.of(key)
         return word

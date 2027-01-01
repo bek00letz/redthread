@@ -95,14 +95,14 @@ struct TitleTests {
     }
 
     /// The page shows MARA, whatever was typed.
-    @Test(arguments: [["Mara", "mara", "mara"], ["mara", "mara", "mara (v.o.)"], ["MARA", "mara", "Mara"]]) func aNameAboveLinesMayBeTypedWithoutCapitals(_ cues: [String]) async throws {
+    @Test(arguments: [["Mara", "mara", "mara"], ["mara", "mara", "mara (v.o.)"], ["MARA", "mara", "Mara met tom"]]) func aNameAboveLinesMayBeTypedWithoutCapitals(_ cues: [String]) async throws {
         for form in [FormID.screenplay, .novel] {
             var ids = IdentityMaker(), project = Project(id: ids.make(), form: form)
             let id = try project.addSection(role: ProjectForm.named(form).bodyRoles[0], ids: &ids)
             let blocks = cues.flatMap { [(BlockKind.cue, $0), (.dialogue, "No, never.")] }.map { TextBlock(id: ids.make(), kind: $0.0, text: ExactString($0.1)) }
             try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [ProjectScene(id: ids.make(), blocks: blocks)]))
             let record = await MemoryReader(suggester: nil, finder: NameFinder()).read(project).record, mara = try #require(record.one("Mara"))
-            #expect(mara.mentions.map(\.passage.quote.string) == cues.map { String($0.prefix(4)) })
+            #expect(mara.mentions.map(\.passage.quote.string) == cues.map { String($0.prefix(4)) } && record.entities.count == 1)
         }
     }
 }
