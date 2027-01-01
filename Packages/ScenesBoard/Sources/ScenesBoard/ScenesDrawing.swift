@@ -58,12 +58,14 @@ enum ScenesDrawing {
     }
 
     /// Below the lines: who else there is.
-    static func more(_ text: String) -> BoardDrawing {
+    /// - Parameter isMenu: whether it opens one, or does what it says at once.
+    static func more(_ text: String, isMenu: Bool) -> BoardDrawing {
         var drawing = BoardDrawing(text, icon: "ellipsis.circle", color: ink, version: text) { rect in
             let style = NSMutableParagraphStyle()
             style.lineBreakMode = .byTruncatingTail
             let words = NSAttributedString(string: text, attributes: [.font: font(.quiet), .foregroundColor: ink, .paragraphStyle: style])
             words.draw(with: CGRect(x: rect.minX + 12, y: rect.midY - 8, width: rect.width - 34, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            guard isMenu else { return }
             let arrow = NSBezierPath()
             arrow.move(to: CGPoint(x: rect.maxX - 18, y: rect.midY - 2))
             arrow.line(to: CGPoint(x: rect.maxX - 14, y: rect.midY + 2))
@@ -72,7 +74,7 @@ enum ScenesDrawing {
             ink.setStroke()
             arrow.stroke()
         }
-        (drawing.kind, drawing.isAlwaysDrawn) = ("menu", true)
+        (drawing.kind, drawing.isAlwaysDrawn) = (isMenu ? "menu" : "button", true)
         return drawing
     }
 }

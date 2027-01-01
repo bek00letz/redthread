@@ -205,7 +205,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
         things += headings(look.accent)
         if let more = moreWords {
             let width = min(ScenesDrawing.width(more, .quiet) + 40, 420)
-            things.append(BoardThing(Self.more, frame: CGRect(x: 0, y: layout.home(cast.rows.count - 1) + 52, width: width, height: 28), .drawing(ScenesDrawing.more(more)), isFixed: true))
+            things.append(BoardThing(Self.more, frame: CGRect(x: 0, y: layout.home(cast.rows.count - 1) + 52, width: width, height: 28), .drawing(ScenesDrawing.more(more, isMenu: cast.others.count > 1)), isFixed: true))
         }
 
         // Whoever is followed lies in front, and then the red line.
@@ -235,9 +235,9 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
     }
 
     private func detail(of row: Int, _ focus: Int?) -> String {
-        guard let focus, focus != row else { return "In \(cast.counted(cast.rows[row].count))" }
-        let common = cast.common(cast.rows[row].who, cast.rows[focus].who)
-        return common == 0 ? "Never together" : "\(cast.counted(common)) in common"
+        let one = cast.rows[row].who
+        guard let focus, focus != row else { return cast.scenes.said(one) ?? "" }
+        return cast.scenes.said(one, with: cast.rows[focus].who)
     }
 
     /// Where a stop is, for VoiceOver.
@@ -253,11 +253,14 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
 
     /// Who has no line, in a few words.
     private var moreWords: String? {
-        guard !cast.others.isEmpty else { return nil }
-        let count = cast.others.count, people = count == 1 ? "1 more person" : "\(count) more people"
-        guard cast.others.allSatisfy({ $0.count == 1 }) else { return people }
-        return count == 1 ? "\(people), in one \(cast.word)" : "\(people), in one \(cast.word) each"
+        guard let first = cast.others.first else { return nil }
+        // A menu with one entry would be a click for nothing.
+        if cast.others.count == 1 { return "Show \(inSentence(first))" }
+        let people = "\(cast.others.count) more people"
+        return cast.others.allSatisfy { cast.scenes.count($0.who) == 1 } ? "\(people), in one scene each" : people
     }
+
+    private func inSentence(_ one: (who: Who, name: String)) -> String { if case .narrator = one.who { "the narrator" } else { one.name } }
 
     /// The chapters, and below them their scenes where there is room.
     private func headings(_ accent: NSColor) -> [BoardThing] {
@@ -340,6 +343,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
     private func open(_ id: BoardID) {
         let id = current(id)
         if id == Self.more {
+            if cast.others.count == 1 { return bringOut(cast.others[0].who) }
             guard let rect = board.place(of: id) else { return }
             return showMenu(menuOfOthers(), CGPoint(x: rect.minX, y: rect.maxY + 4))
         }
@@ -351,18 +355,18 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
     func menuOfOthers() -> NSMenu {
         let menu = NSMenu()
         menu.items = cast.others.map { one in
-            let item = NSMenuItem.doing("\(one.name), in \(cast.counted(one.count))") { [weak self] in
-                guard let self else { return }
-                brought.append(one.who)
-                refresh()
-                let id = id(of: one.who)
-                guard rows[id] != nil else { return }
-                pick(id)
-                board.reveal(id)
-            }
-            return item
+            .doing("\(one.name), in \(SharedScenes.counted(cast.scenes.count(one.who)))") { [weak self] in self?.bringOut(one.who) }
         }
         return menu
+    }
+
+    private func bringOut(_ one: Who) {
+        brought.append(one)
+        refresh()
+        let id = id(of: one)
+        guard rows[id] != nil else { return }
+        pick(id)
+        board.reveal(id)
     }
 
     /// The words of the book that say who is there.
@@ -384,7 +388,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
             }
         } else if let (row, piece) = lines[id] {
             let one = cast.rows[row].who
-            heading = .init(cast.rows[row].name, { if case .away(let count) = piece.kind { "Away for \(cast.counted(count))" } else { "In \(cast.counted(cast.rows[row].count))" } }())
+            heading = .init(cast.rows[row].name, { if case .away(let count) = piece.kind { "Away for \(cast.counted(count))" } else { cast.scenes.said(one) ?? "" } }())
             func part(_ title: String, _ words: Passage?, _ index: Int) -> TiePaper.Part? {
                 words.flatMap { quote($0, in: place(index)) }.map { TiePaper.Part(sentence: title, places: [$0]) }
             }
@@ -414,7 +418,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
     public func board(_ board: BoardView, menuFor picked: Set<BoardID>, at place: CGPoint) -> NSMenu? {
         let menu = NSMenu()
         if picked.count == 1, let id = picked.first {
-            if id == Self.more { return menuOfOthers() }
+            if id == Self.more { return cast.others.count > 1 ? menuOfOthers() : nil }
             if let row = rows[id] {
                 if case .item = cast.rows[row].who { menu.items = [.doing("Open the card") { [weak self] in self?.open(id) }] }
             } else if let stop = stops[id].map({ cast.stops[$0] }) {

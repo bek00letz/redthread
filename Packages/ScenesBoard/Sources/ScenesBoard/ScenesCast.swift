@@ -1,5 +1,6 @@
 import AppKit
 import BoardSurface
+import PeopleBoard
 import PinboardPage
 import ProjectModel
 import ProjectSession
@@ -16,8 +17,6 @@ struct ScenesCast {
         let shortName: String?
         let kind: String, icon: String
         let color: NSColor
-        /// In how many stops they are, the ones without a place in the book among them.
-        let count: Int
     }
 
     /// A scene, or in a very long book a chapter.
@@ -43,8 +42,10 @@ struct ScenesCast {
     private(set) var main: Who?
     /// In the order of the book, and those without a place in it at the end.
     private(set) var stops: [Stop] = []
-    /// Who has no line, with the number of their stops. Who is there most comes first.
-    private(set) var others: [(who: Who, name: String, count: Int)] = []
+    /// Who has no line. Who is there most comes first.
+    private(set) var others: [(who: Who, name: String)] = []
+    /// What cards say is counted in scenes, also where the stops are chapters.
+    private(set) var scenes = SharedScenes([])
     private(set) var isByChapter = false
     /// There is something to read, and the rules know none of its languages.
     private(set) var isUnread = false
@@ -61,13 +62,15 @@ struct ScenesCast {
 
     var word: String { isByChapter ? "chapter" : "scene" }
     func counted(_ count: Int) -> String { count == 1 ? "1 \(word)" : "\(count) \(word)s" }
-    func common(_ one: Who, _ two: Who) -> Int { stops.count { $0.who.contains(one) && $0.who.contains(two) } }
+    private func common(_ one: Who, _ two: Who) -> Int { stops.count { $0.who.contains(one) && $0.who.contains(two) } }
 
     /// - Parameters:
     ///   - showsScenes: the author's wish for a long book.
     ///   - brought: whom the author wants to see beside those who are there most.
     init(_ reading: BookReading, in project: Project, showsScenes: Bool, brought: [Who] = []) {
-        let scenes = reading.scenes(), placed = scenes.filter { !$0.isLoose }
+        let scenes = reading.scenes()
+        self.scenes = SharedScenes(scenes)
+        let placed = scenes.filter { !$0.isLoose }
         isUnread = !scenes.isEmpty && scenes.allSatisfy(\.isUnread)
         isLong = placed.count > Self.mostScenes && Set(placed.map(\.section)).count > 1 && Set(placed.map(\.section)).count < placed.count
         isByChapter = isLong && !showsScenes
@@ -87,7 +90,7 @@ struct ScenesCast {
         shown += brought.filter { counts[$0] != nil && !shown.contains($0) }
         let most = shown.first
         main = most.flatMap { counts[$0]! * 2 >= stops.count ? $0 : nil }
-        others = ranked.filter { !shown.contains($0) }.map { ($0, Self.name($0, reading), counts[$0]!) }
+        others = ranked.filter { !shown.contains($0) }.map { ($0, Self.name($0, reading)) }
 
         // Who shares most with whoever is there most stands next to them, and then whoever shares most with the one at the edge.
         guard let most else { return }
@@ -100,11 +103,11 @@ struct ScenesCast {
             let name = Self.name(one, reading)
             guard case .item(let id) = one, let entity = reading.entity(id) else {
                 let person = project.kind(of: .item(ItemID(UUID())), finding: .person)
-                return Row(who: one, name: name, shortName: nil, kind: person?.name.string ?? "Person", icon: person?.icon.name.string ?? "person", color: person?.color.chosen ?? .systemPurple, count: counts[one]!)
+                return Row(who: one, name: name, shortName: nil, kind: person?.name.string ?? "Person", icon: person?.icon.name.string ?? "person", color: person?.color.chosen ?? .systemPurple)
             }
             let look = SubjectLook(found: name, .item(id), .person, in: project)
             return Row(
-                who: one, name: name, shortName: entity.names.first { $0.judgement.reasons.contains(.firstName) }?.text, kind: look.kind, icon: look.icon, color: look.color, count: counts[one]!
+                who: one, name: name, shortName: entity.names.first { $0.judgement.reasons.contains(.firstName) }?.text, kind: look.kind, icon: look.icon, color: look.color
             )
         }
     }

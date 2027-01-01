@@ -70,9 +70,11 @@ struct PageTests {
     }
 
     @Test func whoeverHasNoLineCanGetOne() async throws {
-        let stage = try await Stage(Books.short(), Books.names), menu = stage.page.menuOfOthers()
-        #expect(menu.items.map(\.title) == ["Edda, in 1 scene"])
-        menu.performActionForItem(at: 0)
+        let stage = try await Stage(Books.short(), Books.names)
+        // There is only one, so no menu comes between.
+        stage.page.showMenu = { _, _ in Issue.record("A menu with one entry") }
+        #expect(stage.board.contents.things.first { $0.id == "more" }?.spokenName == "Show Edda")
+        stage.page.board(stage.board, didClick: "more")
         #expect(stage.page.followed == .item(try stage.item("Edda")) && stage.page.cast.rows.count == 5)
         #expect(!stage.board.contents.things.contains { $0.id == "more" })
         stage.page.closed()
@@ -83,8 +85,10 @@ struct PageTests {
         let stage = try await Stage(Books.long(18, 4), Books.names)
         #expect(stage.page.cast.isByChapter && stage.page.cast.stops.count == 18)
         #expect(stage.dashed.contains { $0.label?.hasPrefix("Away for ") == true && $0.label?.hasSuffix(" chapters") == true })
+        #expect(try stage.face("Isolde").detail == "In 72 scenes", "Counted as on the board of people")
         let menu = try #require(stage.page.board(stage.board, menuFor: [], at: .zero))
         menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == "Show scenes" }))
+        #expect(try stage.face("Isolde").detail == "In 72 scenes")
         #expect(!stage.page.cast.isByChapter && stage.page.cast.stops.count == 72)
     }
 

@@ -368,7 +368,7 @@ A bar that leaves at the first letter leaves its room behind until the author tu
 - **Setting a tie right is the card's own answer** (`FamilyAnswer`, through `BookReader.keep`), so there is one place in the file and one undo. "That’s not right" stands below the sentence a line says. A thread drawn from one to another, or begun with T, opens a short menu (`Tying.swift`) and is itself never kept.
 - **Whoever got another name while something was open is still meant.** `PeopleBoardController.current` goes by `BookReading.current`, for a menu, a paper, a thread being drawn and what is picked. `closed()` lets go of what was picked, as on the pinboard.
 - **What a model supposes is no line, whichever model it is.** It is a question on the card until the author says yes.
-- **In a script it counts scenes and not chapters,** because a film is one script (`PeopleCast.Part`).
+- **Every board counts scenes, and by one rule** (`SharedScenes`, from `BookReading.scenes()`). "In 4 scenes", "2 scenes in common" and "Never together" come from there, also where the stops of Scenes are chapters. Whoever is named and in no scene is "Mentioned 3 times". A new board takes its numbers and words from the same place.
 - **It is worked out only while it can be seen.** Closed, it only follows new names, so that everybody is found where they stood.
 - **`BOARD_PICTURES=folder swift test`** keeps pictures of it.
 

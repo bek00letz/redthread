@@ -34,7 +34,7 @@ Plain rules, no model. It uses what is already read, and keeps nothing of its ow
 
 - **Somebody is in a scene** if the story itself names them there at least twice. Speech, letters, dreams and memories don't count, so who is only talked about has no stop. Where the reading isn't sure who is meant, there is no stop, and the question stays on the card.
 - **Lines meet** where two people are in the same scene. This doesn't claim that they speak to each other.
-- **Who gets a line:** whoever is in two scenes or more, at most eight at first. The others are one row, "41 more people", and picking one brings out their line.
+- **Who gets a line:** whoever is in two scenes or more, at most eight at first. The others are one row, "41 more people", and picking one brings out their line. If there is only one, the row says "Show Perrin Quill" and does that at once.
 - **The red line** is whoever is in the most scenes, if that is at least half of them. Otherwise there is none.
 - **A line is dashed** where somebody is away for long: a fifth of the book, but never less than five stops nor more than ten. If one of those scenes isn't certain, it isn't dashed.
 - **A short bar ends a line** that stops in an earlier chapter than the book does.
@@ -91,7 +91,6 @@ It can be tried: "Board" in the sidebar, and "Scenes" in the switch at its top. 
 **Missing:**
 
 - The author's moves. Where a row stands fits the decision `stands-at` with a board called "scenes". The red line and hiding need a decision kind of their own, which then also belongs in `isForReading`, in FORMAT.md and in the tests with older versions. Whoever is brought out from the others is there only until the board is closed.
-- People counts chapters in which two are named. Scenes counts scenes they are in. The two numbers differ, and should be explained or made one.
 
 ## The narrator, open
 
