@@ -17,6 +17,8 @@ public final class PageHost: NSViewController {
     /// What stands in the page's place for a while. The page is only hidden, so everything on it stays as it was.
     public private(set) var cover: (any InPlaceOfPage)?
     private weak var page: NSViewController?
+    /// Stands below the page for a while, across its whole width, in a window too narrow for anything beside it.
+    public private(set) var strip: NSView?
 
     public override func loadView() {
         view = PaperView()
@@ -29,10 +31,55 @@ public final class PageHost: NSViewController {
             child.view.removeFromSuperview()
             child.removeFromParent()
         }
-        view.subviews.forEach { if $0 !== cover?.view { $0.removeFromSuperview() } }
+        view.subviews.forEach { if $0 !== cover?.view, $0 !== strip { $0.removeFromSuperview() } }
         self.page = page
         if let page { place(page) } else { showEmpty() }
         showOnlyOne()
+        fitStrip()
+    }
+
+    /// Puts something below the page, or takes it away. The page gets shorter and never narrower, so its lines stay as they are,
+    /// and nothing on it is covered.
+    public func showBelow(_ view: NSView?) {
+        loadViewIfNeeded()
+        guard view !== strip else { return }
+        let old = strip
+        strip = view
+        if let view {
+            view.autoresizingMask = []
+            self.view.addSubview(view)
+        }
+        fitStrip()
+        guard self.view.window?.isVisible == true, !Motion.isReduced else {
+            old?.removeFromSuperview()
+            return
+        }
+        // It comes in from below. The page has its new height at once, so nothing on it moves twice.
+        if let view { view.setFrameOrigin(NSPoint(x: 0, y: -view.frame.height)) }
+        NSAnimationContext.runAnimationGroup { context in
+            Motion.settle(context)
+            view?.animator().setFrameOrigin(.zero)
+            if let old { old.animator().setFrameOrigin(NSPoint(x: 0, y: -old.frame.height)) }
+        } completionHandler: { [weak self] in
+            // It may be back already.
+            MainActor.assumeIsolated { if let old, self?.strip !== old, old.superview === self?.view { old.removeFromSuperview() } }
+        }
+    }
+
+    /// Less than half, so that the words it is about and what is around them have room above it.
+    static func stripHeight(in height: CGFloat) -> CGFloat { min(260, (height * 0.45).rounded(.down)) }
+
+    private func fitStrip() {
+        let height = strip == nil ? 0 : Self.stripHeight(in: view.bounds.height)
+        strip?.frame = NSRect(x: 0, y: 0, width: view.bounds.width, height: height)
+        guard let page = page?.viewIfLoaded, page.superview === view else { return }
+        page.autoresizingMask = strip == nil ? [.width, .height] : []
+        page.frame = NSRect(x: 0, y: height, width: view.bounds.width, height: view.bounds.height - height)
+    }
+
+    public override func viewDidLayout() {
+        super.viewDidLayout()
+        if let strip, strip.frame.width != view.bounds.width || page?.viewIfLoaded.map({ $0.frame.maxY != view.bounds.maxY }) == true { fitStrip() }
     }
 
     /// Puts something in the page's place, or, if it is there already, the keyboard into it. It has the keyboard at once, so

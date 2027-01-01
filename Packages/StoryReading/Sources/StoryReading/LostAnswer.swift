@@ -13,6 +13,8 @@ public struct LostAnswer: Hashable, Sendable, Identifiable {
         /// The words meant somebody.
         case mention
         case anchor, realHistory, countedFrom, sameTime
+        /// They tell a chapter or a scene by "I", or somebody else does.
+        case teller, otherTeller
     }
 
     public let id: DecisionID
@@ -21,7 +23,7 @@ public struct LostAnswer: Hashable, Sendable, Identifiable {
     public let about: ItemID?
     /// What they are or were called.
     public let name: String?
-    /// All the words it was about. Some of them may still be there.
+    /// All the words it was about. Some of them may still be there. None for what was said of a chapter.
     public let words: [Passage]
     /// Which of them are gone, the first if there are two. nil if they are all there, and whoever they were about is not.
     public let gone: Int?
@@ -30,6 +32,7 @@ public struct LostAnswer: Hashable, Sendable, Identifiable {
         switch meaning {
         case .fact, .mention: gone != nil && about != nil
         case .anchor, .realHistory, .countedFrom, .sameTime: gone != nil
+        case .teller, .otherTeller: false
         }
     }
 }
@@ -48,11 +51,21 @@ extension LostAnswer {
         case .realHistory: .realHistory
         case .countedFrom: .countedFrom
         case .sameTime: .sameTime
+        case .toldBy: .teller
+        case .toldApart: .otherTeller
         default: nil
         }
         guard let meaning, !decision.passages.contains(where: canBeAway) else { return nil }
         let entity = record.meant(by: decision, in: project).flatMap(record.entity)
         let gone = isUnplaced ? decision.passages.firstIndex { !project.stillReads($0) } : nil
+        if decision.isAboutTelling {
+            // Of a chapter that is deleted, nobody has to know that it was somebody else's.
+            let isGone = !decision.places.contains(where: project.stillHas)
+            guard isGone ? decision.kind == .toldBy || decision.places.contains(where: project.isJoined) : decision.kind == .toldBy && entity == nil else { return nil }
+            (id, self.meaning, self.gone, words) = (decision.id, meaning, isGone ? 0 : nil, [])
+            (about, name) = (entity?.id, entity?.label ?? decision.names.first?.string)
+            return
+        }
         if gone == nil {
             guard case .fact = meaning, entity == nil else { return nil }
         }
@@ -88,7 +101,7 @@ extension BookReader {
             switch (lost.meaning, lost.about) {
             case (.fact(let kind, let conclusion), let who?): project.keep(.fact(words, of: who, kind, conclusion), called: lost.name, ids: &ids)
             case (.mention, let who?): project.keep(.mention(words, is: who), called: lost.name, ids: &ids)
-            case (.fact, nil), (.mention, nil): throw AnswerProblem.notAnAnswer
+            case (.fact, nil), (.mention, nil), (.teller, _), (.otherTeller, _): throw AnswerProblem.notAnAnswer
             case (.anchor, _): project.keep(.anchor(words), ids: &ids)
             case (.realHistory, _): project.keep(.realHistory(words), ids: &ids)
             case (.countedFrom, _): project.keep(.distance(all[0], from: all[1]), ids: &ids)

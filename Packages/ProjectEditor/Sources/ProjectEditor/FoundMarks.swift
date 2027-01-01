@@ -89,7 +89,7 @@ extension SectionEditor {
     }
 
     func placeFound() {
-        guard let current = session.project.sections[section] else { return }
+        guard let current = shownSection else { return }
         let old = foundMarks
         foundMarks.place(in: current)
         if old.title != foundMarks.title { page.setNeedsDisplay(titleView.frame.insetBy(dx: -4, dy: -4)) }
@@ -266,6 +266,10 @@ extension WritingViewOwner {
     var foundMarks: FoundMarks { FoundMarks() }
     var foundInTitle: [(frame: NSRect, isCurrent: Bool)] { [] }
     func keyboardComes(isClick: Bool) {}
+    var tintedWords: [Range<Int>] { [] }
+    var tintedName: String { "" }
+    var isTrying: Bool { false }
+    func endTrying() {}
 }
 
 extension SectionEditor {

@@ -6,10 +6,11 @@ from one_place import REHEARSAL, RULES, left_out, problems
 
 RIGHT = {
     RULES[0][2]: "send(.sayYes(book: book, service, words: words))",
-    RULES[1][2]: "let session = URLSession(configuration: .ephemeral)",
-    RULES[2][2]: "SecItemAdd(new, nil)\nactor KeychainKeys {}",
-    RULES[3][2]: "let keys = KeychainKeys(owner: id)",
-    RULES[4][2]: "menu.popUp(positioning: nil, at: place, in: view)",
+    RULES[1][2]: "send(.alsoThese(book: book, address, words: words))",
+    RULES[2][2]: "let session = URLSession(configuration: .ephemeral)",
+    RULES[3][2]: "SecItemAdd(new, nil)\nactor KeychainKeys {}",
+    RULES[4][2]: "let keys = KeychainKeys(owner: id)",
+    RULES[5][2]: "menu.popUp(positioning: nil, at: place, in: view)",
 }
 
 
@@ -19,7 +20,7 @@ class OnePlace(unittest.TestCase):
 
     def test_anywhere_else_it_is_found(self):
         for line in [
-            "helper.send(.sayYes(book: id, service, words: 9))", "let request = OnlineRequest.sayYes", ".readOn(book: id, address, words: 9)",
+            "helper.send(.sayYes(book: id, service, words: 9))", "let request = OnlineRequest.sayYes", ".readOn(book: id, address, words: 9)", ".alsoThese(book: id, address, words: 9)",
             "URLSession.shared.data(from: url)", "import Network", "let page = try Data(contentsOf: URL(string: page)!)",
             "SecItemCopyMatching(query, &found)", "let keys = KeychainKeys(owner: id)",
             "menu.popUp(positioning: nil, at: .zero, in: button)",

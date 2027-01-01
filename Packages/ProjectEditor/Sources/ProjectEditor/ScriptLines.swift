@@ -148,7 +148,7 @@ extension SectionEditor {
     /// What is only drawn about a paragraph, in words: the three dots before a new scene, and what a line of a script is. In a
     /// script a heading begins every scene, so that says enough.
     func spokenLines(in range: NSRange) -> [(Range<Int>, String)] {
-        guard let blocks = session.project.sections[section]?.blocks else { return [] }
+        guard let blocks = shownSection?.blocks else { return [] }
         let scenes = Set(sceneStarts)
         var start = 0, found: [(Range<Int>, String)] = []
         for block in blocks {

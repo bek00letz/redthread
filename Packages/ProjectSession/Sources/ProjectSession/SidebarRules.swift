@@ -119,11 +119,17 @@ public struct WindowFit: Hashable, Sendable {
 
     /// A side that is there for something else for a moment, and how things were before.
     private struct Lent: Hashable {
-        var side: Side, wasHidden: Bool, last: Side, newer: Set<Side>, wasOtherShownAnyway: Bool
+        var wasHidden: Bool, last: Side, newer: Set<Side>, wasOtherShownAnyway: Bool
         /// The author asked for the side itself, and the second page had to go for it.
         var isForAuthor = false
+        /// The other side was lent before, and that loan knows how things were before both.
+        var isSecond = false
     }
-    private var lent: Lent?
+    /// Each side on its own, because a search can have one while something else has the other.
+    private var lent: [Side: Lent] = [:]
+
+    /// What is over as soon as the author says something new about the sides or the pages.
+    private mutating func forgetAuthors() { lent = lent.filter { !$0.value.isForAuthor } }
 
     public init(
         sidebar: SidebarFit = SidebarFit(), inspector: SidebarFit = SidebarFit(width: SidebarFit.usualInspector, isHidden: true),
@@ -151,7 +157,7 @@ public struct WindowFit: Hashable, Sendable {
             if newer.isEmpty { last = .sidebar }
             // With room for two pages there is room for one and a side, so nobody has to ask for a side "anyway" any more.
             for side in Side.allCases { self[side].giveWay() }
-            if lent?.isForAuthor == true { lent = nil }
+            forgetAuthors()
         }
         var widths: [Side: Double] = [:]
         guard !sidebar.isHidden, !inspector.isHidden else {
@@ -172,21 +178,22 @@ public struct WindowFit: Hashable, Sendable {
 
     public mutating func show(_ side: Side, in window: Double, page: Double) {
         let before = Lent(
-            side: side, wasHidden: self[side].isHidden, last: last, newer: newer,
+            wasHidden: self[side].isHidden, last: last, newer: newer,
             wasOtherShownAnyway: self[Self.other(side)].isShownAnyway, isForAuthor: true
         )
         let hadSecondPage = showsSecondPage
-        if lent?.side == side || lent?.isForAuthor == true { lent = nil }
+        lent[side] = nil
+        forgetAuthors()
         last = side
         newer.insert(side)
         self[side].show(in: window, page: page)
         // The second page has to go for it. Sending the side away again is then no wish to do without it.
-        if hadSecondPage, !hasRoomForSecondPage(in: window, page: page) { lent = before }
+        if hadSecondPage, !hasRoomForSecondPage(in: window, page: page) { lent[side] = before }
     }
 
     public mutating func hide(_ side: Side, in window: Double, page: Double) {
-        if let lent, lent.side == side, lent.isForAuthor {
-            self.lent = nil
+        if let lent = lent[side], lent.isForAuthor {
+            self.lent[side] = nil
             (last, newer) = (lent.last, lent.newer)
             if hasRoomForSecondPage(in: window, page: page) {
                 self[side].isHidden = lent.wasHidden
@@ -202,32 +209,43 @@ public struct WindowFit: Hashable, Sendable {
     /// Shows a side because something needs its place, such as a search. The author said nothing about the side itself, so
     /// `giveBack` leaves everything as it was.
     public mutating func lend(_ side: Side, in window: Double, page: Double) {
-        let before = Lent(
-            side: side, wasHidden: self[side].isHidden, last: last, newer: newer,
+        var before = Lent(
+            wasHidden: self[side].isHidden, last: last, newer: newer,
             wasOtherShownAnyway: self[Self.other(side)].isShownAnyway
         )
         show(side, in: window, page: page)
-        lent = before
+        before.isSecond = lent[Self.other(side)] != nil
+        lent[side] = before
     }
 
     public mutating func giveBack(_ side: Side) {
-        guard let lent, lent.side == side, !lent.isForAuthor else { return }
-        self.lent = nil
+        guard let lent = lent[side], !lent.isForAuthor else { return }
+        self.lent[side] = nil
+        let other = Self.other(side)
+        // Whatever has the other one came later, and must not bring this one back when it goes.
+        if self.lent[other]?.isSecond == true {
+            if self.lent[other]?.last == side { self.lent[other]?.last = lent.last }
+            self.lent[other]?.wasOtherShownAnyway = false
+            self.lent[other]?.isSecond = false
+        }
         self[side].isHidden = lent.wasHidden
         self[side].isShownAnyway = false
         if !lent.newer.contains(side) { newer.remove(side) }
         // The author asked for the other one in the meantime, so that is as they want it.
         guard last == side else { return }
         last = lent.last
-        self[Self.other(side)].isShownAnyway = lent.wasOtherShownAnyway
+        self[other].isShownAnyway = lent.wasOtherShownAnyway && !self[other].isHidden
     }
 
+    /// Whether a side can stand beside one comfortable page, with the other one out of the way if need be.
+    public static func hasRoomForSide(in window: Double, page: Double) -> Bool { window - page >= SidebarFit.least }
+
     /// The author wants the side itself now, so it stays.
-    public mutating func keep(_ side: Side) { if lent?.side == side { lent = nil } }
+    public mutating func keep(_ side: Side) { lent[side] = nil }
 
     /// What the author chose for a side, whoever has its place now.
     public func isHidden(_ side: Side) -> Bool {
-        if let lent, lent.side == side, !lent.isForAuthor { lent.wasHidden } else { self[side].isHidden }
+        if let lent = lent[side], !lent.isForAuthor { lent.wasHidden } else { self[side].isHidden }
     }
 
     private static func other(_ side: Side) -> Side { side == .sidebar ? .inspector : .sidebar }
@@ -248,15 +266,15 @@ public struct WindowFit: Hashable, Sendable {
     public mutating func showSecondPage() {
         wantsSecondPage = true
         newer = []
-        if lent?.isForAuthor == true { lent = nil }
-        lent?.newer = []
+        forgetAuthors()
+        for side in lent.keys { lent[side]?.newer = [] }
     }
 
     public mutating func hideSecondPage() {
         wantsSecondPage = false
         showsSecondPage = false
         newer = []
-        if lent?.isForAuthor == true { lent = nil }
+        forgetAuthors()
     }
 
     private func hasRoomForSecondPage(in window: Double, page: Double) -> Bool {

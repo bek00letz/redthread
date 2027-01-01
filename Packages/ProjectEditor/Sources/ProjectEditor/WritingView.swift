@@ -70,6 +70,12 @@ protocol WritingViewOwner: AnyObject {
     /// The page is about to have the keyboard.
     /// - Parameter isClick: because the author clicked on it.
     func keyboardComes(isClick: Bool)
+    /// What is other than it was while words are tried, and what VoiceOver calls it (`TryingWords.swift`).
+    var tintedWords: [Range<Int>] { get }
+    var tintedName: String { get }
+    var isTrying: Bool { get }
+    /// The author goes on with the page, so their own words are there again.
+    func endTrying()
 }
 
 /// The page. It lets AppKit do what it is good at, which is typing, input methods, dictation, selection and
@@ -169,6 +175,11 @@ class WritingView: CheckedView {
     // MARK: Typing
 
     override func shouldChangeText(inRanges ranges: [NSValue], replacementStrings strings: [String]?) -> Bool {
+        // Whoever changes the text without a key or a click meant a place in words that are only tried.
+        if owner?.isTrying == true {
+            owner?.endTrying()
+            return false
+        }
         if let strings, zip(ranges, strings).contains(where: { range, string in
             range.rangeValue.upperBound > lastPosition && (range.rangeValue.length > 0 || !string.isEmpty)
         }) { return false }
@@ -184,6 +195,7 @@ class WritingView: CheckedView {
 
     // Composing Japanese, or an accent, passes through these. The owner hears about each step.
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        writeOnAfterTrying()
         forgetBracket()
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
         owner?.viewDidEdit()
@@ -195,6 +207,7 @@ class WritingView: CheckedView {
     }
 
     override func insertText(_ string: Any, replacementRange: NSRange) {
+        writeOnAfterTrying()
         forgetBracket()
         let isTyped = !hasMarkedText() && replacementRange.location == NSNotFound
         if isTyped, let text = string as? String, owner?.isShownAlready(text) == true { return }
@@ -218,9 +231,35 @@ class WritingView: CheckedView {
     /// macOS knows no command for ⇧Return and takes it for Return. Whoever holds Shift wants a new line in the same
     /// paragraph, as in every app for writing. What is still being composed gets the key first.
     override func keyDown(with event: NSEvent) {
+        // Escape only leaves, so what was selected stays selected. Whoever opened something around the page hears of it as well.
+        if event.charactersIgnoringModifiers == "\u{1B}" { owner?.endTrying() } else { writeOnAfterTrying() }
         let held = event.modifierFlags.intersection([.shift, .control, .option, .command])
         let isReturn = event.specialKey == .carriageReturn || event.specialKey == .enter
         if isReturn, held == .shift, !hasMarkedText() { insertLineBreak(nil) } else { super.keyDown(with: event) }
+    }
+
+    /// While a letter is being composed, Escape is about the letter, also where the input method leaves it alone. Otherwise it goes
+    /// on to whoever is around the page.
+    override func doCommand(by selector: Selector) {
+        if selector == #selector(cancelOperation(_:)), hasMarkedText() { return }
+        super.doCommand(by: selector)
+    }
+
+    /// A letter is meant for the text and not for the words that were asked about, so it comes behind them and replaces nothing.
+    private func writeOnAfterTrying() {
+        guard let owner, owner.isTrying else { return }
+        owner.endTrying()
+        setSelectedRange(NSRange(location: selectedRange().upperBound, length: 0))
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        owner?.endTrying()
+        return super.menu(for: event)
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        owner?.endTrying()
+        return super.draggingEntered(sender)
     }
 
     override func insertLineBreak(_ sender: Any?) {
@@ -442,11 +481,12 @@ class WritingView: CheckedView {
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         guard let owner, let layoutManager, let textContainer,
-              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || !owner.holes.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty
+              !owner.sceneStarts.isEmpty || !owner.letters.isEmpty || !owner.holes.isEmpty || owner.shownMarks != nil || !owner.foundMarks.isEmpty || !owner.tintedWords.isEmpty
         else { return }
         let visible = characters(in: rect, layoutManager, textContainer)
         drawHoles(owner, visible)
         drawChanges(.added, owner, visible)
+        drawTinted(owner, visible)
         drawFound(.behind, owner)
         drawSceneBreaks(owner, visible, layoutManager, textContainer)
         drawLetterEdges(owner, visible, layoutManager)
@@ -578,6 +618,7 @@ class WritingView: CheckedView {
             + (owner?.shownMarks?.stretches ?? []).map { ($0.range, $0.mark.word) }
             + (owner?.foundMarks.words ?? []).map { ($0.range, $0.isCurrent ? "found, current" : "found") }
             + (owner?.holes ?? []).map { ($0, "hole") }
+            + (owner?.tintedWords ?? []).map { ($0, owner?.tintedName ?? "") }
             + [owner?.foundMarks.looked].compactMap { $0.map { ($0, "marked") } }
         guard let text, !marks.isEmpty else { return text }
         let spoken = NSMutableAttributedString(attributedString: text)

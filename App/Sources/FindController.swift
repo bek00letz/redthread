@@ -314,7 +314,7 @@ extension ProjectSplitController {
     private func stepFind(_ isForward: Bool) {
         if find.search.isOpen { return find.step(isForward) }
         // A fact of a card that the book says several times.
-        if editor?.isLooking == true, isInspectorShown, inspector.page == .people, inspector.people.cardPage.step(isForward) { return }
+        if editor?.isLooking == true, isShowing(.people), inspector.people.cardPage.step(isForward) { return }
         find.open(inProject: false)
     }
 

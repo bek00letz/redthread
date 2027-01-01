@@ -32,7 +32,8 @@ import Testing
         #expect(card.isOpenPlace && card.detail == "Not named yet" && father.frame.minY == mother.frame.minY && father.frame.minX > mother.frame.maxX)
         #expect(try stage.card("Tobin").ended == "Died" && stage.card("Isolde").ended == nil)
         #expect(try stage.card("Maren Hallow").detail == "In 1 scene", "Only spoken of in the other two")
-        #expect(try stage.card("Perrin Quill").detail == "Mentioned 3 times", "Once in each, which is not yet being there")
+        #expect(try stage.card("Perrin Quill").detail == "In 3 scenes", "Once in each, and doing something there")
+        #expect(try stage.card("Edda Lund").detail.hasPrefix("Mentioned"), "To write to somebody is not being there")
         for thread in stage.board.contents.threads { #expect(thread.name?.isEmpty == false, "Said by VoiceOver") }
     }
 

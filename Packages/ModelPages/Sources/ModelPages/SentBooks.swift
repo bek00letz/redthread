@@ -13,6 +13,8 @@ final class SentBooks {
         var address: ServiceAddress
         /// The author's yes still holds.
         var isAllowed: Bool
+        /// It holds for words they select and ask about, and for no chapter.
+        var isOnlyForWords = false
         var lines: [SentLine]
         /// Not all that went is in the list, because an older part of it can't be read.
         var isWhole = true
@@ -20,7 +22,7 @@ final class SentBooks {
 
         var below: String {
             let sum = SentLine.words(lines.reduce(0) { $0 + $1.words }, maybe: lines.reduce(0) { $0 + $1.maybeWords }).map { "\($0) so far" } ?? "nothing so far"
-            return isAllowed ? "To \(service), \(sum)" : "No longer to \(service), \(sum)"
+            return isAllowed && isOnlyForWords ? "Only words you ask about, to \(service), \(sum)" : isAllowed ? "To \(service), \(sum)" : "No longer to \(service), \(sum)"
         }
     }
 
@@ -43,17 +45,18 @@ final class SentBooks {
         missing = []
         if !isSentWhole { missing.append(Self.listIsCut) }
         // As soon as one is given anew, whoever asks was told.
-        if yeses.isEmpty, !areYesesWhole || models.books.values.contains(where: { !$0.yeses.isEmpty }) {
+        if yeses.isEmpty, !areYesesWhole || models.books.values.contains(where: \.hasYes) {
             missing.append("The note of which books may be sent can’t be found on this Mac. So each one asks again before anything goes.")
         }
         struct Place: Hashable { var book: String, address: ServiceAddress }
+        let onlyForWords = Set(yeses.filter { $0.only == Job.wording.rawValue }.map { Place(book: $0.book, address: $0.address) })
         let allowed = Set(yeses.map { Place(book: $0.book, address: $0.address) }), lines = Dictionary(grouping: sent) { Place(book: $0.errand.book, address: $0.address) }
         entries = allowed.union(lines.keys).map { place in
             let known = Service.known(at: place.address)?.name ?? lines[place]?.last?.service ?? models.choices.added.first { $0.service.address == place.address }?.service.name
                 ?? place.address.url.host() ?? ""
             let book = models.books[place.book]
             return Entry(
-                book: Book(id: place.book, title: book?.title ?? "", form: FormID(name: ExactString(book?.form ?? FormID.novel.name.string))), service: known, address: place.address, isAllowed: allowed.contains(place),
+                book: Book(id: place.book, title: book?.title ?? "", form: FormID(name: ExactString(book?.form ?? FormID.novel.name.string))), service: known, address: place.address, isAllowed: allowed.contains(place), isOnlyForWords: onlyForWords.contains(place),
                 lines: SentLine.all(lines[place] ?? []), isWhole: isSentWhole
             )
         }
@@ -91,7 +94,9 @@ struct SentLine: Hashable, Identifiable {
         func sum(_ numbers: [Int?]) -> Int? { numbers.contains { $0 != nil } ? numbers.reduce(0) { $0 + ($1 ?? 0) } : nil }
         return Dictionary(grouping: sent) { Same(day: calendar.startOfDay(for: $0.first), job: $0.errand.job, model: $0.model) }.map { same, lines in
             SentLine(
-                day: same.day, job: Job(rawValue: same.job)?.name ?? "Something else", model: OnlineCard(id: same.model).bareID, chapters: Set(lines.flatMap(\.errand.chapters)).count,
+                day: same.day, job: Job(rawValue: same.job)?.name ?? "Something else", model: OnlineCard(id: same.model).bareID, 
+                // A few words of a chapter aren't the chapter.
+                chapters: same.job == Job.wording.rawValue ? 0 : Set(lines.flatMap(\.errand.chapters)).count,
                 questions: lines.reduce(0) { $0 + $1.questions }, words: lines.reduce(0) { $0 + $1.words }, maybeWords: lines.reduce(0) { $0 + $1.maybeWords }, read: sum(lines.map(\.used.read)), written: sum(lines.map(\.used.written))
             )
         }

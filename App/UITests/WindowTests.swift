@@ -797,6 +797,41 @@ final class WindowTests: AppTestCase {
         wait("One undo") { isAbove("A letter under the chair", "Three bells for the door") }
     }
 
+    /// Whatever is done to several rows, it is done to all of them, and what is for one row can't be chosen.
+    func testSeveralRowsAtOnce() {
+        launch("several rows", ["RehearsalSample": "novel", "RehearsalLook": "light"])
+        // The third has no title, so it is called by its number, and that changes as soon as it is the first.
+        let first = "The crossing", second = "A letter under the chair", third = "Chapter 3", thirdOnTop = "Chapter 1"
+        func isAbove(_ first: String, _ second: String) -> Bool {
+            row(first).exists && row(second).exists && row(first).frame.minY < row(second).frame.minY
+        }
+        func selectBoth() {
+            row(first).click()
+            XCUIElement.perform(withKeyModifiers: .command) { row(second).click() }
+        }
+        selectBoth()
+        app.typeKey(.downArrow, modifierFlags: [.command, .control])
+        wait("Both are below the third, in their order") { isAbove(thirdOnTop, first) && isAbove(first, second) }
+        app.typeKey(.upArrow, modifierFlags: [.command, .control])
+        wait("They are still selected, and go back together") { isAbove(first, second) && isAbove(second, third) }
+
+        app.menuBars.menuBarItems["Section"].click()
+        wait("The menu says what it is about") { self.app.menuBars.menuItems["Delete 2 chapters"].firstMatch.isEnabled }
+        XCTAssertFalse(app.menuBars.menuItems["Rename"].firstMatch.isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.delete, modifierFlags: [])
+        wait("Both are gone") { !self.row(first).exists && !self.row(second).exists }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo brings both back") { self.row(first).exists && self.row(second).exists }
+
+        // By the mouse, from one of them to the end of the other part.
+        selectBoth()
+        drag(second, below: "Three bells for the door", holding: 0.5)
+        wait("Both are in the other part, in their order") { isAbove("Three bells for the door", first) && isAbove(first, second) }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo for both") { isAbove(second, third) }
+    }
+
     func testStepsWithTheKeyboard() {
         launch("steps", ["RehearsalSample": "novel", "RehearsalLook": "light"])
         func order(_ titles: String...) -> Bool {

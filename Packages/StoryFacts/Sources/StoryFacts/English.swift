@@ -43,6 +43,8 @@ extension FactLanguage {
             "subject": ["he": "he", "she": "she", "i": "i", "it": "it", "we": "we", "they": "they", "you": "you", "who": "who"],
             "possessive": ["his": "he", "her": "she", "my": "i", "its": "it", "our": "we", "their": "they", "your": "you"],
             "object": ["him": "he", "her": "she", "himself": "he", "herself": "she"],
+            // Whoever tells the story. "Mine" is left out, because it may be one to dig in.
+            "narrator": list("i me my myself"),
             // Beings nobody has named. After one of these, "she" may be somebody else. The value is the pronoun they take, if clear.
             "someone": joined(
                 list("man boy lad father brother son uncle nephew grandfather husband widower king prince lord gentleman monk", "he"),
@@ -75,6 +77,21 @@ extension FactLanguage {
             "as": list("as"),
             "earlier": list("once formerly previously originally then"),
             "used": list("used"),
+
+            // MARK: Who tells it
+
+            // What somebody writes, so that a heading with one of these may say who tells what follows: "Ilse's diary".
+            "writing": list("diary journal letter letters telegram note notes memorandum memoir memoirs log logbook notebook statement confession testimony "
+                + "deposition account narrative report postcard message gazette newspaper cutting interview"),
+            // "Continued by the doctor"
+            "toldBy": list("told narrated continued resumed related"),
+            "resumed": list("resumed"),
+            "by": list("by"),
+            // The small words of a heading. A line with any other that has no capital is a sentence.
+            "inHeading": list("a an the of from to by in on at and for with left kept written sent told narrated continued resumed related no"),
+            // "My name is Tobin." "They call me Tobin."
+            "name": list("name"),
+            "call": list("call calls called christened"),
 
             // MARK: Small words
 
@@ -112,6 +129,8 @@ extension FactLanguage {
             // With one of these the place is only looked at, thought of, told about, or part of what somebody is.
             "elsewhere": list("about of from for looked looks stared stares pointed points remembered remembers recalled recalls dreamed dreamt dreams missed "
                 + "misses read reads wrote writes lived lives worked works born raised grew grows used"),
+            // What somebody does for years, wherever they are at the moment.
+            "lasting": list("lived lives worked works grew grows used owned owns loved loves hated hates feared fears wrote writes died dies"),
             "became": list("became become becomes"),
             // After one of these stands somebody it isn't true of. "But" is one only after a word for everybody.
             "except": list("except save unlike excluding besides"),

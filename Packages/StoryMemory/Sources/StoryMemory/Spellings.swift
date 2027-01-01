@@ -1,8 +1,9 @@
 import Foundation
+import ProjectModel
 
 extension StoryRecord {
     /// How the names in the book are spelled, word by word, for a spelling checker that doesn't know them. With "Ilse Brandt"
-    /// come "Ilse", "Brandt" and "Brandt's".
+    /// come "Ilse" and "Brandt". `OwnWords` knows their forms, such as "Brandt's".
     ///
     /// Only names that are sure. The author's word is enough, and so is a name that stands there more than once. One that is
     /// there a single time may be a slip of the hand, but then it looks like another name of the book: "Tobbin" beside "Tobin".
@@ -19,16 +20,17 @@ extension StoryRecord {
         // Also against those nobody is sure of, or a slip of a name that is itself there once would go unseen.
         let all = (sure.union(once).union(entities.filter(\.isNamed).flatMap { $0.names.flatMap { $0.text.split(whereSeparator: \.isWhitespace).map(String.init) } }))
             .map { (word: $0, letters: Array($0.lowercased())) }
+        let known = OwnWords(sure)
         let good = once.filter { word in
+            // "The Fenns" are more than one Fenn, and no slip.
+            if known.contains(word) { return true }
             let letters = Array(word.lowercased())
             return !all.contains { LanguageRules.maySlip(letters, $0.letters) }
         }
-        var result: Set<String> = []
-        for word in sure.union(good) {
-            // A checker may take "Anne-Marie" for one word or for two.
-            for part in [word] + word.split(whereSeparator: { "-\u{2010}\u{2011}".contains($0) }).map(String.init) { result.formUnion(LanguageRules.forms(of: part)) }
+        // A checker may take "Anne-Marie" for one word or for two.
+        return sure.union(good).reduce(into: []) { all, word in
+            all.formUnion([word] + word.split(whereSeparator: { "-\u{2010}\u{2011}".contains($0) }).map(String.init))
         }
-        return result
     }
 }
 

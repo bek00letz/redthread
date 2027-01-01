@@ -94,7 +94,7 @@ public enum Words {
             }
             var core = end
             if let mark = (index..<end).last(where: { isApostrophe(scalars[$0]) }), mark > index,
-               LanguageRules.endings.contains(string(scalars[(mark + 1)..<end]).lowercased()) {
+               OwnWords.endings.contains(string(scalars[(mark + 1)..<end]).lowercased()) {
                 core = mark
             }
             words.append(Word(

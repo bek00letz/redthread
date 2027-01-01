@@ -103,8 +103,7 @@ extension ProjectSplitController {
         editor?.finishTyping()
         session.attention.turned()
         updateHoles()
-        inspector.show(.holes)
-        if !isInspectorShown { toggle(.inspector) }
+        openInspector(at: .holes)
         inspector.holes.focus()
     }
 

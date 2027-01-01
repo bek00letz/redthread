@@ -1,8 +1,12 @@
 import AppKit
 import LanguageModels
 import OnlineClient
+import InventedText
 import OnlineModels
 import ProjectEditor
+import ProjectFile
+import ProjectModel
+import ProjectSession
 import StoryReading
 import SwiftUI
 import Testing
@@ -188,5 +192,59 @@ struct Pictures {
         try keep("5-long-name-narrow", width: 240, isPanel: true) { strip(Bench(Self.long), nil, .modelGone, Self.long) }
         try keep("5-read-largest-text", width: 260, isPanel: true, scale: 37 / 17) { strip(Bench(Invented.sonnet), Invented.waiting) }
         try keep("5-no-credit-larger-text", width: 300, isPanel: true, scale: 26 / 17) { strip(Bench(Invented.sonnet), Invented.waiting, .noCredit) }
+    }
+
+    @Test func helpWithWording() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "pictures-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func help(_ bench: Bench, _ text: String, _ language: LanguageTag = "en", _ selected: String? = nil) async throws -> WordingHelp {
+            let folders = WorkFolders(root: root.appending(path: UUID().uuidString, directoryHint: .isDirectory), fileExtension: "project")
+            try FileManager.default.createDirectory(at: folders.root, withIntermediateDirectories: true)
+            var ids = IdentityMaker(InventedText.Dice(4))
+            let session = ProjectSession(try OpenedProject.new(folders: folders, language: language, ids: &ids))
+            try session.change("Start") { project, _ in
+                let id = project.outline.all[0]
+                try project.setSection(ProjectSection(header: project.sections[id]!.header, opening: [TextBlock(id: ids.make(), text: ExactString(text))]))
+                return nil
+            }
+            let help = WordingHelp(bench.models, session) { [] }, range = selected.flatMap { Range((text as NSString).range(of: $0)) } ?? 0..<text.utf16.count
+            help.ask(about: range, in: session.project.outline.all[0])
+            try await wait { if case .asking = help.state { bench.models.hasApple == false } else { true } }
+            return help
+        }
+        func apple(_ answer: String) -> Bench { Bench(apple: SharedModel(Answering(answer)), offersWording: true) }
+        func keep(_ name: String, _ help: WordingHelp, width: CGFloat = 270, height: CGFloat = 520, scale: CGFloat = 1) throws {
+            try self.keep(name, width: width, isPanel: true, scale: scale) { WordingPage(help: help) { _ in }.frame(height: height) }
+        }
+        let text = "Ysmay went down the stairs and then she went very slowly through the long dark hall to the door.", three = """
+            wrong | “Went” is there twice, and “slowly” says what the long hall says already.
+            version | Ysmay went down the stairs and crept through the long dark hall to the door.
+            version | Ysmay went down the stairs and through the long dark hall to the door.
+            version | Down the stairs she went, and then very slowly through the long dark hall to the door.
+            """
+        let chosen = try await help(apple(three), text)
+        try keep("w-1-none-chosen", chosen)
+        chosen.choose(1)
+        try keep("w-2-chosen", chosen)
+        try keep("w-3-below-a-narrow-page", chosen, width: 620, height: 230)
+        try keep("w-4-least", chosen, width: 190)
+        try keep("w-5-large", chosen, width: 330, height: 760, scale: 1.8)
+        chosen.flip()
+        try keep("w-6-as-it-was", chosen)
+        try keep("w-7-nothing-wrong", try await help(apple("fine"), text))
+        try keep("w-8-too-weak", try await help(apple("wrong | It is dull.\nversion | Oswin flew."), text))
+        try keep("w-9-no-model", try await help(Bench(hasApple: false, offersWording: true), text))
+        try keep("w-10-too-long", try await help(apple("fine"), String(repeating: text + " ", count: 9)))
+        let arabic = try await help(apple("wrong | الجملة طويلة.\nversion | نزلت الدرج ببطء إلى الباب."), "نزلت الدرج ثم مشت ببطء شديد إلى الباب.", "ar")
+        arabic.choose(0)
+        try keep("w-11-right-to-left", arabic)
+        try keep("w-12-one-word", try await help(apple("wrong | It is said often.\nversion | crept\nversion | walked"), text, "en", "slowly"))
+    }
+
+    private struct Answering: LanguageModel {
+        let card = ModelCard(name: "plain", version: "1"), answer: String
+        init(_ answer: String) { self.answer = answer }
+        func problem(in language: LanguageTag?) -> ModelProblem? { nil }
+        func answer(_ question: ModelQuestion) async throws -> String { answer }
     }
 }

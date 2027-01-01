@@ -100,7 +100,7 @@ public struct ModelsSettings: View {
         VStack(alignment: .leading, spacing: 6) {
             Heading("Different for some jobs")
             Rows {
-                ForEach(Job.allCases, id: \.self) { job in
+                ForEach(models.jobs, id: \.self) { job in
                     ChoiceRow(title: job.name, below: job.needs) { JobPicker(job: job, models: models) }
                 }
             }
@@ -113,7 +113,7 @@ public struct ModelsSettings: View {
             Rows {
                 ForEach(models.choices.added) { model in
                     HStack(spacing: 12) {
-                        TwoLines(title: model.name, below: (model.service.program == nil ? model.service.name : model.whereabouts) + (model.isGoodForChapters ? "" : " · Good for names only"), lines: 2)
+                        TwoLines(title: model.name, below: (model.service.program == nil ? model.service.name : model.whereabouts) + (model.isGoodForChapters ? "" : " · Not good at ties and facts"), lines: 2)
                         Spacer(minLength: 8)
                         Menu {
                             if model.service.program == nil { Button("Use another key…") { open { Adding(models, newKeyFor: model, onDone: $0) } } }

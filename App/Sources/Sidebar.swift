@@ -32,14 +32,19 @@ final class SidebarController: NSViewController {
 
     /// The author gave a row another title.
     var onName: (ContentsItem, String) -> Void = { _, _ in }
-    var onDelete: (ContentsItem) -> Void = { _ in }
+    /// The Delete key was pressed in the list.
+    var onDelete: () -> Void = {}
     /// The labels of the project, for the menu of a row.
     var labels: () -> [SceneLabel] = { [] }
     /// Whether the book uses them.
     var usesLabels: () -> Bool = { false }
-    /// Where a row can go. Nil for one that stays where it is, or when nothing may be changed.
-    var moves: (ContentsItem.ID) -> Moves? = { _ in nil }
-    var onMove: (Moves, Slot) -> Void = { _, _ in }
+    /// Who tells the rows that are meant by this one, for its menu.
+    var tellers: (ContentsItem.ID) -> [NSMenuItem] = { _ in [] }
+    /// Whether a row can be given a name.
+    var mayName: (ContentsItem.ID) -> Bool = { _ in false }
+    /// The rows that go along when this one is dragged. Nil when nothing may be changed.
+    var carried: (ContentsItem.ID) -> Rows? = { _ in nil }
+    var onMove: (Rows, Slot) -> Void = { _, _ in }
     /// Puts on a dragged row what else it is, for the pinboard.
     var onCarry: (ContentsItem.ID, NSPasteboardItem) -> Void = { _, _ in }
     /// What VoiceOver offers for a row: opening it beside, and the same moves, because it can't drag.
@@ -55,8 +60,9 @@ final class SidebarController: NSViewController {
     var naming: Naming?
     /// What the list has to show once naming ends.
     var waitingContents: Contents?
-    /// The row being dragged.
-    var dragging: Moves?
+    /// The rows being dragged, and where they can go.
+    var dragged: Rows? { didSet { dragging = dragged?.moves } }
+    private(set) var dragging: Moves?
     /// Whether what is dragged are words of this book that can become a loose scene, and what happens when they are let go.
     var takesWords: (any NSDraggingInfo) -> Bool = { _ in false }
     var onWords: (any NSDraggingInfo) -> Bool = { _ in false }
@@ -110,7 +116,7 @@ final class SidebarController: NSViewController {
         outline.rowSizeStyle = .default
         outline.floatsGroupRows = false
         outline.allowsEmptySelection = true
-        outline.allowsMultipleSelection = false
+        outline.allowsMultipleSelection = true
         outline.autosaveExpandedItems = false
         outline.dataSource = self
         outline.delegate = self
@@ -346,11 +352,10 @@ final class SidebarController: NSViewController {
     /// The author is at none of the rows, because something else stands in the page's place.
     var isElsewhere = false { didSet { if isElsewhere != oldValue { markAgain() } } }
 
-    private func markAgain() { if isElsewhere || outline.selectedRow < 0, let marked { mark(marked.section, scene: marked.scene) } }
+    private func markAgain() { if isElsewhere || outline.selectedRow < 0 || hasSeveral, let marked { mark(marked.section, scene: marked.scene) } }
 
     /// Marks where the author is. A chapter stays marked as a whole until a scene in it was chosen.
-    /// - Parameter isChoice: the scene itself is meant, not only the chapter it is in.
-    func mark(_ section: SectionID, scene: SceneID?, isChoice: Bool = false) {
+    func mark(_ section: SectionID, scene: SceneID?) {
         marked = (section, scene)
         if naming != nil { return }
         follow(section)
@@ -362,11 +367,8 @@ final class SidebarController: NSViewController {
             return
         }
         var target = find(rows, .section(section))
-        var isScene = isChoice
-        if let selected = outline.item(atRow: outline.selectedRow) as? Row, case .scene(_, in: section) = selected.item.id {
-            isScene = true
-        }
-        if isScene, let scene, let row = find(rows, .scene(scene, in: section)) { target = row }
+        if let selected = outline.item(atRow: outline.selectedRow) as? Row, case .scene(_, in: section) = selected.item.id,
+           let scene, let row = find(rows, .scene(scene, in: section)) { target = row }
         // Inside something folded, the row that can be seen stands for it.
         while let row = target, outline.row(forItem: row) < 0 { target = row.parent }
         let index = target.map { outline.row(forItem: $0) } ?? -1
@@ -376,7 +378,8 @@ final class SidebarController: NSViewController {
             outline.deselectAll(nil)
             isQuiet = false
         }
-        guard index >= 0, index != outline.selectedRow else { return }
+        // Several stay selected while the keyboard is with them.
+        guard index >= 0, hasSeveral ? view.window?.firstResponder !== outline : index != outline.selectedRow else { return }
         isQuiet = true
         outline.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
         isQuiet = false
@@ -384,20 +387,40 @@ final class SidebarController: NSViewController {
     }
 
     /// Brings a row into sight that just came, or whatever it is folded into.
-    func reveal(_ id: ContentsItem.ID) {
-        var row = find(rows, id)
-        while let inner = row, outline.row(forItem: inner) < 0 { row = inner.parent }
-        if let row { outline.scrollRowToVisible(outline.row(forItem: row)) }
+    func reveal(_ id: ContentsItem.ID) { if let place = place(of: id) { outline.scrollRowToVisible(place.index) } }
+
+    /// Selects rows that are somewhere else now, and keeps them in sight. Inside something folded, the row that can be seen
+    /// stands for them.
+    func select(_ ids: [ContentsItem.ID]) {
+        let indexes = IndexSet(ids.compactMap { place(of: $0)?.index })
+        guard let first = indexes.first, let last = indexes.last else { return }
+        isQuiet = true
+        outline.selectRowIndexes(indexes, byExtendingSelection: false)
+        isQuiet = false
+        outline.scrollRowToVisible(last)
+        outline.scrollRowToVisible(first)
     }
 
-    /// Keeps the marked row in sight, for example while it moves.
-    func showMarked() { if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) } }
+    /// Where a row is in the list, or what it is folded into.
+    private func place(of id: ContentsItem.ID) -> (index: Int, row: Row)? {
+        var row = find(rows, id)
+        while let inner = row, outline.row(forItem: inner) < 0 { row = inner.parent }
+        return row.map { (outline.row(forItem: $0), $0) }
+    }
+
+    /// The same for something that opens beside it.
+    func frame(of id: ContentsItem.ID) -> NSRect? {
+        reveal(id)
+        return place(of: id).map { outline.rect(ofRow: $0.index) }
+    }
 
     @objc private func clicked() {
         #if DEBUG
         Rehearsal.note("clicked row \(outline.clickedRow), selected \(outline.selectedRow)")
         #endif
         guard let row = outline.item(atRow: outline.clickedRow) as? Row, canOpen(row) else { return }
+        // With Command or Shift they are selecting several, and the page stays.
+        if hasSeveral, NSApp.currentEvent?.modifierFlags.isDisjoint(with: [.command, .shift]) == false { return }
         onOpen(row.item.id, true)
     }
 
@@ -440,7 +463,7 @@ extension SidebarController: NSOutlineViewDataSource, NSOutlineViewDelegate {
     }
 
     func outlineViewSelectionDidChange(_ notification: Notification) {
-        guard !isQuiet, let row = outline.item(atRow: outline.selectedRow) as? Row else { return }
+        guard !isQuiet, !hasSeveral, let row = outline.item(atRow: outline.selectedRow) as? Row else { return }
         #if DEBUG
         Rehearsal.note("selected row \(outline.selectedRow) by event \(NSApp.currentEvent?.type.rawValue ?? 0)")
         #endif
@@ -589,9 +612,12 @@ final class SidebarCell: NSTableCellView {
         mark.isHidden = !item.isUnwritten
         mark.toolTip = "Not written yet"
         labelMark.label = item.label
+        labelMark.toolTip = item.labels.map(\.name.string).formatted(.list(type: .and))
         var spoken = [item.nameBeside, item.title].compactMap(\.self).joined(separator: ", ")
         if item.isUnwritten { spoken += ", not written yet" }
-        if let label = item.label { spoken += ", label \(label.name.string)" }
+        if !item.labels.isEmpty {
+            spoken += ", \(item.labels.count == 1 ? "label" : "labels") \(item.labels.map(\.name.string).formatted(.list(type: .and)))"
+        }
         label.setAccessibilityLabel(spoken)
         dress()
     }

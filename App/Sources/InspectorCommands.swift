@@ -35,7 +35,7 @@ extension ProjectSplitController {
 
     /// Shows what belongs to the scene the caret is in.
     func followInInspector() {
-        inspector.people.isShown = isInspectorShown && inspector.page == .people
+        inspector.people.isShown = isShowing(.people)
         inspector.people.authorMoved()
         guard isInspectorShown else { return }
         let owner = editor.flatMap { editor in session.project.sections[editor.section]?.noteOwner(at: editor.scene) }
@@ -48,15 +48,30 @@ extension ProjectSplitController {
 
     /// Shows the panel, with the keyboard staying where it is.
     override func toggleInspector(_ sender: Any?) {
+        // What has its place goes first. If the panel only came for that, it is gone with it.
+        if wording.isOpen {
+            let wasBorrowed = wording.hasBorrowed
+            wording.close()
+            if wasBorrowed { return }
+        }
         if isInspectorShown, inspector.isShowingLastPlaces { inspector.show(.scene) }
         toggle(.inspector)
+    }
+
+    /// Whether this page of the panel can be seen.
+    func isShowing(_ page: InspectorController.Page) -> Bool { isInspectorShown && inspector.guest == nil && inspector.page == page }
+
+    /// The author wants this page of the panel, so whatever has its place for a while makes way.
+    func openInspector(at page: InspectorController.Page) {
+        wording.makeWay()
+        inspector.show(page)
+        if !isInspectorShown { toggle(.inspector) }
     }
 
     /// Puts the caret into the note, wherever the keyboard was.
     @objc func writeInMyHead(_ sender: Any?) {
         editor?.finishTyping()
-        inspector.show(.scene)
-        if !isInspectorShown { toggle(.inspector) }
+        openInspector(at: .scene)
         inspector.jotting.focus()
     }
 
@@ -77,10 +92,7 @@ extension ProjectSplitController {
         inspector.people.focus()
     }
 
-    private func showPeoplePage() {
-        inspector.show(.people)
-        if !isInspectorShown { toggle(.inspector) }
-    }
+    private func showPeoplePage() { openInspector(at: .people) }
 
     /// Whose name the caret is in or right behind, or is selected, while the author is on the page. Before its first letter they
     /// are not in it yet, and a chapter often begins with a name.
@@ -96,8 +108,7 @@ extension ProjectSplitController {
     @objc func showLastPlaces(_ sender: Any?) {
         editor?.finishTyping()
         inspector.lastPlaces.show(session.lastPlaces())
-        inspector.show(.lastPlaces)
-        if !isInspectorShown { toggle(.inspector) }
+        openInspector(at: .lastPlaces)
         inspector.lastPlaces.focus()
     }
 

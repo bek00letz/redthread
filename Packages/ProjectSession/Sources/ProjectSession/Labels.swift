@@ -10,7 +10,7 @@ extension Contents {
             items.compactMap { item in
                 var item = item
                 item.children = matching(item.children)
-                return item.label?.id == label || !item.children.isEmpty ? item : nil
+                return item.labels.contains { $0.id == label } || !item.children.isEmpty ? item : nil
             }
         }
         return matching(zones)
@@ -19,7 +19,7 @@ extension Contents {
     /// How many rows have a label.
     public func count(of label: LabelID) -> Int {
         func count(_ items: [ContentsItem]) -> Int {
-            items.reduce(0) { $0 + ($1.label?.id == label ? 1 : 0) + count($1.children) }
+            items.reduce(0) { $0 + ($1.labels.contains { $0.id == label } ? 1 : 0) + count($1.children) }
         }
         return count(zones)
     }
@@ -28,16 +28,33 @@ extension Contents {
 // MARK: - Giving and editing labels
 
 extension ProjectSession {
+    /// What choosing a label in the menu of some rows does, as one undo. A storyline is beside the other label, so choosing it
+    /// again takes it off. If only some of them are on it, the others come along.
+    public func chooseLabel(_ label: LabelID?, of items: [ContentsItem.ID], at place: Place? = nil) throws {
+        if let label, project.isStoryline(label), case let subjects = items.compactMap(\.subject), !subjects.isEmpty, subjects.allSatisfy({ project.isIn(label, $0) }) {
+            return try setStoryline(label, false, of: items, at: place)
+        }
+        try setLabel(label, of: items, at: place)
+    }
+
     /// Gives a row a label instead of the one it had, or none.
     public func setLabel(_ label: LabelID?, of item: ContentsItem.ID, at place: Place? = nil) throws {
-        try change(label == nil ? "Remove label" : "Label", at: place) { project, _ in
-            switch item {
-            case .zone: break
-            case .section(let id):
-                try project.setLabel(label, of: .section(id))
-                // The row of a scene without a home shows the label of either, so both have to say the same.
-                if let scene = project.sections[id]?.looseScene { try project.setLabel(label, of: .scene(scene.id)) }
-            case .scene(let id, _): try project.setLabel(label, of: .scene(id))
+        try setLabel(label, of: [item], at: place)
+    }
+
+    /// The same for several, as one undo.
+    public func setLabel(_ label: LabelID?, of items: [ContentsItem.ID], at place: Place? = nil) throws {
+        let name = label == nil ? "Remove label" : "Label"
+        try change(items.count > 1 && label == nil ? "Remove labels" : name, at: place) { project, _ in
+            for item in items {
+                switch item {
+                case .zone: break
+                case .section(let id):
+                    try project.setLabel(label, of: .section(id))
+                    // The row of a scene without a home shows the label of either, so both have to say the same.
+                    if let scene = project.sections[id]?.looseScene { try project.setLabel(label, of: .scene(scene.id)) }
+                case .scene(let id, _): try project.setLabel(label, of: .scene(id))
+                }
             }
             return place
         }

@@ -65,8 +65,10 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
 
     /// What it says where the job is. What was found stays, whatever it says.
     /// - Parameter gaveUp: it was tried several times, and now it waits for the author.
-    public func words(_ service: Service, model: String, gaveUp: Bool = false) -> (text: String, steps: [Step]) {
+    /// - Parameter isAsked: the author asked themselves and waits. Nothing tries again or goes on without them.
+    public func words(_ service: Service, model: String, gaveUp: Bool = false, isAsked: Bool = false) -> (text: String, steps: [Step]) {
         let name = service.name
+        if isAsked, let words = whenAsked(service, model: model) { return words }
         if gaveUp, !isStanding {
             let text = switch self {
             case .busy: "\(name) is still busy. Choose Go on to try again."
@@ -117,6 +119,22 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
         case .otherAddress: return ("\(name) wants to send this on to another address. Nothing goes there.", [.pasteKey, .anotherModel])
         case .notNoted: return ("This Mac couldn’t note what would be sent, so nothing was sent. Check that there is room on the disk.", [.goOn])
         case .noHelper, .failed: return ("\(name) can’t be reached. Trying again in a minute.", [])
+        }
+    }
+
+    /// Only what reads differently from how it stands where the reading is.
+    private func whenAsked(_ service: Service, model: String) -> (text: String, steps: [Step])? {
+        let name = service.name
+        return switch self {
+        case .notOpen: (service.program?.notOpen ?? "\(name) isn’t open.", [.openProgram, .goOn, .anotherModel])
+        case .offline: ("This Mac is offline, so nothing was sent.", [.goOn])
+        case .busy: ("\(name) is busy. Wait a moment, then choose Go on.", [.goOn, .anotherModel])
+        case .tooSlow: ("\(name) took too long.", [.goOn, .anotherModel])
+        case .refused: ("\(model) wouldn’t help with these words.", [.anotherModel])
+        case .cutOff, .unreadable: ("\(model) gave an answer the app can’t use.", [.goOn, .anotherModel])
+        case .noHelper, .failed: ("\(name) can’t be reached.", [.goOn, .anotherModel])
+        case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .nobodyThere, .noRoom, .modelGone, .tooLong,
+             .noYes, .amountReached, .otherAddress, .notNoted: nil
         }
     }
 }

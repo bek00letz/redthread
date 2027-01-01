@@ -120,11 +120,31 @@ struct AskedFactTests {
         #expect(desk.about("Jorrit", denied).isEmpty && denied.questions.count == 1)
     }
 
+    /// "I" without a name may be anybody, so whoever knows settles it, the author as well as a model. What is said of somebody else
+    /// takes nothing from whoever tells it.
     @Test func whoeverTellsIsSomebody() async throws {
-        let desk = try await Desk("“Tom, wake up,” said Mara to me. I had red hair."), plain = await desk.read()
-        guard case .narrator? = plain.facts.first?.owner else { Issue.record("\(plain.facts)"); return }
-        let reading = try await read(desk, ["Tom | looks | red hair | “Tom, wake up,” said Mara to me"])
-        #expect(reading.facts.count == 1 && desk.about("Tom", reading) == ["looks: red hair"])
+        let desk = try await Desk("“Tom, wake up,” said Mara to me. I had red hair."), plain = await desk.read(), line = "Tom | looks | red hair | “Tom, wake up,” said Mara to me"
+        guard let mine = plain.facts.first, case .narrator? = mine.owner else { Issue.record("\(plain.facts)"); return }
+        let reading = try await read(desk, [line]), told = try await read(desk, [], [.fact(mine.words, of: desk.id("Tom"), .looks)])
+        for one in [reading, told] { #expect(one.facts.count == 1 && desk.about("Tom", one) == ["looks: red hair"]) }
+        #expect(reading.facts[0].judgement == Judgement(.likely, [.modelSuggests]) && told.facts[0].judgement == .author)
+        #expect(try await read(desk, [line], [.notAbout(mine.words, desk.id("Tom"))]).facts == plain.facts, "The author said that it isn’t his")
+        #expect(try await read(desk, [line], [.notAFact(mine.words)]).facts.isEmpty)
+    }
+
+    /// Once the narrator has a name, their "I" is theirs like words with their name in them, and no model knows better.
+    @Test func whoeverTellsAndHasANameIsSettled() async throws {
+        let desk = try await Desk("“Tom, wake up,” said Mara to me. I had red hair."), chapter = desk.text.project.outline.all[0], words = desk.words("red hair")
+        let model = QuotingModel(lines: ["Tom | looks | red hair | “Tom, wake up,” said Mara to me"]), reader = FactReader(sorter: nil, facts: FactAsker(model))
+        let mara = [TellingAnswer(DecisionID(UUID()), at: [.section(chapter)], by: desk.id("Mara"))]
+        var first = await reader.read(desk.text.project, record: desk.record, telling: mara)
+        for open in first.openFacts { first.saidFacts.keep(try await reader.ask(open), about: open) }
+        for answers in [[], [FactAnswer.fact(words, of: desk.id("Mara"), .looks)]] {
+            let reading = await reader.read(desk.text.project, record: desk.record, answers: answers, telling: mara, saidFacts: first.saidFacts)
+            #expect(desk.about("Mara", reading) == ["looks: red hair"] && desk.about("Tom", reading).isEmpty && reading.facts.count == 1)
+        }
+        // Without that answer it is open again, and the same words are his.
+        #expect(desk.about("Tom", await reader.read(desk.text.project, record: desk.record, saidFacts: first.saidFacts)) == ["looks: red hair"])
     }
 
     @Test func twoThatDontFitAreAPairWhoeverFoundThem() async throws {

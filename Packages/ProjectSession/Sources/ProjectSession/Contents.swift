@@ -26,8 +26,8 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
     public var hasOwnTitle: Bool
     /// A scene that is planned but not written.
     public var isUnwritten: Bool
-    /// The author's mark in front of it.
-    public var label: SceneLabel?
+    /// The author's labels: the one whose mark stands in front of it, then the storylines it is in.
+    public var labels: [SceneLabel] = []
     public var children: [ContentsItem]
 
     /// Not placed with nothing in it. `Contents` never lists it; it is there while something can be dropped on it.
@@ -37,6 +37,9 @@ public struct ContentsItem: Hashable, Sendable, Identifiable {
         let name = SectionNames.name(of: zone)
         return ContentsItem(id: .zone(zone), title: name, name: name, hasOwnTitle: false, isUnwritten: false, children: children)
     }
+
+    /// The one that shows.
+    public var label: SceneLabel? { labels.first }
 
     /// What VoiceOver calls the field its title is typed in.
     public var titleFieldName: String { SectionNames.titleField(name, isSaid: hasOwnTitle && nameBeside == nil) }
@@ -92,21 +95,21 @@ public struct Contents: Hashable, Sendable {
                 if title.isEmpty { title = SectionNames.firstWords(of: scene) }
                 return ContentsItem(
                     id: .section(section.id), title: title.isEmpty ? "Empty scene" : title, name: "Scene",
-                    nameBeside: "Scene", hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, label: label(scene.header.record.labels),
+                    nameBeside: "Scene", hasOwnTitle: !scene.title.isEmpty, isUnwritten: scene.isUnwritten, labels: labels(scene.header.record.labels),
                     children: children
                 )
             }
             return ContentsItem(
                 id: .section(section.id), title: title.isEmpty ? name : title, name: name,
-                nameBeside: SectionNames.beside(name, section.id, in: project), hasOwnTitle: hasOwnTitle, isUnwritten: false, label: label(section.header.labels),
+                nameBeside: SectionNames.beside(name, section.id, in: project), hasOwnTitle: hasOwnTitle, isUnwritten: false, labels: labels(section.header.labels),
                 children: scenes(of: section) + children
             )
         }
     }
 
-    /// The one that shows. A label the project does not know, from a half-synced file, is passed over.
-    private func label(_ worn: [LabelID]) -> SceneLabel? {
-        worn.lazy.compactMap { id in labels.first { $0.id == id } }.first
+    /// A label the project does not know, from a half-synced file, is passed over.
+    private func labels(_ worn: [LabelID]) -> [SceneLabel] {
+        worn.compactMap { id in labels.first { $0.id == id } }
     }
 
     private mutating func scenes(of section: ProjectSection) -> [ContentsItem] {
@@ -114,10 +117,9 @@ public struct Contents: Hashable, Sendable {
         var items: [ContentsItem] = []
         // One scene without a title is the chapter itself. Listing it would only repeat the row above, unless it has
         // a label of its own, which would otherwise be there and never show.
-        let own = label(section.header.labels)?.id
+        let own = labels(section.header.labels)
         if section.scenes.count > 1 || section.scenes.contains(where: {
-            let worn = label($0.header.record.labels)?.id
-            return !$0.title.isEmpty || worn != nil && worn != own
+            !$0.title.isEmpty || labels($0.header.record.labels).contains { !own.contains($0) }
         }) {
             items = section.scenes.enumerated().map { index, scene in
                 let title = SectionNames.line(scene.title.string)
@@ -125,7 +127,7 @@ public struct Contents: Hashable, Sendable {
                 return ContentsItem(
                     id: .scene(scene.id, in: section.id), title: words.isEmpty ? "Empty scene" : words,
                     name: "Scene \(index + 1)", nameBeside: "Scene \(index + 1)", hasOwnTitle: !title.isEmpty, isUnwritten: scene.isUnwritten,
-                    label: label(scene.header.record.labels), children: []
+                    labels: labels(scene.header.record.labels), children: []
                 )
             }
         }

@@ -6,6 +6,10 @@ public struct SceneLabel: Hashable, Sendable, Identifiable {
     public package(set) var id: LabelID
     public var name: ExactString
     public var color: KindColor
+    /// Whether it is a storyline, in the author's word. Nil until they said so or used it as one. See `Storylines.swift`.
+    public var isStoryline: Bool?
+    /// The scene, or the chapter without scenes, in which the storyline comes out.
+    public var comesOut: Subject?
     public var extras: JSONObject
 
     public init(id: LabelID, name: ExactString, color: KindColor, extras: JSONObject = JSONObject()) {
@@ -76,24 +80,33 @@ extension Project {
         labelIDs(of: subject)?.lazy.compactMap { id in labels.first { $0.id == id } }.first
     }
 
-    /// Gives a scene or section a label instead of the one it had, or none.
+    /// Gives a scene or section a label instead of the one it had, or none at all.
     ///
-    /// There is one mark in front of a scene's name, so there is one label. The file holds a list, which leaves
-    /// room for more: several from a newer version are kept until the author chooses again.
+    /// There is one mark in front of a scene's name, so there is one label of that kind. Storylines are beside it: a scene can be
+    /// in several, so choosing one adds it, and choosing another label leaves them.
     public mutating func setLabel(_ id: LabelID?, of subject: Subject) throws {
         guard labelIDs(of: subject) != nil else {
             throw subject.form == .section ? EditError.noSuchSection : EditError.noSuchScene
         }
         if let id, !labels.contains(where: { $0.id == id }) { throw EditError.noSuchLabel }
-        let new = id.map { [$0] } ?? []
-        if subject.form == .section {
-            sections[SectionID(subject.uuid)]?.header.labels = new
-        } else {
-            try updateScene(SceneID(subject.uuid)) { $0.labels = new }
+        if let id, isStoryline(id) { return try setStoryline(id, true, of: subject) }
+        let storylines = Set(labels.filter { $0.isStoryline == true }.map(\.id))
+        changeLabels(of: subject) { worn in
+            worn = id.map { id in [id] + worn.filter { $0 != id && storylines.contains($0) } } ?? []
+        }
+        if id == nil { closeEnds(at: subject) }
+    }
+
+    /// Of the record a scene or section goes by, and not of those joined into it.
+    mutating func changeLabels(of subject: Subject, _ change: (inout [LabelID]) -> Void) {
+        switch subject.form {
+        case .section: if sections[SectionID(subject.uuid)] != nil { change(&sections[SectionID(subject.uuid)]!.header.labels) }
+        case .scene: try? updateScene(SceneID(subject.uuid)) { change(&$0.labels) }
+        default: break
         }
     }
 
-    private func labelIDs(of subject: Subject) -> [LabelID]? {
+    func labelIDs(of subject: Subject) -> [LabelID]? {
         switch subject.form {
         case .section: return sections[SectionID(subject.uuid)]?.header.labels
         case .scene:
@@ -108,7 +121,11 @@ extension Project {
     package mutating func takeLabels(of fragment: Fragment, ids: inout IdentityMaker) -> Fragment {
         var known: [LabelID: LabelID] = [:]
         for label in fragment.labels {
-            known[label.id] = labels.first { $0.name == label.name }?.id ?? addLabel(name: label.name, color: label.color, ids: &ids)
+            if let same = labels.first(where: { $0.name == label.name }) { known[label.id] = same.id; continue }
+            let new = addLabel(name: label.name, color: label.color, ids: &ids)
+            // Where it comes out is a scene of the other book.
+            labels[labels.count - 1].isStoryline = label.isStoryline
+            known[label.id] = new
         }
         var result = fragment
         result.changeLabels { worn in
@@ -143,6 +160,8 @@ extension SceneLabel: Storable {
         id = try fields.requiredIdentity("id")
         name = try fields.text("name") ?? ""
         color = try KindColor(json: fields.value("color") ?? .null, place: "\(place).color")
+        isStoryline = try fields.flag("storyline")
+        comesOut = try fields.value("comesOut").map { try Subject(json: $0, place: "\(place).comesOut") }
         extras = fields.rest
     }
 
@@ -151,6 +170,9 @@ extension SceneLabel: Storable {
         fields.set("id", id)
         fields.set("name", text: name)
         if color != .unknown(.null) { fields.set("color", color.json) }
+        // What an older program writes after everything it knows.
+        fields.set("storyline", isStoryline.map { .bool($0) })
+        fields.set("comesOut", comesOut?.json)
         return fields.finish(extras)
     }
 }

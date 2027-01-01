@@ -168,6 +168,30 @@ struct SidebarRulesTests {
         }
     }
 
+    @Test("A search can have one side while something else has the other, and whichever goes first, all is as it was", arguments: [380.0, 500, 649, 700, 839, 850, 1100, 1180, 1500])
+    func bothLent(window: Double) {
+        for (hidesSidebar, hidesInspector, hasTwo) in [(true, true, false), (true, false, false), (false, true, false), (false, false, false), (true, true, true), (false, false, true)] {
+            for (first, goesFirst) in [(WindowFit.Side.sidebar, true), (.sidebar, false), (.inspector, true), (.inspector, false)] {
+                var fit = WindowFit(
+                    sidebar: SidebarFit(isHidden: hidesSidebar), inspector: SidebarFit(width: 270, isHidden: hidesInspector), wantsSecondPage: hasTwo
+                )
+                let before = look(&fit, window), wide = look(&fit, 1900), second: WindowFit.Side = first == .sidebar ? .inspector : .sidebar
+                _ = look(&fit, window)
+                for side in [first, second] {
+                    fit.lend(side, in: window, page: 460)
+                    #expect(look(&fit, window).sides[side] != nil)
+                }
+                #expect(fit.isHidden(.sidebar) == hidesSidebar && fit.isHidden(.inspector) == hidesInspector)
+                for side in goesFirst ? [first, second] : [second, first] {
+                    fit.giveBack(side)
+                    _ = look(&fit, window)
+                }
+                #expect(look(&fit, window) == before, "\(window), \(first), \(goesFirst), \(hidesSidebar), \(hidesInspector), \(hasTwo)")
+                #expect(look(&fit, 1900) == wide)
+            }
+        }
+    }
+
     @Test("What the author asks for during a search stays")
     func askedForMeanwhile() {
         var fit = WindowFit(sidebar: SidebarFit(isHidden: true))

@@ -71,46 +71,72 @@ extension ProjectSplitController {
 
     // MARK: Rows of the sidebar
 
-    /// What a command is about: the row its menu was opened on, or the one the author is at.
-    func target(_ sender: Any?) -> ContentsItem? {
-        let carried = (sender as? NSMenuItem)?.representedObject
-        if let id = carried as? ContentsItem.ID ?? (carried as? RowLabel)?.row { return contents.item(id) }
-        // A list of only some rows may leave out the one the author is at.
-        return sidebar.chosen ?? sidebar.marked.flatMap { contents.item(.section($0.section)) }
+    /// The rows a command is about. Every menu, key, drag and action for VoiceOver asks this, so a selection means the same for each.
+    /// - Parameters:
+    ///   - pointed: the row that was clicked, dragged or read out. Nil for a command that comes from elsewhere.
+    ///   - marked: what it is about if nothing is selected.
+    func rows(at pointed: ContentsItem.ID? = nil, or marked: ContentsItem.ID? = nil) -> Rows {
+        Rows(Rows.meant(pointedAt: pointed, selected: sidebar.selected, orAt: marked), in: session.project, contents)
     }
 
-    func moves(_ id: ContentsItem.ID) -> Moves? { session.isEditable ? Moves(id, in: session.project, contents) : nil }
+    /// The same for a command from a menu, opened on a row or in the menu bar.
+    func rows(for sender: Any?) -> Rows {
+        let carried = (sender as? NSMenuItem)?.representedObject
+        // A list of only some rows may leave out the one the author is at.
+        return rows(at: carried as? ContentsItem.ID ?? (carried as? RowLabel)?.row, or: sidebar.marked.map { .section($0.section) })
+    }
 
     @objc func renameRow(_ sender: Any?) {
-        guard let item = target(sender), session.canChange(item.id) else { return NSSound.beep() }
+        guard let item = rows(for: sender).single, session.canChange(item.id) else { return NSSound.beep() }
         uncoverSidebar()
         if !isSidebarShown { toggleSidebar(sender) }
         if !sidebar.isListed(item.id) { show(only: nil) }
         sidebar.beginNaming(item.id)
     }
 
-    @objc func deleteRow(_ sender: Any?) { if let item = target(sender) { delete(item) } }
+    @objc func deleteRow(_ sender: Any?) { delete(rows(for: sender)) }
 
-    /// Moves the marked row one step. It works in the list and while writing, so the list has to be seen.
+    /// Whether the menu bar can say who tells what is selected.
+    var canSayTeller: Bool { rows(for: nil).sections.map(inspector.people.canSayTeller) ?? false }
+
+    /// Who tells these, for a menu. Empty where that can't be said.
+    func tellerItems(_ rows: Rows) -> [NSMenuItem] {
+        guard let sections = rows.sections, let first = rows.outermost.first?.id else { return [] }
+        return inspector.people.tellerItems(sections) { [weak self] in self?.onceListed(first, $0) }
+    }
+
+    /// For something that opens beside a row, once the row is there to be seen.
+    private func onceListed(_ id: ContentsItem.ID, _ work: @escaping (NSView, NSRect) -> Void) {
+        uncoverSidebar()
+        if !isSidebarShown { toggleSidebar(nil) }
+        if !sidebar.isListed(id) { show(only: nil) }
+        onceSidesAreThere { [weak self] in
+            guard let self, let place = sidebar.frame(of: id) else { return NSSound.beep() }
+            work(sidebar.outline, place)
+        }
+    }
+
+    /// Moves the selected rows one step. It works in the list and while writing, so the list has to be seen.
     func stepRow(_ step: RowStep) {
         if sidebar.naming != nil || sidebar.filter != nil { return NSSound.beep() }
         uncoverSidebar()
         if !isSidebarShown { toggleSidebar(nil) }
         // Letters just typed can still be waiting to be listed.
         editor?.finishTyping()
-        guard let moves = sidebar.chosen.flatMap({ moves($0.id) }), let slot = moves.step(step.change) else { return NSSound.beep() }
-        move(moves, to: slot, isStep: true)
+        let rows = rows()
+        guard session.isEditable, let slot = rows.moves?.step(step.change) else { return NSSound.beep() }
+        move(rows, to: slot, isStep: true)
     }
 
-    /// The moves of a row for someone who can't drag it, in words.
+    /// The moves of a row, and of those selected with it, for someone who can't drag them, in words.
     func spokenMoves(_ id: ContentsItem.ID) -> [NSAccessibilityCustomAction] {
-        guard sidebar.filter == nil, let moves = moves(id) else { return [] }
+        guard sidebar.filter == nil, session.isEditable, let moves = rows(at: id).moves else { return [] }
         func action(_ name: String, _ slot: Slot?, isStep: Bool) -> NSAccessibilityCustomAction? {
             guard let slot else { return nil }
             return NSAccessibilityCustomAction(name: name) { [weak self] in
                 MainActor.assumeIsolated {
                     // The list may have changed since the actions were read out.
-                    guard let self, let now = self.moves(id), now.slots.contains(slot) else { return false }
+                    guard let self, case let now = self.rows(at: id), now.moves?.slots.contains(slot) == true else { return false }
                     self.move(now, to: slot, isStep: isStep)
                     return true
                 }
@@ -126,22 +152,24 @@ extension ProjectSplitController {
         do { try session.rename(item, to: title, at: editor?.selection) } catch { NSSound.beep() }
     }
 
-    func delete(_ item: ContentsItem) {
-        guard session.canChange(item.id) else { return NSSound.beep() }
-        keepingPlace { try session.delete(item, at: $0) }
+    func delete(_ rows: Rows) {
+        guard session.canChange(rows) else { return NSSound.beep() }
+        keepingPlace { place in
+            // Letters just typed are in the book by now.
+            try session.delete(Rows(rows.all.map(\.id), in: session.project, contents), at: place)
+        }
     }
 
-    func move(_ moves: Moves, to slot: Slot, isStep: Bool = false) {
+    func move(_ rows: Rows, to slot: Slot, isStep: Bool = false) {
+        guard let moves = rows.moves else { return NSSound.beep() }
         // The rows show where it went. Someone who can't see them is told.
         NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: moves.landing(at: slot), .priority: NSAccessibilityPriorityLevel.medium.rawValue,
         ])
-        let wasChosen = sidebar.chosen?.id == moves.id
+        let wereSelected = Set(sidebar.selected) == Set(rows.all.map(\.id))
         keepingPlace { try session.move(moves, to: slot, isStep: isStep, at: $0) }
-        guard wasChosen, let editor else { return }
-        // Moved step by step, a scene stays the one the next step is about, and the list goes along with it.
-        if case .scene = slot { sidebar.mark(editor.section, scene: editor.scene, isChoice: true) }
-        sidebar.showMarked()
+        // Moved step by step, they stay the ones the next step is about, and the list goes along with them.
+        if wereSelected { sidebar.select(rows.now(in: session.project, contents)) }
     }
 
     /// Runs a change of the order. The author stays with the words they were at, and those stay where they are on screen.
@@ -194,12 +222,11 @@ extension ProjectSplitController {
             menuItem?.title = UndoWords.title(verb, name)
             return name != nil && session.isEditable
         }
-        /// In the menu bar the item names what it is about. A menu opened on a row is already about that row.
-        func about(_ verb: String) -> Bool {
-            let row = target(item)
-            let name = menuItem?.representedObject == nil ? row.map(\.shortName) ?? "" : ""
-            menuItem?.title = [verb, name].filter { !$0.isEmpty }.joined(separator: " ")
-            return row.map { session.canChange($0.id) } ?? false
+        /// In the menu bar the item names what it is about. A menu opened on a row is already about that row, unless it is about several.
+        func about(_ verb: String, _ name: (Rows) -> String?) -> Bool {
+            let rows = rows(for: item), name = name(rows), isSaid = menuItem?.representedObject == nil || rows.all.count > 1
+            menuItem?.title = [verb, isSaid ? name ?? "" : ""].filter { !$0.isEmpty }.joined(separator: " ")
+            return name != nil && session.canChange(rows)
         }
         switch item.action {
         case #selector(undo(_:)): return title("Undo", session.undoName)
@@ -210,8 +237,8 @@ extension ProjectSplitController {
         case #selector(addSection(_:)):
             let offer = menuItem?.representedObject as? ProjectForm.Offer
             return session.isEditable || offer.flatMap(session.project.existing) != nil
-        case #selector(renameRow(_:)): return about("Rename")
-        case #selector(deleteRow(_:)): return about("Delete")
+        case #selector(renameRow(_:)): return about("Rename") { $0.single?.shortName }
+        case #selector(deleteRow(_:)): return about("Delete") { $0.nameOfLeaving }
         case #selector(setRowLabel(_:)), #selector(showOnly(_:)), #selector(showEveryRow(_:)):
             return menuItem.map(isLabelAvailable)
         case #selector(editLabels(_:)): return session.isEditable
@@ -233,7 +260,7 @@ extension ProjectSplitController {
     }
 }
 
-/// Control, Command and an arrow move the marked row, wherever the keyboard is. No menu lists it, because rows are
+/// Control, Command and an arrow move the selected rows, wherever the keyboard is. No menu lists it, because rows are
 /// usually dragged, so the window looks for it itself.
 enum RowStep {
     case up, down

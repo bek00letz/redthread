@@ -23,6 +23,7 @@
 		F100000000000000000000B0 /* ScenesBoard in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000B1 /* ScenesBoard */; };
 		F10000000000000000000070 /* AskMe in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000071 /* AskMe */; };
 		F100000000000000000000A0 /* ModelPages in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A1 /* ModelPages */; };
+		F100000000000000000000B3 /* Wording in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000B4 /* Wording */; };
 		F100000000000000000000A3 /* OnlineModels in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A4 /* OnlineModels */; };
 		F100000000000000000000A5 /* OnlineClient in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A6 /* OnlineClient */; };
 		F100000000000000000000A7 /* KeychainKeys in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A8 /* KeychainKeys */; };
@@ -120,6 +121,7 @@
 				F100000000000000000000B0 /* ScenesBoard in Frameworks */,
 				F10000000000000000000070 /* AskMe in Frameworks */,
 				F100000000000000000000A0 /* ModelPages in Frameworks */,
+				F100000000000000000000B3 /* Wording in Frameworks */,
 				F100000000000000000000A3 /* OnlineModels in Frameworks */,
 				F100000000000000000000A5 /* OnlineClient in Frameworks */,
 				F100000000000000000000A7 /* KeychainKeys in Frameworks */,
@@ -218,6 +220,7 @@
 				F100000000000000000000B1 /* ScenesBoard */,
 				F10000000000000000000071 /* AskMe */,
 				F100000000000000000000A1 /* ModelPages */,
+				F100000000000000000000B4 /* Wording */,
 				F100000000000000000000A4 /* OnlineModels */,
 				F100000000000000000000A6 /* OnlineClient */,
 				F100000000000000000000A8 /* KeychainKeys */,
@@ -309,6 +312,7 @@
 				F100000000000000000000B2 /* XCLocalSwiftPackageReference "../Packages/ScenesBoard" */,
 				F10000000000000000000072 /* XCLocalSwiftPackageReference "../Packages/AskMe" */,
 				F100000000000000000000A2 /* XCLocalSwiftPackageReference "../Packages/ModelPages" */,
+				F100000000000000000000B5 /* XCLocalSwiftPackageReference "../Packages/Wording" */,
 				F10000000000000000000078 /* XCLocalSwiftPackageReference "../Packages/ReadingPages" */,
 				F1000000000000000000006C /* XCLocalSwiftPackageReference "../Packages/ListDrops" */,
 				F1000000000000000000009D /* XCLocalSwiftPackageReference "../Packages/OnlineModels" */,
@@ -590,6 +594,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/ModelPages;
 		};
+		F100000000000000000000B5 /* XCLocalSwiftPackageReference "../Packages/Wording" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/Wording;
+		};
 		F10000000000000000000078 /* XCLocalSwiftPackageReference "../Packages/ReadingPages" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/ReadingPages;
@@ -684,6 +692,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F100000000000000000000A2 /* XCLocalSwiftPackageReference "../Packages/ModelPages" */;
 			productName = ModelPages;
+		};
+		F100000000000000000000B4 /* Wording */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F100000000000000000000B5 /* XCLocalSwiftPackageReference "../Packages/Wording" */;
+			productName = Wording;
 		};
 		F100000000000000000000A4 /* OnlineModels */ = {
 			isa = XCSwiftPackageProductDependency;

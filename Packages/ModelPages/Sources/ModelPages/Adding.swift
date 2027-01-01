@@ -323,7 +323,7 @@ public final class Adding {
         case .looking: return ("Looking which models there are…", "Only the key goes to \(service).")
         case .trying where isProgram && chosen?.mayBeHere == true: return ("Trying it…", "On a page we made up. \(service) loads the model first, so this can take a minute.")
         case .trying: return ("Trying it…", "On a page we made up. Nothing of yours is sent.")
-        case .works(let result): return (result.isGoodForChapters ? "It works" : "It works, but only for names", result.words)
+        case .works(let result): return (result.isGoodForChapters ? "It works" : "It works, but not for ties and facts", result.words)
         case .keyOf(let owner): return ("This is a key for \(owner.name)", "You can tell by how it begins. It only works there, so it wasn’t sent.")
         case .notKept: return ("The key wasn’t kept", "Your Mac’s keychain didn’t take it, so nothing was added. Try Add again.")
         case .problem(let problem):

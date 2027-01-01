@@ -46,7 +46,8 @@ final class StylesController: NSObject {
         let isAtCursor = if case .cursor = origin { true } else { false }
         list.show(
             WritingMenu.letterStyles(), WritingMenu.elements(editor.elements, of: form),
-            isAtCursor && form.usesScenes ? [(WritingMenu.newScene(), WritingMenu.sceneSymbol)] : [],
+            (isAtCursor && form.usesScenes ? [(WritingMenu.newScene(), WritingMenu.sceneSymbol)] : [])
+                + (WordingBeside.item(for: editor).map { [($0, WordingBeside.symbol)] } ?? []),
             in: session.project.language(of: editor.section), form.id
         )
         update()
@@ -64,13 +65,13 @@ final class StylesController: NSObject {
     }
 
     private func choose(_ item: NSMenuItem, closes: Bool) {
-        let editor = editor
+        let editor = editor, window = editor?.view.window, before = window?.firstResponder
         editor?.choose(item)
         update()
         guard closes else { return }
         panel.close()
-        // Back to the same words, wherever the keyboard was before.
-        editor?.focus()
+        // Back to the same words, wherever the keyboard was before, unless the command led it somewhere.
+        if window?.firstResponder === before || window?.firstResponder === window { editor?.focus() }
     }
 
     private func update() {

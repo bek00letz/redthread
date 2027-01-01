@@ -80,9 +80,14 @@ public struct IncomingReader {
         return item
     }
 
-    public func subject(on board: NSPasteboard) -> Subject? {
-        guard let words = board.string(forType: subjectType)?.split(separator: " ", maxSplits: 1), words.count == 2, words[0] == "\(book)" else { return nil }
-        return try? Subject(json: .string(ExactString(String(words[1]))), place: "clipboard")
+    public func subject(on board: NSPasteboard) -> Subject? { subjects(on: board).first }
+
+    /// Several rows can be dragged at once.
+    private func subjects(on board: NSPasteboard) -> [Subject] {
+        (board.pasteboardItems ?? []).compactMap { item in
+            guard let words = item.string(forType: subjectType)?.split(separator: " ", maxSplits: 1), words.count == 2, words[0] == "\(book)" else { return nil }
+            return try? Subject(json: .string(ExactString(String(words[1]))), place: "clipboard")
+        }
     }
 
     /// Whether a file or a picture comes in, and not words, which a note could take for itself.
@@ -124,7 +129,8 @@ public struct IncomingReader {
 
     /// The best of what is offered. Words come before a picture of the same words, which many apps offer beside them.
     public func read(_ board: NSPasteboard) -> [Incoming] {
-        if let subject = subject(on: board) { return [.subject(subject)] }
+        let subjects = subjects(on: board)
+        if !subjects.isEmpty { return subjects.map(Incoming.subject) }
         let files = files(on: board)
         if !files.isEmpty { return files.compactMap(Self.read) }
         let notes = (board.pasteboardItems ?? []).compactMap { $0.string(forType: noteType) }

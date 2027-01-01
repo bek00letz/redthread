@@ -4,6 +4,7 @@ import ProjectEditor
 import ProjectModel
 import ProjectSession
 import StoryReading
+import StoryTime
 
 /// The pinboard in the window of a project: opening it in the page's place and going back, its row in the sidebar, and what
 /// it has to know of the rest of the app. What it shows and does itself is in the package `PinboardPage`.
@@ -92,12 +93,14 @@ final class Pinboard: PinboardGuide {
 
     func subject(of owner: NoteOwner) -> Subject { (split?.contents ?? Contents(session.project)).subject(of: owner, in: session.project) }
 
-    func show(_ row: ContentsItem.ID) { if let subject = subject(of: row) { show(subject) } }
+    func show(_ rows: Rows) { show(rows.outermost.compactMap { subject(of: $0.id) }) }
 
-    func show(_ subject: Subject) {
+    func show(_ subject: Subject) { show([subject]) }
+
+    private func show(_ subjects: [Subject]) {
         split?.editor?.finishTyping()
         do {
-            guard let pin = try desk.show(subject) else { return NSSound.beep() }
+            guard let pin = try desk.show(subjects).first else { return NSSound.beep() }
             open(showing: pin)
         } catch { NSSound.beep() }
     }
@@ -139,7 +142,7 @@ final class Pinboard: PinboardGuide {
     func open(_ subject: Subject) {
         guard let split else { return }
         switch subject.form {
-        case .item: split.showCard(of: ItemID(subject.uuid))
+        case .item: split.showCard(of: .item(ItemID(subject.uuid)))
         case .section: split.open(.section(SectionID(subject.uuid)), isClick: true)
         case .scene:
             let scene = SceneID(subject.uuid)
@@ -156,16 +159,14 @@ extension ProjectSplitController {
     @objc func togglePinboard(_ sender: Any?) { if pinboard.isOpen { leaveCover() } else { pinboard.open() } }
 
     @objc func showRowOnPinboard(_ sender: Any?) {
-        guard let row = (sender as? NSMenuItem)?.representedObject as? ContentsItem.ID else { return }
-        pinboard.show(row)
+        pinboard.show(rows(for: sender))
     }
 
     /// Beside the pinboard, where things can be dropped on it. The keyboard stays there.
-    func showCard(of id: ItemID) {
+    func showCard(of who: Who) {
         guard inspector.people.reader != nil else { return NSSound.beep() }
-        inspector.show(.people)
-        if !isInspectorShown { toggle(.inspector) }
-        inspector.people.openCard(id)
+        openInspector(at: .people)
+        inspector.people.openCard(who)
     }
 
     /// Whether a command can be used now that has to do with the pinboard. Nil for every other.

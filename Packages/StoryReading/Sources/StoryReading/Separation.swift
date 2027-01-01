@@ -289,7 +289,7 @@ extension Project {
             // Who is pointed at without a name is told apart from whoever has it.
             let name = decision.kind == .mention && !isFirst ? nil : name
             _ = addDecision(
-                decision.kind, about: [.item(one)], passages: decision.passages, answer: decision.answer, names: name.map { [ExactString($0)] } ?? [],
+                decision.kind, about: decision.subjects.map { $0.form == .item ? .item(one) : $0 }, passages: decision.passages, answer: decision.answer, names: name.map { [ExactString($0)] } ?? [],
                 in: decision.world ?? (name == nil ? nil : decision.passages.first.map { world(ofBlock: $0.block) }), comesBack: decision.comesBack,
                 isReal: decision.isReal, conclusions: decision.conclusions, ids: &ids
             )

@@ -5,6 +5,7 @@ import ProjectModel
 import StoryCards
 import StoryFacts
 import StoryReading
+import StoryTime
 
 /// The card of one person or place, in the place of the list: what the author knows and can write there, then what the book says,
 /// then the names. All of it scrolls as one, and only a question stays below.
@@ -19,8 +20,8 @@ final class CardPage: NSViewController {
     var onOpen: (ItemID) -> Void = { _ in }
     /// Shows every place a name stands at.
     var onFind: (String) -> Void = { _ in }
-    /// Says whom this one is the same as, from a choice that opens beside this.
-    var onSameAs: (ItemID, _ beside: NSView, NSRect) -> Void = { _, _, _ in }
+    /// Asks who it is: whom this one is the same as, or who the narrator is. The choice opens beside this.
+    var onChoose: (StoryCard.Correction.Answer, _ beside: NSView, NSRect) -> Void = { _, _, _ in }
     /// To the page, to write there.
     var onLeave: () -> Void = {}
     var onCorrect: (StoryCard.Correction.Answer) -> Void = { _ in }
@@ -71,7 +72,7 @@ final class CardPage: NSViewController {
     required init?(coder: NSCoder) { nil }
 
     /// Whom something can belong to. Nobody, as long as the author hasn't said if this is a person or a place.
-    private var subject: Subject? { card.flatMap { isGone || $0.kinds.isEmpty ? nil : .item($0.id) } }
+    private var subject: Subject? { card.flatMap { isGone || $0.kinds.isEmpty ? nil : $0.item.map(Subject.item) } }
 
     override func loadView() {
         back.show("People and places")
@@ -152,12 +153,10 @@ final class CardPage: NSViewController {
         ownPins.show(subject, named: new.name)
         // Where there is nothing yet, it says how something comes there.
         let hasFacts = new.rows.contains { row in
-            switch row { case .words(let words): words.name == nil; case .card, .lost: true; case .heading, .note: false }
+            switch row { case .words(let words): words.name == nil; case .card, .lost: true; case .heading, .note, .scene, .away, .allScenes: false }
         }
         let canAdd = !hasFacts && subject != nil && desk.session.isEditable
-        // How often a single name is there has no heading of its own, and what the author wrote is above it now.
-        let isBare = if case .words(let first)? = new.rows.first { first.name != nil } else { false }
-        list.show((isBare ? [.heading("In the book")] : []) + new.rows + (canAdd ? [.note("To add one, select words on the page and right-click them.")] : []), isAnother: isAnother)
+        list.show(new.rows + (canAdd ? [.note("To add one, select words on the page and right-click them.")] : []), isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
         ask(new, isAtOnce: isAnother)
         if hadKeyboard, !foot.focus() { focus() }
@@ -198,12 +197,24 @@ final class CardPage: NSViewController {
 
     func focus() { if !list.focus() { view.window?.makeFirstResponder(back) } }
 
-    /// Of a fact that the book says several times, the place that was shown last.
+    /// Shows all scenes, or only a few again.
+    var onAllScenes: (Bool) -> Void = { _ in }
+
+    /// Of a fact that the book says several times, the place that was shown last. Of a scene, which one.
     private var seen: (row: StoryCard.Row.ID, place: Int)?
 
-    /// The next place where the book says the same, or the one before. After the last comes the first again.
+    /// The next place where the book says the same, or the one before. From a scene it is the next scene they are in. After the last
+    /// comes the first again.
     /// - Returns: false if there is none.
     func step(_ isForward: Bool) -> Bool {
+        if !isGone, let card, case .scene(let id)? = seen?.row, let now = card.scenes.firstIndex(where: { $0.id == id }) {
+            let next = card.scenes[(now + (isForward ? 1 : card.scenes.count - 1)) % card.scenes.count]
+            seen = (.scene(next.id), 0)
+            // It may be one that isn't on the card.
+            if card.rows.contains(where: { $0.id == .scene(next.id) }) { list.choose(.scene(next.id)) }
+            onGo(next.place, true)
+            return true
+        }
         let words = card?.rows.lazy.compactMap { if case .words(let words) = $0, words.id == self.seen?.row { words } else { nil } }.first
         guard !isGone, let words, let seen, !words.alsoAt.isEmpty else { return false }
         let places = [words.place] + words.alsoAt, next = (seen.place + (isForward ? 1 : places.count - 1)) % places.count
@@ -225,7 +236,11 @@ final class CardPage: NSViewController {
             seen = (words.id, 0)
             onGo(words.place, isDone)
         case .card(let id, _, _): if isDone { onOpen(id) }
-        case .heading, .note, .lost: break
+        case .scene(let scene):
+            seen = (row.id, 0)
+            onGo(scene.place, isDone)
+        case .allScenes(_, let areShown): if isDone { onAllScenes(!areShown) }
+        case .heading, .note, .lost, .away: break
         }
     }
 
@@ -246,11 +261,19 @@ final class CardPage: NSViewController {
             let cell = cell(.card)
             cell.show(name, "", tip: name) { [weak self] in self?.go(row, true) }
             return cell
+        case .scene(let scene):
+            let cell = cell(.quote)
+            cell.show(scene.text, scene.line, tip: scene.text, isFading: scene.place.isBeingReadAgain) { [weak self] in self?.go(row, true) }
+            return cell
+        case .allScenes(let count, let areShown):
+            let cell = cell(.line)
+            cell.show(areShown ? "Fewer scenes" : "All \(count) scenes", "") { [weak self] in self?.go(row, true) }
+            return cell
         case .lost(let words):
             let cell = cell(.quote)
             cell.show(words) { [weak self] in self?.lostMenu(words) ?? [] }
             return cell
-        case .heading(let words), .note(let words):
+        case .heading(let words), .note(let words), .away(let words, _):
             var isHeading = false
             if case .heading = row { isHeading = true }
             let cell = old as? RemarkCell ?? RemarkCell(isHeading: isHeading)
@@ -263,7 +286,9 @@ final class CardPage: NSViewController {
 
     private func menu(for row: StoryCard.Row) -> [NSMenuItem] {
         switch row {
-        case .heading, .note: return []
+        case .heading, .note, .away: return []
+        case .scene: return [.doing("Go to these words") { [weak self] in self?.go(row, true) }]
+        case .allScenes(let count, let areShown): return [.doing(areShown ? "Show fewer scenes" : "Show all \(count) scenes") { [weak self] in self?.go(row, true) }]
         case .lost(let words): return lostMenu(words)
         case .card: return [.doing("Open the card") { [weak self] in self?.go(row, true) }]
         case .words(let words):
@@ -287,7 +312,7 @@ final class CardPage: NSViewController {
     }
 
     private func kinds(_ kinds: [StoryCard.Choice], _ passages: [Passage], _ conclusion: Conclusion? = nil) -> [NSMenuItem] {
-        guard let id = card?.id else { return [] }
+        guard let id = card?.item else { return [] }
         return kinds.map { choice in
             NSMenuItem.doing(choice.title, isChosen: choice.isChosen) { [weak self] in self?.onCorrect(.facts(passages.map { .fact($0, of: id, choice.kind, conclusion) })) }
         }
@@ -308,11 +333,14 @@ final class CardPage: NSViewController {
         let corrections = (card?.corrections ?? []).map { correction in
             NSMenuItem.doing(correction.title) { [weak self] in
                 guard let self else { return }
-                if case .sameAs(let id) = correction.answer { onSameAs(id, more, more.bounds) } else { onCorrect(correction.answer) }
+                switch correction.answer {
+                case .sameAs, .teller: onChoose(correction.answer, more, more.bounds)
+                default: onCorrect(correction.answer)
+                }
             }
         }
         // Who has no name of their own has no corrections either.
-        let rename = onRename.flatMap { rename in card.map { card in [NSMenuItem.doing("Rename everywhere…", symbol: "pencil") { rename(card.id) }] } } ?? []
+        let rename = onRename.flatMap { rename in card?.item.map { id in [NSMenuItem.doing("Rename everywhere…", symbol: "pencil") { rename(id) }] } } ?? []
         guard desk.session.isEditable, let subject else { return rename + corrections }
         let show = NSMenuItem.doing(Pinboard.showTitle) { [weak self] in self?.onShowOnPinboard(ItemID(subject.uuid)) }
         return rename + [show] + (corrections.isEmpty ? [] : [.separator()]) + corrections

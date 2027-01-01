@@ -13,7 +13,7 @@ Decided by the author: the worry is not how many things the app can do, but drow
 What follows from them:
 
 - **There is no "Edited" under the title.** The app saves by itself. Only a save that fails is worth a word.
-- **Spelling is marked in a pause,** never while the word or the sentence is being written. The names of the book are never marked. What is switched off in the Edit menu stays off.
+- **Spelling is marked in a pause,** never while the word or the sentence is being written. The names of the book are never marked, and a word the author ignores stays ignored in this book, until they take it back with a right click. What is switched off in the Edit menu stays off.
 - **The word count and the names of untitled scenes** follow after five seconds of rest, or at once when the author turns to the app: a click, a menu, a shortcut. Moving the pointer is no reason. A row the author adds, moves or deletes is there at once, because they did that on purpose.
 - **One bar above the page, and two kinds of message.** Words at risk come with the next pause and stay until it is solved. Only when words are being lost at that moment does a message come in the middle of a word. Everything else is news: it shows when the book is opened, or when the author turns to the app, and is gone for good at the first letter. The line being written stays where it is.
 
@@ -74,8 +74,15 @@ Decided by the author from pictures of the working app.
 
 - **A quote has quotation marks,** besides being set in and slightly smaller. The app puts them there, in the style of the text's language. The author doesn't type them, and typing them anyway never doubles them. They are part of how a quote looks everywhere: on the page, printed and exported.
 - **A letter** has a line down its side.
-- **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. ⌃⌘↑ and ⌃⌘↓ move the row that is marked in the sidebar up and down, from the sidebar and while writing. They were chosen because they mean nothing else in text. Past the end of the book the next step is Not placed, also when there is none yet, and one step up brings the row back. VoiceOver offers the same moves and "Move to Not placed" from anywhere, because not everyone can drag.
+- **Moving is dragging.** There are no menu items for moving up, down or to Not placed, neither in the menu bar nor in the menu of a row. While something is dragged, Not placed is always there to drop it on, also when it is empty. ⌃⌘↑ and ⌃⌘↓ move what is selected in the sidebar up and down, from the sidebar and while writing. They were chosen because they mean nothing else in text. Past the end of the book the next step is Not placed, also when there is none yet, and one step up brings the row back. VoiceOver offers the same moves and "Move to Not placed" from anywhere, because not everyone can drag.
 - **Deleting doesn't ask first.** Undo brings everything back.
+- **Several rows selected with Command or Shift are one thing for every command.** `Rows` decides which rows are meant and what can be done with them, and the menus, the keys, dragging and VoiceOver all ask it. A command on one of the selected rows is about all of them, and one on any other row only about that row.
+  - **All of them or none.** A command does the same to every selected row with one undo, or it is grey. Nothing is ever done to only some of them. Rename and "Open beside" make sense for one row only, so they are grey for several, and their keys do nothing.
+  - **They move as one block** and stay in their order. They can go where every one of them can: chapters into a part, scenes into a chapter, a part and a chapter only side by side. A scene and a chapter share only Not placed. A scene that stands alone there can go along with either. If other rows are between them, the first step up starts from the first of them and the first step down from the last, and then they are together. Afterwards they are still selected.
+  - **Everything can be deleted,** also the last chapter of a book. Only what can't be read stays, and then so does whatever is selected with it.
+  - **What is inside a selected row counts with that row.** A part takes its chapters along when it moves, and a chapter its scenes, also when it is deleted. Deleting a part never deletes its chapters, so those that are selected with it go, and the others stay.
+  - **Labels are for each row,** so every selected one gets it. A dash in the menu says that only some have it.
+  - The menu bar and Undo say how many: "Delete 3 chapters".
 
 ## Holes
 
@@ -106,7 +113,7 @@ Asked for by the author: everything that can be typed as a sign, such as `***`, 
 - **The same panel opens at the cursor when called,** by a shortcut or from the right-click menu, and beside the selection if there is one. It adds "New scene". It is one panel opened in two places, never a second set of controls. It works with the arrow keys, Return and Escape, and leaves the cursor where it was.
 - **It never opens by itself,** not even when text is selected. There is no "/" menu, because a slash is a character in a book.
 - The shortcut is not decided. Until the author picks one it is ⌘/, defined in one place.
-- Later the help with wording lives here too: "Another word", "Another way to say this".
+- The help with wording is called from here too, once it is switched on: "Another word", or "Another way to say this". It then stands beside the page ([MODELS.md](MODELS.md#help-with-wording)).
 - Pointing at a button shows its name and shortcut. In a narrow window the buttons stay, and the title gives way.
 
 ## Small buttons and hints
@@ -125,6 +132,7 @@ The coordinator's brief; the arrangement is a proposal the author can overrule.
 - **After a week away, one line above the page** says when they last wrote, with the button "Where was I?". It says a date and not how long that is, and it never opens anything by itself. It slides away with the first letter or once its button is pressed, because the panel says the same from then on. The View menu brings the list back at any time. The words being read stay where they are.
 - **"Where was I?" takes the place of the note** and lists three scenes at most: the name, the author's last sentences in the book's letters, and their note in the Mac's. A click goes there to write. The arrow keys only look, and Return goes there to write. "In my head" at the top, or Escape, leads back, also to where the author wrote.
 - No summary, praise, counts or streaks.
+- **Help with wording borrows the inspector's place,** and gives it back as it was. In a window without room for it, it stands below the page, which keeps its width.
 - **In a narrow window** the sidebar and the inspector take turns, and the page keeps its room for as long as it can. At 380 points the panel takes half. The find bar then has the field on a line of its own and smaller buttons below it, without the arrows: Return and the Edit menu go on to the next one.
 
 ## Two pages side by side
@@ -147,6 +155,7 @@ Decided by the author from drawings.
 - **A label is a small upright coloured mark in front of the scene's name** in the sidebar. The name keeps its full width, and names line up whether or not a scene has a label.
 - Colour is never the only sign: pointing at the mark shows the label's name, VoiceOver reads it, and the list can be filtered by it.
 - Names and colours are the author's, chosen the same way as for board kinds.
+- **A scene has one label and any number of storylines.** In the same menu, choosing another label replaces the one before, and choosing a storyline adds it. The mark shows the first. Pointing at it, VoiceOver, the ticks and the filter know all of them.
 - **Until a label is used,** there is one item, "Label", in the menus, with everything inside. The filter and its rows in the View menu come with the first label.
 - **The word count sits at the bottom of the sidebar,** small and grey: "1,240 words in this chapter", or "1,240 of 2,000" with a target. The whole line is the button, so it stays under the pointer when the words change. No progress bar and no celebration. It opens a small panel of plain numbers. A box for a target is there only where the author clicks to set one.
 
@@ -244,7 +253,7 @@ Decided by the author: cards are coloured by kind, and both kinds and colours ca
 
 Decided by the author from mockups.
 
-- **What the author knows first, then the facts, then the names.** The first is what they came for, and it has the same place on every card, however much the book says. The whole card scrolls as one, and only a question stays at the foot.
+- **What the author knows first, then the facts, then the scenes, then the names.** The first is what they came for, and it has the same place on every card, however much the book says. The whole card scrolls as one, and only a question stays at the foot.
 - **Facts** are short and labelled, each with its chapter. Clicking one goes to its sentence.
 - **What is only concluded says so.** "Short" stands in the letters of the app, not of the book, and below it "Concluded from" with the author's words. Everything else about the row is the same.
 - **In your head** is a part of the same card, for what the author knows and has not written. Each note says whether it is on the page yet.
@@ -271,7 +280,18 @@ What is there now. The notes in the author's head, rename and the boards are not
 - **People and places never opens by itself.** When a book opens, only the author's own note can be there again. The rest is opened by hand and begins with the list. The card is remembered until the book is closed.
 - **"Later" is as readable as the lines below a fact,** at least 5.7 to 1. With more contrast switched on, its words are as dark as all others and only the heading sets them apart. VoiceOver says "Later" with each. What is later is decided when the author turns to the card, so nothing changes places under their pointer. Chapters without a place in the book are neither before nor after.
 - **Dropping somebody on somebody else in the list makes them one.** The row they would join is framed and says what will happen: "Will also be called Mika". It keeps its name as the heading. Without a mouse, "This is the same person as…" is in the "…" of the card and in the menu of a right click, with everybody it can be, the likeliest first. Everything either of them had is on the one card, and what was in the author's head about both is one note. One undo takes it back, and later "“Mika” is somebody else" beside the name does. A person is never joined with a place, and somebody of unknown kind goes with either.
-- **One name is no section of the card.** It is the heading already, so below it stands only how often it is in the book and where first. From two names on, "Names" is a section at the end.
+- **Whoever tells the book by "I" has a card like everybody else.** As long as nobody knows who it is, it is called "The narrator" and comes first under People, and its line says what they tell. "This is…" in the "…" says who it is, and so does dropping somebody on it. From then on it is that person's card, with all the narrator said of themselves. "I" is never shown as a name.
+- **Who tells a chapter can be said of the chapter itself.** A right click on it in the sidebar has "Told by": whoever is likeliest, "Somebody else…" with everybody in the book and room for a new name, and "Let the app work it out". The first line says who it seems to be, or that the author said it. Nothing asks for it, and no button or mark is in sight.
+  - It is about that chapter only, also before it has any text. On the narrator's card the same answer is about all they tell.
+  - Several selected chapters, or a part, are set at once, with one undo. While several are selected the page stays.
+  - The Section menu has the same beside Rename and Delete, so it can be found without a right click. It is grey where nobody says "I", such as in a dedication, for a scene, and until the book is read.
+  - It is about who says "I". A chapter told by "she" that stays with one person is something else and has no command.
+- **"In the book" leads through the scenes somebody is in,** below the facts. Each is a sentence of the book that says what they do there, word for word, and quietly below it the chapter, where they are and who is with them. It shows the last three up to the chapter the author is in, and "All 12 scenes" shows the rest. On the card of a place it is who was there, and when.
+  - A click leads to the sentence. ⌘G and ⇧⌘G then go from scene to scene, not from word to word, also to those the card doesn't show.
+  - If they stay away for long after a scene, a quiet line says so: "Away for 7 scenes". It is no warning. What is long depends on the length of the book.
+  - Whoever is in a single scene has no such list, because where that is stands there already. Where the book isn't clear, the scene is left out: "he" alone brings nobody into one.
+  - The card and the boards are made from the same scenes (SCENES.md), so they never say different things.
+- **One name is no section of the card.** It is the heading already, so how often it is in the book and where first is the first line under "In the book". From two names on, "Names" is a section at the end.
 - **The loupe beside a line shows it in the book.** For a name it opens the list of the whole project, with every place where it is written like that, and Escape leads back to the card. The number beside the name is the number in that list. It counts the name, not the person: nobody claims to have counted "he" or "her father". For a fact it goes to the sentence, and to the next one if the book says it several times. ⌘G and ⇧⌘G do the same.
 - **The author has the last word on every line.** "…" on a fact puts it under another heading, takes it off this card, or says it was misread. "+" adds the words selected on the page, and is only there when some are. "…" beside the name says that this is a place, a person or neither.
 - **Every line in "…" beside the name is something the author says or does,** and true for anybody as long as nobody chose it. What the app suspects is a question on the card, or stands on the page that opens: "Two people called Tom".
@@ -292,15 +312,20 @@ What is there now. The notes in the author's head, rename and the boards are not
 - **A key is dots from the first letter on,** and is never shown again, only replaced. The app doesn't read or empty the clipboard.
 - **A model's trouble is never over the page.** It has no colour of alarm, no badge and no sound.
 
-## Three boards, not one
+## Four boards, not one
 
 Decided by the author. One Board entry in the sidebar, with a switch at the top. Each board answers one question, so each picture stays simple.
 
 - **People: who are they to each other?** A family tree, with a different line for ties that aren't family. Family lines always show; other ties show for the person who is picked. Someone implied but never named, such as a father, keeps an open place. Someone who has died is marked with a red X through the box and when it happened. The tree shows the point in the story being worked on, so the X appears only from that chapter. If the dead turn up later, their card has the question, for whenever the author opens it: it may be a flashback, a ghost, or a death the author knows is false. A cast without families is grouped by the scenes people share.
-  - Built so far: families, open places, other ties for whoever is picked, and the X, which is the author's word for now and has no chapter. The switch at the top of the board has People and Scenes. The map comes into it once it exists. A large cast opens at its beginning, large enough to read, and not all at once. Whoever has no tie stands apart, by how often they appear.
+  - Built so far: families, open places, other ties for whoever is picked, and the X, which is the author's word for now and has no chapter. The switch at the top of the board has People, Scenes and Storylines. The map comes into it once it exists. A large cast opens at its beginning, large enough to read, and not all at once. Whoever has no tie stands apart, by how often they appear.
   - Cards say no "Person", because everybody here is one. A word on a line is never cut.
   - A tie is set right where it is seen: the sentence first, then "That’s not right". One the book never says is added by drawing a thread from one to the other and choosing from a short list, or with an own word. Then it is the author's word, as on the card.
 - **Scenes: who is where, and with whom?** Like a subway map, with a line for each person and a stop for each scene, from left to right as the book tells it. Where lines meet, people are in the same scene. The red line is whoever is in most scenes. It says who is away for long and who stops before the book does, and never that this is wrong. Called Scenes by the author, because it isn't the plot. How it is found is in [SCENES.md](SCENES.md).
+- **Storylines: the whole book as one picture.** The author said yes to it as something to try, and isn't certain yet that this is it. So the book keeps only what would survive another drawing: which scenes are in a storyline, its name, its colour and where it comes out. What it shows and why is in [STORYLINES.md](STORYLINES.md).
+  - Chapters go down, as tall as their text is long. That is there without any work, also in a book without people, and the Board entry comes with the first words.
+  - A storyline is a line with a dot at each of its scenes and a tick where it comes out. One that doesn't runs on to "Still open". It shows and never grades, and nothing else in the app asks for storylines.
+  - A first click on a dot only picks its storyline, and the others step back. From then on there is a ring at every scene, and a click chooses. So nobody changes their book by looking at it.
+  - The names of scenes go first where there is no room, because a novel has to be seen as a whole.
 - **Map: where is everything?** Placed from what the sentences say about distance and direction. Two exact statements fix a place, vague ones only suggest an area, and the drawing shows which. Statements that can't all be true are shown together. The author can move anything by hand, and that wins. A sparse map may mean the setting isn't described yet, or that the reading missed it, so it never blames the author.
 
 ## The pinboard

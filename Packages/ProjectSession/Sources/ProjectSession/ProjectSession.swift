@@ -30,8 +30,8 @@ public final class ProjectSession {
             case pinning(PinID?)
             /// The note about a person or a place.
             case describing(ItemID)
-            /// One row of the sidebar goes up or down step by step.
-            case moving(Moved)
+            /// Rows of the sidebar go up or down step by step.
+            case moving([Moved])
 
             /// Letters, in the text, a title or a note.
             var isTyping: Bool {
@@ -119,8 +119,8 @@ public final class ProjectSession {
     /// Whether the author is writing right now. Every letter is told to it here, wherever it was typed.
     public let attention: WritingAttention
 
-    /// The names that spelling leaves alone. Empty until somebody has read the book for them.
-    public let names = KnownNames()
+    /// The words that spelling leaves alone. It has no names until somebody has read the book for them.
+    public let knownWords = KnownWords()
 
     private var ids: IdentityMaker
     private let journal: JournalKeeper
@@ -202,6 +202,7 @@ public final class ProjectSession {
             history.record(recoveredName, before: saved)
         }
         if opened.isJournalBehind { trouble = [.journalStopped] }
+        knownWords.ignored = project.wordsSpelledRight
         rememberFile()
         Readings.isWanted(opened.package.project.id, in: opened.folders)
     }
@@ -240,6 +241,7 @@ public final class ProjectSession {
         ids = IdentityMaker()
         savedProject = project
         isClosed = true
+        knownWords.ignored = project.wordsSpelledRight
     }
 
     /// Shows something else in the same place. Only for a session that looks.
@@ -293,6 +295,10 @@ public final class ProjectSession {
     /// Whether to save before this is closed. If the journal can't be written, only the file is left for everything.
     public var needsSaving: Bool { hasUnsavedChanges || !isAllInFile && trouble.contains(.journalStopped) }
 
+    /// Where whoever tells a section or a scene by "I" tells next, for when it is deleted and the author said who that is. Only
+    /// whoever reads the book knows.
+    public var nextTold: (_ place: Subject, _ after: Project) -> SectionID? = { _, _ in nil }
+
     // MARK: Hearing about changes
 
     /// Calls back after every change for as long as the owner lives.
@@ -326,6 +332,7 @@ public final class ProjectSession {
 
     private func tell(_ cause: Change.Cause, previous: Project) {
         for watch in watches { watch.look(at: project) }
+        if project.decisions != previous.decisions { knownWords.ignored = project.wordsSpelledRight }
         observers.removeAll { $0.owner() == nil }
         let change = Change(cause: cause, previous: previous)
         for observer in observers { observer.tell(change) }
@@ -374,6 +381,7 @@ public final class ProjectSession {
             return after
         }
         changed = package.namingGone(in: changed, since: previous)
+        changed.keepTellers(since: previous, ids: &ids, heir: nextTold)
         if !pictures.isEmpty {
             // All of them, or none.
             var package = package

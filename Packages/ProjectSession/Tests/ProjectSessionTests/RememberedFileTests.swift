@@ -15,6 +15,7 @@ struct RememberedFileTests {
         memory.people = PinboardPlace(x: 3, y: 4, zoom: 0.5)
         memory.scenes = PinboardPlace(x: 5, y: 6, zoom: 0.5)
         memory.board = "scenes"
+        memory.storylines = PinboardPlace(x: 7, y: 8, zoom: 0.5)
         memory.stood = [StoodAt(person: UUID(), name: "Mara", relative: "mother", x: 1, y: 2, isStranger: true)]
         memory.folding.choose(.section(SectionID(UUID())), isOpen: false)
         memory.isInspectorOpen = true

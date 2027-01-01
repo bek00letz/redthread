@@ -22,7 +22,7 @@ import Testing
         #expect(choices.line == "Read by Claude Sonnet 5.6")
         choices.add(Invented.small)
         #expect(choices.everything == .added(Invented.sonnet.id))
-        #expect(choices.working == [Invented.sonnet])
+        #expect(choices.reading == [Invented.sonnet])
 
         choices.choose(.apple, for: .names)
         #expect(choices.line == "Names by Apple’s model, ties and facts by Claude Sonnet 5.6")
@@ -36,7 +36,7 @@ import Testing
     @Test func oneThatIsNotGoodEnoughReadsChaptersOnlyWhenToldTo() {
         var choices = ModelChoices()
         choices.add(Invented.small)
-        #expect(Job.allCases.map(choices.doing) == [.added(Invented.small.id), .nobody, .nobody])
+        #expect(Job.reading.map(choices.doing) == [.added(Invented.small.id), .nobody, .nobody])
         choices.choose(.added(Invented.small.id), for: .ties)
         #expect(choices.doing(.ties) == .added(Invented.small.id) && choices.doing(.facts) == .nobody)
         #expect(choices.line == "Names and ties by GPT small, facts by plain rules")
@@ -101,8 +101,8 @@ import Testing
     /// One question at a time for each model, whatever book or job it is for.
     @Test func booksShareTheLineOfAModel() {
         let models = Bench(Invented.sonnet).models, one = models.readingModel(for: { "book-1" }), two = models.readingModel(for: { "book-2" })
-        #expect(one.access(for: .names).line === two.access(for: .names).line && Job.allCases.allSatisfy { one.access(for: $0).line === one.access(for: .names).line })
-        #expect(Job.allCases.allSatisfy { one.access(for: $0).waitsForAuthor })
+        #expect(one.access(for: .names).line === two.access(for: .names).line && ReadingJob.allCases.allSatisfy { one.access(for: $0).line === one.access(for: .names).line })
+        #expect(ReadingJob.allCases.allSatisfy { one.access(for: $0).waitsForAuthor })
         #expect(one.names?.fingerprint == two.names?.fingerprint)
     }
 

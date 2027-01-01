@@ -312,7 +312,7 @@ struct NamesakeTests {
         func list() -> [CastList.Entry] {
             CastList(reader.reading, ReadingWords(reader.reading, reader.progress, isPaused: false) { "\($0)" }) { _ in "Chapter" }.rows.compactMap(\.entry)
         }
-        let entries = people.compactMap { id in list().first { $0.id == id } }
+        let entries = people.compactMap { id in list().first { $0.item == id } }
         #expect(entries.map(\.name) == ["Tom", "Tom"] && Set(entries.map(\.line)).count == 2)
         #expect(entries[0].line.contains("red") && entries[1].line.contains("black"), "\(entries.map(\.line))")
         #expect(!list().contains { $0.name.contains("(") })

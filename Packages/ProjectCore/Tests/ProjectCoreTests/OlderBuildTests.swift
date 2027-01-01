@@ -99,6 +99,36 @@ struct OlderBuildTests {
         #expect(there.project.board == kept && there.notices == [] && there.access == .editable)
     }
 
+    @Test("Storylines: several labels on a scene, which labels are one and where they come out are all still there")
+    func withStorylines() throws {
+        var book = try PictureRoomTests.Book()
+        try book.package.project.type("The lamp went out. Nobody came.", replacing: 0..<0, in: book.chapter, ids: &book.ids)
+        let scene = try book.package.project.splitScene(at: 19, in: book.chapter, ids: &book.ids)
+        let boat = book.package.project.addLabel(name: "The boat", color: .palette("sky"), ids: &book.ids)
+        let letter = book.package.project.addLabel(name: "The letter", color: .palette("rose"), ids: &book.ids)
+        try book.package.project.setLabel(book.package.project.labels[0].id, of: .scene(scene))
+        try book.package.project.setStoryline(boat, true, of: .scene(scene))
+        try book.package.project.setEnd(of: letter, .scene(scene))
+        book.package.keepVersion(named: "With storylines", at: PictureRoomTests.start, ids: &book.ids)
+        try book.save()
+        let before = book.package.project, path = book.file.path, bytes = try contents(book.file)
+        #expect(try format(book.file).minor == 2 && older("look", path) == ["editable"])
+        try older("resave", path)
+        #expect(try contents(book.file) == bytes, "Saved by it with nothing changed, not a byte is different")
+        try older("write", path, "There", "36")
+        try older("version", path, "Made there")
+        try older("write", path, "Later", "0")
+        try older("back", path, "Made there")
+        let copy = book.folder.file("Copy")
+        try older("copy", path, copy.path)
+        for file in [book.file, copy] {
+            let opened = try ProjectPackage.open(file)
+            #expect(opened.notices == [] && opened.project.labels == before.labels)
+            #expect(opened.project.sections[book.chapter]?.scenes.map(\.header) == before.sections[book.chapter]?.scenes.map(\.header))
+            #expect(opened.project.end(of: letter) == .scene(scene) && opened.project.storylines.map(\.id) == [boat, letter])
+        }
+    }
+
     /// A book says 1.3 only for what it uses of that. Whatever it uses, the older build opens it and loses nothing.
     @Test("With pins, with chosen pages, with both or with neither", arguments: [false, true], [false, true])
     func whatIsNew(_ hasPins: Bool, _ hasPages: Bool) throws {
@@ -249,6 +279,8 @@ struct OlderBuildTests {
                     book.package.project.addDecision(kind, answer: answer, names: names, in: world, ids: &book.ids)
                 }
             }
+            // A word the spelling check ignores belongs to no world.
+            if !answers.isEmpty { book.package.project.setSpelledRight("asleep", ids: &book.ids) }
             try book.save()
             return book
         }
@@ -256,7 +288,7 @@ struct OlderBuildTests {
 
         var answered = try book(kinds)
         let kept = answered.package.project.decisions, file = answered.file.appending(path: "decisions.json"), before = try Data(contentsOf: file)
-        #expect(try kept.count == kinds.count * 3 && format(answered.file) == FormatVersion(major: 1, minor: 2))
+        #expect(try kept.count == kinds.count * 3 + 1 && format(answered.file) == FormatVersion(major: 1, minor: 2))
         // The same people and the same questions as without them. An answer it does know makes a difference.
         let plain = try read(book([]))
         #expect(plain.contains { $0.hasPrefix("asks who") }, "\(plain)")
@@ -307,6 +339,39 @@ struct OlderBuildTests {
             // The same words, further on by what it wrote before them.
             #expect(new.passages.map(\.quote) == [words.quote] && new.passages.allSatisfy { project.stillReads($0) && $0.range.lowerBound > 12 })
         }
+    }
+
+    /// Who tells a chapter by "I" hangs on chapters and scenes and not on words. To it that is a kind it doesn't know.
+    @Test("What the author said of who tells the book is there again when it has saved, kept a version and gone back to it")
+    func tellers() throws {
+        func book(_ isSaid: Bool) throws -> PictureRoomTests.Book {
+            var book = try PictureRoomTests.Book()
+            let world = try #require(book.package.project.worlds.first).id, ada = Subject.item(book.ids.make())
+            try book.package.project.type("I rowed until the bells. Nobody saw Ada Hale but me. I, Ada Hale, tell it. ", replacing: 0..<0, in: book.chapter, ids: &book.ids)
+            let end = try #require(book.package.project.sections[book.chapter]).plainText.utf16.count
+            let scene = Subject.scene(try book.package.project.splitScene(at: end, in: book.chapter, ids: &book.ids))
+            if isSaid {
+                book.package.project.addDecision(.toldBy, about: [.section(book.chapter), ada], names: ["Ada Hale"], in: world, ids: &book.ids)
+                book.package.project.addDecision(.toldApart, about: [scene, .section(book.chapter)], ids: &book.ids)
+                book.package.project.addDecision(.toldBy, about: [scene, ada], ids: &book.ids)
+            }
+            try book.save()
+            return book
+        }
+        func read(_ book: PictureRoomTests.Book) throws -> [String] { try older("read", book.file.path, book.folder.file("Work").path) }
+        var said = try book(true)
+        let kept = said.package.project.decisions, path = said.file.path, bytes = try contents(said.file)
+        #expect(try kept.count == 3 && format(said.file) == FormatVersion(major: 1, minor: 2))
+        #expect(try older("look", path) == ["editable"] && read(said) == read(book(false)), "It reads them as nothing at all")
+        try older("resave", path)
+        #expect(try contents(said.file) == bytes)
+        try older("write", path, "There", "90")
+        try older("version", path, "Made there")
+        try older("write", path, "Later", "0")
+        try older("back", path, "Made there")
+        try said.reopen()
+        #expect(said.package.notices == [] && said.package.project.decisions == kept)
+        #expect(said.package.project.sections[said.chapter]?.plainText.contains("There") == true)
     }
 
     @Test("Every awkward board leaves the book open to it, and it leaves every awkward board as it was", arguments: try! ["odd", "broken"].flatMap { folder in

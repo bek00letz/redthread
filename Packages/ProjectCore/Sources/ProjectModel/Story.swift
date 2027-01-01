@@ -123,10 +123,19 @@ public struct Decision: Hashable, Sendable, Identifiable {
         public static let related: Kind = "related"
         public static let notRelated: Kind = "not-related"
 
+        // Who tells the book by "I". They hang on sections and scenes and not on words, so they hold however those are rewritten.
+        /// Whoever tells the sections and scenes among the subjects is the item among them, and with it whatever else the same one tells.
+        public static let toldBy: Kind = "told-by"
+        /// Somebody else tells the subjects.
+        public static let toldApart: Kind = "told-apart"
+
         /// The subject has died. The author says so; nothing in the book is read for it.
         public static let died: Kind = "died"
         /// Where the author put the subject on a board that draws itself. `answer` says which board and where on it.
         public static let standsAt: Kind = "stands-at"
+
+        /// One word, in `names`, that is spelled the way the author wants, wherever it stands in the book. So it has no world.
+        public static let spelledRight: Kind = "spelled-right"
 
         // What the words in one passage say. Whoever is the subject may not be an item of the project yet; `names` then
         // holds what they are called.
@@ -173,7 +182,7 @@ public struct Decision: Hashable, Sendable, Identifiable {
     /// Words the decision is about wherever they are written, in the order its kind gives them.
     /// They follow a rename, not a change to one place in the text.
     public var names: [ExactString]
-    /// Where the names mean this. Set whenever there are names.
+    /// Where the names mean this. Set whenever there are names, unless they are only words and nobody's name.
     public var world: WorldID?
     /// The day on the author's calendar from which a question may be asked again.
     public var comesBack: CalendarDay?

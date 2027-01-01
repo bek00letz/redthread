@@ -32,6 +32,8 @@ final class ProjectSplitController: NSSplitViewController {
     private(set) lazy var find = FindController(self)
     /// Another name everywhere, in the same place.
     private(set) lazy var renaming = RenameController(self)
+    /// Other words for some on the page, in the inspector's place.
+    private(set) lazy var wording = WordingBeside(self)
     private var sidebarItem: NSSplitViewItem?
     var pageItem: NSSplitViewItem?
     private var inspectorItem: NSSplitViewItem?
@@ -106,8 +108,9 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.onOpen = { [weak self] item, isClick in self?.open(item, isClick: isClick) }
         sidebar.onFold = { [weak self] folding in self?.session.memory.folding = folding }
         sidebar.onName = { [weak self] item, title in self?.rename(item, to: title) }
-        sidebar.onDelete = { [weak self] item in self?.delete(item) }
-        sidebar.moves = { [weak self] id in self?.moves(id) }
+        sidebar.onDelete = { [weak self] in if let self { delete(rows()) } }
+        sidebar.mayName = { [weak self] id in self?.session.canChange(id) ?? false }
+        sidebar.carried = { [weak self] id in self.flatMap { $0.session.isEditable ? $0.rows(at: id) : nil } }
         sidebar.takesWords = { [weak self] drag in self?.source(of: drag)?.canSetLoose ?? false }
         sidebar.onWords = { [weak self] drag in
             guard let self, let page = source(of: drag) else { return false }
@@ -115,13 +118,14 @@ final class ProjectSplitController: NSSplitViewController {
             showLoose(holders)
             return !holders.isEmpty
         }
-        sidebar.onMove = { [weak self] moves, slot in self?.move(moves, to: slot) }
+        sidebar.onMove = { [weak self] rows, slot in self?.move(rows, to: slot) }
         sidebar.spokenMoves = { [weak self] id in self?.spokenActions(id) ?? [] }
         sidebar.onOpenBeside = { [weak self] item in self?.openBeside(item) }
         sidebar.outline.onLeaveBeside = { [weak self] in self?.openChosenBeside() }
         sidebar.onLeave = { [weak self] in self?.focusText() }
         sidebar.labels = { [weak self] in self?.session.project.labels ?? [] }
         sidebar.usesLabels = { [weak self] in self?.usesLabels ?? false }
+        sidebar.tellers = { [weak self] id in self.map { $0.tellerItems($0.rows(at: id)) } ?? [] }
         sidebar.footer.filters = { WritingMenu.filters(session.project.labels) }
         sidebar.footer.onShowAll = { [weak self] in self?.show(only: nil) }
         words.name = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
@@ -167,7 +171,9 @@ final class ProjectSplitController: NSSplitViewController {
     func fitSidebar() {
         // They are on their way. Where that ends is looked at again when they get there.
         guard inspectorItem != nil, view.bounds.width > 0, !areSidesMoving else { return }
+        wording.chooseSide()
         let widths = fit.fitted(in: view.bounds.width, page: pageRoom)
+        wording.takePlace(isBeside: widths[.inspector] != nil)
         fittedWidth = view.bounds.width
         // The second page goes before the sides come, and comes when they are out of the way.
         if !fit.showsSecondPage { pages?.showOther(false) }
@@ -288,6 +294,8 @@ final class ProjectSplitController: NSSplitViewController {
             if item.isCollapsed {
                 if wasShown { fit.hide(side, in: view.bounds.width, page: pageRoom) }
                 shownSides.remove(side)
+                // Dragged away with everything in it.
+                if side == .inspector { wording.close() }
             } else {
                 if !wasShown { fit.show(side, in: view.bounds.width, page: pageRoom) }
                 shownSides.insert(side)
@@ -325,6 +333,12 @@ final class ProjectSplitController: NSSplitViewController {
         guard !isSidebarShown else { return }
         fit.lend(.sidebar, in: view.bounds.width, page: pageRoom)
         fitSidebar()
+    }
+
+    /// Whether the inspector would be there if nothing was done about it.
+    var wouldShowInspector: Bool {
+        var next = fit
+        return next.fitted(in: view.bounds.width, page: pageRoom)[.inspector] != nil
     }
 
     func giveSidebarBack() {
@@ -398,6 +412,7 @@ final class ProjectSplitController: NSSplitViewController {
             inspector.jotting.textSize = size
             inspector.lastPlaces.textSize = size
             inspector.people.textSize = size
+            wording.textSize = size
             pinboard.textSize = size
             board.textSize = size
             asking.textSize = size
@@ -467,6 +482,7 @@ final class ProjectSplitController: NSSplitViewController {
     func authorMoved() {
         followCaret()
         find.pageMoved()
+        wording.authorMoved()
         rememberSoon()
     }
 
@@ -558,6 +574,6 @@ final class ProjectSplitController: NSSplitViewController {
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        isCoveredCommandAvailable(item) ?? isPinboardCommandAvailable(item) ?? isBoardAvailable(item) ?? isAskingAvailable(item) ?? isReadingAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
+        isCoveredCommandAvailable(item) ?? isPinboardCommandAvailable(item) ?? isBoardAvailable(item) ?? isAskingAvailable(item) ?? isReadingAvailable(item) ?? isAvailable(item) ?? isPageCommandAvailable(item) ?? isWordingAvailable(item) ?? isFindAvailable(item) ?? super.validateUserInterfaceItem(item)
     }
 }

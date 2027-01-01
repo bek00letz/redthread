@@ -114,6 +114,11 @@ struct ComingInTests {
         #expect(table.desk.reader.read(board) == [.subject(table.ilse)] && table.desk.reader.canRead(board))
         let other = IncomingReader(type: "test.fragment", book: ProjectID(UUID()))
         #expect(!other.canRead(board) && other.read(board).isEmpty && other.subject(on: board) == nil)
+        // Several rows of a list come as several cards, with one undo.
+        let several = table.clipboard { $0.writeObjects([table.ilse, table.scene].map(table.desk.reader.item)) }
+        #expect(table.desk.reader.read(several) == [.subject(table.ilse), .subject(table.scene)] && other.read(several).isEmpty)
+        #expect(try table.desk.show([table.ilse, table.scene]).count == 2 && table.pins.count == 2)
+        #expect(table.session.undo() && table.pins.isEmpty)
         // And whoever is not in the book is not pinned.
         #expect(throws: EditError.self) { try table.desk.show(Subject(form: .item, uuid: UUID())) }
         #expect(table.pins.isEmpty && table.undos.isEmpty)

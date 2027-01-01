@@ -1,12 +1,14 @@
 import AppKit
 import XCTest
 
-/// The board of the book's people: it is there once somebody is, draws itself, and leads to a card and to the words of the book.
+/// The boards of the book: they are there once there is something to see, draw themselves, and lead to a card and to the words of the book.
 /// Every word is invented.
 final class BoardTests: AppTestCase {
     private var window: XCUIElement { app.windows.firstMatch }
     private var board: XCUIElement { window.layoutAreas["People"].firstMatch }
     private var scenes: XCUIElement { window.layoutAreas["Scenes"].firstMatch }
+    private var storylines: XCUIElement { window.layoutAreas["Storylines"].firstMatch }
+    private func part(_ words: String) -> XCUIElement { storylines.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
     private var entry: XCUIElement { window.buttons["BoardRow"].firstMatch }
     private var card: XCUIElement { window.tables["Card"].firstMatch }
     private var book: String { wholeBook }
@@ -31,9 +33,48 @@ final class BoardTests: AppTestCase {
 
     func testAnEmptyBookHasNoBoard() {
         launch("board nobody")
+        XCTAssertFalse(entry.exists, "Nothing is in the book, so the sidebar says nothing of a board")
         app.typeText("It rained. ")
-        wait("The words are there") { self.text.contains("It rained. ") }
-        XCTAssertFalse(entry.exists, "Nobody is in the book, so the sidebar says nothing of a board")
+        assertComes(entry, "The entry, with the first words, though nobody is in them")
+        entry.click()
+        assertComes(storylines, "The book as one picture")
+        keep("Board, a book without people")
+        escape()
+        assertGoes(storylines, "The board")
+    }
+
+    /// Named, filled, brought to its end and taken back, all without leaving the board.
+    func testAStorylineFromItsNameToItsEnd() {
+        launch("board storylines", ["RehearsalSample": "cast"])
+        assertComes(entry, "The entry")
+        openBoard()
+        window.radioButtons["Storylines"].firstMatch.click()
+        assertComes(storylines, "The storylines")
+        part("New storyline…").click()
+        let field = window.textFields["StorylineName"].firstMatch
+        assertComes(field, "The field for its name")
+        app.typeText("Whose key?\r")
+        assertGoes(field, "The field")
+        assertComes(part("Whose key?"), "The storyline")
+        let ring = part("not in Whose key?")
+        assertComes(ring, "A ring at every scene")
+        ring.click()
+        let end = part("It comes out here")
+        assertComes(end, "What else can be said of this scene")
+        keep("Board, a storyline with one scene")
+        end.click()
+        assertComes(part("it comes out here"), "The tick")
+        for _ in 0..<2 { app.typeKey("z", modifierFlags: .command) }
+        assertGoes(part(", in Whose key?"), "The scene, with two undos")
+        // With the keyboard: to the first scene, across to its ring, and on.
+        escape()
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        assertComes(part(", in Whose key?"), "The scene is in it")
+        part(", in Whose key?").rightClick()
+        choose(inOpenMenu: NSPredicate(format: "title BEGINSWITH 'Go to this'"), "The way to the scene")
+        assertGoes(storylines, "The board")
     }
 
     func testItDrawsItselfAndEscapeLeadsBack() {
@@ -88,7 +129,9 @@ final class BoardTests: AppTestCase {
         ilse.click()
         assertComes(card, "Their card in the panel")
         XCTAssertTrue(scenes.exists, "Beside the board")
-        // To the people by the menu, and back with the keyboard.
+        // On to the storylines and the people by the menu, and back with the keyboard.
+        choose("View", "Go to other board")
+        assertComes(storylines, "The storylines")
         choose("View", "Go to other board")
         assertComes(board, "The people")
         app.typeKey("b", modifierFlags: [.command, .option])

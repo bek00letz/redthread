@@ -2,7 +2,7 @@
 
 Status: decided by the author, and built except for the author's own moves. A line is a person and a stop is a scene. It is called Scenes and not Plot, because it shows who is where with whom, and that isn't what a book is about. Storylines get a board of their own, which is only proposed: [STORYLINES.md](STORYLINES.md). The pictures the author chose from are `built-plot-*.png`, kept outside the repository, and the book in them is invented.
 
-What is decided is in [DESIGN.md](DESIGN.md#three-boards-not-one): one entry "Board" with a switch, lines like a subway map, chapters from left to right, drawn from the book and not by the author.
+What is decided is in [DESIGN.md](DESIGN.md#four-boards-not-one): one entry "Board" with a switch, lines like a subway map, chapters from left to right, drawn from the book and not by the author.
 
 ## The three choices, and why
 
@@ -32,7 +32,7 @@ A book too long for scenes opens with chapters as stops, and shows its scenes wh
 
 Plain rules, no model. It uses what is already read, and keeps nothing of its own.
 
-- **Somebody is in a scene** if the story itself names them there at least twice. Speech, letters, dreams and memories don't count, so who is only talked about has no stop. Where the reading isn't sure who is meant, there is no stop, and the question stays on the card.
+- **Somebody is in a scene** if the story itself names them there twice, or tells once that they do something: "In the morning Ilse walked down to Vell." Having, being, not doing and living somewhere are not enough, and neither is a "he" or "she". Speech, letters, dreams and memories don't count, so who is only talked about has no stop. Where the reading isn't sure who is meant, there is no stop, and the question stays on the card.
 - **Lines meet** where two people are in the same scene. This doesn't claim that they speak to each other.
 - **Who gets a line:** whoever is in two scenes or more, at most eight at first. The others are one row, "41 more people", and picking one brings out their line. If there is only one, the row says "Show Perrin Quill" and does that at once.
 - **The red line** is whoever is in the most scenes, if that is at least half of them. Otherwise there is none.
@@ -41,7 +41,7 @@ Plain rules, no model. It uses what is already read, and keeps nothing of its ow
 
 Tried on *Pride and Prejudice*, with each chapter as one scene: 48 people are named twice in some chapter, 30 of them in three or more. Mr. Collins is away for 21 chapters, Lady Catherine for 18. Some people still have two lines because the book gives them two names, which the author can already set right on the card.
 
-**What it can't know yet:** the "I" of a book is somebody new in each chapter for the reading. Until that is solved, a book told by "I" has no line for its narrator.
+**A book told by "I" has a line for its narrator.** It is "The narrator" until the book or the author says who that is, and then it is the line of that person. A chapter of which nobody can say who tells it has no stop on any narrator's line.
 
 ## Every kind of book
 
@@ -80,7 +80,7 @@ It can be tried: "Board" in the sidebar, and "Scenes" in the switch at its top. 
 
 **Built:**
 
-- `BookReading.scenes()`: the one answer to who is in a scene. In a scene is whoever speaks in it, or is named by the story twice and once as themselves. What people say, write, dream or remember brings nobody. In a script the action decides, and a voice-over brings nobody. Where a name may be somebody else's, nobody is said to be away.
+- `BookReading.scenes()`: the one answer to who is in a scene. In a scene is whoever speaks or does something in it, or is named by the story twice and once as themselves. What people say, write, dream or remember brings nobody. In a script the action decides, and a voice-over brings nobody. Where a name may be somebody else's, nobody is said to be away.
 - The package `ScenesBoard`. `ScenesCast` says who has a line and what the stops are, `ScenesLayout` where the lines go and knows nothing of a book, and `ScenesBoardController` is the page. All of it is worked out from the reading, only while it is seen, and nothing is stored in the book.
 - `StoryBoards` holds the boards and the switch. The window remembers which one was seen last, and where. "Go to other board" in the View menu, ⌥⌘B, does the same from the keyboard.
 - The words of a stop or of an absence are on the same paper as on People (`TiePaper`).
@@ -92,21 +92,26 @@ It can be tried: "Board" in the sidebar, and "Scenes" in the switch at its top. 
 
 - The author's moves. Where a row stands fits the decision `stands-at` with a board called "scenes". The red line and hiding need a decision kind of their own, which then also belongs in `isForReading`, in FORMAT.md and in the tests with older versions. Whoever is brought out from the others is there only until the board is closed.
 
-## The narrator, open
+## The narrator
 
-Agreed, and nothing of it is built. Today `Who.narrator` holds for one section only.
+`Narration` in StoryFacts is the one place that decides which parts of the book are told by "I", and by whom. The board, the cards, the facts and the ties ask it.
 
-1. One place decides, after StoryTime, which chapters are told by "I" and which of them have one narrator. The board only asks it.
-2. One narrator for the book, unless the book speaks against it. Chapters told by "she" don't matter. Against it speak: a title with a name, a role or words like "continued by", the heading of a letter or a diary, and the narrator of one chapter being named as somebody else in another. Then each stands apart, and after an interruption it goes back to the first one. Where a narrator changes without any heading, only what the facts give for certain counts.
-3. "My name is Tobin" makes it likely who it is. Otherwise line and card say "The narrator".
-4. On that card the author can say "This is…" and "Somebody else tells this chapter". Once each, one undo, never asked for.
-5. "I" is never a name, so renaming doesn't touch it. It must not get into `entity.mentions`.
+- **Who is the "I"?** A chapter needs enough "I", "me" and "my" outside speech. With a few, nobody can say: it may be mostly a letter, very short, or a thought in a chapter told by "she". The numbers and where they come from stand beside them in the code. Where speech has no marks, or the language has no word list, nothing is said either.
+- **One narrator for the book,** unless the book speaks against it. Chapters told by "she" don't matter. Against it speak a title with a name or a role, as in "told by the doctor", the heading of a letter or a diary, and a narrator who is somebody else in another chapter. Then each stands apart, and after an interruption it goes back to the first one.
+- **The book may say who it is:** by a title, by "My name is Ilse", or because somebody is spoken to by name again and again where the "I" answers. For that they have to be answered for at least twice, three times as often as anybody else, and never be named as somebody else in those chapters.
+- **All that is said of the "I" belongs to one person,** in every chapter they tell.
+- **The author has the last word,** on the card: "This is…", "Somebody else is the narrator…" and "Somebody else tells Chapter 16". The last is there when they work in that chapter. Or on the chapter: "Told by" in its menu in the sidebar and in the Section menu, which is about that chapter only and may come before its text. Then no number of "I" is needed, and the first one is theirs. Nothing of it is ever asked. FORMAT.md says how the answers are kept (`told-by`, `told-apart`) and what becomes of them when chapters are split, joined, moved or deleted.
+- **"I" is never a name.** It is in no entity, so renaming can't reach it.
 
-**To settle while building:**
+Tried on two novels told by "I". In *Treasure Island* Jim Hawkins is found as the one who tells 31 chapters, and somebody without a name tells chapters 16 to 18, as the titles say. In *Dracula* seven people tell, and of 29 parts nobody is claimed to.
 
-- How many "I", "me" and "my" outside speech make a narrator. Seen so far, for 1,000 words: 57 and 44 in two chapters told by "I", at most 11 in invented stories, none in two novels told by "she". In between, no claim. The reasons have to be written down: a short chapter, one that is mostly a letter, one that changes between "I" and "she".
-- Speech with dashes or without any marks would count as telling. Look at what StoryTime does there, and make no claim where it can't tell. The same for languages without a word list, which today is every one but English.
-- The answer is meant to be kept as the decision `mention` on one "I". Test what happens when that sentence is deleted or rewritten, when the chapter is moved or split, and when the book goes back to a version. It must not be lost in silence. If `mention` can't do that, ask before the format changes.
-- "We" as a narrator is left out.
+**Not there yet:** whose eyes a chapter told by "she" sees through, which is another question than who tells it. Saying it of a single scene, which the format already allows. "We" as a narrator.
 
-The order: 1 to 3 with the line on Scenes, then the card with 4, then the facts of all chapters on that card. *Treasure Island* and *Dracula* may be used for measuring. They lie outside the repository and stay there. In *Treasure Island* the doctor tells chapters 16 to 18, and the titles say so by role; chapter 19 goes back to the first narrator.
+## Following somebody on their card
+
+"In the book" on a card has the scenes of `BookReading.follow(_:)`, which is made of `scenes()` alone: the book's words, the chapter, where it is and who is there, and a long absence between them. The last three up to where the author works are shown, and the rest on request. ⌘G goes from scene to scene. How it looks is in DESIGN.md.
+
+**Left to do:**
+
+- The check with older builds and the window tests run on GitHub. The window tests for the narrator, for who tells a chapter, for the scenes on a card and for several selected rows are built, but this work never saw them run.
+- "Her father" brings nobody into a scene yet.

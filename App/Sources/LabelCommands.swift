@@ -13,10 +13,10 @@ extension ProjectSplitController {
 
     /// From a menu item that carries a `RowLabel`.
     @objc func setRowLabel(_ sender: Any?) {
-        guard let choice = (sender as? NSMenuItem)?.representedObject as? RowLabel, let item = target(sender),
-              session.canChange(item.id) else { return NSSound.beep() }
+        guard let choice = (sender as? NSMenuItem)?.representedObject as? RowLabel, case let rows = rows(for: sender),
+              session.canChange(rows) else { return NSSound.beep() }
         editor?.finishTyping()
-        do { try session.setLabel(choice.label, of: item.id, at: editor?.selection) } catch { NSSound.beep() }
+        do { try session.chooseLabel(choice.label, of: rows.all.map(\.id), at: editor?.selection) } catch { NSSound.beep() }
     }
 
     @objc func editLabels(_ sender: Any?) {
@@ -52,9 +52,9 @@ extension ProjectSplitController {
     func isLabelAvailable(_ item: NSMenuItem) -> Bool {
         switch item.representedObject {
         case let choice as RowLabel:
-            let row = target(item)
-            item.state = row != nil && row?.label?.id == choice.label ? .on : .off
-            return row.map { session.canChange($0.id) } ?? false
+            let rows = rows(for: item)
+            item.state = rows.wear(choice.label).map { $0 ? .on : .off } ?? .mixed
+            return session.canChange(rows)
         case let label as LabelID: item.state = sidebar.filter?.id == label ? .on : .off
         default: item.state = sidebar.filter == nil ? .on : .off
         }
