@@ -98,6 +98,75 @@ struct SpellingTests {
         #expect(marks(page) == ["Kamrik’s"])
     }
 
+    /// What macOS does when the author chooses Ignore Spelling, in the menu of a right click or in the spelling panel.
+    private func ignore(_ word: String, in view: CheckedView) {
+        NSSpellChecker.shared.ignoreWord(word, inSpellDocumentWithTag: view.spellCheckerDocumentTag)
+        view.keepIgnoredWords()
+    }
+
+    private func wayBack(_ word: String, in view: CheckedView) -> NSMenuItem? {
+        view.itemToStopIgnoring(at: (view.string as NSString).range(of: word).location + 1)
+    }
+
+    @Test("A word the author ignores is the book's: its marks go everywhere at once, and every other page knows it")
+    func ignoring() throws {
+        bench.type(" Two vlenns and a vlenn’s nest.")
+        attention.turned()
+        let other = WritingView(frame: .zero)
+        other.checks(for: bench.session)
+        other.string = "The vlenn slept."
+        check(page, wrong: ["wrnog", "vlenns", "vlenn’s"])
+        check(other, wrong: ["vlenn"])
+        #expect(marks(page) == ["wrnog", "vlenns", "vlenn’s"] && marks(other) == ["vlenn"])
+        // Also while they write, for they are looking at it.
+        bench.type(" On.")
+        ignore("vlenn’s", in: page)
+        #expect(bench.session.project.wordsSpelledRight == ["vlenn"] && bench.session.undoName == "Ignore spelling")
+        #expect(marks(page) == ["wrnog"] && marks(other) == [])
+        // Every view tells macOS the same words, and one that is made later does too.
+        let later = WritingView(frame: .zero)
+        later.checks(for: bench.session)
+        for view in [page, other, later] as [CheckedView] {
+            #expect(NSSpellChecker.shared.ignoredWords(inSpellDocumentWithTag: view.spellCheckerDocumentTag) == ["vlenn"])
+        }
+        // Nothing new is no step in Undo.
+        let said = bench.session.project
+        page.keepIgnoredWords()
+        #expect(bench.session.project == said)
+    }
+
+    @Test("The spelling panel ignores for the book as well")
+    func panel() {
+        page.ignoreSpelling(NSTextField(string: "Kamrik"))
+        #expect(bench.session.project.wordsSpelledRight == ["Kamrik"])
+    }
+
+    @Test("There is a way back on an ignored word only, and Undo is another")
+    func wayBack() throws {
+        #expect(wayBack("Kamrik", in: page) == nil)
+        ignore("Kamrik", in: page)
+        #expect(wayBack("wrnog", in: page) == nil)
+        let item = try #require(wayBack("Kamrik", in: page)), action = try #require(item.action)
+        #expect(item.title == "Stop ignoring spelling")
+        _ = page.perform(action, with: item)
+        #expect(bench.session.project.wordsSpelledRight == [] && wayBack("Kamrik", in: page) == nil)
+        #expect(NSSpellChecker.shared.ignoredWords(inSpellDocumentWithTag: page.spellCheckerDocumentTag) ?? [] == [])
+        check(page, wrong: ["Kamrik"])
+        #expect(marks(page) == ["Kamrik"])
+        bench.session.undo()
+        #expect(marks(page) == [] && wayBack("Kamrik", in: page) != nil)
+        // A name is right anyway, so there is nothing to take back.
+        bench.session.knownWords.names = ["Kamrik Vole"]
+        #expect(wayBack("Kamrik", in: page) == nil)
+    }
+
+    @Test("A word with a hyphen is taken back whole")
+    func wayBackWithHyphen() throws {
+        bench.type(" The salt-vlenn slept.")
+        ignore("salt-vlenn", in: page)
+        #expect(wayBack("vlenn", in: page)?.representedObject as? String == "salt-vlenn")
+    }
+
     @Test("Notes about a scene wait as well")
     func jotting() throws {
         let editor = JottingEditor(bench.session, clipboard: bench.editor.clipboard), window = NSWindow.forTest(NSSize(width: 270, height: 400))

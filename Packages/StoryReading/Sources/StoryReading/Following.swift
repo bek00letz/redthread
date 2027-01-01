@@ -143,8 +143,9 @@ extension ProjectSection {
 }
 
 extension Decision {
-    /// Whether it can change what is read out of the book. Where somebody stands on a board can't, so moving a card reads nothing again.
-    fileprivate var isForReading: Bool { ![.standsAt, .died].contains(kind) }
+    /// Whether it can change what is read out of the book. Where somebody stands on a board can't, nor how a word is
+    /// spelled, so moving a card or ignoring a word reads nothing again.
+    fileprivate var isForReading: Bool { ![.standsAt, .died, .spelledRight].contains(kind) }
 }
 
 extension Project {

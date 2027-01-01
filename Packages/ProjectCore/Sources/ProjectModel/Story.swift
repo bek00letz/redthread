@@ -128,6 +128,9 @@ public struct Decision: Hashable, Sendable, Identifiable {
         /// Where the author put the subject on a board that draws itself. `answer` says which board and where on it.
         public static let standsAt: Kind = "stands-at"
 
+        /// One word, in `names`, that is spelled the way the author wants, wherever it stands in the book. So it has no world.
+        public static let spelledRight: Kind = "spelled-right"
+
         // What the words in one passage say. Whoever is the subject may not be an item of the project yet; `names` then
         // holds what they are called.
         /// The words say this about the subject. `answer` is what sort of fact it is.
@@ -173,7 +176,7 @@ public struct Decision: Hashable, Sendable, Identifiable {
     /// Words the decision is about wherever they are written, in the order its kind gives them.
     /// They follow a rename, not a change to one place in the text.
     public var names: [ExactString]
-    /// Where the names mean this. Set whenever there are names.
+    /// Where the names mean this. Set whenever there are names, unless they are only words and nobody's name.
     public var world: WorldID?
     /// The day on the author's calendar from which a question may be asked again.
     public var comesBack: CalendarDay?

@@ -516,7 +516,7 @@ struct AnswerTests {
 
         final class Ear { var heard = 0 }
         let ear = Ear()
-        names.observe(ear) { [unowned ear] in ear.heard += 1 }
+        names.observe(ear) { [unowned ear] _ in ear.heard += 1 }
         for (at, letter) in "Everyone liked Marrek. Marrek slept. ".enumerated() {
             try session.type(String(letter), replacing: at..<at, in: section)
             #expect(ear.heard == 0 && !names.contains("Marrek"))
@@ -527,6 +527,9 @@ struct AnswerTests {
         try session.type("It rained. ", replacing: 0..<0, in: section)
         try await wait { reader.isAtRest }
         #expect(ear.heard == 1)
+        // What the author says to ignore is no answer about the story, so nothing is read again for it.
+        try session.ignoreSpelling(of: ["vlenn"])
+        #expect(reader.isCurrent && reader.isAtRest && ear.heard == 2 && names.contains("vlenns"))
         await reader.close()
     }
 

@@ -201,6 +201,7 @@ public final class ProjectSession {
             history.record(recoveredName, before: saved)
         }
         if opened.isJournalBehind { trouble = [.journalStopped] }
+        knownWords.ignored = project.wordsSpelledRight
         rememberFile()
         Readings.isWanted(opened.package.project.id, in: opened.folders)
     }
@@ -239,6 +240,7 @@ public final class ProjectSession {
         ids = IdentityMaker()
         savedProject = project
         isClosed = true
+        knownWords.ignored = project.wordsSpelledRight
     }
 
     /// Shows something else in the same place. Only for a session that looks.
@@ -325,6 +327,7 @@ public final class ProjectSession {
 
     private func tell(_ cause: Change.Cause, previous: Project) {
         for watch in watches { watch.look(at: project) }
+        if project.decisions != previous.decisions { knownWords.ignored = project.wordsSpelledRight }
         observers.removeAll { $0.owner() == nil }
         let change = Change(cause: cause, previous: previous)
         for observer in observers { observer.tell(change) }

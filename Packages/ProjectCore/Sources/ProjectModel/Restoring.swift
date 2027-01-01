@@ -54,6 +54,8 @@ extension Project {
             default: true
             }
         }
+        // How a word is spelled is said of the book, whether or not the word is in it right now.
+        if decision.kind == .spelledRight { return decision }
         guard decision.world.map({ world in worlds.contains { $0.id == world } }) ?? true, decision.subjects.allSatisfy(isHere),
               decision.names.allSatisfy(isHere) else { return nil }
         var result = decision

@@ -27,6 +27,14 @@ public struct OwnWords: Hashable, Sendable {
     /// The known words this is a form of. Mostly one, but "Jones" is itself and may be more than one Jone.
     public func known(as written: String) -> Set<String> {
         guard !words.isEmpty else { return [] }
+        let whole = known(asOne: written)
+        guard whole.isEmpty else { return whole }
+        // "The Fenn-Vosk wedding": every one of them has to be known.
+        let parts = written.split(omittingEmptySubsequences: false) { "-\u{2010}\u{2011}".contains($0) }.map { known(asOne: String($0)) }
+        return parts.count < 2 || parts.contains([]) ? [] : parts.reduce(into: []) { $0.formUnion($1) }
+    }
+
+    private func known(asOne written: String) -> Set<String> {
         let written = Self.plain(written), stem = Self.withoutEnding(written)
         return [written, stem].reduce(into: []) { found, word in
             for one in [word] + Self.singulars(of: word) { found.formUnion(known(exactly: one)) }
@@ -65,5 +73,25 @@ public struct OwnWords: Hashable, Sendable {
             if hisses(stem) || stem.hasSuffix("ch") { found.append(String(word.dropLast(2))) }
         }
         return found
+    }
+}
+
+extension Project {
+    /// The words the author told the spelling check to ignore, in this book and on any Mac.
+    public var wordsSpelledRight: Set<String> {
+        decisions.reduce(into: []) { if $1.kind == .spelledRight { $0.formUnion($1.names.map(\.string)) } }
+    }
+
+    /// Says that a word is right as it is. What an apostrophe adds to it says nothing about the word, so it is left out.
+    public mutating func setSpelledRight(_ word: String, ids: inout IdentityMaker) {
+        let word = OwnWords.withoutEnding(word.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !word.isEmpty, !OwnWords(wordsSpelledRight).contains(word) else { return }
+        addDecision(.spelledRight, names: [ExactString(word)], ids: &ids)
+    }
+
+    /// Takes back everything that makes this word right, in whatever form it stands there.
+    public mutating func takeBackSpelledRight(_ written: String) {
+        let words = OwnWords(wordsSpelledRight).known(as: written)
+        decisions.removeAll { $0.kind == .spelledRight && $0.names.contains { words.contains($0.string) } }
     }
 }

@@ -249,6 +249,8 @@ struct OlderBuildTests {
                     book.package.project.addDecision(kind, answer: answer, names: names, in: world, ids: &book.ids)
                 }
             }
+            // A word the spelling check ignores belongs to no world.
+            if !answers.isEmpty { book.package.project.setSpelledRight("asleep", ids: &book.ids) }
             try book.save()
             return book
         }
@@ -256,7 +258,7 @@ struct OlderBuildTests {
 
         var answered = try book(kinds)
         let kept = answered.package.project.decisions, file = answered.file.appending(path: "decisions.json"), before = try Data(contentsOf: file)
-        #expect(try kept.count == kinds.count * 3 && format(answered.file) == FormatVersion(major: 1, minor: 2))
+        #expect(try kept.count == kinds.count * 3 + 1 && format(answered.file) == FormatVersion(major: 1, minor: 2))
         // The same people and the same questions as without them. An answer it does know makes a difference.
         let plain = try read(book([]))
         #expect(plain.contains { $0.hasPrefix("asks who") }, "\(plain)")
