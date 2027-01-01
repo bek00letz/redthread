@@ -432,6 +432,107 @@ struct ChangingFormTests {
     }
 }
 
+@Suite("There and back")
+struct ThereAndBackTests {
+    static let forms: [FormID] = [.novel, .memoir, .verse, .screenplay, .stagePlay]
+    static let kinds: [BlockKind] = [.paragraph, .sceneHeading, .action, .stageDirection, .cue, .dialogue, .transition]
+
+    /// A project with anything in it that can be there, and sometimes an empty page.
+    private func book(_ form: FormID, _ dice: inout RepeatableGenerator, _ ids: inout IdentityMaker) throws -> Project {
+        var project = Project(id: ids.make(), title: "Trial", form: form)
+        for role in ProjectForm.named(form).bodyRoles + [.chapter, .script] {
+            let id = try project.addSection(role: role, ids: &ids)
+            if Int.random(in: 0..<4, using: &dice) == 0 { continue }
+            func blocks(_ least: Int) -> [TextBlock] {
+                (0..<Int.random(in: least...6, using: &dice)).map { _ in
+                    TextBlock(id: ids.make(), kind: Self.kinds.randomElement(using: &dice)!, text: ["", "int. kitchen", "Rain.", "Marta"].randomElement(using: &dice)!)
+                }
+            }
+            let scenes = (0..<Int.random(in: 1...3, using: &dice)).map { _ in ProjectScene(id: ids.make(), blocks: blocks(1)) }
+            try project.setSection(ProjectSection(header: project.sections[id]!.header, opening: blocks(0), scenes: scenes))
+            try project.beginScenes(in: id, ids: &ids)
+        }
+        return project
+    }
+
+    @Test("Whatever it was made in between, without writing it is exactly what it was, also after closing it", arguments: forms)
+    func exact(_ form: FormID) throws {
+        var dice = RepeatableGenerator(seed: 8), ids = IdentityMaker.repeatable(4)
+        for round in 0..<300 {
+            let before = try book(form, &dice, &ids)
+            var project = before
+            for _ in 0..<Int.random(in: 1...3, using: &dice) {
+                let words = project.sections.mapValues(\.plainText)
+                try project.setForm(Self.forms.randomElement(using: &dice)!, ids: &ids)
+                #expect(project.problems() == [] && project.sections.mapValues(\.plainText) == words, "\(round)")
+                project = try project.throughFiles().project
+            }
+            try project.setForm(form, ids: &ids)
+            #expect(project == before, "\(round)")
+        }
+    }
+
+    private func novel(_ ids: inout IdentityMaker) throws -> (Project, SectionID) {
+        var project = Project(id: ids.make(), form: .novel)
+        let id = try project.addSection(role: .chapter, ids: &ids), lines: [(BlockKind, ExactString)] = [
+            (.paragraph, "They wrote it like a film."), (.sceneHeading, "int. kitchen"), (.stageDirection, "He goes."), (.action, "Rain."),
+            (.sceneHeading, "ext. quay"), (.stageDirection, "He waits."), (.paragraph, "And it went on."),
+        ]
+        try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [ProjectScene(id: ids.make(), blocks: lines.map { TextBlock(id: ids.make(), kind: $0.0, text: $0.1) })]))
+        return (project, id)
+    }
+
+    @Test("What the author changed in between stays as they changed it, and the rest goes back")
+    func written() throws {
+        var ids = IdentityMaker.repeatable(4), (project, id) = try novel(&ids)
+        let before = project
+        try project.setForm(.screenplay, ids: &ids)
+        #expect(project.sections[id]!.scenes.count == 3 && !project.sections[id]!.blocks.contains { $0.kind == .stageDirection })
+        // Words, another kind of line, a title for a scene and a new chapter.
+        try project.type("Well. ", replacing: 0..<0, in: id, ids: &ids)
+        let (goes, waits) = (before.sections[id]!.blocks[2].id, before.sections[id]!.blocks[5].id)
+        try project.updateBlock(waits, in: id) { $0.kind = .dialogue }
+        let quay = project.sections[id]!.scenes[2].id
+        try project.updateScene(quay) { $0.title = "The quay" }
+        let new = try project.addSection(role: .script, ids: &ids)
+        project = try project.throughFiles().project
+        try project.setForm(.novel, ids: &ids)
+        let section = project.sections[id]!
+        #expect(section.plainText.hasPrefix("Well. They wrote") && section.blocks.first { $0.id == goes }?.kind == .stageDirection)
+        #expect(section.blocks.first { $0.id == waits }?.kind == .dialogue)
+        #expect(section.scenes.map(\.id) == [before.sections[id]!.scenes[0].id, quay] && section.header.role == .chapter)
+        #expect(project.sections[new]!.header.role == .chapter && project.sections[new]!.blocks.map(\.kind) == [.paragraph])
+        #expect(project.formerForm == nil && project.problems() == [])
+    }
+
+    @Test("A scene that stands on the pinboard stays one")
+    func pinned() throws {
+        var ids = IdentityMaker.repeatable(4), (project, id) = try novel(&ids)
+        try project.setForm(.screenplay, ids: &ids)
+        let scene = project.sections[id]!.scenes[1].id
+        project.addPin(.card(.scene(scene), name: ""), at: PinPlace(x: 0, y: 0), ids: &ids)
+        try project.setForm(.novel, ids: &ids)
+        #expect(project.sections[id]!.scenes.count == 3 && project.sections[id]!.scenes[1].id == scene)
+    }
+
+    @Test("An ordinary novel has nothing to remember, and what can't be read does no harm")
+    func nothing() throws {
+        var ids = IdentityMaker.repeatable(4), novel = try Samples.novel()
+        try novel.setForm(.screenplay, ids: &ids)
+        #expect(novel.formerForm == nil)
+        var (project, _) = try self.novel(&ids)
+        project.extras[Project.formerFormKey] = .string("something newer")
+        #expect(try project.throughFiles().project == project)
+        try project.setForm(.screenplay, ids: &ids)
+        #expect(project.formerForm != nil && project.extras[Project.formerFormKey] == nil)
+        // An older program made it a play, and knows nothing of this.
+        project.form = .stagePlay
+        let play = project
+        try project.setForm(.novel, ids: &ids)
+        #expect(project.sections.values.flatMap(\.scenes).count == play.sections.values.flatMap(\.scenes).count)
+    }
+}
+
 @Suite("Capitals and brackets of the page")
 struct ShownWordsTests {
     func shown(_ kind: BlockKind, _ text: ExactString, _ language: LanguageTag = "en", _ form: FormID = .screenplay) -> String {

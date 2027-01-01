@@ -59,11 +59,11 @@ public struct Consent: Hashable, Sendable, Identifiable {
 
     var words: String { "About \(Self.about(amount.words)) words" }
 
-    /// It is far more than the words are, so it says why. Most chapters go more than once, and instructions go with every question.
+    /// It is far more than the words are, so it says why. Most of it can go more than once, and instructions go with every question.
     var tokens: String {
         let often = switch (jobs.contains(.names), jobs.contains(.ties)) {
-        case (true, true): "Most of the text goes three times, twice for names and once for ties. "
-        case (true, false): "Most of the text goes twice, so that no name is missed. "
+        case (true, true): "The text goes up to three times, twice for names and once for ties. "
+        case (true, false): "The text goes up to twice, so that no name is missed. "
         default: ""
         }
         return "\(often)With the app’s instructions for each question, the model reads roughly \(Self.about(amount.tokens)) tokens, or pieces of words. You pay \(service.name) for them, and for the answers. Reading stops by itself at twice as many words."

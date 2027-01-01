@@ -47,11 +47,13 @@ public struct Reading: Sendable {
     public var report: ReadingReport
     /// Hand this to the next reading.
     public var cache: ReadingCache
-    /// What is still to be asked, in reading order. The same passages as in `report.unread`.
+    /// What is still to be asked, in reading order. The same passages as in `report.unread`, those together
+    /// that are asked about together.
     public var open: [OpenPassage]
 }
 
-/// A few paragraphs the model has not read as they are now.
+/// A few paragraphs the model has not read as they are now, or several such passages that follow each other and are asked
+/// about together. Each keeps an answer of its own, so what changes later is asked about by itself.
 public struct OpenPassage: Hashable, Sendable, Identifiable {
     /// The same for the same words, language and model.
     public var id: String
@@ -61,6 +63,33 @@ public struct OpenPassage: Hashable, Sendable, Identifiable {
     fileprivate var key: String
     fileprivate var fingerprint: String
     fileprivate var asker: String
+    /// Each passage by itself. Empty if it is one.
+    fileprivate var parts: [OpenPassage] = []
+
+    /// Every passage in it by itself.
+    public var each: [OpenPassage] { parts.isEmpty ? [self] : parts }
+
+    /// What to ask instead after this problem, so that a passage a model won't read doesn't take its neighbours along. Empty if
+    /// there is nothing to take apart, or the problem isn't the text.
+    public func apart(after problem: ModelProblem) -> [OpenPassage] {
+        switch problem {
+        case .refused, .unreadable, .tooLong: parts
+        case .noModel, .notThisMac, .switchedOff, .downloading, .unavailable, .unsupportedLanguage, .tooSlow, .failed, .notAsked: []
+        }
+    }
+
+    fileprivate init(id: String, section: SectionID, blocks: [BlockID], request: SuggestionRequest, key: String, fingerprint: String, asker: String) {
+        (self.id, self.section, self.blocks, self.request, self.key, self.fingerprint, self.asker) = (id, section, blocks, request, key, fingerprint, asker)
+    }
+
+    fileprivate init(_ parts: [OpenPassage]) {
+        self = parts[0]
+        if parts.count == 1 { return }
+        self.parts = parts
+        blocks = parts.flatMap(\.blocks)
+        request = SuggestionRequest(passages: parts.flatMap(\.request.passages), language: request.language)
+        id = ReadingCache.fingerprint(parts.map(\.id).joined(separator: " "))
+    }
 }
 
 /// Reads a project and says who and where is in it.
@@ -91,8 +120,9 @@ public struct MemoryReader: Sendable {
     /// - Parameters:
     ///   - isAsking: false to work with what is known and leave the rest in `open`, for whoever asks at their own pace
     ///     with `ask`.
+    ///   - apart: passages that are asked about by themselves, by `OpenPassage.id`, also if the model takes more at once.
     public func read(
-        _ project: Project, answers: [AuthorAnswer] = [], cache: ReadingCache = ReadingCache(), isAsking: Bool = true
+        _ project: Project, answers: [AuthorAnswer] = [], cache: ReadingCache = ReadingCache(), isAsking: Bool = true, apart: Set<OpenPassage.ID> = []
     ) async -> Reading {
         let blocks = Pieces.blocks(of: project)
         let pieces = Pieces.cut(blocks, wordLimit: limits.wordsPerPiece)
@@ -100,44 +130,29 @@ public struct MemoryReader: Sendable {
         var next = ReadingCache()
         report.pieces = pieces.count
 
-        var claims: [WorldID: [Claim]] = [:], open: [OpenPassage] = []
+        var claims: [WorldID: [Claim]] = [:]
         look(blocks, pieces, cache.seen, &next)
         choose(blocks, pieces, next.seen, &report) { claims[$0, default: []].append($1) }
-        var failures = 0, isUnavailable = suggester == nil
-        for piece in pieces {
+        // Without a model, an answer any model gave for these same words is still an answer.
+        let asker = suggester?.fingerprint, left = pieces.map { piece -> OpenPassage? in
+            let passage = ReadingCache.fingerprint(piece.request.language.description, piece.request.passage), by = asker ?? ""
+            if let known = cache.answers[piece.key], known.passage == passage, asker == nil || known.asker == asker { return nil }
+            return OpenPassage(
+                id: ReadingCache.fingerprint(passage, by), section: blocks[piece.blocks.lowerBound].section,
+                blocks: blocks[piece.blocks].map(\.id), request: piece.request, key: piece.key, fingerprint: passage, asker: by
+            )
+        }
+        report.reused = left.count { $0 == nil }
+        var problems: [String: ModelProblem] = [:], fresh = ReadingCache()
+        if isAsking { await ask(together(left, pieces, blocks, apart), &report, &problems, &fresh) }
+        for (piece, left) in zip(pieces, left) {
             let known = cache.answers[piece.key]
-            let passage = ReadingCache.fingerprint(piece.request.language.description, piece.request.passage)
-            var answer = known
-            // Without a model, an answer any model gave for these same words is still an answer.
-            if let known, known.passage == passage, suggester == nil || known.asker == suggester?.fingerprint {
-                report.reused += 1
-            } else {
-                let asker = suggester?.fingerprint ?? ""
-                let left = OpenPassage(
-                    id: ReadingCache.fingerprint(passage, asker), section: blocks[piece.blocks.lowerBound].section,
-                    blocks: blocks[piece.blocks].map(\.id), request: piece.request, key: piece.key, fingerprint: passage, asker: asker
-                )
-                do {
-                    guard isAsking, failures < limits.failuresBeforeStopping, !Task.isCancelled else {
-                        throw isUnavailable ? ModelProblem.unavailable : .notAsked
-                    }
-                    if suggester != nil { report.asked += 1 }
-                    answer = ReadingCache.Answer(passage: passage, asker: asker, suggestion: try await withDeadline(limits.timePerPiece) { try await ask(left) })
-                    failures = 0
-                } catch {
-                    let problem = ModelProblem(error)
-                    open.append(left)
-                    switch problem {
-                    case _ where problem.isWithoutModel: (failures, isUnavailable) = (limits.failuresBeforeStopping, true)
-                    case .tooSlow, .failed: failures += 1
-                    default: break
-                    }
-                    report.unread.append(ReadingReport.Unread(
-                        section: left.section, blocks: left.blocks, problem: problem, usedOlderAnswer: known != nil
-                    ))
-                }
+            if let left, fresh.answers[piece.key] == nil {
+                report.unread.append(ReadingReport.Unread(
+                    section: left.section, blocks: left.blocks, problem: problems[left.key] ?? (suggester == nil ? .unavailable : .notAsked), usedOlderAnswer: known != nil
+                ))
             }
-            guard let answer else { continue }
+            guard let answer = fresh.answers[piece.key] ?? known else { continue }
             next.answers[piece.key] = answer
             claims[piece.world, default: []].append(Claim(blocks: piece.blocks, suggestion: answer.suggestion))
         }
@@ -161,7 +176,51 @@ public struct MemoryReader: Sendable {
         next.firstIdentities = result.firstIdentities
         report.setAside = result.setAside
         report.unplacedAnswers = result.unplaced
-        return Reading(record: result.record, report: report, cache: next, open: open)
+        let open = zip(pieces, left).map { fresh.answers[$0.key] == nil ? $1 : nil }
+        return Reading(record: result.record, report: report, cache: next, open: together(open, pieces, blocks, apart))
+    }
+
+    /// Puts passages that follow each other in one chapter into one question, as far as the model takes them.
+    private func together(_ open: [OpenPassage?], _ pieces: [Piece], _ blocks: [ReadBlock], _ apart: Set<OpenPassage.ID>) -> [OpenPassage] {
+        let most = suggester?.wordsAtOnce ?? 0
+        var result: [[OpenPassage]] = [], words = 0, last: Int?
+        for (index, passage) in open.enumerated() {
+            guard let passage else { continue }
+            let here = blocks[pieces[index].blocks].reduce(0) { $0 + $1.words.count }, isAlone = apart.contains(passage.id)
+            if !isAlone, let last, last == index - 1, words + here <= most, let before = result.last?.last, before.section == passage.section,
+               before.request.language == passage.request.language, pieces[last].world == pieces[index].world {
+                result[result.count - 1].append(passage)
+                words += here
+            } else {
+                result.append([passage])
+                words = here
+            }
+            last = isAlone ? nil : index
+        }
+        return result.map(OpenPassage.init)
+    }
+
+    /// Asks one after the other, until too many failed.
+    private func ask(_ passages: [OpenPassage], _ report: inout ReadingReport, _ problems: inout [String: ModelProblem], _ fresh: inout ReadingCache) async {
+        guard suggester != nil else { return }
+        var left = passages[...], failures = 0
+        while let passage = left.popFirst(), !Task.isCancelled {
+            report.asked += 1
+            do {
+                fresh.keep(try await withDeadline(limits.timePerPiece) { try await ask(passage) }, about: passage)
+                failures = 0
+            } catch {
+                let problem = ModelProblem(error), apart = passage.apart(after: problem)
+                left = apart + left
+                if apart.isEmpty { for one in passage.each { problems[one.key] = problem } }
+                if problem.isWithoutModel {
+                    for one in left.flatMap(\.each) { problems[one.key] = .unavailable }
+                    return
+                }
+                if [.tooSlow, .failed].contains(problem) { failures += 1 }
+                if failures >= limits.failuresBeforeStopping { return }
+            }
+        }
     }
 
     /// Notes how the words with a capital are used in each passage, or takes it from what was kept.
@@ -237,8 +296,9 @@ extension ReadingCache {
     /// Takes earlier answers for these passages. Where there are none, what is here stays until something newer comes.
     public mutating func bringBack(_ earlier: Answers) { answers.merge(earlier.all) { $1 } }
 
-    /// Keeps what the model said about a passage.
+    /// Keeps what the model said. Each passage gets all of it, because the reading uses only names that stand in the passage, and
+    /// sees in the whole answer whether the model filed everybody under one person.
     public mutating func keep(_ suggestion: Suggestion, about passage: OpenPassage) {
-        answers[passage.key] = Answer(passage: passage.fingerprint, asker: passage.asker, suggestion: suggestion)
+        for one in passage.each { answers[one.key] = Answer(passage: one.fingerprint, asker: one.asker, suggestion: suggestion) }
     }
 }

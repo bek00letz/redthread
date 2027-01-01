@@ -288,6 +288,41 @@ struct ReadingTests {
         await again.close()
     }
 
+    /// Takes a chapter at once, and won't read anything with these words in it.
+    private struct Picky: NameSuggester {
+        let good = PracticeSuggester(), wordsAtOnce: Int, words: String
+        var fingerprint: String { good.fingerprint }
+        func suggest(_ request: SuggestionRequest) async throws -> Suggestion {
+            let answer = try await good.suggest(request)
+            if request.passage.contains(words) { throw ModelProblem.refused }
+            return answer
+        }
+    }
+
+    /// Asked about a chapter at once, a model that won't read one passage of it is asked about the others alone.
+    @Test func aPassageItRefusesTakesNoNeighbourAlong() async throws {
+        let words = "Nobody would print this.", section = book.outline.all[1]
+        var project = book, ids = IdentityMaker(Dice(9))
+        try project.type(words + " ", replacing: 0..<0, in: section, ids: &ids)
+        func read(_ desk: Desk, _ picky: Picky) async throws -> BookReading {
+            let model = ReadingModel(names: picky, phrases: PracticeSorter(PracticeSuggester()))
+            let session = try desk.open(project), reader = BookReader(session, model: model, conditions: Weather(), pace: .hurried)
+            try await wait { reader.isAtRest }
+            let reading = try #require(reader.reading)
+            await session.close()
+            return reading
+        }
+        let one = Picky(wordsAtOnce: 0, words: words), many = Picky(wordsAtOnce: 100_000, words: words), other = try Desk()
+        let alone = try await read(other, one), together = try await read(desk, many)
+        #expect(together.gaps.count == 1 && together.gaps == alone.gaps && together.gaps[0].reason == .refused)
+        #expect(together.difference(from: alone).isEmpty)
+        #expect(many.good.asked < one.good.asked)
+        // After the next launch it isn't asked again, with its neighbours or without.
+        let asked = many.good.asked
+        #expect(try await read(desk, many).gaps == together.gaps)
+        #expect(many.good.asked == asked)
+    }
+
     @Test func strangeAnswersPutNobodyInTheBook() async throws {
         let session = try desk.open(book), reader = BookReader(session, PracticeSuggester(.strange))
         try await wait { reader.reading?.isComplete == true }

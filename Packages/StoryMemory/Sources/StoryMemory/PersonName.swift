@@ -13,11 +13,11 @@ public struct PersonName: Hashable, Sendable {
     /// The only word there is, if nothing shows whether it is their own or their family's: "Lucas".
     public var only: String?
 
-    /// - Parameter titleWords: what counts as a title in the book, from its `StoryRecord`.
+    /// - Parameter nameWords: which words are not the name in the book, from its `StoryRecord`.
     /// - Returns: nil for what is no name, such as "her father".
-    public init?(_ written: String, titleWords: Set<String> = LanguageRules.titles) {
+    public init?(_ written: String, nameWords: NameWords = NameWords()) {
         guard var form = Form(written: written), form.form == .name else { return nil }
-        form.titleWords = titleWords
+        form.nameWords = nameWords
         var words = form.core.map { $0.lowercased() }
         titles = form.titles
         // "The Right Honourable Lady Catherine de Bourgh"

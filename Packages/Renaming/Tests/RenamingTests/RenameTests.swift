@@ -67,6 +67,18 @@ struct RenameTests {
         #expect(plan.sure.filter { $0.passage != nil }.map(\.new) == ["Edda Holm", "Edda", "Edda"])
     }
 
+    /// The page shows MARTA, so nobody would see that one of them was left out.
+    @Test("A name typed without capitals is asked about where the page shows it in capitals", arguments: ["marta", "marta vance", "Marta vance", "marta (v.o.)"])
+    func withoutCapitals(_ cue: String) async throws {
+        var story = try Story("Marta Vance waits. Marta waits.\n\(cue)\nI said marta.", rename: names, people: "Marta Vance; Marta", only: settled, form: .screenplay)
+        var section = try #require(story.project.sections[story.project.outline.all[0]])
+        section = ProjectSection(header: section.header, opening: zip(section.blocks, [BlockKind.action, .cue, .dialogue]).map { TextBlock(id: $0.id, kind: $1, text: ExactString($0.plainText)) })
+        try story.project.setSection(section)
+        let plan = await story.plan(), above = (plan.sure + plan.look).filter { $0.place == .block(section.blocks[1].id) }
+        #expect(!above.isEmpty && above.allSatisfy { $0.new?.lowercased().hasPrefix("edda") ?? false }, "\(above)")
+        #expect(!(plan.sure + plan.look).contains { $0.place == .block(section.blocks[2].id) })
+    }
+
     @Test("Possessives, capitals and the kind of apostrophe are kept")
     func newWords() async throws {
         #expect(try await sure("Then Marta’s hat fell, and Marta's coat.") == ["Edda’s", "Edda's"])
@@ -189,12 +201,18 @@ struct RenameTests {
         #expect(await story.plan().look.contains { $0.new?.hasSuffix("Holm") ?? false })
     }
 
+    @Test("Where the memory has them, a date is asked about too")
+    func maybeADate() async throws {
+        let story = try Story("It was 5 May then.", rename: "May > June", only: "May"), plan = await story.plan()
+        #expect(plan.look.count == 1 && plan.look.allSatisfy { $0.reasons.first == .date && $0.new == "June" })
+    }
+
     @Test("Other words are left alone, with the reason")
     func leftAlone() async throws {
         let rename = "Rose Hale > Agnes Orme; Rose > Agnes"
         #expect(try await reasons("The Rosemary grew.", rename, only: "Rose") == [.insideAnotherWord])
         #expect(try await reasons("Then she rose again.", rename, only: "Rose") == [.withoutCapital])
-        #expect(try await reasons("It was 5 May then.", "May > June", only: "May") == [.date])
+        #expect(try await reasons("It was 5 May then. It was 6 May when they met.", "Marta > Edda; May > June", people: "Marta", only: "Marta") == [.date, .date])
         #expect(try await reasons("Then Tilly slept.", "Marta > Edda; Tilly > ", only: "Tilly") == [.kept])
     }
 

@@ -111,7 +111,8 @@ jobs:
   window:
     name: Use the app
     runs-on: namespace-profile-mac
-    timeout-minutes: 75
+    # More than its steps may take together, so that one that gets stuck ends by itself and the others still say what they found.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,6 +128,7 @@ jobs:
         run: swift App/Checks/bigger-screen.swift
       - name: Use the app like a person
         id: window
+        timeout-minutes: 65
         continue-on-error: true
         env:
           ONLY: ${{ inputs.only }}
@@ -148,6 +150,7 @@ jobs:
           log show --last 90m --style compact --predicate 'subsystem == "Rehearsal"' | tail -3000
       - name: Look at it with more contrast
         id: contrast
+        timeout-minutes: 10
         # Not after a cancel: the tests that were stopped can still be running, and would start and quit the same app.
         if: ${{ !cancelled() && !inputs.only }}
         continue-on-error: true
@@ -169,6 +172,7 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/contrast.xcresult"
       - name: Use the pages about models with the keyboard alone
         id: keyboard
+        timeout-minutes: 5
         if: ${{ !cancelled() && !inputs.only }}
         continue-on-error: true
         run: |
@@ -182,6 +186,7 @@ jobs:
           grep -qE "testWithTheKeyboardAlone.* passed" "$RUNNER_TEMP/keyboard.txt"
       - name: Kill it while typing
         id: kill
+        timeout-minutes: 8
         if: ${{ !cancelled() && !inputs.only }}
         continue-on-error: true
         run: |
@@ -222,4 +227,4 @@ jobs:
         run: |
           echo "Using the app: ${{ steps.window.outcome }}. More contrast: ${{ steps.contrast.outcome }}. The keyboard alone: ${{ steps.keyboard.outcome }}. Killing it: ${{ steps.kill.outcome }}."
           rest="${{ inputs.only && 'skipped' || 'success' }}"
-          [[ "${{ steps.window.outcome }}" == success && "${{ steps.keyboard.outcome }}" == "$rest" && "${{ steps.kill.outcome }}" == "$rest" ]]
+          [[ "${{ steps.window.outcome }}" == success && "${{ steps.contrast.outcome }}" == "$rest" && "${{ steps.keyboard.outcome }}" == "$rest" && "${{ steps.kill.outcome }}" == "$rest" ]]

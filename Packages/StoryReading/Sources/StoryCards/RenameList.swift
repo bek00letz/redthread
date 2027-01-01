@@ -275,9 +275,9 @@ public struct RenameList: Sendable {
             return isOpen
         }
 
-        let new = plan.name.forms.first { $0.role == .full }?.new ?? ""
+        let new = plan.name.full?.new ?? ""
         newName = new
-        taken = others.first { $0.names.contains { $0.text == new } }
+        taken = others.first { $0.isCalled(new) }
         if let taken, count + open + own.count > 0 {
             let thing = entity.kind == .known(.place) ? "place" : "person"
             rows.append(.taken(.init(name: new, question: "Is \(reading.called(taken) { titles[$0] ?? "" }) the same \(thing)?", answer: draft.isSame[new])))
@@ -326,6 +326,11 @@ public struct RenameList: Sendable {
         let gone = project.outline.all.filter { project.sections[$0] == nil }.map { titles[$0] ?? "" }
         if gone.count == 1 { rows.append(.note("“\(gone[0])” can’t be read right now, so it keeps the name it has.")) }
         if gone.count > 1 { rows.append(.note("\(gone.count.formatted()) chapters can’t be read right now, so they keep the name they have.")) }
+        // Names of theirs that get no new one. Nobody should have to find out later that they are still there.
+        let kept = Dictionary(grouping: plan.kept) { $0.form(of: plan.name) }.filter { form, _ in !form.isPart(of: new) && form != form.lowercased() }
+        for (form, places) in kept.sorted(by: { ($1.value.count, $0.key) < ($0.value.count, $1.key) }) {
+            rows.append(.note("“\(form)” stays as it is in \(places.count == 1 ? "1 place" : "\(places.count.formatted()) places")."))
+        }
         if nothing == nil { rows.append(.note("Older versions of the book keep the name they have.")) }
 
         let isUnsaid = taken != nil && draft.isSame[new] == nil
@@ -432,7 +437,7 @@ extension RenameList {
         case .partOfAnotherName(let id): (0, id.flatMap(name).map { "Part of “\($0)”" } ?? "Part of a longer name")
         case .insideAnotherWord: (0, "Inside another word")
         case .withoutCapital: (0, "The word, not the name")
-        case .date: (0, "A date")
+        case .date: (0, "May be a date")
         case .kept: (0, "You keep this name")
         case .outsideTheStory: (0, "Outside the story")
         case .anotherWorld: (0, "In another world")
@@ -451,8 +456,8 @@ extension RenameList {
         try plan.apply(changes, to: &project) { project in
             guard isSomebodyElse, let taken else { return }
             // Two with one name from now on. Only while their names still differ is it known which of them is meant where.
-            let names = Set(plan.name.forms.compactMap(\.new))
-            for mention in taken.mentions where names.contains(mention.passage.quote.string) && project.stillReads(mention.passage) {
+            let names = plan.name.forms.compactMap(\.new)
+            for mention in taken.mentions where names.contains(where: mention.passage.quote.string.isSameName) && project.stillReads(mention.passage) {
                 project.keep(.mention(mention.passage, is: taken.id), called: taken.label, ids: &ids)
             }
             for passage in changes.compactMap(\.passage) { project.keep(.mention(passage, is: plan.name.item), ids: &ids) }

@@ -130,10 +130,41 @@ Measured with an invented service, names and ties together:
 
 | | Words in the book | Words sent | Tokens shown |
 | --- | --- | --- | --- |
-| The invented sample book | about 250 | about 750 | 6,800 |
-| A novel in the public domain, cut at 90,000 words | 91,000 | 281,000 | 866,000 |
+| The invented sample book | about 250 | about 740 | 5,100 |
+| A novel in the public domain, cut at 90,000 words | 91,000 | 278,000 | 657,000 |
 
-The text goes twice for names and once for ties. In the sample our instructions are four fifths of it, because its chapters are tiny and each short phrase is a question of its own. In the novel they are a little over a third, and four fifths of that come from asking about names 260 words at a time, which was measured with Apple's model. Longer passages for models that hold more would save about a fifth, but whether they then miss names has to be measured with a real one first.
+**What the novel's tokens are,** in what really went, with an invented model that names ten people. Text and instructions are in thousands of tokens, and "before" is with 260 words at a time:
+
+| | Questions before | now | Words | Text | Instructions before | now |
+| --- | --- | --- | --- | --- | --- | --- |
+| Names, first question | 493 | 118 | 91,000 | 173 | 150 | 36 |
+| Names, second question, about words left out | 434 | 118 | 87,000 | 166 | 104 | 28 |
+| Short phrases | 172 | 173 | 900 | 2 | 43 | 43 |
+| Ties | 47 | 47 | 93,000 | 176 | 22 | 22 |
+| Together | 1,146 | 456 | 272,000 | 517 | 319 | 129 |
+
+- **The text itself is most of it,** and goes up to three times. Passages don't overlap, and a chapter for ties is cut only where the model has no room for all of it. Of 90,000 words some 300 are ours.
+- **The second question is an upper limit.** It is only about passages in which the first answer left out something that looks like a name. With a model that named fifty people and places it was 55,000 words instead of 87,000.
+
+**A model with room gets about 1,000 words at once** (`NameAsker.wordsAtOnce`), which is four to six passages of one chapter. That is a quarter less in all. With the invented model as many people and places came out as before, 134.
+
+- Only a model known to have the room, some 17,000 tokens for this. Apple's, and any that doesn't say how much it holds, is asked as before, to the letter.
+- Each passage keeps an answer of its own. So a changed paragraph sends its passage and not the chapter, and changing the model loses nothing.
+- If the model refuses them together, each is asked about alone, and only the one it won't read is left out.
+- If the author pauses between the two questions about names, the first answer is kept until they go on, as long as the app is open.
+
+**Not done, because only a real model can show what it would lose.** With what is measured on public-domain novels, by whoever has the key:
+
+| To measure | What it would save of the novel's 657,000 |
+| --- | --- |
+| Whether a strong model needs the second question. It is there because Apple's leaves out short forms | up to 195,000 |
+| Names and ties in one question. It needs new instructions, and one model for both jobs | about 175,000 |
+| Many short phrases in one question | about 40,000 |
+| A whole chapter at once for names, instead of 1,000 words | about 35,000 |
+| Whether 1,000 words find as many names as 260. If not, the number goes down | nothing, it may cost up to 200,000 |
+
+**Not worth it:** leaving out passages in which plain rules found nothing open. Only 22 of the novel's 497 passages have no word that looks like a name. And what the rules can't tell is who is who, so where they are sure of a name there is still something to ask.
+
 Afterwards "What was sent" shows what was really used, which every service reports with its answer.
 
 **So that it's clear what we are talking about**, a novel of 120,000 words, read once for ties and facts, at prices of 31 December 2026:
@@ -209,7 +240,7 @@ public protocol LanguageModel: Sendable {
 - **The yeses stay out of backups,** so an older copy can't bring back one that was taken back. After moving to another Mac or drive every book asks again, because its file is another one there.
 - **A key belongs to an address.** The helper sends it nowhere else, and doesn't follow a service that sends it on.
 - **Services' own error texts stay in the helper,** because some repeat what was sent. The app gets the reason as one of a fixed list (`OnlineProblem`), and has its own words for each.
-- **It stops at twice the amount** the author was shown, counted in words and before each question. Whoever asks says what it sends (`texts(for:)`), and the same words are shown before and counted after. Only the second question about names is guessed, because it depends on the first answer. Ties of chapters where nobody is known yet are counted as if all of each went. Then the app asks again, about what is left.
+- **It stops at twice the amount** the author was shown, counted in words and before each question. Whoever asks says what it sends (`questions(for:)`), and the same words are shown before and counted after. Only the second question about names is guessed, because it depends on the first answer. Ties of chapters where nobody is known yet are counted as if all of each went. Then the app asks again, about what is left.
 - **Stopping** ends the question at the service too.
 - **`OnlineModel`** is the app's side: a `LanguageModel` like Apple's. `OnlineState` remembers why nothing is asked, for a service, a model or a book. A wrong key waits for the author. Busy waits a minute, or as long as the service says, and gives up after three more tries. Being offline never gives up.
 

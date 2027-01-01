@@ -83,6 +83,7 @@ public enum Pieces {
 
     static func blocks(of project: Project) -> [ReadBlock] {
         var result: [ReadBlock] = []
+        let form = ProjectForm.named(project.form)
         for (chapter, id) in project.outline.all.enumerated() {
             guard let section = project.sections[id], !outsideTheStory.contains(section.header.role) else { continue }
             let world = project.world(of: id), language = project.language(of: id)
@@ -90,9 +91,13 @@ public enum Pieces {
                 for (index, block) in blocks.enumerated() {
                     let own = block.header.language ?? outer
                     let text = block.textToRead
+                    var words = Words.read(text)
+                    // A line typed without any capitals that the page shows in capitals is read as it is shown. With some of them, as in
+                    // "Marta met Tom", the author has said which words are names.
+                    if let capitals = form.capitals(block.kind, own), !words.contains(where: \.isCapitalised) { words = words.map { $0.shown(in: capitals) } }
                     result.append(ReadBlock(
                         id: block.id, section: id, chapter: chapter, world: world, language: own,
-                        text: text, words: Words.read(text), kind: block.kind, opensPiece: opens && index == 0
+                        text: text, words: words, kind: block.kind, opensPiece: opens && index == 0
                     ))
                     // Footnotes and captions hold paragraphs of their own.
                     for inline in block.inlines {

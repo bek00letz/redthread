@@ -51,7 +51,7 @@ struct Resolver {
         let dates = { (hit: Hit) in dateWords[blocks[hit.block].language.description] ?? [] }
 
         let forms = collect(world, claims, rules, allDates: dateWords.values.reduce(into: []) { $0.formUnion($1) })
-        record.titleWords.formUnion(forms.titleWords)
+        record.nameWords.formUnion(forms.nameWords)
         let judged = forms.all.map { judgedKind(of: $0, in: forms, rules) }
         let grouping = Grouping(
             forms: forms, rules: rules, kinds: judged.map(\.0), suggestions: claims.map(\.suggestion),

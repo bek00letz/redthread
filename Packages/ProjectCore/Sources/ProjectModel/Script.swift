@@ -7,13 +7,12 @@ import Foundation
 extension Project {
     // MARK: The kind of project
 
-    /// Makes it a novel, a screenplay, a play. No word changes, and nothing is guessed into names and lines.
+    /// What the rules make of it, whatever it was before (`setForm`).
     ///
     /// The usual section of the old form becomes the usual one of the new, unless the new form has that kind as well: a
     /// chapter becomes a script and comes back as a chapter. What a screenplay calls action is a stage direction in a play,
     /// and the other way. An empty page waits for what the new form begins with.
-    public mutating func setForm(_ new: FormID, ids: inout IdentityMaker) throws {
-        guard new != form else { return }
+    mutating func turn(into new: FormID, ids: inout IdentityMaker) throws {
         let old = ProjectForm.named(form), rules = ProjectForm.named(new)
         form = new
         for id in outline.sections(in: .body) + outline.sections(in: .unplaced) {
@@ -29,17 +28,22 @@ extension Project {
                 try setElement(kinds[1], 0..<0, in: id, ids: &ids)
             }
             // A book can have a page of either in it.
-            if rules.isScript { try turnLines(rules.telling == .action ? .stageDirection : .action, into: rules.telling, in: id) }
+            if rules.isScript {
+                let other: BlockKind = rules.telling == .action ? .stageDirection : .action
+                try turnLines(in: id) { $0.kind == other ? rules.telling : nil }
+            }
             try beginScenes(in: id, ids: &ids)
         }
     }
 
-    private mutating func turnLines(_ old: BlockKind, into new: BlockKind, in id: SectionID) throws {
-        guard let section = sections[id], section.blocks.contains(where: { $0.kind == old }) else { return }
+    /// - Parameter kind: what a line becomes, or nil if it stays.
+    mutating func turnLines(in id: SectionID, _ kind: (TextBlock) -> BlockKind?) throws {
+        guard let section = sections[id], section.blocks.contains(where: { kind($0) != nil }) else { return }
         func turned(_ blocks: [TextBlock]) -> [TextBlock] {
             blocks.map { block in
+                guard let new = kind(block) else { return block }
                 var header = block.header
-                if header.kind == old { header.kind = new }
+                header.kind = new
                 return TextBlock(header: header, inlines: block.inlines)
             }
         }

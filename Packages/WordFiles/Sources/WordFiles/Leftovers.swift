@@ -175,7 +175,11 @@ enum InsertedFile {
         }
         let text = String(decoding: start, as: UTF8.self).lowercased()
         if ["html", "htm", "xhtml"].contains(type) || text.contains("<html") && !text.contains("mime-version") { return WebPage.read(data) }
-        if type == "txt", let words = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) { return plain(words) }
+        if type == "txt", let file = PlainText(data) {
+            var inside = plain(file.text)
+            inside.report.add(lettersOf: file, in: inside.paragraphs)
+            return inside
+        }
         return nil
     }
 

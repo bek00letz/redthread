@@ -62,6 +62,7 @@ public struct RenameLanguage: Sendable {
 
     public static let english: RenameLanguage = {
         var result = RenameLanguage(code: "en")
+        let known = NameWords(in: ["en"])
         result.plural = ("s", "es", ["s", "x", "z", "ch", "sh"])
         result.articles = ("a", "an")
         result.vowels = "aeiou"
@@ -85,7 +86,7 @@ public struct RenameLanguage: Sendable {
         result.onlyPeople = list("said asked replied answered whispered murmured muttered shouted cried nodded shrugged sighed laughed smiled frowned blushed winced "
             + "grinned sobbed wept yawned blinked swallowed hesitated knelt gasped")
         result.selves = list("herself himself themselves")
-        result.dear = list("dear dearest")
+        result.dear = known.fond
         result.dearTo = list("my our your")
         result.relatives = list("mother father sister brother aunt uncle cousin niece nephew grandmother grandfather grandma grandpa granny gran nan daughter son "
             + "granddaughter grandson wife husband widow widower ancestor ancestors godmother godfather stepmother stepfather namesake mum mom dad")
@@ -99,8 +100,8 @@ public struct RenameLanguage: Sendable {
         result.of = ["of"]
         result.sayings = ["bob’s your uncle", "for pete’s sake", "tom dick and harry", "jack and jill", "every jack", "before you can say jack",
                           "robbing peter to pay paul", "rob peter to pay paul", "happy as larry", "the real mccoy", "even steven", "doubting thomas", "plain jane"]
-        result.tellsApart = list("another one other different second first old older elder young younger big little my your his her our their "
-            + "senior junior sr jr ii iii iv")
+        result.tellsApart = known.telling.union(list("another one other different second first my your his her our their "
+            + "senior junior sr jr ii iii iv"))
         result.openers = list("a after all also although always and as at because before behind beside besides between both but by could dear dearest did do "
             + "does even every finally for from had has have hello here hey hi how however if in inside instead is it later like maybe meanwhile "
             + "near neither never next no nor not nothing now of often oh on once only or other our outside over perhaps poor quite she he since so "

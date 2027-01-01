@@ -147,6 +147,72 @@ struct FountainTests {
         #expect(throws: WordFileError.notFountain) { try WordManuscript.readFountain(Data([0x50, 0x4B, 3, 4, 0, 0, 1])) }
     }
 
+    @Test("one broken place is one broken place, and is named")
+    func broken() throws {
+        let text = "Title: Éva\n\nINT. CAFÉ - DAY\n\nÉva’s naïve café – señor.\n\nILSE\nNo\u{1}.\n"
+        func data(_ encoding: String.Encoding, _ damage: [UInt8]) throws -> Data {
+            let parts = text.components(separatedBy: "\u{1}")
+            return try #require(parts[0].data(using: encoding)) + damage + #require(parts[1].data(using: encoding))
+        }
+        for (encoding, damage) in [(.utf8, [0xC3]), (.utf8, [0xE2, 0x80]), (.utf8, [0xE9]), (.utf16LittleEndian, [0x00, 0xD8]), (.utf16BigEndian, [0xDC, 0x00]), (.utf32LittleEndian, [0, 0, 0x22, 0])] as [(String.Encoding, [UInt8])] {
+            let file = try WordManuscript.readFountain(data(encoding, damage))
+            #expect(file.paragraphs.map(\.text) == ["INT. CAFÉ - DAY", "Éva’s naïve café – señor.", "ILSE", "No\u{FFFD}."], "\(encoding)")
+            #expect(file.title == "Éva")
+            let line = try #require(file.report[.brokenLetters])
+            #expect(line.count == 1 && line.outcome == .leftOut && line.items.map(\.place?.near) == ["No\u{FFFD}."])
+            #expect(line.sentence == "1 letter in the file is damaged and could not be read. In its place stands \u{FFFD}.")
+            #expect(file.report[.guessedLetters] == nil)
+        }
+        // A zero, in every kind that has one byte for A.
+        for encoding in [String.Encoding.utf8, .windowsCP1252, .ascii] {
+            let words = encoding == .ascii ? "Rain on the window, and nobody there to see any of it." : "Rain on the café, and nobody there to see the señor."
+            let file = try WordManuscript.readFountain(#require(words.data(using: encoding)) + [0])
+            #expect(file.paragraphs.map(\.text) == [words + "\u{FFFD}"] && file.report.count(.brokenLetters) == 1, "\(encoding)")
+        }
+        // The last letter of a file that was cut off.
+        #expect(try WordManuscript.readFountain(#require("Rain é".data(using: .utf16LittleEndian)).dropLast()).paragraphs.map(\.text) == ["Rain \u{FFFD}"])
+        #expect(try WordManuscript.readFountain(Data("Éva waits.".utf8)).report[.brokenLetters] == nil)
+    }
+
+    @Test("wide files are read with and without the sign they begin with")
+    func wide() throws {
+        for words in ["Éva’s “naïve” café. 🧂", "Она ждёт у окна.", "彼女は 待っている"] {
+            for encoding in [String.Encoding.utf8, .utf16, .utf16LittleEndian, .utf16BigEndian, .utf32, .utf32LittleEndian, .utf32BigEndian] {
+                let file = try WordManuscript.readFountain(#require("INT. CAFÉ - DAY\n\n\(words)\n".data(using: encoding)))
+                #expect(file.paragraphs.map(\.text) == ["INT. CAFÉ - DAY", words] && file.report[.guessedLetters] == nil, "\(encoding)")
+            }
+        }
+    }
+
+    @Test("files of old Macs and Windows are read as they were meant, and the app says that it had to work it out")
+    func older() throws {
+        func named(_ name: CFStringEncodings) -> String.Encoding { .init(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(name.rawValue))) }
+        let western = [
+            "INT. CAFÉ - DAY", "Éva’s “naïve” café.", "It’s late. Don’t.", "“Yes,” she says.", "She waits—no, runs.", "INT. KÜCHE - TAG", "Ein schönes Mädchen geht über die Straße.",
+            "El niño corre. ¿Dónde está mamá?", "« Été », dit-il. Ça va, garçon ? Où êtes-vous ?", "À bientôt, chère Zoë…",
+        ]
+        let mac = ["Ona czeka. Żółć, gęś i łódź. Już idę."], cyrillic = ["ИНТ. КУХНЯ - ДЕНЬ", "Она ждёт у окна."]
+        let files: [([String], [String.Encoding])] = [
+            (western, [.windowsCP1252, .macOSRoman]), (mac + ["Ő már várta a hűvös esőt."], [.windowsCP1250, named(.macCentralEurRoman)]), (cyrillic, [.windowsCP1251, named(.macCyrillic)]),
+            (["彼女は窓のそばで待っている。"], [.shiftJIS]), (["Η θάλασσα είναι ήρεμη."], [.windowsCP1253]),
+        ]
+        for (lines, encodings) in files {
+            for encoding in encodings {
+                // Each alone, so that nothing else in the file helps.
+                for line in lines {
+                    let file = try WordManuscript.readFountain(#require(("!" + line + "\n").data(using: encoding)))
+                    #expect(file.paragraphs.map(\.text) == [line], "\(encoding)")
+                    #expect(file.report.count(.guessedLetters) == 1)
+                }
+            }
+        }
+        // With only this letter nothing but the ends of the lines tells.
+        #expect(try WordManuscript.readFountain(#require("Wie schön.\r\rRegen.\r".data(using: .macOSRoman))).paragraphs.map(\.text) == ["Wie schön.", "Regen."])
+        // A byte that stands for no letter there.
+        let damaged = try WordManuscript.readFountain(#require("Éva’s café, a señor, naïve.".data(using: .windowsCP1252)) + [0x81])
+        #expect(damaged.paragraphs.map(\.text) == ["Éva’s café, a señor, naïve.\u{FFFD}"] && damaged.report.count(.brokenLetters) == 1)
+    }
+
     @Test("signs that nobody closes don't hold anybody up", .timeLimit(.minutes(1)))
     func endless() throws {
         for sign in ["[[", "/*", "*a", "_", "\\", "#", "(", "Title:\n "] {

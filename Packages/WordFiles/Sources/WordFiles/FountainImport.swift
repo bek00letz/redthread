@@ -13,10 +13,10 @@ extension WordManuscript {
     }
 
     public static func readFountain(_ data: Data) throws -> WordManuscript {
-        guard data.count <= FountainReader.mostBytes, let text = FountainReader.text(data) else { throw WordFileError.notFountain }
-        if Fountain.isBlank(text) { throw WordFileError.empty }
+        guard data.count <= FountainReader.mostBytes, let file = PlainText(data) else { throw WordFileError.notFountain }
+        if Fountain.isBlank(file.text) { throw WordFileError.empty }
         var reader = FountainReader()
-        reader.read(text)
+        reader.read(file)
         return WordManuscript(
             drafts: reader.drafts, title: reader.title, author: reader.author, language: FountainReader.language(of: reader.drafts),
             form: .screenplay, report: reader.report, structure: reader.structure()
@@ -38,21 +38,6 @@ private struct FountainReader {
     private var startsPage = false
 
     // MARK: The file
-
-    static func text(_ data: Data) -> String? {
-        var text: String?
-        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
-            text = String(data: data, encoding: .utf16)
-        } else {
-            // Plain text holds no zero.
-            if data.contains(0) { return nil }
-            // Files from before everybody wrote UTF-8.
-            text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252)
-        }
-        guard var scalars = text?.unicodeScalars else { return nil }
-        if scalars.first == "\u{FEFF}" { scalars.removeFirst() }
-        return String(scalars)
-    }
 
     /// Fountain doesn't say. A guess that isn't sure counts as English, like everywhere else.
     static func language(of drafts: [DraftParagraph]) -> LanguageTag {
@@ -145,11 +130,12 @@ private struct FountainReader {
         return result + [line]
     }
 
-    mutating func read(_ text: String) {
-        var lines = Self.lines(text)[...]
+    mutating func read(_ file: PlainText) {
+        var lines = Self.lines(file.text)[...]
         readTitlePage(&lines)
         body = drafts.count
         readScript(Array(lines))
+        report.add(lettersOf: file, in: drafts)
     }
 
     // MARK: The title page

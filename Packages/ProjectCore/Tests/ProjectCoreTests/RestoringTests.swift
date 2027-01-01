@@ -120,6 +120,48 @@ struct RestoringTests {
         #expect(project.decisions.map(\.id) == [answer] && project.sections == old.sections)
     }
 
+    @Test("What the author said of somebody stays, however the book writes their name", arguments: [
+        ("MARA\nNo.\nTOM HALE\nYes.", "Tom Hale"), ("Dr. Mara Hale met TOM.", "Dr Mara Hale"), ("Mara and Tom Hale came.", "Mara Hale"), ("ÉLODIE met Mara and Tom.", "Elodie"), ("GROSS met Mara.", "Groß"),
+        ("マラさんが来た。", "マラ"),
+    ])
+    func namesAsWritten(_ text: String, _ name: String) throws {
+        var ids = IdentityMaker.repeatable(10), project = Project(id: ids.make())
+        let chapter = try project.addSection(role: .chapter, ids: &ids), world = project.worlds[0].id
+        try project.type(text, replacing: 0..<0, in: chapter, ids: &ids)
+        let old = project
+        project.addDecision(.isA, answer: "person", names: [ExactString(name)], in: world, ids: &ids)
+        project.addDecision(.isA, answer: "person", names: ["Ida"], in: world, ids: &ids)
+        try project.type("Later. ", replacing: 0..<0, in: chapter, ids: &ids)
+        let before = project
+        project.goBack(to: old)
+        #expect(project.decisions == [before.decisions[0]])
+        // And there again, with nothing lost that was said since.
+        project.goBack(to: before)
+        #expect(project.decisions.first == before.decisions[0])
+    }
+
+    @Test("A state that went on apart from this one brings all its answers, for nobody took them back", arguments: [false, true])
+    func apart(_ isApart: Bool) throws {
+        var ids = IdentityMaker.repeatable(11), project = Project(id: ids.make())
+        let chapter = try project.addSection(role: .chapter, ids: &ids), world = project.worlds[0].id
+        try project.type("Mara met Tom.", replacing: 0..<0, in: chapter, ids: &ids)
+        let both = project.addDecision(.isA, answer: "person", names: ["Mara"], in: world, ids: &ids)
+        var mine = project
+        let ours = mine.addDecision(.isA, answer: "person", names: ["Tom"], in: world, ids: &ids)
+        mine.addDecision(.died, names: ["Mara"], in: world, ids: &ids)
+        let theirs = project.addDecision(.sameThing, names: ["Mara", "Tom"], in: world, ids: &ids)
+        // Both said this, each for themselves.
+        project.addDecision(.died, names: ["Mara"], in: world, ids: &ids)
+        var package = ProjectPackage(project: project)
+        let version = package.keepVersion(of: mine, named: "Mine", reason: isApart ? .replaced : .author, at: Date(timeIntervalSince1970: 1_900_000_000), ids: &ids)
+        project.goBack(to: package.project(in: version).project, asIn: version)
+        if isApart {
+            #expect(project.decisions.first?.id == theirs && Array(project.decisions.dropFirst()) == mine.decisions)
+        } else {
+            #expect(project.decisions.contains { $0.id == both } && !project.decisions.contains { $0.id == ours })
+        }
+    }
+
     @Test("A label that was removed comes back with its chapter, unless there is one with its name by now")
     func removedLabels() throws {
         var ids = IdentityMaker.repeatable(6)
