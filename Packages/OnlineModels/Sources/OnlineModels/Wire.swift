@@ -4,9 +4,9 @@ import Foundation
 package enum Wire: Codable, Sendable {
     package struct Key: Codable, Sendable { var address: ServiceAddress; var secret: String }
 
-    case models(Service, Key)
-    case tryOut(Service, Key, model: OnlineCard)
-    case ask(OnlineQuestion, Service, Key, model: OnlineCard, errand: Errand)
+    case models(Service, Key?)
+    case tryOut(Service, Key?, model: OnlineCard)
+    case ask(OnlineQuestion, Service, Key?, model: OnlineCard, errand: Errand)
     case sayYes(book: String, Service, words: Int)
     case readOn(book: String, ServiceAddress, words: Int)
     case takeBack(book: String?, ServiceAddress)
@@ -17,7 +17,7 @@ package enum Wire: Codable, Sendable {
     case stop
 
     package init(_ request: OnlineRequest) {
-        func packed(_ key: ServiceKey) -> Key { Key(address: key.address, secret: key.secret) }
+        func packed(_ key: ServiceKey?) -> Key? { key.map { Key(address: $0.address, secret: $0.secret) } }
         self = switch request {
         case .models(let service, let key): .models(service, packed(key))
         case .tryOut(let service, let key, let model): .tryOut(service, packed(key), model: model)
@@ -32,7 +32,11 @@ package enum Wire: Codable, Sendable {
 
     /// Nil if the key can't be one, and for `stop`.
     package var request: OnlineRequest? {
-        func unpacked(_ key: Key) -> ServiceKey? { ServiceKey(key.secret, for: key.address) }
+        /// Nil if there is one that can't be one. None at all is fine here, and the helper decides who needs one.
+        func unpacked(_ key: Key?) -> ServiceKey?? {
+            guard let key else { return .some(nil) }
+            return ServiceKey(key.secret, for: key.address).map { .some($0) }
+        }
         switch self {
         case .models(let service, let key): return unpacked(key).map { .models(service, $0) }
         case .tryOut(let service, let key, let model): return unpacked(key).map { .tryOut(service, $0, model: model) }

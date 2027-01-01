@@ -60,7 +60,7 @@ struct AnthropicWay: Talking {
         return Letter(path: "messages", headers: Self.headers, body: try? JSONEncoder().encode(asking))
     }
 
-    func answer(in data: Data) -> (Result<String, OnlineProblem>, Used) {
+    func answer(in data: Data, to letter: Letter) -> (Result<String, OnlineProblem>, Used) {
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return (.failure(.unreadable), Used()) }
         let usage = answer.usage
         let read = [usage?.input_tokens, usage?.cache_creation_input_tokens, usage?.cache_read_input_tokens].compactMap { $0?.value }

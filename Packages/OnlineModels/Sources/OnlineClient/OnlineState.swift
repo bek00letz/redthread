@@ -71,17 +71,18 @@ public final class OnlineState: Sendable {
         switch problem {
         // About these words and not about the service, which did answer.
         case .refused, .tooLong, .cutOff, .unreadable: return answered(address, model: model, book: book)
-        case .modelGone: scope = .model(address, model)
+        case .modelGone, .noRoom: scope = .model(address, model)
         case .noYes, .amountReached: scope = .book(address, book)
         case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
-             .otherAddress, .notNoted, .noHelper, .failed: scope = .service(address)
+             .otherAddress, .notNoted, .noHelper, .failed, .notOpen: scope = .service(address)
         }
         let time = now()
         change { halts in
             var halt = Halt(problem: problem)
             if !problem.isStanding {
-                // Being offline isn't the service's doing, and it goes on whenever the Mac is back.
-                if problem != .offline, let before = halts[scope], before.until != nil, before.problem != .offline { halt.times = before.times + 1 }
+                // Being offline isn't the service's doing, and it goes on whenever the Mac is back. So does a program once it is open.
+                let waits: [OnlineProblem] = [.offline, .notOpen]
+                if !waits.contains(problem), let before = halts[scope], before.until != nil, !waits.contains(before.problem) { halt.times = before.times + 1 }
                 if halt.times <= Self.tries { halt.until = time + problem.wait }
             }
             halts[scope] = halt

@@ -33,17 +33,23 @@ public struct AddModelPage: View {
         Sheet {
             VStack(alignment: .leading, spacing: 16) {
                 SheetTitle(title: "Add a model", below: "A model reads along and suggests. You decide, and nothing here needs one.")
-                if let use = adding.appleUse {
+                if adding.appleUse != nil || !adding.programs.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Heading("On this Mac. Nothing leaves it.")
+                        // A program here can have models that run elsewhere, and those ask like everybody online.
+                        Heading(adding.programs.isEmpty ? "On this Mac. Nothing leaves it." : "On this Mac. You are asked before anything leaves it.")
                         Rows(haveSigns: true) {
-                            HStack(spacing: 12) {
-                                Sign(name: "desktopcomputer")
-                                TwoLines(title: "Apple’s model", below: "Comes with macOS. Good for names and short passages.")
-                                Spacer(minLength: 8)
-                                Text(use).words(.callout).foregroundStyle(Color.quiet)
+                            if let use = adding.appleUse {
+                                HStack(spacing: 12) {
+                                    Sign(name: "desktopcomputer")
+                                    TwoLines(title: "Apple’s model", below: "Comes with macOS. Good for names and short passages.")
+                                    Spacer(minLength: 8)
+                                    Text(use).words(.callout).foregroundStyle(Color.quiet)
+                                }
+                                .accessibilityElement(children: .combine)
                             }
-                            .accessibilityElement(children: .combine)
+                            ForEach(adding.programs, id: \.service.address) { program in
+                                ProgramRow(service: program.service, standing: program.standing) { adding.press(program.service) }
+                            }
                         }
                     }
                 }
@@ -63,6 +69,7 @@ public struct AddModelPage: View {
             Button("Cancel", role: .cancel) { adding.cancel() }.buttonStyle(QuietButtonStyle()).keyboardShortcut(.cancelAction)
         }
         .begins($focus, at: .firstService)
+        .task { await adding.lookAround() }
     }
 
     // MARK: The key and the model
@@ -84,7 +91,7 @@ public struct AddModelPage: View {
                             }
                         }
                     }
-                    row("Key") {
+                    if !adding.isProgram { row("Key") {
                         if adding.usesKeptKey {
                             HStack {
                                 Text("In your Mac’s keychain")
@@ -98,7 +105,7 @@ public struct AddModelPage: View {
                                 note("Kept in your Mac’s keychain. Never in a book.")
                             }
                         }
-                    }
+                    } }
                     if !adding.found.isEmpty, !adding.isReplacing { row("Model") { modelMenu } }
                 }
                 if let words = adding.words { result(words).transition(.opacity) }
@@ -110,8 +117,10 @@ public struct AddModelPage: View {
             Button(mainButton) { adding.go() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction).disabled(!canGo).focused($focus, equals: .main)
         }
         // Without a field there is only the button. It can't have the keyboard while it is looked at, so it gets it back after.
-        .onChange(of: adding.usesKeptKey && canGo, initial: true) { if adding.usesKeptKey, canGo { DispatchQueue.main.async { focus = .main } } }
+        .onChange(of: hasNoField && canGo, initial: true) { if hasNoField, canGo { DispatchQueue.main.async { focus = .main } } }
     }
+
+    private var hasNoField: Bool { adding.usesKeptKey || adding.isProgram }
 
     /// Nothing goes anywhere before it is pressed, so it says what it does next.
     private var mainButton: String {
@@ -127,6 +136,7 @@ public struct AddModelPage: View {
     private var introduction: String {
         if adding.isReplacing { return "It takes the place of the one in your keychain as soon as it works." }
         guard let service = adding.service else { return "Its address stands in the service’s own instructions, often as “base URL”. The key goes only there." }
+        if adding.isProgram { return "Pick a model you have there. It is loaded when you press Check, and nothing is downloaded." }
         return "Make a key on \(service.name)’s site and paste it here. \(service.words?.cost ?? "It is paid by use.")"
     }
 
@@ -155,13 +165,15 @@ public struct AddModelPage: View {
     private var modelMenu: some View {
         VStack(alignment: .leading, spacing: 4) {
             Picker("Model", selection: Binding(get: { adding.chosen?.id ?? "" }, set: { adding.choose($0) })) {
-                ForEach(adding.found, id: \.id) { Text($0.title).tag($0.id) }
+                ForEach(adding.found, id: \.id) { card in Text(adding.isProgram ? "\(card.title) (\(card.short(memory: adding.memory)))" : card.title).tag(card.id) }
             }
             .labelsHidden()
             .truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
             .help(adding.chosen?.title ?? "")
-            note(adding.found.count == 1 ? "The only one with this key." : "\(adding.found.count.formatted()) models with this key, the newest first.")
+            if let service = adding.service, adding.isProgram {
+                if let card = adding.chosen { note(card.long(service, memory: adding.memory)) }
+            } else { note(adding.found.count == 1 ? "The only one with this key." : "\(adding.found.count.formatted()) models with this key, the newest first.") }
         }
     }
 
@@ -177,6 +189,7 @@ public struct AddModelPage: View {
                     TwoLines(title: words.title, below: words.text)
                     if case .problem = adding.check {
                         HStack(spacing: 16) {
+                            if adding.check == .problem(.notOpen), let service = adding.service { Button("Open \(service.name)") { adding.openAndTry() } }
                             if let page = adding.page { Link("Open their site", destination: page) }
                             Button("Try again") { adding.again() }
                         }
@@ -190,6 +203,53 @@ public struct AddModelPage: View {
         }
         .accessibilityElement(children: .contain)
         .onChange(of: words.title, initial: true) { AccessibilityNotification.Announcement("\(words.title). \(words.text)").post() }
+    }
+}
+
+/// A program on this Mac that may have models, and what to do if it has none.
+private struct ProgramRow: View {
+    let service: Service, standing: Standing
+    let onPress: () -> Void
+    @State private var isPointedAt = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        switch standing {
+        case .looking, .opening, .problem: row(nil).accessibilityElement(children: .combine)
+        case .models: pressed("chevron.forward", onPress)
+        case .empty, .closed: pressed("arrow.up.forward.app", onPress).accessibilityHint("Opens \(service.name)")
+        case .missing: pressed("arrow.up.forward", { if let page = service.program?.page { openURL(page) } }).accessibilityHint("Opens their site")
+        }
+    }
+
+    private func pressed(_ sign: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { row(sign) }.buttonStyle(.plain).opacity(isPointedAt ? 0.75 : 1).onHover { isPointedAt = $0 }
+    }
+
+    private func row(_ sign: String?) -> some View {
+        HStack(spacing: 12) {
+            Sign(name: "shippingbox")
+            TwoLines(title: service.name, below: below)
+            Spacer(minLength: 8)
+            if let sign { Image(systemName: sign).words(.caption1, .semibold).foregroundStyle(Color.quiet).accessibilityHidden(true) }
+        }
+        .frame(minHeight: 24)
+        .contentShape(.rect)
+    }
+
+    private var below: String {
+        switch standing {
+        case .looking: return "Looking whether it is open…"
+        case .models(let cards):
+            func counted(_ count: Int) -> String { "\(count.formatted()) \(count == 1 ? "model" : "models")" }
+            let here = cards.filter(\.mayBeHere).count, online = cards.count - here
+            return here == 0 ? "\(counted(online)), online" : online == 0 ? counted(here) : "\(counted(here)), and \(online.formatted()) online"
+        case .empty: return service.program?.empty ?? ""
+        case .closed: return "\(service.program?.notOpen ?? "") Press to open it."
+        case .opening: return "Opening…"
+        case .missing: return "Runs models on this Mac. It wasn’t found here, and you can get it on their site."
+        case .problem(let problem): return problem.words(service, model: "").text
+        }
     }
 }
 

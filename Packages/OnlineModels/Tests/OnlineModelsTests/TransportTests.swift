@@ -41,6 +41,28 @@ import Testing
         #expect(Catch.seen.withLock { $0.map { $0.url?.host() } } == ["service.example"])
     }
 
+    /// The yes isn't asked for what stays here, so it has to stay here.
+    @Test func whatIsForThisMacStaysOnIt() async throws {
+        let transport = transport()
+        let (_, response) = try await transport.send(URLRequest(url: URL(string: "http://127.0.0.1:11434/moved")!))
+        #expect(response.statusCode == 307)
+        #expect(Catch.seen.withLock { $0.map { $0.url?.host() } } == ["127.0.0.1"])
+        for other in ["http://localhost:11434/", "http://127.0.0.1.example.com/", "http://192.168.1.20:11434/", "ftp://127.0.0.1/"] {
+            await #expect(throws: URLError.self) { try await transport.send(URLRequest(url: URL(string: other)!)) }
+        }
+        #expect(Catch.seen.withLock { $0.count } == 1)
+    }
+
+    /// A proxy for everything would get it first, and could be anywhere.
+    @Test func noProxyGetsWhatIsForThisMac() throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.connectionProxyDictionary = ["HTTPEnable": 1, "HTTPProxy": "proxy.example", "HTTPPort": 8080]
+        let transport = NetworkTransport(configuration)
+        func proxy(_ url: String) throws -> [AnyHashable: Any]? { try transport.configuration(for: URLRequest(url: URL(string: url)!)).connectionProxyDictionary }
+        #expect(try proxy("http://127.0.0.1:11434/api/chat")?.isEmpty == true)
+        #expect(try proxy("https://service.example/")?.count == 3, "Whoever needs one to get online keeps it")
+    }
+
     @Test func nothingIsRemembered() async throws {
         let transport = transport(), request = URLRequest(url: URL(string: "https://service.example/")!)
         for _ in 0..<2 { #expect(try await transport.send(request).0 == Data("Hello".utf8)) }
