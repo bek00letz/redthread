@@ -6,7 +6,10 @@ import StoryCards
 import StoryFacts
 import StoryReading
 
-/// The card of one person or place, in the place of the list: facts first, then the names, and one question below.
+/// The card of one person or place, in the place of the list: what the author knows and can write there, then what the book says,
+/// then the names. All of it scrolls as one, and only a question stays below.
+///
+/// What the author has in their head comes first, because it is in the same place on every card then, however much the book says.
 final class CardPage: NSViewController {
     var onBack: () -> Void = {}
     /// - Parameter isDone: they chose it. Otherwise the arrow keys only passed over it.
@@ -42,7 +45,7 @@ final class CardPage: NSViewController {
         }
     }
 
-    let list = SteadyList<StoryCard.Row>("Facts and names", height: 52)
+    let list: SteadyList<StoryCard.Row>
     let foot = QuestionView()
     private(set) var card: StoryCard?
     let desk: PinboardDesk, taker: TakingView
@@ -54,8 +57,12 @@ final class CardPage: NSViewController {
         self.desk = desk
         taker = TakingView(desk)
         ownPins = OwnPinsView(desk, heading: "In your head", margin: PanelHeading.margin)
+        (ownPins.most, ownPins.lines) = (.greatestFiniteMagnitude, 8)
+        list = SteadyList("Facts and names", height: 52, below: ownPins)
         super.init(nibName: nil, bundle: nil)
         taker.subject = { [weak self] in self?.subject }
+        ownPins.taker = taker
+        ownPins.onDone = { [weak self] in self?.focus() }
     }
 
     @available(*, unavailable)
@@ -75,7 +82,7 @@ final class CardPage: NSViewController {
         back.toolTip = "Back to the list  esc"
         back.setAccessibilityLabel("Back to People and places")
         for (button, symbol, tip, action) in [
-            (add, "plus", "Add the selected words", #selector(showAdding)), (more, "ellipsis.circle", "More", #selector(showMore)),
+            (add, "plus", "Add the selected words to this card", #selector(showAdding)), (more, "ellipsis.circle", "More", #selector(showMore)),
         ] {
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             button.imagePosition = .imageOnly
@@ -108,7 +115,7 @@ final class CardPage: NSViewController {
 
         view = taker
         foot.translatesAutoresizingMaskIntoConstraints = false
-        for part in [back, heading, add, more, list.scroll, ownPins, foot] as [NSView] { view.addSubview(part) }
+        for part in [back, heading, add, more, list.scroll, foot] as [NSView] { view.addSubview(part) }
         let margin = PanelHeading.margin
         NSLayoutConstraint.activate([
             back.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
@@ -122,13 +129,10 @@ final class CardPage: NSViewController {
             add.topAnchor.constraint(equalTo: heading.topAnchor, constant: -2), more.topAnchor.constraint(equalTo: add.topAnchor),
             list.scroll.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 2),
             list.scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor), list.scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            list.scroll.bottomAnchor.constraint(equalTo: ownPins.topAnchor),
-            ownPins.leadingAnchor.constraint(equalTo: view.leadingAnchor), ownPins.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            ownPins.bottomAnchor.constraint(equalTo: foot.topAnchor),
-            ownPins.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.35),
+            list.scroll.bottomAnchor.constraint(equalTo: foot.topAnchor),
             foot.leadingAnchor.constraint(equalTo: view.leadingAnchor), foot.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             foot.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            // In a low window the question scrolls by itself, and some of the facts can always be seen.
+            // In a low window the question scrolls by itself, and some of the card can always be seen.
             foot.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.55),
         ])
     }
@@ -143,8 +147,15 @@ final class CardPage: NSViewController {
         heading.say(new.line)
         showAdd(selectedWords())
         more.stand(for: moreItems)
-        ownPins.show(subject)
-        list.show(new.rows, isAnother: isAnother)
+        ownPins.show(subject, named: new.name)
+        // Where there is nothing yet, it says how something comes there.
+        let hasFacts = new.rows.contains { row in
+            switch row { case .words(let words): words.name == nil; case .card, .lost: true; case .heading, .note: false }
+        }
+        let canAdd = !hasFacts && subject != nil && desk.session.isEditable
+        // How often a single name is there has no heading of its own, and what the author wrote is above it now.
+        let isBare = if case .words(let first)? = new.rows.first { first.name != nil } else { false }
+        list.show((isBare ? [.heading("In the book")] : []) + new.rows + (canAdd ? [.note("To add one, select words on the page and right-click them.")] : []), isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
         foot.show(isAsking ? new.question : nil, isAtOnce: isAnother)
         if hadKeyboard, !foot.focus() { focus() }

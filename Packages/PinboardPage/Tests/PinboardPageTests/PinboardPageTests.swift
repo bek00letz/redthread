@@ -157,7 +157,7 @@ struct PinboardPageTests {
         view.refresh()
         #expect(view.rows.map(\.words) == ["Never sleeps, nor sits", "Counts every boat", "The lamp"])
         #expect(view.rows.map { $0.accessibilityLabel() } == view.rows.map(\.words))
-        #expect(view.rows.elementsEqual(before, by: ===), "The note in the small panel hangs from its row, and would close with it")
+        #expect(view.rows.elementsEqual(before, by: ===))
         view.show(table.larkhouse)
         #expect(view.isHidden && view.rows.isEmpty)
     }
@@ -167,8 +167,101 @@ struct PinboardPageTests {
         let id = ItemID(table.ilse.uuid)
         try table.session.write("Never sleeps", in: .item(id), at: nil)
         try table.session.write("", in: .item(id), at: nil)
-        #expect(OwnPinsView.entries(of: table.ilse, in: table.session.project, writing: .item(id)) == [.own(id, "")])
+        #expect(OwnPinsView.entries(of: table.ilse, in: table.session.project, writing: id.uuid) == [.own(id, "")])
         #expect(OwnPinsView.entries(of: table.ilse, in: table.session.project).isEmpty)
+    }
+
+    private func card(_ subject: Subject, named name: String) -> OwnPinsView {
+        let view = OwnPinsView(desk, heading: "In your head", margin: 20)
+        (view.most, view.lines) = (.greatestFiniteMagnitude, 8)
+        view.frame = CGRect(x: 0, y: 0, width: 280, height: 600)
+        view.show(subject, named: name)
+        view.layoutSubtreeIfNeeded()
+        return view
+    }
+
+    @Test("On a card another note can always be written, in its place, and it is one of the pinboard's")
+    func written() throws {
+        let view = card(table.ilse, named: "Ilse Brandt")
+        #expect(!view.isHidden && view.rows.isEmpty && view.line.superview != nil && view.line.words == "Write what you know about Ilse Brandt…")
+        view.line.performClick(nil)
+        view.layoutSubtreeIfNeeded()
+        let page = try #require(view.page)
+        #expect(view.line.superview == nil && table.pins.isEmpty, "Without a letter there is no note")
+        let low = try #require(page.enclosingScrollView).frame.height
+        page.insertText("Counts boats", replacementRange: page.selectedRange())
+        #expect(table.session.project.belongings.pins(of: table.ilse).map { table.session.words(of: .pin($0.id))?.string } == ["Counts boats"])
+        page.insertText("\nand gulls\nand never the days", replacementRange: page.selectedRange())
+        view.layoutSubtreeIfNeeded()
+        let high = try #require(page.enclosingScrollView).frame.height
+        #expect(high > low, "It grows with the words")
+        page.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        view.layoutSubtreeIfNeeded()
+        #expect(view.page == nil && view.rows.map(\.words) == ["Counts boats\nand gulls\nand never the days"] && view.line.superview != nil)
+        #expect(abs(view.rows[0].frame.height - high) <= 1, "Nothing moves when the author is done")
+        // The next one is another.
+        view.writeNew()
+        try #require(view.page).insertText("Afraid of gulls", replacementRange: NSRange(location: 0, length: 0))
+        view.show(table.larkhouse, named: "Larkhouse")
+        #expect(view.page == nil && view.rows.isEmpty && table.session.project.belongings.pins(of: table.ilse).count == 2)
+    }
+
+    @Test("A note that stays empty, or is emptied, leaves nothing behind")
+    func leftEmpty() throws {
+        let view = card(table.ilse, named: "Ilse Brandt")
+        view.writeNew()
+        try #require(view.page).doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        #expect(table.pins.isEmpty && view.rows.isEmpty && view.page == nil)
+        view.writeNew()
+        let page = try #require(view.page)
+        page.insertText("No", replacementRange: NSRange(location: 0, length: 0))
+        page.insertText("", replacementRange: NSRange(location: 0, length: 2))
+        page.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        #expect(table.pins.isEmpty && view.rows.isEmpty)
+    }
+
+    @Test("Somebody only the reading found is in the book with the first letter about them, and out again with one undo")
+    func foundByReading() throws {
+        var ids = IdentityMaker(InventedText.Dice(7))
+        let tobin = Subject.item(ids.make())
+        table.found = (tobin, "Tobin")
+        let view = card(tobin, named: "Tobin")
+        view.writeNew()
+        try #require(view.page).insertText("Salt in his hair", replacementRange: NSRange(location: 0, length: 0))
+        #expect(table.session.project.item(ItemID(tobin.uuid)) != nil && table.session.project.belongings.pins(of: tobin).count == 1)
+        table.session.undo()
+        #expect(table.session.project.item(ItemID(tobin.uuid)) == nil && table.pins.isEmpty)
+    }
+
+    @Test("A note that is there already is written in its place, also the one the book keeps")
+    func changed() throws {
+        try table.session.write("Never sleeps", in: .item(ItemID(table.ilse.uuid)), at: nil)
+        try desk.addNote("Counts boats", belongingTo: table.ilse)
+        let view = card(table.ilse, named: "Ilse Brandt")
+        for (index, old) in ["Never sleeps", "Counts boats"].enumerated() {
+            let place = view.rows[index].frame
+            view.rows[index].performClick(nil)
+            view.layoutSubtreeIfNeeded()
+            let page = try #require(view.page), scroll = try #require(page.enclosingScrollView)
+            #expect(page.string == old && view.rows.count == 1 && view.line.superview != nil)
+            #expect(scroll.convert(scroll.bounds, to: view.line.superview).integral == place.integral)
+            page.insertText(" at all", replacementRange: NSRange(location: old.count, length: 0))
+            page.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+            view.layoutSubtreeIfNeeded()
+        }
+        #expect(view.rows.map(\.words) == ["Never sleeps at all", "Counts boats at all"] && table.pins.count == 1)
+    }
+
+    @Test("A note is seen whole, or ends with “…”", arguments: [
+        ("Salt", false), ("Salt\n", false), ("\n\n Salt", false), ("Salt\n\n\n\n\nHe worked on the boats before the war.", false),
+        ("One\nTwo\nThree\nFour\nFive", true), ("One\nTwo\nThree\nFour", false),
+        (String(repeating: "He worked on the boats before the war. ", count: 12), true), (String(repeating: "salt", count: 90), true),
+    ])
+    func cut(words: String, isCut: Bool) {
+        let row = PinRow(.note(PinID(UUID()), words)), height = row.height(for: 240, lines: 4)
+        #expect(row.seen.hasSuffix("…") == isCut)
+        #expect(height <= 4 * 20 + 16 && height >= PinRow.least)
+        if !isCut { #expect(row.seen.split(whereSeparator: \.isWhitespace) == words.split(whereSeparator: \.isWhitespace)) }
     }
 
     @Test("A card in the panel takes pins from the board only while the pointer is on it")

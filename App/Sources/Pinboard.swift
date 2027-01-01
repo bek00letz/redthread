@@ -35,7 +35,10 @@ final class Pinboard: PinboardGuide {
             if let self, let subject = subject(of: id) { desk.reader.write(subject, to: item) }
         }
         split.inspector.people.onShowOnPinboard = { [weak self] in self?.show($0) }
-        for pins in split.inspector.ownPins { pins.onReveal = { [weak self] in self?.open(showing: $0) } }
+        for pins in split.inspector.ownPins {
+            pins.onReveal = { [weak self] in self?.open(showing: $0) }
+            pins.onProblem = { [weak split] in split?.sayLeftBehind($0) }
+        }
         for taker in split.inspector.takers { taker.onProblem = { [weak split] in split?.sayLeftBehind($0) } }
         session.observe(self) { [weak self] _ in self?.updateRow() }
         reader?.observe(self) { [weak self] _ in if let self, isOpen { page.refresh() } }
