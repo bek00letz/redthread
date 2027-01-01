@@ -6,7 +6,7 @@ import ProjectSession
 final class FoundChapterCell: NSTableCellView, ListCell {
     static let id = NSUserInterfaceItemIdentifier("FoundChapter")
     static var height: CGFloat { 30 }
-    private let name = NSTextField(labelWithString: ""), count = NSTextField(labelWithString: "")
+    private let name = CutLabel(labelWithString: ""), count = NSTextField(labelWithString: "")
     private let check = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     var onTick: () -> Void = {}
 
@@ -42,7 +42,7 @@ final class FoundChapterCell: NSTableCellView, ListCell {
 
     func show(_ name: String, _ count: Int, _ tick: NSControl.StateValue?) {
         self.name.stringValue = name
-        self.name.toolTip = name
+        self.name.whole = name
         self.name.setAccessibilityLabel("\(name), \(count.formatted()) found")
         self.count.stringValue = count.formatted()
         check.isHidden = tick == nil
@@ -69,7 +69,7 @@ final class FoundCell: NSTableCellView, ListCell {
     /// A title takes one line.
     static let heightOfTitle = (line(font) + line(small) + 16).rounded(.up)
 
-    private let words = NSTextField(wrappingLabelWithString: ""), spot = NSTextField(labelWithString: "")
+    private let words = CutLabel(wrappingLabelWithString: ""), spot = NSTextField(labelWithString: "")
     private let check = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private var sentence: FoundSentence?
     private var isLeftOut = false
@@ -126,7 +126,7 @@ final class FoundCell: NSTableCellView, ListCell {
         isLeftOut = tick == .off || isAlreadySo
         let whole = sentence.before + sentence.words + sentence.after
         check.setAccessibilityLabel("Include: \(whole)")
-        words.toolTip = whole
+        words.whole = whole
         dress()
     }
 

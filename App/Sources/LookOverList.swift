@@ -354,7 +354,7 @@ final class LookOverCell: NSTableCellView, ListCell {
         return ((layout.defaultLineHeight(for: titleFont) + layout.defaultLineHeight(for: reasonFont) + 13) / 4).rounded(.up) * 4
     }()
 
-    private let title = NSTextField(labelWithString: ""), reason = NSTextField(labelWithString: ""), words = NSTextField(labelWithString: "")
+    private let title = CutLabel(labelWithString: ""), reason = CutLabel(labelWithString: ""), words = NSTextField(labelWithString: "")
     private var isHeading = false, isScene = false
     private var actions: () -> [NSAccessibilityCustomAction] = { [] }
 
@@ -407,9 +407,9 @@ final class LookOverCell: NSTableCellView, ListCell {
         isScene = if case .scene = item.id { true } else { false }
         title.font = isHeading ? .systemFont(ofSize: Self.reasonFont.pointSize, weight: .semibold) : Self.titleFont
         title.stringValue = item.title
-        title.toolTip = item.title
+        title.whole = item.title
         reason.stringValue = why ?? ""
-        reason.toolTip = why
+        reason.whole = why
         reason.isHidden = why == nil
         words.stringValue = count?.formatted() ?? ""
         title.setAccessibilityLabel(isHeading ? item.title : [

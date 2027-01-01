@@ -214,7 +214,7 @@ final class ButtonFlow: NSView {
 final class QuoteView: NSView {
     var onPress: () -> Void = {}
     var more: () -> [NSMenuItem] = { [] }
-    private let label = NSTextField(wrappingLabelWithString: ""), line = NSTextField(labelWithString: "")
+    private let label = CutLabel(wrappingLabelWithString: ""), line = CutLabel(labelWithString: "")
     private var isPointedAt = false { didSet { if isPointedAt != oldValue { needsDisplay = true } } }
     private var isPressed = false { didSet { if isPressed != oldValue { needsDisplay = true } } }
     private static let air: CGFloat = 6
@@ -236,12 +236,12 @@ final class QuoteView: NSView {
         label.attributedStringValue = text
         label.maximumNumberOfLines = 5
         label.cell?.truncatesLastVisibleLine = true
-        label.toolTip = text.string
+        label.whole = text.string
         let below = [quote.concluded, quote.place.chapter].compactMap { $0 }
         line.usesSingleLineMode = false
         line.maximumNumberOfLines = below.count
         line.stringValue = below.joined(separator: "\n")
-        line.toolTip = quote.concluded
+        line.whole = line.stringValue
         line.font = .preferredFont(forTextStyle: .subheadline)
         line.textColor = RowLook.quiet
         line.lineBreakMode = .byTruncatingTail

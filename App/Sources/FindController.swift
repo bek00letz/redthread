@@ -60,6 +60,17 @@ final class FindController {
         focus()
     }
 
+    /// The search for a name on a card. What the author last looked for themselves is there again afterwards.
+    private var visit: (before: FindQuery, name: FindQuery, back: () -> Void)?
+
+    /// Shows every place a name stands at.
+    /// - Parameter back: takes the keyboard back to where they came from.
+    func open(name: String, back: @escaping () -> Void) {
+        visit = (visit?.before ?? search.query, .name(name), back)
+        search.look(for: .name(name))
+        open(inProject: true, isReplacing: false)
+    }
+
     /// Leaves the cursor at the words that were shown last.
     func close() {
         guard search.isOpen else { return }
@@ -70,6 +81,12 @@ final class FindController {
         replacing?.cancel()
         search.close()
         arrivedAt = nil
+        if let visit {
+            self.visit = nil
+            // Words they typed since are their own. The two options came with the name.
+            search.look(for: FindQuery(search.query == visit.name ? visit.before.words : search.query.words, matchesCase: visit.before.matchesCase, wholeWords: visit.before.wholeWords))
+            if hadKeyboard, split.isInspectorShown { return visit.back() }
+        }
         guard hadKeyboard, let editor = split.editor else { return }
         if let match { editor.enter(match) } else { split.giveKeyboardBack() }
     }
@@ -296,6 +313,8 @@ extension ProjectSplitController {
     /// Works with nothing open too, as everywhere on the Mac, and then opens the bar so that it is seen what is looked for.
     private func stepFind(_ isForward: Bool) {
         if find.search.isOpen { return find.step(isForward) }
+        // A fact of a card that the book says several times.
+        if editor?.isLooking == true, isInspectorShown, inspector.page == .people, inspector.people.cardPage.step(isForward) { return }
         find.open(inProject: false)
     }
 

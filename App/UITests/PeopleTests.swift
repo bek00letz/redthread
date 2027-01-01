@@ -147,6 +147,73 @@ final class PeopleTests: AppTestCase {
         XCTAssertEqual(count("Tobin"), 1, "Something was kept")
     }
 
+    // MARK: Two who are one
+
+    private func drop(_ name: String, on other: String) {
+        let middle = CGVector(dx: 0.5, dy: 0.5)
+        drag(row(name, in: list).coordinate(withNormalizedOffset: middle), to: row(other, in: list).coordinate(withNormalizedOffset: middle), holding: 0.6)
+    }
+
+    func testSomebodyDroppedOnAnotherIsTheSame() {
+        launch("one of two", cast)
+        showList()
+        assertComes(row("Merrow", in: list), "The list")
+        // A place is nobody's other name.
+        drop("Larkhouse", on: "Tobin")
+        XCTAssertEqual(count("Larkhouse"), 1, "A place became a person")
+        drop("Merrow", on: "Tobin")
+        wait("They are one, called as before") { self.count("Merrow") == 0 && self.count("Tobin") == 1 }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo makes them two") { self.count("Merrow") == 1 }
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        wait("And one again") { self.count("Merrow") == 0 }
+        // Later it is taken back on the card. That is the only thing to say about the name, so a click on the button says it.
+        row("Tobin", in: list).click()
+        let name = row("Merrow", in: card)
+        assertComes(name, "The other name")
+        name.hover()
+        button(0, inRowOf: name).click()
+        app.typeKey(.escape, modifierFlags: [])
+        wait("They are two again") { self.list.exists && self.count("Merrow") == 1 }
+    }
+
+    func testSomebodyIsTheSameWithoutDragging() {
+        launch("one of two, chosen", cast)
+        open("Merrow")
+        correct("This is the same")
+        assertComes(window.searchFields.firstMatch, "Everybody it can be")
+        app.typeText("Tob\r")
+        wait("The card is that of both") { self.row("Merrow", in: self.card).exists && self.row("Tobin", in: self.card).exists }
+        app.typeKey(.escape, modifierFlags: [])
+        wait("They are one in the list") { self.list.exists && self.count("Merrow") == 0 }
+    }
+
+    // MARK: The loupe
+
+    /// Counted from the trailing end. They are no elements of their own, because VoiceOver has them as actions of the row.
+    private func button(_ place: Int, inRowOf words: XCUIElement) -> XCUICoordinate {
+        card.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: card.frame.width - 20 - 28 * CGFloat(place), dy: words.frame.minY - card.frame.minY + 8))
+    }
+
+    func testANameLeadsToEveryPlaceAndBackToTheCard() {
+        launch("loupe", cast)
+        open("Tobin")
+        let times = row("5 times, first in", in: card)
+        assertComes(times, "How often the name is there")
+        times.hover()
+        button(0, inRowOf: times).click()
+        let found = window.tables["Found in the project"].firstMatch
+        assertComes(found, "The list of places")
+        wait("As many as the card says") { self.window.staticTexts["FindStatus"].firstMatch.value as? String == "5 found" }
+        app.typeKey("g", modifierFlags: .command)
+        wait("The first one is on the page") { self.text.contains("Her brother Tobin") }
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(found, "The list of places")
+        XCTAssertTrue(card.exists, "The card went away")
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(list, "The keyboard was back in the card")
+    }
+
     // MARK: Pictures
 
     private func pictures(_ name: String, _ look: [String: String]) {
