@@ -43,9 +43,21 @@ struct NameLanguage: Sendable {
     var of: Set<String> = []
     /// "The Crown and Anchor".
     var and: Set<String> = []
+    /// "The" before a name that goes on after a small word: "the Wardens of the North". Empty where capitals don't show such a
+    /// name, and then none is looked for.
+    var definite: Set<String> = []
+    /// Join two halves as well, but far more often two names: "the House in the Pines", "Varna in the Demeter".
+    var between: Set<String> = []
+    /// What begins with one of these and goes on is neither somebody nor somewhere: "the Battle of Hastings", "the Day of Judgment".
+    var things: Set<String> = []
+    /// "Climbed the Wardens of the North": only a place comes after it.
+    var climbing: Set<String> = []
 
     /// Whether anything here is about this language.
     var isKnown = false
+
+    /// Whether a word with a small letter may hold two halves of a name together.
+    func isJoint(_ word: String) -> Bool { !definite.isEmpty && (of.contains(word) || and.contains(word) || between.contains(word)) }
 
     func isPlace(_ word: String) -> Bool { places.contains(word) || mayBePlaces.contains(word) }
 
@@ -135,7 +147,14 @@ struct NameLanguage: Sendable {
                 is are was were do does did has have had can could should would shall might must
                 """),
             helping: ["will", "may"],
-            of: ["of"], and: ["and"]
+            of: ["of"], and: ["and"], definite: ["the"],
+            between: words("in on at under over above below beyond beneath behind beside between by near across"),
+            things: words("""
+                day days night nights year years month week hour age ages era time season summer winter feast festival war wars battle siege \
+                treaty peace act acts law laws bill plan index standard tale tales song songs ballad story stories legend hymn psalm prayer \
+                council board ministry department office bank sign end rest some pieces
+                """),
+            climbing: words("climbed climb climbing climbs scaled scaling ascended ascending descended descending")
         ),
         "de": NameLanguage(
             nounsHaveCapitals: true,

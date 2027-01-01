@@ -48,7 +48,7 @@ struct Grouping {
 
     init(
         forms: Forms, rules: AuthorRules, kinds: [FoundKind], suggestions: [Suggestion],
-        opinions: [NameOpinion], dates: @escaping (Hit) -> Set<String>
+        opinions: [NameOpinion], heads: [String: String] = [:], dates: @escaping (Hit) -> Set<String>
     ) {
         self.forms = forms
         self.rules = rules
@@ -72,6 +72,7 @@ struct Grouping {
         groupPeople(present.filter { kinds[$0] == .known(.person) })
         groupPlaces(present.filter { kinds[$0] == .known(.place) })
         groupUnknown(present.filter { kinds[$0] == .unknown })
+        joinHeads(heads)
         askAboutClaims()
         askAboutShortNames()
         joinWhatTheAuthorJoined()
@@ -341,6 +342,19 @@ struct Grouping {
             } else if !joinOtherAlphabet(form) {
                 start(form)
             }
+        }
+    }
+
+    // MARK: Names of two halves
+
+    /// "The Wardens" are the Wardens of the North, if no other Wardens are in the book and nobody is just called that.
+    private mutating func joinHeads(_ heads: [String: String]) {
+        for (head, longer) in heads.sorted(by: { $0.key < $1.key }) {
+            guard let short = forms[head], let whole = forms[longer], let kept = groups.firstIndex(where: { $0.links.contains { $0.form == whole } }),
+                  let other = groups.firstIndex(where: { $0.links.map(\.form) == [short] }), kept != other, !groups[other].isUndecided, allows(short, kept),
+                  fits(short, kept), !asks.contains(where: { $0.group == other || $0.options.contains(other) }) else { continue }
+            attach(short, to: kept, Judgement(.likely, [.fullerName]))
+            (groups[other].links, groups[other].hits) = ([], [])
         }
     }
 
