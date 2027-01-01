@@ -96,7 +96,7 @@ public struct ModelStrip: View {
         case .goOn: Button("Go on") { onPress(.goOn(model)) }.buttonStyle(QuietButtonStyle())
         case .askForYes: Button("Ask me again…") { onPress(.askAgain(model, hadYes: trouble.hasYes)) }.buttonStyle(QuietButtonStyle())
         // "Change" stands right above, and does it. The passages are listed below the people.
-        case .anotherModel, .showPassages: EmptyView()
+        case .anotherModel, .showPassages, .openProgram: EmptyView()
         }
     }
 

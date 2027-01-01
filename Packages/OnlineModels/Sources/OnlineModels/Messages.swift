@@ -34,11 +34,11 @@ public struct Errand: Codable, Hashable, Sendable {
 
 /// Everything the helper can be told. There is no way to send words except `ask`, and that needs a yes.
 public enum OnlineRequest: Sendable {
-    /// Which models a service has. Nothing but the key goes there.
-    case models(Service, ServiceKey)
+    /// Which models a service has. Nothing but the key goes there. Programs on this Mac have none.
+    case models(Service, ServiceKey?)
     /// Sends the page we invented (`TryOut`), and no word of the author's.
-    case tryOut(Service, ServiceKey, model: OnlineCard)
-    case ask(OnlineQuestion, Service, ServiceKey, model: OnlineCard, for: Errand)
+    case tryOut(Service, ServiceKey?, model: OnlineCard)
+    case ask(OnlineQuestion, Service, ServiceKey?, model: OnlineCard, for: Errand)
 
     /// The author said yes to sending this book to this service, and saw how many words that is. Only their own click may
     /// lead here, and to `readOn`. Tools/PackageChecks/one_place.py looks after that.
@@ -78,11 +78,24 @@ public struct OnlineCard: Codable, Hashable, Sendable {
     public var mostTokens: Int?
     /// The day it ends, as the service writes it.
     public var ends: String?
+    /// Where it runs, for one of a program on this Mac. Nil is as good as online.
+    public var place: Place?
+    /// How large its file is.
+    public var bytes: Int?
+    /// It thinks before it answers, and can be told not to.
+    public var thinks: Bool?
 
-    public init(id: String, name: String? = nil, holds: Int? = nil, mostTokens: Int? = nil, ends: String? = nil) {
+    public enum Place: String, Codable, Sendable {
+        /// Nothing leaves this Mac.
+        case thisMac
+        case online
+    }
+
+    public init(id: String, name: String? = nil, holds: Int? = nil, mostTokens: Int? = nil, ends: String? = nil, place: Place? = nil, bytes: Int? = nil, thinks: Bool? = nil) {
         /// None at all is as good as not said.
         func some(_ number: Int?) -> Int? { number.map(Count.limited).flatMap { $0 > 0 ? $0 : nil } }
         (self.id, self.name, self.holds, self.mostTokens, self.ends) = (id, name ?? id, some(holds), some(mostTokens), ends)
+        (self.place, self.bytes, self.thinks) = (place, bytes.flatMap { $0 > 0 ? $0 : nil }, thinks)
     }
 }
 

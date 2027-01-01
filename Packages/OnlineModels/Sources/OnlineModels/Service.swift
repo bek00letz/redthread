@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a service answers. Only a secure address counts, and nothing in it but the place.
+/// Where a service answers. Only a secure address counts, or this Mac itself, and nothing in it but the place.
 public struct ServiceAddress: Hashable, Sendable, Codable, CustomStringConvertible {
     public let url: URL
 
@@ -20,9 +20,23 @@ public struct ServiceAddress: Hashable, Sendable, Codable, CustomStringConvertib
         self.url = url
     }
 
+    private init(port: UInt16) { url = URL(string: "http://\(Self.thisMac):\(port)")! }
+
+    /// A program on this Mac. What goes there stays on the Mac, so it needs no secure line. Nobody can type such an address.
+    public static func onThisMac(port: UInt16) -> ServiceAddress { ServiceAddress(port: port) }
+
+    /// The number this Mac has for itself. A name, "localhost" too, is looked up first and can lead somewhere else.
+    public static let thisMac = "127.0.0.1"
+
+    /// macOS has one right for all connections and can't hold the helper to this Mac. So this does, and the helper looks at it
+    /// before anything goes to a program that should be here.
+    public var isOnThisMac: Bool { url.scheme == "http" && url.host() == Self.thisMac }
+
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer(), text = try container.decode(String.self)
-        guard let address = Self(text) else { throw DecodingError.dataCorruptedError(in: container, debugDescription: "Not a secure address") }
+        // Written exactly as this writes it, or it isn't one.
+        let here = text.split(separator: ":").last.flatMap { UInt16($0) }.map(Self.onThisMac).flatMap { $0.description == text ? $0 : nil }
+        guard let address = Self(text) ?? here else { throw DecodingError.dataCorruptedError(in: container, debugDescription: "Not a secure address") }
         self = address
     }
 
@@ -42,9 +56,18 @@ public enum Way: String, Codable, Hashable, Sendable {
     case likeOpenAI = "like-openai"
     /// A copy as well, with habits of its own.
     case google
+    /// A program on this Mac. It is only ever talked to here.
+    case ollama
+
+    public var isForThisMac: Bool {
+        switch self {
+        case .ollama: true
+        case .anthropic, .openAI, .likeOpenAI, .google: false
+        }
+    }
 }
 
-/// Somebody who answers questions online. One of the table, or one the author typed in.
+/// Somebody who answers questions, online or as a program on this Mac. One of the tables, or one the author typed in.
 public struct Service: Hashable, Sendable {
     public var name: String
     public var address: ServiceAddress
@@ -57,6 +80,20 @@ public struct Service: Hashable, Sendable {
     public var privacyPage: URL?
     /// What the app says about it. Nil where nobody knows anything.
     public private(set) var words: Words?
+    /// Nil for everybody online.
+    public private(set) var program: Program?
+
+    /// A program on this Mac that has models. It needs no key.
+    public struct Program: Hashable, Sendable {
+        /// What macOS knows it by.
+        public var identifier: String
+        /// Where somebody gets it who doesn't have it.
+        public var page: URL
+        /// What helps if it is there and has no model.
+        public var empty: String
+        /// It answered, and wouldn't do this.
+        public var notAllowed: String
+    }
 
     /// Everything that is said about one service and no other.
     public struct Words: Hashable, Sendable {
@@ -92,9 +129,8 @@ public struct Service: Hashable, Sendable {
         self.init(name, at: ServiceAddress(address)!, way: way)
         (keysPage, creditPage, limitsPage) = (URL(string: keys), URL(string: credit), URL(string: limits))
         (pricesPage, privacyPage) = (URL(string: prices), URL(string: privacy))
-        let day = DateComponents(year: lookedUp.year, month: lookedUp.month, day: lookedUp.day, hour: 12)
         words = Words(
-            models: models, cost: cost, payment: payment ?? "You pay \(name) for them, and for the answers.", promise: promise, lookedUp: Calendar(identifier: .gregorian).date(from: day)!, toCheck: toCheck,
+            models: models, cost: cost, payment: payment ?? "You pay \(name) for them, and for the answers.", promise: promise, lookedUp: Self.day(lookedUp.year, lookedUp.month, lookedUp.day), toCheck: toCheck,
             wrongKey: wrongKey, notAllowed: notAllowed, keyStarts: keyStarts
         )
     }
@@ -106,7 +142,36 @@ public struct Service: Hashable, Sendable {
     }
 
     /// The service the app knows at this address, whatever the author calls it.
-    public static func known(at address: ServiceAddress) -> Service? { known.first { $0.address == address } }
+    public static func known(at address: ServiceAddress) -> Service? { (known + onThisMac).first { $0.address == address } }
+
+    private init(_ name: String, port: UInt16, _ way: Way, _ program: Program, prices: String, privacy: String, words: Words) {
+        self.init(name, at: .onThisMac(port: port), way: way)
+        (self.program, self.words, pricesPage, privacyPage) = (program, words, URL(string: prices), URL(string: privacy))
+    }
+
+    private static func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
+    /// Programs with models that the app knows, each where it answers unless somebody changed that. Another one is another entry.
+    /// What they say about money and promises is for models that don't run on this Mac, because only those are asked about.
+    public static let onThisMac = [
+        Service(
+            "Ollama", port: 11_434, .ollama,
+            Program(
+                identifier: "com.electron.ollama", page: URL(string: "https://ollama.com/download/mac")!,
+                empty: "It has no model yet. Download one there, and it appears here.",
+                notAllowed: "Ollama wants you to sign in for its online models, or they are turned off there. Change that in Ollama, then choose Go on."
+            ),
+            prices: "https://ollama.com/pricing", privacy: "https://ollama.com/privacy",
+            words: Words(
+                models: "Models that run on this Mac", cost: "It needs no key.",
+                payment: "This model runs online, and Ollama counts that against your plan there.",
+                promise: "This model runs on Ollama’s servers and not on this Mac. Ollama says it doesn’t keep what is sent or train on it.",
+                lookedUp: day(2027, 1, 1), keyStarts: []
+            )
+        ),
+    ]
 
     /// The services the app knows by name. Another one is another entry here and nothing else. It comes with an update and never
     /// from the internet: whoever could change it could send books elsewhere.
@@ -165,7 +230,7 @@ extension Service: Codable {
         try parts.encode(name, forKey: .name)
         try parts.encode(address, forKey: .address)
         // An older build can't read a way it doesn't know, and would forget every model. This one goes by the address.
-        try parts.encode(way == .google ? .likeOpenAI : way, forKey: .way)
+        try parts.encode(way == .google || way.isForThisMac ? .likeOpenAI : way, forKey: .way)
         try parts.encodeIfPresent(keysPage, forKey: .keysPage)
         try parts.encodeIfPresent(creditPage, forKey: .creditPage)
         try parts.encodeIfPresent(limitsPage, forKey: .limitsPage)

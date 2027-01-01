@@ -44,6 +44,7 @@ extension Way {
         switch self {
         case .anthropic: AnthropicWay()
         case .openAI, .likeOpenAI, .google: OpenAIWay(way: self)
+        case .ollama: OllamaWay()
         }
     }
 }
@@ -72,6 +73,8 @@ struct Refusal {
         }
         var error: Reason
     }
+    /// Ollama's has a sentence and nothing else.
+    private struct Plain: Decodable { var error: String }
 
     var status: Int
     var type: String?
@@ -86,7 +89,7 @@ struct Refusal {
         let body = (try? JSONDecoder().decode(Body.self, from: data)) ?? (try? JSONDecoder().decode([Body].self, from: data))?.first
         if let reason = body?.error {
             (type, code, message) = (reason.type, reason.details?.error_code ?? reason.code ?? reason.status?.lowercased(), reason.message ?? "")
-        }
+        } else if let plain = try? JSONDecoder().decode(Plain.self, from: data) { message = plain.error }
         func number(_ name: String) -> Double? { response.value(forHTTPHeaderField: name).flatMap(Double.init) }
         let named = number("Retry-After-Ms").map { $0 / 1000 } ?? number("Retry-After")
             ?? response.value(forHTTPHeaderField: "Retry-After").flatMap(Self.date).map { $0.timeIntervalSince(now) }
