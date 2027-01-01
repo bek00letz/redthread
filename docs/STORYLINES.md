@@ -28,7 +28,7 @@ So the question is the shape, and **the row isn't lost: whoever picks a storylin
 
 ## How it starts
 
-The first time, the empty board shows the book's labels: "Which labels are storylines?" (`1-first-opening`). The author's own are ticked. "Needs work" and "Done", which come with every book, are not. The app knows those two for certain, even under a new name. One click, and the scenes lie around the names of their labels.
+The first time, the empty board shows the book's labels: "Which labels are storylines?" (`1-first-opening`). The author's own are ticked. "Needs work" and "Done", which come with every book, are not. The app knows those two for certain. One that got another name is the author's own. One click, and the scenes lie around the names of their labels.
 
 The other way, showing every label until "Not a storyline" takes it away, needs no click. But "Needs work" and "Done" are on most scenes of most books, so the first look would mostly be scenes that have nothing to do with each other. **Recommended: the choice.** It stands in the board and is no window in front of it, and can be changed later from the menu.
 
