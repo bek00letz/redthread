@@ -42,7 +42,7 @@ Two or three builders at a time. Nobody's own screen is used: whatever needs a w
 | 2 | People and place cards, questions | Rename everywhere, Loose ends | Dates. A trial of telling it your idea, with invented ideas and the Mac's own model. |
 | 3 | The board surface and pinboard | Pages, EPUB and print, Read as pages | Ask me something, holes, loose scenes |
 | 4 | Script formatting | The model connection: one door, then online models, then local ones | Family ties. Changed facts |
-| 5 | People board, then Plot and Map | Telling it your idea, help with wording | The door for outside assistants |
+| 5 | People board, then Scenes, Storylines and Map | Telling it your idea, help with wording | The door for outside assistants |
 | 6 | Story shapes | What real writing turns up | Series |
 
 - **The model connection comes before the boards that draw themselves.** A family tree is only as good as the ties somebody read from the book, and rules alone miss most of them.

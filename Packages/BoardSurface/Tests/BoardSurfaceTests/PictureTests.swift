@@ -388,8 +388,8 @@ struct PictureTests {
             BoardThread("m-s", from: .thing("maren"), to: .thing("sketch")),
             BoardThread("l-h", from: .thing("lamp"), to: .thing("harbour")),
             BoardThread("p-h", from: .thing("perrin"), to: .thing("harbour")),
-            BoardThread("main", from: .loose(CGPoint(x: 0, y: 500)), to: .loose(CGPoint(x: 800, y: 500)), shape: .angled, style: .mainPlot, label: "The storm"),
-            BoardThread("side", from: .loose(CGPoint(x: 120, y: 540)), to: .loose(CGPoint(x: 620, y: 580)), shape: .angled, style: .sidePlot(Pastel.sky.choice.mark(on: .white)), label: "The letters"),
+            BoardThread("main", from: .loose(CGPoint(x: 0, y: 500)), to: .loose(CGPoint(x: 800, y: 500)), shape: .angled, style: .mainLine, label: "The storm"),
+            BoardThread("side", from: .loose(CGPoint(x: 120, y: 540)), to: .loose(CGPoint(x: 620, y: 580)), shape: .angled, style: .sideLine(Pastel.sky.choice.mark(on: .white)), label: "The letters"),
         ])
     }
 }

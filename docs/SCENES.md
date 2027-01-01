@@ -1,31 +1,31 @@
-# The Plot board
+# The Scenes board
 
-Status: a proposal. Nothing is built. The author chooses from the pictures first. They are `built-plot-*.png`, each light and dark, kept outside the repository, and the book in them is invented.
+Status: decided by the author, and being built. A line is a person and a stop is a scene. It is called Scenes and not Plot, because it shows who is where with whom, and that isn't what a book is about. Storylines get a board of their own, which is only proposed: [STORYLINES.md](STORYLINES.md). The pictures the author chose from are `built-plot-*.png`, kept outside the repository, and the book in them is invented.
 
 What is decided is in [DESIGN.md](DESIGN.md#three-boards-not-one): one entry "Board" with a switch, lines like a subway map, chapters from left to right, drawn from the book and not by the author.
 
-## Three choices
+## The three choices, and why
 
 ### What is a line?
 
 | Way | Good | Bad |
 |---|---|---|
-| **A person** (`1-people`). **Recommended** | Every stop can be shown in the book. Nothing is guessed, so it stays calm while the book grows | It shows who is where, not what it is about. A plot about a letter has no line of its own |
-| People who share most of their scenes (`3-groups`) | Fewer lines, closer to the word "plot" | The app decides what a plot is. In *Pride and Prejudice* one setting puts 12 of the 16 main people on one line, and a stricter one makes five lines |
-| The author's labels (`4-labels`) | The author's own words for their plots | Empty until every scene has a label. A scene has one label, so lines never meet. Many labels say "needs work" |
+| **A person** (`1-people`). **Chosen** | Every stop can be shown in the book. Nothing is guessed, so it stays calm while the book grows | It shows who is where, not what it is about. A storyline about a letter has no line of its own |
+| People who share most of their scenes (`3-groups`) | Fewer lines, closer to a storyline | The app decides what a storyline is. In *Pride and Prejudice* one setting puts 12 of the 16 main people on one line, and a stricter one makes five lines |
+| The author's labels (`4-labels`) | The author's own words for their storylines | Empty until every scene has a label. A scene has one label, so lines never meet. Many labels say "needs work" |
 
-Labels could come later as a second view, for a book that has them. Threads on the pinboard are no lines here, because the app takes nothing from there for the story.
+Labels are where Storylines begins. Threads on the pinboard are no lines here, because the app takes nothing from there for the story.
 
 ### What is a stop?
 
-- **A scene, under the name of its chapter** (`1-people`). Recommended: two people in the same chapter may never have met.
+- **A scene, under the name of its chapter** (`1-people`). Chosen: two people in the same chapter may never have met.
 - **A chapter** (`5-chapters-as-stops`). Calmer, but Merrow and Ilse seem to meet there, and in the book they never do.
 
 A book too long for scenes opens with chapters as stops, and shows its scenes when the author comes closer.
 
 ### In which order?
 
-- **As it is told** (`6-time-as-told`). Recommended. A scene that `StoryTime` is sure goes back says so above its stop, such as "Nine years earlier".
+- **As it is told** (`6-time-as-told`). Chosen. A scene that `StoryTime` is sure goes back says so above its stop, such as "Nine years earlier".
 - **As it happened** (`7-time-as-lived`). Chapters are torn apart, and most scenes of most books have no certain date.
 
 ## How it is found

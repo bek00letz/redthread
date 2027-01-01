@@ -1,3 +1,4 @@
+import Foundation
 import ProjectModel
 
 /// The same numbers every time for the same seed.
@@ -77,6 +78,26 @@ public enum PracticeBook {
                 return ProjectScene(id: ids.make(), blocks: blocks)
             }
             try project.setSection(ProjectSection(header: header, scenes: scenes))
+        }
+        return project
+    }
+
+    /// A book of scenes that are written out. A line that begins with "= " is the title of its scene, and an empty line begins a paragraph.
+    /// - Parameter loose: scenes without a place in the book.
+    public static func book(_ chapters: [(title: String, scenes: [String])], loose: [String] = [], language: LanguageTag = "en", seed: UInt64 = 5) throws -> Project {
+        var ids = IdentityMaker(Dice(seed)), project = Project(id: ids.make(), title: "Trial", language: language)
+        func scene(_ text: String) -> ProjectScene {
+            var parts = text.components(separatedBy: "\n\n"), title = ""
+            if parts[0].hasPrefix("= ") { title = String(parts.removeFirst().dropFirst(2)) }
+            return ProjectScene(id: ids.make(), title: ExactString(title), blocks: parts.map { TextBlock(id: ids.make(), text: ExactString($0)) })
+        }
+        for chapter in chapters {
+            let id = try project.addSection(role: .chapter, title: ExactString(chapter.title), ids: &ids)
+            try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: chapter.scenes.map(scene)))
+        }
+        for text in loose {
+            let id = try project.addSection(role: .loose, in: .unplaced, ids: &ids)
+            try project.setSection(ProjectSection(header: project.sections[id]!.header, scenes: [scene(text)]))
         }
         return project
     }

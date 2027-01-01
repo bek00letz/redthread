@@ -149,6 +149,18 @@ struct Finder {
         return result
     }
 
+    /// Whether these words are who says something here: "said Mara", or "Mara said that Tom had left", where Tom isn't.
+    /// - Parameter aloud: between quotation marks beside it.
+    func isSaying(_ index: Int, aloud: Bool) -> Bool {
+        guard let name = tokens[index].person else { return false }
+        return page.stretch(of: index).contains { verb in
+            guard has("speak", verb) || !aloud && has("claim", verb), !aloud || isTag(verb) else { return false }
+            if verb + 1 == index, joins(index), isTag(verb) { return true }
+            if case .one(.item(name.item))? = subject(of: verb) { return verb > index }
+            return false
+        }
+    }
+
     // MARK: Whose it is
 
     func pronoun(_ group: String, _ index: Int) -> Owner? {

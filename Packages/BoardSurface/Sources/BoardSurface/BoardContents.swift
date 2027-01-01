@@ -162,9 +162,9 @@ public struct BoardThread: Identifiable, Equatable {
         public static var family: Style { Style(.ink, width: 2) }
         /// A tie that isn't family.
         public static var tie: Style { Style(.ink, width: 1.5, isDashed: true) }
-        public static var mainPlot: Style { Style(.red, width: 6) }
+        public static var mainLine: Style { Style(.red, width: 6) }
         /// - Parameter color: one that can be seen as a line, not a pastel.
-        public static func sidePlot(_ color: NSColor) -> Style { Style(.own(color), width: 4) }
+        public static func sideLine(_ color: NSColor) -> Style { Style(.own(color), width: 4) }
     }
 
     public let id: BoardID
