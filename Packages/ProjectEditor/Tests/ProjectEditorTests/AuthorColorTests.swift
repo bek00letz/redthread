@@ -23,6 +23,19 @@ struct AuthorColorTests {
         return (values[1] + 0.05) / (values[0] + 0.05)
     }
 
+    @Test("New labels take every colour once before any comes again, and leave out what the author gave away")
+    func forNew() {
+        var labels: [SceneLabel] = []
+        func add(_ color: KindColor) { labels.append(SceneLabel(id: LabelID(UUID()), name: "A label", color: color)) }
+        for round in 1...3 {
+            for _ in Pastel.allCases { add(Pastel.forNew(beside: labels)) }
+            #expect(Pastel.allCases.allSatisfy { pastel in labels.count { $0.color == pastel.choice } == round })
+        }
+        labels = []
+        add(Pastel.butter.choice)
+        #expect(Pastel.forNew(beside: labels) == Pastel.peach.choice)
+    }
+
     @Test("Every colour, also the author's own and one from a newer version, can be seen as a mark on everything it stands on")
     func marks() {
         var dice = InventedText.Dice(4)

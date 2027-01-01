@@ -37,7 +37,7 @@ Each is one undo. A label in use is a storyline without any work, except "Needs 
 
 - [ ] The window tests in `App/UITests/BoardTests.swift` have only been compiled. They run on GitHub.
 - [ ] More contrast couldn't be seen here. macOS only shows it while the setting is on. Lines are made to stand out by 3 to 1, and names by 4.5 to 1.
-- [ ] The colours are the eight pastels of the labels, made strong enough. With more than eight storylines they repeat, and only the names tell them apart.
+- [ ] The colours are the eight pastels of the labels, made strong enough. With more than eight storylines they come again in turn, and only the names tell them apart.
 - [ ] A scene joined into another brings its storylines back only when it is split again, as with every label.
 - [ ] The heading "As told" and the order as it happened. It needs more of what the book says about time.
 - [ ] Trying a move, and the war map. See [the next step](#the-war-map-is-the-pinboard).

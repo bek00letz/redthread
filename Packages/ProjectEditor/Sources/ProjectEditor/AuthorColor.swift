@@ -21,10 +21,10 @@ public enum Pastel: String, CaseIterable, Sendable {
     public var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
     public var choice: KindColor { .palette(ExactString(rawValue)) }
 
-    /// The first colour no label has yet.
+    /// The colour the fewest labels have, so the first one that is still free. `min` takes the earliest of equals.
     public static func forNew(beside labels: [SceneLabel]) -> KindColor {
-        let worn = Set(labels.map(\.color))
-        return allCases.map(\.choice).first { !worn.contains($0) } ?? lavender.choice
+        let worn = Dictionary(labels.map { ($0.color, 1) }, uniquingKeysWith: +)
+        return allCases.map(\.choice).min { worn[$0, default: 0] < worn[$1, default: 0] } ?? lavender.choice
     }
 }
 
