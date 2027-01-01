@@ -128,6 +128,16 @@ struct NarrationTests {
         try await tells(("", ["\(words) \(Self.waiting)"]), are: ["1"])
     }
 
+    /// In some books nobody says it but in speech.
+    @Test func whoeverAnswersToANameHasIt() async throws {
+        let asked = "“Wait, Ilse!” Merrow called.\n\n“I have my coat,” I said.\n\n", again = "“Give me the lamp, Ilse,” said Merrow.\n\n“No,” I said. “Not yet.”\n\n"
+        try await tells(("", [asked + Self.rowing]), ("", [again + Self.waiting]), ("", [Self.waiting]), are: ["Ilse", "Ilse", "Ilse"])
+        try await tells(("", [asked + Self.rowing]), are: ["1"], "Once may be anybody")
+        try await tells(("", [asked + again.replacing("Ilse", with: "Tobin") + Self.rowing]), are: ["1"])
+        try await tells(("", [asked + again + "Ilse came in. Ilse laughed. " + Self.rowing]), are: ["1"], "That is somebody else")
+        try await tells(("", ["“Wait, Ilse!” I called.\n\n“Why?” said Merrow.\n\n“Come here, Ilse,” I said.\n\n" + Self.rowing]), are: ["1"])
+    }
+
     /// Somebody who tells of Ilse isn't Ilse, and whoever tells what follows may be them.
     @Test func whoeverIsSomebodyElseThereStandsApart() async throws {
         try await tells(
@@ -158,5 +168,20 @@ struct NarrationTests {
         let reading = try await read(PracticeBook.book([("", ["My name is Ilse. \(Self.rowing)"]), ("", ["Nobody woke Ilse. The lamp fell on Ilse, and she slept."])]))
         let ilse = Who.item(try #require(reading.record.entities.first { $0.label == "Ilse" }).id)
         #expect(reading.scenes().map { $0.who.contains(ilse) } == [true, true])
+    }
+
+    /// Chapters apart, and still one person. Of an "I" that may be anybody, nothing is said.
+    @Test func whatIsSaidOfTheNarratorIsSaidOfOne() async throws {
+        let reading = try await read(PracticeBook.book([
+            ("", ["I had green eyes. \(Self.rowing)"]), ("", [Self.sheSaid]), ("", ["I had a scar on my cheek. My brother Tobin slept. \(Self.waiting)"]),
+            ("Continued by the ferryman", ["I had red hair. \(Self.rowing)"]),
+        ])), all = reading.project.outline.all
+        #expect(reading.facts.facts(about: .narrator(all[0])).filter { $0.kind == .looks }.map(\.words.quote.string) == ["green eyes", "a scar on my cheek"])
+        #expect(reading.facts.facts(about: .narrator(all[3])).first?.words.quote.string == "red hair")
+    }
+
+    @Test func aBrotherOfTheNarratorIsTheirsOnBothCards() async throws {
+        let named = try await read(PracticeBook.book([("", [Self.rowing]), ("", ["My name is Ilse. My brother Tobin slept. \(Self.waiting)"])]))
+        #expect(named.ties.map { Set([$0.one, $0.two].compactMap { named.entity($0)?.label }) } == [["Ilse", "Tobin"]])
     }
 }

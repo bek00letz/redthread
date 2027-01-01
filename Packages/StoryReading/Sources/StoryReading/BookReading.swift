@@ -33,7 +33,7 @@ public struct BookReading: Sendable {
     /// What the book says about people and places.
     public let facts: FactReading
     /// Which parts of it are told by "I", and by whom.
-    public let narration: Narration
+    public var narration: Narration { facts.narration }
     /// Everything only the author can settle, in reading order, without what they never want to be asked.
     /// `BookReader.questions` also leaves out what was just answered or put off.
     public let questions: [BookQuestion]
@@ -105,7 +105,6 @@ extension BookReading {
         spellings = memory.record.spellings
         self.timeline = timeline
         self.facts = facts
-        narration = facts.narration(memory.record, project)
         self.model = model
         gaps = memory.open.map { open in
             let reason: Gap.Reason = switch setAside[open.id] {

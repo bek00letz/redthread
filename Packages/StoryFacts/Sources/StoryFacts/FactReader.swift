@@ -35,6 +35,8 @@ public struct FactReading: Sendable {
     /// say no. The others are questions, and never facts.
     public internal(set) var ties: [Tie] = []
     public internal(set) var report = FactReport()
+    /// Which parts of it are told by "I", and by whom. Whatever is said of an "I" is said of them.
+    public internal(set) var narration = Narration()
     /// What is still to be asked, each question once, in reading order.
     public internal(set) var open: [OpenPhrase] = []
     /// Hand this to the next reading.
@@ -140,18 +142,29 @@ public struct FactReader: Sendable {
     ///   - record: Who and where is in the story. Without it there is nobody to say anything about.
     ///   - timeline: Where the story is in time, if that is known.
     ///   - read: What somebody else who read the book says about it.
+    ///   - telling: What the author said of who tells it.
     ///   - said: What a model said about ties, kept from earlier.
     ///   - previous: The last reading by this reader. Saves time and changes nothing else.
     ///   - isAsking: Only about phrases. Ties take much longer, so they are always left in `openTies`. False to work with what is known and leave the rest in `open`, for whoever asks at their own pace
     ///     with `ask`.
     public func read(
-        _ project: Project, record: StoryRecord, timeline: Timeline? = nil, read: ReadFacts = ReadFacts(), answers: [FactAnswer] = [], cache: FactCache = FactCache(),
+        _ project: Project, record: StoryRecord, timeline: Timeline? = nil, read: ReadFacts = ReadFacts(), answers: [FactAnswer] = [], telling: [TellingAnswer] = [], cache: FactCache = FactCache(),
         ties said: TieCache = TieCache(), previous: FactReading? = nil, isAsking: Bool = true
     ) async -> FactReading {
         var reading = FactReading()
         reading.kinds = kinds
         reading.pages = pages(of: project, record, previous, &reading.report.unknownLanguages)
         reading.finders = finders(reading.pages)
+        reading.narration = Narration(reading.finders, record, project, telling)
+        let tellers = Set(reading.narration.tellers.map(\.who))
+        for index in reading.finders.indices {
+            if case .told(let who) = reading.narration.voice(ofPage: index) {
+                reading.finders[index].narrator = who
+            } else if let other = reading.finders[index].narrator, tellers.contains(other) {
+                // Nobody knows if that is the one who begins in this chapter.
+                reading.finders[index].narrator = nil
+            }
+        }
         reading.phrases = phrases(of: reading, previous)
 
         // What the sorter said before still holds if it is the same one, or if there is none now.
@@ -336,7 +349,7 @@ public struct FactReader: Sendable {
             starts.append(reading.pages.count)
             return zip(starts, starts.dropFirst()).map { low, high in
                 let finders = reading.finders[low..<high]
-                return (low..<high, reading.pages[low].section, Part(pages: finders.map(\.page.source), voices: finders.map { [$0.writer, $0.cue] }))
+                return (low..<high, reading.pages[low].section, Part(pages: finders.map(\.page.source), voices: finders.map { [$0.writer, $0.cue, $0.narrator] }))
             }
         }
         var old: [SectionID: (part: Part, phrases: [[Phrase]])] = [:]

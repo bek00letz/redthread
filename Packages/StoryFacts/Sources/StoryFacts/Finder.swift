@@ -27,6 +27,8 @@ struct Finder {
     var writer: Who?
     /// Who speaks, from a script's cue.
     var cue: Who?
+    /// Who says "I" outside speech. Until `Narration` knows more, that is somebody of this chapter alone.
+    var narrator: Who? { didSet { if narrator != oldValue { speakers = findSpeakers() } } }
 
     var page: Page { pages[number] }
     private var tokens: [Token] { page.tokens }
@@ -39,6 +41,7 @@ struct Finder {
         self.people = people
         self.writer = writer
         self.cue = cue
+        narrator = .narrator(pages[number].section)
         speakers = findSpeakers()
     }
 
@@ -123,6 +126,23 @@ struct Finder {
         return isAfter || isBefore
     }
 
+    /// Whom somebody speaks to by name there, and who speaks: "Wait, Ilse!"
+    func spokenTo() -> [(who: ItemID, by: Who?)] {
+        tokens.indices.compactMap { index in
+            guard let name = tokens[index].person, name.isSure, !tokens[index].isPossessive, page.stretches[tokens[index].stretch].isQuoted else { return nil }
+            let isFirst = index == 0 || tokens[index - 1].stretch != tokens[index].stretch
+            let next = index + 1 < tokens.count ? tokens[index + 1].gap : String(page.text.words(at: tokens[index].end..<page.text.utf16.count))
+            guard isFirst || tokens[index].gap.hasPrefix(","), next.first.map(",!?.".contains) ?? false, !isFirst || !next.hasPrefix(".") else { return nil }
+            return (name.item, speakers[tokens[index].stretch])
+        }
+    }
+
+    /// Who speaks first and last in this paragraph, if anybody does.
+    var turns: (first: Who?, last: Who?)? {
+        let quoted = page.stretches.indices.filter { page.stretches[$0].isQuoted }
+        return quoted.isEmpty ? nil : (speakers[quoted.first!], speakers[quoted.last!])
+    }
+
     /// Who speaks in each stretch between quotation marks: whoever a "said" beside it names.
     private func findSpeakers() -> [Int: Who] {
         var result: [Int: Who] = [:]
@@ -170,7 +190,7 @@ struct Finder {
             if page.stretches[tokens[index].stretch].isQuoted { return speakers[tokens[index].stretch].map(Owner.one) }
             if page.kind == .letter { return writer.map(Owner.one) }
             if page.kind == .dialogue { return cue.map(Owner.one) }
-            return .one(.narrator(page.section))
+            return narrator.map(Owner.one)
         default: return nil
         }
     }

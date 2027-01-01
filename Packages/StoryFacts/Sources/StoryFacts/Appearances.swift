@@ -33,10 +33,8 @@ public struct Appearances: Sendable {
 }
 
 extension FactReading {
-    /// - Parameters:
-    ///   - record: the one this was read with.
-    ///   - narration: who tells it. Without it nobody is where only an "I" is.
-    public func appearances(_ record: StoryRecord, _ narration: Narration = Narration()) -> Appearances {
+    /// - Parameter record: the one this was read with.
+    public func appearances(_ record: StoryRecord) -> Appearances {
         struct Found { var words: [Passage] = [], isThere = false, isThemselves = false }
         var found: [Appearances.Spot: [Who: Found]] = [:], order: [(Appearances.Spot, Who)] = [], result = Appearances()
         for (number, finder) in finders.enumerated() {

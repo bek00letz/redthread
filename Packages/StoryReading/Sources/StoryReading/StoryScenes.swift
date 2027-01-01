@@ -37,7 +37,7 @@ public struct StoryScene: Sendable, Identifiable {
 extension BookReading {
     /// Every scene that tells of something, as the book tells them, and those without a place in it at the end.
     public func scenes() -> [StoryScene] {
-        let found = facts.appearances(record, narration), tellers = Set(narration.tellers.map(\.who)), bySpot = Dictionary(grouping: found.all) { Appearances.Spot($0.section, $0.scene) }
+        let found = facts.appearances(record), tellers = Set(narration.tellers.map(\.who)), bySpot = Dictionary(grouping: found.all) { Appearances.Spot($0.section, $0.scene) }
         let times = Dictionary(grouping: timeline.moments.compactMap(\.expression), by: \.passage.block)
         let unplaced = Set(project.outline[.unplaced].flatMap(\.all))
         var placed: [StoryScene] = [], loose: [StoryScene] = []
