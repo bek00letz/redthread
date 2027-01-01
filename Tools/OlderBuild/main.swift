@@ -1,6 +1,7 @@
 // What an older build of the app does with a book's file. `run.py` compiles this together with that build's own file code,
 // so nothing here may use anything that came later. It is a program for tests and never opens the app or its data.
 //
+//   OlderBuild knows                         the newest format it knows, such as 1.2
 //   OlderBuild look <book>                   says how it opens
 //   OlderBuild resave <book>                 opens and saves, with nothing changed
 //   OlderBuild write <book> <words> <days>   writes at the start of the first chapter and saves, over that many days
@@ -55,6 +56,7 @@ func write(_ words: String, in project: inout Project, _ ids: inout IdentityMake
 }
 
 func run() async throws {
+    if arguments == ["knows"] { return say("\(FormatVersion.current.major).\(FormatVersion.current.minor)") }
     guard arguments.count >= 2 else { throw CocoaError(.featureUnsupported) }
     func url(_ index: Int) -> URL { URL(filePath: arguments[index], directoryHint: .isDirectory) }
     var ids = IdentityMaker(), book = try ProjectPackage.open(url(1))
