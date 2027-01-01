@@ -164,6 +164,27 @@ struct OlderBuildTests {
         #expect(after.sections[book.chapter]?.scenes.suffix(2) == before.sections[book.chapter]?.scenes.suffix(2))
     }
 
+    @Test("What a book was before it became a screenplay is carried along, and it still goes back")
+    func formerForm() throws {
+        var book = try PictureRoomTests.Book()
+        let section = try #require(book.package.project.sections[book.chapter])
+        let lines: [(BlockKind, ExactString)] = [(.paragraph, "Fog."), (.sceneHeading, "int. ferry"), (.stageDirection, "He stands."), (.sceneHeading, "ext. quay"), (.action, "Gulls.")]
+        let scene = ProjectScene(id: book.ids.make(), blocks: lines.map { TextBlock(id: book.ids.make(), kind: $0.0, text: $0.1) })
+        try book.package.project.setSection(ProjectSection(header: section.header, opening: section.opening, scenes: section.scenes + [scene]))
+        try book.package.project.setForm(.screenplay, ids: &book.ids)
+        try book.save()
+        let path = book.file.path, bytes = try contents(book.file)
+        #expect(book.package.project.formerForm != nil)
+        #expect(try format(book.file) == FormatVersion(major: 1, minor: 2))
+        try older("resave", path)
+        #expect(try contents(book.file) == bytes, "Saved by it with nothing changed, not a byte is different")
+        try older("write", path, "There", "36")
+        try book.reopen()
+        try book.package.project.setForm(.novel, ids: &book.ids)
+        let back = try #require(book.package.project.sections[book.chapter])
+        #expect(back.plainText.contains("There") && back.scenes.last == scene && back.scenes.count == section.scenes.count + 1)
+    }
+
     @Test("A book in which somebody got another name everywhere is as good there as any other")
     func renamed() throws {
         var pinned = try Pinned()
