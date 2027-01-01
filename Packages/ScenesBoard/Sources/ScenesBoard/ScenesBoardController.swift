@@ -219,7 +219,9 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
                     let words = "Away for \(cast.counted(count))", middle = CGPoint(x: (piece.points[0].x + piece.points[1].x) / 2, y: piece.points[0].y)
                     return BoardThread(line, from: from, to: to, shape: .straight, style: .init(color, width: max(1.5, width * 0.4), isDashed: true), label: words, keepsWords: true, name: "\(name), \(words.lowercased())", way: [middle])
                 }
-                let between = piece.from == piece.to ? place(piece.from) : "\(place(piece.from)) to \(place(piece.to))"
+                // Only the chapters. The stops say the rest, and a scene without a title is called by its whole beginning.
+                let ends = [piece.from, piece.to].map { cast.stops[$0].isLoose ? "not placed" : chapter(cast.stops[$0].section) }
+                let between = ends[0] == ends[1] ? ends[0] : "\(ends[0]) to \(ends[1])"
                 // A way of its own, also where it goes straight on.
                 let middle = CGPoint(x: (piece.points[0].x + piece.points[piece.points.count - 1].x) / 2, y: piece.points[0].y)
                 return BoardThread(line, from: from, to: to, shape: .straight, style: .init(color, width: width), name: "\(name), \(between)", way: way.isEmpty ? [middle] : way, endsInBar: piece.ends)

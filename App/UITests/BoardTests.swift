@@ -6,6 +6,7 @@ import XCTest
 final class BoardTests: AppTestCase {
     private var window: XCUIElement { app.windows.firstMatch }
     private var board: XCUIElement { window.layoutAreas["People"].firstMatch }
+    private var scenes: XCUIElement { window.layoutAreas["Scenes"].firstMatch }
     private var entry: XCUIElement { window.buttons["BoardRow"].firstMatch }
     private var card: XCUIElement { window.tables["Card"].firstMatch }
     private var book: String { wholeBook }
@@ -70,6 +71,39 @@ final class BoardTests: AppTestCase {
         go.click()
         assertGoes(board, "The board")
         XCTAssertTrue(text.contains("Her brother Tobin was a baker"))
+    }
+
+    /// Everybody is a line there, and a scene is a stop on it.
+    func testTheBoardOfScenes() {
+        launch("board scenes", ["RehearsalSample": "cast"])
+        assertComes(entry, "The entry")
+        openBoard()
+        window.radioButtons["Scenes"].firstMatch.click()
+        assertComes(scenes, "The scenes")
+        assertGoes(board, "The people")
+        let ilse = scenes.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Ilse Brandt, Person")).firstMatch
+        let first = scenes.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "kept the lamp at Larkhouse")).firstMatch
+        assertComes(ilse, "Ilse")
+        keep("Board, scenes")
+        ilse.click()
+        assertComes(card, "Their card in the panel")
+        XCTAssertTrue(scenes.exists, "Beside the board")
+        // To the people by the menu, and back with the keyboard.
+        choose("View", "Go to other board")
+        assertComes(board, "The people")
+        app.typeKey("b", modifierFlags: [.command, .option])
+        assertComes(scenes, "The scenes again")
+        choose("Show the words", fromMenuOf: first)
+        let go = button("Go to these words")
+        assertComes(go, "The way to the words")
+        keep("Board, the words of a stop")
+        go.click()
+        assertGoes(scenes, "The scenes")
+        // The next time it is the board they looked at last.
+        entry.click()
+        assertComes(scenes, "The scenes")
+        escape()
+        assertGoes(scenes, "The scenes")
     }
 
     func testWhoeverIsMovedStaysThere() {
