@@ -40,7 +40,7 @@ The price is that only sentences built in ways the rules know are read. So anoth
 - **The words have to be in the text,** the name on the list, and the kind one that people or places have.
 - **"He", "she" and "I" are somebody only if the book shows who:** the model has to copy other words of the passage that have the name in them. Without these the line is dropped.
 - **It goes the same way as everything `ReadFacts` hands in.** Whether the story says it or somebody in it, and whether it was already past, comes from the rules. What is dreamed, asked, supposed or denied is left out, also where the model leaves out the "not".
-- **What both found is one fact,** and it is the rules'. Where the rules ask whose it is, or know only "I", the model's answer settles it, unless the author said that it isn't theirs. Where the rules are sure that it is somebody else's, the model is wrong.
+- **What both found is one fact,** and it is the rules'. Where the rules ask whose it is, or know only "I", the model's answer settles it, also if it is somebody the rules never thought of, such as a stranger who says his name later. Only if the author said that it isn't theirs, it doesn't. Where the rules are sure that it is somebody else's, the model is wrong.
 - **Never more than likely.** Two that don't fit are found with the same tables, and "misread" and corrections hold for every model.
 - **The age** has no kind here. `StoryTime` reads it. How old somebody looks is looks.
 

@@ -60,6 +60,24 @@ final class PeopleTests: AppTestCase {
         wait("It is back after an undo") { self.question.exists }
     }
 
+    /// The question may be about somebody it didn't think of.
+    func testAQuestionCanBeAboutSomebodyElse() {
+        launch("someone", cast)
+        open("Tobin")
+        assertComes(question, "A question")
+        XCTAssertEqual(question.value as? String, "Is this about Tobin?")
+        window.buttons["Someone else…"].firstMatch.click()
+        let other = app.menuItems["Greta Holm"].firstMatch
+        assertComes(other, "Somebody else in the menu")
+        XCTAssertFalse(app.menuItems["Tobin"].firstMatch.exists, "Whoever was asked about is in the menu too")
+        other.click()
+        wait("It isn’t asked any more") { !self.question.exists || self.question.value as? String != "Is this about Tobin?" }
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(list, "The list")
+        open("Greta Holm")
+        assertComes(row("red hair", in: card), "The words on the other card")
+    }
+
     func testNothingAboutPeopleComesBackByItself() {
         launch("card again", cast)
         open("Larkhouse")

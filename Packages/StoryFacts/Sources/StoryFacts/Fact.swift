@@ -167,6 +167,10 @@ public enum FactAnswer: Hashable, Sendable {
 }
 
 extension Fact {
+    /// Whether nobody knows yet whose it is, so that whoever does settles it, the author or a model. It may be somebody the rules
+    /// never thought of, such as a stranger who only says his name later. "I" may be anybody with a name.
+    var isOpen: Bool { if case .item? = owner { false } else { true } }
+
     /// Whether a no about these words is about this fact.
     ///
     /// Words that say nothing leave nothing to conclude from them either. What was concluded from more than those words stays.
