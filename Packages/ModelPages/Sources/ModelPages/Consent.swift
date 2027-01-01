@@ -66,7 +66,7 @@ public struct Consent: Hashable, Sendable, Identifiable {
         case (true, false): "The text goes up to twice, so that no name is missed. "
         default: ""
         }
-        return "\(often)With the app’s instructions for each question, the model reads roughly \(Self.about(amount.tokens)) tokens, or pieces of words. You pay \(service.name) for them, and for the answers. Reading stops by itself at twice as many words."
+        return "\(often)With the app’s instructions for each question, the model reads roughly \(Self.about(amount.tokens)) tokens, or pieces of words. \(service.words?.payment ?? "\(service.name) may charge for them, and for the answers.") Reading stops by itself at twice as many words."
     }
 
     /// So that nobody takes a guess for a count.

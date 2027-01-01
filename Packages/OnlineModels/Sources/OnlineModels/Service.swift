@@ -64,6 +64,8 @@ public struct Service: Hashable, Sendable {
         public var models: String
         /// What a key costs, for somebody about to make one.
         public var cost: String
+        /// Who pays for what a model reads, where the question says how much that is. True for every key somebody can have there.
+        public var payment: String
         /// What it says it does with a text, in our words, from the page behind `privacyPage`.
         public var promise: String
         /// When somebody last read that page. Whoever changes `promise` changes this.
@@ -84,7 +86,7 @@ public struct Service: Hashable, Sendable {
 
     private init(
         _ name: String, _ address: String, _ way: Way, keys: String, credit: String, limits: String, prices: String, privacy: String,
-        models: String, cost: String, promise: String, lookedUp: (year: Int, month: Int, day: Int), toCheck: String? = nil, wrongKey: String? = nil,
+        models: String, cost: String, payment: String? = nil, promise: String, lookedUp: (year: Int, month: Int, day: Int), toCheck: String? = nil, wrongKey: String? = nil,
         notAllowed: String? = nil, keyStarts: [String]
     ) {
         self.init(name, at: ServiceAddress(address)!, way: way)
@@ -92,7 +94,7 @@ public struct Service: Hashable, Sendable {
         (pricesPage, privacyPage) = (URL(string: prices), URL(string: privacy))
         let day = DateComponents(year: lookedUp.year, month: lookedUp.month, day: lookedUp.day, hour: 12)
         words = Words(
-            models: models, cost: cost, promise: promise, lookedUp: Calendar(identifier: .gregorian).date(from: day)!, toCheck: toCheck,
+            models: models, cost: cost, payment: payment ?? "You pay \(name) for them, and for the answers.", promise: promise, lookedUp: Calendar(identifier: .gregorian).date(from: day)!, toCheck: toCheck,
             wrongKey: wrongKey, notAllowed: notAllowed, keyStarts: keyStarts
         )
     }
@@ -133,6 +135,7 @@ public struct Service: Hashable, Sendable {
             limits: "https://aistudio.google.com/spend", prices: "https://aistudio.google.com/docs/pricing",
             privacy: "https://aistudio.google.com/docs/terms",
             models: "Gemini", cost: "A paid one is paid by use. With an unpaid one Google may learn from what is sent.",
+            payment: "With a paid key you pay Google for them, and for the answers.",
             promise: "With a paid key it doesn’t train on your text, and keeps it for up to 55 days to look for misuse.", lookedUp: (2027, 1, 1),
             toCheck: "With an unpaid key Google may train on your text and people may read it, except in the European Economic Area, Switzerland and the UK. The app can’t see which kind yours is. Look under “Plan”, beside your project on the page for keys.",
             wrongKey: "One made just now can take a minute to work.",
