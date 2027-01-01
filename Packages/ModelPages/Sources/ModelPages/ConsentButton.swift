@@ -33,12 +33,18 @@ public enum ReadOutcome: Sendable {
         switch try? await models.helper.send(.yeses(book: book.id)) {
         case .yeses(let yeses, _):
             let address = part.model.service.address
-            guard yeses.contains(where: { $0.address == address }) else {
+            guard let yes = yeses.first(where: { $0.address == address }) else {
                 var consent = Consent(book, to: part.model, for: part.jobs, part.amount)
                 consent.reason = models.reason(book, address)
                 return .ask(consent)
             }
-            models.remember(book, address)
+            // What is new stands beside the button. Within what was agreed to, that is enough.
+            let new = models.new(part.jobs, book, address)
+            if !new.isEmpty, part.amount.words > yes.left {
+                var consent = Consent(book, to: part.model, for: part.jobs, part.amount, isAgain: true)
+                consent.reason = .more(new)
+                return .ask(consent)
+            }
         case .problem(let problem): return stopped(problem, part.model)
         default: return stopped(.noHelper, part.model)
         }
@@ -46,6 +52,7 @@ public enum ReadOutcome: Sendable {
     for part in wanted {
         let address = part.model.service.address
         if let problem = isDone(try? await models.helper.send(.readOn(book: book.id, address, words: part.amount.words))) { return stopped(problem, part.model) }
+        models.remember(book, address, for: part.jobs)
         models.goOn(address)
     }
     return .read
@@ -72,7 +79,7 @@ struct ConsentButton: View {
             defer { isSending = false }
             switch try? await models.helper.send(.sayYes(book: consent.book.id, consent.service, words: consent.amount.words)) {
             case .done:
-                models.remember(consent.book, consent.service.address)
+                models.remember(consent.book, consent.service.address, for: consent.jobs)
                 onDone(await begin(consent.book, waiting, models))
             case .problem(let problem): onDone(.problem(problem, consent.model))
             default: onDone(.problem(.noHelper, consent.model))

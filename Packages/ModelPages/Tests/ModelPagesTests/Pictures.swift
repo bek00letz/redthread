@@ -11,7 +11,7 @@ import Testing
 /// Pictures for looking at, only when a folder for them is named.
 @Suite("Pictures of the models’ pages", .enabled(if: ProcessInfo.processInfo.environment["BOARD_PICTURES"] != nil), .serialized) @MainActor
 struct Pictures {
-    private static let long = AddedModel(OnlineCard(id: "long", name: "tarrow-labs/lamplighter-instruct-extended-thinking-preview-2026-12-14"), at: Invented.copy, isGoodForTies: false)
+    private static let long = AddedModel(OnlineCard(id: "long", name: "tarrow-labs/lamplighter-instruct-extended-thinking-preview-2026-12-14"), at: Invented.copy, isGoodForChapters: false)
 
     /// Adding a model empties itself as soon as its page goes, and the next picture is of the same one.
     private static var kept: [Shown] = []
@@ -69,15 +69,15 @@ struct Pictures {
     }
 
     @Test func theQuestion() throws {
-        let models = Bench(Invented.sonnet).models, consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting.ties!)
+        let models = Bench(Invented.sonnet).models, consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting[.ties]!)
         func page(_ consent: Consent, showing question: ModelQuestion? = nil, problem: OnlineProblem? = nil) -> ConsentPage {
             ConsentPage(consent, Invented.waiting, models, example: { nil }, showing: question, problem: problem, onDone: { _ in }, onCancel: {})
         }
         try keep("3-the-yes") { page(consent) }
         try keep("3-the-yes-unknown-service-long-name") {
-            page(Consent(Book(id: "b", title: "The Salt Ferry, or What the Tide Left on the Steps of Marrow End"), to: Self.long, for: [.names, .ties], Invented.waiting.ties!), problem: .notNoted)
+            page(Consent(Book(id: "b", title: "The Salt Ferry, or What the Tide Left on the Steps of Marrow End"), to: Self.long, for: [.names, .ties], Invented.waiting[.ties]!), problem: .notNoted)
         }
-        try keep("3-the-yes-google") { page(Consent(Invented.book, to: AddedModel(OnlineCard(id: "models/gemini-9-lamp"), at: Invented.google), for: [.ties], Invented.waiting.ties!)) }
+        try keep("3-the-yes-google") { page(Consent(Invented.book, to: AddedModel(OnlineCard(id: "models/gemini-9-lamp"), at: Invented.google), for: [.ties], Invented.waiting[.ties]!)) }
         var again = consent
         again.reason = .anotherFile
         try keep("3-the-yes-for-a-copy") { page(again) }
@@ -94,7 +94,7 @@ struct Pictures {
         let key = ServiceKey(Invented.secret, for: Invented.anthropic.address)!
         for (book, title) in [("book-1", "The Salt Ferry"), ("book-2", "Three Bells")] {
             _ = try await bench.helper.send(.sayYes(book: book, Invented.anthropic, words: 100_000))
-            models.remember(Book(id: book, title: title), Invented.anthropic.address)
+            models.remember(Book(id: book, title: title), Invented.anthropic.address, for: [.names, .ties])
         }
         for (job, chapters) in [("ties", 41), ("names", 3)] {
             for chapter in 0..<chapters {
@@ -135,7 +135,14 @@ struct Pictures {
         try keep("5-read-what-changed", width: 300, isPanel: true) {
             let bench = Bench(Invented.sonnet)
             bench.models.choose(.apple, for: .names)
-            return strip(bench, ReadingAmounts(ties: ReadingAmount(chapters: 3, words: 7_120, questions: 3, tokens: 15_440), chapters: 3))
+            return strip(bench, ReadingAmounts([.ties: ReadingAmount(chapters: 3, words: 7_120, questions: 3, tokens: 15_440)], chapters: 3))
+        }
+        for (name, width, scale) in [("5-read-something-new", 300.0, 1.0), ("5-read-something-new-largest-text", 260, 37.0 / 17)] {
+            try keep(name, width: width, isPanel: true, scale: scale) {
+                let bench = Bench(Invented.sonnet)
+                bench.models.remember(Invented.book, Invented.anthropic.address, for: [.names, .ties])
+                return strip(bench, ReadingAmounts([.facts: ReadingAmount(chapters: 3, words: 7_120, questions: 3, tokens: 15_440)], chapters: 3))
+            }
         }
         for (name, problem) in [("no-credit", OnlineProblem.noCredit), ("wrong-key", .wrongKey), ("offline", .offline), ("model-gone", .modelGone), ("twice-as-much", .amountReached)] {
             try keep("5-\(name)", width: 300, isPanel: true) { strip(Bench(Invented.sonnet), Invented.waiting, problem) }

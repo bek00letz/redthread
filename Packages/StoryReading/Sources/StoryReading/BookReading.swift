@@ -55,7 +55,7 @@ public struct BookReading: Sendable {
     let homes: [BlockID: SectionID]
 
     /// Whether a model has read all of it.
-    public var isComplete: Bool { gaps.isEmpty && facts.open.isEmpty && facts.openTies.isEmpty }
+    public var isComplete: Bool { gaps.isEmpty && facts.open.isEmpty && facts.openTies.isEmpty && facts.openFacts.isEmpty }
 
     /// Who an identity means in this reading. A card keeps the one it was opened with, also when two turned out to be one.
     public func current(_ id: ItemID) -> ItemID {

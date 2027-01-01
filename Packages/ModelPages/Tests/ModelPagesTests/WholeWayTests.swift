@@ -61,7 +61,7 @@ import Testing
     }
 
     private func bench(ties: Bool = false) async throws -> Bench {
-        let bench = Bench(AddedModel(OnlineCard(id: "claude-sonnet", name: "Claude Sonnet 5.6", holds: 200_000), at: Invented.anthropic, isGoodForTies: ties))
+        let bench = Bench(AddedModel(OnlineCard(id: "claude-sonnet", name: "Claude Sonnet 5.6", holds: 200_000), at: Invented.anthropic, isGoodForChapters: ties))
         try await bench.keys.keep(ServiceKey(Invented.secret, for: Invented.anthropic.address)!)
         bench.helper.answer { Self.honest($0) }
         return bench

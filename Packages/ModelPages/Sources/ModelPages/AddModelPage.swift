@@ -170,7 +170,7 @@ public struct AddModelPage: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 switch adding.check {
                 case .looking, .trying: AfterAMoment { ProgressView().controlSize(.small) }.frame(width: 24)
-                case .works(let result): Sign(name: result.isGoodForTies ? "checkmark.circle.fill" : "checkmark.circle")
+                case .works(let result): Sign(name: result.isGoodForChapters ? "checkmark.circle.fill" : "checkmark.circle")
                 default: Sign(name: "exclamationmark.circle")
                 }
                 VStack(alignment: .leading, spacing: 8) {

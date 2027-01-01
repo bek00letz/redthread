@@ -15,12 +15,21 @@ public struct ModelStrip: View {
         public var wholeLine: String
         public var waiting: ReadingAmounts?
         public var trouble: ModelTrouble?
+        /// What the text would go for that the author's yes didn't say. Nil without a yes, because then the question says it.
+        var news: String?
         /// "3 chapters"
         private var chapters: String
 
         @MainActor public init(_ models: Models, _ book: Book, _ waiting: ReadingAmounts?) {
             (line, wholeLine) = (models.choices.line(longest: 22), models.choices.line)
             (self.waiting, trouble, chapters) = (waiting, models.trouble(in: book.id), book.counted(waiting?.chapters ?? 0))
+            guard let waiting, trouble == nil else { return }
+            let parts = models.amounts(waiting).filter { models.books[book.id]?.yeses.contains($0.model.service.address) == true }
+                .map { (service: $0.model.service.name, jobs: models.new($0.jobs, book, $0.model.service.address)) }.filter { !$0.jobs.isEmpty }
+            if !parts.isEmpty {
+                // Each job has one service, so nothing stands here twice.
+                news = "New since you said yes: \(Consent.list(parts.flatMap(\.jobs).map(\.looksFor))). For that the text goes to \(Consent.list(parts.map(\.service))) once more."
+            }
         }
 
         /// "Read 3 chapters"
@@ -30,7 +39,7 @@ public struct ModelStrip: View {
 
         var amount: String? {
             guard let waiting, trouble == nil else { return nil }
-            return "About \(Consent.about((waiting.names?.words ?? 0) + (waiting.ties?.words ?? 0))) words"
+            return "About \(Consent.about(waiting.words)) words"
         }
     }
 
@@ -70,6 +79,7 @@ public struct ModelStrip: View {
                     ReadButton(title: button, book: book, waiting: waiting, models: models) { onPress(.read($0)) }
                     if let amount = content.amount { Text(amount).words(.subheadline).monospacedDigit().foregroundStyle(Color.quiet) }
                 }
+                if let news = content.news { Text(news).words(.subheadline).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -99,7 +109,7 @@ public struct ModelStrip: View {
                     choice("Same as everything else", models.choices.name(models.choices.everything), nil)
                     if job.canBeApples, models.hasApple { choice("Apple’s model", "On this Mac", .apple) }
                     ForEach(models.choices.added) { model in
-                        choice(model.name, job == .ties && !model.isGoodForTies ? "Online, not good enough for ties" : "Online, \(model.service.name)", .added(model.id))
+                        choice(model.name, !model.isGood(for: job) ? "Online, not good enough for this" : "Online, \(model.service.name)", .added(model.id))
                     }
                     choice("No model", "Only plain rules", .nobody)
                 }
