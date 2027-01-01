@@ -31,8 +31,8 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
         self.session = session
         (people, scenes, storylines) = (PeopleBoardController(desk), ScenesBoardController(session, reader), StorylinesController(session, reader))
         scenes.chapter = desk.chapter
-        // A board from a newer version isn't here yet.
-        kind = Kind(rawValue: session.memory.board) ?? .people
+        // A board from a newer version isn't here yet. Where nobody is, the book itself can still be seen.
+        kind = Kind(rawValue: session.memory.board) ?? (desk.hasSomebody ? .people : .storylines)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -63,6 +63,9 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
         ])
         put(current)
     }
+
+    /// Whether there is anything to see on one of them: somebody, or words of the story.
+    public static func hasSomething(_ desk: PeopleDesk, _ project: Project) -> Bool { desk.hasSomebody || StorylinesBook.hasWords(project) }
 
     private var current: NSViewController & InPlaceOfPage { page(kind) }
     private func page(_ kind: Kind) -> NSViewController & InPlaceOfPage {

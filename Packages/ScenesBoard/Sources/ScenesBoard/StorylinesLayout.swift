@@ -29,11 +29,12 @@ struct StorylinesLayout: Equatable {
     static let line: CGFloat = 20, gap: CGFloat = 4, pad: CGFloat = 12
     /// A page of a novel is as tall as a line on the board, at most.
     private static let most: CGFloat = 0.08
-    private static let scene: CGFloat = 16
+    /// The least a scene takes: with its name, and only with its dots. And what a chapter keeps free above and below them.
+    private static let scene: CGFloat = 16, mark: CGFloat = 6, edge: CGFloat = 2
 
     /// Whether scenes are called by their names.
     private(set) var showsNames = false
-    /// In a long book names make the board so tall that nobody sees the whole. There the author asks for them.
+    /// With names the board would be so tall that nobody sees the whole book. There the author asks for them.
     private(set) var isLong = false
     private(set) var title = CGRect.zero, words = CGRect.zero, names = CGRect.zero
     private(set) var blocks: [Block] = []
@@ -61,10 +62,10 @@ struct StorylinesLayout: Equatable {
         let placed = book.chapters.indices.filter { !book.chapters[$0].isLoose }
         func least(_ chapter: StorylinesBook.Chapter, _ hasNames: Bool) -> CGFloat {
             guard !chapter.isHeading, chapter.stops.count > 1 else { return Self.line }
-            return max(Self.line, CGFloat(chapter.stops.count) * (hasNames ? Self.scene : 7) + Self.gap)
+            return max(Self.line, CGFloat(chapter.stops.count) * (hasNames ? Self.scene : Self.mark) + Self.edge)
         }
         func total(_ heights: [CGFloat]) -> CGFloat { heights.reduce(0, +) + CGFloat(max(heights.count - 1, 0)) * Self.gap }
-        isLong = placed.count > 1 && book.hasScenes && total(placed.map { least(book.chapters[$0], true) }) > 3 * max(room.height, 400)
+        isLong = placed.count > 1 && book.hasScenes && total(placed.map { least(book.chapters[$0], true) }) > 1.5 * max(room.height, 400)
 
         // Across: the chapters, then as many lines as there are, as far apart as there is room for, and the names like stairs above.
         let count = book.lines.count, hasNumbers = book.chapters.contains { !$0.number.isEmpty }
@@ -120,10 +121,10 @@ struct StorylinesLayout: Equatable {
             blocks.append(Block(frame: frame, length: min(length, height)))
             at += height + Self.gap
             guard !chapter.stops.isEmpty else { continue }
-            let parts = chapter.stops.map { CGFloat(book.stops[$0].words) }, floor = chapter.stops.count == 1 ? height : (height - Self.gap) / CGFloat(chapter.stops.count)
-            let lowest = chapter.stops.count == 1 ? height : min(showsNames ? Self.scene : 7, floor)
-            let share = Self.largest(upTo: height) { share in parts.reduce(0) { $0 + max(lowest, share * $1) } <= height - (parts.count > 1 ? Self.gap : 0) }
-            var from = frame.minY + (parts.count > 1 ? Self.gap / 2 : 0)
+            let parts = chapter.stops.map { CGFloat(book.stops[$0].words) }, floor = chapter.stops.count == 1 ? height : (height - Self.edge) / CGFloat(chapter.stops.count)
+            let lowest = chapter.stops.count == 1 ? height : min(showsNames ? Self.scene : Self.mark, floor)
+            let share = Self.largest(upTo: height) { share in parts.reduce(0) { $0 + max(lowest, share * $1) } <= height - (parts.count > 1 ? Self.edge : 0) }
+            var from = frame.minY + (parts.count > 1 ? Self.edge / 2 : 0)
             for (stop, words) in zip(chapter.stops, parts) {
                 let high = parts.count == 1 ? height : max(lowest, share * words)
                 slices[stop] = showsNames && !book.stops[stop].title.isEmpty
@@ -152,6 +153,9 @@ struct StorylinesLayout: Equatable {
             runs.append(all)
         }
     }
+
+    /// How far to the right anything reaches.
+    var right: CGFloat { (tags.map(\.maxX) + [new.maxX]).max() ?? 0 }
 
     /// Whether a line is drawn at this height, so that whatever crosses it can pass below.
     func isDrawn(_ line: Int, at height: CGFloat) -> Bool { runs[line].last.map { height <= $0.to } ?? false }

@@ -63,7 +63,7 @@ public final class StorylinesController: NSViewController, InPlaceOfPage, BoardO
             view.addSubview(part)
         }
         board.owner = self
-        board.beginsAtActualSize = true
+        board.leastAtFirst = 0.75
         board.look.accent = PageColor.line
         board.setAccessibilityLabel("Storylines")
         board.setAccessibilityIdentifier("StorylinesBoard")
@@ -248,7 +248,8 @@ public final class StorylinesController: NSViewController, InPlaceOfPage, BoardO
             guard let first = lines.first, let last = lines.last else { continue }
             let y = layout.y[index], gaps = book.lines.indices.filter { $0 < last && !lines.contains($0) && layout.isDrawn($0, at: y) }.map { layout.x[$0] - left - 6 }
             decorate("row \(id(ofStop: index))", CGRect(x: left + 6, y: y - 2, width: layout.x[last] - left, height: 4), StorylinesDrawing.row(
-                "", first: layout.x[first] - left - 6, last: layout.x[last] - left - 6, gaps: gaps + lines.dropFirst().dropLast().map { layout.x[$0] - left - 6 }
+                first: layout.x[first] - left - 6, last: layout.x[last] - left - 6, gaps: gaps + lines.dropFirst().dropLast().map { layout.x[$0] - left - 6 },
+                thin: min(1, layout.dot / 10), isQuiet: index != row && focus.map { !lines.contains($0) } ?? false
             ))
         }
 
@@ -274,6 +275,10 @@ public final class StorylinesController: NSViewController, InPlaceOfPage, BoardO
                 pill = (CGRect(x: place.x + 14, y: place.y - 12, width: width, height: 24), StorylinesDrawing.action(text, accent, isRaised: true))
             }
         }
+        if let row, !layout.showsNames, !book.stops[row].title.isEmpty, let end = layout.blocks.first?.frame.maxX {
+            let text = book.stops[row].title, width = min(StorylinesDrawing.width(text, .scene) + 18, end - 8)
+            decorate("called", CGRect(x: end - width - 4, y: layout.y[row] - 11, width: width, height: 22), StorylinesDrawing.called(text))
+        }
         // Over everything it lies on.
         if let pill { add(Self.end, .end, pill.0, pill.1) }
         pill = nil
@@ -293,7 +298,10 @@ public final class StorylinesController: NSViewController, InPlaceOfPage, BoardO
 
     /// A name that is being written has room for more than it says.
     private func roomy(_ frame: CGRect, _ id: BoardID) -> CGRect {
-        naming == id ? CGRect(x: frame.minX, y: frame.minY - 2, width: max(frame.width, 232), height: frame.height + 4) : frame
+        guard naming == id else { return frame }
+        // Never past what is there already, or the whole board would make room for it.
+        let width = max(frame.width, 232)
+        return CGRect(x: max(0, min(frame.minX, layout.right - width)), y: frame.minY, width: width, height: frame.height)
     }
 
     private var things: [BoardThing] = [], pill: (CGRect, BoardDrawing)?

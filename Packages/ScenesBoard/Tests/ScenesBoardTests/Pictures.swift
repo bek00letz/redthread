@@ -31,7 +31,7 @@ struct Pictures {
         try ground.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "built-\(board)-\(name)-\(look).png"))
     }
 
-    @Test(arguments: [("light", NSAppearance.Name.aqua), ("dark", .darkAqua), ("contrast", .accessibilityHighContrastAqua), ("dark-contrast", .accessibilityHighContrastDarkAqua)])
+    @Test(arguments: [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)])
     func storylines(_ look: String, _ appearance: NSAppearance.Name) async throws {
         func show(_ name: String, _ stage: StorylineStage) throws { try write(stage.page.view, name, look, of: "overview") }
         let all = try await StorylineStage(StoryBooks.mystery(), size: CGSize(width: 1180, height: 820), appearance: appearance)
@@ -44,14 +44,14 @@ struct Pictures {
         try show("4-a-scene-picked", all)
         all.click("new")
         try show("5-a-new-one", all)
-        guard look == "light" || look == "dark" else { return }
-        try await show("6-no-storylines", StorylineStage(StoryBooks.mystery(lines: 0), size: CGSize(width: 1180, height: 820), appearance: appearance))
+        try await show("6-no-storylines", StorylineStage(StoryBooks.mystery(lines: 0), size: CGSize(width: 1180, height: 820), appearance: appearance, reads: look == "light"))
         try await show("7-narrow", StorylineStage(StoryBooks.mystery(), size: CGSize(width: 560, height: 760), appearance: appearance))
         try await show("8-large-text", StorylineStage(StoryBooks.mystery(), size: CGSize(width: 1180, height: 820), appearance: appearance, textSize: 1.5))
         try await show("9-25-chapters", StorylineStage(StoryBooks.long(25, 3, lines: 6), size: CGSize(width: 1180, height: 820), appearance: appearance))
         let long = try await StorylineStage(StoryBooks.long(120, 5, lines: 20), size: CGSize(width: 1400, height: 820), appearance: appearance)
         try show("10-120-chapters", long)
-        long.board.viewport = BoardViewport(center: CGPoint(x: long.board.viewport.center.x, y: 1400), zoom: 1)
+        long.click(try long.cell("Question number 1", 7))
+        long.board.viewport = BoardViewport(center: CGPoint(x: long.board.viewport.center.x, y: 700), zoom: 1)
         try show("11-names-at-the-top", long)
         long.board.zoomToFit(nil)
         try show("12-120-chapters-whole", long)

@@ -8,9 +8,9 @@ Status: the overview of the fourth round is being built, on the branch `stage11/
 - [x] The same for a row of the sidebar: `ProjectSession/Storylines.swift`. A storyline is beside the other label there.
 - [x] The layout, as a type without views: `ScenesBoard/StorylinesBook.swift` and `StorylinesLayout.swift`.
 - [x] The board itself: `StorylinesController.swift`, with drawings, mouse, keyboard, naming in place and the third place in the switch.
-- [ ] Looking hard at the pictures of it, and mending what they show.
-- [ ] The Board entry also for a book without people.
-- [ ] Window tests, pictures, and the time it takes for 120 chapters.
+- [x] Pictures of it, and what they showed mended: a novel is seen as a whole at first, and nothing moves while a name is written.
+- [x] The Board entry also for a book without people, as soon as something is written.
+- [ ] Window tests: written in `App/UITests/BoardTests.swift`, and not run yet. They only run on GitHub.
 - [ ] DESIGN.md and APP.md.
 
 The pictures of the proposals are `built-storylines-*.png`, each light and dark, kept outside the repository, and the book in them is invented. **The newest proposal is the [fourth round](#fourth-round-two-places), at the end of this page.** The rounds before it are kept for their reasons and measurements.

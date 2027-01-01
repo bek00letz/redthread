@@ -6,10 +6,10 @@ import ProjectSession
 import ScenesBoard
 import StoryReading
 
-/// "Board" in the window of a project: what the app can draw of the story by itself. Its people, and its
-/// scenes, with a switch between them. What they show and do themselves is in the packages `PeopleBoard` and `ScenesBoard`.
+/// "Board" in the window of a project: what the app can draw of the story by itself. Its people, its scenes, and the whole book
+/// with its storylines, with a switch between them. What they show and do themselves is in the packages `PeopleBoard` and `ScenesBoard`.
 ///
-/// It is drawn from the reading, and only opens when the author wants it.
+/// It only opens when the author wants it, and is offered as soon as there is something to see.
 final class Board {
     static let name = "Board"
 
@@ -21,7 +21,7 @@ final class Board {
     private var page: StoryBoards?
     private var wasOpen = false
     var isOpen: Bool { page != nil && split?.host.cover === page }
-    var hasSomebody: Bool { desk?.hasSomebody ?? false }
+    private(set) var hasSomething = false
 
     func prepare(_ split: ProjectSplitController) {
         self.split = split
@@ -33,6 +33,7 @@ final class Board {
         desk.chapter = { [weak split] id in split.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }
         self.desk = desk
         reader.observe(self) { [weak self] in if $0 == .reading { self?.updateRow() } }
+        split.session.observe(self) { [weak self] _ in self?.updateRow() }
         updateRow()
     }
 
@@ -41,13 +42,17 @@ final class Board {
         page.textSize = textSize
         page.onLeave = { [weak self] in self?.split?.leaveCover() }
         page.onOpenCard = { [weak self] in self?.split?.showCard(of: $0) }
+        page.onOpen = { [weak self] in self?.split?.open($0, isClick: true) }
         page.onGo = { [weak self] words, section in self?.split?.go(to: words, in: section) }
         return page
     }
 
     var textSize = PageLook.usualSize { didSet { page?.textSize = textSize } }
 
-    private func updateRow() { row.show(if: hasSomebody, isOpen: isOpen) }
+    private func updateRow() {
+        if let desk, let split { hasSomething = StoryBoards.hasSomething(desk, split.session.project) }
+        row.show(if: hasSomething, isOpen: isOpen)
+    }
 
     func open() {
         guard let desk, let split, let reader = split.inspector.people.reader else { return NSSound.beep() }
@@ -77,6 +82,6 @@ extension ProjectSplitController {
         if item.action == #selector(goToOtherBoard(_:)) { return board.isOpen }
         guard item.action == #selector(toggleBoard(_:)) else { return nil }
         (item as? NSMenuItem)?.state = board.isOpen ? .on : .off
-        return board.isOpen || board.hasSomebody
+        return board.isOpen || board.hasSomething
     }
 }

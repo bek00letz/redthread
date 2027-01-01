@@ -271,10 +271,10 @@ public final class BoardView: NSView {
     /// As when it is seen for the first time.
     public func lookFromTheBeginning() { go(to: beginning, .beginning) }
 
-    /// For an owner who fits everything into the room there is. What doesn't fit then is seen from its beginning at 100%, and not a
-    /// little smaller.
-    public var beginsAtActualSize = false
-    private var least: CGFloat { beginsAtActualSize ? textSize * 0.97 : readable }
+    /// How small everything may be for all of it to be seen at first, where that is less than what can just be read. Of what doesn't fit
+    /// then the beginning is seen, as large as this.
+    public var leastAtFirst: CGFloat?
+    private var least: CGFloat { max(readable, (leastAtFirst ?? 0) * textSize) }
 
     private var beginning: BoardViewport { camera.beginning(bounded ?? .zero, least: least, actual: textSize, margins: margins) }
 

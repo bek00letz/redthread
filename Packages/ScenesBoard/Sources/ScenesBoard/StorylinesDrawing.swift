@@ -120,8 +120,10 @@ enum StorylinesDrawing {
 
     /// From a scene to its dots: thin to the first one, and stronger between those it joins.
     /// - Parameter gaps: where a line passes over it.
-    static func row(_ name: String, first: CGFloat, last: CGFloat, gaps: [CGFloat]) -> BoardDrawing {
-        drawing(name, "row", ink, [first, last] + gaps, isDecoration: true) { rect in
+    static func row(first: CGFloat, last: CGFloat, gaps: [CGFloat], thin: CGFloat, isQuiet: Bool) -> BoardDrawing {
+        struct Look: Hashable { let places: [CGFloat], thin: CGFloat, isQuiet: Bool }
+        let gaps = gaps.sorted()
+        return drawing("", "row", ink, Look(places: [first, last] + gaps, thin: thin, isQuiet: isQuiet), isDecoration: true) { rect in
             func draw(_ from: CGFloat, _ to: CGFloat, _ width: CGFloat, _ color: NSColor) {
                 color.setFill()
                 var start = from
@@ -130,8 +132,8 @@ enum StorylinesDrawing {
                     start = gap + 4
                 }
             }
-            draw(0, first - 8, 1, bar.withAlphaComponent(0.45))
-            if last > first { draw(first + 8, last - 8, 2.5, bar) }
+            draw(0, first - 8, 1, bar.withAlphaComponent(isQuiet ? 0.25 : 0.45))
+            if last > first { draw(first + 8, last - 8, max(1.25, 2.5 * thin), isQuiet ? bar.withAlphaComponent(0.3) : bar) }
         }
     }
 
@@ -174,6 +176,18 @@ enum StorylinesDrawing {
         return drawing(spoken, "storyline", tone, Look(text: text, color: color, isQuiet: isQuiet)) { rect in
             plate(rect.insetBy(dx: 2, dy: 1))
             write(text, .name, tone, rect.minX + 6, rect.width - 12, middle: rect.midY)
+        }
+    }
+
+    /// What the scene is called that is picked, where there is no room for all the names.
+    static func called(_ text: String) -> BoardDrawing {
+        drawing(text, "scene", ink, text, isDecoration: true) { rect in
+            let box = rect.insetBy(dx: 0.5, dy: 0.5), shape = NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6)
+            ground.setFill()
+            shape.fill()
+            ink.withAlphaComponent(0.35).setStroke()
+            shape.stroke()
+            write(text, .scene, .labelColor, rect.minX + 8, rect.width - 16, middle: rect.midY)
         }
     }
 

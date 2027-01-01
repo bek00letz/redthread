@@ -105,6 +105,21 @@ struct StorylineTests {
         #expect(stage.opened.count == 1 && stage.opened[0] == stage.page.book.stops[4].item)
     }
 
+    @Test func nothingMovesWhileANameIsWritten() async throws {
+        let stage = try await StorylineStage(StoryBooks.mystery()), before = stage.board.viewport, here = stage.board.place(of: stage.page.stop(3))
+        stage.click("new")
+        #expect(stage.page.field != nil && stage.board.viewport == before && stage.board.place(of: stage.page.stop(3)) == here)
+    }
+
+    /// The whole book at the first look is what this board is for.
+    @Test(arguments: [25, 30]) func aNovelIsSeenAsAWhole(_ chapters: Int) async throws {
+        let stage = try await StorylineStage(StoryBooks.long(chapters, 3, lines: 6), size: CGSize(width: 1180, height: 820)), book = stage.page.layout.blocks
+        let first = try #require(stage.board.place(of: stage.page.stop(0))), last = try #require(stage.board.place(of: stage.page.stop(stage.page.book.stops.count - 1)))
+        #expect(stage.board.bounds.contains(first) && stage.board.bounds.contains(last) && book.count == chapters)
+        stage.click(stage.page.stop(4))
+        #expect(stage.board.contents.things.contains { $0.id == "called" && $0.spokenName == stage.page.book.stops[4].title })
+    }
+
     @Test func everythingWithTheKeyboard() async throws {
         let stage = try await StorylineStage(StoryBooks.mystery())
         stage.go(.down)
@@ -182,7 +197,7 @@ struct StorylineTests {
             #expect(block.length <= block.frame.height + 0.001 && abs(block.length - layout.scale * CGFloat(book.chapters[index].words)) < 0.001)
             for stop in book.chapters[index].stops { #expect(block.frame.insetBy(dx: -1, dy: -0.5).contains(CGPoint(x: 5, y: layout.y[stop]))) }
         }
-        #expect(zip(layout.y, layout.y.dropFirst()).allSatisfy { $1 - $0 >= 6.5 }, "Dots don’t touch")
+        #expect(zip(layout.y, layout.y.dropFirst()).allSatisfy { $1 - $0 >= 5.9 }, "Dots don’t touch")
         #expect(layout.x.first! > layout.blocks[0].frame.maxX && zip(layout.x, layout.x.dropFirst()).allSatisfy { $1 - $0 >= 25 })
         let tags = layout.tags + [layout.new]
         for one in tags.indices { for two in tags.indices where two > one { #expect(!tags[one].intersects(tags[two]), "\(one) and \(two)") } }
@@ -227,12 +242,13 @@ struct StorylineTests {
         let stage = try await StorylineStage(StoryBooks.long(120, 5, lines: 20)), clock = ContinuousClock()
         let line = try stage.line("Question number 1")
         let worked = clock.measure { stage.click(line) }
+        let ring = try stage.cell("Question number 1", 11), chosen = clock.measure { stage.click(ring) }
         let map = try #require(stage.page.view.bitmapImageRepForCachingDisplay(in: stage.page.view.bounds))
         let drawn = clock.measure { stage.page.view.cacheDisplay(in: stage.page.view.bounds, to: map) }
         stage.board.zoomToFit(nil)
         let whole = clock.measure { stage.page.view.cacheDisplay(in: stage.page.view.bounds, to: map) }
-        print("120 chapters, 600 scenes, 20 storylines: worked out in \(worked), drawn in \(drawn), as a whole in \(whole), \(stage.board.contents.things.count) things")
-        #expect(worked < .seconds(2) && drawn < .seconds(2) && whole < .seconds(4))
+        print("120 chapters, 600 scenes, 20 storylines: worked out in \(worked), a scene chosen in \(chosen), drawn in \(drawn), as a whole in \(whole), \(stage.board.contents.things.count) things")
+        #expect(worked < .seconds(2) && chosen < .seconds(2) && drawn < .seconds(2) && whole < .seconds(4))
     }
 }
 

@@ -117,6 +117,13 @@ struct StorylinesBook: Equatable {
         return stops.lastIndex { $0.item.section == section }
     }
 
+    /// Whether anything of the story is written. Asked after every change, so it stops at the first words.
+    static func hasWords(_ project: Project) -> Bool {
+        project.sections.values.contains { section in
+            !Pieces.outsideTheStory.contains(section.header.role) && (section.opening + section.scenes.lazy.flatMap(\.blocks)).contains { $0.length > 0 }
+        }
+    }
+
     /// There is nothing to see of it yet.
     var isEmpty: Bool { lines.isEmpty && chapters.allSatisfy { $0.words == 0 } && stops.allSatisfy { $0.title.isEmpty || !$0.isUnwritten } }
     var hasScenes: Bool { stops.contains { !$0.title.isEmpty } }

@@ -2,6 +2,7 @@ import AppKit
 import BoardSurface
 import OffScreen
 import PeopleBoard
+import PracticeBook
 import ProjectModel
 import Testing
 @testable import ScenesBoard
@@ -57,6 +58,13 @@ struct SwitchTests {
         let stage = try await Stage(Books.short(), Books.names)
         stage.session.memory.board = "map"
         #expect(boards(stage).kind == .people)
+    }
+
+    @Test func aBookWithoutPeopleOpensWithItsChapters() async throws {
+        let stage = try await Stage(PracticeBook.book([("", ["It rained."])]), []), desk = PeopleDesk(stage.session, stage.reader)
+        #expect(boards(stage).kind == .storylines && StoryBoards.hasSomething(desk, stage.session.project))
+        let empty = try await Stage(PracticeBook.book([("", [""])]), [])
+        #expect(!StoryBoards.hasSomething(PeopleDesk(empty.session, empty.reader), empty.session.project))
     }
 
     @Test func theSwitchCoversNothing() async throws {
