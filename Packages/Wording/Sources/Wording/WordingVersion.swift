@@ -47,19 +47,71 @@ public struct WordingVersion: Hashable, Sendable {
         return end
     }
 
-    /// The words as they are and as they would be, on one page with the changes marked, as an older version is shown.
-    public func marked(in project: Project) -> MarkedSection? {
+    /// The section with this version in the place of the words, to look at. Nil if they read otherwise by now.
+    public func tried(in project: Project) -> TriedWords? {
         var changed = project
-        guard (try? take(in: &changed)) != nil, let old = project.sections[words.section], let new = changed.sections[words.section] else { return nil }
-        func only(_ section: ProjectSection, _ project: Project) -> ProjectSection? {
-            let blocks = words.parts.compactMap { part -> TextBlock? in
-                guard let block = section.block(part.block), let start = section.position(of: part.block), let before = old.block(part.block) else { return nil }
-                let range = (start + part.range.lowerBound)..<(start + part.range.upperBound + block.length - before.length)
-                return try? TextBlock(header: block.header, inlines: project.copy(range, in: words.section).lines.flatMap(\.inlines))
+        guard let end = try? take(in: &changed), let own = project.sections[words.section], let section = changed.sections[words.section],
+              let first = words.parts.first, let last = words.parts.last,
+              let start = own.position(of: first.block), let lastStart = own.position(of: last.block) else { return nil }
+        var new: [Range<Int>] = [], going: [Range<Int>] = []
+        for change in changes {
+            guard case .block(let block) = change.place, let before = own.position(of: block), var place = section.position(of: block) else { return nil }
+            for part in change.parts {
+                let piece = Piece(part, in: change.was.string)
+                let low = place + part.range.lowerBound
+                if !piece.new.isEmpty { new.append((low + piece.new.lowerBound)..<(low + piece.new.upperBound)) }
+                if !piece.old.isEmpty { going.append((before + piece.old.lowerBound)..<(before + piece.old.upperBound)) }
+                place += part.new.length - part.range.count
             }
-            return blocks.count == words.parts.count ? ProjectSection(header: section.header, opening: blocks) : nil
         }
-        return MarkedSection(from: only(old, project), to: only(new, changed))
+        return TriedWords(
+            section, insteadOf: own, at: (start + first.range.lowerBound)..<end, was: (start + first.range.lowerBound)..<(lastStart + last.range.upperBound),
+            new: new, going: going
+        )
+    }
+
+    /// The author's words that go and have nothing in their place. Nobody can see them in a sentence that reads well without them.
+    public var leftOut: [String] {
+        var gone: [String] = [], new: [String] = []
+        for change in changes {
+            for part in change.parts {
+                let piece = Piece(part, in: change.was.string), added = piece.newWords(part)
+                if piece.new.isEmpty, !piece.oldWords.isEmpty { gone.append(piece.oldWords) } else if !added.isEmpty { new.append(added) }
+            }
+        }
+        // Words that only stand elsewhere are still there.
+        return gone.filter { words in !new.contains { $0.onlyPlace(of: words) != nil || $0.localizedCaseInsensitiveCompare(words) == .orderedSame } }
+    }
+
+    /// What of a change is really other words, without the space or the word beside them that only came along.
+    private struct Piece {
+        /// In the paragraph as it was, and in what stands there now.
+        var old: Range<Int>, new: Range<Int>
+        var oldWords: String
+
+        init(_ part: Project.NameChange.Part, in was: String) {
+            let before = Array((was as NSString).substring(with: NSRange(part.range)).utf16), after = Array(part.new.string.utf16)
+            func isSpace(_ unit: unichar) -> Bool { Unicode.Scalar(unit).map(\.properties.isWhitespace) ?? false }
+            func isInWord(_ unit: unichar) -> Bool { Unicode.Scalar(unit).map { $0.properties.isAlphabetic || $0.properties.numericType != nil } ?? true }
+            var old = 0..<before.count, new = 0..<after.count
+            // Words that came in beside one that stays.
+            if !before.isEmpty, after.count > before.count {
+                if after.starts(with: before), !isInWord(before.last!) || !isInWord(after[before.count]) {
+                    (old, new) = (before.count..<before.count, before.count..<after.count)
+                } else if after.reversed().starts(with: before.reversed()), !isInWord(before[0]) || !isInWord(after[after.count - before.count - 1]) {
+                    (old, new) = (0..<0, 0..<(after.count - before.count))
+                }
+            }
+            while let first = new.first, isSpace(after[first]) { new = new.dropFirst() }
+            while let last = new.last, isSpace(after[last]) { new = new.dropLast() }
+            while let first = old.first, isSpace(before[first]) { old = old.dropFirst() }
+            while let last = old.last, isSpace(before[last]) { old = old.dropLast() }
+            oldWords = String(decoding: before[old], as: UTF16.self)
+            self.old = (part.range.lowerBound + old.lowerBound)..<(part.range.lowerBound + old.upperBound)
+            self.new = new
+        }
+
+        func newWords(_ part: Project.NameChange.Part) -> String { (part.new.string as NSString).substring(with: NSRange(new)) }
     }
 
     // MARK: Looks
@@ -97,9 +149,11 @@ extension ProjectSession {
 
     /// The author chose this version. It is one change like any other, with one undo. It isn't writing, so it doesn't count for the day.
     /// - Parameter place: their selection, which Undo brings back.
-    public func take(_ version: WordingVersion, at place: Place? = nil) throws {
+    /// - Returns: where the cursor goes.
+    @discardableResult
+    public func take(_ version: WordingVersion, at place: Place? = nil) throws -> Place? {
         endRun()
-        try change(Self.wordingName, at: place) { project, _ in
+        return try change(Self.wordingName, at: place) { project, _ in
             let end = try version.take(in: &project)
             // Behind the words and not around them, or the next letter would take their place.
             return Place(section: version.section, range: end..<end)

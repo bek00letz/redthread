@@ -74,5 +74,8 @@ extension SectionEditor {
         page.redrawFound([old.looked, words].compactMap { $0 })
     }
 
-    func keyboardComes(isClick: Bool) { if isClick { stay() } else { comeBack() } }
+    func keyboardComes(isClick: Bool) {
+        endTrying()
+        if isClick { stay() } else { comeBack() }
+    }
 }

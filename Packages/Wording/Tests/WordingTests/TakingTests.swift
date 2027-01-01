@@ -115,10 +115,45 @@ struct TakingTests {
         }
     }
 
-    @Test("What would change is marked, and looking at it changes nothing")
-    func marked() throws {
-        let book = try Book("The bell rang. Ysmay went down and went to the quay.")
-        let page = try #require(try version("Ysmay went down to the quay.", of: "Ysmay went down and went to the quay.", in: book).marked(in: book.project))
-        #expect(page.section.plainText == "Ysmay went down and went to the quay.\n" && page.stretches.count == 1 && page.stretches[0].mark == .cut)
+    private func words(_ ranges: [Range<Int>], in section: ProjectSection) -> [String] { ranges.map { (section.plainText as NSString).substring(with: NSRange($0)) } }
+
+    @Test("Tried in its place, it reads as one sentence, and says what is new, what would go and what has nothing in its place")
+    func tried() throws {
+        let old = "Ysmay went down and went very slowly to the quay.", book = try Book("The bell rang. \(old) Nobody came.")
+        let version = try version("Ysmay went down and crept to the old quay.", of: old, in: book), tried = try #require(version.tried(in: book.project))
+        #expect(tried.section.plainText == "The bell rang. Ysmay went down and crept to the old quay. Nobody came.\n")
+        #expect(tried.own == book.project.sections[book.id], "Looking at it changes nothing")
+        #expect(words(tried.new, in: tried.section) == ["crept", "old"] && words(tried.going, in: tried.own) == ["went very slowly"])
+        #expect(version.leftOut.isEmpty, "Other words stand there")
+
+        let shorter = try self.version("Ysmay went down and went to the quay.", of: old, in: book), page = try #require(shorter.tried(in: book.project))
+        #expect(page.new.isEmpty && words(page.going, in: page.own) == ["very slowly"] && shorter.leftOut == ["very slowly"])
+        #expect(try self.version("Very slowly Ysmay went down and went to the quay.", of: old, in: book).leftOut.isEmpty, "They only stand elsewhere")
+    }
+
+    @Test("What is said about a version is all of it: without what is new and what would go, both read the same")
+    func triedLetterForLetter() throws {
+        var dice = InventedText.Dice(12)
+        for (words, gap) in [(["the", "boat", "went", "slowly", "and", "home", ",", "down", "—"], " "), (["سفينة", "ذهبت", "ببطء", "إلى", "البيت", "،"], " "), (["船", "は", "ゆっくり", "家", "へ", "帰", "、"], "")] {
+            for _ in 0..<200 {
+                func line() -> String { (0..<Int.random(in: 1...9, using: &dice)).map { _ in words.randomElement(using: &dice)! }.joined(separator: gap) + gap + words[0] }
+                let first = line(), second = line(), book = try Book("Zu " + first + " zu.", second + " zu.")
+                let all = book.text as NSString, selected = NSRange(location: 3, length: first.utf16.count + 5 + second.utf16.count)
+                #expect(all.substring(with: selected) == first + " zu.\n" + second)
+                guard let words = try? SelectedWords(Range(selected)!, in: book.id, of: book.project, names: []),
+                      let version = WordingVersion(line() + " zu. ¶ " + line(), of: words) else { continue }
+                let tried = try #require(version.tried(in: book.project)), page = tried.section.plainText as NSString
+                #expect(page.substring(to: tried.range.lowerBound) == all.substring(to: tried.ownRange.lowerBound))
+                #expect(page.substring(from: tried.range.upperBound) == all.substring(from: tried.ownRange.upperBound) + "\n")
+                #expect(page.substring(with: NSRange(tried.range)) == version.text)
+                func rest(_ text: NSString, _ ranges: [Range<Int>]) -> String {
+                    let copy = NSMutableString(string: text)
+                    for range in ranges.sorted(by: { $0.lowerBound > $1.lowerBound }) { copy.deleteCharacters(in: NSRange(range)) }
+                    return (copy as String).filter { !$0.isWhitespace }
+                }
+                #expect(rest(page, tried.new) == rest((book.text + "\n") as NSString, tried.going))
+                #expect(tried.ownPosition(of: tried.range.lowerBound - 1) == tried.ownRange.lowerBound - 1 && tried.ownPosition(of: tried.range.upperBound) == tried.ownRange.upperBound)
+            }
+        }
     }
 }
