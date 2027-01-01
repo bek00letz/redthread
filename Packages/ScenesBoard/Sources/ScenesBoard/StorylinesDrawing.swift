@@ -174,7 +174,8 @@ enum StorylinesDrawing {
         struct Look: Hashable { let text: String, color: KindColor, isQuiet: Bool }
         let tone = isQuiet ? ink : self.color(color, .words)
         return drawing(spoken, "storyline", tone, Look(text: text, color: color, isQuiet: isQuiet)) { rect in
-            plate(rect.insetBy(dx: 2, dy: 1))
+            // No taller than the words, or it would hide the ring around the name above.
+            plate(rect.insetBy(dx: 2, dy: 4))
             write(text, .name, tone, rect.minX + 6, rect.width - 12, middle: rect.midY)
         }
     }

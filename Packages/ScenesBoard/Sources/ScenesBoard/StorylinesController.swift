@@ -546,8 +546,10 @@ public final class StorylinesController: NSViewController, InPlaceOfPage, BoardO
         color.submenu = NSMenu(title: color.title)
         color.submenu?.items = Pastel.allCases.map { pastel in
             let item = NSMenuItem.doing(pastel.name, isChosen: label.color == pastel.choice) { [weak self] in self?.attempt { try self?.session.colorLabel(label.id, pastel.choice) } }
-            item.image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
-                StorylinesDrawing.color(pastel.choice).setFill()
+            // The system draws it when it needs it, on any thread.
+            let shown = StorylinesDrawing.color(pastel.choice)
+            item.image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { @Sendable rect in
+                shown.setFill()
                 NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
                 return true
             }
