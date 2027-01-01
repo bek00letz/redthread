@@ -90,9 +90,10 @@ extension BookReading {
         mayTell(section).compactMap(entity).map { CastList.Entry($0, in: self, chapter: chapter) }
     }
 
-    /// The section to say it of when the author says who somebody is that tells the book: the first they tell. Nil if nobody else can be.
+    /// The section to say it of when the author says who somebody is that tells the book: the first they tell. It can always be somebody
+    /// new, whom the book doesn't name.
     public func sectionToName(_ who: Who) -> SectionID? {
-        told(by: who).first.flatMap { narration.begins($0, current(who)) && !mayTell($0).isEmpty ? $0 : nil }
+        told(by: who).first.flatMap { narration.begins($0, current(who)) ? $0 : nil }
     }
 
     /// Whether one of these tells the book and has no name yet, and the other may be them.

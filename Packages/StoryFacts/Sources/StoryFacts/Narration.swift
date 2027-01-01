@@ -50,6 +50,8 @@ public struct Narration: Sendable {
         var answered: [ItemID: Int] = [:], spokenTo: [ItemID: Int] = [:]
         /// The author said that somebody else tells it, or who it is.
         var apart: DecisionID?, named: ItemID?
+        /// What the author can say that of. Nil for a letter in a chapter, which has no place of its own.
+        var place: TellingAnswer.Place?
         /// The same for all that one narrator tells. Nil where nobody can say.
         var group: String?
     }
@@ -105,7 +107,21 @@ public struct Narration: Sendable {
         var apart: [TellingAnswer.Place: DecisionID] = [:], named: [TellingAnswer.Place: ItemID] = [:], isApart = false
         for answer in answers { for place in answer.places { if let who = answer.who { named[place] = who } else { apart[place] = answer.id } } }
         func isAnswered(_ place: TellingAnswer.Place) -> Bool { apart[place] != nil || named[place] != nil }
+        // A chapter the author said it of is a part as well while it has no text. So it counts from its first "I" on, and whatever else the
+        // same one tells keeps its narrator when somebody empties the chapter it was said of.
+        let written = Set(finders.map(\.page.section)), order = project.outline.all
+        var empty = order.enumerated().filter { !written.contains($1) && isAnswered(.section($1)) && project.sections[$1] != nil }[...]
+        func addEmpty(before section: SectionID?, _ page: Int) {
+            let end = section.flatMap(order.firstIndex) ?? order.count
+            while let next = empty.first, next.offset < end {
+                empty.removeFirst()
+                let place = TellingAnswer.Place.section(next.element)
+                parts.append(Part(section: next.element, pages: page..<page, apart: apart[place], named: named[place], place: place))
+            }
+        }
+        defer { addEmpty(before: nil, finders.count) }
         for (number, finder) in finders.enumerated() {
+            if !empty.isEmpty, parts.last?.section != finder.page.section { addEmpty(before: finder.page.section, number) }
             let page = finder.page, last = parts.last, isNew = last?.section != page.section
             func heading(_ text: String) -> Heading? { Heading(text, page.language, page.world, record) }
             let isScene = isNew || finders[number - 1].page.source.sceneInSection != page.source.sceneInSection
@@ -121,7 +137,7 @@ public struct Narration: Sendable {
             func begin() {
                 parts.append(Part(section: page.section, pages: number..<number, heading: found, isInText: isInText))
                 let place = own ?? .section(page.section)
-                if own != nil || !isInText || isNew { (parts[parts.count - 1].apart, parts[parts.count - 1].named) = (apart[place], named[place]) }
+                if own != nil || !isInText || isNew { (parts[parts.count - 1].apart, parts[parts.count - 1].named, parts[parts.count - 1].place) = (apart[place], named[place], place) }
             }
             if isNew || own != nil || isScene && isApart {
                 var above: SectionID? = page.section
@@ -262,10 +278,44 @@ public struct Narration: Sendable {
     /// Whether a section is theirs from its beginning on. What is said of a section is said of whoever begins it, and not of a letter in it.
     public func begins(_ section: SectionID, _ who: Who) -> Bool { parts.first { $0.section == section }?.voice == .told(by: who) }
 
-    /// All that the same one tells as whoever tells this section, if anybody does.
-    public func sections(like section: SectionID) -> [SectionID] {
-        guard let group = parts.first(where: { $0.section == section })?.group else { return [] }
-        return parts.filter { $0.group == group }.map(\.section)
+    /// Who tells a section from its beginning on, for whoever wants to say it.
+    public struct Teller: Hashable, Sendable {
+        /// Nil if nobody tells it, or nobody can say.
+        public let who: Who?
+        /// The author said it of this section, and not only of another one that the same one tells.
+        public let isSaid: Bool
+        /// The author said no more than that it is somebody else.
+        public let isApart: Bool
+        /// There is an "I", and it isn't clear whose.
+        public let isUnclear: Bool
+    }
+
+    public func teller(of section: SectionID) -> Teller {
+        guard let part = parts.first(where: { $0.section == section }) else { return Teller(who: nil, isSaid: false, isApart: false, isUnclear: false) }
+        let voice: Who? = if case .told(let who) = part.voice { who } else { nil }
+        return Teller(who: part.named.map(Who.item) ?? voice, isSaid: part.named != nil, isApart: part.named == nil && part.apart != nil, isUnclear: part.named == nil && part.voice == .unclear)
+    }
+
+    /// All that the same one tells as whoever tells this section, if anybody does. What the author said of chapters one by one can be
+    /// told by the same one too.
+    private func parts(like section: SectionID) -> [Part] {
+        guard let one = parts.first(where: { $0.section == section }), let group = one.group else { return [] }
+        return parts.filter { part in
+            if part.group == group { return true }
+            if case .told = one.voice { return part.voice == one.voice }
+            return false
+        }
+    }
+
+    public func sections(like section: SectionID) -> [SectionID] { parts(like: section).map(\.section) }
+
+    /// What to say it of when whoever tells this section is somebody else than was thought, so that it holds for all they tell. This
+    /// section comes first.
+    public func places(like section: SectionID) -> (all: Set<TellingAnswer.Place>, toSay: [TellingAnswer.Place]) {
+        let same = parts(like: section)
+        var said = Set(same.first { $0.section == section }.flatMap(\.group).map { [$0] } ?? []), toSay = [TellingAnswer.Place.section(section)]
+        for part in same { if let group = part.group, let place = part.place, said.insert(group).inserted { toSay.append(place) } }
+        return (Set(same.compactMap(\.place)), toSay)
     }
 
     /// Whom others speak to by name where "I" answers, most often first.
@@ -276,14 +326,21 @@ public struct Narration: Sendable {
 
 
     /// Where the same one tells next, or else told before, so that what was said of them can go on from there.
-    /// - Parameter isHere: whether a section is still in the book.
-    public func heir(of place: TellingAnswer.Place, in project: Project, isHere: (SectionID) -> Bool) -> SectionID? {
+    /// - Parameters:
+    ///   - isGone: the place is deleted, so wherever they tell will do. Otherwise only what was theirs because of this place.
+    ///   - isHere: whether a section is still in the book.
+    public func heir(of place: TellingAnswer.Place, in project: Project, isGone: Bool, isHere: (SectionID) -> Bool) -> SectionID? {
         let section: SectionID? = switch place {
         case .section(let id): id
         case .scene(let id): project.sections.values.first { $0.scenes.contains { $0.id == id } }?.id
         }
         guard let section, let index = parts.firstIndex(where: { $0.section == section && $0.group != nil }) else { return nil }
-        func isSame(_ part: Part) -> Bool { part.group == parts[index].group && part.voice == parts[index].voice && !part.isInText && isHere(part.section) }
+        let one = parts[index], who = teller(of: section).who, hasName = if case .item? = who { true } else { false }
+        func isSame(_ part: Part) -> Bool {
+            guard !part.isInText, isHere(part.section) else { return false }
+            if part.group == one.group, part.voice == one.voice { return true }
+            return isGone && hasName && teller(of: part.section).who == who
+        }
         return (parts[index...].first(where: isSame) ?? parts[..<index].last(where: isSame))?.section
     }
 }

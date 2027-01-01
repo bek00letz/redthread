@@ -29,7 +29,7 @@ enum CardWords {
     static func tells(_ told: [SectionID], in reading: BookReading, _ chapter: (SectionID) -> String) -> String? {
         guard let first = told.first else { return nil }
         if told.count == 1 { return "Tells \(chapter(first))" }
-        let isAll = Set(reading.narration.parts.map(\.section)).count == told.count
+        let isAll = Set(reading.narration.parts.filter { $0.words > 0 }.map(\.section)).subtracting(told).isEmpty
         return isAll ? "Tells the whole book" : "Tells \(told.count.formatted()) chapters, from \(chapter(first))"
     }
 
