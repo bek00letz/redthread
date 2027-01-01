@@ -285,6 +285,8 @@ struct Finder {
         case .soon: return nil
         case .later, .laterThan: return distance(isLater: true)
         case .earlier, .ago, .earlierThan: return distance(isLater: false)
+        // "The following Tuesday" is within a week.
+        case .next where match["weekday"] != nil: return (.distance(Distance(1, upTo: 7, .day)), false)
         case .next: return match["one"] == nil ? (.distance(Distance(1, .day)), false) : distance(isLater: true)
         case .same:
             let date = StoryDate(season: match["season"].flatMap(Season.init), part: match["part"].flatMap(DayPart.init))

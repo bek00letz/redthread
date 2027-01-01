@@ -41,7 +41,10 @@ extension TimeLanguage {
             // "Three days after this" is counted from what was just told.
             Rule(.later, "the $one following STOP"), Rule(.later, "START $after $n $unit END"), Rule(.later, "START $after a|an $one END"),
             Rule(.later, "at the end of $n $unit END"), Rule(.later, "at the end of a|an $one END"),
-        ] + amounts.map { Rule(.later, $0 + " $after this") }
+            Rule(.later, "$many had? passed|elapsed STOP"), Rule(.later, "$many went by STOP"),
+        ] + amounts.flatMap { amount in
+            [" $after this", " had? passed|elapsed STOP", " had? passed|elapsed before|and|when", " went by STOP", " went by before|and|when"].map { Rule(.later, amount + $0) }
+        }
     }()
 
     public static let english = TimeLanguage(
@@ -95,10 +98,13 @@ extension TimeLanguage {
 
             // Where a scene tells of these, nobody can count on that it ends on the day it began.
             "lapse": list("days nights week weeks fortnight month months year years decade decades tomorrow morrow"),
+            "morrow": list("morrow"),
+            // Above papers that go on from a chapter before.
+            "continued": list("continued cont"),
             // Where a scene, an entry or a letter begins.
             "short": list("hour hours minute minutes moment moments second seconds while"),
             // Words that may stand in "Ulm, the morning of 3 May, later" without making a sentence of it.
-            "headWord": list("the a of at in on to from by near for and or before after close early late same later continued etc "
+            "headWord": list("the a of at in on to from by near for and or before after close early late same later continued cont etc "
                 + "day night written noon midnight ad"),
             "paper": list("letter telegram diary journal log memorandum note report cutting gazette message email notebook logbook postcard"),
             // After these, a time may be one that was planned, or somebody else's.
@@ -207,6 +213,8 @@ extension TimeLanguage {
             // Distances
             Rule(.next, "$next $part"),
             Rule(.next, "$next $one"),
+            Rule(.next, "the $part $after STOP"), Rule(.next, "the $part following STOP"), Rule(.next, "on|upon the $morrow"),
+            Rule(.next, "$next $weekday"),
             Rule(.soon, "not very? long $after STOP"), Rule(.soon, "not very? long $after this|that"), Rule(.soon, "not very? long $later"),
             Rule(.soon, "soon|shortly $after STOP"), Rule(.soon, "soon|shortly $after this|that"), Rule(.soon, "soon|shortly $later"),
             Rule(.soon, "START $after this|that END"),

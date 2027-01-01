@@ -138,8 +138,11 @@ extension TimeOrder {
             var scene = Scene(id: one.key, world: one.world)
             let moment = opening.expression.flatMap { timeline[.words($0)] }
             // The author may have said that the words are no date.
-            let when = opening.expression != nil && moment == nil ? nil : opening.when
+            var when = opening.expression != nil && moment == nil ? nil : opening.when
             if when != nil { scene.words = opening.words }
+            if when == nil, opening.title == nil, opening.titleStep == nil, let words = opening.continues, let before, one.hand != nil, one.hand == written[before].hand {
+                (when, scene.words) = (.soon, words)
+            }
 
             /// Places it some days from another scene.
             func step(from: Int, _ kind: Step.Kind, _ days: ClosedRange<Int>?, countedFrom start: ClosedRange<Int>?, _ judgement: Judgement) {
@@ -215,6 +218,8 @@ extension TimeOrder {
                 (scene.days, scene.judgement) = (days, moment.judgement)
                 (places[index].line, places[index].days) = (Self.calendar, days)
             }
+            // "Later" at the head of an entry is on the day of the entry before.
+            if scene.days == nil, opening.isHead, scene.step?.days == 0...0, places[index].line == Self.calendar { scene.days = places[index].days }
             places[index].clock = opening.clock
             scenes.append(scene)
             last[one.world] = index

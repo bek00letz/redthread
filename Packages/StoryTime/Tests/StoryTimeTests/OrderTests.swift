@@ -57,7 +57,14 @@ struct OrderTests {
         #expect(try signs("Ada Hale’s diary.\n\n24 November.—Sun.", "Tom Reed’s diary.\n\n2 May.—Rain.") == "?")
     }
 
+    @Test func papersThatGoOn() throws {
+        #expect(try signs("Ada Hale’s diary.\n\n3 May.—Rain.", "Ada Hale’s diary—continued.\n\nWhen it stopped we left.") == "<")
+        #expect(try signs("Tom Reed’s diary.\n\n3 May.—Rain.", "Ada Hale’s diary—continued.\n\nWhen it stopped we left.") == "?")
+        #expect(try signs("The story told by the doctor.\n\nIt rained.", "The story continued by Tom.\n\nIt had rained.") == "?")
+    }
+
     @Test func laterOnTheSameDay() throws {
+        #expect(try order(["3 May 1893.—We left.", "Later.—We are lost."]).scenes[1].days == StoryDate(1893, 5, 3).days)
         #expect(try signs("3 May.—We left.", "Later.—We are lost.", "Midnight.—Nobody sleeps.", "4 May.—Found.") == "<<<")
         #expect(try signs("3 May, morning.—We left.", "3 May, 9 p. m.—We are lost.", "Same day, later.—Found.") == "<<")
         #expect(try signs("3 May, evening.—We left.", "3 May, 9 a. m.—We packed.") == ">")
@@ -74,6 +81,11 @@ struct OrderTests {
         #expect(try signs("They slept in the barn.", "An hour later the bell rang.") == "<")
         #expect(try signs("They slept in the barn.", "Nine years earlier the barn was new.") == ">")
         #expect(try signs("They slept in the barn.", "“I hope,” said Ada at breakfast the next morning, “that it stops.”") == "<")
+        for words in [
+            "The morning after, it rained.", "On the morrow they left.", "The following Tuesday it rained.", "Three weeks passed.", "Two years had passed, and the barn was gone.",
+            "A month went by before the letter came.", "Years passed.", "At the end of a fortnight she was well.", "After three days, they left.",
+            "A few days after this visit, Tom called again.", "The day following, it rained.", "Half an hour later it rained.",
+        ] { #expect(try signs("They slept in the barn.", words) == "<", "\(words)") }
         let found = try order(["They slept in the barn.", "Three days later the letter came."])
         let step = found.scenes[1].step
         #expect(step?.from == found.scenes[0].id && step?.kind == .later && step?.days == 3...3 && found.scenes[1].days == nil)
@@ -87,7 +99,7 @@ struct OrderTests {
             "This morning it rained.", "Three days after the fire the letter came.", "The man who came the next day was old.",
             "They ate. The next morning was cold.", "Nobody had seen the barn that burned two years later.", "Soon after the wedding it rained.",
             "Later he was sorry.", "It was midnight.", "At nine they ate.", "That morning it rained.", "Nine years ago the barn was new.",
-            "They slept until the next morning.",
+            "They slept until the next morning.", "Three weeks had passed since the fire.", "Two trains passed.", "The morning after the fire it rained.",
         ] { #expect(try ["?", "="].contains(signs("They slept in the barn.", words)), "\(words)") }
     }
 

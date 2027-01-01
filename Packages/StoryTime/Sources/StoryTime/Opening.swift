@@ -36,6 +36,8 @@ struct Opening: Hashable, Sendable {
     var headline: String?
     /// The line names a kind of paper, such as a letter. Another line counts only when the book has it more than once.
     var isPaper = false
+    /// "Dr. Hale’s diary, continued": it goes on from the scene before, if that is among the same papers.
+    var continues: Passage?
     /// It tells of more than its first day, and the words don't say how much.
     var lasts = false
 }
@@ -75,7 +77,10 @@ extension Opening {
             if finder.all.isEmpty { continue }
             let here = found[block.id] ?? []
             let isLine = finder.isLine(block.kind)
-            if headline == nil, isLine { (headline, isPaper) = finder.headline() }
+            if headline == nil, isLine {
+                (headline, isPaper) = finder.headline()
+                if let last = finder.all.last, finder.ready.has("continued", last.key) { continues = finder.passage(last.range) }
+            }
             takeHead(finder, here, block)
             if when != nil { return }
             guard isLine else {
