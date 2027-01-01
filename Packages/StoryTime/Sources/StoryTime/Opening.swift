@@ -227,9 +227,10 @@ extension Finder {
     }
 
     /// The line without its times, and whether it names a kind of paper.
-    fileprivate func headline() -> (String?, Bool) {
+    func headline() -> (String?, Bool) {
         let words = all.filter { $0.number == nil && !ready.has("headWord", $0.key) && !ready.has("month", $0.key) }
-        guard !words.isEmpty else { return (nil, false) }
+        // What somebody says is no line above anything.
+        guard let first = words.first, !first.isSpoken || !all[0].isSpoken else { return (nil, false) }
         return (words.map(\.key).joined(separator: " "), words.contains { ready.has("paper", $0.lastKey) })
     }
 

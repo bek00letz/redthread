@@ -53,6 +53,16 @@ struct OrderTests {
         #expect(moved.movesAlong.count == 5 && moved.needsAuthor.map(\.passage?.quote.string) == ["3 May 1893"])
     }
 
+    /// Chapters that hold several entries: "Same day" is the day of the last one, and so is where the next date goes on from.
+    @Test func chaptersOfSeveralEntries() throws {
+        let found = try order([
+            "Ada Hale’s diary.\n\n3 May 1893.—Rain.\n\n9 May.—Sun.\n\nTom Reed’s diary.\n\n6 May.—Fog.\n\n8 May.—Sun.", "Same day, later.—Still sun.",
+            "Tom Reed’s diary, continued.\n\nNobody came.", "Ada Hale’s diary, continued.\n\nTom came.",
+        ])
+        #expect(found.scenes.map { $0.days?.lowerBound } == [StoryDate(1893, 5, 3).days?.lowerBound, StoryDate(1893, 5, 8).days?.lowerBound, nil, nil])
+        #expect(signs(found) == "<<?")
+    }
+
     @Test func aDiaryDoesNotGoBack() throws {
         // Eleven months later, or a page in the wrong place: nobody can tell.
         #expect(try signs("12 June.—Rain.", "3 May.—Sun.") == "?")

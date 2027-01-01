@@ -150,13 +150,19 @@ public struct Timeline: Hashable, Sendable {
         var hands: [BlockID: String] = [:]
 
         var expressions: [TimeExpression] { words.filter { !$0.isUnread } }
+
+        /// Whether two paragraphs are known to be somebody else's papers.
+        func isOtherHand(_ one: BlockID, _ other: BlockID) -> Bool {
+            guard let one = hands[one], let other = hands[other] else { return false }
+            return one != other
+        }
     }
 
     public init(_ reading: TimeReading, answers: [TimeAnswer] = []) {
         let scenes = reading.scenes
         self.init(Input(
             words: reading.words(with: answers), answers: answers, isFactual: reading.isFactual, scenes: scenes,
-            hands: Dictionary(scenes.flatMap { one in one.hand.map { hand in one.opening.blocks.map { ($0, hand) } } ?? [] }, uniquingKeysWith: { one, _ in one })
+            hands: scenes.reduce(into: [:]) { $0.merge($1.hands) { one, _ in one } }
         ))
     }
 

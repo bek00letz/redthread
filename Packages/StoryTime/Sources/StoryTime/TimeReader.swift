@@ -26,6 +26,8 @@ public struct TimeReading: Sendable {
         var openings: [Opening] = []
         /// Paragraphs that tell of more days than the rules can count.
         var lapses: Set<BlockID> = []
+        /// Lines that name a diary, a letter or the like. What follows belongs to it.
+        var papers: [BlockID: String] = [:]
     }
 
     var known: [SectionID: Known] = [:]
@@ -104,7 +106,10 @@ public struct TimeReader: Sendable {
                     names: known.names[block.id] ?? []
                 )
                 var found = finder.read()
-                if !isAside { finder.markHead(&found) }
+                if !isAside {
+                    finder.markHead(&found)
+                    if finder.isLine(block.kind), case (let line?, true) = finder.headline() { known.papers[block.id] = line }
+                }
                 known.found += found
                 if !isAside, finder.tellsOfDays { known.lapses.insert(block.id) }
             } else if block.length > 0 {

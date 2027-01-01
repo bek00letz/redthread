@@ -89,7 +89,9 @@ extension TimeOrder {
         var key: SceneKey
         var world: WorldID
         var opening: Opening
-        /// Whose papers it is among: a line that names a letter or a diary, or one the book has more than once.
+        /// Whose papers each paragraph belongs to: a line that names a letter or a diary, or one the book has more than once.
+        var hands: [BlockID: String]
+        /// The same where it ends.
         var hand: String?
     }
 
@@ -104,7 +106,15 @@ extension TimeOrder {
         let sceneOf = Dictionary(written.enumerated().flatMap { index, one in one.opening.blocks.map { ($0, index) } }, uniquingKeysWith: { one, _ in one })
         var places: [Place] = [], scenes: [Scene] = [], edges = Array(repeating: [Int](), count: written.count)
         var lines = Self.calendar + 1
-        var last: [WorldID: Int] = [:], lastDated: [WorldID: Int] = [:]
+        var last: [WorldID: Int] = [:]
+        /// Where the entries of a diary have come to: the last date above one, and the scene it stands in.
+        struct Entry {
+            var line: Int
+            var days: ClosedRange<Int>
+            var block: BlockID
+            var scene: Int
+        }
+        var entries: [WorldID: Entry] = [:]
 
         /// A scene the text says nothing of can still be counted from: it is the first day of a line of its own.
         func begin(_ index: Int) -> ClosedRange<Int> {
@@ -140,15 +150,15 @@ extension TimeOrder {
             // The author may have said that the words are no date.
             var when = opening.expression != nil && moment == nil ? nil : opening.when
             if when != nil { scene.words = opening.words }
-            if when == nil, opening.title == nil, opening.titleStep == nil, let words = opening.continues, let before, one.hand != nil, one.hand == written[before].hand {
+            if when == nil, opening.title == nil, opening.titleStep == nil, let words = opening.continues, let before, let hand = one.hands[words.block], hand == written[before].hand {
                 (when, scene.words) = (.soon, words)
             }
 
             /// Places it some days from another scene.
-            func step(from: Int, _ kind: Step.Kind, _ days: ClosedRange<Int>?, countedFrom start: ClosedRange<Int>?, _ judgement: Judgement) {
+            func step(from: Int, _ kind: Step.Kind, _ days: ClosedRange<Int>?, countedFrom start: ClosedRange<Int>?, on line: Int? = nil, _ judgement: Judgement) {
                 scene.step = Step(from: written[from].key, kind: kind, days: days)
                 scene.judgement = [judgement, scenes[from].step == nil && scenes[from].judgement == nil ? judgement : scenes[from].judgement ?? judgement].min { $0.certainty < $1.certainty }
-                if let days, let start, let line = places[from].line {
+                if let days, let start, let line = line ?? places[from].line {
                     places[index] = Place(line: line, days: start.lowerBound + days.lowerBound...start.upperBound + days.upperBound)
                 }
                 switch kind {
@@ -164,14 +174,13 @@ extension TimeOrder {
                     (scene.days, scene.judgement, places[index]) = (days, found, Place(line: Self.calendar, days: days))
                 } else if let weekday = date.weekday, date.month == nil {
                     // From "Monday" to "Wednesday" it is two days, or some weeks more.
-                    if let before, scenes[before].date?.weekday != nil, let was = scenes[before].date?.weekday, was != weekday, one.hand == written[before].hand {
+                    if let before, scenes[before].date?.weekday != nil, let was = scenes[before].date?.weekday, was != weekday, one.hands[opening.blocks[0]] == written[before].hand {
                         step(from: before, .later, nil, countedFrom: nil, found)
                     }
                 } else if date.month != nil {
-                    let from = lastDated[one.world]
-                    let isOther = from.map { written[$0].hand != nil && one.hand != nil && written[$0].hand != one.hand } ?? false
-                    if let from, let days = date.days(after: places[from].days!, isOtherHand: isOther) {
-                        (places[index], scene.judgement) = (Place(line: places[from].line, days: days), scenes[from].judgement)
+                    if let from = entries[one.world], let block = opening.words?.block ?? opening.blocks.first,
+                       let days = date.days(after: from.days, isOtherHand: timeline.input.isOtherHand(block, from.block)) {
+                        (places[index], scene.judgement) = (Place(line: from.line, days: days), found)
                         if places[index].line == Self.calendar { scene.days = days }
                     } else if let days = StoryDate(years: Self.someYear...Self.someYear, month: date.month, day: date.day).days {
                         (places[index], scene.judgement) = (Place(line: lines, days: days), found)
@@ -182,17 +191,18 @@ extension TimeOrder {
             func take(_ when: Opening.When, from before: Int?, isHead: Bool, _ judgement: Judgement) {
                 if case .date(let words) = when { return date(words) }
                 guard let before else { return }
-                let start = isHead ? begin(before) : end(before)
+                let entry = isHead ? entries[one.world].flatMap { $0.scene == before ? $0 : nil } : nil
+                let start = entry?.days ?? (isHead ? begin(before) : end(before)), line = entry?.line
                 switch when {
                 case .date: break
                 case .distance(let distance):
                     let days = distance.days(from: 0...0)
-                    step(from: before, distance.isLater ? .later : .earlier, days, countedFrom: start, judgement)
+                    step(from: before, distance.isLater ? .later : .earlier, days, countedFrom: start, on: line, judgement)
                 case .laterThatDay:
                     let was = places[before].clock, isNext = was.flatMap { was in opening.clock.map { $0.upperBound <= was.lowerBound } } ?? false
                     // An entry of a diary is on the day of the one before it. In a story the night may lie between.
-                    step(from: before, .later, isNext ? 1...1 : written[before].opening.isHead ? 0...0 : 0...1, countedFrom: start, judgement)
-                case .sameDay(let isAfter): step(from: before, isAfter ? .later : .sameDay, 0...0, countedFrom: start, judgement)
+                    step(from: before, .later, isNext ? 1...1 : written[before].opening.isHead || entry != nil ? 0...0 : 0...1, countedFrom: start, on: line, judgement)
+                case .sameDay(let isAfter): step(from: before, isAfter ? .later : .sameDay, 0...0, countedFrom: start, on: line, judgement)
                 case .soon: step(from: before, .later, nil, countedFrom: nil, judgement)
                 }
             }
@@ -232,7 +242,22 @@ extension TimeOrder {
             }
             scenes.append(scene)
             last[one.world] = index
-            if scene.date?.month != nil || scene.days != nil, places[index].days != nil { lastDated[one.world] = index }
+            if scene.date?.month != nil || scene.days != nil, let line = places[index].line, let days = places[index].days {
+                entries[one.world] = Entry(line: line, days: days, block: opening.words?.block ?? opening.blocks[0], scene: index)
+            }
+            // The entries further down in it.
+            for moment in opening.blocks.flatMap({ times[$0] ?? [] }) {
+                guard let own = moment.expression, own.isHead, own.passage != opening.words, let date = own.date else { continue }
+                let was = entries[one.world], isOther = was.map { timeline.input.isOtherHand(own.passage.block, $0.block) } ?? false
+                if let days = date.days {
+                    entries[one.world] = Entry(line: Self.calendar, days: days, block: own.passage.block, scene: index)
+                } else if let was, let days = date.days(after: was.days, isOtherHand: isOther) {
+                    entries[one.world] = Entry(line: was.line, days: days, block: own.passage.block, scene: index)
+                } else if let days = StoryDate(years: Self.someYear...Self.someYear, month: date.month, day: date.day).days {
+                    entries[one.world] = Entry(line: lines, days: days, block: own.passage.block, scene: index)
+                    lines += 1
+                }
+            }
         }
         self.scenes = scenes
         self.places = places
@@ -298,7 +323,12 @@ extension TimeReading {
         return sections.flatMap { section in
             section.openings.map { opening in
                 if let line = opening.headline, opening.isPaper || often[line]! > 1 { hands[section.world] = line }
-                return TimeOrder.Written(key: .init(section.section.id, opening.scene), world: section.world, opening: opening, hand: hands[section.world])
+                var own: [BlockID: String] = [:]
+                for block in opening.blocks {
+                    if let line = section.papers[block] { hands[section.world] = line }
+                    own[block] = hands[section.world]
+                }
+                return TimeOrder.Written(key: .init(section.section.id, opening.scene), world: section.world, opening: opening, hands: own, hand: hands[section.world])
             }
         }
     }

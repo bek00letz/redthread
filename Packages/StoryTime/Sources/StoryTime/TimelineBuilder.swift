@@ -246,7 +246,7 @@ struct TimelineBuilder {
                 // One entry goes on from the one before, across chapters too.
                 base[index] = head
                 isFar.insert(index)
-                if let hand = input.hands[own.passage.block], let other = input.hands[all[head].passage.block], hand != other { isOtherHand.insert(index) }
+                if input.isOtherHand(own.passage.block, all[head].passage.block) { isOtherHand.insert(index) }
             } else if needsBase(own) {
                 let near = own.countsFromNow ? nil : nearby.last { all[$0].telling.isTold || all[$0].telling == own.telling }
                 let far = own.telling == .letter ? letterHead : main
