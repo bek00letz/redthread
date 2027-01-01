@@ -26,7 +26,7 @@ struct FaceDrawing {
     func draw(_ face: BoardThing.Face, size: CGSize, _ detail: Detail, zoom: CGFloat) {
         let rect = CGRect(origin: .zero, size: size)
         switch face {
-        case .drawing(let drawing) where detail != .sign:
+        case .drawing(let drawing) where detail != .sign || drawing.isAlwaysDrawn:
             NSGraphicsContext.saveGraphicsState()
             shape(rect).addClip()
             drawing.draw(rect)
@@ -177,6 +177,10 @@ final class Icons {
     func forget() { kept = [:] }
 }
 
+extension BoardThing.Face {
+    fileprivate var isAlwaysDrawn: Bool { if case .drawing(let drawing) = self { drawing.isAlwaysDrawn } else { false } }
+}
+
 /// What things look like, drawn once and used again while they move or the view does.
 @MainActor
 final class Faces {
@@ -237,7 +241,7 @@ final class Faces {
         let size = thing.frame.standardized.size
         // Nothing on a screen needs more than this, and a large picture seen from close by would take a lot of memory.
         let scale = min(zoom * sheet.screen, 4096 / max(size.width, size.height, 1))
-        if detail == .sign {
+        if detail == .sign, !thing.face.isAlwaysDrawn {
             let sign = Sign(thing.face, size, scale)
             if let image = signs[sign] { return image }
             if signs.count > 200 { signs = [:] }

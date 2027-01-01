@@ -426,6 +426,7 @@ public final class BoardView: NSView {
         isPlacing = false
         placeWork()
         canvas.needsDisplay = true
+        owner?.boardDidLook(self)
     }
 
     /// Two fingers, the scroll bars, or the board gliding on after them.
@@ -439,6 +440,7 @@ public final class BoardView: NSView {
         placeWork()
         followHand()
         canvas.needsDisplay = true
+        owner?.boardDidLook(self)
     }
 
     /// The hand drags the board, or holds something at its edge.

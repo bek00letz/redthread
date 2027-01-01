@@ -20,7 +20,9 @@ final class PracticeOwner: BoardOwner {
     var contents: BoardContents
     var accepts = true, movesAnything = true, ties = false
     var moves: [BoardMove] = [], tied: [[BoardID]] = [], picked: [Set<BoardID>] = [], opened: [BoardID] = [], clicked: [BoardID] = [], removed: [Set<BoardID>] = []
-    var asked = 0
+    var asked = 0, looked = 0
+    /// Where the arrow keys lead, for an owner with an order of its own.
+    var order: [BoardID]?
     /// Things that take others, and what they were given.
     var takers: Set<BoardID> = [], given: [(things: Set<BoardID>, to: BoardID)] = [], news: [CGPoint] = []
     /// Somebody outside the board takes what is held, and was given it.
@@ -55,6 +57,12 @@ final class PracticeOwner: BoardOwner {
     func board(_ board: BoardView, didGive things: Set<BoardID>, to id: BoardID) { given.append((things, id)) }
     func board(_ board: BoardView, holds things: Set<BoardID>, outsideAt place: CGPoint?) -> Bool { heldOutside.append(place); return takesOutside }
     func board(_ board: BoardView, didGive things: Set<BoardID>, outsideAt place: CGPoint) { givenOutside.append(things) }
+    func boardDidLook(_ board: BoardView) { looked += 1 }
+    func board(_ board: BoardView, goesFrom id: BoardID?, _ way: BoardWay) -> BoardStep? {
+        guard let order else { return nil }
+        let next = id.flatMap(order.firstIndex).map { $0 + (way == .down ? 1 : way == .up ? -1 : 0) } ?? 0
+        return order.indices.contains(next) && order[next] != id ? .to(order[next]) : .stay
+    }
     func board(_ board: BoardView, asksForNewAt place: CGPoint) { news.append(place) }
     func board(_ board: BoardView, mayTake drag: any NSDraggingInfo, on id: BoardID?) -> NSDragOperation { id.map(takers.contains) ?? true ? .copy : [] }
     func board(_ board: BoardView, take drag: any NSDraggingInfo, on id: BoardID?, at place: CGPoint) -> Bool { dropped.append((id, place)); return true }

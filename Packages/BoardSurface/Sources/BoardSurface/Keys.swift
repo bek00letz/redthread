@@ -49,6 +49,11 @@ extension BoardView {
         if case .aiming(let from, let to) = hand { return aim(event, flags, from, to) }
         if let direction = Direction(event), flags.isSubset(of: [.shift, .option]) {
             if sizing != nil { endNudge() }
+            if flags.isEmpty || flags == .option, let next = owner?.board(self, goesFrom: lead ?? picks.first, direction) {
+                guard flags.isEmpty else { return false }
+                if case .to(let id) = next { glideTo(id) }
+                return true
+            }
             if flags.contains(.option) { return step(direction) }
             return push(direction, by: flags.contains(.shift) ? 10 : 1) || step(direction)
         }

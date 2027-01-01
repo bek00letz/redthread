@@ -1,9 +1,9 @@
 import CoreGraphics
 import Foundation
 
-enum Direction: CaseIterable {
-    case left, right, up, down
+typealias Direction = BoardWay
 
+extension BoardWay {
     var way: CGVector {
         switch self {
         case .left: CGVector(dx: -1, dy: 0)
@@ -489,7 +489,7 @@ struct Plan {
             }
         }
         guard let from = end(thread.from), let to = end(thread.to) else { return nil }
-        return Route(from: from, to: to, thread.shape)
+        return Route(from: from, to: to, thread.shape, way: thread.way)
     }
 
     func index(of id: BoardID) -> Int? { number[id] }
@@ -539,7 +539,7 @@ struct Plan {
 
     /// The things a thread runs behind without being tied to them.
     func passed(byThread index: Int) -> [Int] {
-        guard let route = routes[index] else { return [] }
+        guard let route = routes[index], threads[index].way.isEmpty else { return [] }
         let ends = [threads[index].from.thing, threads[index].to.thing], bounds = route.bounds.insetBy(dx: -1, dy: -1)
         return frames.indices.filter { frames[$0].intersects(bounds) && !ends.contains(ids[$0]) && route.crosses(frames[$0]) }
     }

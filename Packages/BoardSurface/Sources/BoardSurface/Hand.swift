@@ -196,6 +196,8 @@ extension BoardView {
         return ids.isEmpty || owner?.board(self, mayMove: ids) == false ? [] : ids
     }
 
+    func staysInColumn(_ ids: Set<BoardID>) -> Bool { ids.contains { id in plan.index(of: id).map { contents.things[$0].staysInColumn } ?? false } }
+
     private func bounds(of ids: Set<BoardID>) -> CGRect? {
         let all = ids.compactMap(plan.home)
         return all.first.map { all.dropFirst().reduce($0) { $0.union($1) } }
@@ -206,7 +208,8 @@ extension BoardView {
         let there = camera.toBoard(pointer)
         switch hand {
         case .moving(var move):
-            let by = CGVector(dx: there.x - move.grip.x, dy: there.y - move.grip.y)
+            let isInColumn = staysInColumn(move.ids)
+            let by = CGVector(dx: isInColumn ? 0 : there.x - move.grip.x, dy: there.y - move.grip.y)
             let goal = goal(for: move)
             if case .thing = goal, goal != move.goal { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted) }
             move.goal = goal
@@ -219,7 +222,7 @@ extension BoardView {
             }
             let others = plan.things(touching: camera.visible).filter { !move.ids.contains(plan.ids[$0]) }.map { plan.frames[$0] }
             let help = Alignment.help(
-                move.home.offsetBy(dx: by.dx, dy: by.dy), among: others, reach: isFree ? 0 : Alignment.reach(zoom: camera.zoom, speed: move.speed)
+                move.home.offsetBy(dx: by.dx, dy: by.dy), among: others, reach: isFree || isInColumn ? 0 : Alignment.reach(zoom: camera.zoom, speed: move.speed)
             )
             move.by = CGVector(dx: by.dx + help.shift.dx, dy: by.dy + help.shift.dy)
             // Felt under the finger once, when it falls into line.
