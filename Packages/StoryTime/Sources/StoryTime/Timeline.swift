@@ -144,12 +144,20 @@ public struct Timeline: Hashable, Sendable {
         var answers: [TimeAnswer]
         var isFactual: Bool
         var changes = Changes()
+        /// Every scene of the book that has been written, in order.
+        var scenes: [TimeOrder.Written] = []
+        /// Whose papers the head of an entry stands among, where a line above says it.
+        var hands: [TimeExpression.ID: String] = [:]
 
         var expressions: [TimeExpression] { words.filter { !$0.isUnread } }
     }
 
     public init(_ reading: TimeReading, answers: [TimeAnswer] = []) {
-        self.init(Input(words: reading.words(with: answers), answers: answers, isFactual: reading.isFactual))
+        let scenes = reading.scenes
+        self.init(Input(
+            words: reading.words(with: answers), answers: answers, isFactual: reading.isFactual, scenes: scenes,
+            hands: Dictionary(scenes.compactMap { one in one.opening.expression.flatMap { id in one.hand.map { (id, $0) } } }, uniquingKeysWith: { one, _ in one })
+        ))
     }
 
     init(_ input: Input) {

@@ -49,6 +49,8 @@ struct TimelineBuilder {
     private var base: [Int?]
     /// Counted from another paragraph. Good enough to place something, not to ask about it.
     private var isFar: Set<Int> = []
+    /// Heads of entries that stand among other papers than the one before them.
+    private var isOtherHand: Set<Int> = []
     private var placed: [Placed]
     private var changes: Changes
     private var shifts: [WorldID: Shift] = [:]
@@ -196,11 +198,11 @@ struct TimelineBuilder {
     // MARK: What a distance is counted from
 
     private mutating func linkFound() {
-        var lastOfWorld: [WorldID: Int] = [:]
+        var lastOfWorld: [WorldID: Int] = [:], lastHead: [WorldID: Int] = [:]
         var start = 0
         while start < all.count, all[start].meaning != .event {
             let end = all[start...].firstIndex { $0.section != all[start].section || $0.meaning == .event } ?? all.count
-            linkSection(start..<end, &lastOfWorld)
+            linkSection(start..<end, &lastOfWorld, &lastHead)
             start = end
         }
         for (index, link) in links { base[index] = link.to }
@@ -213,7 +215,7 @@ struct TimelineBuilder {
         }
     }
 
-    private mutating func linkSection(_ range: Range<Int>, _ lastOfWorld: inout [WorldID: Int]) {
+    private mutating func linkSection(_ range: Range<Int>, _ lastOfWorld: inout [WorldID: Int], _ lastHead: inout [WorldID: Int]) {
         /// What the story has reached, and whether it has only gone forward so far in this section.
         var main: Int?, before: Int?, latest: ClosedRange<DayNumber>?, isSteady = true
         var letterHead: Int?, nearby: [Int] = []
@@ -240,6 +242,11 @@ struct TimelineBuilder {
                 if dates.count == 1 { base[index] = dates[0] }
             } else if case .atAge = own.meaning {
                 // Without a date in the sentence it is counted from the birth.
+            } else if own.isHead, own.date?.month != nil, own.date?.years == nil, let head = lastHead[own.world] {
+                // One entry goes on from the one before, across chapters too.
+                base[index] = head
+                isFar.insert(index)
+                if input.hands[own.id] != input.hands[all[head].id] { isOtherHand.insert(index) }
             } else if needsBase(own) {
                 let near = own.countsFromNow ? nil : nearby.last { all[$0].telling.isTold || all[$0].telling == own.telling }
                 let far = own.telling == .letter ? letterHead : main
@@ -256,6 +263,7 @@ struct TimelineBuilder {
                 }
             }
 
+            if own.isHead, own.date?.month != nil || own.date?.year != nil { lastHead[own.world] = index }
             guard counts else { continue }
             nearby.append(index)
             if own.telling.isTold, let days = own.date?.days {
@@ -363,6 +371,13 @@ struct TimelineBuilder {
             let link = links[index] == nil ? Judgement(.likely, []) : .author
             if own.date != nil, start.movement == .withTheStory, let shift = shifts[own.world], let days = unmoved[index] {
                 return Placed(placement: Placement(shift(days)), judgement: reading, dependsOn: [id(from)], movement: start.movement)
+            }
+            if own.isHead, let date = own.date, links[index] == nil, !isSame.contains(index) {
+                let days = start.placement.days.flatMap { date.days(after: $0, isOtherHand: isOtherHand.contains(index)) }
+                return Placed(
+                    placement: days.map { Placement($0) } ?? .unknown, judgement: days == nil ? Judgement(.question, []) : [reading, link, start.judgement].min { $0.certainty < $1.certainty }!,
+                    dependsOn: [id(from)], movement: days == nil ? .withTheStory : start.movement
+                )
             }
             let found = placement(of: own, from: start.placement.days, id(from), isSame: isSame.contains(index))
             if found != .unknown {

@@ -22,10 +22,16 @@ public struct TimeReading: Sendable {
         /// What was read and what was not, in reading order.
         var found: [TimeExpression]
         var unknown: Set<LanguageTag>
+        /// How each scene begins.
+        var openings: [Opening] = []
+        /// Paragraphs that tell of more days than the rules can count.
+        var lapses: Set<BlockID> = []
     }
 
     var known: [SectionID: Known] = [:]
     var order: [SectionID] = []
+    /// These wait for a place in the book, so nothing comes before or after them.
+    var loose: Set<SectionID> = []
 
     public init() {}
 }
@@ -57,6 +63,7 @@ public struct TimeReader: Sendable {
         }
         var reading = TimeReading()
         reading.isFactual = ProjectForm.named(project.form).isFactual
+        reading.loose = Set(project.outline[.unplaced].flatMap(\.all))
         for id in project.outline.all {
             guard let section = project.sections[id], !Pieces.outsideTheStory.contains(section.header.role) else { continue }
             let world = project.world(of: id), language = project.language(of: id)
@@ -67,6 +74,7 @@ public struct TimeReader: Sendable {
             } else {
                 known = .init(section: section, world: world, language: language, names: here, found: [], unknown: [])
                 read(section.blocks, in: language, isAside: false, into: &known)
+                readOpenings(in: language, into: &known)
                 reading.sectionsRead += 1
             }
             reading.expressions += known.found.filter { !$0.isUnread }
@@ -78,6 +86,22 @@ public struct TimeReader: Sendable {
         return reading
     }
 
+    private func readOpenings(in outer: LanguageTag, into known: inout TimeReading.Known) {
+        let (section, world, names) = (known.section, known.world, known.names)
+        known.openings = Opening.read(section, known.found, title: section.header.title.string, lapses: known.lapses) { block in
+            ready(for: block.header.language ?? outer).map {
+                Finder(block: block, section: section.id, world: world, isAside: false, ready: $0, names: names[block.id] ?? [])
+            }
+        }
+        let heads = Dictionary(known.openings.compactMap { one in one.expression.flatMap { one.isHead ? ($0, one.isQuoted) : nil } }, uniquingKeysWith: { one, _ in one })
+        for index in known.found.indices {
+            guard let isQuoted = heads[known.found[index].id] else { continue }
+            known.found[index].isHead = true
+            // The date above an entry belongs to no sentence, so nobody says or dreams it.
+            known.found[index].telling = isQuoted || known.found[index].telling == .letter ? .letter : .narrated
+        }
+    }
+
     private func read(_ blocks: [TextBlock], in outer: LanguageTag, isAside: Bool, into known: inout TimeReading.Known) {
         for block in blocks {
             let language = block.header.language ?? outer
@@ -87,6 +111,7 @@ public struct TimeReader: Sendable {
                     names: known.names[block.id] ?? []
                 )
                 known.found += finder.read()
+                if !isAside, finder.tellsOfDays { known.lapses.insert(block.id) }
             } else if block.length > 0 {
                 known.unknown.insert(language)
             }
