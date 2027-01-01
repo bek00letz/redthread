@@ -138,7 +138,7 @@ public final class WordingHelp {
     }
 
     /// The page has the author's own words again, because they went on with it. What they were offered stays.
-    public func pageWentOn() { isOnPage = false }
+    public func pageWentOn() { (chosen, isOnPage) = (nil, false) }
 
     /// Puts the version that stands on the page into the book. What the author can't see there can't be taken.
     public func use() { if isOnPage, let chosen, versions.indices.contains(chosen) { take(versions[chosen]) } }

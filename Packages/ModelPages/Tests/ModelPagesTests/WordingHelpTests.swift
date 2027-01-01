@@ -347,7 +347,7 @@ import Wording
         try type(in: 2)
         #expect(help.isOnPage && help.versions.count == 3)
         help.pageWentOn()
-        #expect(!help.isOnPage && help.chosen == 0, "What was offered stays")
+        #expect(!help.isOnPage && help.chosen == nil && help.versions.count == 3, "What was offered stays, and none of it looks chosen")
         help.flip()
         #expect(help.isOnPage)
         try type(in: 0)

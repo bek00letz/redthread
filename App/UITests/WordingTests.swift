@@ -76,6 +76,32 @@ final class WordingTests: ModelTestCase {
         wait("Writing goes on behind them") { self.text.contains("kept the lamp# at Larkhouse") }
     }
 
+    /// A click leaves the help open, for reading around the sentence. Escape on the page leaves it, as it does in the panel.
+    func testAClickOnThePageLeavesItOpenAndEscapeThereClosesIt() {
+        start("wording escape")
+        let before = text
+        askForWords()
+        app.typeKey(.downArrow, modifierFlags: [])
+        wait("A version is on the page") { self.text.contains("looked after the lamp") }
+        let asItWas = button("As it was"), again = button("Show it again")
+        assertComes(asItWas, "The way back to their own words, while a version is chosen")
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        wait("Their own words are back") { self.text == before }
+        XCTAssertTrue(close.exists, "The click closed it")
+        wait("Nothing looks chosen any more") { !asItWas.exists && !again.exists }
+        XCTAssertFalse(use.exists && use.isEnabled, "What isn't on the page could be used")
+        keep("wording-after-a-click")
+        // A field nearer to the keyboard has Escape first.
+        app.typeKey("f", modifierFlags: .command)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(close.exists, "Escape in the find bar closed the help as well")
+        app.typeKey(.escape, modifierFlags: [])
+        assertGoes(close, "The help")
+        XCTAssertEqual(text, before)
+        app.typeText("#")
+        wait("The keyboard is on the page") { self.text.contains("#") }
+    }
+
     func testTheInspectorIsAsItWas() {
         start("wording inspector")
         showList()
