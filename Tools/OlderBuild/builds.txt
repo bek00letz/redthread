@@ -2,3 +2,4 @@
 # unreadable or read-only for any of them. Add one when it is installed, and take none away.
 64aef1e9f7844e18810eb7513802269c1fc379bf The first one with everything of 1.2, before the pinboard
 1b1a855bc2e0effb57f10e84ccdb467630e8850b With the pinboard, pages and the People board, installed on 1 January 2027
+f5d37120f7267ad81edc87052ed83bbe63dae924 With the Scenes board and facts from a model the author added, installed on 1 January 2027
