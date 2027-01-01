@@ -30,8 +30,8 @@ public final class ProjectSession {
             case pinning(PinID?)
             /// The note about a person or a place.
             case describing(ItemID)
-            /// One row of the sidebar goes up or down step by step.
-            case moving(Moved)
+            /// Rows of the sidebar go up or down step by step.
+            case moving([Moved])
 
             /// Letters, in the text, a title or a note.
             var isTyping: Bool {

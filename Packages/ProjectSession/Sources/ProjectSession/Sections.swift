@@ -184,12 +184,18 @@ extension ProjectSession {
     /// - Returns: where the words at `place` are now, or what is nearest to them.
     @discardableResult
     public func delete(_ item: ContentsItem, at place: Place? = nil) throws -> Place? {
-        try change("Delete \(item.shortName)", at: place) { project, ids in
+        try delete([item.id], named: item.shortName, at: place)
+    }
+
+    func delete(_ rows: [ContentsItem.ID], named name: String, at place: Place?) throws -> Place? {
+        try change("Delete \(name)", at: place) { project, ids in
             let before = project
-            switch item.id {
-            case .zone: return place
-            case .section(let id): try project.deleteSection(id)
-            case .scene(let id, _): try project.deleteScene(id, ids: &ids)
+            for row in rows {
+                switch row {
+                case .zone: return place
+                case .section(let id): try project.deleteSection(id)
+                case .scene(let id, _): try project.deleteScene(id, ids: &ids)
+                }
             }
             return place.map { Self.follow($0, from: before, to: project) }
         }
