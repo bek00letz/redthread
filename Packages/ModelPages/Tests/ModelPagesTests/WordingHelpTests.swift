@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import InventedText
 import LanguageModels
@@ -236,5 +237,129 @@ import Wording
         func menus(_ models: Models) -> [String] { Shown(ModelsSettings(models), width: 480).spoken.filter { $0.role == .popUpButton }.map(\.words) }
         #expect(!menus(Bench(Invented.sonnet).models).contains("Help with wording"))
         #expect(menus(Bench(Invented.sonnet, offersWording: true).models).contains("Help with wording"))
+    }
+
+    // MARK: Beside the page
+
+    private static let three = #"wrong | “Went” is there twice.\nversion | Ysmay went down to the quay.\nversion | Ysmay went to the quay.\nversion | Ysmay crept down to the quay."#
+
+    /// What the page was told to show: a version, or the author's own words.
+    private final class Page {
+        var shows: [String] = [], isGone = false
+        func show(_ tried: TriedWords, _ isAsItWas: Bool) -> Bool {
+            if isGone { return false }
+            let section = isAsItWas ? tried.own : tried.section, range = isAsItWas ? tried.ownRange : tried.range
+            shows.append((section.plainText as NSString).substring(with: NSRange(range)))
+            return true
+        }
+    }
+
+    private func opened(_ answer: String = three) async throws -> (WordingHelp, WordingPanel, Page, ProjectSession, SectionID) {
+        let bench = Bench(apple: SharedModel(Plain(answer)), offersWording: true), (session, id) = try session(), page = Page()
+        let help = WordingHelp(bench.models, session) { ["Ysmay"] }
+        help.onShow = page.show
+        try await ask(help, id)
+        return (help, WordingPanel(help, bench.models), page, session, id)
+    }
+
+    private func press(_ key: String, _ special: NSEvent.SpecialKey? = nil, in panel: WordingPanel) throws {
+        let letters = special.map { String($0.unicodeScalar) } ?? key
+        panel.keyDown(with: try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: 0
+        )))
+    }
+
+    @Test func theArrowKeysGoThroughAllOfThemAndBackToTheirOwnWords() async throws {
+        let (help, panel, page, session, _) = try await opened(), before = session.project, all = help.versions.map(\.text)
+        #expect(all.count == 3)
+        try press("", .upArrow, in: panel)
+        #expect(page.shows.isEmpty, "Their own words are there already")
+        for _ in 0..<4 { try press("", .downArrow, in: panel) }
+        #expect(page.shows == all && help.chosen == 2, "The last one stays")
+        page.shows = []
+        for _ in 0..<4 { try press("", .upArrow, in: panel) }
+        #expect(page.shows == [all[1], all[0], Self.selected] && help.chosen == nil && !help.isOnPage)
+        #expect(session.project == before)
+    }
+
+    @Test func theSameAgainGoesBackAndForth() async throws {
+        let (help, panel, page, _, _) = try await opened(), all = help.versions.map(\.text)
+        try press("2", in: panel)
+        try press("2", in: panel)
+        try press(" ", in: panel)
+        try press(" ", in: panel)
+        #expect(page.shows == [all[1], Self.selected, all[1], Self.selected] && help.chosen == 1)
+        try press("\r", in: panel)
+        #expect(help.state != nil, "What isn't on the page can't be taken")
+        try press("", .downArrow, in: panel)
+        #expect(page.shows.last == all[2], "They go on from where they were")
+        help.choose(2)
+        #expect(page.shows.last == Self.selected)
+        try press("9", in: panel)
+        #expect(help.chosen == 2)
+    }
+
+    @Test func returnTakesWhatIsOnThePageAndEscapeTakesNothing() async throws {
+        let (help, panel, _, session, id) = try await opened()
+        var closed = 0
+        let before = session.project
+        help.onClose = { closed += 1 }
+        try press("3", in: panel)
+        try press("\u{1B}", in: panel)
+        #expect(closed == 1 && help.state == nil && session.project == before)
+
+        try await ask(help, id)
+        var after: ProjectSession.Place?
+        help.onTaken = { after = $0 }
+        try press("3", in: panel)
+        try press("\r", in: panel)
+        #expect(session.project.sections[id]?.plainText.hasPrefix("The bell rang. Ysmay crept down to the quay. Nobody came.") == true)
+        #expect(closed == 2 && after?.range == 44..<44 && session.undo() && session.project == before)
+    }
+
+    @Test func wordsThatAreOthersByNowAreSaidAtOnceAndOthersAreNoReason() async throws {
+        let (help, _, page, session, id) = try await opened()
+        help.choose(0)
+        func type(in block: Int) throws {
+            try session.change("Typing") { project, _ in
+                let one = project.sections[id]!.blocks[block]
+                _ = try project.rename([.init(.block(one.id), was: ExactString(one.plainText), parts: [.init(0..<1, "A")])])
+                return nil
+            }
+        }
+        try type(in: 2)
+        #expect(help.isOnPage && help.versions.count == 3)
+        help.pageWentOn()
+        #expect(!help.isOnPage && help.chosen == 0, "What was offered stays")
+        help.flip()
+        #expect(help.isOnPage)
+        try type(in: 0)
+        guard case .changed = help.state else { Issue.record("\(String(describing: help.state))"); return }
+        #expect(help.chosen == nil && !help.isOnPage && page.shows.count == 2)
+    }
+
+    @Test func aPageThatCantShowItSaysSo() async throws {
+        let (help, _, page, _, _) = try await opened()
+        page.isGone = true
+        help.choose(0)
+        guard case .changed = help.state else { Issue.record("\(String(describing: help.state))"); return }
+    }
+
+    @Test func thePanelSaysWhatIsChosenAndWhatIsNoLongerThere() async throws {
+        let (help, _, _, _, _) = try await opened(#"wrong | It is long.\nversion | Ysmay went down to the quay.\nversion | Ysmay went to the quay."#)
+        let page = Shown(WordingPage(help: help) { _ in }.frame(height: 500), width: 270)
+        #expect(page.says("Another way to say this") && page.says("It is long.") && page.says("Nothing changes before you take it") && page.says("By Apple’s model"))
+        #expect(!page.spoken.contains { $0.words == "Use" && $0.role == .button }, "There is nothing to use yet")
+        let card = try #require(page.spoken.first { $0.role == .button && $0.words.hasPrefix("Ysmay went to the quay.") })
+        #expect(["down and went", "went down and"].contains { card.words.contains("Left out: \u{2068}“\($0)”") }, "\(card.words)")
+        card.press()
+        #expect(help.chosen == 1 && help.isOnPage)
+        page.settle()
+        try await wait { page.settle(); return page.spoken.contains { $0.words == "As it was" && $0.role == .button } }
+        try page.press("As it was")
+        #expect(!help.isOnPage)
+        try await wait { page.settle(); return page.spoken.contains { $0.words == "Show it again" && $0.role == .button } }
+        try page.press("Close")
+        #expect(help.state == nil)
     }
 }

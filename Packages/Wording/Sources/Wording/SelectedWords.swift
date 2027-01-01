@@ -93,6 +93,18 @@ public struct SelectedWords: Hashable, Sendable {
     /// Running text. A heading has words of its own, and the name above somebody's lines is a name.
     private static let kinds: Set<BlockKind> = [.paragraph, .quote, .epigraph, .letter, .verse, .action, .dialogue, .parenthetical, .stageDirection]
 
+    /// What the help is called for these words, wherever it is offered.
+    public static func title(for words: String) -> String {
+        var count = 0
+        words.enumerateSubstrings(in: words.startIndex..., options: [.byWords, .substringNotRequired]) { _, _, _, stop in
+            count += 1
+            stop = count > 1
+        }
+        return count == 1 ? "Another word" : "Another way to say this"
+    }
+
+    public var title: String { Self.title(for: text) }
+
     /// Whether the paragraphs still read as they did when the words were selected.
     public func isStill(in project: Project) -> Bool { parts.allSatisfy { part in project.sections[section]?.block(part.block)?.plainText == part.was.string } }
 
