@@ -39,6 +39,31 @@ struct ServiceTests {
         #expect(Service.known(at: service.address) == service)
     }
 
+    @Test(arguments: Service.onThisMac) func aProgramHasAllItsWords(_ service: Service) throws {
+        let words = try #require(service.words), program = try #require(service.program)
+        for text in [words.payment, words.promise, program.empty, program.notAllowed] { #expect(text.hasSuffix(".") && !text.contains("!"), "\(text)") }
+        #expect(service.way.isForThisMac && service.address.isOnThisMac && program.page.scheme == "https" && service.privacyPage?.scheme == "https")
+        #expect(Service.known(at: service.address) == service)
+        #expect(try JSONDecoder().decode(Service.self, from: JSONEncoder().encode(service)) == service)
+    }
+
+    /// "localhost" is a name as well, and whoever can change a file of this Mac decides where it leads.
+    @Test(arguments: [
+        "http://localhost:11434", "http://ollama.local:11434", "http://127.0.0.1.example.com:11434", "http://127.1:11434", "http://[::1]:11434", "http://0.0.0.0:11434",
+        "http://192.168.1.20:11434", "http://127.0.0.1:11434@example.com", "http://127.0.0.1:11434/v1", "http://127.0.0.1", "http://127.0.0.1:99999", "http://name@127.0.0.1:11434",
+    ]) func onlyTheNumberOfThisMacIsThisMac(_ text: String) {
+        #expect(throws: (any Error).self) { try JSONDecoder().decode([ServiceAddress].self, from: JSONEncoder().encode([text])) }
+        #expect(ServiceAddress(text) == nil)
+    }
+
+    @Test func anAddressOnThisMacCantBeTyped() throws {
+        let address = ServiceAddress.onThisMac(port: 11_434)
+        #expect(ServiceAddress(address.description) == nil)
+        #expect(try JSONDecoder().decode([ServiceAddress].self, from: JSONEncoder().encode([address])) == [address])
+        // A secure address isn't one either, wherever it leads.
+        #expect(ServiceAddress("https://127.0.0.1:11434")?.isOnThisMac == false)
+    }
+
     /// Somebody typed it in before the app knew it.
     @Test(arguments: Service.known) func oneThatWasTypedInBecomesTheKnownOne(_ service: Service) throws {
         let typed = #"{"name":"Mine","address":"\#(service.address)","way":"like-openai"}"#
@@ -63,8 +88,14 @@ struct ServiceTests {
     @Test func everyProblemHasWords() {
         let all: [OnlineProblem] = [
             .noKey, .keyNotRead, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy(wait: nil), .busy(wait: 200), .tooSlow, .refused,
-            .modelGone, .tooLong, .cutOff, .unreadable, .noYes, .otherAddress, .notNoted, .noHelper, .failed,
+            .modelGone, .tooLong, .cutOff, .unreadable, .noYes, .amountReached, .otherAddress, .notNoted, .noHelper, .failed, .notOpen, .noRoom, .keyOfAnotherBuild,
         ]
+        // Nobody is told of a key where there is none.
+        for service in Service.onThisMac { for problem in all where ![.noKey, .keyNotRead, .keyOfAnotherBuild].contains(problem) {
+            let (text, steps) = problem.words(service, model: "Lamp 1")
+            #expect(text.hasSuffix(".") && !text.contains("key") && !text.contains("Check the address") && !steps.contains(.pasteKey), "\(text)")
+            #expect(!problem.isStanding || !steps.isEmpty, "\(problem)")
+        } }
         for problem in all {
             let (text, steps) = problem.words(Invented.anthropic, model: "Lamp 1")
             #expect(text.contains("Anthropic") || text.contains("api.anthropic.com") || text.contains("Lamp 1") || text.contains("this Mac") || text.contains("This Mac"), "\(problem)")

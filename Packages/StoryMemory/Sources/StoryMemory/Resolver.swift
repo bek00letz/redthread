@@ -29,6 +29,8 @@ struct Resolver {
     private(set) var settledHere: Set<Passage> = []
     /// What plain rules read as a longer name and a model as a shorter one, by the longer: "Left Munich" and "Munich".
     private var shortened: [String: String] = [:]
+    /// The name of two halves that a first half stands for, if it is written nowhere else or only as "the Wardens".
+    private var heads: [String: String] = [:]
 
     init(project: Project, blocks: [ReadBlock], answers: [AuthorAnswer], cache: ReadingCache, classes: KnownClasses) {
         self.classes = classes
@@ -42,7 +44,7 @@ struct Resolver {
     // MARK: One world
 
     mutating func resolve(_ world: WorldID, claims: [Claim], opinions: [NameOpinion]) {
-        let rules = AuthorRules(project: project, world: world, answers: answers)
+        var rules = AuthorRules(project: project, world: world, answers: answers)
         var dateWords: [String: Set<String>] = [:]
         for index in blocks.indices where blocks[index].world == world && dateWords[blocks[index].language.description] == nil {
             dateWords[blocks[index].language.description] = LanguageRules.dateWords(blocks[index].language.description)
@@ -50,12 +52,12 @@ struct Resolver {
         let blocks = self.blocks
         let dates = { (hit: Hit) in dateWords[blocks[hit.block].language.description] ?? [] }
 
-        let forms = collect(world, claims, rules, allDates: dateWords.values.reduce(into: []) { $0.formUnion($1) })
+        let forms = collect(world, claims, &rules, allDates: dateWords.values.reduce(into: []) { $0.formUnion($1) })
         record.nameWords.formUnion(forms.nameWords)
         let judged = forms.all.map { judgedKind(of: $0, in: forms, rules) }
         let grouping = Grouping(
             forms: forms, rules: rules, kinds: judged.map(\.0), suggestions: claims.map(\.suggestion),
-            opinions: opinions, dates: dates
+            opinions: opinions, heads: heads, dates: dates
         )
 
         // Identities first, because questions and containment name them.
@@ -111,7 +113,7 @@ struct Resolver {
 
     /// Every form of name, checked against the text.
     private mutating func collect(
-        _ world: WorldID, _ claims: [Claim], _ rules: AuthorRules, allDates: Set<String>
+        _ world: WorldID, _ claims: [Claim], _ rules: inout AuthorRules, allDates: Set<String>
     ) -> Forms {
         var forms = Forms(blocks: blocks, world: world)
         for claim in claims.filter({ !$0.isFromRules }) + claims.filter(\.isFromRules) { forms.take(claim) }
@@ -127,6 +129,7 @@ struct Resolver {
             shortened[form.key] = rest.key
         }
         forms.remove { shortened[$0.key] != nil }
+        settleWholes(&forms, &rules)
         forms.deriveShorterNames { Self.kind(of: $0, rules) == .known(.person) }
         forms.remove { rules.notNames.contains($0.key) }
         forms.search()
@@ -149,6 +152,29 @@ struct Resolver {
         forms.markNamesBeforeNouns(classes)
         setAside += forms.setAside
         return forms
+    }
+
+    /// Names of two halves, and what was known about the first half before the whole was found: the author's word, and the card.
+    private mutating func settleWholes(_ forms: inout Forms, _ rules: inout AuthorRules) {
+        forms.settleWholes()
+        heads = [:]
+        let wholes = Dictionary(grouping: forms.all.filter(forms.isWhole)) { forms.head($0)?.joined(separator: " ") ?? "" }
+        for (head, longer) in wholes.sorted(by: { $0.key < $1.key }) {
+            // "The Duke" may be another one.
+            guard !head.isEmpty, longer[0].titles.isEmpty else { continue }
+            let alone = forms.alone(head, besides: longer)
+            if alone == .asAName || alone == .withThe && rules.notNames.contains(head) { continue }
+            for one in longer where rules.knows(head) && (one.isFromRules || !rules.notNames.contains(head)) { rules.carry(head, to: one.key, isOnly: longer.count == 1) }
+            if longer.count == 1 { heads[head] = longer[0].key }
+        }
+        let rules = rules
+        // "The Duke of Vell", where the author knows Vell, and it stands nowhere else: that it is a place counts for more.
+        let hidden = Set(forms.all.filter { form in
+            guard form.isFromRules, forms.isWhole(form), !rules.names.contains(form.key), let head = forms.head(form) else { return false }
+            let tail = form.words.dropFirst(head.count).drop { $0.first!.isLowercase }.joined(separator: " ")
+            return rules.names.contains(tail) && forms.alone(tail, besides: [form]) == .never
+        }.map(\.key))
+        forms.remove { hidden.contains($0.key) || rules.notNames.contains($0.key) }
     }
 
     /// What to go by when names are joined: the author's word, or what most passages say. Read both ways it still is
@@ -296,7 +322,7 @@ struct Resolver {
         }
         // A name that is now read longer or shorter: "Kelpie" is only written in "Kelpie Rock", or "Left Munich" is Munich.
         // Its card goes on under the other name.
-        let read = forms.all.filter { $0.hits.isEmpty && $0.form == .name }.map { ($0.key, $0.key) } + shortened.sorted { $0.key < $1.key }
+        let read = forms.all.filter { $0.hits.isEmpty && $0.form == .name }.map { ($0.key, $0.key) } + heads.sorted { $0.key < $1.key } + shortened.sorted { $0.key < $1.key }
         let renamed = read.compactMap { old, new in oldIdentities[Self.name(old, world)].map { (key: " \(new) ", id: ItemID($0)) } }
         for (index, group) in groups.enumerated() where ids[index] == nil && !group.isUndecided && !group.links.isEmpty {
             let names = keys(group).map { " \($0) " }

@@ -87,7 +87,7 @@ struct OpenAIWay: Talking {
         return Letter(path: "chat/completions", body: try? JSONEncoder().encode(asking))
     }
 
-    func answer(in data: Data) -> (Result<String, OnlineProblem>, Used) {
+    func answer(in data: Data, to letter: Letter) -> (Result<String, OnlineProblem>, Used) {
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return (.failure(.unreadable), Used()) }
         let used = Used(read: answer.usage?.prompt_tokens?.value, written: answer.usage?.completion_tokens?.value)
         guard let choice = answer.choices.first else { return (.failure(.unreadable), used) }

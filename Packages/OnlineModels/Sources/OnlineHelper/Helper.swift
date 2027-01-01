@@ -47,11 +47,18 @@ public actor Helper {
 
     /// Words of a book. This is the only way they can leave.
     private func ask(
-        _ question: OnlineQuestion, _ service: Service, _ key: ServiceKey, _ model: OnlineCard, for errand: Errand
+        _ question: OnlineQuestion, _ service: Service, _ key: ServiceKey?, _ model: OnlineCard, for errand: Errand
     ) async throws(OnlineProblem) -> OnlineReply {
+        if try await staysHere(service, model) {
+            if Task.isCancelled { throw .failed }
+            do {
+                let (answer, used) = try await ask(question, service, nil, model)
+                return .answer(try answer.get(), used)
+            } catch { throw (error as? NoAnswer)?.problem ?? error as? OnlineProblem ?? .failed }
+        }
         let known = try noting { try memory.yes(errand.book, service.address) }
         guard let yes = known else { throw .noYes }
-        guard key.address == service.address else { throw .otherAddress }
+        guard key == nil || key?.address == service.address else { throw .otherAddress }
         let line = Sent(errand, to: service, model: model.id, at: now()), words = OnlineQuestion.words(in: question.text)
         // Whoever asks may have lost count, or ask the same for ever. Here it ends.
         guard words <= yes.left else { throw .amountReached }
@@ -79,11 +86,19 @@ public actor Helper {
         return .answer(try answer.get(), used)
     }
 
+    /// Whether the words of a book stay on this Mac, and so need no yes and aren't noted as sent. Whoever asks says so for the
+    /// model they know, and a program can have another one under the same name by now. So the program is asked before every question.
+    private func staysHere(_ service: Service, _ model: OnlineCard) async throws(OnlineProblem) -> Bool {
+        guard service.way.isForThisMac, model.place == .thisMac else { return false }
+        guard try await models(service, nil).first(where: { $0.id == model.id })?.place == .thisMac else { throw .modelGone }
+        return true
+    }
+
     private func ask(
-        _ question: OnlineQuestion, _ service: Service, _ key: ServiceKey, _ model: OnlineCard
+        _ question: OnlineQuestion, _ service: Service, _ key: ServiceKey?, _ model: OnlineCard
     ) async throws(NoAnswer) -> (Result<String, OnlineProblem>, Used) {
         let way = service.way.talking
-        let (answer, used) = way.answer(in: try await send(way.asking(question, model), to: service, key, about: .question))
+        let letter = way.asking(question, model), (answer, used) = way.answer(in: try await send(letter, to: service, key, about: .question), to: letter)
         return (answer.flatMap { $0.utf8.count > Self.longestAnswer ? .failure(.unreadable) : .success($0) }, used)
     }
 
@@ -91,7 +106,7 @@ public actor Helper {
     static let longestAnswer = 200_000
     static let mostModels = 2_000, longestName = 200
 
-    private func models(_ service: Service, _ key: ServiceKey) async throws(OnlineProblem) -> [OnlineCard] {
+    private func models(_ service: Service, _ key: ServiceKey?) async throws(OnlineProblem) -> [OnlineCard] {
         let way = service.way.talking
         var found: [OnlineCard] = [], next: String?
         // A service that never ends its list isn't followed for ever.
@@ -111,8 +126,12 @@ public actor Helper {
     }
 
     /// The only place where a key is added to anything, and where anything is sent.
-    private func send(_ letter: Letter, to service: Service, _ key: ServiceKey, about: Asked) async throws(NoAnswer) -> Data {
-        guard key.address == service.address else { throw NoAnswer(problem: .otherAddress, fate: .stayed) }
+    private func send(_ letter: Letter, to service: Service, _ key: ServiceKey?, about: Asked) async throws(NoAnswer) -> Data {
+        // What is made for this Mac goes nowhere else, and nothing else goes to a program here. macOS can't see to that.
+        guard service.way.isForThisMac == service.address.isOnThisMac, key == nil || key?.address == service.address else {
+            throw NoAnswer(problem: .otherAddress, fate: .stayed)
+        }
+        guard key != nil || service.way.isForThisMac else { throw NoAnswer(problem: .noKey, fate: .stayed) }
         var request = URLRequest(url: letter.url(at: service.address))
         request.httpMethod = letter.body == nil ? "GET" : "POST"
         request.httpBody = letter.body
@@ -121,10 +140,14 @@ public actor Helper {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         // Without this macOS would add the app's name and version, and the system's.
         request.setValue("Mac", forHTTPHeaderField: "User-Agent")
-        request.setValue("Bearer " + key.secret, forHTTPHeaderField: "Authorization")
+        if let key { request.setValue("Bearer " + key.secret, forHTTPHeaderField: "Authorization") }
 
         let data: Data, response: HTTPURLResponse
-        do { (data, response) = try await transport.send(request) } catch { throw NoAnswer(reaching: error) }
+        do { (data, response) = try await transport.send(request) } catch {
+            var none = NoAnswer(reaching: error)
+            if service.way.isForThisMac, [.nobodyThere, .offline].contains(none.problem) { none.problem = .notOpen }
+            throw none
+        }
         switch response.statusCode {
         case 200..<300: return data
         case 300..<400: throw NoAnswer(problem: .otherAddress, fate: .went)

@@ -29,6 +29,25 @@ public struct BookQuestion: Hashable, Sendable, Identifiable {
     public let passages: [Passage]
     /// What can be answered. `notThisOne` is always among them.
     public let replies: [Reply]
+
+    /// Whoever asks "who" may not have thought of the right one. So the answer to that can be anybody who fits, besides the replies.
+    public func canMean(_ id: ItemID, in reading: BookReading) -> Bool {
+        if replies.contains(.one(id)) { return true }
+        switch subject {
+        case .whose(let fact):
+            guard let entity = reading.entity(id), entity.world == fact.world, case .known(let kind) = entity.kind else { return false }
+            return KindRow.standard.contains { $0.kind == fact.kind && $0.about == kind }
+        case .who(let asked):
+            if case .which(let one, _) = asked.subject { return reading.canBeOne(one, id) }
+            // Who else has this name is known.
+            return false
+        case .family, .twoFacts, .dates, .countedFrom: return false
+        }
+    }
+
+    func takes(_ reply: Reply, in reading: BookReading) -> Bool {
+        if case .one(let id) = reply { canMean(id, in: reading) } else { replies.contains(reply) }
+    }
 }
 
 /// What the author says to a question.

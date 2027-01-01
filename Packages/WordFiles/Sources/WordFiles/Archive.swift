@@ -71,10 +71,15 @@ final class WordArchive {
     /// Counts a part as dealt with, for one that is left out as a whole.
     func pass(_ part: String) { opened.insert(ZipReader.key(part)) }
 
+    private var sizes: [String: Int] = [:]
+
     func read(_ part: String, limit: Int) throws -> Data? {
         pass(part)
-        let data = try inWords { try zip.read(part, limit: min(limit, remaining)) }
-        remaining -= data?.count ?? 0
+        // A part that is read a second time takes no more room than it did.
+        let key = ZipReader.key(part), before = sizes[key] ?? 0
+        let data = try inWords { try zip.read(part, limit: min(limit, remaining + before)) }
+        remaining -= (data?.count ?? 0) - before
+        sizes[key] = data?.count ?? 0
         return data
     }
 

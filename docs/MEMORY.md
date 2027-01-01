@@ -103,6 +103,39 @@ With `isAsking: false` it asks nothing and lists in `open` what is left, for who
 - **Nothing it finds is certain.** The reason is `plainRules`.
 - **Where nothing shows if it is somebody or somewhere, it says so.** The kind is `.unknown` with the reason `kindUnknown`, and the author gets "person, place or neither?". The Mac's tagger often takes a person for a place, so its word never makes a place.
 
+### Names of several words
+
+"The Wardens of the North" is one name, and "Wardens" and "North" are none, unless they also stand alone in the book. Looking notes both, the whole and its halves. The whole book then decides.
+
+| Written | What becomes of it |
+|---|---|
+| "The Wardens of the North" | One name. Once is enough if the book never writes "wardens" small, or if the words show a place. Otherwise twice |
+| In quotation marks or italics of its own | One name, also once, also "the House in the Reeds" |
+| "The Hound and the Kettle", "the House in the Reeds" without them | One name from the second time, if neither half comes alone. Otherwise two |
+| "The Duke of Vell", "the King of Spain" | Somebody, each of them by themselves |
+| "Tilda of Vell", "Captain Marsh of the Kelpie" | Tilda and Captain Marsh. Without "the" before it, it is a name and where they are from |
+| "The Battle of Hastings", "the first of May", "Some of the Slovaks", a heading | No such name. The halves count as they would alone |
+
+- **What it is, only the words show.** "We climbed the Wardens of the North" is a place. Several ("Daughters of the Ash") are never taken for one person, whatever they do. Otherwise the author is asked.
+- **"The Wardens" alone** is another name of the same card, if only one name in the book begins like that.
+- **What the author said about "Wardens" holds for the whole,** if it stands nowhere else or only as "the Wardens": the kind, the card, and also that it is no name. If two names begin like that, only the kind does.
+- **A place the author knows** that stands only in "the Duke of Vell" stays a place, and the Duke isn't listed.
+- **A rename changes the whole.** `NameWords` knows these names, and `NameParts` doesn't take them apart.
+- **English only.** German writes every noun with a capital, and the languages with other small words weren't tried. There nothing is done.
+
+| What the rules alone find | Better | Worse |
+|---|---|---|
+| *Pride and Prejudice*, *Sense and Sensibility* | No change | No change |
+| *Dracula* | "Gulf of Finland" for "Gulf" and "Finland", "President of the Incorporated Law Society", "Jack Straw’s Castle" in quotation marks, and a heading less | Four more that are neither are asked about: "Arabian Nights", "Stabbing Woman" and "Ugly Duck", all in quotation marks, and the Latin name of a moth |
+| *Treasure Island* | "Duke of Cumberland" for "Cumberland", the ship "Viceroy of the Indies" for "Viceroy", "Cape of the Woods" for "Cape", and a heading no longer a place | None |
+
+| Sixteen invented passages, rules alone | People: right | missed | Places: right | asked | missed | No name: listed | asked |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| Before | 16 | 4 | 3 | 0 | 6 | 3 | 10 |
+| Now | 19 | 1 | 8 | 1 | 0 | 0 | 5 |
+
+Those passages were written and marked before they were scored, but by the agent that wrote the rules. The tables below didn't change.
+
 ### How well
 
 Counted is every way a name is written, once in each text. *Asked* means found, but the author has to say what it is. *No name* is what was listed and is a thing, part of a name or an ordinary word.
@@ -140,6 +173,7 @@ In "Pride and Prejudice" (121,730 words) it finds the people and places a reader
 
 - Names used once with nothing to speak for them, and nicknames of any kind.
 - Titles used as names ("the abbess"), and who "her father" is.
+- "Ysolde of the Gate" as one name, and "the Angel of Death" once if the book also has an angel.
 - A ship, a horse or a firm can be listed as somebody or as a question.
 - On a Mac without word data it finds fewer: 128 people right instead of 168 in the texts seen before, and seven slips under *no name* instead of three.
 

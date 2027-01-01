@@ -69,6 +69,24 @@ final class PeopleTests: AppTestCase {
         wait("It is back after an undo") { self.question.exists }
     }
 
+    /// The question may be about somebody it didn't think of.
+    func testAQuestionCanBeAboutSomebodyElse() {
+        launch("someone", cast)
+        open("Tobin")
+        assertComes(question, "A question")
+        XCTAssertEqual(question.value as? String, "Is this about Tobin?")
+        window.buttons["Someone else…"].firstMatch.click()
+        let other = app.menuItems["Greta Holm"].firstMatch
+        assertComes(other, "Somebody else in the menu")
+        XCTAssertFalse(app.menuItems["Tobin"].firstMatch.exists, "Whoever was asked about is in the menu too")
+        other.click()
+        wait("It isn’t asked any more") { !self.question.exists || self.question.value as? String != "Is this about Tobin?" }
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(list, "The list")
+        open("Greta Holm")
+        assertComes(row("red hair", in: card), "The words on the other card")
+    }
+
     func testNothingAboutPeopleComesBackByItself() {
         launch("card again", cast)
         open("Larkhouse")
@@ -282,7 +300,8 @@ final class PeopleTests: AppTestCase {
         // The note that is there is written on in its place, and a click elsewhere ends it.
         note("Afraid of gulls").click()
         app.typeText(", and of salt")
-        window.staticTexts.matching(NSPredicate(format: "value == 'Tobin'")).firstMatch.click()
+        // Right above, between the name of the card and the notes.
+        head.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: -8)).click()
         assertComes(note("Afraid of gulls, and of salt"), "The longer note")
         XCTAssertEqual(text, before, "A letter was written into the book")
         choose("View", "Pinboard")
@@ -315,8 +334,9 @@ final class PeopleTests: AppTestCase {
         for down in stride(from: 0.04, to: 0.4, by: 0.04) {
             for right in [0.15, 0.25, 0.35, 0.5] {
                 page.coordinate(withNormalizedOffset: CGVector(dx: right, dy: down)).rightClick()
-                let item = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", title)).firstMatch
-                if item.waitForExistence(timeout: 0.5), item.isHittable { return item }
+                // The menu bar has an item of that name as well, which can't be clicked while it is closed.
+                let items = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", title))
+                if items.firstMatch.waitForExistence(timeout: 0.5), let item = items.allElementsBoundByIndex.first(where: { $0.frame.width > 0 && $0.isHittable }) { return item }
                 app.typeKey(.escape, modifierFlags: [])
             }
         }

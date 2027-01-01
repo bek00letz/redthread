@@ -374,11 +374,12 @@ actor ReadingWorker {
     /// is over. Given up here before that, it would be paid, thrown away and paid again.
     private func longest(_ question: Question, _ access: ModelAccess) -> Duration? {
         if access.waitsForAuthor { return nil }
-        return switch question {
+        let usual = switch question {
         case .names: pace.limits.timePerPiece
         case .kind: pace.timePerPhrase
         case .ties, .facts: pace.timePerChapter
         }
+        return usual + access.extraTime
     }
 
     /// - Returns: what keeps the answer.

@@ -42,12 +42,15 @@ struct Form: Sendable {
     var titles: [String] { NameParts(words, nameWords).titles }
     var core: [String] { form == .name ? NameParts(words, nameWords).name : [] }
 
+    /// Nothing longer is a name.
+    static let mostWords = 6
+
     /// Turns what a model or the author wrote into words to look for. Nil when it cannot be a name.
     init?(written: String, form suggested: Suggestion.Form = .name) {
         let read = Words.read(written)
         // The last ending is only grammar: "Mara’s".
         var words = read.enumerated().map { $0.offset < read.count - 1 ? $0.element.whole : $0.element.key }
-        guard (1...6).contains(words.count), written.count <= 80 else { return nil }
+        guard (1...Self.mostWords).contains(words.count), written.count <= 80 else { return nil }
         func isLower(_ word: String) -> Bool { word.unicodeScalars.first?.properties.isLowercase ?? false }
         let first = words[0].lowercased()
         let restIsLower = words.dropFirst().allSatisfy(isLower)
@@ -113,14 +116,18 @@ struct Forms: Sendable {
     /// Words that this world also writes in lower case.
     private let ordinaryWords: Set<String>
     private var position: [String: Int] = [:]
-    /// Those of every language this world is written in.
-    let nameWords: NameWords
+    /// Those of every language this world is written in, and the names that are one whole.
+    private(set) var nameWords: NameWords
+    /// Which small words hold a name together: those of the languages that have such names.
+    private let languages: [NameLanguage]
 
     init(blocks: [ReadBlock], world: WorldID) {
         self.blocks = blocks
         self.world = world
         indices = blocks.indices.filter { blocks[$0].world == world }
-        nameWords = NameWords(in: Set(indices.map { blocks[$0].language.description }))
+        let all = Set(indices.map { blocks[$0].language.description })
+        nameWords = NameWords(in: all)
+        languages = all.sorted().map(NameLanguage.of).filter { !$0.definite.isEmpty }
         ordinaryWords = Set(indices.flatMap { blocks[$0].words.lazy.filter(\.isLowercase).map(\.key) })
     }
 
@@ -188,6 +195,44 @@ struct Forms: Sendable {
     mutating func remove(where unwanted: (Form) -> Bool) {
         all.removeAll(where: unwanted)
         position = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($0.element.key, $0.offset) })
+    }
+
+    // MARK: Names of two halves
+
+    /// The words before the small one in the middle: "Wardens" in "Wardens of the North".
+    func head(_ form: Form) -> [String]? {
+        guard form.form == .name, let joint = form.words.firstIndex(where: { word in languages.contains { $0.isJoint(word) } }), joint > 0, joint < form.words.count - 1 else { return nil }
+        return Array(form.words[..<joint])
+    }
+
+    /// Notes which names are one whole: those with a title first, as "Duke of Vell", and those the text writes with "the". "Tilda of
+    /// Vell" has neither, and is Tilda.
+    mutating func settleWholes() {
+        for form in all {
+            guard let head = head(form), languages.contains(where: { $0.titles.contains(head.last!.lowercased()) }) || places(of: form).contains(where: hasThe) else { continue }
+            nameWords.note(whole: form.words)
+        }
+        for index in all.indices { all[index].nameWords = nameWords }
+    }
+
+    func isWhole(_ form: Form) -> Bool { nameWords.isWhole(form.words) }
+
+    /// Everywhere in this world it is written, also as part of a longer name.
+    private func places(of form: Form) -> [Hit] { indices.flatMap { hits(of: form, in: $0..<($0 + 1)) } }
+
+    private func hasThe(_ hit: Hit) -> Bool {
+        let words = blocks[hit.block].words
+        return hit.first > 0 && words[hit.first].continues(words[hit.first - 1]) && languages.contains { $0.definite.contains(words[hit.first - 1].key.lowercased()) }
+    }
+
+    /// How a name is written outside of these longer ones.
+    enum Alone { case never, withThe, asAName }
+
+    func alone(_ key: String, besides longer: [Form]) -> Alone {
+        guard let form = Form(written: key) else { return .never }
+        let covered = longer.flatMap(places)
+        let rest = places(of: form).filter { hit in !covered.contains { $0.block == hit.block && $0.first <= hit.first && $0.last >= hit.last } }
+        return rest.isEmpty ? .never : rest.allSatisfy(hasThe) ? .withThe : .asAName
     }
 
     /// Adds what a full name implies: the first name and surname alone, and any title written before a known name.

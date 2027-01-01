@@ -15,6 +15,20 @@ public struct CardChoices: Hashable, Sendable {
     public let likely: [Choice]
     public let others: [Choice]
     public var all: [Choice] { likely + others }
+    /// What the button for them says, where a question may be about somebody else. If there is only one, it says who.
+    public private(set) var title = ""
+
+    /// Whoever else can be the answer to a question, besides those it names itself. Nil if there is nobody.
+    public init?(besides question: CardQuestion, _ reading: BookReading, _ project: Project, follow: (Passage) -> FollowedPassage) {
+        guard let quote = question.quotes.first, let words = quote.place.passage else { return nil }
+        let all = CardChoices(for: words, in: quote.place.section, reading, project, follow: follow)
+        let named = question.answers.compactMap { if case .one(let id) = $0.reply { id } else { nil } }
+        func rest(_ some: [Choice]) -> [Choice] { some.filter { !named.contains($0.id) && question.question.canMean($0.id, in: reading) } }
+        (likely, others) = (rest(all.likely), rest(all.others))
+        guard let first = self.all.first else { return nil }
+        let isPlace = self.all.allSatisfy { reading.entity($0.id)?.kind == .known(.place) }
+        title = self.all.count > 1 ? (isPlace ? "Somewhere else…" : "Someone else…") : question.answers.contains { $0.title == "No" } ? "No, \(first.name)" : first.name
+    }
 
     /// The paragraph names whom it is about, mostly more than once or before anybody else. If it says only "he", that is
     /// whoever was named last before it. It is only an order, so nothing depends on it being right.

@@ -505,10 +505,11 @@ public struct FactReader: Sendable {
             switch answer {
             case .fact(_, of: let item, let kind, let conclusion):
                 func isMeant(_ fact: Fact) -> Bool { fact.words.block == page.block && fact.words.range.overlaps(range) && fact.conclusion == conclusion }
-                let old = facts.first { isMeant($0) && ($0.owner == nil || $0.owner == .item(item)) }
+                func isSettled(_ fact: Fact) -> Bool { isMeant(fact) && (fact.owner == .item(item) || fact.owner == nil || fact.isOpen && fact.kind == kind) }
+                let old = facts.first(where: isSettled)
                 let index = facts.firstIndex(where: isMeant) ?? facts.count
                 // What was found about somebody else in the same words stays: "Ilse's brother Tom" is about both.
-                facts.removeAll { isMeant($0) && ($0.owner == nil || $0.owner == .item(item)) }
+                facts.removeAll(where: isSettled)
                 guard let first = page.tokens.firstIndex(where: { $0.range.overlaps(range) }) else { continue }
                 facts.insert(Fact(
                     id: .init(block: page.block, words: place.quote, number: old?.id.number ?? 0, owner: .item(item), conclusion: conclusion), section: page.section,

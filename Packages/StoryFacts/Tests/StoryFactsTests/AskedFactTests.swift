@@ -103,6 +103,23 @@ struct AskedFactTests {
         #expect(try await about("Tom", sure, ["Tom | looks | red hair | Tom looked at Mara"]).isEmpty)
     }
 
+    /// A stranger says his name only after he was described, so the rules can only think of whoever was named before. Whoever
+    /// knows settles it: a model, with more or fewer words, or the author.
+    @Test func whoeverKnowsSettlesIt() async throws {
+        let desk = try await Desk("Tom looked at Ben. Somebody else came in. His hair was red and wet. “My name is Jorrit,” he said. “You’re late,” said Jorrit."), plain = await desk.read()
+        let asked = try #require(plain.questions.first)
+        #expect(plain.questions.count == 1 && !asked.candidates.contains(.item(desk.id("Jorrit"))))
+        for words in ["hair was red", "red and wet", "His hair was red and wet"] {
+            let reading = try await read(desk, ["Jorrit | looks | \(words) | My name is Jorrit"])
+            #expect(reading.questions.isEmpty && desk.about("Jorrit", reading).count == 1 && ["Tom", "Ben"].allSatisfy { desk.about($0, reading).isEmpty }, "\(words)")
+        }
+        let told = try await read(desk, [], [.fact(asked.words, of: desk.id("Jorrit"), asked.kind)])
+        #expect(told.questions.isEmpty && desk.about("Jorrit", told).count == 1)
+        // That it isn't Jorrit's is still stronger than any model, and then it is asked as before.
+        let denied = try await read(desk, ["Jorrit | looks | hair was red | My name is Jorrit"], [.notAbout(asked.words, desk.id("Jorrit"))])
+        #expect(desk.about("Jorrit", denied).isEmpty && denied.questions.count == 1)
+    }
+
     @Test func whoeverTellsIsSomebody() async throws {
         let desk = try await Desk("“Tom, wake up,” said Mara to me. I had red hair."), plain = await desk.read()
         guard case .narrator? = plain.facts.first?.owner else { Issue.record("\(plain.facts)"); return }

@@ -291,6 +291,22 @@ final class PaidReadingTests {
         await reader.close()
     }
 
+    /// A model on this Mac may have to be loaded first. Apple's doesn't get that long.
+    @Test func aSlowModelGetsItsExtraTime() async throws {
+        var pace = ReadingPace.hurried
+        pace.timePerChapter = .milliseconds(20)
+        for (extra, isRead) in [(Duration.seconds(60), true), (.zero, false)] {
+            let slow = PaidTies(), ties = ReadingModel(names: nil, phrases: nil, ties: slow, access: ModelAccess(extraTime: extra))
+            slow.hold(true)
+            let (_, reader) = try await open(ReadingModel([.names: ReadingModel(names: Known(), phrases: sorter), .ties: ties]), untilRest: false, pace: pace)
+            try await wait { slow.seen.asked > 0 }
+            try await Task.sleep(for: .milliseconds(100))
+            #expect((slow.seen.stopped == 0) == isRead)
+            slow.hold(false)
+            await reader.close()
+        }
+    }
+
     // MARK: What the author is shown before
 
     /// Where nobody is known yet, no ties are open. They will be, after the same yes.

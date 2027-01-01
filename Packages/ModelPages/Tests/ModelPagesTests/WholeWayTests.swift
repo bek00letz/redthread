@@ -83,6 +83,27 @@ import Testing
         await reader.close()
     }
 
+    /// A model of a program on this Mac reads by itself, as Apple's does. Nobody says yes, nothing is noted as sent, and nothing
+    /// goes anywhere but to this Mac.
+    @Test func aBookIsReadOnThisMacWithoutAYes() async throws {
+        let model = AddedModel(OnlineCard(id: "lamp:8b", holds: 8_192, place: .thisMac), at: Service.onThisMac[0]), bench = Bench(model)
+        bench.helper.answer { request in
+            if request.httpMethod == "GET" { return (200, #"{"models":[{"name":"lamp:8b","size":5200000000}]}"#) }
+            let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            let text = body.contains("Say how they are tied") || body.contains("How old somebody looks") ? "none" : body.contains("\\nWords: ") ? "Corin: person"
+                : ["Wenna Tarrow", "Captain Drewe", "Isolde Pask", "Merrin Hale"].filter(body.contains).map { "person: " + $0 }.joined(separator: "\\n")
+            return (200, #"{"message":{"role":"assistant","content":"\#(text.isEmpty ? "none" : text)"},"done":true,"done_reason":"stop"}"#)
+        }
+        let session = try open(try save(chapters: 2)), reader = reader(session, bench)
+        try await wait { reader.isAtRest && reader.reading?.isComplete == true }
+        #expect(reader.waitingForAuthor == nil && bench.models.trouble(in: session.bookFile.id) == nil)
+        #expect(bench.helper.requests.contains { $0.httpMethod == "POST" })
+        #expect(bench.helper.requests.allSatisfy { $0.url?.host() == ServiceAddress.thisMac })
+        let sent = await bench.helper.sent, yeses = await bench.helper.yeses
+        #expect(sent.isEmpty && yeses.isEmpty)
+        await reader.close()
+    }
+
     @Test func aCopyInTheFinderAsksAgain() async throws {
         let bench = try await bench(), file = try save(chapters: 2), first = try open(file)
         _ = try await bench.helper.send(.sayYes(book: first.bookFile.id, Invented.anthropic, words: 10_000))

@@ -43,9 +43,13 @@ public struct ModelAccess: Sendable {
     /// Each question costs the author something, or leaves this Mac. So reading begins only when they say so, and a question
     /// that is under way is finished also while they write.
     public var waitsForAuthor: Bool
+    /// An answer may take so much longer than Apple's model needs, because this one may have to be loaded first and is slower.
+    public var extraTime: Duration
 
-    public init(line: ModelLine = ModelLine(), waitsForAuthor: Bool = false, state: @escaping @Sendable (LanguageTag) -> ModelState = { _ in .ready }) {
-        (self.line, self.waitsForAuthor, self.state) = (line, waitsForAuthor, state)
+    public init(
+        line: ModelLine = ModelLine(), waitsForAuthor: Bool = false, extraTime: Duration = .zero, state: @escaping @Sendable (LanguageTag) -> ModelState = { _ in .ready }
+    ) {
+        (self.line, self.waitsForAuthor, self.extraTime, self.state) = (line, waitsForAuthor, extraTime, state)
     }
 }
 

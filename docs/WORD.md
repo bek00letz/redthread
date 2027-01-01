@@ -36,6 +36,7 @@ One line for each kind of thing: left out, changed or kept. Each has a count, a 
 ### How chapters and scenes are found
 
 - **Heading styles** by what they are: Word's built-in name, which is English inside every file, then the outline level, then the style they are based on. Translated names from other programs come last.
+- **What most of a book is written in is its text, and no title,** also when the file gives it a level of the outline. A copy made by Pages can say that of "Body", and then every paragraph was a chapter. Only a style that is called a heading is always one, and a plan of nothing but titles keeps them (`TextLevels`). The file is then read a second time without that level.
 - **Words** such as "Chapter 4" or "Глава 4" when no heading styles were used, then new pages.
 - **Scenes** at `***`, `#`, a drawn line and the like. If there are none, at rare blank lines. When blank lines are everywhere they are only space, and larger gaps separate scenes.
 - `asksAboutBlankLines` says when the question "Do blank lines separate scenes?" is worth asking.

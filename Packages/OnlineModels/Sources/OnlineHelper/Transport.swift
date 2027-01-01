@@ -33,9 +33,18 @@ public final class NetworkTransport: Transport {
         self.configuration = configuration
     }
 
+    /// What goes to a program on this Mac goes there directly. Set up in System Settings, a proxy would get it first.
+    func configuration(for request: URLRequest) throws -> URLSessionConfiguration {
+        if request.url?.scheme == "https" { return configuration }
+        guard request.url?.scheme == "http", request.url?.host() == ServiceAddress.thisMac else { throw URLError(.unsupportedURL) }
+        let direct = configuration.copy() as! URLSessionConfiguration
+        direct.connectionProxyDictionary = [:]
+        return direct
+    }
+
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         // One session for one question: nothing carries over to the next.
-        let watch = Watch(), session = URLSession(configuration: configuration, delegate: watch, delegateQueue: nil)
+        let watch = Watch(), session = URLSession(configuration: try configuration(for: request), delegate: watch, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         do {
             let (bytes, response) = try await session.bytes(for: request)

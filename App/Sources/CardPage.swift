@@ -29,10 +29,12 @@ final class CardPage: NSViewController {
     var onRename: ((ItemID) -> Void)?
     /// Whether the card may ask something. Not while the author answers questions elsewhere: one thing at a time.
     var isAsking = true {
-        didSet { if isAsking != oldValue, isViewLoaded, let card, !isGone { foot.show(isAsking ? card.question : nil, isAtOnce: false) } }
+        didSet { if isAsking != oldValue, isViewLoaded, let card, !isGone { ask(card, isAtOnce: false) } }
     }
     var onShowOnPinboard: (ItemID) -> Void = { _ in }
     var onAnswer: (CardQuestion, Reply) -> Void = { _, _ in }
+    /// Who else can be the answer to a question.
+    var others: (CardQuestion) -> CardChoices? = { _ in nil }
     /// What can be done about an answer whose words are gone.
     var lostMenu: (LostWords) -> [NSMenuItem] = { _ in [] }
     /// The words selected on the page, if a fact can be made of them.
@@ -156,8 +158,13 @@ final class CardPage: NSViewController {
         let canAdd = !hasFacts && subject != nil && desk.session.isEditable
         list.show(new.rows + (canAdd ? [.note("To add one, select words on the page and right-click them.")] : []), isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
-        foot.show(isAsking ? new.question : nil, isAtOnce: isAnother)
+        ask(new, isAtOnce: isAnother)
         if hadKeyboard, !foot.focus() { focus() }
+    }
+
+    private func ask(_ card: StoryCard, isAtOnce: Bool) {
+        let question = isAsking ? card.question : nil
+        foot.show(question, question.flatMap(others), isAtOnce: isAtOnce)
     }
 
     var isAddHidden: Bool { add.isHidden }

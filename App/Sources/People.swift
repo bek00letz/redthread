@@ -127,6 +127,10 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         listPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.lostMenu = { [weak self] in self?.menu(for: $0) ?? [] }
         cardPage.onAnswer = { [weak self] question, reply in self?.answer(question, reply) }
+        cardPage.others = { [weak self] question in
+            guard let self, let reader, let reading = reader.reading else { return nil }
+            return CardChoices(besides: question, reading, session.project, follow: reader.place)
+        }
         Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.isSlow = true

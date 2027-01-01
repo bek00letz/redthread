@@ -52,6 +52,18 @@ public struct AddedModel: Codable, Hashable, Identifiable, Sendable {
 
     public var id: String { "\(service.address)#\(card.id)" }
     public var name: String { card.title }
+
+    /// Nothing leaves this Mac when it reads, so it reads by itself, as Apple's does, and needs no yes.
+    public var isOnThisMac: Bool { service.program != nil && card.place == .thisMac }
+    /// "On this Mac, Ollama"
+    var whereabouts: String {
+        let place = switch service.program == nil ? .online : card.place {
+        case .thisMac: "On this Mac"
+        case .thisMacOrAnother: "On this Mac or another of yours"
+        case .online, nil: "Online"
+        }
+        return "\(place), \(service.name)"
+    }
 }
 
 public enum ModelChoice: Codable, Hashable, Sendable {
