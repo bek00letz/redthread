@@ -60,10 +60,10 @@ final class PaidReadingTests {
     init() throws { desk = try Desk() }
 
     private func model(_ ties: PaidTies, line: ModelLine = ModelLine(), state: @escaping @Sendable (LanguageTag) -> ModelState = { _ in .ready }) -> ReadingModel {
-        ReadingModel(
-            names: ReadingModel(names: Known(), phrases: sorter),
-            ties: ReadingModel(names: Known(), phrases: sorter, ties: ties, access: ModelAccess(line: line, waitsForAuthor: true, state: state))
-        )
+        ReadingModel([
+            .names: ReadingModel(names: Known(), phrases: sorter),
+            .ties: ReadingModel(names: Known(), phrases: sorter, ties: ties, access: ModelAccess(line: line, waitsForAuthor: true, state: state)),
+        ])
     }
 
     private func open(_ model: ReadingModel?, untilRest: Bool = true, source: (any FactSource)? = nil, pace: ReadingPace = .hurried) async throws -> (ProjectSession, BookReader) {
@@ -87,8 +87,8 @@ final class PaidReadingTests {
         let paid = PaidTies(), (session, reader) = try await open(model(paid))
         #expect(paid.seen.asked == 0)
         #expect(Set(reader.reading!.record.entities.map(\.label)).isSuperset(of: ["Mara Voss", "Tobin Hale"]), "What is free is read by itself")
-        let waiting = try #require(reader.waitingForAuthor?.ties)
-        #expect(reader.waitingForAuthor?.names == nil)
+        let waiting = try #require(reader.waitingForAuthor?[.ties])
+        #expect(reader.waitingForAuthor?[.names] == nil)
         #expect((waiting.chapters, waiting.questions) == (2, 2))
         #expect(waiting.words >= session.project.wordCount)
 
@@ -146,7 +146,7 @@ final class PaidReadingTests {
         reader.readNow()
         try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
         reader.use(model(second))
-        try await wait { reader.isAtRest && reader.waitingForAuthor?.ties?.questions == 2 }
+        try await wait { reader.isAtRest && reader.waitingForAuthor?[.ties]?.questions == 2 }
         #expect(ties(reader) == ["uncle"], "It stays until the other one has said something")
         reader.readNow()
         try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
@@ -188,33 +188,33 @@ final class PaidReadingTests {
         let isStopped = Mutex(true), paid = PaidTies()
         let (_, reader) = try await open(model(paid) { _ in isStopped.withLock { $0 } ? .busy : .ready })
         reader.readNow()
-        try await wait { reader.isWithoutTies }
+        try await wait { reader.without == .ties }
         #expect(reader.reading!.model == .ready)
         #expect(reader.waitingForAuthor == nil && paid.seen.asked == 0, "They said so once, and that holds")
-        #expect(await reader.leftForAuthor()?.ties?.questions == 2, "And how much is left can be told")
+        #expect(await reader.leftForAuthor()?[.ties]?.questions == 2, "And how much is left can be told")
         isStopped.withLock { $0 = false }
         reader.tryAgain()
         try await wait { reader.isAtRest }
-        #expect(!reader.isWithoutTies && paid.seen.asked == 2)
+        #expect(reader.without == nil && paid.seen.asked == 2)
         await reader.close()
     }
 
     @Test func theNextQuestionCanBeSeenBefore() async throws {
         let paid = PaidTies(), look = PaidTies(), (_, reader) = try await open(model(paid))
-        await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look), aboutTies: true)
+        await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look), for: .ties)
         #expect((look.seen.asked, paid.seen.asked) == (1, 0))
         // Names are read without a word here, so there is nothing to show about them.
-        await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look), aboutTies: false)
+        await reader.showNextQuestion(to: ReadingModel(names: Known(), phrases: sorter, ties: look), for: .names)
         #expect(look.seen.asked == 1)
-        #expect(reader.waitingForAuthor?.ties?.questions == 2)
+        #expect(reader.waitingForAuthor?[.ties]?.questions == 2)
         await reader.close()
     }
 
     /// Apple's model is switched off in System Settings, and another one was added for ties.
     @Test func tiesDontWaitForAModelThatIsSwitchedOff() async throws {
         let paid = PaidTies(), off = ReadingModel(names: Known(), phrases: sorter, state: { _ in .switchedOff })
-        let (_, reader) = try await open(ReadingModel(names: off, ties: model(paid)), untilRest: false)
-        try await wait { reader.waitingForAuthor?.ties != nil }
+        let (_, reader) = try await open(ReadingModel([.names: off, .ties: model(paid)]), untilRest: false)
+        try await wait { reader.waitingForAuthor?[.ties] != nil }
         reader.readNow()
         try await wait { paid.seen.finished == 2 }
         #expect(reader.reading?.model == .switchedOff)
@@ -298,8 +298,8 @@ final class PaidReadingTests {
         let paid = PaidTies(), access = ModelAccess(waitsForAuthor: true), all = ReadingModel(names: Known(), phrases: sorter, ties: paid, access: access)
         let (session, reader) = try await open(all)
         let waiting = try #require(reader.waitingForAuthor)
-        #expect(try #require(waiting.names).words >= session.project.wordCount)
-        #expect(try #require(waiting.ties).words >= session.project.wordCount)
+        #expect(try #require(waiting[.names]).words >= session.project.wordCount)
+        #expect(try #require(waiting[.ties]).words >= session.project.wordCount)
         reader.readNow()
         try await wait { reader.isAtRest && reader.waitingForAuthor == nil }
         #expect(paid.seen.asked == 2)

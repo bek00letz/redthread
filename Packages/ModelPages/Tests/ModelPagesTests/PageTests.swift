@@ -40,7 +40,7 @@ import Testing
 
         // The next time there is nothing to ask.
         outcome = nil
-        let next = self.strip(ReadingAmounts(ties: ReadingAmount(chapters: 1, words: 800, questions: 1, tokens: 2_000), chapters: 1)) { if case .read(let one) = $0 { outcome = one } }
+        let next = self.strip(ReadingAmounts([.ties: ReadingAmount(chapters: 1, words: 800, questions: 1, tokens: 2_000)], chapters: 1)) { if case .read(let one) = $0 { outcome = one } }
         try next.press("Read 1 chapter")
         try await wait { outcome != nil }
         guard case .read = outcome else { Issue.record("\(String(describing: outcome))"); return }
@@ -50,7 +50,7 @@ import Testing
 
     @Test func notNowIsNoYes() async throws {
         var isCancelled = false
-        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting.ties!)
+        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting[.ties]!)
         let page = Shown(ConsentPage(consent, Invented.waiting, models, example: { nil }, onDone: { _ in Issue.record("Nobody said yes") }, onCancel: { isCancelled = true }))
         try page.press("Not now")
         #expect(isCancelled && bench.helper.told.isEmpty)
@@ -60,7 +60,7 @@ import Testing
     @Test func twoServicesAreTwoQuestions() async throws {
         models.change { $0.add(Invented.small) }
         models.choose(.added(Invented.small.id), for: .names)
-        let both = ReadingAmounts(names: ReadingAmount(chapters: 3, words: 900, questions: 9, tokens: 5_400), ties: ReadingAmount(chapters: 3, words: 1_000, questions: 3, tokens: 3_200), chapters: 3)
+        let both = ReadingAmounts([.names: ReadingAmount(chapters: 3, words: 900, questions: 9, tokens: 5_400), .ties: ReadingAmount(chapters: 3, words: 1_000, questions: 3, tokens: 3_200)], chapters: 3)
         #expect(models.amounts(both).map(\.model.service.name) == ["OpenAI", "Anthropic"])
         var outcome: ReadOutcome?
         try strip(both) { if case .read(let one) = $0 { outcome = one } }.press("Read 3 chapters")
@@ -79,16 +79,49 @@ import Testing
         #expect(models.amounts(both).map(\.amount.words) == [1_900])
     }
 
+    /// A yes from before the app asked for facts. The author is told what is new, and asked again only if more goes than they agreed to.
+    @Test(arguments: [(5_000, false), (150_000, true)]) func aNewJobIsSaidAndAskedAboutOnlyIfMoreGoes(_ words: Int, _ isAsked: Bool) async throws {
+        _ = try await bench.helper.send(.sayYes(book: Invented.book.id, Invented.anthropic, words: 50_000))
+        models.remember(Invented.book, Invented.anthropic.address, for: [.names, .ties])
+        let waiting = ReadingAmounts([.facts: ReadingAmount(chapters: 2, words: words, questions: 2, tokens: words * 2)], chapters: 2)
+        let news = "New since you said yes: what the text says about people and places."
+        var outcome: ReadOutcome?
+        let shown = strip(waiting) { if case .read(let one) = $0 { outcome = one } }
+        #expect(shown.says(news) && !strip(Invented.waiting).says("New since you said yes"))
+        try shown.press("Read 2 chapters")
+        try await wait { outcome != nil }
+        if isAsked {
+            guard case .ask(let consent) = outcome else { Issue.record("\(String(describing: outcome))"); return }
+            #expect(consent.reason == .more([.facts]) && consent.title == "Go on sending “The Salt Ferry” to Anthropic?")
+            #expect(strip(waiting).says(news), "Nothing is agreed to yet")
+            outcome = nil
+            try Shown(ConsentPage(consent, waiting, models, example: { nil }, onDone: { outcome = $0 }, onCancel: {})).press("Go on")
+            try await wait { outcome != nil }
+        }
+        guard case .read = outcome else { Issue.record("\(String(describing: outcome))"); return }
+        #expect(!strip(waiting).says("New since you said yes"))
+        #expect(bench.again().new([.facts], Invented.book, Invented.anthropic.address).isEmpty)
+    }
+
+    /// Without a yes there is nothing that could be new. The question says it all.
+    @Test func whoeverNeverSaidYesIsToldByTheQuestion() {
+        let all = ReadingAmounts(Dictionary(uniqueKeysWithValues: Job.allCases.map { ($0, ReadingAmount(chapters: 2, words: 1_000, questions: 2, tokens: 2_000)) }), chapters: 2)
+        #expect(!strip(all).says("New since you said yes"))
+        let consent = Consent(Invented.book, to: Invented.sonnet, for: models.amounts(all)[0].jobs, models.amounts(all)[0].amount)
+        #expect(consent.purpose == "Claude Sonnet 5.6 would look for who and where is in the book, who is what to whom, and what the text says about people and places, where plain rules miss something.")
+        #expect(consent.tokens.contains("The text goes up to four times, twice for names, once for ties and once for facts."))
+    }
+
     @Test func aYesThatCantBeNotedIsNone() async throws {
         bench.helper.isFull = true
-        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting.ties!)
+        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting[.ties]!)
         let page = Shown(ConsentPage(consent, Invented.waiting, models, example: { nil }, onDone: { _ in Issue.record("It wasn’t noted") }, onCancel: {}))
         try page.press("Send and read")
         try await wait { page.settle(); return page.says("Check that there is room on the disk") }
     }
 
     @Test func theExampleIsTheWholeQuestion() async throws {
-        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting.ties!)
+        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting[.ties]!)
         let page = Shown(ConsentPage(consent, Invented.waiting, models, example: { ModelQuestion("Say who is there.", about: "Wenna climbed the stairs.", mostTokens: 9) }, onDone: { _ in }, onCancel: {}))
         try page.press("See what is sent")
         try await wait { page.settle(); return page.says("Say who is there.") }
@@ -115,7 +148,7 @@ import Testing
     }
 
     @Test func afterTwiceAsMuchTheQuestionIsAboutWhatIsLeft() throws {
-        let left = ReadingAmounts(ties: ReadingAmount(chapters: 2, words: 5_000, questions: 2, tokens: 10_800), chapters: 2)
+        let left = ReadingAmounts([.ties: ReadingAmount(chapters: 2, words: 5_000, questions: 2, tokens: 10_800)], chapters: 2)
         let again = try #require(Consent(again: Invented.book, to: Invented.sonnet, hadYes: true, left, models))
         #expect(again.title == "Go on sending “The Salt Ferry” to Anthropic?" && again.words == "About 5,000 words")
         #expect(Consent(again: Invented.book, to: Invented.small, hadYes: true, left, models) == nil, "Nothing goes there")
@@ -160,7 +193,7 @@ import Testing
         for chapter in ["a", "b", "b"] {
             _ = try await bench.helper.send(.ask(OnlineQuestion("Who?", about: "Wenna climbed the stairs.", mostTokens: 9), Invented.anthropic, key, model: Invented.sonnet.card, for: Errand(book: "book-1", job: "ties", chapters: [chapter])))
         }
-        models.remember(Invented.book, Invented.anthropic.address)
+        models.remember(Invented.book, Invented.anthropic.address, for: [.names])
         let books = SentBooks(models)
         await books.look()
         let entry = try #require(books.entries?.first)
@@ -185,7 +218,7 @@ import Testing
         #expect(plain.spoken.filter { $0.role == .button }.map(\.words) == ["Add a model…"])
         #expect(!plain.spoken.contains { $0.role == .popUpButton })
         let full = Shown(ModelsSettings(models), width: 480)
-        #expect(full.spoken.filter { $0.role == .popUpButton }.map(\.words) == ["For everything", "Names", "Ties between people"])
+        #expect(full.spoken.filter { $0.role == .popUpButton }.map(\.words) == ["For everything"] + Job.allCases.map(\.name))
         #expect(full.says("More for Claude Sonnet 5.6"))
     }
 
@@ -196,7 +229,7 @@ import Testing
             models.choose(choice, for: .names)
             let shown = Shown(ModelsSettings(models), scale: scale)
             let menus = shown.spoken.filter { $0.role == .popUpButton }.map(\.frame)
-            #expect(menus.count == 3, "\(shown.spoken.map { "\($0.role?.rawValue ?? "") \($0.words)" })")
+            #expect(menus.count == 1 + Job.allCases.count, "\(shown.spoken.map { "\($0.role?.rawValue ?? "") \($0.words)" })")
             let end = shown.window.frame.minX + shown.host.fittingSize.width - 20 - 12
             // Where the page has to scroll, a scroll bar may stand beside the rows.
             let bar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
@@ -206,7 +239,7 @@ import Testing
 
     /// Whatever the size of the words, a sheet fits on the screen, and its buttons with it.
     @Test func aSheetScrollsBeforeItLeavesTheScreen() {
-        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting.ties!)
+        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting[.ties]!)
         func height(_ scale: CGFloat) -> CGFloat {
             Shown(ConsentPage(consent, Invented.waiting, models, example: { nil }, onDone: { _ in }, onCancel: {}).environment(\.mostHeight, 700), scale: scale).host.fittingSize.height
         }
@@ -224,7 +257,7 @@ import Testing
     @Test func aBookThatWasNeverSentIsWrittenDownNowhere() {
         models.isCalled(Invented.book)
         #expect(models.books.isEmpty)
-        models.remember(Invented.book, Invented.anthropic.address)
+        models.remember(Invented.book, Invented.anthropic.address, for: [.names])
         models.isCalled(Book(id: "book-1", title: "The Late Ferry"))
         #expect(bench.again().books.mapValues(\.title) == ["book-1": "The Late Ferry"])
     }
@@ -258,7 +291,7 @@ import Testing
     @Test func aCopySaysWhyItAsks() async throws {
         let first = Book(id: "project-1 mark-1", title: "The Salt Ferry"), copy = Book(id: "project-1 mark-2", title: "The Salt Ferry"), other = Book(id: "project-2 mark-3", title: "Else")
         _ = try await bench.helper.send(.sayYes(book: first.id, Invented.anthropic, words: 1_000))
-        models.remember(first, Invented.anthropic.address)
+        models.remember(first, Invented.anthropic.address, for: [.names])
         #expect(try await ask(copy)?.reason == .anotherFile)
         #expect(try await ask(other)?.reason == nil)
         #expect(try await ask(first) == nil)

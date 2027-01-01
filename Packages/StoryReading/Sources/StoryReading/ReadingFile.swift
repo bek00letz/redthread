@@ -17,6 +17,8 @@ struct StoredReading: Codable, Equatable {
     var memory = ReadingCache()
     var facts = FactCache()
     var ties = TieCache()
+    /// What a model that read whole chapters said about people and places.
+    var said = SaidFactCache()
     /// Questions the model can't answer, by fingerprint. They are not asked again until the words or the model change.
     var setAside: [String: ModelProblem] = [:]
     var isPaused = false
@@ -26,11 +28,13 @@ struct StoredReading: Codable, Equatable {
     var earlier: Earlier?
 
     /// The fingerprints of whoever is asked, for each job.
-    struct Askers: Codable, Hashable { var names: String?, phrases: String?, ties: String? }
+    struct Askers: Codable, Hashable { var names: String?, phrases: String?, ties: String?, facts: String? }
 
     struct Earlier: Codable, Equatable {
         var names: [String: ReadingCache.Answers] = [:], phrases: [String: FactCache] = [:], ties: [String: TieCache] = [:]
         var setAside: [String: ModelProblem] = [:]
+        /// Nil in files of older builds, which are worth reading all the same.
+        var said: [String: SaidFactCache]?
     }
 
     init(project: ProjectID) { self.project = project.description }
@@ -41,8 +45,9 @@ struct StoredReading: Codable, Equatable {
         project = try container.decode(String.self, forKey: .project)
         memory = try container.decode(ReadingCache.self, forKey: .memory)
         facts = try container.decode(FactCache.self, forKey: .facts)
-        // Older builds asked nothing about ties. They read a file that has some, and leave them out.
+        // Older builds asked nothing about ties or whole chapters. They read a file that has some, and leave them out.
         ties = try container.decodeIfPresent(TieCache.self, forKey: .ties) ?? TieCache()
+        said = try container.decodeIfPresent(SaidFactCache.self, forKey: .said) ?? SaidFactCache()
         setAside = try container.decode([String: ModelProblem].self, forKey: .setAside)
         isPaused = try container.decode(Bool.self, forKey: .isPaused)
         // Not worth losing the rest for.
@@ -73,14 +78,18 @@ struct StoredReading: Codable, Equatable {
             earlier.ties[before] = ties
             if let back = earlier.ties.removeValue(forKey: name) { ties.bringBack(back) }
         }
-        let now = Askers(names: new.names ?? old.names, phrases: new.phrases ?? old.phrases, ties: new.ties ?? old.ties)
+        if let name = new.facts, let before = old.facts, name != before {
+            earlier.said = (earlier.said ?? [:]).merging([before: said]) { $1 }
+            if let back = earlier.said?.removeValue(forKey: name) { said.bringBack(back) }
+        }
+        let now = Askers(names: new.names ?? old.names, phrases: new.phrases ?? old.phrases, ties: new.ties ?? old.ties, facts: new.facts ?? old.facts)
         if now != old {
             // They are by question and model, so the ones of others do no harm. What isn't open is left out of `setAside` soon.
             earlier.setAside.merge(setAside) { $1 }
             setAside.merge(earlier.setAside) { $1 }
         }
         self.earlier = earlier == Earlier() ? nil : earlier
-        askers = self.earlier == nil && now.ties == nil ? nil : now
+        askers = self.earlier == nil && now.ties == nil && now.facts == nil ? nil : now
     }
 }
 

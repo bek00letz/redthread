@@ -25,8 +25,8 @@ public final class BookReader {
     public private(set) var isPaused = false
     /// What a model that is paid or online would be asked, as soon as the author says so. Nil if nothing waits for that.
     public private(set) var waitingForAuthor: ReadingAmounts?
-    /// The model for ties can't be asked just now. For the one for names, `reading.model` says so.
-    public private(set) var isWithoutTies = false
+    /// The job whose model can't be asked just now. For names, `reading.model` says so.
+    public private(set) var without: ReadingJob?
 
     let session: ProjectSession
     private var worker: ReadingWorker
@@ -119,7 +119,7 @@ public final class BookReader {
     public func use(_ model: ReadingModel?) {
         worker.gate.set(isOpen: false)
         worker = makeWorker(model, Gate(isOpen: !isPaused))
-        show(waiting: nil, isWithoutTies: false)
+        show(waiting: nil, without: nil)
         start()
     }
 
@@ -134,8 +134,8 @@ public final class BookReader {
     public func tryAgain() { start() }
 
     /// Lets another model look at what would be asked next, so that the author can see it before. It isn't sent anywhere.
-    /// - Parameter aboutTies: names and ties may go to different services.
-    public func showNextQuestion(to other: ReadingModel, aboutTies: Bool) async { await worker.show(to: other, aboutTies: aboutTies) }
+    /// - Parameter job: each may go to a service of its own.
+    public func showNextQuestion(to other: ReadingModel, for job: ReadingJob) async { await worker.show(to: other, for: job) }
 
     /// What is left of what the author has to let go on, also when they did already and something stopped it.
     public func leftForAuthor() async -> ReadingAmounts? { await worker.leftForAuthor }
@@ -183,7 +183,7 @@ public final class BookReader {
         while !Task.isCancelled {
             guard let new = await worker.workOut(session.project), !Task.isCancelled else { break }
             show(new)
-            show(waiting: await worker.waitingForAuthor, isWithoutTies: isWithoutTies)
+            show(waiting: await worker.waitingForAuthor, without: without)
             guard await ask() else { break }
         }
         // Stopped or done: what was answered is safe either way.
@@ -203,20 +203,20 @@ public final class BookReader {
             if Task.isCancelled { return false }
             show(progress)
             switch step {
-            case .answered(let isAboutTies), .passed(let isAboutTies):
-                if !isAboutTies { show(.ready) }
-                show(waiting: waitingForAuthor, isWithoutTies: false)
+            case .answered(let job), .passed(let job):
+                if job == .names { show(.ready) }
+                show(waiting: waitingForAuthor, without: nil)
             case .workOut: return true
             case .done:
-                show(waiting: await worker.waitingForAuthor, isWithoutTies: false)
+                show(waiting: await worker.waitingForAuthor, without: nil)
                 return false
             case .stopped: return false
             case .wait(.paused):
                 isPaused = true
                 return false
             case .wait: try? await Task.sleep(for: pace.retry, tolerance: pace.retry / 4)
-            case .without(let state, let isAboutTies):
-                if isAboutTies { show(waiting: waitingForAuthor, isWithoutTies: true) } else { show(state) }
+            case .without(let state, let job):
+                if job == .names { show(state) } else { show(waiting: waitingForAuthor, without: job) }
                 // These don't change while the app is open.
                 if state == .none || state == .notOnThisMac { return false }
                 try? await Task.sleep(for: pace.retry, tolerance: pace.retry / 4)
@@ -241,9 +241,9 @@ public final class BookReader {
         tell(.progress)
     }
 
-    private func show(waiting: ReadingAmounts?, isWithoutTies: Bool) {
-        guard (waitingForAuthor, self.isWithoutTies) != (waiting, isWithoutTies) else { return }
-        (waitingForAuthor, self.isWithoutTies) = (waiting, isWithoutTies)
+    private func show(waiting: ReadingAmounts?, without: ReadingJob?) {
+        guard (waitingForAuthor, self.without) != (waiting, without) else { return }
+        (waitingForAuthor, self.without) = (waiting, without)
         tell(.progress)
     }
 
