@@ -100,7 +100,7 @@ struct CardTests {
         let (session, reader) = try await open(), list = list(session, reader)
         #expect(list.rows.compactMap(\.heading).prefix(2) == ["People", "Places"])
         #expect(Set(list.rows.map(\.id)).count == list.rows.count)
-        #expect(Set(list.rows.compactMap { $0.entry?.id }) == Set(reader.reading!.record.entities.map(\.id)))
+        #expect(Set(list.rows.compactMap { $0.entry?.item }) == Set(reader.reading!.record.entities.map(\.id)))
         let ilse = try #require(list.rows.compactMap(\.entry).first { $0.name.hasPrefix("Ilse") })
         #expect(ilse.line == "First in Chapter 1 · The lamp")
         await session.close()

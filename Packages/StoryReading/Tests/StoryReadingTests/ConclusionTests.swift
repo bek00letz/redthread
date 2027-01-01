@@ -134,7 +134,7 @@ struct ConclusionTests {
     /// Kept without anybody who concludes it, and put on other words when its own are gone.
     @Test func whatTheAuthorConfirmedStays() async throws {
         let (session, reader) = try await open(Desk(), project(), source), row = try #require(rows(try card(session, reader)).first { $0.text == "Short" })
-        try reader.keep(row.passages.map { .fact($0, of: try card(session, reader).id, .body, row.conclusion) })
+        try reader.keep(row.passages.map { .fact($0, of: try card(session, reader).item!, .body, row.conclusion) })
         try await wait { reader.isAtRest }
         let own = try #require(rows(try card(session, reader)).first { $0.text == "Short" })
         #expect(own.isAuthors && own.line == "Concluded from “took her boots from the rack for children”\nYou said so · Chapter")

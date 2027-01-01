@@ -188,6 +188,27 @@ final class PeopleTests: AppTestCase {
         wait("They are one in the list") { self.list.exists && self.count("Merrow") == 0 }
     }
 
+    // MARK: Who tells the book
+
+    /// The narrator has a card before anybody knows who it is, and it is theirs once the author says so.
+    func testTheNarratorGetsAName() {
+        launch("narrator", ["RehearsalSample": "narrator"])
+        open("The narrator")
+        assertComes(row("green eyes", in: card), "What they say of themselves")
+        correct("This is…")
+        assertComes(window.searchFields.firstMatch, "Everybody it can be")
+        app.typeText("Mer\r")
+        wait("The card is that of both") { self.row("Merrow", in: self.card).exists || self.window.staticTexts["Merrow"].firstMatch.exists }
+        XCTAssertTrue(row("green eyes", in: card).exists, "What they said of themselves went away")
+        app.typeKey(.escape, modifierFlags: [])
+        wait("They are one in the list") { self.list.exists && self.count("The narrator") == 0 && self.count("Merrow") == 1 }
+        app.typeKey("z", modifierFlags: .command)
+        wait("One undo takes it back") { self.count("The narrator") == 1 }
+        // The same by dropping one on the other.
+        drop("Merrow", on: "The narrator")
+        wait("Whoever is dropped on the narrator is the narrator") { self.count("The narrator") == 0 && self.count("Merrow") == 1 }
+    }
+
     // MARK: The loupe
 
     /// Counted from the trailing end. They are no elements of their own, because VoiceOver has them as actions of the row.

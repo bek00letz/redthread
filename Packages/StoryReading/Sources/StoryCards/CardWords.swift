@@ -1,4 +1,5 @@
 import Foundation
+import ProjectModel
 import StoryFacts
 import StoryMemory
 import StoryReading
@@ -19,6 +20,17 @@ enum CardWords {
         case .known(.place): "Places"
         case .unknown: "Person or place?"
         }
+    }
+
+    /// Whoever tells the book by "I", as long as nobody knows who that is.
+    static let narrator = "The narrator"
+
+    /// "Tells the whole book", "Tells 12 chapters, from Chapter 1". Nil if they tell nothing.
+    static func tells(_ told: [SectionID], in reading: BookReading, _ chapter: (SectionID) -> String) -> String? {
+        guard let first = told.first else { return nil }
+        if told.count == 1 { return "Tells \(chapter(first))" }
+        let isAll = Set(reading.narration.parts.map(\.section)).count == told.count
+        return isAll ? "Tells the whole book" : "Tells \(told.count.formatted()) chapters, from \(chapter(first))"
     }
 
     /// Over what becomes of a place after the point the author is at.

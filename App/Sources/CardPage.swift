@@ -5,6 +5,7 @@ import ProjectModel
 import StoryCards
 import StoryFacts
 import StoryReading
+import StoryTime
 
 /// The card of one person or place, in the place of the list: facts first, then the names, and one question below.
 final class CardPage: NSViewController {
@@ -16,8 +17,8 @@ final class CardPage: NSViewController {
     var onOpen: (ItemID) -> Void = { _ in }
     /// Shows every place a name stands at.
     var onFind: (String) -> Void = { _ in }
-    /// Says whom this one is the same as, from a choice that opens beside this.
-    var onSameAs: (ItemID, _ beside: NSView, NSRect) -> Void = { _, _, _ in }
+    /// Asks who it is: whom this one is the same as, or who the narrator is. The choice opens beside this.
+    var onChoose: (StoryCard.Correction.Answer, _ beside: NSView, NSRect) -> Void = { _, _, _ in }
     /// To the page, to write there.
     var onLeave: () -> Void = {}
     var onCorrect: (StoryCard.Correction.Answer) -> Void = { _ in }
@@ -62,7 +63,7 @@ final class CardPage: NSViewController {
     required init?(coder: NSCoder) { nil }
 
     /// Whom something can belong to. Nobody, as long as the author hasn't said if this is a person or a place.
-    private var subject: Subject? { card.flatMap { isGone || $0.kinds.isEmpty ? nil : .item($0.id) } }
+    private var subject: Subject? { card.flatMap { isGone || $0.kinds.isEmpty ? nil : $0.item.map(Subject.item) } }
 
     override func loadView() {
         back.show("People and places")
@@ -269,7 +270,7 @@ final class CardPage: NSViewController {
     }
 
     private func kinds(_ kinds: [StoryCard.Choice], _ passages: [Passage], _ conclusion: Conclusion? = nil) -> [NSMenuItem] {
-        guard let id = card?.id else { return [] }
+        guard let id = card?.item else { return [] }
         return kinds.map { choice in
             NSMenuItem.doing(choice.title, isChosen: choice.isChosen) { [weak self] in self?.onCorrect(.facts(passages.map { .fact($0, of: id, choice.kind, conclusion) })) }
         }
@@ -290,11 +291,14 @@ final class CardPage: NSViewController {
         let corrections = (card?.corrections ?? []).map { correction in
             NSMenuItem.doing(correction.title) { [weak self] in
                 guard let self else { return }
-                if case .sameAs(let id) = correction.answer { onSameAs(id, more, more.bounds) } else { onCorrect(correction.answer) }
+                switch correction.answer {
+                case .sameAs, .teller: onChoose(correction.answer, more, more.bounds)
+                default: onCorrect(correction.answer)
+                }
             }
         }
         // Who has no name of their own has no corrections either.
-        let rename = onRename.flatMap { rename in card.map { card in [NSMenuItem.doing("Rename everywhere…", symbol: "pencil") { rename(card.id) }] } } ?? []
+        let rename = onRename.flatMap { rename in card?.item.map { id in [NSMenuItem.doing("Rename everywhere…", symbol: "pencil") { rename(id) }] } } ?? []
         guard desk.session.isEditable, let subject else { return rename + corrections }
         let show = NSMenuItem.doing(Pinboard.showTitle) { [weak self] in self?.onShowOnPinboard(ItemID(subject.uuid)) }
         return rename + [show] + (corrections.isEmpty ? [] : [.separator()]) + corrections

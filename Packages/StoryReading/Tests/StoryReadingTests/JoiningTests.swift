@@ -240,7 +240,7 @@ struct JoiningTests {
         // The only place there is can be nobody but the one whose kind is open.
         #expect(reading.sameAs(try id("Larkhouse", reader)) { _ in "" }.map(\.name) == ["Merrow"])
         let mika = try #require(reading.sameAs(try id("Tom", reader)) { _ in "" }.first { $0.name == "Mika" })
-        let other = try #require(reading.sameAs(mika.id) { _ in "" }.first { $0.name == "Микан" })
+        let other = try #require(reading.sameAs(mika.item!) { _ in "" }.first { $0.name == "Микан" })
         #expect(mika.taking(other) == "Will also be called Микан")
     }
 

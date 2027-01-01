@@ -1,4 +1,5 @@
 import Foundation
+import InventedText
 import PracticeBook
 import ProjectModel
 import ProjectSession
@@ -288,5 +289,79 @@ struct TellerTests {
         #expect(voices(reader) == ["1", "1", "-"] && reader.lostAnswers.map(\.meaning) == [.teller])
         try await undo(reader)
         #expect(voices(reader) == ["Ilse", "Ilse", "-"] && reader.lostAnswers.isEmpty)
+    }
+
+    // MARK: On the card
+
+    private func card(_ who: Who, _ reader: BookReader, at point: Int? = nil) throws -> StoryCard {
+        try #require(StoryCard(of: who, in: reader.reading!, questions: [], lost: reader.lostAnswers, at: point.map { section($0, reader) }, follow: reader.place, chapter: title(reader)))
+    }
+
+    private func title(_ reader: BookReader) -> (SectionID) -> String { { id in reader.session.project.outline.all.firstIndex(of: id).map { "Chapter \($0 + 1)" } ?? "" } }
+
+    private func people(_ reader: BookReader) -> [CastList.Entry] {
+        CastList(reader.reading, ReadingWords(reader.reading, nil, isPaused: false) { _ in "" }, chapter: title(reader)).rows.compactMap(\.entry)
+    }
+
+    @Test func theNarratorHasACardBeforeAnybodyKnowsWhoItIs() async throws {
+        let reader = try await open([["I had green eyes. \(Self.rowing)"], [Self.sheSaid], ["I had a scar on my cheek. \(Self.waiting)"]])
+        let first = try #require(people(reader).first), card = try card(first.id, reader, at: 3)
+        #expect(first.name == "The narrator" && first.line == "Tells 2 chapters, from Chapter 1")
+        #expect(card.name == "The narrator" && card.line == "Person · Tells 2 chapters, from Chapter 1" && card.item == nil && card.kinds.isEmpty)
+        let words = card.rows.compactMap { if case .words(let words) = $0 { words } else { nil } }
+        #expect(words.map(\.text).filter { $0.contains("eyes") || $0.contains("scar") } == ["green eyes", "a scar on my cheek"])
+        #expect(words.allSatisfy { $0.corrections.map(\.title) == ["This was misread"] && $0.kinds.isEmpty })
+        #expect(card.corrections.map(\.title) == ["This is…", "Somebody else tells Chapter 3"])
+        #expect(try self.card(first.id, reader, at: 2).corrections.map(\.title) == ["This is…"], "That chapter isn’t theirs")
+    }
+
+    /// The card that was open is hers from then on, with everything the narrator said of herself.
+    @Test func theCardIsTheirsOnceTheyHaveAName() async throws {
+        let reader = try await open([["I had green eyes. \(Self.rowing)"], [Self.sheSaid], [Self.waiting]]), narrator = try #require(people(reader).first).id
+        #expect(reader.reading!.mayTell(section(1, reader), chapter: title(reader)).map(\.name) == ["Ilse", "Tobin"])
+        #expect(reader.reading!.teller(narrator, .item(try id("Tobin", reader)))?.section == section(1, reader), "Dropped on each other")
+        try await say("Ilse", 1, reader)
+        let card = try card(narrator, reader, at: 3), entry = try #require(people(reader).first { $0.name == "Ilse" })
+        #expect(card.name == "Ilse" && card.line == "Person · Tells 2 chapters, from Chapter 1" && people(reader).count == 2)
+        #expect(entry.line == "Narrator · First in Chapter 2")
+        #expect(card.rows.contains { if case .words(let words) = $0 { words.text == "green eyes" && words.corrections.map(\.title).first == "Not about Ilse" } else { false } })
+        #expect(card.corrections.map(\.title).suffix(2) == ["Somebody else is the narrator…", "Somebody else tells Chapter 3"])
+        try await sayApart(3, reader)
+        #expect(people(reader).map(\.line) == ["Tells Chapter 3", "Narrator · First in Chapter 2", "First in Chapter 2"])
+        #expect(try self.card(.narrator(section(3, reader)), reader, at: 3).corrections.map(\.title) == ["This is…"])
+    }
+
+    /// The book the window tests use, read without a model as they do.
+    @Test func theInventedBookHasANarrator() async throws {
+        let reader = BookReader(try desk.open(try InventedText.castWithNarrator()), nil)
+        try await rest(reader)
+        let entry = try #require(people(reader).first), card = try card(entry.id, reader)
+        #expect(entry.name == "The narrator" && entry.line == "Tells 2 chapters, from Chapter 4")
+        #expect(card.rows.contains { if case .words(let words) = $0 { words.text == "green eyes" } else { false } })
+        #expect(reader.reading!.teller(.item(try id("Merrow", reader)), entry.id)?.section == section(4, reader))
+    }
+
+    /// With nobody else in the book there is nothing to choose from.
+    @Test func whoeverIsAloneIsNotAskedFor() async throws {
+        let reader = try await open([[Self.rowing], [Self.waiting]]), entry = try #require(people(reader).first)
+        #expect(entry.line == "Tells the whole book" && reader.reading!.sectionToName(entry.id) == nil)
+        #expect(try card(entry.id, reader, at: 2).corrections.map(\.title) == ["Somebody else tells Chapter 2"])
+    }
+
+    @Test func aBookToldByHerHasNoNarrator() async throws {
+        let reader = try await open([[Self.sheSaid]])
+        #expect(people(reader).map(\.name) == ["Ilse", "Tobin"])
+        #expect(StoryCard(of: .narrator(section(1, reader)), in: reader.reading!, questions: [], follow: reader.place) { _ in "" } == nil)
+    }
+
+    @Test func whatWasSaidOfAChapterThatIsGoneCanBeLetGo() async throws {
+        let reader = try await open([[Self.rowing], [Self.sheSaid]]), one = section(1, reader)
+        try await say("Ilse", 1, reader)
+        try await change(reader) { project, _ in try project.deleteSection(one) }
+        let lost = try #require(card(.item(id("Ilse", reader)), reader).rows.compactMap { if case .lost(let words) = $0 { words } else { nil } }.first)
+        #expect(lost.text == "Ilse" && lost.line == "You said they tell a chapter that is gone" && !lost.answer.canMove)
+        try reader.forget(lost.id)
+        try await rest(reader)
+        #expect(reader.lostAnswers.isEmpty)
     }
 }

@@ -39,7 +39,7 @@ struct PageTests {
     @Test func aNameOpensTheCardAndAStopItsWords() async throws {
         let stage = try await Stage(Books.short(), Books.names)
         stage.page.board(stage.board, didClick: try stage.card("Maren"))
-        #expect(stage.opened == [try stage.item("Maren")])
+        #expect(stage.opened == [.item(try stage.item("Maren"))])
         let paper = try #require(stage.page.paper(for: stage.stop(4)))
         #expect(paper.heading?.title == "The ledger" && paper.heading?.line == "Chapter 2")
         #expect(paper.parts.map(\.sentence) == ["Isolde", "Perrin", "Maren"] && paper.parts.allSatisfy { $0.places.count == 1 })

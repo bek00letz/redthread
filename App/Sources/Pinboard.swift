@@ -4,6 +4,7 @@ import ProjectEditor
 import ProjectModel
 import ProjectSession
 import StoryReading
+import StoryTime
 
 /// The pinboard in the window of a project: opening it in the page's place and going back, its row in the sidebar, and what
 /// it has to know of the rest of the app. What it shows and does itself is in the package `PinboardPage`.
@@ -136,7 +137,7 @@ final class Pinboard: PinboardGuide {
     func open(_ subject: Subject) {
         guard let split else { return }
         switch subject.form {
-        case .item: split.showCard(of: ItemID(subject.uuid))
+        case .item: split.showCard(of: .item(ItemID(subject.uuid)))
         case .section: split.open(.section(SectionID(subject.uuid)), isClick: true)
         case .scene:
             let scene = SceneID(subject.uuid)
@@ -158,11 +159,11 @@ extension ProjectSplitController {
     }
 
     /// Beside the pinboard, where things can be dropped on it. The keyboard stays there.
-    func showCard(of id: ItemID) {
+    func showCard(of who: Who) {
         guard inspector.people.reader != nil else { return NSSound.beep() }
         inspector.show(.people)
         if !isInspectorShown { toggle(.inspector) }
-        inspector.people.openCard(id)
+        inspector.people.openCard(who)
     }
 
     /// Whether a command can be used now that has to do with the pinboard. Nil for every other.

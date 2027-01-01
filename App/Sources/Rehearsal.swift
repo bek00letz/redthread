@@ -148,6 +148,7 @@ enum Rehearsal {
             let illustrated = try InventedText.tides()
             (project, pictures) = (illustrated.project, illustrated.pictures)
         case "cast": project = try InventedText.cast()
+        case "narrator": project = try InventedText.castWithNarrator()
         case "labels": project = try InventedText.labelled()
         case "many chapters": project = try InventedText.manyChapters()
         case "nothing aside": project = try InventedText.novelWithNothingAside()

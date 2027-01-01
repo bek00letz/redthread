@@ -17,7 +17,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
     /// The author is done here and goes back to the page.
     public var onLeave: () -> Void = {}
     /// The author wants to see somebody's card, beside the board.
-    public var onOpenCard: (ItemID) -> Void = { _ in }
+    public var onOpenCard: (Who) -> Void = { _ in }
     /// The author wants to go to these words.
     public var onGo: (Passage, SectionID) -> Void = { _, _ in }
     /// What a section is called in the sidebar.
@@ -347,7 +347,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
             guard let rect = board.place(of: id) else { return }
             return showMenu(menuOfOthers(), CGPoint(x: rect.minX, y: rect.maxY + 4))
         }
-        if let row = rows[id], case .item(let person) = cast.rows[row].who { return onOpenCard(person) }
+        if let row = rows[id] { return onOpenCard(cast.rows[row].who) }
         openWords(of: id)
     }
 

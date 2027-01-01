@@ -39,5 +39,19 @@ extension InventedText {
         }
         return project
     }
+
+    /// The same with two chapters more, told by somebody who never says who they are.
+    public static func castWithNarrator() throws -> Project {
+        var project = try cast(), ids = IdentityMaker(Dice(43))
+        for (title, text) in [
+            ("The ninth chair", "I slept in the ninth chair. My boots were wet, and I had green eyes, or so they told me. I counted the boats until I lost them."),
+            ("What I kept", "I kept the brass key. I never gave it back to Tobin. My hands still smell of it when I wake."),
+        ] as [(ExactString, ExactString)] {
+            let id = try project.addSection(role: .chapter, title: title, ids: &ids)
+            guard let header = project.sections[id]?.header else { continue }
+            try project.setSection(ProjectSection(header: header, scenes: [ProjectScene(id: ids.make(), blocks: [TextBlock(id: ids.make(), text: text)])]))
+        }
+        return project
+    }
 }
 #endif

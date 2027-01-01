@@ -164,5 +164,5 @@ extension BookQuestion {
 
 extension Who {
     /// The person or place, if it is one with a card.
-    var item: ItemID? { if case .item(let id) = self { id } else { nil } }
+    public var item: ItemID? { if case .item(let id) = self { id } else { nil } }
 }
