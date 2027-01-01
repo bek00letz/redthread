@@ -97,9 +97,11 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
             }
             table.endUpdates()
             let changed = IndexSet(new.indices.filter { row in before[new[row].id].map { $0 != new[row] } ?? false })
-            for row in changed {
-                if let view = table.view(atColumn: 0, row: row, makeIfNecessary: false) { _ = cell(new[row], view) }
+            // A row that looks different now, such as a name that had no need to be said before, gets another view.
+            let others = changed.filteredIndexSet { row in
+                table.view(atColumn: 0, row: row, makeIfNecessary: false).map { cell(new[row], $0) !== $0 } ?? false
             }
+            if !others.isEmpty { table.reloadData(forRowIndexes: others, columnIndexes: [0]) }
             table.noteHeightOfRows(withIndexesChanged: changed)
         }
         guard !isSeen, let held, let index else { return }
